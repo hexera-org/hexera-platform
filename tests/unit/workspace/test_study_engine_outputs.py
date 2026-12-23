@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -79,72 +78,60 @@ def test_a_real_fea_build_is_delivered_with_the_job_s_own_downloads(tmp_path, st
     assert not (root / "_measure").exists()
 
 
-def _case(root: Path) -> Path:
-    """A hex core build's case as the mesh machine returns it: the polyMesh and the exports it wrote beside it."""
-    from meshpipeline.engines import cfd_exports as CX
+def _case(root: Path, engine: str) -> Path:
+    """A flow build's case as the mesh machine returns it (VMTK's OpenFOAM case is a folder of its own in it)."""
+    from tests.unit.engines import flow_mesh
     case = root / "builds" / "b2" / "case"
-    pm = case / "constant" / "polyMesh"
-    pm.mkdir(parents=True)
-    for name in ("points", "faces", "owner", "neighbour"):
-        (pm / name).write_text(f"// {name}\n")
-    (pm / "boundary").write_text("2\n(\n body\n {\n type wall;\n nFaces 4;\n startFace 0;\n }\n farfield\n {\n"
-                                 " type patch;\n nFaces 2;\n startFace 4;\n }\n)\n")
-    (case / "system").mkdir()
-    (case / "system" / "controlDict").write_text("application none;\n")
-    (case / "mesh_quality.json").write_text(json.dumps({"cells": 812_000}))
-    (case / "bodyfit_spec.json").write_text(json.dumps({"far_name": "farfield"}))
-    CX.write_exports(case, bashrc="/nonexistent/bashrc", guard_s=60)      # the OpenFOAM case zip; no converter here
-    assert (case / CX.OPENFOAM_ZIP).is_file()
-    return pm
+    foam = flow_mesh.write(case / "openfoam_case" if engine == "vmtk" else case)
+    (case / "mesh_quality.json").write_text(json.dumps({"cells": 30}))
+    return foam / "constant" / "polyMesh"
 
 
-@pytest.mark.parametrize("mesher", ["bodyfit", "snappy", "cfmesh", "vmtk", "netgen"])
-def test_a_cfd_build_keeps_the_solver_files_its_own_mesher_wrote_through_the_job_s_planner(tmp_path, store, monkeypatch,
-                                                                                           mesher):
+@pytest.mark.parametrize("engine", ["bodyfit", "snappy", "cfmesh", "vmtk", "netgen"])
+def test_a_cfd_build_keeps_its_own_mesher_s_solver_files_through_the_job_s_planner(tmp_path, store, monkeypatch, engine):
     # (22 Dec: every flow mesh was finalized and planned as the hex core's, so any other mesher's build kept nothing)
     from meshpipeline.application import artifact_uploader as AU
     from meshpipeline.engines import cfd_exports as CX
     from meshpipeline.engines import registry, runtime
 
     finalized: list[str] = []
+    drawn: list[str] = []
 
     class Engine:
         def finalize(self, ws, patches, engine, domain, internal, params, flow):
             finalized.append(engine)
-            Path(ws, "mesh_manifest.json").write_text(json.dumps({"patch_types": {"body": "wall",
-                                                                                   "farfield": "farfield"}}))
+            Path(ws, "mesh_manifest.json").write_text(json.dumps({
+                "mesh_units": "m", "mesh_mode": engine, "patch_types": {"far": "farfield"},
+                "quality_criteria": {"criteria": []}}))
             return {"success": True}
-    monkeypatch.setattr(runtime, "get_engine", lambda name: Engine())
-    drawn: list[str] = []
 
-    def spec(name):
-        return type("S", (), {"viewer_surface": staticmethod(lambda ws, **k: drawn.append(name))})()
-    monkeypatch.setattr(registry, "get_spec", spec)
-    planned: list = []
+    def surface(ws, *, roles, units, skip_names=()):
+        drawn.append(roles["far"])
+        return {"patches": []}
+    monkeypatch.setattr(runtime, "get_engine", lambda name: Engine())
+    monkeypatch.setattr(registry, "get_spec", lambda name: type("S", (), {"viewer_surface": staticmethod(surface)})())
 
     def plan(job_id, ws, scratch, engine):
         # what the job's planner gives a flow engine's workspace: its solver files (the job's own cfd_export_plan)
         # and the viewer's payload, which is never a download
-        got = AU.cfd_export_plan(job_id, ws)
+        from meshpipeline.application.viewer_payload import build_viewer_payload
         view = ws / "viewer.json"
-        view.write_text("{}")
+        view.write_text(json.dumps(build_viewer_payload(ws)))
         scratch.append(view)
-        planned.extend(got)
-        return [*got, AU._Planned(AU.ArtifactType.viewer_data, "viewer", f"jobs/{job_id}/viewer.json",
-                                  "application/json", view, required=False)]
+        return [*AU.cfd_export_plan(job_id, ws),
+                AU._Planned(AU.ArtifactType.viewer_data, "viewer", f"jobs/{job_id}/viewer.json",
+                            "application/json", view, required=False)]
     monkeypatch.setattr(AU, "plan_artifacts", plan)
-    pm = _case(tmp_path)
-    if mesher == "vmtk":                   # (its OpenFOAM case is a folder of its own in what the mesh machine returns)
-        case = pm.parent.parent
-        (case / "openfoam_case").mkdir()
-        pm = Path(shutil.move(case / "constant", case / "openfoam_case")) / "polyMesh"
-    SW.measure_delivered(tmp_path, pm, {"engine": mesher}, "b2", route=None,
+    pm = _case(tmp_path, engine)
+    SW.measure_delivered(tmp_path, pm, {"engine": engine}, "b2", route=None,
                          keep=lambda ws, engine: SW.keep_outputs(ws, engine, STUDY, 4))
-    assert finalized == [mesher] and drawn == [mesher]
-    engine, rows = SW.study_outputs("st_9", 4)
-    assert engine == mesher and [Path(s).name for _t, _k, s, _b in rows] == [CX.OPENFOAM_ZIP]
-    assert rows[0][0] == "mesh" and "export" in rows[0][1]
-    assert store.keys[rows[0][2]].read_bytes() == (tmp_path / "builds" / "b2" / "case" / CX.OPENFOAM_ZIP).read_bytes()
+    assert finalized == [engine]
+    assert drawn == ["farfield"], "the mesh is drawn once for its measures and its view"
+    said, rows = SW.study_outputs("st_9", 4)
+    assert said == engine and [Path(s).name for _t, _k, s, _b in rows] == list(CX.FILES)
+    assert all(t == "mesh" and "export" in k for t, k, _s, _b in rows)
+    for _t, _k, s, b in rows:
+        assert store.keys[s].stat().st_size == b
 
 
 def test_a_build_with_nothing_kept_has_no_downloads(store):

@@ -13,10 +13,8 @@ const attr = (s) => esc(s).replace(/"/g, "&quot;");
 
 const ICON = {
   pass: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>',
-  // a pass with notes is still a pass: the same tick, in a quieter tone (no warning mark)
-  notes: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>',
   fail: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg>',
-  // not a pass: an exclamation mark in the warning tone (a repair that left problems, or a part some meshers refuse)
+  // a repair that left problems, or a part some meshers refuse: an exclamation mark in the warning tone, never on a mesh
   warn: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 2.8v4"/><path d="M6 9.2v.01"/></svg>',
   // nothing to judge: a neutral dash, never a tick
   info: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 6h5"/></svg>',
@@ -26,8 +24,10 @@ const ICON = {
   chev: '<svg class="rp-chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 2l3 3-3 3"/></svg>',
 };
 
-/** The one-line verdict: {cls: pass|notes|warn|fail, head, sub}. Read from what the run said, never guessed: the
- *  run's own outcome (`opts.outcome`, the API's review_outcome) is the same word the chat and the run box say. */
+/** The one-line verdict: {cls: pass|fail, head, sub}. Read from what the run said, never guessed: the
+ *  run's own outcome (`opts.outcome`, the API's review_outcome) is the same word the chat and the run box say.
+ *  A DELIVERED MESH IS GREEN, ONE THAT WAS NOT IS RED, never yellow (Areen, 22 Dec): what is off in a delivered mesh is
+ *  in the head's words, and `short` says the head already tells it. */
 export function verdictOf(opts = {}, fea = null) {
   const outcome = fea && fea.check ? fea.check.outcome : "";
   // CLEAN SCREEN (14 Dec): the head is the verdict; a second line only when there is something to do about it - a
@@ -43,28 +43,27 @@ export function verdictOf(opts = {}, fea = null) {
   // in the chat): the same words as the chat and the review row
   // the concerns and the figures past a limit are listed once, in the chat's closing message: the verdict points there
   if ((opts.concerns || []).length || opts.outcome === "delivered_with_concerns")
-    return { cls: "warn", head: "Delivered with concerns.", sub: "Read them in the chat before you rely on it." };
+    return { cls: "pass", short: true, head: "Delivered with concerns.", sub: "Read them in the chat before you rely on it." };
   // WORD-tmp1: A TYPED ASK THE MESH MISSED is never a pass: the count in the words the chat and the run box say
   if (opts.outcome === "asks_not_met" || asksWords(opts.asks)) {
     const missed = asksWords(opts.asks) || "something you asked for was not met";
-    return { cls: "warn", head: `Delivered, but ${missed}.`, sub: "" };
+    return { cls: "pass", short: true, head: `Delivered, but ${missed}.`, sub: "" };
   }
   // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive" / "delivered_not_reviewed", or no
-  // outcome at all): the mesh is valid and delivered, but no review passed it - never a tick, never "Passed."
+  // outcome at all): the mesh is valid and delivered, but no review passed it - never "Passed."
   // ...and Opus's own FEA block that says nobody reviewed the mesh (engines/fea_engineer: `reviewed: false`)
   if (notReviewed(opts.outcome) || (fea && fea.reviewed === false))
-    return { cls: "warn", head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
+    return { cls: "pass", short: true, head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
       ? "The review could not finish; check the mesh before you rely on it." : "Check the mesh before you rely on it." };
   // A CHECK THAT MEASURED NOTHING IS NEVER PUBLISHED AS PASSED (wave 7 decision 2): the FEA block's "unmeasured"
-  // (engines/fea_results: "Not fully checked: some figures were not measured") is a warning, never a tick
+  // (engines/fea_results: "Not fully checked: some figures were not measured") says so, never "Passed."
   if (outcome === "unmeasured")
-    return { cls: "warn", head: "Not fully checked.", sub: "Some figures were not measured on this mesh." };
+    return { cls: "pass", short: true, head: "Not fully checked.", sub: "Some figures were not measured on this mesh." };
   // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here; Opus's
   // FEA "note" (engines/fea_engineer: the element floor not met) is a non-deciding limit past its mark
   const notes = (opts.withNotes || []).length || opts.outcome === "passed_with_notes"
     || outcome === "concerns" || outcome === "note" || Number(opts.pageNotes) > 0;
-  if (notes) return { cls: "notes", head: "Passed with notes.", sub: "" };
-  return { cls: "pass", head: "Passed.", sub: "" };
+  return { cls: "pass", head: notes ? "Passed with notes." : "Passed.", sub: "" };
 }
 
 export function verdictHtml(v) {

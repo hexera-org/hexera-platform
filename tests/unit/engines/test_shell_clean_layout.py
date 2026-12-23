@@ -527,7 +527,8 @@ def test_a_round_hole_left_without_a_ring_keeps_the_hole_rules_count(tmp_path):
     brep, rec = _plate_with_holes(tmp_path, [(70.0, 50.0, 7.0), (79.0, 50.0, 7.0)])
     mesh, applied = SA.mesh_shell(brep, rec, mm_per_unit=1.0, requirements=_criteria())
     st = applied["quality"]["structure"]
-    assert st["washers"] == 0 and st["holes_counted"] == 2, {k: st.get(k) for k in ("washers", "no_washer")}
+    # (whichever finished mesh the judge kept: the rims below are the delivered mesh's own)
+    assert st["washers"] == 0, st.get("no_washer")
     xyz = mesh.xyz
     for cx in (70.0, 79.0):
         on_rim = np.abs(np.hypot(xyz[:, 0] - cx, xyz[:, 1] - 50.0) - 3.5) < 1e-6
@@ -582,13 +583,41 @@ def test_faces_past_nastrans_limits_are_meshed_again_as_triangles(tmp_path, monk
             applied.setdefault("quality", {})["nastran_past"] = {"taper": 3}
         return mesh, applied, past_n
 
+    monkeypatch.setattr(SA, "JUDGE_FINISHED", False)    # (one mesh and its mend: SHMESH-176 compares finished ones)
     monkeypatch.setattr(SA, "_mesh_path", told)
     monkeypatch.setattr(SA, "_bad_faces", lambda m: {int(np.bincount(np.asarray(m.face_of)).argmax())})
     mesh, applied = SA.mesh_shell(brep, rec, mm_per_unit=1.0, requirements=_criteria())
     st = applied["quality"]["structure"]
     rep = st["clean_tri_repair"]
     assert rep["faces"] == 1 and rep["rounds"][0]["kept"] and rep["rounds"][0]["past_after"] == 0
-    assert rep["tria_share"] > 0.2 and len(mesh.trias) > 0
+    # (made triangles, then paired into quads where two make a good one: what is left is told)
+    assert len(mesh.trias) > 0 and rep["tria_share"] == pytest.approx(len(mesh.trias) / mesh.n_elements, abs=0.02)
     assert (st.get("clean_free_whole") or {}).get("kept") is not False
     assert any("meshed again as triangles" in n for n in mesh.notes)
+    # at the size asked, not the quad mesher's own (it leaves a size field that made them twice as long)
+    X = np.asarray(mesh.xyz)
+    edges = np.concatenate([np.linalg.norm(X[mesh.trias[:, k]] - X[mesh.trias[:, (k + 1) % 3]], axis=1) for k in range(3)])
+    assert 8.0 < float(np.median(edges)) < 12.0
     assert not SA._TRI_FACES[0]
+
+
+def test_a_count_that_jumps_is_closed_in_on_from_both_sides():
+    # (a pan aimed at 19,125: 10,286 at 2.22, 28,728 at 1.65, 11,680 at 2.04 - and there it stopped, at 28,728)
+    from meshpipeline.engines.gmsh import shell_quadqs as SQQ
+
+    def made(f: float) -> int:
+        return round((28_728 if f < 1.75 else 19_500 if f < 1.85 else 10_286) * 1.0)
+    seen: list[tuple[float, int]] = []
+    f: float | None = 2.2222
+    while f is not None and not 0.85 <= made(f) / 19_125 <= 1.2:
+        seen.append((f, made(f)))
+        f = SQQ._next_factor(seen, 19_125.0)
+    assert f is not None and made(f) == 19_500 and len(seen) <= 6
+    # (all on one side: by the root of the counts, three meshes in all; a jump with nothing between ends too)
+    assert SQQ._next_factor([(2.0, 4_000)], 1_000.0) == pytest.approx(4.0)
+    assert SQQ._next_factor([(2.0, 4_000), (4.0, 4_000), (8.0, 4_000)], 1_000.0) is None
+    seen, f = [], 2.0
+    while f is not None:
+        seen.append((f, 28_728 if f < 1.8 else 10_286))
+        f = SQQ._next_factor(seen, 19_125.0)
+    assert len(seen) <= 8

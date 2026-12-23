@@ -99,7 +99,7 @@ def test_snappy_strict_quality_words_read_the_dicts_own_skewness_bar(monkeypatch
     from meshpipeline.engines.snappy import snappy_runner as R
     applied: list = []
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016, "afford_level": 2})
     s = _route("snappy").strategy([{"id": "q", "op": "quality_limits", "max_skewness": R.MAX_INTERNAL_SKEWNESS}],
                                   SCENE, {}, applied, [])
     assert s["quality"] == "strict"

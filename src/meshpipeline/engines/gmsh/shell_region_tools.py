@@ -71,6 +71,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -160,6 +161,24 @@ class MidSurface:
                     if d < best:
                         best, out[i] = d, q
             return out
+        finally:
+            if prev:
+                gmsh.model.setCurrent(prev)
+
+    def to_rim(self, P: np.ndarray, faces: Iterable[int]) -> np.ndarray | None:
+        """Each point's nearest point on the sheet's own edge at those faces: the curves with a face on one side only (a
+        hole's edge, the outline), never a bend. None when those faces have none."""
+        gmsh = self._gmsh
+        prev = gmsh.model.getCurrent() if gmsh.model.list() else None
+        gmsh.model.setCurrent(self.model)
+        try:
+            curves = sorted({abs(int(c)) for f in faces for c in gmsh.model.getAdjacencies(2, int(f))[1]
+                             if len(gmsh.model.getAdjacencies(1, abs(int(c)))[0]) == 1})
+            if not curves:
+                return None
+            P = np.atleast_2d(np.asarray(P, dtype=float))
+            got = np.asarray([[gmsh.model.getClosestPoint(1, c, p.tolist())[0] for c in curves] for p in P], dtype=float)
+            return got[np.arange(len(P)), np.argmin(np.linalg.norm(got - P[:, None, :], axis=2), axis=1)]
         finally:
             if prev:
                 gmsh.model.setCurrent(prev)
@@ -2956,15 +2975,57 @@ def _fill(mesh, cad, reg: frozenset[int], loops_uv, uv, tris, size, extra_xyz=No
     return _finish(mesh, cad, reg, P, quads, trias, n_fixed=len(extra_xyz))
 
 
+#: a new point on the sheet's edge goes to the CAD's edge only from this near (shares of the old edge it was laid on: half
+#: its length is where a half circle stands off it): further off is another edge
+EDGE_ASTRAY = 0.5
+
+
+def _edge_pieces(conn: list[list[int]], nodes: set[int] | None = None) -> list[tuple[int, int, int]]:
+    """The edges only one of these elements has - the sheet's own edge, a hole's - each with the third node of the triangle
+    (quads cut 0-2) it belongs to; only those between `nodes` when given."""
+    use: dict[frozenset, list[tuple[int, int, int]]] = {}
+    for c in conn:
+        if nodes is not None and len(nodes & set(c)) < 2:
+            continue
+        for t in ([c[0], c[1], c[2]], [c[0], c[2], c[3]]) if len(c) == 4 else (c,):
+            for i in range(3):
+                a, b = t[i], t[(i + 1) % 3]
+                if nodes is None or (a in nodes and b in nodes):
+                    use.setdefault(frozenset((a, b)), []).append((a, b, t[(i + 2) % 3]))
+    return [v[0] for v in use.values() if len(v) == 1]
+
+
+def _on_edge(cad, P: np.ndarray, pieces: np.ndarray) -> np.ndarray:
+    """SHMESH-168: points laid along straight pieces of the sheet's edge ((k, 3, 3): their two ends and the node across) put
+    on the CAD's own edge there; one with no such edge near stays."""
+    if cad is None or not hasattr(cad, "to_rim") or not len(P) or not len(pieces):
+        return P
+    on = cad.to_rim(P, sorted({int(f) for f in cad.faces_at(pieces.mean(axis=1))}))
+    if on is None:
+        return P
+    a, ab = pieces[:, 0], pieces[:, 1] - pieces[:, 0]
+    long = np.linalg.norm(ab, axis=1)
+    t = np.clip(np.einsum("pkj,kj->pk", P[:, None] - a, ab) / np.maximum(long ** 2, 1e-300), 0.0, 1.0)
+    laid = np.argmin(np.linalg.norm(P[:, None] - a - t[..., None] * ab, axis=2), axis=1)
+    return np.where((np.linalg.norm(on - P, axis=1) <= EDGE_ASTRAY * long[laid])[:, None], on, P)
+
+
 def _finish(mesh, cad, reg: frozenset[int], P: np.ndarray, quads: list, trias: list, n_fixed: int = 0):
-    """New points P (already on the surface; mesh index len(xyz) + i) and elements (mesh indices): turned the old
-    elements' way, a fold smoothed out (only new points from n_fixed on move), the new mesh built (`reg` dropped).
+    """New points P (already on the surface; mesh index len(xyz) + i) and elements (mesh indices): those on the sheet's own
+    edge put on the CAD's edge, turned the old elements' way, a fold smoothed out (only new points from n_fixed on move,
+    none on the edge), the new mesh built (`reg` dropped).
     Returns ((mesh, new element ids, old -> new node index, P), "") or (None, why)."""
     n0 = len(mesh.xyz)
+    conn = _conn(mesh)
+    # (the area's border to the kept mesh runs between old nodes: an edge one new element has, with a new node, is the sheet's)
+    rim = sorted({v for p in _edge_pieces([*quads, *trias]) for v in p[:2] if max(p[:2]) >= n0 and v >= n0})
+    if rim:
+        old = _edge_pieces(conn, {v for e in reg for v in conn[e]})
+        P = np.array(P, dtype=float)
+        P[np.asarray(rim) - n0] = _on_edge(cad, P[np.asarray(rim) - n0], mesh.xyz[np.asarray(old)] if old else np.zeros((0, 3, 3)))
     allX = np.vstack([mesh.xyz, P])
     quads = _orient(mesh, reg, quads, allX)
     trias = _orient(mesh, reg, trias, allX)
-    conn = _conn(mesh)
     C = np.asarray([mesh.xyz[conn[e]].mean(axis=0) for e in reg])
     N = np.asarray([_normal(mesh.xyz[conn[e]]) for e in reg])
     elems = quads + trias
@@ -2977,7 +3038,7 @@ def _finish(mesh, cad, reg: frozenset[int], P: np.ndarray, quads: list, trias: l
     if bad:
         # (a fold left by laying the area flat is smoothed out first: gmsh's own nodes moved to their neighbours'
         # middle on the surface, a few rounds; the edge and the rings stay)
-        free = set(range(n0 + n_fixed, len(allX)))
+        free = set(range(n0 + n_fixed, len(allX))) - set(rim)
         nb: dict[int, set[int]] = {v: set() for v in free}
         for c in elems:
             for k_, v in enumerate(c):
@@ -3854,6 +3915,26 @@ def _rim_cut(U: np.ndarray, c: np.ndarray, aims: list[np.ndarray], counts: list[
     return np.asarray([at_len(t) for t in ts])
 
 
+#: points between two nodes of a hole's rim, where its CAD edge is followed
+RIM_FOLLOWED = 8
+
+
+def _rim_flat(mesh, cad, rim: list[int], uv) -> np.ndarray:
+    """A hole's rim laid flat along its CAD edge (SHMESH-168): between two nodes the edge itself, not the straight line -
+    a round hole laid finer comes out rounder. Straight where the CAD gives no edge there."""
+    X = mesh.xyz
+    across = {frozenset(p[:2]): p[2] for p in _edge_pieces(_conn(mesh), set(rim))}
+    side = [(a, b, across[frozenset((a, b))]) for a, b in zip(rim, [*rim[1:], rim[0]], strict=True)]
+    f = np.arange(RIM_FOLLOWED)[:, None] / RIM_FOLLOWED
+    on = _on_edge(cad, np.vstack([X[a] + (X[b] - X[a]) * f for a, b, _c in side]), X[np.asarray(side)])
+    out = []
+    for k, (a, b, c) in enumerate(side):
+        # (laid flat as the triangle beside that piece of the rim is)
+        w = np.linalg.lstsq(np.c_[X[b] - X[a], X[c] - X[a]], (on[k * RIM_FOLLOWED:(k + 1) * RIM_FOLLOWED] - X[a]).T, rcond=None)[0]
+        out.append(uv[a] + w.T @ np.asarray([uv[b] - uv[a], uv[c] - uv[a]]))
+    return np.vstack(out)
+
+
 def _o_zone(mesh, cad, rim: list[int], rings: int, args) -> ToolResult | str:
     """The hole zone, structured: the rim laid again, `rings` rings round it, and rows on out to a four-sided loop of
     old nodes running along the panel's own mesh lines (or the face's edge, a feature line) - one O-grid, all quads,
@@ -3884,7 +3965,8 @@ def _o_zone(mesh, cad, rim: list[int], rings: int, args) -> ToolResult | str:
     uv, tris = _flatten(mesh, reg)
     U = np.asarray([uv[v] for v in rim])
     if 0.5 * float(np.sum(U[:, 0] * np.roll(U[:, 1], -1) - np.roll(U[:, 0], -1) * U[:, 1])) < 0:
-        rim, U = rim[::-1], U[::-1]
+        rim = rim[::-1]
+    U = _rim_flat(mesh, cad, rim, uv)
     per = float(np.sum(np.linalg.norm(np.roll(U, -1, axis=0) - U, axis=1)))
     c = U.mean(axis=0)
     ids = sorted(reg)
@@ -4010,9 +4092,10 @@ def _o_zone(mesh, cad, rim: list[int], rings: int, args) -> ToolResult | str:
     mt = max(m0, 4 * int(round(per / (ZONE_RIM_SIZE * h_out) / 4)))
     cap = max(mt + 4, int(per / (ZONE_RIM_FINEST * h_out)))
     if args.get("rim_count"):
-        # (a rim count asked - a mark's size at the hole: kept within a step of it)
+        # (a rim count asked - a mark's size at the hole: only the counts the change is kept with are laid)
         mt = max(ZONE_RIM_MIN, int(args["rim_count"]))
-        m0, cap = max(ZONE_RIM_MIN, mt - 4), mt + 4
+        near_by = int(_count_slack(mt, args))
+        m0, cap = max(ZONE_RIM_MIN, mt - near_by), mt + near_by
     need = rings * per / mt + 0.5 * h_out
     for S, lp, O, ci in cands:
         M = len(lp)
@@ -4202,7 +4285,8 @@ def _o_zone_group(mesh, cad, rims: list[list[int]], rings: int, args) -> ToolRes
     for r in rims:
         U = np.asarray([uv[v] for v in r])
         if 0.5 * float(np.sum(U[:, 0] * np.roll(U[:, 1], -1) - np.roll(U[:, 0], -1) * U[:, 1])) < 0:
-            U = U[::-1]
+            r = r[::-1]
+        U = _rim_flat(mesh, cad, r, uv)
         per = float(np.sum(np.linalg.norm(np.roll(U, -1, axis=0) - U, axis=1)))
         m0 = max(ZONE_RIM_MIN, 4 * math.ceil(ZONE_RIM_KEEP * len(r) / 4))
         Us.append(U)
@@ -6236,6 +6320,11 @@ MARK_RING_SHORT = 1.5
 MARK_STEP = 1.5
 
 
+def _count_slack(want: int, args) -> float:
+    """How far from the count asked round a hole a layout may come out."""
+    return max(2.0, float(args.get("count_slack") or MARK_COUNT_SLACK) * want)
+
+
 def _hole_zone_sized(mesh, cad, rim: list[int], want: int, rings: int, args) -> ToolResult | str:
     """The hole zone (_o_zone) with the rim's count asked: the result, or why not. Refused when the rim came out
     more than a step from the count asked, or not the way asked (finer / coarser than it was)."""
@@ -6252,7 +6341,7 @@ def _hole_zone_sized(mesh, cad, rim: list[int], want: int, rings: int, args) -> 
     now = _rim_count_at(got.mesh, R.mean(axis=0), float(np.sum(np.linalg.norm(np.roll(R, -1, axis=0) - R, axis=1))))
     if now is None:
         return "the hole's rim could not be found again after the zone"
-    if abs(now - want) > max(2.0, float(args.get("count_slack") or MARK_COUNT_SLACK) * want) or (now - n) * (want - n) <= 0:
+    if abs(now - want) > _count_slack(want, args) or (now - n) * (want - n) <= 0:
         return f"the zone laid the rim with {now} divisions where {want} were asked (it had {n})"
     got.facts = {"laid": "zone", "rim": [n, now]}
     got.note = f"asked {want} round the hole: " + got.note

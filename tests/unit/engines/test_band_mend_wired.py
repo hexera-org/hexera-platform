@@ -26,6 +26,16 @@ def test_no_limit_asked_or_already_under_it_runs_no_mend(tmp_path, monkeypatch):
     assert R._band_mended(ws, {"max_non_ortho": 69.0}, {}, bashrc="")[1] == {}
 
 
+def test_a_mesh_past_checkmeshs_own_line_is_mended_with_no_limit_asked(tmp_path, monkeypatch):
+    """22 Dec, a fan: 124 faces past 70 degrees where the blades meet the hub, delivered as they were."""
+    ws, seen = _case(tmp_path, {}), []
+    monkeypatch.setattr(BM, "mend_non_ortho", lambda case, lim: seen.append(lim) or {
+        "changed": True, "limit_deg": lim, "faces_over_before": 124, "faces_over_after": 0, "max_after": 69.5})
+    monkeypatch.setattr(R, "_check", lambda ws, bashrc: {"max_non_ortho": 69.5, "failed_checks": 0})
+    q, rec = R._band_mended(ws, {"max_non_ortho": 82.1, "failed_checks": 0}, {}, bashrc="")
+    assert seen == [70.0] and q["max_non_ortho"] == 69.5 and rec["band_mend"]["changed"]
+
+
 def test_a_mend_that_checks_worse_is_put_back(tmp_path, monkeypatch):
     ws = _case(tmp_path, {"max_non_ortho": 65})
 

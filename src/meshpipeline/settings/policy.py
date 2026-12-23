@@ -171,9 +171,6 @@ DOMAIN_EXTENT_GATE_ENABLED: bool = optional_env("DOMAIN_EXTENT_GATE_ENABLED", "t
 # the engine fallback ladder (pipeline/engine_fallback.py): a run whose engine cannot mesh the
 # shape moves to the next engine that delivers the same approved mesh
 ENGINE_FALLBACK_ENABLED: bool = optional_env("ENGINE_FALLBACK_ENABLED", "true").lower() == "true"
-# TIME-tmp1 (contracts/run_clock.py): the most a whole flow run is held to - every engine it tries -
-# whatever its plan predicts; the bound under it is set from the plan's cells and the machine
-CFD_RUN_TIME_CEILING_S: int = int(optional_env("CFD_RUN_TIME_CEILING_S", "5400"))
 # the hex core's WRAPPED attempt (engines/bodyfit/wrapped_run.py, LAD-cfd-30): at most this long of a user's time, on
 # top of its 60% share of the job; the record's planned minutes, nothing is stopped by it
 BODYFIT_WRAPPED_ATTEMPT_MAX_S: int = int(optional_env("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600"))

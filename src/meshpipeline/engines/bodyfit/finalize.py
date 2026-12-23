@@ -57,15 +57,12 @@ def census_quality(ws: Path, intake_patches: list) -> dict:
     gates and the reviewer; and a mesh too big for the old census (the 5.5M-cell Circle of
     Willis) shipped with no figure at all. When layers were asked and the mesh cannot be
     measured, the record says why instead of saying nothing."""
-    from meshpipeline.engines.ground_plane import is_ground
-    from meshpipeline.engines.layer_census import census, height_quality
+    from meshpipeline.engines.layer_census import body_walls_of, census, height_quality
 
     target, stated, in_dict = requested_layers_for(ws)
     if target <= 0:
         return {}
-    walls = [str(p.get("name")) for p in (intake_patches or [])
-             if str(p.get("type") or "") == "wall" and p.get("name")
-             and not is_ground(str(p.get("name")), "wall")]
+    walls = body_walls_of(ws, intake_patches)
     out: dict = {"layers_requested": target, "layers_stated": stated or None,
                  "layers_in_meshdict": in_dict}
     per, why = census(ws / "constant" / "polyMesh", target, walls, planned_first_m=planned_first_of(ws))
@@ -236,17 +233,17 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     if getattr(R, "review_surface_is_body_only", False):
         for _pn in boundary_patch_names(ws):
             patch_entities.setdefault(_pn, [])
-    # export the VOLUME mesh (foamToVTK) so the reviewer can slice it to see boundary
-    # layers / internal refinement; body bbox from the input STL for inspection regions.
-    volume_path = None
+    # The faces this run made, one file for each patch (engines/boundary_files): the surface, each patch's area and the
+    # wall's distance to the CAD are read off them. A mesh Opus built has no volume file: it looks at the mesh itself.
     try:
-        volume_path = R.export_volume_vtk(ws)
+        from meshpipeline.engines.boundary_files import write_boundary
+        write_boundary(ws)
     except Exception:
-        logger.exception("Executor: foamToVTK volume export failed (non-fatal)")
-    _lap("volume_vtk")
-    # The DELIVERABLE surface: the faces this run actually produced, converted from the VTK
-    # boundary the export above leaves beside the volume. Distinct from the review mesh built
-    # earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
+        logger.exception("Executor: the boundary files were not written (non-fatal)")
+    volume_path = None
+    _lap("boundary_files")
+    # The DELIVERABLE surface: the faces this run actually produced, converted from those files. Distinct from the
+    # review mesh built earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
     # navigate by, and the wrong thing to hand a user, who asked for the surface that was generated.
     try:
         from meshpipeline.engines.surface_deliverable import build_surface_msh
@@ -268,7 +265,7 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             q["cell_need"] = _need_rec
     except Exception:  # noqa: BLE001 - a record, never a reason to fail the finish
         logger.debug("bodyfit finalize: cell need not read", exc_info=True)
-    # each boundary's AREA, off the same VTK boundary: the shared port-area gate holds every
+    # each boundary's AREA, off the same files: the shared port-area gate holds every
     # inlet/outlet to the opening the user declared (engines/region_check.py)
     try:
         from meshpipeline.engines.region_check import patch_areas_from_vtk, recorded_port_openings
@@ -299,7 +296,7 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     # metric just measures the deviation. Engines that do not body-fit a reference simply
     # don't define the hook, so there is NO engine-name list here (capability by declaration).
     _ref_fn = getattr(R, "surface_capture_reference", None)
-    if callable(_ref_fn) and volume_path:
+    if callable(_ref_fn):
         try:
             from meshpipeline.cad.surface_checks import surface_deviation
             _pair = _ref_fn(ws, patch_types)

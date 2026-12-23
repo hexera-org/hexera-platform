@@ -147,11 +147,22 @@ def test_a_limit_typed_at_a_mark_stays_one_the_solid_quality_pass_aims_at():
     assert flow[MR.MARK_LOCAL] and not [x for x in flow.get("limits") or [] if "aspect" in str(x.get("measure"))]
 
 
-def test_the_change_run_starts_on_the_engine_that_delivered():
+@pytest.mark.parametrize(("made_with", "result", "is_now"), [
+    ("snappy", None, "snappy"),                                                         # building: its card's
+    ("snappy", {"engine": "snappy"}, "snappy"),
+    ("bodyfit", {"engine": "gmsh", "engine_ladder": {"delivered_by": "gmsh"}}, "gmsh"),   # went on with another
+    ("bodyfit", {"engine": "gmsh", "engine_ladder": {"delivered_by": ""}}, "gmsh"),       # that one failed as well
+    ("cfmesh", {"status": "failed"}, "cfmesh"), ("", None, "")])
+def test_a_run_s_mesher_has_one_answer_for_the_list_a_change_of_its_mesh_and_opus(made_with, result, is_now):
     from types import SimpleNamespace
 
-    from meshpipeline.engines.registry import engine_names
-    eng = next(iter(sorted(engine_names())))
-    parent = SimpleNamespace(final_result={"engine": eng}, mesh_engine="")
-    assert CR.delivered_engine(parent) == eng
-    assert CR.delivered_engine(SimpleNamespace(final_result=None, mesh_engine="nope")) == ""
+    from meshpipeline.application.build_ledger_db import job_fields
+    from meshpipeline.application.run_facts import mesher_of_job, of_final_result
+    from meshpipeline.engines.registry import engine_label
+    job = SimpleNamespace(dispatch_payload={"mesh_engine": made_with}, final_result=result,
+                          status="succeeded" if (result or {}).get("engine") else "failed" if result else "running")
+    assert mesher_of_job(job) == is_now == job_fields(job)["engine"]
+    if (result or {}).get("engine"):
+        assert of_final_result(result)["engine"] == engine_label(is_now)
+    assert CR.change_payload({"job_id": "a", "mesh_engine": made_with}, job_id="b", brief="", engine=mesher_of_job(job))[
+        "mesh_engine"] == is_now

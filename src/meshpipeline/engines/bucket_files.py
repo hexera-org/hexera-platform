@@ -63,8 +63,6 @@ REVIEW_SURFACE_FILE = "review_surface.msh"
 KEEP_FROM_BYTES = 256 * 1024 * 1024
 #: Files no worker step reads past their presence: the solver decks of any mesh.
 DECKS = ("mesh.inp", "mesh.bdf", "mesh.cdb", "mesh.unv")
-#: A flow mesh's solver files (engines/cfd_exports.FILES): download-only, like the decks.
-FLOW_EXPORTS = ("export_openfoam_case.zip", "export_fluent.zip", "export_ensight.zip")
 #: gmsh's own mesh, kept only for an FEA plan (its worker readers have stand-ins - the viewer and
 #: the reviewer). A flow mesh's mesh.msh is the boundary the worker's gates read: it comes home.
 FEA_MESH = "mesh.msh"
@@ -86,10 +84,18 @@ STAND_INS = (KEPT_FILE, VIEWER_MESH_FILE, REVIEW_SURFACE_FILE, FETCHED_FILE, PLA
 #: How each file is packed: DEFLATE at level 1 (the delivery's bundle at level 9 took 93 minutes on
 #: the worker for a 22 GB polyMesh; the mesher packs it once, fast, on all its CPUs), in pieces of
 #: PACK_PIECE_BYTES, each ending on a sync flush so the pieces join as one stream (the same bytes for
-#: the same file, so a retried delivery stores the same bundle), compressed in parallel, in order.
+#: the same file, so a retried delivery stores the same bundle), compressed on every core, in order.
+#: A piece is some 0.1 s of a core: small enough that a 50 MB file is shared out, far past DEFLATE's
+#: own 32 kB window, so cutting there costs nothing in size.
 GZIP_LEVEL = 1
-PACK_PIECE_BYTES = 64 * 1024 * 1024
-PACK_THREADS = 8
+#: the level of what is packed where nobody waits on a slow core: a bundle a user downloads, made on every core. On the
+#: 657 MB of solver files of a 2 M element mesh, four cores: level 1 1.1 s and 162 MB, 3 2.2 s and 151 MB, 4 2.2 s and
+#: 143 MB, 6 7.0 s and 134 MB, 9 41 s and 130 MB (one core, as it was: 125 s) - level 4 is where time starts to buy little
+BUNDLE_LEVEL = 4
+PACK_PIECE_BYTES = 8 * 1024 * 1024
+#: a file whose first piece packs to no less than this share of itself is packed already (a zip, a
+#: picture): the rest of it goes in as it is
+PACKED_ALREADY = 0.97
 _CHUNK = 8 * 1024 * 1024
 _BLOCK = tarfile.BLOCKSIZE          # 512
 _RECORD = tarfile.RECORDSIZE        # 20 blocks: tar pads its end to this
@@ -118,7 +124,7 @@ def keepable(workspace) -> list[Path]:
     """The files of `workspace` that stay in the bucket: big (KEEP_FROM_BYTES) and in KEEPABLE -
     the decks always, gmsh's mesh for an FEA plan. Largest first."""
     ws = Path(workspace)
-    names = list(DECKS) + list(FLOW_EXPORTS) + ([FEA_MESH] if (ws / FEA_PLAN).is_file() else [])
+    names = list(DECKS) + ([FEA_MESH] if (ws / FEA_PLAN).is_file() else [])
     out = []
     for name in names:
         p = ws / name
@@ -157,52 +163,66 @@ def _padding(n: int) -> bytes:
     return b"\0" * (_BLOCK - rem) if rem else b""
 
 
-def _deflate_piece(data: bytes) -> bytes:
+def _cores() -> int:
+    from meshpipeline.cad.fork_map import limits
+    return max(1, int(limits()["cpus"]))
+
+
+def _deflate_piece(data: bytes | memoryview, level: int = GZIP_LEVEL) -> bytes:
     """`data` as raw DEFLATE ending on a sync flush: byte-aligned, not final, so pieces made apart -
     in parallel, on another machine - joined end to end are ONE deflate stream (pigz's method). The
     bundle wraps them in a single gzip member: every reader reads it, a stream reader included
     (Python's tarfile "r|gz" refuses a file of many gzip members)."""
-    z = zlib.compressobj(GZIP_LEVEL, zlib.DEFLATED, -15)
+    z = zlib.compressobj(level, zlib.DEFLATED, -15)
     return z.compress(data) + z.flush(zlib.Z_SYNC_FLUSH)
 
 
-def pack(src: Path, sink: BinaryIO, *, threads: int | None = None) -> tuple[int, int, str, int]:
-    """Write `src` to `sink` as raw DEFLATE pieces of its tar data (the bytes, then the padding to
-    the next 512-byte block): one piece per PACK_PIECE_BYTES, compressed `threads` at a time and
-    written in order. Returns (the file's bytes, the object's bytes, the object's md5, the CRC-32
-    of the tar data - what the bundle's gzip trailer is made from)."""
+def _pieces(path: Path, pool, ahead: int, level: int = GZIP_LEVEL) -> Iterator[tuple[bytes, int, int]]:
+    """A file's tar data (its bytes, then the padding to the next 512-byte block) deflated on `pool`, at most `ahead`
+    pieces held: (the packed piece, the CRC-32 and the length of what is in it), in order."""
     from collections import deque
-    from concurrent.futures import ThreadPoolExecutor
 
-    md5 = hashlib.md5()  # noqa: S324 - an integrity check against the store's own md5, not a secret
-    raw = out = crc = 0
-    size = src.stat().st_size
-    workers = max(1, int(threads or PACK_THREADS))
-
-    def put(b: bytes) -> None:
-        nonlocal out
-        if b:
-            sink.write(b)
-            md5.update(b)
-            out += len(b)
-
-    with src.open("rb") as fh, ThreadPoolExecutor(max_workers=workers) as pool:
-        pending: deque = deque()
+    def packed(data: bytes, level: int) -> tuple[bytes, int, int]:
+        return _deflate_piece(data, level), zlib.crc32(data), len(data)
+    size, n = path.stat().st_size, 0
+    waiting: deque = deque()
+    with path.open("rb") as fh:
         while chunk := fh.read(PACK_PIECE_BYTES):
-            raw += len(chunk)
-            if raw >= size:
-                chunk += _padding(raw)          # the last piece carries tar's padding
-            crc = zlib.crc32(chunk, crc)
-            pending.append(pool.submit(_deflate_piece, chunk))
-            while len(pending) >= 2 * workers:  # bounded: only so many pieces in memory
-                put(pending.popleft().result())
-        while pending:
-            put(pending.popleft().result())
-    if raw != size:
-        raise KeptFileError(f"{src.name} changed while it was packed")
-    if raw == 0:
-        put(_deflate_piece(b""))
-    return raw, out, md5.hexdigest(), crc
+            n += len(chunk)
+            if n >= size:
+                chunk += _padding(n)            # the last piece carries tar's padding
+            if n == len(chunk) and n < size:
+                first = packed(chunk, level)
+                if len(first[0]) >= PACKED_ALREADY * len(chunk):
+                    level = 0
+                yield first
+                continue
+            waiting.append(pool.submit(packed, chunk, level))
+            if len(waiting) >= ahead:
+                yield waiting.popleft().result()
+    while waiting:
+        yield waiting.popleft().result()
+    if n != size:
+        raise KeptFileError(f"{path.name} changed while it was packed")
+
+
+def pack(src: Path, sink: BinaryIO, *, pool=None, ahead: int = 0) -> tuple[int, int, str, int]:
+    """Write `src` to `sink` as raw DEFLATE pieces of its tar data (the bytes, then the padding to
+    the next 512-byte block): one piece per PACK_PIECE_BYTES, compressed on `pool` (this process's
+    cores, when none is given) and written in order. Returns (the file's bytes, the object's bytes,
+    the object's md5, the CRC-32 of the tar data - what the bundle's gzip trailer is made from)."""
+    if pool is None:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(_cores()) as mine:
+            return pack(src, sink, pool=mine)
+    md5 = hashlib.md5()  # noqa: S324 - an integrity check against the store's own md5, not a secret
+    out = crc = 0
+    size = src.stat().st_size
+    for data, c, n in _pieces(src, pool, ahead or 2 * _cores()) if size else [(_deflate_piece(b""), 0, 0)]:
+        sink.write(data)
+        md5.update(data)
+        out, crc = out + len(data), crc32_combine(crc, c, n)
+    return size, out, md5.hexdigest(), crc
 
 
 def write_record(workspace, kept: Iterable[Kept]) -> None:
@@ -257,7 +277,7 @@ def write_stand_ins(workspace) -> list[str]:
 
 
 def keep(workspace, *, bucket: str, output_key: str,
-         writer: Callable[[str, str], Any], parallel: int = 4) -> list[Kept]:
+         writer: Callable[[str, str], Any]) -> list[Kept]:
     """Send the big files of `workspace` home on their own (the module text): the stand-ins first,
     then each packable file packed to `writer(bucket, key)` - a context manager giving a binary
     writer - and removed here once stored (the archive then carries the rest); then the record,
@@ -273,18 +293,20 @@ def keep(workspace, *, bucket: str, output_key: str,
     if stays:
         write_stand_ins(ws)
     run = uuid.uuid4().hex
+    cores = _cores()
+    sent = min(cores, len(files))              # files on their way at once, the cores shared between them
 
     def one(p: Path) -> Kept:
         rel = p.relative_to(ws).as_posix()
         key = object_key(output_key, rel, run)
         mode = p.stat().st_mode & 0o7777
         with writer(bucket, key) as sink:
-            raw, gz, md5, crc = pack(p, sink)
+            raw, gz, md5, crc = pack(p, sink, pool=pool, ahead=max(2, 2 * cores // sent))
         return Kept(rel=rel, bucket=bucket, key=key, bytes=raw, gz_bytes=gz, gz_md5=md5, mode=mode,
                     fetch=p not in stays, crc32=crc)
 
-    with ThreadPoolExecutor(max_workers=max(1, min(parallel, len(files)))) as pool:
-        kept = list(pool.map(one, files))      # zlib and the upload release the GIL
+    with ThreadPoolExecutor(cores) as pool, ThreadPoolExecutor(sent) as streams:
+        kept = list(streams.map(one, files))   # zlib and the upload release the GIL
     # the record first: a file is only removed here once its record says where it is
     write_record(ws, kept)
     for k in kept:
@@ -590,51 +612,69 @@ def bundle_entries(workspace, members: Iterable[str], prefix: str) -> list[tuple
     return out
 
 
-def bundle_chunks(entries: list[tuple[str, Path | None, Kept | None]], opener: Opener) -> Iterator[bytes]:
-    """The deterministic .tar.gz of `entries`, streamed: ONE gzip member whose deflate stream is
-    each header and each local file compressed here, each kept file's object passed through as it
+def workspace_entries(workspace) -> list[tuple[str, Path | None, Kept | None]]:
+    """Every file and folder of `workspace` as archive entries, its children at the root."""
+    ws = Path(workspace)
+    return [(p.relative_to(ws).as_posix(), p, None) for p in sorted(ws.rglob("*"))]
+
+
+#: One entry of an archive: its name, and what it is made from - a local file or folder, bytes made here, or a kept file
+Entry = tuple[str, Path | bytes | None, Kept | None]
+
+
+def bundle_chunks(entries: Iterable[Entry], opener: Opener | None = None, *, as_new: bool = True,
+                  level: int = GZIP_LEVEL) -> Iterator[bytes]:
+    """The .tar.gz of `entries`, streamed (`as_new`: with no times or owners, so the same files give the same bytes;
+    else each file's own): ONE gzip member whose deflate stream is
+    each header and each local file compressed here, on every core, each kept file's object passed through as it
     is stored (raw DEFLATE pieces on sync flushes join as one stream), and tar's end; its trailer's
     CRC-32 is combined from each part's own. Every gzip reader reads it - a stream reader too -
     and nothing is written to disk."""
     import io
     import struct
-    probe = tarfile.open(fileobj=io.BytesIO(), mode="w")      # builds headers only; writes nothing
+    from concurrent.futures import ThreadPoolExecutor
+    probe = tarfile.open(fileobj=io.BytesIO(), mode="w")      # builds headers only; writes nothing, follows no link
+    cores = _cores()
     written = crc = 0
 
     def local(data: bytes) -> bytes:
         nonlocal written, crc
         written += len(data)
         crc = zlib.crc32(data, crc)
-        return _deflate_piece(data)
+        return _deflate_piece(data, level)
 
     yield _GZIP_HEADER
-    for name, path, k in entries:
-        if k is not None:
-            ti = tarfile.TarInfo(name)
-            ti.size, ti.mode, ti.type = int(k.bytes), int(k.mode), tarfile.REGTYPE
-            yield local(_header(_norm(ti)))
-            yield from packed_chunks(k, opener)
-            span = k.bytes + len(_padding(k.bytes))
-            crc = crc32_combine(crc, k.crc32, span)
-            written += span
-            continue
-        assert path is not None
-        ti = _norm(probe.gettarinfo(str(path), arcname=name))
-        yield local(_header(ti))
-        if ti.isreg():
-            z = zlib.compressobj(GZIP_LEVEL, zlib.DEFLATED, -15)
-            n = 0
-            with path.open("rb") as fh:
-                while chunk := fh.read(_CHUNK):
-                    n += len(chunk)
-                    crc = zlib.crc32(chunk, crc)
-                    out = z.compress(chunk)
-                    if out:
-                        yield out
-            pad = _padding(n)
-            crc = zlib.crc32(pad, crc)
-            yield z.compress(pad) + z.flush(zlib.Z_SYNC_FLUSH)
-            written += n + len(pad)
+    with ThreadPoolExecutor(cores) as pool:
+        for name, path, k in entries:
+            if k is not None:
+                ti = tarfile.TarInfo(name)
+                ti.size, ti.mode, ti.type = int(k.bytes), int(k.mode), tarfile.REGTYPE
+                yield local(_header(_norm(ti)))
+                assert opener is not None
+                yield from packed_chunks(k, opener)
+                span = k.bytes + len(_padding(k.bytes))
+                crc = crc32_combine(crc, k.crc32, span)
+                written += span
+                continue
+            assert path is not None
+            if isinstance(path, bytes):
+                ti = tarfile.TarInfo(name)
+                ti.size = len(path)
+                yield local(_header(_norm(ti)) + path + _padding(len(path)))
+                continue
+            if as_new:
+                # (two names of one file are two files, never a link)
+                probe.inodes.clear()  # type: ignore[attr-defined]
+            got = probe.gettarinfo(str(path), arcname=name)
+            if got is None:                                    # (a socket or the like: no file to carry)
+                continue
+            if as_new and got.issym():                         # (what it points at may be anywhere: never sent)
+                raise KeptFileError(f"{name} is a link")
+            yield local(_header(_norm(got) if as_new else got))
+            if got.isreg() and got.size:
+                for data, c, n in _pieces(path, pool, 2 * cores, level):
+                    yield data
+                    crc, written = crc32_combine(crc, c, n), written + n
     end = b"\0" * (2 * _BLOCK)
     rem = (written + len(end)) % _RECORD
     end += b"\0" * (_RECORD - rem) if rem else b""
@@ -643,6 +683,20 @@ def bundle_chunks(entries: list[tuple[str, Path | None, Kept | None]], opener: O
     last = zlib.compressobj(GZIP_LEVEL, zlib.DEFLATED, -15)
     yield last.compress(end) + last.flush(zlib.Z_FINISH)           # the stream's final block
     yield struct.pack("<II", crc & 0xFFFFFFFF, written & 0xFFFFFFFF)
+
+
+def gzipped(data: bytes, level: int = GZIP_LEVEL) -> bytes:
+    """`data` as one gzip member, deflated in pieces on every core: any gzip reader reads it, and the same data gives the
+    same bytes."""
+    import struct
+    from concurrent.futures import ThreadPoolExecutor
+    view = memoryview(data)
+    with ThreadPoolExecutor(_cores()) as pool:
+        packed = list(pool.map(lambda a: _deflate_piece(view[a:a + PACK_PIECE_BYTES], level),
+                               range(0, len(view), PACK_PIECE_BYTES)))
+    last = zlib.compressobj(level, zlib.DEFLATED, -15)
+    return b"".join([_GZIP_HEADER, *packed, last.flush(zlib.Z_FINISH),
+                     struct.pack("<II", zlib.crc32(view) & 0xFFFFFFFF, len(view) & 0xFFFFFFFF)])
 
 
 def release(workspace, deleter: Callable[[str, str], None]) -> int:
@@ -659,8 +713,8 @@ def release(workspace, deleter: Callable[[str, str], None]) -> int:
     return gone
 
 
-__all__ = ["DECKS", "FEA_MESH", "FETCHED_FILE", "KEEP_FROM_BYTES", "KEPT_FILE", "PACK_FROM_BYTES",
-           "PLACE_INDEX_FILE", "REVIEW_SURFACE_FILE", "STAND_INS", "VIEWER_MESH_FILE", "Kept", "KeptFileError", "bundle_chunks",
-           "bundle_entries", "clear", "fetch", "keep", "keepable", "kept", "object_key", "pack", "packable",
-           "packed_chunks", "present", "raw_chunks", "read_record", "release", "write_record",
+__all__ = ["BUNDLE_LEVEL", "DECKS", "FEA_MESH", "FETCHED_FILE", "KEEP_FROM_BYTES", "KEPT_FILE", "PACK_FROM_BYTES",
+           "PLACE_INDEX_FILE", "REVIEW_SURFACE_FILE", "STAND_INS", "VIEWER_MESH_FILE", "Entry", "Kept", "KeptFileError",
+           "bundle_chunks", "bundle_entries", "clear", "fetch", "gzipped", "keep", "keepable", "kept", "object_key", "pack", "packable",
+           "packed_chunks", "present", "raw_chunks", "read_record", "release", "workspace_entries", "write_record",
            "write_stand_ins"]

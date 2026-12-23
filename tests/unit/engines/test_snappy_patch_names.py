@@ -101,7 +101,6 @@ snappyHexMesh() { _mesh; }
 def test_the_leak_is_closed_under_the_private_name_and_the_mesh_keeps_its_names(tmp_path, monkeypatch, ranks):
     monkeypatch.setattr(N, "_rank_count", lambda **_k: ranks)
     monkeypatch.setattr(N, "_measure", lambda *_a, **_k: None)
-    monkeypatch.setattr(N, "_export_volume_timed", lambda *_a, **_k: 0.0)
     ws = _case(tmp_path)
     (ws / "system" / "createPatchDict").unlink()
     (ws / "constant" / "triSurface").mkdir(parents=True)

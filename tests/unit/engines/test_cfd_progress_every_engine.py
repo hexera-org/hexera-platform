@@ -472,7 +472,7 @@ def test_an_over_size_fill_moves_the_run_to_another_engine(monkeypatch, tmp_path
     # a passage-sized 3D fill is a 3D internal flow with its upload: Opus's run (re-audit 8 tests ROUTE 23), so the
     # reading is its ladder record's (engine_fallback.final_record) - Opus's route, not the ladder, decides what next
     state = {"engine": "gmsh", "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
-             "geometry": {"ref": KP.upload_ref("manifold.step")}, "job_id": "j",
+             "geometry": {"ref": KP.upload_ref("manifold.ecxml")}, "job_id": "j",
              "executor_success": False, "executor_failed_gate": "finalize",
              "executor_failure_cause": ref.cause, "executor_failure_facts": dict(ref.facts)}
     assert opus_run.owner_of(state) == opus_run.OWNER_OPUS

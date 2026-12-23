@@ -67,8 +67,10 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
                 "skew_faces": 0, "skew_fraction": 0.0}
     _reg = f" -region {region}" if region else ""
     cmd = f"source {bashrc} >/dev/null 2>&1 && checkMesh -constant{_reg}"
-    proc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
-                       capture_output=True, text=True, timeout=900)
+    from meshpipeline.engines.binary_twin import binary_twin
+    with binary_twin(ws, bashrc=bashrc, region=region) as case:
+        proc = run_guarded(["bash", "-lc", cmd], cwd=str(case), env=_foam_env(),
+                           capture_output=True, text=True, timeout=900)
     out = proc.stdout + proc.stderr
     q: dict = {"mesh_ok": "Mesh OK" in out}
     for k, pat in _CM.items():

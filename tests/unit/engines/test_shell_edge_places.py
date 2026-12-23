@@ -84,9 +84,3 @@ def test_the_row_measures_the_elements_touching_the_edge():
     assert row["applied"] is True and row["met"] is True, row
     assert 0.9 <= row["measured"] <= 1.1 and "on a shell it is an edge; the elements along it are about 1" in row["delivered"]
     assert f"({n} elements)" in row["delivered"]
-
-
-def test_with_shapes_leaves_a_reading_with_no_hole_or_pick_as_it_is():
-    places = {"status": "used", "entries": [{"quote": "5 mm on part 2", "ask": "size", "min_mm": 5.0, "max_mm": 5.0,
-                                             "targets": [{"id": "Part_2", "area": False}]}]}
-    assert SP.with_shapes(places, None) is places and "tris_mm" not in str(places)

@@ -27,9 +27,6 @@ TYPED_WAY_ON = re.compile(r"\b(?:say|tell me|tell us|reply|type)\b", re.I)
 
 def _world(monkeypatch) -> World:
     world = World(monkeypatch, _Model())
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     return world
 
 

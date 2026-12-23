@@ -30,8 +30,10 @@ export function ageWords(iso, now = Date.now()) {
   return d < 14 ? `${d} d ago` : `${Math.floor(d / 7)} w ago`;
 }
 
-const MARK = { ok: "status--ok", warn: "status--warn", bad: "status--fail", live: "status--run" };
-const DOT = { ok: "ok", warn: "warn", bad: "bad", live: "live" };
+/* the tones the server gives a run or a project (application/projects.py mark): a mesh delivered, none made, running;
+   any other is grey */
+const MARK = { ok: "status--ok", bad: "status--fail", live: "status--run" };
+const DOT = { ok: "ok", bad: "bad", live: "live" };
 
 /** Where a project opens: its newest run's page (the chat with everything), else its conversation. */
 export function projectHref(p, base = "/runs") {

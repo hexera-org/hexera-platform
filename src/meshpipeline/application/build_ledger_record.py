@@ -213,6 +213,8 @@ def measured_of(numbers: Mapping | None, summary: Mapping | None = None) -> dict
     _put(out, "size_max_mm", size.get("max"))
     g = n.get("growth") if isinstance(n.get("growth"), Mapping) else {}
     _put(out, "growth_max", g.get("max"))
+    gap = n.get("gap_to_cad") if isinstance(n.get("gap_to_cad"), Mapping) else {}
+    _put(out, "cad_gap_max_mm", gap.get("max_mm"))
     lay = s.get("layers") if isinstance(s.get("layers"), Mapping) else {}
     _put(out, "layers_built", lay.get("all"))
     cfd = s.get("cfd") if isinstance(s.get("cfd"), Mapping) else {}

@@ -42,10 +42,10 @@ def test_each_cube_size_reaches_to_where_the_tetrahedra_are_twice_its_edge():
 
 
 def test_the_wake_keeps_cubes_no_larger_than_its_cell():
-    assert HX.wake_level(0.32, 0.02, 5) == 4                  # 0.32 / 2^4 = 0.02
-    assert HX.wake_level(0.32, 0.03, 5) == 4
-    assert HX.wake_level(0.32, 0.5, 5) == 0
-    assert HX.wake_level(0.32, 1e-9, 5) == 5
+    assert HX.region_level(0.32, 0.02) == 4                  # 0.32 / 2^4 = 0.02
+    assert HX.region_level(0.32, 0.03) == 4
+    assert HX.region_level(0.32, 0.5) == 0
+    assert HX.region_level(0.32, 0.004) == 7                   # finer than the wall's own cubes: they halve on
 
 
 def test_the_cut_leaves_a_band_its_first_cells_thick_at_its_thinnest():
@@ -106,13 +106,14 @@ def test_a_body_on_the_ground_takes_the_cubes():
     assert HX.choose(_spec(ground={"name": "ground", "axis": 2, "side": "min", "at_m": -0.5})) == (True, "")
 
 
-def test_the_floor_is_a_wall_face_of_the_cube_block():
+def test_the_floor_is_a_wall_of_the_box():
     g = {"name": "ground", "axis": 2, "side": "min", "at_m": -0.5}
     assert HB.ground_face(_spec(ground=g)) == (2, 0)
     assert HB.ground_face(_spec()) is None
-    text = HB.block_mesh_dict(_spec(ground=g), HX.plan_core(_spec()))
-    assert "ground { type wall; faces ((0 3 2 1)); }" in text
-    assert "(0 3 2 1)" not in text.split("ground {")[0]          # the floor is not also far field
+    six = [{"box": (d, s), "startFace": 0, "nFaces": 1} for d in range(3) for s in (0, 1)]
+    got = {p["box"]: (p["name"], p["type"]) for p in HB.box_patches(_spec(ground=g), six, internal=False)}
+    assert got[(2, 0)] == ("ground", "wall")                     # the floor is not also far field
+    assert {got[b] for b in got if b != (2, 0)} == {(_spec()["far_name"], "patch")}
 
 
 def test_a_face_that_is_not_open_far_field_steps_aside():
@@ -544,31 +545,26 @@ _TET = np.array([[0.0, 0.0, 0.0], [0.01, 0.0, 0.0], [0.0, 0.01, 0.0], [0.0, 0.0,
 _TET_FACES = ((0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2))
 
 
-def _tet_case(case, pts, join):
-    pm = case / "constant" / "polyMesh"
-    pm.mkdir(parents=True)
-    HB.write_points(pm, pts)
-    for name, cls, rows in (("faces", "faceList", [f"3({a} {b} {c})" for a, b, c in _TET_FACES]),
-                            ("owner", "labelList", ["0"] * 4), ("neighbour", "labelList", [])):
-        (pm / name).write_text(HB._HDR.format(cls=cls, extra="", obj=name)
-                               + "\n".join([str(len(rows)), "(", *rows, ")"]) + "\n")
-    HB.write_boundary(pm, [{"name": join, "nFaces": 1, "startFace": 0, "body": " type patch; nFaces 1; startFace 0; "},
-                           {"name": "body", "nFaces": 3, "startFace": 1, "body": " type wall; nFaces 3; startFace 1; "}])
+def _tet(pts, join) -> dict:
+    return {"points": np.asarray(pts, float), "verts": np.array(_TET_FACES).ravel(), "size": np.full(4, 3),
+            "owner": np.zeros(4, int), "neighbour": np.zeros(0, int), "n_cells": 1,
+            "patches": [{"name": join, "type": "patch", "startFace": 0, "nFaces": 1},
+                        {"name": "body", "type": "wall", "startFace": 1, "nFaces": 3}]}
 
 
 def test_join_points_the_layer_shrink_slid_are_put_back_on_the_cubes(tmp_path):
     from meshpipeline.engines import cfd_cell_measures as CM
-    core = tmp_path / HX.CORE_DIR / "core"
-    _tet_case(core, _TET + 1e-13, HX.JOIN_CORE)
+    from meshpipeline.engines import foam_write
+    from meshpipeline.engines.bodyfit import cube_tree as CT
+    CT.save(tmp_path / HX.CORE_DIR / "core", _tet(_TET + 1e-13, HX.JOIN_CORE))
     slid = _TET.copy()
     slid[[0, 1, 2]] += [4e-5, -3e-5, 2e-5]
     slid[3] += 1e-3                                   # off the join: the shrink's own move stays
-    _tet_case(tmp_path, slid, HX.JOIN_BAND)
+    foam_write.write(tmp_path / "constant" / "polyMesh", _tet(slid, HX.JOIN_BAND))
     out = HB.pin_join(tmp_path, {HX.SPEC_KEY: {"cube_min_m": 0.01}})
     assert out["join_points_put_back"] == 3
     got = CM.read(tmp_path)["points"]
-    want = CM.read(core)["points"]
-    assert np.array_equal(got[:3], want[:3])
+    assert got[:3] == pytest.approx(_TET[:3] + 1e-13, abs=1e-14)
     assert got[3] == pytest.approx(slid[3])
 
 
@@ -840,11 +836,3 @@ def test_a_band_round_two_pieces_far_apart_is_one_volume_between_the_joins_two_s
     assert len(C) > 0 and not inside_wall.any() and in_join.all()
     assert (C[:, 0] < 5).any() and (C[:, 0] > 5).any()                       # both bands filled
     assert HB.BANDS_MAX >= 2
-
-
-def test_a_stopped_core_never_says_the_command_line():
-    import subprocess
-    t = HB.stop_reason(subprocess.TimeoutExpired(["bash", "-lc", "source /x/bashrc && mpirun -np 4 snappyHexMesh"], 812.0))
-    assert "bash" not in t and "mpirun" not in t and "812 s" in t
-    c = HB.stop_reason(subprocess.CalledProcessError(1, ["bash", "-lc", "mpirun snappyHexMesh"]))
-    assert "mpirun" not in c and "bash" not in c

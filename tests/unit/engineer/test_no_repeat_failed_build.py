@@ -84,3 +84,42 @@ def test_a_failed_build_is_not_run_again_in_the_next_turn(tmp_path):
     assert [b for b, _c in ran] == ["b1"]
     said = json.dumps([m for r in eng.requests for m in r[0] if m.get("role") == "tool"])
     assert "already tried, same failure" in said and "built as b1" in said
+
+
+def test_a_build_that_stopped_at_a_spot_does_not_count_against_one_that_gets_itself_through():
+    builds = {"b1": _rec(False, SIZE2, "stopped at one spot: the surface mesh crosses itself at F1")}
+    assert S._failed_before(builds, "gmsh", SIZE2, "/p/a.step")[0] == "b1"          # Opus's own repeat: still refused
+    assert S._failed_before(builds, "gmsh", SIZE2, "/p/a.step", asked=frozenset({"b1"})) is None
+    builds["b2"] = _rec(False, SIZE2, PLC)
+    assert S._failed_before(builds, "gmsh", SIZE2, "/p/a.step", asked=frozenset({"b1"}))[0] == "b2"
+
+
+@gmsh_needed
+def test_the_safety_mesh_runs_once_after_a_stop_at_a_spot_and_gets_itself_through(tmp_path):
+    from tests.unit.engineer import synthetic_parts as SP
+    from tests.unit.engineer.recorded import checker_passes, decide, derived, session
+
+    line = {"id": "A1", "says": "blocks about 6 mm", "kind": "asked",
+            "measure": {"what": "element_size", "where": ["all"]}, "target": 6.0, "tolerance_pct": 10}
+    size = ("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived("asked 6 mm")}})
+    plan = ("state_plan", {"message": "Blocks at about 6 mm.", "acceptance": [line]})
+    eng = Recorded([reply(size, plan, ("build", {}))],
+                   when_empty=reply(decide("deliver", "it failed"), ("report", {"message": "It fails."})))
+    s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes())
+    route = s.routes["gmsh"]
+    ran: list[tuple[str, bool]] = []
+
+    def stops(run_dir, build_id, controls, **_kw):
+        ran.append((build_id, route.spots))
+        folder = run_dir / "builds" / build_id
+        folder.mkdir(parents=True, exist_ok=True)
+        if route.spots:
+            (folder / "spot.json").write_text(json.dumps({"kind": "crossing", "why": "it crosses itself at F1"}))
+        return BuildResult(build_id=build_id, ok=False, seconds=0.1, engine="gmsh",
+                           error="stopped at one spot: it crosses itself at F1" if route.spots else PLC)
+
+    route.build = stops
+    asyncio.run(s.turn("blocks about 6 mm"))
+    assert ran == [("b1", True), ("b2", False)]
+    asyncio.run(s.turn("and now?"))
+    assert ran == [("b1", True), ("b2", False)]                                # the safety mesh failed: not run again

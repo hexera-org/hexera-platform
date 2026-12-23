@@ -18,6 +18,7 @@ from types import SimpleNamespace
 import pytest
 from test_standard_questionnaire import SID, OpusChat, World, _Model
 from tests.unit.agents.intake import kept_part
+from tests.unit.said_route import said_route
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.application import engineer_chat as EC
@@ -72,8 +73,6 @@ async def _world(monkeypatch, name: str) -> World:
     world.session.geometry_source = SimpleNamespace(id=world.session.geometry_source_id, owner_id="alice",
                                                     object_key=f"uploads/{name}", sha256="0" * 64, size_bytes=1000,
                                                     original_filename=name, suffix_hint="")
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     return world
 
 
@@ -85,11 +84,10 @@ def _no_plan_step(world) -> bool:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("first,name,analysis", OPUS_PARTS)
 async def test_no_intake_word_reader_runs_on_opus_part_before_the_plan_step(monkeypatch, first, name, analysis):
-    from meshpipeline.application import purpose_map as pm
     world = await _world(monkeypatch, name)
     opus = OpusChat(world, monkeypatch, reply="Opus answers.")
     await world.say(first)
-    world.session.messages = pm.with_route_set(world.session.messages, analysis, opus=True)
+    world.session.messages = said_route(world.session.messages, analysis)
     hit = _tripwires(monkeypatch)
     for words in WORDS:
         assert EC.owns(world.session) and _no_plan_step(world), words
@@ -98,20 +96,6 @@ async def test_no_intake_word_reader_runs_on_opus_part_before_the_plan_step(monk
         assert len(opus.asked) == asked + 1, words                    # the turn is Opus's
     assert hit == [], hit                                             # and no word reader of the intake ran
     assert not world.dispatched
-
-
-@pytest.mark.asyncio
-async def test_the_same_words_on_a_kept_shell_reach_the_kept_replies(monkeypatch):
-    """The control: on a kept FEA shell (Opus said so; the stage settled the shell) the same words reach the kept
-    replies the tripwires watch - so their silence on Opus's part above is the guard, not a harness that never gets
-    there."""
-    from test_standard_questionnaire import SHELL, SHELL_DECL, _run
-    world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL)], kept="shell")
-    assert not EC.owns(world.session)
-    hit = _tripwires(monkeypatch)
-    for words in WORDS:
-        await world.say(words)
-    assert hit, "no kept reply was reached"
 
 
 # --------------------------------------------------------------- the model reading: its own guard (model_spec)
@@ -123,28 +107,12 @@ def test_the_notes_reader_never_reads_on_opus_part_whoever_asks(monkeypatch):
     from meshpipeline.application import model_spec as SPEC
     hit = _tripwires(monkeypatch)
     monkeypatch.setattr(gc, "read_check", lambda sid: hit.append("read_check") or {})
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     # a part with its upload whose route Opus set to an FEA solid (set_route, opus_meshes true): the real check owns it
-    session = kept_part.session(sid=SID, messages=pm.with_route_set([{"role": "user", "content": WORDS[0]}], "fea"))
+    session = kept_part.session(sid=SID, messages=said_route([{"role": "user", "content": WORDS[0]}], "fea"),
+                                geometry_source=kept_part.step_upload("part.step"))
     assert EC.owns(session) and EC.early_route(session) == EC.EARLY_FEA
     assert SPEC.read_now(session) == {"status": "none"}
     assert hit == []
-
-
-def test_a_part_off_opus_still_has_its_reading_asked(monkeypatch):
-    """The kept route keeps its reader: off Opus's part read_now goes on to the check (and on to the reading)."""
-    from meshpipeline.application import geometry_check as gc
-    from meshpipeline.application import model_spec as SPEC
-    seen: list = []
-    monkeypatch.setattr(gc, "read_check", lambda sid: seen.append(sid) or {})
-    # a part with its upload that Opus routed to a kept route (set_route, opus_meshes false), read through the real check
-    session = kept_part.session(sid=SID, messages=kept_part.opus_off([{"role": "user", "content": WORDS[0]}]))
-    kept_part.assert_kept(session)
-    # the words settle the FEA route, so the reader waits on the part's facts (none are stored here)
-    assert SPEC.read_now(session) == {"status": "waiting"}
-    assert seen and set(seen) == {str(SID)}   # (the ownership check reads the same check)
 
 
 # --------------------------------------------------------------- the worker's reading (celery read_part_words)
@@ -208,9 +176,7 @@ def test_every_purpose_opus_approval_writes_keeps_the_part_opus(monkeypatch, ana
     """session.purpose is written by a completed submission only: Opus's own approval (message._engineer_approval,
     approval.engineer_payload) or the older intake's, which runs only off Opus. Every purpose Opus's writes reads as
     an Opus kind in early_route's purpose branch (no route set), so the branch never takes Opus's part away."""
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
-    payload = ap.engineer_payload({"analysis": analysis, "input_kind": "fluid-domain", "patches": [
+    payload = ap.engineer_payload({"analysis": analysis, "mesher": "gmsh" if analysis == "fea" else "bodyfit", "input_kind": "fluid-domain", "patches": [
         {"name": "in", "type": "inlet"}, {"name": "out", "type": "outlet"}] if analysis == "internal_cfd" else []})
     session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, purpose=payload["purpose"],
                               dimensionality=payload["dimensionality"], messages=[], intake_gate={},

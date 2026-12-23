@@ -28,7 +28,6 @@ from meshpipeline.application import chat_attachments as CA
 from meshpipeline.application import chat_extras as CX
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import plan_record as PR
-from meshpipeline.application import shell_check
 from meshpipeline.contracts import geometry_check as seam
 from meshpipeline.engineer import ws_registry as WR
 from meshpipeline.engineer.ws_tools import route_set as RS
@@ -149,7 +148,6 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(chat, "_keep_unasked_before", AsyncMock())
     monkeypatch.setattr(chat, "_live_card", AsyncMock(return_value=None))
     monkeypatch.setattr(CA, "resolve", lambda s, a: [])
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid_: "solid")
     # the worker's side: the record, the pushes, the part's reading, the session's row as the worker reads it
     monkeypatch.setattr(rtcfg, "JOBS_DIR", str(tmp_path / "jobs"))
     monkeypatch.setattr(REC, "restore", lambda sid_, here: None)

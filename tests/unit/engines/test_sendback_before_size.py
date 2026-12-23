@@ -16,7 +16,6 @@ import pytest
 
 from meshpipeline.application import mark_results as MRS
 from meshpipeline.engines import mark_measure as MM
-from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines.bucket_files import REVIEW_SURFACE_FILE
 
 gmsh = pytest.importorskip("gmsh")
@@ -127,21 +126,6 @@ def test_a_mesh_that_cannot_be_read_is_not_measured(tmp_path):
 # (b) a face made twice as coarse, both sizes known: done, with both numbers ------------------------------------
 
 
-def test_a_row_with_the_last_size_known_is_judged_not_said_unknown():
-    """The rows' own judge (no size aimed at): 0.084 -> 0.164 mm asked coarser is done, in those words."""
-    rep = {"rows": [{"id": "r1", "mark": 1, "applied": True, "met": None, "measured": 0.164, "before_mm": 0.084,
-                     "mark_ask": "coarser", "delivered": "elements on the flat face, 5 × 4.25 mm are about 0.16 mm"}]}
-    (row,) = MR.mark_rows(rep)
-    assert row["status"] == "done"
-    assert row["said"] == "elements on the flat face, 5 × 4.25 mm went from about 0.084 mm to about 0.16 mm"
-    assert "not known" not in row["said"]
-    assert row["measured"] == [{"what": "element size at the mark", "before": 0.084, "after": 0.164, "unit": "mm"}]
-    # with no way asked known, it is not judged (nothing guessed)
-    rep["rows"][0].pop("mark_ask")
-    (row,) = MR.mark_rows(rep)
-    assert row["status"] == "partly" and "not known" in row["said"]
-
-
 # (c) a face that did not move: not done, with both numbers ------------------------------------------------------
 
 
@@ -161,5 +145,3 @@ def test_the_try_example_is_worked_out_from_the_size_measured_there():
 
 
 # (e) Elsewhere is measured when the previous mesh is there (this one on its stand-in) ----------------------------
-
-

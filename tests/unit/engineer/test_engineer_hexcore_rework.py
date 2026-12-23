@@ -116,3 +116,53 @@ def test_tmp96_a_cut_at_a_redone_area_by_the_wall_shows_the_layers_in_profile():
     scene = SimpleNamespace(X=np.array([[0, 0, 0], [10, 0, 0], [0, 10, 0]], float), T=np.array([[0, 1, 2]]))
     c = PS._cut_through(scene, [3.0, 3.0, 0.5], 4.0)
     assert c["axis"] in ("x", "y") and c["centre_mm"] == [3.0, 3.0, 0.5]
+
+
+def test_a_rework_is_tried_on_a_copy_and_refused_before_a_build_when_it_changes_nothing(tmp_path, monkeypatch):
+    """22 Dec, a fan: "improve quality" was built for four minutes and came out the same in every number."""
+    from tests.unit.engines.test_local_rework import _hash, steep_over_the_layers
+
+    from meshpipeline.engineer.session import EngineerSession
+    b = _base(tmp_path)
+    __import__("shutil").rmtree(b / "case" / "constant" / "polyMesh")
+    at, before = steep_over_the_layers(b / "case").tolist(), _hash(b / "case")
+    route = HC.HexCore.__new__(HC.HexCore)
+    s = EngineerSession.__new__(EngineerSession)
+    s.dir, s.s, s.caps = tmp_path, {"builds": {"b1": {}}, "controls": list(CONTROLS), "engine": "bodyfit"}, SimpleNamespace(stall_s=600.0)
+    s._route, s._checker = lambda: route, lambda: SimpleNamespace(review=lambda c: ([], []))
+    s._add = lambda c: s.s["controls"].append(c) or {"set": "C2"}
+    ask = {"base": "b1", "tool": "improve_quality", "where": {"point": at, "radius_mm": 8.0}}
+    got = s._t_rework_region(ask, None)
+    assert got["set"] == "C2" and "faces past the limit" in got["tried_there"] and "->" in got["tried_there"]
+    # the build puts what was tried on the mesh, and does not work it out again
+    out = tmp_path / "builds" / "b2"
+    rw = [{"id": "C2", "op": "rework", **ask}]
+    assert HC.rework_case(tmp_path, out, CONTROLS + rw) == ""
+    spec = json.loads((out / "case" / LR.REWORK_FILE).read_text())
+    assert spec["reworks"][0]["tried"] and (out / "case" / LR.TRIED_DIR / "points").is_file()
+    assert not (out / "case" / LR.TRIED_DIR / "faces").exists(), "only the files that changed"
+    monkeypatch.setattr(LR, "run_one", lambda *a, **k: (_ for _ in ()).throw(AssertionError("worked out twice")))
+    import meshpipeline.engines.bodyfit.foam_exec as FE
+    import meshpipeline.engines.bodyfit.runner as RN
+    monkeypatch.setattr(FE, "check_mesh", lambda ws, **_k: {"mesh_ok": True, "fatal": [], "failed_checks": 0, "cells": 3446})
+    monkeypatch.setattr(RN, "_census", lambda *a, **k: {})
+    LR.run_reworks(out / "case", bashrc="/none")
+    row = json.loads((out / "case" / LR.RESULTS_FILE).read_text())["rows"][0]
+    assert row["done"] and row["note"] == got["tried_there"] and _hash(out / "case") != before
+    assert not (out / "case" / LR.TRIED_DIR).exists() and np.load(out / "case" / LR.MADE_FILE).max() == 1
+    # another place, or another limit, is another rework
+    assert HC.rework_case(tmp_path, out, CONTROLS + [{**rw[0], "where": {"point": at, "radius_mm": 9.0}}]) == ""
+    assert not json.loads((out / "case" / LR.REWORK_FILE).read_text())["reworks"][0].get("tried")
+    far = {**ask, "where": {"point": [2.0, 2.0, 20.0], "radius_mm": 3.0}}
+    got = s._t_rework_region(far, None)
+    assert "not worth a build" in got["refused"] and "already under" in got["refused"] and len(s.s["controls"]) == 2
+    assert _hash(b / "case") == before and not list(b.glob(HC.TRY_DIR + "*"))
+    # a try that broke says so, and is never told as a place that cannot change
+    pts = b / "case" / "constant" / "polyMesh" / "points"
+    pts.rename(b / "points")
+    got = s._t_rework_region(ask, None)
+    assert "the tool itself broke" in got["refused"] and "changes nothing" not in got["refused"] and "cannot move" not in got["refused"]
+    (b / "points").rename(pts)
+    # what cannot be tried here is left to the build, as before
+    (b / "plan.json").unlink()
+    assert s._t_rework_region(far, None) == {"set": "C2"}

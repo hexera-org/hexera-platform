@@ -91,7 +91,7 @@ async def test_a_press_before_the_plan_step_makes_the_record_and_writes_no_user_
     monkeypatch.setattr(msg, "_last_run", no_run)
     monkeypatch.setattr(msg, "keep_asks_since_run", keep)
     why, held = await msg.arm_for_press(SID, "alice", session_repo=Repo(), db_factory=db,
-                                        plan={"analysis": "fea"})
+                                        plan={"analysis": "fea", "mesher": "gmsh"})
     assert why == "" and held is row
     assert row.messages == said, "the press was written into the conversation"
     gate = row.intake_gate

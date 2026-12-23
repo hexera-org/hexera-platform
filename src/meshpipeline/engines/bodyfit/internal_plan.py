@@ -31,6 +31,9 @@ import math
 
 import numpy as np
 
+from meshpipeline.engines import count_aim as CA
+from meshpipeline.engines import region_size as RS
+
 RULE_SIZE = "CFDREQ-61"
 RULE_LAYERS = "CFDREQ-60"
 SIZE_FILE = "bodyfit_size.txt"
@@ -228,9 +231,10 @@ class SizeLaw:
     5 mm passages came out 0.37 mm at the wall and 0.9 mm at their middle, 6 across) and grown beyond it at
     SIZE_GROWTH per cell (a size h grows by (growth - 1) x the distance past the hold), never over h_max. On the wall
     it is the wall's own size; across a wide region it grows to the wide region's size; a narrow passage's fine size
-    reaches only as far as its growth carries it past the passage."""
+    reaches only as far as its growth carries it past the passage. `places`: the sizes asked at places of their own
+    (engines/region_size.places), each growing back at the same rate with the distance from its place."""
 
-    def __init__(self, points, sizes, h_max: float, growth: float = SIZE_GROWTH, k: int = 8, hold=None):
+    def __init__(self, points, sizes, h_max: float, growth: float = SIZE_GROWTH, k: int = 8, hold=None, places=()):
         from scipy.spatial import cKDTree
         self.P = np.asarray(points, float)
         self.h = np.asarray(sizes, float)
@@ -238,19 +242,24 @@ class SizeLaw:
         self.h_max = float(h_max)
         self.s = max(float(growth) - 1.0, 0.0)
         self.k = int(min(k, len(self.P)))
+        self.places = list(places)
         self.tree = cKDTree(self.P)
 
     def many(self, X, within: float = 0.0) -> np.ndarray:
         """The law at each point of X; the smallest it is `within` that distance of each."""
         X = np.asarray(X, float).reshape(-1, 3)
+        if not len(X):                  # (a wall whose passages need no places added: _gate_pass asked it of none and was undone)
+            return np.zeros(0)
         d, i = self.tree.query(X, k=self.k, workers=-1)
         d, i = np.maximum(d.reshape(len(X), -1) - within, 0.0), i.reshape(len(X), -1)
-        return np.minimum((self.h[i] + self.s * np.maximum(d - self.hold[i], 0.0)).min(axis=1), self.h_max)
+        h = np.minimum((self.h[i] + self.s * np.maximum(d - self.hold[i], 0.0)).min(axis=1), self.h_max)
+        return RS.smallest(X, self.places, self.s, h, within)
 
     def __call__(self, x: float, y: float, z: float) -> float:
         d, i = self.tree.query((x, y, z), k=self.k)
         i, d = np.atleast_1d(i), np.atleast_1d(d)
-        return float(min(float(np.min(self.h[i] + self.s * np.maximum(d - self.hold[i], 0.0))), self.h_max))
+        h = min(float(np.min(self.h[i] + self.s * np.maximum(d - self.hold[i], 0.0))), self.h_max)
+        return float(RS.smallest(np.array([[x, y, z]]), self.places, self.s, np.array([h]))[0]) if self.places else float(h)
 
 
 #: INT-tmp44 (placeholder id), THE WALL CELL COMES FROM THE MAIN PASSAGE, NEVER FROM A CLEARANCE FAR NARROWER THAN IT
@@ -314,64 +323,23 @@ def _clearance_words(rec: dict) -> str:
 
 
 #: CFDREQ-new4: the finest a typed count may make every size (a count read a thousand times too big must not ask for
-#: a billion cells: the cell limit holds the count before it gets here), and the aim's steps
+#: a billion cells: the cell limit holds the count before it gets here)
 MIN_SCALE = 0.05
-AIM_STEPS = 12
-
-
-def _band() -> float:
-    from meshpipeline.engines.mesh_requirements import COUNT_BAND
-    return float(COUNT_BAND)
-
-
-def aim_finer(est_at, target: int, est1: int, *, lo: float = MIN_SCALE) -> tuple[float, int]:
-    """CFDREQ-new4: (scale, estimate) - the one factor on every size (at most 1, at least `lo`) whose estimate
-    `est_at(scale)` is the `target`, `est1` the estimate at 1: secant steps on log count against log scale, kept
-    inside the bracket, until within a fortieth of the band of it. Never coarser than 1."""
-    if est1 >= target:
-        return 1.0, int(est1)
-    a, ea = 1.0, float(max(est1, 1))
-    b = max(float(lo), min(1.0, (ea / float(target)) ** (1.0 / 3.0)))
-    eb = float(est_at(b))
-    while eb < target:
-        # the first step was short: further, until the estimate passes the target - or the finest allowed is short
-        if b <= float(lo) * (1.0 + 1e-9):
-            return b, int(eb)
-        a, ea = b, eb
-        b = max(float(lo), b * (eb / float(target)) ** (1.0 / 2.0))
-        eb = float(est_at(b))
-    best = (b, eb)
-    for _ in range(AIM_STEPS):
-        if abs(best[1] / target - 1.0) <= _band() / 4.0:
-            break
-        la, lb = math.log(a), math.log(b)
-        slope = (math.log(eb) - math.log(ea)) / (lb - la) if lb != la else -3.0
-        x = math.exp(la + (math.log(target) - math.log(ea)) / slope) if slope < -1e-6 else math.sqrt(a * b)
-        if not (min(a, b) < x < max(a, b)):
-            x = math.sqrt(a * b)
-        ex = float(est_at(x))
-        if ex < target:
-            a, ea = x, ex
-        else:
-            b, eb = x, ex
-        if abs(ex / target - 1.0) < abs(best[1] / target - 1.0):
-            best = (x, ex)
-    return float(best[0]), int(best[1])
 
 
 def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3: float, wall_area_m2: float,
                layers: int, cell_limit: int, soft_budget: int | None = None, wall_m: float | None = None,
                min_m: float | None = None, max_m: float | None = None, cells_across: float = CELLS_ACROSS,
-               sharp=None, extra=None, target: int | None = None, sealed_m: float | None = None) -> dict:
+               sharp=None, extra=None, target: int | None = None, scale_set: float | None = None,
+               sealed_m: float | None = None) -> dict:
     """CFDREQ-61 on the measured field: {sizes (per point), cells_across, ceiling_m, floor_m, h_typ_m, h_narrow_m,
     estimated_cells, notes}. `cells_across`: the plan's aim (CFDREQ-18 may lower it so a wall-function first layer fits
     under the wall cells). `extra`: (points, radius) of wall the plan's points do not reach (CFDREQ-911) - sized by the
     same rule at the end ("extra_sizes"), never counted in the estimate (the wall area already is).
 
-    CFDREQ-new4: `target` - the engineer's "about N" cells (its command, engines/bodyfit/internal) - is aimed at both ways: a plan
-    of fewer cells is made finer, every size by one factor, until its estimate is N (aim_finer); one of more is held to
-    N by the budget hold below (`soft_budget` is their count). The plan's `count_why` says why it stops short when it
-    must (the passages' 12 cells across, a size the user typed).
+    CFDREQ-new4: `target` - the engineer's "about N" cells (its command, engines/bodyfit/internal) - sets every size by one
+    factor ("scale"), finer or coarser, until the estimate is N; a wall size given wins over it. `scale_set`: that factor as
+    an earlier build of the run settled it.
 
     THE BUDGET IS HELD (as the external plan holds it): over the budget (`soft_budget`, the cell limit when none is given, or the
     user's count; never past `cell_limit`) the smallest wall cells are made coarser first - the floor raised, at most
@@ -520,23 +488,19 @@ def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3:
         elif est > hard:
             notes.append(f"it is still about {est:,} cells: the passages are too narrow for the budget at any "
                          "coarser size the sizing rule allows")
-    count_why = ""
-    if target and wall_m is None and est < int(target) and scale == 1.0:
-        # CFDREQ-new4: the user's count over the rules' plan - every size finer by one factor, to their count
-        lo_scale = MIN_SCALE if min_m is None else min(1.0, float(min_m) / max(float(np.min(h)), 1e-12))
-        scale, est = aim_finer(lambda sc: est_of(sizes(across, sc, lo=floor), sc), int(target), est, lo=lo_scale)
+    if target and wall_m is None:
+        # CFDREQ-new4: the user's count sets the sizes, every one by one factor, finer or coarser than the rules' plan
+        lo_scale = MIN_SCALE if min_m is None else min(1.0, float(min_m) / max(float(np.min(h)) / scale, 1e-12))
+        was = scale
+        scale = float(scale_set) if scale_set else CA.solve(lambda sc: est_of(sizes(across, sc, lo=floor), sc), int(target), scale,
+                                                            finest=lo_scale, coarsest=MAX_COARSEN)[0]
         h = sizes(across, scale, lo=floor)
-        if scale < 0.9999:
-            notes.append(f"every cell {1.0 / scale:.2g} times finer than the sizing rule, for the {int(target):,} cells you "
-                         f"asked for (about {across / scale:.3g} cells across each passage)")
-        if est < (1.0 - _band()) * int(target):
-            count_why = (f"your smallest cell ({min_m * 1e3:.3g} mm) stops the cells at about {est:,}"
-                         if min_m is not None else f"the finest cells the sizing rule allows stop the mesh at about {est:,}")
-    elif target and wall_m is not None and abs(est / max(int(target), 1) - 1.0) > _band():
-        count_why = f"your wall cell size ({wall_m * 1e3:.3g} mm) makes about {est:,} cells, so it was kept"
-    elif target and est > (1.0 + _band()) * int(target):
-        count_why = (f"fewer cells would leave under the floor of {FLOOR_CELLS:g} across the narrowest passages (about {est:,} keep "
-                     f"{across / scale:.3g})")
+        est = est_of(h, scale)
+        if abs(scale / was - 1.0) > 1e-3:
+            left = across / scale
+            notes.append(f"every cell {max(scale, 1.0 / scale):.2g} times {'coarser' if scale > 1.0 else 'finer'} than the sizing "
+                         f"rule, for the {int(target):,} cells asked for (about {left:.3g} cells across each passage"
+                         + (f", under the {FLOOR_CELLS:g} the check of the narrowest passages asks" if left < FLOOR_CELLS else "") + ")")
     h_typ = area_percentile(h, areas, 50.0)
     extra_sizes = None
     if extra is not None and len(extra[0]):
@@ -560,12 +524,12 @@ def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3:
             "wall_triangles": int(TRI_MADE_PER_LAW * (wall_triangles(areas, law_at_wall(nbr, h, r, ceiling * scale))
                                                       + edge_band_triangles(sharp, pts, h, floor))),
             "notes": notes, "volume_cells": volume_cells(volume_m3, areas, h, r, ceiling * scale, nbr=nbr),
-            "size_growth": SIZE_GROWTH, **({"count_why": count_why} if count_why else {})}
+            "size_growth": SIZE_GROWTH, "scale": scale}
 
 
 def write_sizes(path, points, sizes, radius=None, *, cap: bool = True) -> int:
     """The size file: a bounded, evenly thinned sample of the wall points, their sizes and (when given) their local
-    passage radius - how far each size holds before it grows (metres)."""
+    passage radius - how far each size holds before it grows (metres). The sizes asked at places are not here (region_size)."""
     pts, h = np.asarray(points, float), np.asarray(sizes, float)
     rr = np.zeros(len(pts)) if radius is None else np.asarray(radius, float)
     if cap and len(pts) > SIZE_POINTS_MAX:
@@ -574,9 +538,20 @@ def write_sizes(path, points, sizes, radius=None, *, cap: bool = True) -> int:
         pts, h, rr = pts[keep], h[keep], rr[keep]
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(f"{len(pts)}\n")
-        for p, s, q in zip(pts, h, rr, strict=True):
-            fh.write(f"{p[0]:.10g} {p[1]:.10g} {p[2]:.10g} {s:.10g} {q:.10g}\n")
+        for row in np.column_stack([pts, h, rr]).tolist():
+            fh.write(" ".join(f"{v:.10g}" for v in row) + "\n")
     return int(len(pts))
+
+
+def scaled(text: str, factor: float) -> str:
+    """A size file's text with every size `factor` times as large (a size asked at a place is in its own file: a count
+    never moves it)."""
+    head, *rows = text.split("\n")
+    out = [head]
+    for row in rows:
+        v = row.split()
+        out.append(" ".join([*v[:3], f"{float(v[3]) * factor:.10g}", *v[4:]]) if len(v) > 3 else row)
+    return "\n".join(out)
 
 
 def read_sizes(path) -> tuple[np.ndarray, np.ndarray]:
@@ -622,10 +597,11 @@ def uncovered(points, solid_points) -> np.ndarray:
 
 
 def plan_words(plan: dict) -> str:
-    # LAD-cfd-tmp3: an internal plan promises no cube core, so it is not called one (INT-tmp22, switched on, adds cubes
-    # only where the passages have room - INT-tmp23 - and the delivered mesh is named by its own census)
+    # INT-tmp22 + 23: hexahedra where the passages have room, which the cutting reads; how much of the volume they fill is
+    # the mesh report's (LAD-cfd-tmp3 names the delivered mesh by its own census)
     from meshpipeline.engines import cell_census as CC
-    s = (f"{CC.plan_lead(False, inside=True)}: about {plan['cells_across']:g} cells across every passage, wall cells "
+    from meshpipeline.engines.bodyfit import hexcore as HX
+    s = (f"{CC.plan_lead(HX.choose_inside(plan, None)[0], inside=True)}: about {plan['cells_across']:g} cells across every passage, wall cells "
          f"{plan['h_narrow_m'] * 1e3:.3g}-{plan['h_max_m'] * 1e3:.3g} mm; {plan.get('layer_words')}; about "
          f"{int(plan['estimated_cells']):,} cells")
     if plan.get("size_notes"):

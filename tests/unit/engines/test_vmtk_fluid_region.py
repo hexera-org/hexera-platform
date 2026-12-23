@@ -37,6 +37,30 @@ def test_a_metal_pipe_keeps_its_bore_and_drops_its_outer_skin():
     assert kept.n_cells == pytest.approx(bore.n_cells, rel=0.01)
 
 
+@pytest.mark.parametrize("lid_edges", [64, 90])
+@pytest.mark.parametrize("bore_at", [0.0, 0.012])
+def test_a_metal_pipe_in_one_closed_skin_is_cut_open_at_its_lids(bore_at, lid_edges):
+    # (a pipe's STEP: its flat ends join the bore to the outside, so the staged wall is one closed surface)
+    skin, bore = _tube(0.06), _tube(0.04, inward=True).translate((0.0, bore_at, 0.0))
+    ends = []
+    for x in (0.0, L):
+        rings = []
+        for t, y in ((skin, 0.0), (bore, bore_at)):
+            q = np.asarray(t.points)[np.abs(np.asarray(t.points)[:, 0] - x) < 1e-9]
+            rings.append(q[np.argsort(np.arctan2(q[:, 2], q[:, 1] - y))])
+        k, nxt = np.arange(len(rings[0])), np.roll(np.arange(len(rings[0])), -1)
+        flat = np.concatenate([np.stack([k, nxt, k + len(k)], 1), np.stack([nxt, nxt + len(k), k + len(k)], 1)])
+        ends.append(pv.PolyData(np.vstack(rings), np.hstack([np.full((len(flat), 1), 3), flat]).ravel()))
+    wall = skin.merge([bore, *ends]).extract_surface(algorithm="dataset_surface").clean(tolerance=1e-7)
+    assert wall.n_open_edges == 0, "the test's own metal is not closed"
+    lids = [pv.Disc(center=(x, bore_at, 0), inner=0.0, outer=0.04, normal=(1, 0, 0), r_res=3, c_res=lid_edges).triangulate().clean()
+            for x in (0.0, L)]
+    kept = LS.fluid_wall(wall, lids, (0.2, bore_at + 0.01, 0.0))
+    p = np.asarray(kept.points)
+    assert np.hypot(p[:, 1] - bore_at, p[:, 2]).max() == pytest.approx(0.04, rel=1e-3), "more than the bore was kept"
+    assert kept.n_cells == bore.n_cells and len(LS._loops(kept)) == 2
+
+
 def test_an_annulus_keeps_both_its_bore_and_its_rod():
     bore, rod = _tube(0.05, inward=True), _tube(0.03)
     wall = bore.merge(rod)

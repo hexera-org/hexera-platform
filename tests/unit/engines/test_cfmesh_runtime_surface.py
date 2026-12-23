@@ -29,7 +29,6 @@ DECLARED_RUNTIME_SURFACE: dict[str, str] = {
     "write_manifest":              "cfmesh/finalize.py - publishes the measured facts",
     "read_stl_solids":             "cfmesh/finalize.py - review geometry",
     "build_review_msh":            "cfmesh/finalize.py - the reviewer's surface mesh",
-    "export_volume_vtk":           "cfmesh/finalize.py - the sliceable volume",
     "review_surface_is_body_only": "cfmesh/finalize.py - declares the manifest completion rule",
     "name":                        "builder tools + manifest mesh_mode",
     "external_defaults":           "engineer/routes/foam_cfd.py - the defaults Opus is shown before the plan",

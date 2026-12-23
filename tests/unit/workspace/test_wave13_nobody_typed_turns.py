@@ -10,10 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 from tests._geometry_support import source_ref, source_row
+from tests.unit.said_route import said_route
 
 from meshpipeline.application import chat_extras as CX
 from meshpipeline.application import engineer_chat as EC
-from meshpipeline.application import purpose_map as pm
 
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
 
@@ -28,7 +28,7 @@ def asked_on_a_question(monkeypatch):
     monkeypatch.setattr(CGK, "enqueue_engineer_talk", lambda **kw: True)
     session = SimpleNamespace(id="44444444-4444-4444-8444-444444444444", owner_id="alice", job_id=None,
                               purpose="structural", dimensionality="3D",
-                              messages=pm.with_route_set([{"role": "user", "content": "FEA of this bracket"}], "fea"),
+                              messages=said_route([{"role": "user", "content": "FEA of this bracket"}], "fea"),
                               geometry_source=source_row(STEP), intake_gate={}, intake_patches=[], user_notes=[])
     return session, kept
 

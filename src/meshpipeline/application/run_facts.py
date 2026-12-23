@@ -14,11 +14,25 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 
+def mesher_of_job(job: Any) -> str:
+    """THE MESHER OF A RUN, the one answer the Builds list, the tree, Compare, the files, a change of its mesh and Opus read
+    (engines/registry's name): the one that built the mesh, once the run's result names it (one that went on with
+    another mesher is that one's); until then the one the run was made with, on its card (its dispatch payload,
+    card_part.mesher_of). "" when neither names one."""
+    payload = getattr(job, "dispatch_payload", None)
+    made_with = str(payload.get("mesh_engine") or "") if isinstance(payload, Mapping) else ""
+    return _built_by(getattr(job, "final_result", None)) or made_with
+
+
+def _built_by(final_result: Any) -> str:
+    fr = final_result if isinstance(final_result, Mapping) else {}
+    ladder = fr.get("engine_ladder") if isinstance(fr.get("engine_ladder"), Mapping) else {}
+    return str((ladder or {}).get("delivered_by") or fr.get("engine") or "")
+
+
 def of_final_result(stored: Mapping | None) -> dict[str, str]:
     """The engine that built the delivered mesh and what it was for, from the job's final result."""
-    fr = dict(stored or {})
-    ladder = fr.get("engine_ladder") if isinstance(fr.get("engine_ladder"), Mapping) else {}
-    engine = str((ladder or {}).get("delivered_by") or fr.get("engine") or "")
+    fr, engine = dict(stored or {}), _built_by(stored)
     if engine:
         from meshpipeline.engines.registry import engine_label
         engine = engine_label(engine)

@@ -3,7 +3,8 @@
 # join the wall, and the result says so with the openings' size.
 # Owns: the voxel reading of the air round the wall (rooms behind narrow necks, never a thin slot without a room), the
 # cells taken out (and any island of cells left cut off), and the record and words.
-# Boundaries: runs on the delivered external mesh only; the cut is subsetMesh's; the wall surface is not changed. The
+# Boundaries: runs on the delivered external mesh only; the cut is engines/polymesh_edit's (subsetMesh's own result, on
+# the mesh already read; a mesh with zones is cut by subsetMesh itself); the wall surface is not changed. The
 # wrap gate's WALL-tmp12 (pieces wholly inside another, cad/alpha_wrap/gate) is the wall-side rule for sealed pieces.
 # Collaborates with: engines/bodyfit/runner.py (one call after the pick, then the cells are checked again).
 from __future__ import annotations
@@ -122,6 +123,9 @@ def _sides(a: np.ndarray, b: np.ndarray, room: np.ndarray, sure: np.ndarray) -> 
     `room`: the cells in a room by their voxel; `sure`: the cells whose voxel says. Returns the room's cells."""
     side = np.where(sure, np.where(room, 2, 1), 0).astype(np.int8)
     while True:
+        # (a face between two cells that have their side says nothing more)
+        at = (side[a] == 0) | (side[b] == 0)
+        a, b = a[at], b[at]
         moved = False
         now = side.copy()
         for k in (2, 1):                           # (the outside written last: a cell both reach stays)
@@ -191,14 +195,19 @@ def leave_out(ws: Path, spec: dict, *, foam: Callable, bashrc: str, deadline: fl
     keep = ~out & np.isin(lab, keep_lab)
     rec.update(cells_out=int((~keep).sum()), cells_in_rooms=int(out.sum()), islands_out=int((~keep & ~out).sum()),
                volume_mm3=got["volume_mm3"])
-    HB.write_cell_set(pm, "enclosed_keep", np.flatnonzero(keep))
-    rc = foam(ws, f"subsetMesh enclosed_keep -patch {spec['wall_name']} -overwrite", "log.subsetMesh.enclosed",
-              bashrc=bashrc, timeout=deadline - time.monotonic())
     import shutil
+
+    from meshpipeline.engines import polymesh_edit as PE
+    if PE.cut(pm, m, keep, spec["wall_name"]) is None:
+        HB.write_cell_set(pm, "enclosed_keep", np.flatnonzero(keep))
+        del m, own, nei, a_, b_, g, both
+        rc = foam(ws, f"subsetMesh enclosed_keep -patch {spec['wall_name']} -overwrite", "log.subsetMesh.enclosed",
+                  bashrc=bashrc, timeout=deadline - time.monotonic())
+        if rc != 0:
+            shutil.rmtree(pm / "sets", ignore_errors=True)
+            rec["why"] = f"the cut stopped (exit {rc})"
+            return rec
     shutil.rmtree(pm / "sets", ignore_errors=True)
-    if rc != 0:
-        rec["why"] = f"the cut stopped (exit {rc})"
-        return rec
     rec["changed"] = True
     rec["words"] = words(rec)
     rec["seconds"] = round(time.monotonic() - t0, 1)

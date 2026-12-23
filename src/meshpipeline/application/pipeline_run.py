@@ -558,12 +558,8 @@ def _asked_not_made(final_state, *, delivered: bool) -> list:
 def _notes_remarks(final_state) -> list:
     """The 'From your notes' lines the delivered attempt's steps left (contracts/user_notes), then a line for each
     spot marked for a second look that no step spoke of (VER-18, engines/marked_spots); [] for a run with neither.
-    Never raises: a remark is never worth a run. A shell asked for that was meshed as a solid before any shell run (a
-    triangle file: fea_mesh_as_why) is always one of them, whichever driver ran."""
+    Never raises: a remark is never worth a run."""
     said = _remarks_of_notes(final_state)
-    why = str(final_state.get("fea_mesh_as_why") or "").strip()
-    if why and why not in said:
-        said = [why, *said]
     try:
         from meshpipeline.pipeline import opus_run
         if opus_run.owns(final_state):
@@ -590,16 +586,18 @@ def _mark_results(final_state) -> list:
         return []
 
 
-def _engineer_said(final_state) -> list:
+def _engineer_said(final_state, *, delivered: bool = True) -> list:
     """ADDENDUM 1: an FEA solid the AI mesh engineer delivered closes with the engineer's own report (from its job
     record: the delivered mesh's measured numbers) - never the notes lines of the steps it replaced. [] for any other
-    run. Never raises."""
+    run. `delivered`: False on a run that ended without a mesh - a report that tells of one is then not said (live snappy
+    pipe, 22 Dec: "Mesh 1 is ready" stood over "Mesh generation did not complete successfully": it was built, and then could
+    not be stored). Never raises."""
     try:
         from meshpipeline.contracts.user_notes import read_remarks
         rows = read_remarks(final_state.get("openfoam_workspace") or "", raw=True)
     except Exception:  # noqa: BLE001 - best effort (NOTE-3)
         return []
-    return [str(r["text"]) for r in rows if r.get("by") == "mesh_engineer"]
+    return [str(r["text"]) for r in rows if r.get("by") == "mesh_engineer" and (delivered or not r.get("of_mesh"))]
 
 
 def _remarks_of_notes(final_state) -> list:
@@ -663,23 +661,6 @@ def _plan_led(workspace, rows: list) -> list:
         return out
     except Exception:  # noqa: BLE001 - best effort (NOTE-3): the lines as they were
         return lines
-
-
-def mesh_as_for_run(session_id: str, state, notes) -> tuple[str, str, bool]:
-    """SHELL OR SOLID FOR THE RUN, AND WHOSE RUN IT IS (decision 3, 20 Dec): (fea_mesh_as, fea_mesh_as_why, opus).
-    The stage's settled choice (shell_check.stage_choice) decides with the payload whether the run is Opus's
-    (pipeline/opus_run.owns, the one ownership check for runs); on Opus's run that choice stands and no note is read
-    by rule - the notes are Opus's turn, and a shell asked in them is its hand-off. On a kept route the notes may still
-    ask for a shell (shell_check.confirmed_choice). Blocking (the store)."""
-    from meshpipeline.application.shell_check import confirmed_choice, stage_choice
-    from meshpipeline.pipeline import opus_run
-    staged = stage_choice(session_id)
-    if opus_run.owns({**dict(state or {}), "fea_mesh_as": staged}):
-        return staged, "", True
-    opus_run.never_on_opus("the notes' shell-or-solid reading (pipeline_run.mesh_as_for_run)",
-                           {**dict(state or {}), "fea_mesh_as": staged})
-    mesh_as, why = confirmed_choice(session_id, notes)
-    return mesh_as, why, False
 
 
 def _planner_model() -> str:
@@ -967,19 +948,12 @@ async def _run_async(req: JobRequest) -> dict:
         _engine_why = ""
         _asked_engine = str(req.mesh_engine or "")
         _engine_src0 = engine_provenance(req.intake_events, _asked_engine, dispute=bool(req.user_dispute))
-        # CFD ON THE AI MESH ENGINEER (engines/cfd_engineer): the run starts on the hex core unless the user named
-        # another engine themself - then Opus builds with theirs where it has a route for it (said as their choice);
-        # one that cannot mesh this flow starts on the hex core, said with why (cfd_engineer.not_routed_line); a typed
-        # gmsh is gmsh's own plan, said as not Opus's (GMSH_TYPED_LINE); a 2D case keeps its own route (None)
-        # THE MESHER ON THE CARD comes first (cfd_engineer.card_engine): it is the run's engine from here on, so the
-        # part is staged, the mesh checked and its files delivered as that mesher's. A second look at a delivered mesh
-        # keeps the mesher that mesh came from (seed_dispute_run, below)
+        # CFD ON OPUS (engines/cfd_engineer.start_engine): THE MESHER THE RUN WAS MADE WITH - the one on its card - is
+        # its engine from here on, so the part is staged, the mesh checked and its files delivered as that mesher's; one
+        # that cannot mesh this flow starts on the hex core, said with why; a 2D case keeps its own route (None)
         from meshpipeline.engines import cfd_engineer as _CE
-        _dim = str(getattr(req, "dimensionality", "") or "")
-        _card = "" if req.user_dispute else await asyncio.to_thread(
-            _CE.card_engine, str(session_id or ""), {"purpose": str(purpose or ""), "dimensionality": _dim})
         _start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
-                                  dimensionality=_dim, card=_card)
+                                  dimensionality=str(getattr(req, "dimensionality", "") or ""))
         if _start is not None:
             _asked_engine, _engine_why = _start
         _pinned_engine = await pin_selected_engine(initial_state, _asked_engine, jlog=jlog,
@@ -1025,30 +999,16 @@ async def _run_async(req: JobRequest) -> dict:
         # (engines/fea_driver.plan_step_ai, STAND_FILE)
         from meshpipeline.application.fea_check import plans_object_key
         initial_state["fea_plans_object"] = plans_object_key(str(session_id or ""))
-        # TIME-21: a sizing still on a VM of its own is given up now (the run sizes the mesh itself, as when it starts
-        # first) and its VM released; where the stage's sizing ran is cited in the why record
-        from meshpipeline.application.big_sizing import at_run_start as _sizing_at_run_start
-        await asyncio.to_thread(_sizing_at_run_start, str(session_id or ""), str(job_id or ""))
-        # SHSTAGE-5: SHELL OR SOLID, as settled on the stage at Proceed (solid when nothing says). ON OPUS'S RUN
-        # (pipeline/opus_run.owns on the stage's choice, decision 3) nothing else: the notes are Opus's to read, and a
-        # shell asked in them is its hand-off. On a kept route, a shell the user asked for in a note on the request card
-        # after it (a shell asked in a note on a triangle file is a solid, with the sentence the result says:
-        # fea_mesh_as_why)
-        initial_state["fea_mesh_as"], initial_state["fea_mesh_as_why"], _opus_run = await asyncio.to_thread(
-            mesh_as_for_run, str(session_id or ""), initial_state, req.user_notes)
+        # WHOSE RUN THIS IS (pipeline/opus_run.owns). What the part is meshed as is a setting of Opus's plan
+        # (engineer/mesh_as), so nothing the part check settled about it is read
+        from meshpipeline.pipeline import opus_run as _owner_of
+        _opus_run = _owner_of.owns(initial_state)
         # NOTE-4: the notes tied to parts on the request card before approval, with the parts the user picked - on a
         # kept route only (application R17: a notes reading kept while the part was on an older route never steers
         # Opus's run, and is not read for it)
         from meshpipeline.application.part_matches import for_run as _part_matches
         initial_state["part_matches"] = None if _opus_run else await asyncio.to_thread(
             _part_matches, str(session_id or ""), req.user_notes, request_txt)
-        # SHSTAGE-8: a shell's elements as the user clicked them on the stage ("" when they left the control as it
-        # started: the notes and settings decide, STD-4)
-        from meshpipeline.application.shell_elements import confirmed as _confirmed_elements
-        initial_state["fea_shell_elements"] = await asyncio.to_thread(_confirmed_elements, str(session_id or ""))
-        # SURF-4: a surface file's wall thickness, as the stage read it from the user's words at Proceed
-        from meshpipeline.application.surface_check import confirmed_thickness
-        initial_state["fea_shell_thickness_mm"] = await asyncio.to_thread(confirmed_thickness, str(session_id or ""))
         # NOTE-spec1: THE MODEL SPEC the user saw and edited on the "Your model" panel - per body shell / solid / hex,
         # sizes, connections, constraints, loads, analyses - obeyed by the route and carried to the deck. A spec that
         # names how the bodies are meshed settles shell or solid (its words are the user's, and the latest); one that
@@ -1086,8 +1046,7 @@ async def _run_async(req: JobRequest) -> dict:
                 _OR.never_on_opus("the change's word reading (change_spec.at_run_start)", initial_state)
                 await _say_reading(_SPEC.READING_WORDS, "change-read")
                 # VER-any6: the marks' own words read for what they mean, with the route the mesh was made on
-                _mroute = ("flow" if _route == _SPEC.ROUTE_FLOW else
-                           "shell" if str(initial_state.get("fea_mesh_as") or "") in ("shell", "mixed") else "solid")
+                _mroute = "flow" if _route == _SPEC.ROUTE_FLOW else "solid"
                 _change = await asyncio.to_thread(
                     _CS.at_run_start, str(session_id), req.user_notes, job_id=str(job_id or ""),
                     owner_id=str(owner_id or ""), route=_route, mark_route=_mroute,
@@ -1099,20 +1058,10 @@ async def _run_async(req: JobRequest) -> dict:
         _spec = await asyncio.to_thread(lambda: _SPEC.for_run(str(session_id or ""), state=initial_state))
         _engine_row_said = False
         if _spec is not None:
-            # NOTE-spec7: the spec moves shell or solid only where the user's words or clicks back it
-            _edited = await asyncio.to_thread(_SPEC.treatments_edited, str(session_id or ""))
-            _texts = [str(n.get("text") or "") for n in req.user_notes or [] if isinstance(n, dict)]
-            _settled = str(initial_state.get("fea_mesh_as") or "solid")
-            # (a shell that cannot be made - a triangle file - stays; on Opus's run the stage's choice stands: a spec
-            # record from before the part was Opus's never moves it, nor do the notes' words by rule - decision 3)
-            if not initial_state.get("fea_mesh_as_why") and not _opus_run:
-                initial_state["fea_mesh_as"] = _SPEC.run_mesh_as(_spec, _settled, edited=_edited, texts=_texts)
-            if initial_state["fea_mesh_as"] in ("shell", "mixed"):
-                _spec = _SPEC.for_shell_run(_spec, await asyncio.to_thread(_SPEC.body_ids, str(session_id or "")))
             initial_state["model_spec"] = _spec
             # NOTE-spec28: the engine row names what this model is built of (a hex ask: bricks), in place of the
-            # engine's own line said before the model was read. R2: an all-solid part with named supports, loads or a
-            # hex body is Opus's (fea_driver.mesh_as_of): its engine is named when Opus picks it, never here
+            # engine's own line said before the model was read. An FEA part is Opus's: its
+            # engine is named when Opus picks it, never here
             from meshpipeline.pipeline.engine_select import chosen_while_designing as _opus_picks
             _model_engine = "" if _opus_picks(initial_state) else _SPEC.run_engine_line(_spec)
             if _model_engine:
@@ -1120,8 +1069,6 @@ async def _run_async(req: JobRequest) -> dict:
                 with _own_e(ownership, session_factory=AsyncSessionLocal):
                     await execution_publisher(job_id, "engine_select").anote(_model_engine, op_id="pinned:model")
                 _engine_row_said = True
-            if _spec.get("shell_elements") and not initial_state.get("fea_shell_elements"):
-                initial_state["fea_shell_elements"] = str(_spec["shell_elements"])
             from meshpipeline.engines import flow_left_out as _FL
             if _materialized is not None and initial_state.get("flow_topology") and _FL.asked(_spec):
                 # CFDREQ-66: a body the user left out of a flow mesh is taken out of the CAD before anything is
@@ -1311,10 +1258,11 @@ async def _run_async(req: JobRequest) -> dict:
 
                 # THE MESHING RUN HOLDS ITS BIG-MACHINE VMS (RUN-4) for as long as it runs: one taken
                 # for a run stays up for the next remesh, never deleted for waiting on the builder
-                from meshpipeline.contracts.mesh_execution import abandonment_watch, hold_job_machines
+                from meshpipeline.contracts.mesh_execution import abandonment_watch, hold_job_machines, taking_over
                 with execution_ownership(ownership, session_factory=AsyncSessionLocal), \
                         abandonment_watch(None if ownership is None else abandonment_watch_for(ownership)), \
-                        hold_job_machines(job_id):
+                        hold_job_machines(job_id), \
+                        taking_over(job_id, session_id):      # RUN-20: the machine made ready is the job's from now
                     return await run_unless_draining(
                         _run_to_end(graph, await _graph_input(graph), graph_config, jlog=jlog))
             finally:
@@ -1698,7 +1646,9 @@ async def _run_async(req: JobRequest) -> dict:
                             delivery_attempt=int(final_state.get("retry_count", 0) or 0),
                             execution_generation=_generation,
                             jlog=jlog, publish=_pub, persist_orphans=_persist_orphans,
-                            fence_commit=_fence_registration)
+                            fence_commit=_fence_registration,
+                            # (the builder's own lane: what is done with its mesh, after it is built)
+                            progress=execution_publisher(job_id, "builder"))
                 except StaleWorkerFenced:
                     # The same ending as the ownership pre-check above, reached one step later: the
                     # owner cancelled (or a newer generation took over) while this worker uploaded,
@@ -1760,6 +1710,7 @@ async def _run_async(req: JobRequest) -> dict:
         # policy, render the application-owned verdict) and the ONE atomic fenced commit that
         # persists it both belong to terminal_finalize; this call is the lifecycle step, not the
         # policy. A fenced worker writes and publishes nothing - the current owner finalizes.
+        from meshpipeline.application.review_delivery import mesher_built as _mesher_built
         from meshpipeline.application.terminal_finalize import (
             TerminalAssembly,
             assemble_and_finalize,
@@ -1767,7 +1718,7 @@ async def _run_async(req: JobRequest) -> dict:
         _assembly = TerminalAssembly(
                 job_id=job_id, owner_id=owner_id, status=final_status,
                 failed_reason=_failed_reason,
-                engine=final_state.get("engine", "") or "",
+                engine=_mesher_built(final_state),
                 purpose=final_state.get("purpose", "") or "",
                 dimensionality=final_state.get("dimensionality", "") or "",
                 requested_mesh_fidelity=req.requested_mesh_fidelity,
@@ -1825,8 +1776,8 @@ async def _run_async(req: JobRequest) -> dict:
                 check_said=[str(x) for x in final_state.get("check_said") or [] if str(x).strip()],
                 # SHSTAGE-7b: a shell asked for and a solid delivered - why, said first
                 lead=[*_asked_not_made(final_state, delivered=final_status == JobStatus.succeeded),
-                      *_engineer_said(final_state)],
-                lead_by="mesh_engineer" if _engineer_said(final_state) else "",
+                      *(_said := _engineer_said(final_state, delivered=final_status == JobStatus.succeeded))],
+                lead_by="mesh_engineer" if _said else "",
                 pre_composed_message=str(final_state.get("outcome_message") or "").strip())
         # RESULT-5: THE SIGN-OFF REPORT of a delivered mesh, written from the very result the terminal commit below
         # renders (the same assembly) and bound to the job before it - a page that cannot be written never touches the

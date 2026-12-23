@@ -127,11 +127,10 @@ def _axis(name: str, passed: bool) -> dict:
 
 def _kept(over: dict) -> dict:
     # a validated mesh a review sent here: since VER-5 only a user's dispute does (wave 5 B, reviewer D1)
-    from meshpipeline.pipeline import opus_run
+    from tests.unit.agents.intake import kept_part
     state = {"job_id": "t", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
              "executor_success": True, "user_dispute": {"mode": "rebuild"}, **over}
-    assert not opus_run.owns(state)
-    return state
+    return kept_part.older_run(state)
 
 
 def test_failed_axes_reads_the_canonical_list_verdict():

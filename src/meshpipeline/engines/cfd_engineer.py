@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
+from meshpipeline.engineer.ready_mesh import SAID_ONLY
 from meshpipeline.engines.fea_engineer import UNREADABLE, EngineerJob, drive_with
 
 logger = logging.getLogger(__name__)
@@ -44,11 +45,9 @@ GMSH_TYPED_LINE = ("Mesh engine: gmsh - you asked for this mesher; it builds by 
 
 
 def applies(state: Mapping | None) -> bool:
-    """Every 3D CFD run is the engineer's: flow round a body and flow through a part, from CAD or from a triangle
-    file. A 2D CFD case is not (wave 2 decision 2): it is the kept 2D route, never pinned to the 3D-only hex core."""
+    """Every CFD run is the engineer's: flow round a body and flow through a part, from CAD or from a triangle file, 3D
+    or 2D (a setting of its card: engineer/mesh_as)."""
     s = state or {}
-    if str(s.get("dimensionality") or "").strip().upper() == "2D":
-        return False
     purpose = str(s.get("purpose") or "").strip()
     flow = str(s.get("flow_topology") or "").strip()
     return purpose in ("external_cfd", "internal_cfd") or (purpose in ("", "cfd") and flow in ("external", "internal"))
@@ -91,8 +90,6 @@ def route_name(engine: str, state: Mapping | None) -> str | None:
     if name is None:
         return None
     s = state or {}
-    if str(s.get("dimensionality") or "").strip().upper() == "2D":
-        return None
     if internal_flow(s) and name not in THROUGH_A_PART:
         return None
     if not internal_flow(s) and name in ONLY_THROUGH_A_PART:
@@ -123,35 +120,28 @@ def not_routed_line(engine: str, state: Mapping | None) -> str:
 
 
 def start_engine(purpose: str, geometry_source: Any, asked: str, engine_source: str, *,
-                 dimensionality: str = "", card: str = "") -> tuple[str, str] | None:
-    """The engine a CFD run on the engineer starts on, with the line the run box says: THE MESHER ON THE CARD the user
-    pressed Proceed on (`card`: card_engine), whoever set it - it is the run's engine from its first step, so the
-    staging, the checks and the files delivered are that mesher's (22 Dec, job a74716fc: Snappy on the card built a
-    good mesh that was then stored by the hex core's file list, and nothing was delivered). With no card (an older
-    dispatch): the hex core, unless the user named another engine themself (engine_source user_direct or dispute):
-    the engineer builds with it, round a body or through a part, said as their choice. A typed gmsh is said plainly
-    as gmsh's own build, not Opus's (GMSH_TYPED_LINE). A typed engine that cannot mesh this flow (a passage mesher
-    round a body, a thermal model's mesher) starts on the hex core, said plainly with why (not_routed_line): no run
-    of Opus's ends with nothing built. A 2D case is not the engineer's (the kept 2D route): None. Policy kept here,
-    beside the routes, never as an engine-name test in the application. `geometry_source` is not read: CAD and
-    triangle files alike."""
+                 dimensionality: str = "") -> tuple[str, str] | None:
+    """The engine a CFD run on the engineer starts on, with the line the run box says: THE MESHER THE RUN WAS MADE WITH
+    (`asked`, its dispatch payload's: the one on the card the user pressed Proceed on - application/card_part.mesher_of -
+    or, on a change of a delivered mesh, the one that delivered it), so the staging, the checks and the files delivered
+    are that mesher's (22 Dec, job a74716fc: Snappy on the card built a good mesh that was then stored by the hex core's
+    file list, and nothing was delivered). The hex core when none is named, or one that cannot mesh this flow: one the
+    user typed (engine_source user_direct or dispute) is said with why (not_routed_line), and a typed gmsh is said
+    plainly as gmsh's own build, not Opus's (GMSH_TYPED_LINE). A 2D case is not the engineer's (the kept 2D route):
+    None. Policy kept here, beside the routes, never as an engine-name test in the application. `geometry_source` is
+    not read: CAD and triangle files alike."""
     state = {"purpose": str(purpose or ""), "dimensionality": str(dimensionality or "")}
     if not applies(state):
         return None
-    if card and route_name(card, state) is not None and card != asked:
-        logger.info("cfd engineer: %s is on the card - it builds this run (dispatched as %r)", card, asked)
-        return card, ENGINE_LINE if card == ROUTE_ENGINE else f"Mesh engine: {engine_builds(card)} - {CARD_LINE}"
-    if engine_source in ("user_direct", "dispute") and str(asked or "") not in ("", ROUTE_ENGINE):
-        if str(asked) == "gmsh":
-            return "gmsh", GMSH_TYPED_LINE
-        if route_name(asked, state) is None:
-            logger.info("cfd engineer: the engine the user named (%r) cannot mesh this flow - the hex core builds it, "
-                        "said", asked)
-            return ROUTE_ENGINE, not_routed_line(str(asked), state)
-        return str(asked), typed_line(str(asked))
-    if asked != ROUTE_ENGINE:
-        logger.info("cfd engineer: the run starts on the hex core (was %r)", asked)
-    return ROUTE_ENGINE, ENGINE_LINE
+    engine, typed = str(asked or "") or ROUTE_ENGINE, engine_source in ("user_direct", "dispute")
+    if engine == ROUTE_ENGINE:
+        return ROUTE_ENGINE, ENGINE_LINE
+    if route_name(engine, state) is not None:
+        return engine, typed_line(engine) if typed else f"Mesh engine: {engine_builds(engine)} - {CARD_LINE}"
+    if typed and engine == "gmsh":
+        return "gmsh", GMSH_TYPED_LINE
+    logger.info("cfd engineer: %r cannot mesh this flow - the hex core builds it (typed: %s)", engine, typed)
+    return ROUTE_ENGINE, not_routed_line(engine, state) if typed else ENGINE_LINE
 
 
 def driver_for(state: Mapping | None):
@@ -237,10 +227,10 @@ def final_check(rec: Mapping, facts: Mapping) -> list[dict]:
     from meshpipeline.pipeline.engine_fallback import SOLVER_HARD_NON_ORTHO
     worst = q.get("max_non_ortho")
     if isinstance(worst, (int, float)) and worst > SOLVER_HARD_NON_ORTHO:
-        # the platform verdict's own solver-safe row (engines/verdict_limits.gating_rows, LAD-cfd-11): gated there,
-        # so gated here - the engineer's bar is the platform's, no looser and no stricter
-        misses.append({"what": "non-orthogonality the solver can run", "measured": float(worst),
-                       "floor": SOLVER_HARD_NON_ORTHO, "op": "<="})
+        # LAD-cfd-11 (22 Dec): worked on at its places and said first, never a reason to keep a mesh a solver reads
+        misses.append({"what": f"worst face non-orthogonality in degrees, past the {SOLVER_HARD_NON_ORTHO:g} a solver's own "
+                               "correction holds to", "measured": round(float(worst), 1), "floor": SOLVER_HARD_NON_ORTHO,
+                       "op": "<=", SAID_ONLY: True})
     return misses
 
 
@@ -425,33 +415,6 @@ def _stage_for(workspace, state: Mapping | None, engine: str) -> None:
         _stage_declared(Path(workspace), materialized(state), dict(state or {}), engine)
     except Exception:  # noqa: BLE001 - the job tells Opus what is missing
         logger.exception("cfd engineer: the %s staging did not run", engine)
-
-
-def card_engine(session_id: str, state: Mapping | None) -> str:
-    """THE MESHER ON THE CARD THAT WAS PROCEEDED WITH, whoever set it: the user in words or on the card, or Opus. Read
-    once, as the run starts (application/pipeline_run -> start_engine), from the conversation's record with the card's
-    Saves over it: the registry's engine name, '' with no record or for a mesher that cannot mesh this flow. A store
-    that cannot be read is tried again, then raised: a run is never started on a guess of its mesher."""
-    import tempfile
-    import time
-
-    from meshpipeline.application.card_form import mesher_now
-    from meshpipeline.engineer import record as REC
-    sid = str(session_id or "")
-    if not sid or not applies(state):
-        return ""
-    for wait in (1, 4, None):
-        try:
-            with tempfile.TemporaryDirectory(prefix="card_") as tmp:
-                rec = REC.read_session(sid, Path(tmp))
-            break
-        except Exception:
-            if wait is None:
-                raise
-            logger.warning("cfd engineer: the card's record could not be read - tried again", exc_info=True)
-            time.sleep(wait)
-    name = route_name(mesher_now(sid, rec), state) if rec else None
-    return next((e for e, r in ROUTE_OF.items() if r == name), "") if name else ""
 
 
 async def drive(workspace, state, *, job_id: str, publish, run, source_path: str = ""):

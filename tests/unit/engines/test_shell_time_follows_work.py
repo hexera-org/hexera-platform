@@ -212,23 +212,6 @@ def test_the_runners_stop_never_cuts_below_the_meshs_own_limit(tmp_path):
     assert proc.returncode == 0 and proc.stdout.strip() == "done" and allowed > 2.0
 
 
-def test_the_shell_runs_usual_stop_and_cap_follow_the_jobs_time():
-    # SHSTAGE-6 / SHMESH-21e: 2,400 s usual, the cap half of what the attempt has left (the solid mesh keeps the rest),
-    # never under the usual stop; no budget: the machine's wall
-    from meshpipeline.engines import fea_driver as fd
-    from meshpipeline.engines import surface_run as sr
-
-    class Run:
-        deadline_s = 20_300.0
-        _started = time.monotonic()
-
-    limit, cap = fd.shell_run_limits(Run())
-    assert limit == 2400.0 and 9990.0 < cap <= 10_000.0
-    assert fd.shell_run_limits(None) == (2400.0, float(fd.ceiling_for(None)))
-    assert sr.run_limits(None) == (1800.0, 13_800.0)
-    assert sr.run_limits(1000.0) == (800.0, 800.0)
-
-
 def test_a_mesh_stopped_at_its_limit_says_what_was_asked_and_the_way_on(monkeypatch, tmp_path):
     # SHMESH-21b/21e: the note says the limit, the plan, what is delivered (its elements) and what to do
     monkeypatch.setattr(sa, "_CLOCK", {**sa._CLOCK, "planned": 1.2e6, "capped": False})

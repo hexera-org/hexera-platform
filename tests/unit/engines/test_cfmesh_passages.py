@@ -268,7 +268,7 @@ def test_a_dropped_opening_is_no_reason_to_run_the_same_plan_again(tmp_path, mon
     # a 3D internal flow through the passages, with its upload, is Opus's run (re-audit 8 tests ROUTE 23): the
     # reading is its ladder record's (engine_fallback.final_record), never a reason to rebuild the same plan
     state = {"engine": "cfmesh", "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
-             "geometry": {"ref": KP.upload_ref("manifold.step")}, "job_id": "j",
+             "geometry": {"ref": KP.upload_ref("manifold.ecxml")}, "job_id": "j",
              "executor_success": False, "executor_failed_gate": "finalize",
              "executor_failure_cause": ref.cause, "executor_failure_facts": dict(ref.facts)}
     assert opus_run.owner_of(state) == opus_run.OWNER_OPUS

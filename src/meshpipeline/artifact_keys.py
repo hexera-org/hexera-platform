@@ -49,6 +49,11 @@ def build_trace_key(job: str) -> str:
     return f"{_PREFIX}/{job}/build_trace.json"
 
 
+def take_ready_key(job: str) -> str:
+    """The mark that the user takes a mesh of this run that is ready (engineer/ready_mesh): written once."""
+    return f"{_PREFIX}/{job}/take_ready.json"
+
+
 def engineer_chat_key(session: str, name: str) -> str:
     """The engineer's chat state for one conversation (application/engineer_chat.py): the reply owed, the plan."""
     return f"sessions/{session}/engineer/{name}"
@@ -154,6 +159,11 @@ def repair_viewer_key(job: str, digest: str) -> str:
 
 def result_key_beside(output_object_key: str) -> str:
     return output_object_key.rsplit("/", 1)[0] + "/result.json"
+
+
+def stop_key_beside(output_object_key: str) -> str:
+    """Where the waiting worker asks a running remote build to stop (RUN-20, runtime/mesh_runner reads it)."""
+    return output_object_key.rsplit("/", 1)[0] + "/stop"
 
 
 def progress_key_beside(output_object_key: str) -> str:

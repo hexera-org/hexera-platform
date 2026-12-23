@@ -1,6 +1,6 @@
 # Responsibility: Verify on the FEA stage in a real browser that a CAD file with no solid, while it is still being read
 # as a surface (SURF-18), shows no stop and no way out: it waits (nothing is sent), one quiet line says the file is
-# being read as a surface and that this takes a few minutes, and the shell fold says it is reading the surface (never
+# being read as a surface and that this takes a few minutes, and the surface fold says it is reading it (never
 # "you can proceed now"). When the reading lands the same panel follows in place, the line goes, the surface line
 # shows, and the part goes on by itself (INFO-ONLY, 17 Dec: nothing to press).
 # Boundaries: the views are the server's shapes, built here from application/surface_check's own words; the skin is
@@ -19,11 +19,9 @@ pytestmark = pytest.mark.ui
 
 
 def _fold(pending: bool) -> dict:
-    return {"question": "Mesh as", "state": "measuring" if pending else "ready", "said": "shell", "said_words": "",
-            "mesh_as": "shell", "surface": True, "by": "surface file",
+    return {"state": "measuring" if pending else "ready",
             "label": surface_check.PENDING_LABEL if pending else "This file is a surface, not a solid. It is meshed as "
-            "a shell, 2 mm thick.", "reason": "", "measuring_words": surface_check.PENDING_MEASURING if pending else "",
-            "bodies": [], "not_shelled": [], "open_edges": 0, "open_at_mm": [], "overlay": False}
+            "a shell, 2 mm thick.", "reason": "", "measuring_words": surface_check.PENDING_MEASURING if pending else ""}
 
 
 def _check(pending: bool) -> dict:
@@ -32,7 +30,7 @@ def _check(pending: bool) -> dict:
            "blocked_kind": surface_check.PENDING_KIND if pending else "", "can_proceed": not pending,
            "waiting": surface_check.PENDING_WORDS if pending else "", "measure": None,
            "clean_short": surface_check.PENDING_SHORT if pending else surface_check.CLEAN_SHORT,
-           "clean_details": [], "shell": _fold(pending)}
+           "clean_details": [], "surface": _fold(pending)}
     return {"status": "scouted" if pending else "ready", "named": not pending, "skin": True, "pictures": [],
             "proposal": {"part": "panel", "input_kind": "body-surface", "size_mm": [300.0, 100.0, 100.0],
                          "unit": "mm", "unit_basis": "file", "notes": [], "openings": [], "faces": [], "holes": []},
@@ -44,7 +42,7 @@ def _seen(live, sid: str) -> dict:
       const root = document.getElementById('gstage-{sid}'), b = root.querySelector('.fea-blocked');
       return {{waiting: b ? b.classList.contains('fea-waiting') : null, line: b ? b.textContent : '',
                proceed: !!root.querySelector('.gc-proceed'), sent: !!(window.__confirmed || {{}})['{sid}'],
-               sum: (root.querySelector('.fea-sec-shell .fea-sec-sum') || {{}}).textContent || '',
+               sum: (root.querySelector('.fea-sec-surface .fea-sec-sum') || {{}}).textContent || '',
                panel: root.querySelector('.fea-panel').textContent}}; }})()""")
 
 

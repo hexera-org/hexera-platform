@@ -722,6 +722,7 @@ INVENTORY: list[Group] = [
     Group("Worker lease and fencing", note="A claim is valid for the lease without a heartbeat; the owner heartbeats well inside it, and a takeover is only allowed once the lease has EXPIRED.", vars=[
         EnvVar("WORKER_LEASE_SECONDS", "900", kind="int"),
         EnvVar("WORKER_HEARTBEAT_SECONDS", "60", kind="int", help="must be well under WORKER_LEASE_SECONDS (validated at import)"),
+        EnvVar("WORKER_STOP_SECONDS", "25", kind="float", help="what the machine gives this worker to stop before it is killed (its container stop budget; the fleet startup script sets it); a running job is given back to the queue by half of it at the latest"),
         EnvVar("REQUIRE_DURABLE_CHECKPOINTER", "", kind="bool", help="forced on outside development; leave blank"),
         EnvVar("PIPELINE_BACKEND", "celery", help="how the pipeline is launched: celery (the worker) or deferred (payload kept for an explicit later launch)"),
         EnvVar("WORKER_WAKE_MINUTES", "8", kind="int", help="how long a worker takes to pick a job up when the fleet is scaled to zero (autoscaler reaction + VM boot + image pull); the console shows 'waiting for a worker to start (about N minutes)' while a job is pending. 0 hides the estimate"),
@@ -739,9 +740,6 @@ INVENTORY: list[Group] = [
                help="rebuild a sound mesh that is not the part (its boundary off the CAD, part of "
                     "the CAD surface missing, its volume far from the CAD's); off = those misses "
                     "are only said beside the delivered mesh - the numbers are recorded either way"),
-        EnvVar("CFD_RUN_TIME_CEILING_S", "5400", kind="int", exposure="internal",
-               help="the most a whole flow run is held to, every engine included (TIME-tmp1): the "
-                    "run's bound is set from its plan's cells and machine, never past this; each attempt gets a share"),
         EnvVar("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600", kind="int",
                help="the planned minutes of a hex core attempt on a WRAPPED surface the record gives at most, on top of "
                     "its 60% share of the job (LAD-cfd-30): information only, nothing is stopped or sized by it"),
@@ -822,7 +820,7 @@ INVENTORY: list[Group] = [
         EnvVar("MESH_THREADS", "8", kind="int", exposure="internal", help="OpenMP/BLAS/VTK threads of every native run (the Cloud Run mesh job's vCPUs), never the host's core count; a container with a bigger CPU quota (a mesh VM) uses its quota instead, at most 32"),
         EnvVar("MESH_GMSH_THREADS", "", kind="int", exposure="internal", help="an FEA solid's gmsh threads (the HXT volume fill, the optimiser, the curving); blank = every core the job has (production: the fill may differ slightly run to run, MESH-25). 1 = one thread, the same mesh to the byte: tests and sweep tools only. Every other gmsh step is on one thread whatever this says"),
         EnvVar("MESH_CFMESH_THREADS", "", kind="int", exposure="internal", help="cfMesh's OpenMP threads; blank = the machine's (MESH_THREADS, or a mesh VM's CPU quota, at most 32). 1 = strictly serial, the only bit-repeatable cfMesh, at several times the run time"),
-        EnvVar("MESH_SNAPPY_RANKS", "", kind="int", exposure="internal", help="snappyHexMesh MPI ranks; blank = the job's CPU quota (at most 64), else MESH_THREADS; memory may still lower it (recorded in the stamp)"),
+        EnvVar("MESH_SNAPPY_RANKS", "", kind="int", exposure="internal", help="snappyHexMesh MPI ranks; blank = one for each real core of the job's CPU quota (at most 32), else MESH_THREADS; memory may still lower it (recorded in the stamp)"),
         EnvVar("AI_DECISION_CACHE", "reuse", exposure="internal", help="off | record | reuse: reuse answers a model round asked before (same step, model, prompt hash, inputs, owner) from its record"),
     ]),
 

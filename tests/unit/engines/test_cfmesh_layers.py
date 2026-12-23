@@ -78,11 +78,11 @@ def test_two_layers_where_five_were_asked_read_as_two_of_five(tmp_path):
 
 
 def test_a_mesh_that_cannot_be_measured_says_why(tmp_path, monkeypatch):
-    from meshpipeline.engines import layer_census as lc
+    from meshpipeline.engines import cfd_cell_measures as cm
     ws = _workspace(tmp_path, [0.05, 0.06, 1.0, 1.0], "5 prism layers", 2)
-    monkeypatch.setattr(lc, "CENSUS_MAX_CELLS", 3)
+    monkeypatch.setattr(cm, "_limit_bytes", lambda: 1 << 10)
     q = census_quality(ws, [{"name": "wall", "type": "wall"}])
-    assert q["layer_coverage_source"] == "unmeasured" and "census limit" in q["layer_census_note"]
+    assert q["layer_coverage_source"] == "unmeasured" and "not walked" in q["layer_census_note"]
     assert "layer_coverage_pct" not in q and q["layers_requested"] == 5
     # nothing asked anywhere: nothing claimed
     ws3 = tmp_path / "none"

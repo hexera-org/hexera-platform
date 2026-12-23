@@ -4,7 +4,9 @@
 # Collaborates with: engineer/tools.py (state_plan writes it), engineer/mesh_facts.py (the numbers), engineer/checker.py, engineer/session.py.
 """HOW A LINE IS MEASURED (the engineer picks one per line; these are what code can measure, not kinds of request):
 
-    element_size   {"where": [places], "stat": "median|mean|min|max|p10|p90"}  -> mm
+    element_size   {"where": [places], "stat": "median|mean|min|max|p10|p90"}  -> mm: the middle (or mean) size (engines/cell_size)
+                   by volume in a body, a region or the "fluid", by area on a face or the "wall", by length on an edge; with a target, measured where that size was
+                   asked: the places inside where a finer size was asked or needed are left out (engineer/asked_places)
     size_ratio     {"where": [places], "to": [places], "stat": ...}             -> where / to
     size_at        {"point": [x, y, z]}                                          -> mm near that point
     spread         {"where": [places]}                                           -> p90 / p10 of the sizes there
@@ -13,6 +15,8 @@
     layer_coverage {"where": [places]}                                           -> % of their area with a layer (CFD)
     first_layer    {}                                                            -> mm, the wall's first layer (CFD), middle value
     layer_stack    {}                                                            -> mm, the wall's whole stack (CFD), middle value
+    layer_growth   {}                                                            -> how many times thicker each layer is than the one under it (CFD),
+                   from the first layer, the stack and the number of layers as built
     min_quality    {"kind": optional "tetrahedra|hexahedra|prisms|pyramids"}    -> the facts' shape figure, worst element
                    (of that kind): FEA the corner scaled Jacobian (#1130; minSICN on non-tets), CFD gmsh minSICN
     inverted       {}                                                            -> inverted elements
@@ -33,8 +37,10 @@ import hashlib
 import json
 from typing import Any
 
+from meshpipeline.engineer.asked_by import ENGINEER, OWN_KINDS, PLAN, source_of
+
 MEASURES = ("element_size", "size_ratio", "size_at", "spread", "element_count", "layer_count", "layer_coverage",
-            "first_layer", "layer_stack", "min_quality",
+            "first_layer", "layer_stack", "layer_growth", "min_quality",
             "inverted", "max_non_ortho", "max_skewness", "kind_share", "element_order", "engine", "growth",
             "volume_off", "gap_to_cad", "by_eye", "max_aspect", "max_jacobian_ratio", "min_dihedral", "max_dihedral",
             "through_wall")
@@ -72,7 +78,32 @@ def kind_asked(kind: Any) -> tuple[str, int | None]:
     return _KIND_WORDS.get(name, name), order
 
 
-def check_line(line: dict[str, Any], exists) -> str:
+#: a flow mesh's two places of its own: the faces of its wall, and its cells (engineer/mesh_facts.pools)
+FLOW_PLACES = ("wall", "fluid")
+
+
+#: the sizes a finer mesh than an own target is no miss of
+_SIZES = ("element_size", "size_at")
+
+
+def own_target(line: dict[str, Any]) -> bool:
+    """Whether a line is the engineer's own working target: nobody asked for it, it is not on the card, and it is not the
+    product's floor. It can be a reason to build again; a delivered mesh is never short of it (live manifold, 22 Dec 2026: a
+    good mesh went out "with concerns" for cells finer than the 0.6 mm Opus had aimed at round a tap). `source` is what code found
+    when the list was set (engineer/asked_by): it stands over the kind the line was given."""
+    if line.get("source"):
+        return line["source"] == ENGINEER
+    return line.get("kind") in OWN_KINDS and not line.get("product_floor")
+
+
+def own_bar(line: dict[str, Any]) -> bool:
+    """Whether the words of an asked line are the user's and its number the engineer's ("hexahedra in the middle": at least
+    50%): it is judged by the words, and its number is only told (live elbow, 22 Dec 2026: a bend filled with hexahedra
+    went out as "not met", 2.35% of the cells for 50)."""
+    return line.get("kind") not in OWN_KINDS and str(line.get("bar_is") or "") == "yours"
+
+
+def check_line(line: dict[str, Any], exists, *, flow: bool = False) -> str:
     m = line.get("measure") or {}
     what = m.get("what")
     if what not in MEASURES:
@@ -85,7 +116,11 @@ def check_line(line: dict[str, Any], exists) -> str:
         return f"{line.get('id')}: measure.point is [x, y, z] in mm"
     for key in ("where", "to"):
         for r in m.get(key) or []:
-            if not isinstance(r, dict) and not exists(str(r)):
+            if flow and str(r) == "all" and what in ("element_size", "size_ratio", "spread"):
+                # (live elbow, 22 Dec: "12 mm cells in the fluid" was measured on the wall alone, 12.19 mm, over 24 mm cells)
+                return (f"{line.get('id')}: a flow mesh is a wall and the fluid inside it: say 'wall' (its faces), 'fluid' (its "
+                        "cells) or a region")
+            if not isinstance(r, dict) and not (flow and str(r) in FLOW_PLACES) and not exists(str(r)):
                 return f"{line.get('id')}: {r!r} is not in this model"
     if what == "by_eye":
         return "" if str(m.get("look_for") or "").strip() else f"{line.get('id')}: say what to look for"
@@ -99,8 +134,73 @@ def check_line(line: dict[str, Any], exists) -> str:
     return ""
 
 
+def corrected(lines: list[dict[str, Any]], changes: Any, exists, *, flow: bool = False
+              ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """THE ENGINEER'S OWN LIST, PUT RIGHT AT ANY TIME (live fan, 22 Dec 2026: "layers grow 1.25" was written to measure the height
+    of the whole stack, 6.32 mm; Opus and its review both saw that the line was wrong, nothing could take it back, and a true message became
+    "1 of the 4 things you asked for was not met"). Each change is {id, line: the whole line anew | drop: true, why}. Returns the list
+    after them, what changed ({id, was, now, why}), and why a change was not taken. The product's own floor is no line of the engineer's."""
+    by = {str(ln["id"]): ln for ln in lines}
+    done: list[dict[str, Any]] = []
+    wrong: list[str] = []
+    for c in changes if isinstance(changes, list) else []:
+        lid = str((c or {}).get("id") or "") if isinstance(c, dict) else ""
+        was, new = by.get(lid), c.get("line") if isinstance(c, dict) else None
+        if was is None:
+            wrong.append(f"{lid or 'a change with no id'}: no such line; the list has {', '.join(by)}")
+        elif was.get("product_floor"):
+            wrong.append(f"{lid}: the product's own check, not a line of yours")
+        elif not str(c.get("why") or "").strip():
+            wrong.append(f"{lid}: say why the line was wrong")
+        elif c.get("drop"):
+            done.append({"id": lid, "was": was, "now": None, "why": str(c["why"])})
+        elif not isinstance(new, dict):
+            wrong.append(f"{lid}: give the whole line anew (line), or drop: true")
+        elif problem := check_line({**new, "id": lid}, exists, flow=flow):
+            wrong.append(problem)
+        else:
+            done.append({"id": lid, "was": was, "now": {k: v for k, v in {**new, "id": lid}.items() if k not in ("product_floor", "source")}, "why": str(c["why"])})
+    if not done and not wrong:
+        wrong = ["give the changes: [{id, line or drop, why}]"]
+    if wrong:
+        return lines, [], wrong
+    now = {d["id"]: d["now"] for d in done}
+    kept = [now.get(str(ln["id"]), ln) for ln in lines]
+    return [ln for ln in kept if ln is not None], done, []
+
+
 def digest(lines: list[dict[str, Any]]) -> str:
-    return hashlib.sha256(json.dumps(lines, sort_keys=True).encode()).hexdigest()[:16]
+    """The list as the engineer wrote it (without the source code found for each line)."""
+    return hashlib.sha256(json.dumps([{k: v for k, v in ln.items() if k != "source"} for ln in lines], sort_keys=True).encode()).hexdigest()[:16]
+
+
+def sourced(lines: list[dict[str, Any]], *, said: list[str], plan: list[Any]) -> tuple[list[dict[str, Any]], str]:
+    """(the lines, each with where it comes from as code finds it, a word on those of the plan's that the user neither said nor set)."""
+    out = [{**{k: v for k, v in ln.items() if k != "source"}, "source": source_of(ln, said=said, plan=plan)} for ln in lines]
+    yours = [str(ln.get("id")) for ln in out if ln["source"] == PLAN]
+    return out, (f"{', '.join(yours)}: chosen by you, not said or set by the user, so a miss there is told as your plan's, never as "
+                 "something they asked for. Where it does carry out words of theirs, put those words, copied exactly, in the line's "
+                 "`quote` with correct_checklist") if yours else ""
+
+
+#: a size line's stat -> the figure asked_places.measured gives for it (any other is the build's own facts')
+_STATS = {"median": "mm", "mean": "mean", "p10": "p10", "p90": "p90"}
+
+
+def size_there(line: dict[str, Any], mesh) -> dict[str, Any] | None:
+    """An asked size as measured (asked_places.measured): with a target, where that size was asked; held to a bar (at most,
+    at least), over all of the place."""
+    m = line.get("measure") or {}
+    if m.get("what") != "element_size" or (m.get("stat") or "median") not in _STATS:
+        return None
+    target = line.get("target")
+    return mesh.size_where_asked(m.get("where") or [], float(target) if target is not None else 0.0)
+
+
+def measured_where(line: dict[str, Any], mesh) -> str:
+    """What was left out of a size line's number, and why, in words; "" when nothing was."""
+    from meshpipeline.engineer.asked_places import words
+    return words(size_there(line, mesh))
 
 
 def measure(line: dict[str, Any], mesh, engine: str) -> Any:
@@ -110,6 +210,10 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
     stat = m.get("stat") or "median"
 
     def size(places: list[Any]) -> float | None:
+        if stat in _STATS:
+            got = size_there(line, mesh) if what == "element_size" else mesh.size_where_asked(places)
+            if got:
+                return float(f"{got[_STATS[stat]]:.4g}")
         vals = []
         weights = []
         for r in places or []:
@@ -183,6 +287,8 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
     if what in ("first_layer", "layer_stack"):
         row = (mesh.facts.get("wall_layers") or {}).get("first_layer_mm" if what == "first_layer" else "whole_stack_mm") or {}
         return row.get("built")
+    if what == "layer_growth":
+        return _layer_growth(mesh.facts)
     if what == "element_order":
         # 1 linear (tet4), 2 quadratic (tet10): the order the mesh was built at
         order = mesh.facts.get("order")
@@ -202,6 +308,21 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
         gap = mesh.facts.get("gap_to_cad") or {}
         return gap.get("p95_mm" if m.get("stat") == "p95" else "max_mm")
     return None
+
+
+def _layer_growth(facts: dict[str, Any]) -> float | None:
+    """The one growth that takes the first layer to the whole stack over the layers there are, each as built; None with no layers."""
+    row = facts.get("wall_layers") or {}
+    first, stack = ((row.get(k) or {}).get("built") for k in ("first_layer_mm", "whole_stack_mm"))
+    n = (facts.get("layers") or {}).get("all")
+    if not first or not stack or not n or int(n) < 2 or float(stack) <= float(first):
+        return None
+    n, times = int(n), float(stack) / float(first)
+    lo, hi = 0.0, times                           # (the stack over the first layer is 1 + g + ... + g^(n-1): it only rises with g)
+    for _ in range(80):
+        g = (lo + hi) / 2.0
+        lo, hi = (g, hi) if sum(g ** k for k in range(n)) < times else (lo, g)
+    return round((lo + hi) / 2.0, 4)
 
 
 #: what a measure's number is in
@@ -250,8 +371,8 @@ def gap_tolerance(lines: list[dict[str, Any]]) -> tuple[float, str] | None:
 
 
 def within(line: dict[str, Any], value: Any) -> bool | None:
-    """Is the measured number inside the line's bar? None when there is no number to judge."""
-    if (line.get("measure") or {}).get("what") == "by_eye" or value is None:
+    """Is the measured number inside the line's bar? None when there is no number to judge, or the number is no judge (own_bar)."""
+    if (line.get("measure") or {}).get("what") == "by_eye" or value is None or own_bar(line):
         return None
     if line.get("equals") is not None:
         # a count measured as 5.0 meets "equals 5": numbers are compared as numbers, a word (an engine) as a word
@@ -267,6 +388,8 @@ def within(line: dict[str, Any], value: Any) -> bool | None:
     t = float(line["target"])
     tol = abs(t) * float(line["tolerance_pct"]) / 100.0 if line.get("tolerance_pct") is not None \
         else float(line.get("tolerance_abs") or 0.0)
+    if own_target(line) and (line.get("measure") or {}).get("what") in _SIZES:
+        return v <= t + tol
     return abs(v - t) <= tol
 
 

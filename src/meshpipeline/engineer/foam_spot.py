@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.fix_spot import Way
+from meshpipeline.engineer import fix_args as FA
 from meshpipeline.engines.snappy.stages import FINISHED
 
 OP, FILE = "fix_spot", "spot.json"
@@ -35,6 +36,8 @@ MOST_PLACES = 500
 #: the snap's settings Opus may set, with the case's word for each
 SNAP = {"tolerance": "tolerance", "iterations": "nSolveIter", "feature_iterations": "nFeatureSnapIter",
         "smoothing": "nSmoothPatch"}
+#: the least each may be (0: that step left out)
+SNAP_LEAST = {"tolerance": 0, "iterations": 1, "feature_iterations": 0, "smoothing": 0}
 WHY = {"castellated": "cutting the cells to the part", "snapped": "moving the wall onto the part",
        "layered": "adding the wall layers"}
 
@@ -43,31 +46,118 @@ def of(controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [c for c in controls or [] if c.get("op") == OP]
 
 
-def wrong(c: dict[str, Any]) -> str:
-    """What is missing from a fix, '' when it can be made (engineer/controls)."""
-    def num(k: str) -> float:
-        try:
-            return float(c.get(k))  # type: ignore[arg-type]
-        except (TypeError, ValueError):
-            return float("nan")
-    how = c.get("how")
-    if how not in HOWS:
-        return "how: one of " + ", ".join(HOWS)
-    if how == "cells" and not num("size_mm") > 0:
-        return "size_mm above 0: the cells wanted there"
-    if how == "layers" and not num("count") >= 0:
-        return "count: the layers wanted there (0 for none)"
-    if how == "snap" and not any(num(k) > 0 for k in SNAP):
-        return "one of " + ", ".join(SNAP) + " above 0"
-    return ""
-
-
 def problems(c: dict[str, Any]) -> list[str]:
     """What is wrong with a fix, in words (engineer/controls)."""
-    if c.get("how") == "script":
+    how, out = c.get("how"), []
+    if how == "script":
         from meshpipeline.engineer.surface_fix import script_problems
         return script_problems(c)
-    return [said] if (said := wrong(c)) else []
+    if how not in HOWS:
+        return ["how: one of " + ", ".join(HOWS)]
+    if how in ("cells", "layers"):
+        try:
+            FA.area(c)
+        except ValueError as exc:
+            out.append(str(exc))
+    if how == "cells" and not (FA.number(c.get("size_mm")) or 0.0) > 0:
+        out.append("size_mm above 0: the cells wanted there")
+    if how == "layers" and not _whole(c.get("count"), 0):
+        out.append("count: the layers wanted there, a whole number (0 for none)")
+    if how == "snap":
+        for k, least in SNAP_LEAST.items():
+            if c.get(k) is not None and not (_whole(c[k], least) if k != "tolerance" else (FA.number(c[k]) or 0.0) > 0):
+                out.append(f"{k} {c[k]!r}: " + ("above 0" if k == "tolerance" else f"a whole number, {least} or more"))
+        if not any(c.get(k) is not None for k in SNAP):
+            out.append("one of " + ", ".join(SNAP))
+    return out
+
+
+def _whole(v: Any, least: int) -> bool:
+    n = FA.number(v)
+    return n is not None and n == int(n) and n >= least
+
+
+def level_for(size_mm: float, cell_mm: float) -> int:
+    """How many times the wall's cell is halved for cells no larger than the size asked (snappyHexMesh sizes in halvings)."""
+    return math.ceil(math.log2(cell_mm / size_mm) - 1e-9)
+
+
+def _set_now(text: str, word: str) -> float | None:
+    """What a setting of an OpenFOAM dictionary (`word value;`) stands at."""
+    plain = "\n".join(row.split("//")[0] for row in text.splitlines())
+    for said in (x.split() for x in plain.replace("{", ";").replace("}", ";").split(";")):
+        if len(said) == 2 and said[0] == word:
+            try:
+                return float(said[1])
+            except ValueError:
+                return None
+    return None
+
+
+def wall_there(build: Path, a: dict[str, Any]) -> list[float]:
+    """The wall's faces as built in each of these places (m, engineer/foam_spot._area), the middle one's size, mm."""
+    import numpy as np
+    try:
+        with np.load(build / "mesh_facts.npz") as z:
+            C, H, O = z["C"] * 1e-3, z["H"], z["O"]
+    except (OSError, ValueError, KeyError):
+        return []
+    on = [np.linalg.norm(C - np.array(s[:3]), axis=1) <= s[3] for s in a["spheres"]] \
+        + [np.all((C >= np.minimum(b[:3], b[3:])) & (C <= np.maximum(b[:3], b[3:])), axis=1) for b in a["boxes"]] \
+        + [O == f for f in a["faces"]]
+    return [float(np.median(H[k])) for k in on if k.any()]
+
+
+def halved(c: dict[str, Any], built: list[float], got: dict[str, Any]) -> tuple[int, float, str]:
+    """(the level a fix's size asks for, the cells it makes in mm, why it would make none finer than the wall's cells there
+    as `built`). snappyHexMesh sizes in halvings: the cells come out no larger than asked, and a size nearer to what is there
+    than to half of it is no finer one."""
+    cell, top, size = float(wall_cell_mm(got) or 0.0), wall_level(got), float(c["size_mm"])
+    level = top + level_for(size, cell)
+    # (the coarsest of the places: the size must be finer than one. The cells a wall is cut from are never coarser than the
+    # case asks everywhere: faces bigger than that were pulled there by the snap, and stay so at that size)
+    coarse = max(built)
+    there = min(coarse, cell)
+    if round(math.log2(cell / size)) > round(math.log2(cell / there)):
+        return level, cell / 2 ** (level - top), ""
+    pulled = f" (their faces were pulled to {coarse:.3g} mm)" if coarse > there else ""
+    return level, cell / 2 ** (level - top), (
+        f"the wall's cells there are {there:.3g} mm as built{pulled} and snappyHexMesh sizes in halvings: {size:.3g} mm changes "
+        f"nothing, finer means {there / 2:.3g} mm or under")
+
+
+def before(c: dict[str, Any], was: Path, scene_npz: Path) -> tuple[str, dict[str, Any]]:
+    """Why a fix cannot be made as given or would change nothing, known before anything is built ("" when it can), and what
+    it reaches."""
+    how, spot = str(c.get("how")), read(was) or {}
+    if how == "snap":
+        try:
+            text = (was / "case" / "system" / "snappyHexMeshDict").read_text()
+        except OSError:
+            text = ""
+        now = {k: _set_now(text, w) for k, w in SNAP.items() if c.get(k) is not None}
+        if text and all(v is not None and float(c[k]) == v for k, v in now.items()):
+            return "the snap ran with exactly these settings already: it would do the same again", {}
+        return "", {"over": "the whole wall", "set_now": now}
+    if how not in ("cells", "layers"):
+        return "", {}
+    try:
+        got = json.loads((was / "plan.json").read_text(encoding="utf-8")).get("configured") or {}
+        a = area_of(c, spot, cell_there(spot) or wall_cell_mm(got) or 0.0)
+    except (OSError, json.JSONDecodeError):
+        return "", {}
+    except ValueError as exc:
+        return str(exc), {}
+    said: dict[str, Any] = {"reaches": FA.words(a)}
+    if off := FA.off_the_wall(a, scene_npz):
+        return off, said
+    if how == "layers" or not wall_cell_mm(got):
+        return "", said
+    built = wall_there(was, _metres(a)) or [cell_there(spot) or float(wall_cell_mm(got) or 0.0)]
+    _level, size, why = halved(c, built, got)
+    return why, {**said, "cells_there_now_mm": _span(built), "cells_will_be_mm": float(f"{size:.4g}")}
+
+
 
 
 def read(folder: Path) -> dict[str, Any] | None:
@@ -126,21 +216,6 @@ def edge_there(points_mm, scene_npz: Path) -> float | None:
     return float(np.median(near)) or None
 
 
-def _grouped(points_mm, reach_mm: float):
-    """(the places as rows, the group each is in, how many groups): places within reach of each other, one to the next."""
-    import numpy as np
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    from scipy.spatial import cKDTree
-    P = np.asarray(points_mm, dtype=float).reshape(-1, 3)
-    if not len(P):
-        return P, np.zeros(0, dtype=int), 0
-    near = cKDTree(P).query_pairs(reach_mm, output_type="ndarray")
-    k, of_ = connected_components(coo_matrix((np.ones(len(near)), (near[:, 0], near[:, 1])), shape=(len(P), len(P))),
-                                  directed=False)
-    return P, of_, int(k)
-
-
 def groups(points_mm, reach_mm: float) -> list[tuple[list[float], int]]:
     """Places that lie together, as (the middle, how many), most first."""
     return [(at, n) for at, n, _on in _groups(points_mm, reach_mm)]
@@ -149,7 +224,7 @@ def groups(points_mm, reach_mm: float) -> list[tuple[list[float], int]]:
 def _groups(points_mm, reach_mm: float) -> list[tuple[list[float], int, Any]]:
     """The same with which of the places are in each."""
     import numpy as np
-    P, of_, k = _grouped(points_mm, reach_mm)
+    P, of_, k = FA.regions(points_mm, reach_mm)
     if not k:
         return []
     n = np.bincount(of_, minlength=k)
@@ -195,6 +270,12 @@ def cell_there(spot: dict[str, Any]) -> float | None:
     part's own triangles there."""
     got = spot.get("wall_cell_there_mm") or spot.get("wall_cell_asked_mm") or spot.get("triangles_there_mm")
     return float(got) if got else None
+
+
+def too_big(o: dict[str, Any]) -> str:
+    """A build stopped by the size brake (engines/size_brake's record), in words with its counts."""
+    return (f"it was stopped at {int(o.get('cells') or 0):,} cells ({o.get('stage') or 'while meshing'}), far over the "
+            f"{int(o.get('budget') or 0):,} it was planned for: coarser cells, or a larger count_target")
 
 
 def say(out: Path, *, why: str, kind: str, scene: dict[str, Any], scene_npz: Path, cell_mm: float | None,
@@ -276,34 +357,29 @@ def _keeps(run_dir: Path, controls: list[dict[str, Any]], stage: str) -> Path | 
 
 
 # ------------------------------------------------------------------------------------------------- the fixes
+def area_of(c: dict[str, Any], spot: dict[str, Any], cell_mm: float) -> FA.Area:
+    """Where a fix is made: what it names, else round every place the build it goes on from failed at. Every place has its
+    radius after this: the one given, else REACH_CELLS of the wall's cells measured there."""
+    a = FA.area(c)
+    own_ = {tuple(p["at_mm"]): float(p.get("wall_cell_mm") or cell_mm) for p in spot.get("places") or [] if p.get("at_mm")}
+    if not a.named():
+        a.at = [[float(v) for v in p] for p in spot.get("all_mm") or spot.get("at_mm") or []]
+        if not a.at:
+            raise ValueError("the build gave no place for this failure, so say where: at_mm with a reach_mm, where (a box, or a "
+                             "point with a radius_mm), or faces")
+    a.balls, a.at = [*a.balls, *([*p, a.radius or REACH_CELLS * own_.get(tuple(p), cell_mm)] for p in a.at)], []
+    return a
+
+
 def _area(c: dict[str, Any], run_dir: Path, cell_mm: float) -> tuple[dict[str, Any], str]:
-    """Where a fix is made: its own faces and regions, else round the places the build it goes on from failed at."""
-    from meshpipeline.engineer.routes.hexcore import _region_m
-    out: dict[str, Any] = {"spheres": [], "boxes": [], "faces": []}
-    faces = [str(f) for f in c.get("faces") or []]
-    for w in c.get("where") or []:
-        if isinstance(w, dict):
-            got = _region_m(w) or {}
-            if got.get("sphere"):
-                out["spheres"].append(got["sphere"])
-            elif got.get("box"):
-                out["boxes"].append(got["box"])
-            else:
-                raise RuntimeError("where: a box, or a point with a radius_mm")
-        else:
-            faces.append(str(w))
-    out["faces"] = [int(f[1:]) for f in faces if f[:1] == "F" and f[1:].isdigit()]
-    if any(out.values()):
-        n = len(out["spheres"]) + len(out["boxes"])
-        return out, " and ".join([f"on {', '.join(faces)}"] * bool(out["faces"]) + [f"in {n} region(s)"] * bool(n))
     spot = read(Path(run_dir) / "builds" / str(c.get("base") or "")) or {}
-    all_of = cell_there(spot) or cell_mm
-    own_ = {tuple(p["at_mm"]): float(p.get("wall_cell_mm") or all_of) for p in spot.get("places") or [] if p.get("at_mm")}
-    reach = [float(c.get("radius_mm") or REACH_CELLS * own_.get(tuple(p), all_of)) for p in spot.get("at_mm") or []]
-    out["spheres"] = [[*(v * 1e-3 for v in p), r * 1e-3] for p, r in zip(spot.get("at_mm") or [], reach, strict=True)]
-    if not out["spheres"]:
-        raise RuntimeError("the build gave no place for this failure: say where (faces, or a point with a radius_mm)")
-    return out, f"within {_span(reach)} mm of the {len(out['spheres'])} place(s) it failed at"
+    a = area_of(c, spot, cell_there(spot) or cell_mm)
+    return _metres(a), FA.words(a)
+
+
+def _metres(a: FA.Area) -> dict[str, Any]:
+    return {"spheres": [[v * 1e-3 for v in b] for b in a.balls], "boxes": [[v * 1e-3 for v in b] for b in a.boxes],
+            "faces": [int(f[1:]) for f in a.faces]}
 
 
 def _span(v: list[float]) -> str:
@@ -314,6 +390,32 @@ def _span(v: list[float]) -> str:
 def _volume(a: dict[str, Any]) -> float:
     return sum(4.19 * s[3] ** 3 for s in a["spheres"]) + sum(
         math.prod(abs(b[i + 3] - b[i]) for i in range(3)) for b in a["boxes"])
+
+
+def on_mesh(out: Path, controls: list[dict[str, Any]], applied: list[dict[str, Any]], walls: list[str], cell_mm: float,
+            layers: int) -> None:
+    """What each fix made on the last stop came to, measured on the mesh in its area, beside the mesh of that stop when it
+    had one."""
+    import numpy as np
+
+    from meshpipeline.engineer import fix_measured as FM
+    got = of(controls)
+    run_dir = out.parent.parent
+    for c in got:
+        row = next((x for x in applied if x.get("id") == c.get("id")), None)
+        if row is None or c.get("base") != got[-1].get("base") or c.get("how") not in ("cells", "layers"):
+            continue
+        # (the reach of a place with none of its own is as the case took it: the wall's cell at the stop, else the size asked)
+        there = read(out.parent / str(c.get("base") or "-")) or {}
+        area, _w = _area(c, run_dir, cell_mm or cell_there(there) or float(c.get("size_mm") or 0.0))
+        with np.load(run_dir / "scene" / "scene.npz") as z:
+            tri = {"X": (z["X"] * 1e-3)[z["T"]], "F": z["F"]}
+        n = max(layers, int(c.get("count") or 0), 1)
+        now = FM.on_mesh(out / "case", walls, n, area, tri)
+        was = out.parent / str(c.get("base") or "-") / "case"
+        old = FM.on_mesh(was, walls, n, area, tri) if (was / "constant" / "polyMesh" / "owner").is_file() else {}
+        row["measured"] = {"on_the_mesh": now, "on_the_mesh_before": old or "unknown: the build before left no mesh"}
+        row["note"] += f". {FM.on_mesh_words(now)}" + (f". Before it: {FM.on_mesh_words(old)}" if old else "")
 
 
 def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[str, Any], scene_npz: Path,
@@ -334,27 +436,18 @@ def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[s
         X, T, F = z["X"] * 1e-3, z["T"], z["F"]
     for k, c in enumerate(fixes):
         how, said = str(c.get("how")), ""
-        if bad := wrong(c):
-            raise RuntimeError(bad)
+        if bad := problems(c):
+            raise RuntimeError("; ".join(bad))
         if how == "script":             # (made already, on the surface this case was written from)
             continue
         if how == "cells":
             a, where = _area(c, run_dir, cell)
             top = wall_level(got)
-            was = read(Path(run_dir) / "builds" / str(c.get("base") or "")) or {}
-            built = [float(p["wall_cell_mm"]) for p in was.get("places") or [] if p.get("wall_cell_mm")] \
-                or [cell_there(was) or cell]
-            level = top + round(math.log2(cell / float(c["size_mm"])))
-            # (the coarsest of the places: the size must be finer than one. The cells a wall is cut from are never coarser
-            # than the case asks everywhere: faces bigger than that were pulled there by the snap, and stay so at that size)
-            coarse = max(built)
-            there = min(coarse, cell)
-            if level <= top + round(math.log2(cell / there)):
-                pulled = f" (their faces were pulled to {coarse:.3g} mm)" if coarse > there else ""
-                raise RuntimeError(f"the wall's cells there are {there:.3g} mm as built{pulled} and snappyHexMesh sizes in "
-                                   f"halvings: {float(c['size_mm']):.3g} mm changes nothing, finer means {there / 2:.3g} mm or "
-                                   "under")
-            size = cell / 2 ** (level - top)
+            was = Path(run_dir) / "builds" / str(c.get("base") or "-")
+            built = wall_there(was, a) or [cell_there(read(was) or {}) or cell]
+            level, size, why = halved(c, built, got)
+            if why:
+                raise RuntimeError(why)
             geo, reg = "", ""
             for j, s in enumerate(a["spheres"]):
                 geo += f" fix{k}s{j} {{ type searchableSphere; centre ({s[0]:.9g} {s[1]:.9g} {s[2]:.9g}); radius {s[3]:.6g}; }}"
@@ -379,18 +472,19 @@ def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[s
             if plan.exists():
                 rec = json.loads(plan.read_text())
                 plan.write_text(json.dumps({**rec, "plan_cells": int(rec.get("plan_cells") or 0) + int(grow)}))
-            said = (f"cells of {size:.3g} mm {where} (they were {_span(built)} mm as built; snappyHexMesh sizes in halvings, and "
-                    "cuts its cells once: the mesh is made from the start with this in it)")
+            said = (f"cells of {size:.3g} mm {where}, for the {float(c['size_mm']):g} mm asked (they were {_span(built)} mm as built; "
+                    "snappyHexMesh sizes in halvings, and cuts its cells once: the mesh is made from the start with this in it)")
         elif how == "layers":
             a, where = _area(c, run_dir, cell)
             areas.append({"name": f"fix{k}", "layers": int(float(c["count"])), **a})
             said = f"{int(float(c['count']))} layers {where}, the rest of the wall as it was asked"
         elif how == "snap":
+            old = {k_: _set_now(text, w) for k_, w in SNAP.items()}
             for key, word in SNAP.items():
-                if c.get(key):
-                    v = float(c[key])
-                    text = ST.valued(text, word, v if key == "tolerance" else int(v))
-            said = ("the wall moved onto the part again with " + ", ".join(f"{k_} {c[k_]}" for k_ in SNAP if c.get(k_))
+                if c.get(key) is not None:
+                    text = ST.valued(text, word, float(c[key]))
+            said = ("the wall moved onto the part again with " + ", ".join(
+                f"{k_} {float(c[k_]):g}" + (f" (was {old[k_]:g})" if old[k_] is not None else "") for k_ in SNAP if c.get(k_) is not None)
                     + " (snappyHexMesh snaps the whole wall at once: this is not only at the spot)")
         elif how == "go_on":
             said = "nothing changed: the stage that was stopped made again"
@@ -429,20 +523,9 @@ def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[s
 def cells_built(run_dir: Path, out: Path, controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> bool:
     """What finer cells at a spot came to, on each such row: the middle size of the wall faces in that area, now and in the
     build it was made from. Done only when that is the size asked, to the nearest halving. True when a row was told."""
-    import numpy as np
-
     def wall(build: Path, a: dict[str, Any]) -> float | None:
-        try:
-            with np.load(build / "mesh_facts.npz") as z:
-                C, H, O = z["C"] * 1e-3, z["H"], z["O"]
-        except (OSError, ValueError, KeyError):
-            return None
-        on = np.isin(O, a["faces"])
-        for s in a["spheres"]:
-            on |= np.linalg.norm(C - np.array(s[:3]), axis=1) <= s[3]
-        for b in a["boxes"]:
-            on |= np.all((C >= np.minimum(b[:3], b[3:])) & (C <= np.maximum(b[:3], b[3:])), axis=1)
-        return float(np.median(H[on])) if on.any() else None
+        got = wall_there(build, a)
+        return max(got) if got else None
     told = False
     for c in of(controls):
         row = next((r for r in applied if r.get("op") == OP and r.get("how") == "cells" and r.get("id") == c.get("id")), None)
@@ -455,7 +538,7 @@ def cells_built(run_dir: Path, out: Path, controls: list[dict[str, Any]], applie
             continue
         told = True
         row["built"] = {"wall_cell_mm": float(f"{now:.3g}"), **({"before_mm": float(f"{was:.3g}")} if was else {})}
-        row["note"] += f"; built: wall faces of {now:.3g} mm there (the middle one)" + (f", {was:.3g} mm before" if was else "")
+        row["note"] += f"; built: wall faces of {now:.3g} mm there (the middle one, at the coarsest of the places)" + (f", {was:.3g} mm before" if was else "")
         row["done"] = abs(math.log2(now / float(c["size_mm"]))) <= 0.5 or now < float(c["size_mm"])
     return told
 
@@ -483,7 +566,7 @@ SCRIPT = Way("the triangles the mesher is given: NODES (mm), TRIANGLES, PATCH (e
              "can be imported. Change them and leave NODES, TRIANGLES, PATCH. Taken only when "
              "nothing moved farther than reach_mm from the places (at_mm and reach_mm say where else) and no edge was opened. The nodes "
              "there: from scipy.spatial import cKDTree; near = cKDTree(np.array(SPOT['at_mm'])).query(NODES)[0] < SPOT['reach_mm']. "
-             "Measure the gap, wall or edge there first, and take every length from it", needs=("code",))
+             "Measure the gap, wall or edge there first, and take every length from it", needs=("code",), takes=("at_mm", "reach_mm"))
 
 
 def step(raw: dict[str, Any]) -> str:
@@ -491,46 +574,42 @@ def step(raw: dict[str, Any]) -> str:
 
 
 def ways(raw: dict[str, Any]) -> dict[str, Way]:
-    """What can be done at this stop, by contracts/fix_spot's names, each with what was measured of it at such a stop (SEEN).
-    The snap and the layers are worked out over the whole wall each time: the stages after the one gone on from are made
-    again everywhere."""
+    """Everything that can be done on this mesher, by contracts/fix_spot's names, at every stop: those of the step that failed
+    first, what cannot run at this one with the fact why, each with what was measured of it at such a stop (SEEN). The snap
+    and the layers are worked out over the whole wall each time: the stages after the one gone on from are made again
+    everywhere."""
     kind = str(raw.get("kind"))
-    at = () if raw.get("at_mm") else ("at_mm|faces",)
+    at, round_ = () if raw.get("at_mm") else ("at_mm|where|faces",), ("at_mm", "reach_mm", "where", "faces")
     layers_did_it = kind == "layered" and not raw.get("crashed")
+    unfinished = "" if raw.get("finished_mesh_kept") else "this build left no finished mesh"
 
     def says(how: str, words: str) -> str:
         return f"{words}. {SEEN[how]}" if layers_did_it or how == "close" else words
-    out = {}
-    if raw.get("finished_mesh_kept") and raw.get("at_mm"):
-        out["close"] = Way(says("close", "only the flagged faces themselves are closed onto their neighbours in the finished mesh: no "
-                                         "stage is made again, every cell and layer stays. A closing that would leave a worse face "
-                                         "is not made"))
-    if raw.get("crashed"):
-        out["go_on"] = Way("nothing changed, from the last good stage: for a run stopped from outside (killed, out of memory). One "
-                           "that failed on the mesh itself fails the same way again")
-    if kind == "layered":
-        out["layers"] = Way(says("layers", "by count, at the places or on faces, the rest of the wall as asked"), needs=("count", *at))
-        out["layer_check"] = Way(says("layer_check", "the layer stage checks every cell, over the whole wall: where a layer would "
-                                                     "leave a bad cell it is thinner or left out"))
-    out["size"] = Way(says("size", "at the places, or on faces; the mesh is made from its cells again with it, so finer than the "
-                                   "wall_cell_mm built there and the wall_cell_asked_mm"), needs=("size_mm", *at))
-    if kind in ("snapped", "layered"):
-        out["snap"] = Way(says("snap", "the wall moved onto the part again, over the whole wall: more takes " + ", ".join(SNAP)
-                                       + " (one or more)"), needs=("more",))
-    if raw.get("mesh_is_valid_but_for_skewed_faces"):
-        out["as_is"] = Way("the mesh kept with these faces in it, and the user told how many and where: a solver runs on it, "
-                           "less exact there")
-    return {**out, "repair": Way(), "script": SCRIPT}
-
-
-def where_of(a: dict[str, Any]) -> dict[str, Any]:
-    """Opus's places in this module's own words."""
-    reach = a.get("reach_mm")
-    if a.get("at_mm") and reach:
-        return {"where": [{"point": list(p), "radius_mm": reach} for p in a["at_mm"]]}
-    if a.get("at_mm"):
-        raise ValueError("at_mm: say how far round it too, reach_mm")
-    return {**({"faces": list(a["faces"])} if a.get("faces") else {}), **({"radius_mm": reach} if reach else {})}
+    out = {
+        "close": Way(says("close", "only the flagged faces themselves are closed onto their neighbours in the finished mesh: no "
+                                   "stage is made again, every cell and layer stays. A closing that would leave a worse face "
+                                   "is not made"),
+                     cannot=unfinished or ("" if raw.get("at_mm") else "the check named no face to close")),
+        "as_is": Way("the mesh kept with these faces in it, and the user told how many and where: a solver runs on it, "
+                     "less exact there", cannot=unfinished or (
+                         "" if raw.get("mesh_is_valid_but_for_skewed_faces") else "it has worse than skewed faces: no solver runs on it")),
+        "go_on": Way("nothing changed, from the last good stage: for a run stopped from outside (killed, out of memory). One "
+                     "that failed on the mesh itself fails the same way again",
+                     cannot="" if raw.get("crashed") else "no stage was cut short: run again unchanged it makes this same mesh"),
+        "layers": Way(says("layers", "by count, at the places or on faces, the rest of the wall as asked"), needs=("count", *at),
+                      takes=round_, cannot="this mesh has no layers: set_layers gives it some" if raw.get("no_layers") else ""),
+        "layer_check": Way(says("layer_check", "the layer stage checks every cell, over the whole wall: where a layer would "
+                                               "leave a bad cell it is thinner or left out"),
+                           cannot="this mesh has no layers" if raw.get("no_layers") else ""),
+        "snap": Way(says("snap", "the wall moved onto the part again, over the whole wall: more takes " + ", ".join(SNAP)
+                                 + " (one or more)"), needs=("more",), more=tuple(SNAP)),
+        "size": Way(says("size", "at the places, or on faces; the mesh is made from its cells again with it, so finer than the "
+                                 "wall_cell_mm built there and the wall_cell_asked_mm"), needs=("size_mm", *at), takes=round_),
+        "script": SCRIPT}
+    # (the finished mesh and the stage that failed first, then the stages before it, the later ones last)
+    order = ["finished", *(["layered", "snapped", "castellated"] if kind not in WHY else [kind]), *reversed(list(WHY))]
+    made_in = {"size": HOWS["cells"], **HOWS}
+    return {**dict(sorted(out.items(), key=lambda x: order.index(made_in[x[0]]))), "repair": Way()}
 
 
 def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
@@ -539,11 +618,8 @@ def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     if how == "script":
         return {"op": OP, "how": "script", "code": a["code"], **{k: a[k] for k in ("at_mm", "reach_mm") if a.get(k) is not None}}
     if how == "snap":
-        more = dict(a.get("more") or {})
-        if odd := sorted(set(more) - set(SNAP)):
-            raise ValueError(f"more: {', '.join(odd)} is not one of {', '.join(SNAP)}")
-        return {"op": OP, "how": "snap", **more}
+        return {"op": OP, "how": "snap", **dict(a.get("more") or {})}
     if how in PLAIN:
         return {"op": OP, "how": how}
-    return {"op": OP, "how": "cells" if how == "size" else "layers", **where_of(a),
-            **{k: a[k] for k in ("size_mm", "count") if a.get(k) is not None}}
+    return {"op": OP, "how": "cells" if how == "size" else "layers",
+            **{k: a[k] for k in ("at_mm", "reach_mm", "where", "faces", "size_mm", "count") if a.get(k) is not None}}

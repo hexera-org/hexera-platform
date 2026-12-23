@@ -1,13 +1,13 @@
 # Responsibility: LAD-cfd-tmp95 (placeholder id) - bring the few worst faces of a hex core's tetrahedral band under the
-# non-orthogonality limit the user asked (say 65 degrees) by moving only the band's own inner points, touching nothing
-# else.
-# Owns: which points may move (those that belong solely to tetrahedra and lie on no boundary patch), the local search
+# non-orthogonality limit by moving the band's own inner points, and where those cannot, the top of the wall layers.
+# Owns: which points may move (those that belong solely to tetrahedra and lie on no boundary patch; then the layers' top
+# points that touch no cube, no join and no patch), the local search
 # that moves them, the guards a move must pass (every cell the right way out and not squashed, no face round it more
 # out of square than max(it was, the limit), no face more skewed than max(it was, 4)), the sweeps and their stall, the
 # record (faces over before/after, worst before/after, points moved, and for every face left over: where, which two
 # cells, why), and writing the points back in the file's own format.
-# Boundaries: rewrites constant/polyMesh/points only (faces, cells and patches never change), through a temp file
-# replaced in one step; never raises - a mend that cannot run or fails leaves the mesh exactly as it was and says why.
+# Boundaries: moving points rewrites constant/polyMesh/points only (faces, cells and patches never change), through a temp file
+# replaced in one step (after a join the whole mesh, by cell_join.write); never raises - a mend that cannot run or fails leaves the mesh exactly as it was and says why.
 # Pure numpy: the same mesh in gives the same mesh out. Decides nothing about routes (the caller wires it in).
 # Collaborates with: engines/cfd_cell_measures.py (the polyMesh reader, cell kinds, volumes and centres),
 # engines/bodyfit/skew_mend.py (Patch: the local checkMesh measure over a batch of point moves).
@@ -20,8 +20,13 @@ tetrahedra 67.6-69.9. Only 20-65 cells per mesh are past 65 degrees, in pairs sh
 for "non-orthogonality under 65" is served by a small local mend there, not a rebuild:
 
 * the points that may move are the band's inner points: every cell round them a tetrahedron, and on no boundary patch.
-  A point on the layer top (it touches a prism), on the join (a polyhedron, a cube or a pyramid) or on a patch is
-  pinned, so the layers, the cubes and the walls keep exactly their shape;
+  A point on the join (a polyhedron, a cube or a pyramid) or on a patch is pinned, so the cubes and the walls keep
+  exactly their shape;
+* a face those cannot square is tried again with the TOP OF THE WALL LAYERS free there too (live fan, 22 Dec: 124
+  faces past 70 degrees where the blades meet the hub, worst 82.1. In a sharp inner corner the two stacks meet and the
+  valley between their tops is filled by tetrahedra with every corner on that top, so no band point, no other fill and
+  no smaller cube could change them; the top given way by at most 0.23 mm: none past 70, worst 69.5, in 9 s). The wall
+  and every layer under the outermost stay as they are;
 * round each face past the limit, the free corners of its two cells (then of the next ring of cells) are moved by a
   deterministic pattern search: one point a step along an axis, the best step of all kept, halved when none helps. A
   move is kept only when the non-orthogonality past the aim (AIM_MARGIN under the limit) round the spot goes down and
@@ -45,6 +50,7 @@ import os
 import re
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -66,6 +72,15 @@ STEP_END = 1.0 / 256.0
 MAX_MOVES = 96
 #: the most sweeps over the faces still past the limit (a safety net; a sweep that moves nothing ends them sooner)
 MAX_SWEEPS = 12
+#: the most steep faces of one spot, squared one after another in one process. Few: a search takes about a second, a fork far
+#: less, and the bigger the spots the fewer of them stand apart (22 Dec, 5,379 steep faces of a wing-body at 16 cores: 848
+#: searches one after another at 16 faces a spot, 636 at 2, 497 at 1 in half as many waves again)
+SPOT_FACES = 2
+#: the faces shared out into spots at a time, the least steep first. After each wave of spots it is asked whether going on is
+#: worth it (skew_mend's SHARE_AFTER and SHARE_MIN): when fewer than half of those gone to came under the limit - the ones with
+#: nothing near that may move counted too - it is the layers there that have to change, which is not a small move's to do (the
+#: wing-body: 1,600 of its 5,379 faces for six minutes on 16 cores, 2,129 with nothing near that may move)
+TURN_FACES = 512
 #: candidate moves are measured together, up to this many face corners a batch
 CHUNK_VERTS = 400_000
 #: the most faces left past the limit the record lists one by one
@@ -120,6 +135,32 @@ def pin_bits(m: dict, kind: np.ndarray) -> np.ndarray:
         if fm.any():
             bits[m["verts"][np.repeat(fm, size)].astype(np.int64)] |= bit
     return bits
+
+
+def can_give(m: dict, kind: np.ndarray, bits: np.ndarray) -> np.ndarray:
+    """The points that are not free but hold nothing that has to stand (bool): the outside of the wall layers, where they
+    end too, and the tips of the pyramids on the cubes, each with a tetrahedron or a pyramid on it. Never a point of the
+    wall, of another patch, or of a cube (whole, or cut where it meets cubes of another size)."""
+    def on(cells: np.ndarray) -> np.ndarray:
+        out = np.zeros(len(bits), bool)
+        out[_points_of_faces(m, _faces_of_cells_global(m, np.flatnonzero(cells)))] = True
+        return out
+    ni = len(m["neighbour"])
+    own, nei = m["owner"][:ni], m["neighbour"]
+    # a cell of many sides is a cube cut at a size change, or the end of a layer stack: on the layers' own points, and
+    # with no cube beside it
+    many = np.flatnonzero(kind == 4)
+    by_cube = np.zeros(len(kind), bool)
+    by_cube[own[kind[nei] == 0]] = by_cube[nei[kind[own] == 0]] = True
+    layer_end = np.zeros(len(kind), bool)
+    if len(many):
+        sel = np.zeros(len(kind), bool)
+        sel[many] = ~by_cube[many]
+        prism = (bits & PIN_PRISM) > 0
+        face_on = np.logical_or.reduceat(prism[m["verts"]], m["start"].astype(np.int64))
+        for c, f in ((m["owner"], slice(None)), (nei, slice(0, ni))):
+            layer_end[c[face_on[f] & sel[c]]] = True
+    return on((kind == 2) | (kind == 3)) & ~on((kind == 0) | (kind == 4) & ~layer_end) & ((bits & PIN_PATCH) == 0) & (bits != 0)
 
 
 def _cells_touching(m: dict, pts: np.ndarray) -> np.ndarray:
@@ -266,6 +307,7 @@ def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor
     when it lowers the non-orthogonality past the aim and every guard holds (module docstring). `vol_floor` (over the
     patch's cells) and `no_cap` (over its faces) are taken from the mesh as built when given, so several searches over
     one spot never add up past a guard; else from X. `only` (local face indices): score those faces alone."""
+    from meshpipeline.engines.bodyfit.skew_mend import CELLS_AT_A_POINT, _Tries
     start = patch.measure(X)
     blocked = dict.fromkeys(_GUARDS, 0)
     if not start["ok"] or not len(movable):
@@ -280,37 +322,43 @@ def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor
     b_sum = _score(best["non_ortho"][sc], aim)
     h, kept = h0, 0
     mv = np.asarray(movable, np.int64)
-    pid = np.repeat(mv, len(_DIRS))
-    dirs = np.tile(_DIRS, (len(mv), 1))
-    chunk = max(1, int(CHUNK_VERTS // max(len(patch.fv), 1)))
+    counted = np.zeros(len(patch.faces), bool)
+    counted[sc] = True
+    # the points tried together (skew_mend: only the cells each one touches are measured), in groups that keep the arrays small
+    group = max(1, int(CHUNK_VERTS // (len(_DIRS) * max(1, len(patch.fv) // max(1, len(patch.cells)) * CELLS_AT_A_POINT))))
+    tries = [_Tries(patch, mv[i:i + group]) for i in range(0, len(mv), group)]
     while h >= h0 * STEP_END and b_sum > 0.0 and kept < MAX_MOVES:
-        t_best, i_best = b_sum * (1.0 - 1e-9), -1
+        t_best, move = b_sum * (1.0 - 1e-9), None
         last = dict.fromkeys(_GUARDS, 0)
-        for c0 in range(0, len(pid), chunk):
-            sel = np.arange(c0, min(c0 + chunk, len(pid)))
-            Y = np.repeat(X[None], len(sel), axis=0)
-            Y[np.arange(len(sel)), pid[sel]] += h * dirs[sel]
-            r = patch.measure_batch(Y)
-            g = {"inverted": r["ok"], "volume": np.all(r["vol"] >= vol_floor, axis=1),
-                 "non_ortho": np.all(r["non_ortho"] <= no_cap, axis=1),
-                 "skewness": np.all(r["skew"] <= skew_cap, axis=1)}
-            over = np.maximum(r["non_ortho"][:, sc] - aim, 0.0)
-            t_raw = np.sum(over * over, axis=1)
+        was = np.maximum(best["non_ortho"] - aim, 0.0) ** 2
+        for g, t in enumerate(tries):
+            pts = mv[g * group:(g + 1) * group]
+            t.now(best["cc"])
+            r = t.measure_batch(np.concatenate([np.repeat(X[None], len(_DIRS), axis=0),
+                                                X[pts][None] + h * _DIRS[:, None]], axis=1))
+
+            def every(fine: np.ndarray, start: np.ndarray) -> np.ndarray:
+                return np.logical_and.reduceat(fine, start, axis=1)
+            holds = {"inverted": every(r["faces_ok"], t.face_from) & every(r["vol"] > 0, t.cell_from),
+                     "volume": every(r["vol"] >= vol_floor[t.of_cell], t.cell_from),
+                     "non_ortho": every(r["non_ortho"] <= no_cap[t.of_face], t.face_from),
+                     "skewness": every(r["skew"] <= skew_cap[t.of_face], t.face_from)}
+            over = np.maximum(r["non_ortho"] - aim, 0.0)
+            t_raw = b_sum + np.add.reduceat((over * over - was[t.of_face]) * counted[t.of_face], t.face_from, axis=1)
             better = t_raw < t_best
             for name in _GUARDS:
-                last[name] += int(np.sum(better & ~g[name]))
-            valid = g["inverted"] & g["volume"] & g["non_ortho"] & g["skewness"]
-            t_sum = np.where(valid, t_raw, np.inf)
+                last[name] += int(np.sum(better & ~holds[name]))
+            t_sum = np.where(np.logical_and.reduce(list(holds.values())), t_raw, np.inf).T.ravel()    # (by point, then by step)
             j = int(np.argmin(t_sum))
             if t_sum[j] < t_best:
                 # the best move of all (the first on a tie): the same mesh in gives the same mesh out
-                t_best, i_best = float(t_sum[j]), int(sel[j])
-        if i_best < 0:
+                t_best, move = float(t_sum[j]), (int(pts[j // len(_DIRS)]), _DIRS[j % len(_DIRS)])
+        if move is None:
             blocked = last
             h *= 0.5
             continue
         Y = X.copy()
-        Y[pid[i_best]] += h * dirs[i_best]
+        Y[move[0]] += h * move[1]
         r = patch.measure(Y)
         if not r["ok"]:
             h *= 0.5
@@ -367,7 +415,7 @@ def reach_unguarded(m: dict, reg: Region, f: int, X: np.ndarray, cc: np.ndarray,
     return float(after["non_ortho"][at])
 
 
-def tet_pair_floor(m: dict, f: int, X: np.ndarray, bits: np.ndarray, kind: np.ndarray) -> float | None:
+def tet_pair_floor(m: dict, f: int, X: np.ndarray, bits: np.ndarray, kind: np.ndarray, reg: Region) -> float | None:
     """For a face between two tetrahedra whose far corners are both pinned and with exactly two of its three corners
     pinned: the squarest it can ever be by moving its free corner, degrees (None for any other face). A tetrahedron's
     centre is the mean of its corners, so the line between the two centres is (far corner 2 - far corner 1) / 4 and
@@ -377,7 +425,7 @@ def tet_pair_floor(m: dict, f: int, X: np.ndarray, bits: np.ndarray, kind: np.nd
     if kind[o] != 2 or kind[n] != 2 or int(m["size"][f]) != 3:
         return None
     fp = m["verts"][int(m["start"][f]):int(m["start"][f]) + 3].astype(np.int64)
-    far = [np.setdiff1d(_points_of_faces(m, _faces_of_cells_global(m, np.array([c]))), fp) for c in (o, n)]
+    far = [np.setdiff1d(reg.points_of_cells(np.array([c])), fp) for c in (o, n)]
     if any(len(a) != 1 for a in far) or bits[far[0][0]] == 0 or bits[far[1][0]] == 0:
         return None
     pinned = fp[bits[fp] != 0]
@@ -407,7 +455,7 @@ def _why_left(m: dict, reg: Region, f: int, X: np.ndarray, cc: np.ndarray, bits:
                 "lower it"), 0, len(corners), None
     best = reach_unguarded(m, reg, f, X, cc, free, limit)
     head = f"{n_free} of the {len(corners)} corners of its two cells are free (pinned: {pinned})"
-    floor = tet_pair_floor(m, f, X, bits, kind)
+    floor = tet_pair_floor(m, f, X, bits, kind, reg)
     if floor is not None and floor > limit:
         return (head + f"; the free corner is on the face itself, and the face's pinned edge runs at {90 - floor:.2f} "
                 "degrees to the line between the two cell centres (fixed by the two pinned far corners), so no move "
@@ -420,6 +468,41 @@ def _why_left(m: dict, reg: Region, f: int, X: np.ndarray, cc: np.ndarray, bits:
                     else "; ") + _blocked_words(blocked)), n_free, len(corners) - n_free, best
 
 
+def _beside(at: np.ndarray, P: np.ndarray) -> list[np.ndarray]:
+    """`at` (rows of P) in groups of SPOT_FACES at most that lie together: halved across its longest side until small enough."""
+    if len(at) <= SPOT_FACES:
+        return [at]
+    side = int(np.argmax(np.ptp(P[at], axis=0)))
+    order, half = at[np.argsort(P[at][:, side], kind="stable")], len(at) // 2
+    return [*_beside(order[:half], P), *_beside(order[half:], P)]
+
+
+def _apart(m: dict, reg: Region, X: np.ndarray, todo: list[int]):
+    """The faces `todo` (worst first) as waves of spots: a spot is a few faces beside each other, and the spots of one wave
+    share no cell that any of them moves or reads, so they can be squared at the same time, each as if it were alone. (22
+    Dec, a wing-body with 5,379 faces past 70 degrees: one after another they were not through after a quarter of an hour.)"""
+    faces = np.asarray(todo, np.int64)
+    size, start = m["size"][faces].astype(np.int64), m["start"][faces].astype(np.int64)
+    corner = np.arange(int(size.sum())) - np.repeat(np.cumsum(size) - size, size)
+    P = np.add.reduceat(X[m["verts"][np.repeat(start, size) + corner]], np.cumsum(size) - size, axis=0) / size[:, None]
+    left = []
+    for at in sorted((np.sort(g) for g in _beside(np.arange(len(faces)), P)), key=lambda g: int(g[0])):
+        cells = reg.cells_of_faces(faces[at])
+        for _ in range(RINGS):
+            cells = reg.cells_of_points(reg.points_of_cells(cells))
+        left.append((faces[at].tolist(), reg.cells_of_faces(reg.faces_of_cells(cells))))      # (and the cells beside, whose centres are read)
+    while left:
+        busy, now, later = np.zeros(int(m["n_cells"]), bool), [], []
+        for spot, reach in left:
+            if busy[reach].any():
+                later.append((spot, reach))
+            else:
+                busy[reach] = True
+                now.append(spot)
+        yield now
+        left = later
+
+
 def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
                 faces: np.ndarray | None = None, local: bool = False) -> tuple[np.ndarray, dict]:
     """The mesh's points with its internal faces past `limit` degrees squared where they can be by moving free band
@@ -428,8 +511,9 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
     the whole-mesh check after the mend fails (mend_non_ortho turns that into the record's "why", nothing written).
     `local` (with `faces`): measured on a band of cells round those faces, wider than any search reaches, not on the
     whole mesh - the same answer (a cell away from every moved point does not change), in a fraction of the time."""
+    from meshpipeline.cad.fork_map import fork_map
     from meshpipeline.engines import cfd_cell_measures as CM
-    from meshpipeline.engines.bodyfit.skew_mend import Patch
+    from meshpipeline.engines.bodyfit.skew_mend import SHARE_AFTER, SHARE_MIN, Patch
     X = np.array(m["points"], float, copy=True)
     kind = CM.kind_of_cells(m) if kind is None else kind
     ni = len(m["neighbour"])
@@ -455,21 +539,43 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
         return X, rec
     bits = pin_bits(m, kind)
     free = bits == 0
+    gives = can_give(m, kind, bits)
+    top = gives & ((bits & PIN_PRISM) > 0)
+    bits[gives] = 0               # (what holds a face is told of what was not tried)
     reg = Region(m, bad, RINGS)
     face_no = {int(f): float(no[f]) for f in bad}
     blocked_of: dict[int, dict] = {}
-    sweeps, stalled = 0, False
+    sweeps, stalled, gave_up = 0, False, None
     todo = sorted(face_no, key=lambda f: (-face_no[f], f))
-    while todo and sweeps < MAX_SWEEPS:
-        sweeps += 1
-        moves_this = 0
-        for f in todo:
-            for ring in range(1, RINGS + 1):
+    # (a face already as square as its pinned corners let it be is not searched, nor one again round which nothing moved)
+    held = {f for f in todo if (tet_pair_floor(m, f, X, bits, kind, reg) or 0.0) > max(limit, face_no[f] - AIM_MARGIN)}
+    moved_at, tick = np.zeros(len(X), np.int64), 0
+    tried_at: dict[Any, Any] = {}
+
+    def square(spot: tuple[int, list[int]]) -> tuple:
+        """The faces of one spot, one after another; every point and cell it changed, as they are now."""
+        first, faces_here = spot
+        tried: dict[int, int | None] = {}
+        blocked_here: dict[int, dict] = {}
+        pts_changed, cells_changed, moves = [np.zeros(0, np.int64)], [np.zeros(0, np.int64)], 0
+        gone_to = squared = 0
+        for turn, f in enumerate(faces_here, first):
+            if f in tried_at and moved_at[reg.points_of_cells(reg.ring_cells(f, RINGS + 1))].max() <= tried_at[f]:
+                continue
+            tried[f] = turn
+            gone_to += 1
+            if f in held:
+                continue
+            now = None
+            for may, ring in ((may, ring) for ring in range(1, RINGS + 1) for may in (free, free | gives)):
                 pts = reg.points_of_cells(reg.ring_cells(f, ring))
-                mov = pts[free[pts]]
-                if not len(mov):
+                mov = pts[may[pts]]
+                if not len(mov) or (may is not free and not gives[pts].any()):
                     continue
                 pcells = reg.cells_of_points(mov)
+                if not np.isin((m["owner"][f], m["neighbour"][f]), pcells).any():
+                    # (every corner of its own two cells is held: these points move neither, 22 Dec, a live fan's root)
+                    continue
                 patch = Patch(m, pcells, reg.faces_of_cells(pcells), cc)
                 L = X[patch.points]
                 at = int(np.searchsorted(patch.faces, f))
@@ -482,14 +588,42 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
                 cap[inner] = np.maximum(no[pf[inner]], limit)
                 L2, after, kept, blocked = search(patch, L.copy(), np.searchsorted(patch.points, mov), limit=limit,
                                                   vol_floor=MIN_VOLUME_SHARE * vol0[patch.cells], no_cap=cap)
-                blocked_of[f] = blocked
+                blocked_here[f] = blocked
                 if kept and after["ok"]:
+                    went = patch.points[np.any(L2 != L, axis=1)]
+                    moved_at[went] = turn
+                    tried[f] = None
                     X[patch.points] = L2
                     cc[patch.cells] = after["cc"]
-                    moves_this += kept
+                    pts_changed.append(went)
+                    cells_changed.append(patch.cells)
+                    moves += kept
                     now = after
                 if float(now["non_ortho"][at]) <= limit:
                     break
+            if now is not None:
+                squared += float(now["non_ortho"][at]) <= limit
+        p, c = np.unique(np.concatenate(pts_changed)), np.unique(np.concatenate(cells_changed))
+        return p, X[p], moved_at[p], c, cc[c], tried, blocked_here, (moves, gone_to, squared)
+
+    while todo and sweeps < MAX_SWEEPS and not gave_up:
+        sweeps += 1
+        did = np.zeros(3, np.int64)             # (moves kept, faces gone to, faces brought under the limit)
+        ahead = len(todo)
+        for wave in (w for k in range(len(todo), 0, -TURN_FACES) for w in _apart(m, reg, X, todo[max(0, k - TURN_FACES):k])):
+            if did[1] >= SHARE_AFTER and did[2] < SHARE_MIN * did[1]:
+                gave_up = {"gone_to": int(did[1]), "squared": int(did[2]), "not_tried": ahead}
+                break
+            spots = [(tick + 1 + sum(len(x) for x in wave[:n]), w) for n, w in enumerate(wave)]
+            tick += sum(len(w) for w in wave)
+            ahead -= sum(len(w) for w in wave)
+            for p, x, when, c, centre, tried, why, tally in fork_map(square, spots, what="steep places", min_items=2):
+                X[p], moved_at[p], cc[c] = x, when, centre
+                blocked_of.update(why)
+                tried_at.update({f: at for f, at in tried.items() if at is not None})
+                for f in (f for f, at in tried.items() if at is None):
+                    tried_at.pop(f, None)
+                did += tally
         # the faces still past the limit, measured on the mesh as it now is
         left = []
         for f in todo:
@@ -499,7 +633,7 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
             if face_no[f] > limit:
                 left.append(f)
         todo = sorted(left, key=lambda f: (-face_no[f], f))
-        if todo and not moves_this:
+        if todo and not did[0]:
             stalled = True
             break
     # the whole mesh measured again with the moved points: the guards checked everywhere before anything is written
@@ -517,6 +651,8 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
         vol_new, cc_new = CM.volumes_and_centres({**m, "points": X})
         no_new = face_non_ortho(m, X, cc_new)
     over_after = np.flatnonzero(no_new > limit)
+    if gave_up:
+        rec["gave_up"] = gave_up
     rec.update(changed=bool(moved.any()), points_moved=int(moved.sum()), sweeps=sweeps, stalled=stalled,
                faces_over_after=int(len(over_after)), max_after=round(float(no_new.max()), 4))
     if moved.any():
@@ -532,7 +668,9 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
             raise ValueError(f"the whole-mesh check after the mend failed ({len(worse)} faces past max(their own "
                              "non-orthogonality, the limit), or a cell turned, squashed or too skewed): nothing "
                              "written")
-        rec.update(moved_max_mm=round(float(np.linalg.norm(X - m["points"], axis=1).max()) * 1000.0, 5),
+        far = np.linalg.norm(X - m["points"], axis=1) * 1000.0
+        rec.update(moved_max_mm=round(float(far.max()), 5), layer_top_moved=int((moved & top).sum()),
+                   layer_top_moved_max_mm=round(float(far[top].max(initial=0.0)), 5),
                    cells_changed=int(len(cells_t)),
                    cells_changed_kinds={KIND_NAMES[k]: int(v) for k, v in
                                         enumerate(np.bincount(kind[cells_t], minlength=5)) if v},
@@ -540,17 +678,20 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
                    skew_max_changed_before=round(float(p0["skew"].max()), 4),
                    skew_max_changed_after=round(float(p1["skew"].max()), 4),
                    volume_share_min=round(float(share.min()), 4))
-    rec["left"] = []
-    for f in over_after[:LEFT_MAX]:
-        f = int(f)
+    if faces is not None:
+        over_after = over_after[np.asarray(faces, bool)[over_after]]
+
+    def told(f: int) -> dict:
         o, n = int(m["owner"][f]), int(m["neighbour"][f])
         why, n_free, n_pin, best = _why_left(m, reg, f, X, cc_new, bits, limit, blocked_of.get(f), kind)
         fp = m["verts"][int(m["start"][f]):int(m["start"][f]) + int(m["size"][f])]
-        rec["left"].append({"face": f, "centre_mm": [round(float(v) * 1000.0, 3) for v in X[fp].mean(0)],
-                            "kinds": [KIND_NAMES[int(kind[o])], KIND_NAMES[int(kind[n])]],
-                            "non_ortho_before": round(float(no[f]), 3), "non_ortho_after": round(float(no_new[f]), 3),
-                            "corners_free": n_free, "corners_pinned": n_pin,
-                            "unguarded_best": None if best is None else round(best, 3), "why": why})
+        return {"face": f, "centre_mm": [round(float(v) * 1000.0, 3) for v in X[fp].mean(0)],
+                "kinds": [KIND_NAMES[int(kind[o])], KIND_NAMES[int(kind[n])]],
+                "non_ortho_before": round(float(no[f]), 3), "non_ortho_after": round(float(no_new[f]), 3),
+                "corners_free": n_free, "corners_pinned": n_pin,
+                "unguarded_best": None if best is None else round(best, 3), "why": why}
+    worst_left = over_after[np.argsort(-no_new[over_after], kind="stable")][:LEFT_MAX]
+    rec["left"] = fork_map(told, [int(f) for f in worst_left], what="reasons for the faces left", min_items=2)
     return X, rec
 
 
@@ -639,10 +780,58 @@ def write_points(pm: Path, X: np.ndarray, moved: np.ndarray) -> str:
 # on a case
 # #
 
+def _joined_and_moved(pm: Path, m: dict, limit: float) -> tuple[dict, dict, dict | None]:
+    """The mesh with its steep faces taken out, in the order that changes least: the ends of layers joined to the layer under
+    them (cell_join: no point could cure those), then points moved, then the fill's own cells joined where no point helped.
+    (the mesh, the record, the joins' {"cell": each cell's new number, "range": the layer cells before} or None)."""
+    from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.bodyfit import cell_join as CJ
+    from meshpipeline.engines.bodyfit.hexcore_block import read_boundary
+    vol, cc = CM.volumes_and_centres(m)
+    no = face_non_ortho(m, m["points"], cc)
+    before = {"faces_over_before": int((no > limit).sum()), "max_before": round(float(no.max()) if len(no) else 0.0, 4)}
+    zones = [z for z in CJ.ZONES if (pm / z).exists() or (pm / f"{z}.gz").exists()]
+    if not before["faces_over_before"] or zones:
+        X, r = mend_points(m, limit)
+        return {**m, "points": X}, {**r, **({"not_joined": f"{zones[0]} names the cells by number"} if zones else {})}, None
+    patches = read_boundary(pm)
+    rng = CJ.layer_range(pm, int(m["n_cells"]))
+    layer = np.zeros(int(m["n_cells"]), bool)
+    if rng:
+        layer[rng[0]:rng[1]] = True
+    kind = CM.kind_of_cells(m)
+    m1, a = CJ.join_steep(m, patches, limit, CJ.step_cells, kind, layer)
+    X, r = mend_points(m1, limit, kind=a["kind"])
+    m2 = {**m1, "points": X}
+    b: dict = {"joined": 0, "cell": np.arange(int(m1["n_cells"]))}
+    m3 = m2
+    if r["faces_over_after"] and not r.get("gave_up"):
+        m3, b = CJ.join_steep(m2, m2.get("patches") or patches, limit, CJ.filler_cells, a["kind"], a["layer"])
+    if not a["joined"] and not b["joined"]:
+        return m2, r, None
+    no3 = face_non_ortho(m3, m3["points"], CM.volumes_and_centres(m3)[1])
+    over = np.flatnonzero(no3 > limit)
+    r.update(before, changed=True, faces_over_after=int(len(over)), max_after=round(float(no3.max()), 4),
+             joined_layer_ends=int(a["joined"]), joined_in_the_fill=int(b["joined"]), cells_before=int(m["n_cells"]),
+             cells_after=int(m3["n_cells"]))
+    if b["joined"]:
+        # (the faces still there, by where they are: their numbers changed; one a join left in the place of a steeper one has no
+        # try of its own to tell of)
+        was, k3 = {tuple(x["centre_mm"]): x for x in r.get("left") or []}, b["kind"]
+        r["left"] = []
+        for f in over[np.argsort(-no3[over], kind="stable")][:LEFT_MAX].tolist():
+            at = m3["points"][m3["verts"][int(m3["start"][f]):int(m3["start"][f]) + int(m3["size"][f])]].mean(0) * 1000.0
+            mid = tuple(round(float(v), 3) for v in at)
+            r["left"].append({**was.get(mid, {"why": "of a cell joined here: less steep than the face that was there"}), "face": f,
+                              "centre_mm": list(mid), "kinds": [KIND_NAMES[int(k3[m3[s][f]])] for s in ("owner", "neighbour")],
+                              "non_ortho_after": round(float(no3[f]), 3)})
+    return m3, r, {"cell": b["cell"][a["cell"]], "range": rng}
+
+
 def mend_non_ortho(case_dir, limit_deg: float, rec: dict | None = None) -> dict:
     """LAD-cfd-tmp95 on the case's constant/polyMesh: the internal faces past `limit_deg` degrees of
-    non-orthogonality squared where they can be by moving only free band points (every cell round them a tetrahedron,
-    on no patch); the points file rewritten only when a point moved. Never raises: any failure leaves the mesh as it
+    non-orthogonality squared where they can be by moving free band points (every cell round them a tetrahedron, on no
+    patch) and, where those cannot, the top of the wall layers; the points file rewritten only when a point moved. Never raises: any failure leaves the mesh as it
     was and says why. Returns the record, also written into `rec` when one is given:
 
     rule, limit_deg, changed, faces_over_before, faces_over_after, max_before, max_after (degrees), points_moved,
@@ -663,12 +852,16 @@ def mend_non_ortho(case_dir, limit_deg: float, rec: dict | None = None) -> dict:
         if m is None:
             out["why"] = "the mesh could not be read"
             return out
-        X, r = mend_points(m, float(limit_deg))
+        M, r, J = _joined_and_moved(pm, m, float(limit_deg))
         out.update(r)
-        if r.get("changed"):
-            out["format"] = write_points(pm, X, np.any(X != m["points"], axis=1))
+        if J is not None:
+            from meshpipeline.engines.bodyfit import cell_join as CJ
+            CJ.write(pm, M, J["cell"], J["range"])
+            out["format"] = "ascii"
+        elif r.get("changed"):
+            out["format"] = write_points(pm, M["points"], np.any(M["points"] != m["points"], axis=1))
         elif r.get("faces_over_before"):
-            out["why"] = "no free band point could be moved within the guards: nothing written"
+            out["why"] = "no two cells could be joined and no free band point moved within the guards: nothing written"
     except Exception as exc:  # noqa: BLE001 - local fix, never fatal: the mesh stays exactly as it was
         logger.warning("band mend: not applied", exc_info=True)
         out.update(changed=False, points_moved=0, why=f"{type(exc).__name__}: {str(exc)[:300]}")
@@ -686,12 +879,22 @@ def words(rec: dict | None) -> str:
         return ""
     lim = float(rec.get("limit_deg") or 0)
     b, a = int(rec.get("faces_over_before") or 0), int(rec.get("faces_over_after") or 0)
-    s = (f"{b - a} of the {b} cell faces past {lim:g} degrees of non-orthogonality in the band of tetrahedra were "
-         f"squared by moving {int(rec.get('points_moved') or 0)} band points a little (worst "
-         f"{float(rec.get('max_before') or 0):.1f} -> {float(rec.get('max_after') or 0):.1f} degrees); the layers, "
-         "the cubes and the walls did not move.")
+    ends, fill, moved = (int(rec.get(k) or 0) for k in ("joined_layer_ends", "joined_in_the_fill", "points_moved"))
+    how = [w for w in (f"joining {ends} cells where a layer ends to the layer under them" if ends else "",
+                       f"moving {moved} band points a little" if moved else "",
+                       f"joining {fill} pairs of cells of the fill" if fill else "") if w]
+    s = (f"{b - a} of the {b} cell faces past {lim:g} degrees of non-orthogonality between the layers and the cubes were "
+         f"cured by {' and '.join(how)} (worst "
+         f"{float(rec.get('max_before') or 0):.1f} -> {float(rec.get('max_after') or 0):.1f} degrees); "
+         + (f"the top of the wall layers gave way there by up to {float(rec['layer_top_moved_max_mm']):.2g} mm; the wall, "
+            "the layers under it and the cubes did not move." if rec.get("layer_top_moved") else
+            "the layers, the cubes and the walls did not move."))
     if a:
-        s += f" {a} stay past it: the band points there are pinned or every move breaks a guard."
+        s += f" {a} stay past it: the points there are held by the join or the wall, or every move breaks a guard."
+        g = rec.get("gave_up")
+        if g:
+            s += (f" {g['not_tried']} of them were not tried: of the {g['gone_to']} gone to first, the least steep, moving "
+                  f"points cured only {g['squared']}, so it is the layers or the wall cells there that have to change.")
     return s
 
 

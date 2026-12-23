@@ -292,6 +292,43 @@ def test_a_change_in_the_run_box_reads_the_graph_again(live):
     live.wait_for(f"window.__calls.filter((c) => c[0] === 'graph').length > {n}", timeout=5, what="the re-read on a push")
 
 
+def test_what_is_done_with_a_finished_mesh_is_a_step_that_moves(live):
+    """Live, 22 Dec: four minutes with nothing moving under a finished mesh of 2 M elements. The Export runs with what it
+    does, and each new line of the run box after the mesh - it has no new step for them - reads the graph again; a
+    count that goes up does not."""
+    g = running_graph()
+    for n in g["nodes"]:
+        if n["id"] == "volume":
+            n.update(status="done", seconds=113.0, ended_at="2026-12-21T09:30:00+00:00")
+        n.update(views=[{"kind": "stage", "url": "/static/none.png"}], look={"by": "opus"})      # (none awaited)
+    g["nodes"].append({"id": "export", "kind": "export", "label": "Export", "status": "running",
+                       "started_at": "2026-12-21T09:30:20+00:00", "steps": [
+                           {"key": "writing", "label": "Writing the solver files", "status": "done", "seconds": 12.0},
+                           {"key": "packing", "label": "Packing your downloads", "status": "running", "n": 3, "of": 7,
+                            "started_at": "2026-12-21T09:31:00+00:00"}]})
+
+    def run(doing):
+        return {"job": "j1", "run": {"steps": [{"key": "build", "state": "active", "steps": [], "doing": doing}],
+                                     "ended": False}}
+    setup(live, graph=g, builds=[{"number": 3, "status": "building"}], run=run("Writing the solver files\u2026"))
+    drawn = live.evaluate("""(() => { const s = document.querySelector('#t-host .wpl-step[data-node="export"]');
+      return s && { run: s.classList.contains('is-running'), now: (s.querySelector('.wpl-ss.is-now .wpl-ss-n') || {}).textContent,
+        done: [...s.querySelectorAll('.wpl-ss.is-done .wpl-ss-n')].map((e) => e.textContent),
+        clock: !!s.querySelector('.wpl-ss.is-now [data-since]'), head: document.querySelector('#t-host .wpl-status').textContent }; })()""")
+    assert drawn == {"run": True, "now": "Packing your downloads", "done": ["Writing the solver files"], "clock": True,
+                     "head": "Running \u00b7 Export"}
+    reads = "window.__calls.filter((c) => c[0] === 'graph').length"
+    live.evaluate("new Promise((r) => setTimeout(r, 1300))")
+    before = live.evaluate(reads)
+    live.evaluate(f"window.__run = {json.dumps(run('Packing your downloads - 1 of 7 files'))}")
+    live.wait_for(f"{reads} > {before}", timeout=4, what="the graph read again at the new line")
+    live.evaluate("new Promise((r) => setTimeout(r, 1300))")
+    n = live.evaluate(reads)
+    live.evaluate(f"window.__run = {json.dumps(run('Packing your downloads - 5 of 7 files'))}")
+    live.evaluate("new Promise((r) => setTimeout(r, 1800))")
+    assert live.evaluate(reads) == n, "a count alone is no new step"
+
+
 # ---------------------------------------------------------------- a family
 
 

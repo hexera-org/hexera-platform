@@ -4,7 +4,6 @@
 # Boundaries: small synthetic shapes made here (tests/surface_fixtures); no corpus file, no network.
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 
@@ -148,22 +147,6 @@ def _fake_stage(ws: Path, said: list[str]):
         (ws / "input.stl").write_text("half a picture")
         raise subprocess.TimeoutExpired(args, timeout, output="\n".join(["chatter", *said, "more chatter"]))
     return run
-
-
-def test_a_stage_stopped_by_its_clock_keeps_what_it_had_finished(tmp_path, monkeypatch):
-    """TIME-22: `full` wrote the staged solid and gmsh's B-rep and was still drawing the report's picture at its wall.
-    Before, both files were deleted and the part staged again without the B-rep (a blade: 300 s, then no B-rep for the
-    surface run). Now they are kept, the half-drawn picture is removed (the OCC tessellator draws it) and the staging
-    says so in plain words."""
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    monkeypatch.setattr(GR, "run_guarded", _fake_stage(ws, [GR._STEP_DONE, GR._BREP_DONE]))
-    assert GR._stage_guarded(tmp_path / "part.igs", ws / "input.stl", 0.001, extras_timeout_s=300) is False
-    assert (ws / "geometry.step").exists() and (ws / "geometry.brep").exists() and not (ws / "input.stl").exists()
-    note = json.loads((ws / GR.STAGE_NOTE_FILE).read_text())
-    assert note["rule"] == GR.STAGE_CLOCK_RULE == "TIME-22" and note["kept"] == ["geometry.brep", "geometry.step"]
-    assert "5 minutes" in note["words"] and "mesh goes ahead" in note["words"]
-    assert FD._staging_note(ws)["words"] == note["words"]
 
 
 def test_a_stage_stopped_before_its_solid_was_written_is_staged_again(tmp_path, monkeypatch):

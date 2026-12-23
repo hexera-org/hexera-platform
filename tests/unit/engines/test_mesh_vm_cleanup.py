@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,7 @@ def _shims(tmp: Path, *, delete_code: str, container_runs_s: int, timeout: int =
 echo "curl $*" >> {log}
 case "$*" in
   *upload/storage*) echo -n "{upload_code}" ;;
+  *wait_for_change*) sleep 15 ;;
   *-X\\ DELETE*) echo -n "{delete_code}" ;;
   *instance/attributes/mesh-run*) cat {tmp}/run ;;
   *instance/attributes/hold-lease*) echo -n "{lease_url}" ;;
@@ -94,6 +96,7 @@ case "$1" in
              *) [ "$up" = true ] ;;
            esac ;;
   stop|kill) rm -f {tmp}/ends ;;
+  wait) sleep 30 ;;
 esac
 """,
         "dmesg": f"#!/bin/bash\ncat {tmp}/dmesg\n",
@@ -228,6 +231,7 @@ def remote(monkeypatch):
     monkeypatch.setattr(G, "find_vm", lambda name: calls["found"].append(name)
                         or G.VmReference(f"projects/p/zones/z/instances/{name}"))
     monkeypatch.setattr(C, "worker_room", lambda *a, **k: None)
+    monkeypatch.setattr(G, "describe_vm", lambda name, session=None: None)
     calls["finish"] = finish
     return calls
 
@@ -435,8 +439,10 @@ def test_a_held_vm_is_named_by_its_job_and_machine_and_carries_its_hold():
     assert body["labels"]["job"] == "job-1"
     assert meta["hold-lease"].endswith("/o/vm-holds%2Fjob-1?alt=media")
     assert meta["mesh-run"].split("|")[1:5] == ["gs://b/in", "gs://b/out", "cfmesh", "1000"]
-    assert int(body["scheduling"]["maxRunDuration"]["seconds"]) == max(G.HOLD_LIFETIME_S, G.machine_wall_s(1000)
-                                                                       + G.LIFETIME_MARGIN_S)
+    assert int(body["scheduling"]["maxRunDuration"]["seconds"]) == (
+        G.machine_wall_s(1000) + G.LIFETIME_MARGIN_S + G.HOLD_LIFETIME_S)      # hours in, a whole run still fits
+    vm = {**body, "status": "RUNNING", "creationTimestamp": datetime.fromtimestamp(0, UTC).isoformat()}
+    assert G.reusable(vm, timeout=G.machine_wall_s(0), now=5 * 3600.0, held_since=0.0)
 
 
 def test_a_held_vm_is_reused_only_while_up_with_room_for_the_run():
@@ -582,6 +588,50 @@ def test_a_held_vm_still_goes_when_its_run_is_given_up(tmp_path, remote, monkeyp
         C.run_mesh_remote(_ws(tmp_path), engine="cfmesh", timeout=1000,
                           operation_key=hashlib.sha256(b"cancelled").hexdigest())
     assert remote["deleted"] and remote["deleted"][0][1] == CANCELLED_BY_OWNER
+
+
+def test_a_conversations_vm_stays_when_its_run_is_given_up(tmp_path, remote, monkeypatch):
+    from meshpipeline.contracts.mesh_execution import CANCELLED_BY_OWNER, abandonment_watch, vm_hold
+    told: list = []
+    monkeypatch.setattr(G, "stop_run", lambda ref: told.append(ref) or True)
+    monkeypatch.setattr(G, "trigger_vm", lambda **kw: G.VmReference("projects/p/zones/z/instances/mesh-big-x"))
+    monkeypatch.setattr(C, "_poll_gcs_json", lambda *a, **k: (_ for _ in ()).throw(C._Abandoned(CANCELLED_BY_OWNER)))
+    with vm_hold("job-1"), abandonment_watch(lambda: None):
+        C.run_mesh_remote(_ws(tmp_path), engine="cfmesh", timeout=1000,
+                          operation_key=hashlib.sha256(b"stopped").hexdigest())
+    assert len(told) == 1 and remote["deleted"] == []
+
+
+def test_the_user_taking_a_ready_mesh_stops_the_run_and_keeps_the_conversations_vm(tmp_path, remote, monkeypatch):
+    # (contracts/build_stop: the build alone ends - its job goes on, and its machine is the next build's)
+    from meshpipeline.contracts import build_stop
+    from meshpipeline.contracts import mesh_execution as ME
+    told, taken = [], []
+    monkeypatch.setattr(G, "stop_run", lambda ref: told.append(ref) or True)
+    monkeypatch.setattr(G, "trigger_vm", lambda **kw: taken.append(1)
+                        or G.VmReference("projects/p/zones/z/instances/mesh-big-x"))
+
+    def poll(*a, **k):
+        raise C._Abandoned(ME.abandonment_reason())
+    monkeypatch.setattr(C, "_poll_gcs_json", poll)
+    with ME.vm_hold("job-1"), ME.abandonment_watch(lambda: None), build_stop.watching(lambda: bool(taken)):
+        got = C.run_mesh_remote(_ws(tmp_path), engine="cfmesh", timeout=1000,
+                                operation_key=hashlib.sha256(b"taken").hexdigest())
+    assert len(told) == 1 and remote["deleted"] == []
+    assert build_stop.STOPPED_BY_USER in str(got.get("log_tail"))
+
+
+def test_a_run_its_job_gave_up_is_stopped_by_the_vm_and_said(tmp_path):
+    env, log = _shims(tmp_path, delete_code="200", container_runs_s=5000, timeout=9000)
+    curl = tmp_path / "bin" / "curl"
+    asked = f'  *attributes/mesh-stop*) [ "$(< {tmp_path}/clock)" -ge 1300 ] && echo -n r1 ;;\n'
+    curl.write_text(curl.read_text().replace("  *upload/storage*)", asked + "  *upload/storage*)", 1))
+    script = tmp_path / "startup.sh"
+    script.write_text(G.STARTUP_SCRIPT)
+    subprocess.run([BASH, str(script)], env=env, timeout=60, check=False, capture_output=True)
+    calls = log.read_text()
+    assert "docker kill mesh" in calls and '"why": "stopped"' in calls
+    assert int((tmp_path / "clock").read_text()) < 5000                      # (it would have run to 6000)
 
 
 def _held_sweep(vm, *, results=(), beacons=None, live=True, held=60.0):

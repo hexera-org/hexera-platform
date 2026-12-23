@@ -32,6 +32,8 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
+from meshpipeline.engines.mesh_requirements import GLOBAL_MET_BAND
+
 logger = logging.getLogger(__name__)
 
 #: SHMESH-110: free faces meshed again as quasi-structured quads (SHMESH-114: region by region when REGION). ON since
@@ -1006,6 +1008,11 @@ CRASH_DEPTH = 9
 #: the fork, at 0% CPU until its time ran out: 150 s a try on a plain plate), not working: it is stopped then, as at its
 #: time. gmsh's mesher in it never waits on anything else (None: only its time stops it)
 FORK_IDLE_S: float | None = 15.0
+#: ... nor is one that burns its CPU in one place: gmsh's quad mesher can go round for ever on a face, its log and its
+#: memory both standing still. A mesh being made moves one or the other: over 68 quad meshes of seven kinds of sheet the
+#: longest stretch with neither was 15.4 CPU seconds, three times the CPU used before it (one big plane face being
+#: filled). It is stopped once such a stretch is over FORK_IDLE_S and STILL_X times what it had used when it last moved
+STILL_X = 6.0
 #: SHMESH-new2: REPEATABLE (shell_adapter.repeatable): a forked try is stopped by the CPU seconds it has used, not by the
 #: wall clock - on a busy machine the satellite side wall's first try ran out of its 118 wall seconds, its frame face
 #: was set aside and the count loop aimed the wall coarser (2,679 quads, 1,080 triangles); quiet, it finished (6,846
@@ -1028,13 +1035,24 @@ def _cpu_ticks(pid: int) -> int | None:
         return None
 
 
-def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None) -> list[bytes]:
-    """The forked child's answer read from `r_fd` within `left` seconds (TimeoutError past it, or once the child has
-    used no CPU for FORK_IDLE_S - or `idle` - seconds: stuck); the child is killed on either."""
+def _moved(pid: int, log: str) -> tuple[int, int] | None:
+    """What a working mesher changes: the length of its log, the memory it holds (None when they cannot be read)."""
+    try:
+        with open(f"/proc/{int(pid)}/statm", encoding="ascii") as fh:
+            return os.path.getsize(log), int(fh.read().split()[1])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None, log: str | None = None) -> list[bytes]:
+    """The forked child's answer read from `r_fd` within `left` seconds (TimeoutError past it, once the child has used
+    no CPU for FORK_IDLE_S - or `idle` - seconds: stuck, or, with its `log`, once it goes round in one place:
+    STILL_X); the child is killed on each."""
     idle_s = FORK_IDLE_S if idle is None else idle
     chunks: list[bytes] = []
     cpu = bool(CPU_CLOCK[0])
-    hz = float(os.sysconf("SC_CLK_TCK")) if cpu else 1.0
+    hz = float(os.sysconf("SC_CLK_TCK")) if cpu or log else 1.0
+    at, at_cpu = None, 0.0                  # what had moved when it last did, and the CPU seconds it had used by then
     stop = time.monotonic() + (left * CPU_WALL_X if cpu else left)
     seen = _cpu_ticks(pid)
     moved = time.monotonic()
@@ -1057,6 +1075,12 @@ def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None) -> 
                 elif time.monotonic() - moved > idle_s:
                     os.kill(pid, signal.SIGKILL)
                     raise TimeoutError("stuck: no CPU used")
+                if log and now_t is not None and (now_at := _moved(pid, log)) is not None:
+                    if now_at != at:
+                        at, at_cpu = now_at, now_t / hz
+                    elif now_t / hz - at_cpu > idle_s + STILL_X * at_cpu:
+                        os.kill(pid, signal.SIGKILL)
+                        raise TimeoutError(f"{ROUND}: {now_t / hz - at_cpu:.0f} CPU seconds with nothing made")
             continue
         b = os.read(r_fd, 1 << 20)
         if not b:
@@ -1064,15 +1088,19 @@ def _read_child(pid: int, r_fd: int, left: float, idle: float | None = None) -> 
         chunks.append(b)
 
 
+#: how a mesher stopped for going round in one place is told
+ROUND = "went round in one place"
+
+
 class _NoAnswer(ValueError):
     """The forked mesher's process ended with no answer (gmsh crashed in it)."""
 
 
-def _forked(fn, left: float, idle: float | None = None):
+def _forked(fn, left: float, idle: float | None = None, log: str | None = None):
     """fn() in a forked process stopped after `left` seconds (TimeoutError; gmsh's quad mesher can hang or crash on a
     face with no way back to Python); without fork, here. Its answer comes back pickled. SHMESH-140: in a process
     found unable to fork a quad mesher (fork_poisoned), a TimeoutError ("stuck") at once; a child stuck with no CPU
-    used has this process checked."""
+    used has this process checked. `log`: the file it writes its words to, watched for one going round in one place."""
     if left <= 0:
         raise TimeoutError
     if not hasattr(os, "fork"):
@@ -1080,14 +1108,14 @@ def _forked(fn, left: float, idle: float | None = None):
     if _POISONED[0]:
         raise TimeoutError(POISONED_WORDS)
     try:
-        return _forked_now(fn, left, idle)
+        return _forked_now(fn, left, idle, log)
     except TimeoutError as exc:
         if fn is not _canary and str(exc).startswith("stuck") and fork_poisoned():
             raise TimeoutError(POISONED_WORDS) from exc
         raise
 
 
-def _forked_now(fn, left: float, idle: float | None):
+def _forked_now(fn, left: float, idle: float | None, log: str | None = None):
     """_forked's fork."""
     r_fd, w_fd = os.pipe()
     pid = os.fork()
@@ -1108,7 +1136,7 @@ def _forked_now(fn, left: float, idle: float | None):
         os._exit(code)
     os.close(w_fd)
     try:
-        chunks = _read_child(pid, r_fd, left, idle)
+        chunks = _read_child(pid, r_fd, left, idle, log)
     finally:
         os.close(r_fd)
         os.waitpid(pid, 0)
@@ -1932,9 +1960,17 @@ IN_MODEL = True
 #: flat plate with no field, 0.42 on the product's size fields); the sizes are scaled by MeshSizeFactor
 IN_MODEL_SHRINK = 0.45
 #: the new mesh's element count is aimed at the first mesh's (the plan's sizes) within this band; outside it the part
-#: is meshed again with the sizes scaled by the root of the counts' ratio, at most IN_MODEL_TRIES meshes in all
+#: is meshed again with the sizes scaled by the root of the counts' ratio (_next_factor), at most IN_MODEL_TRIES meshes
+#: while they are all on one side of it. The quad mesher's count can jump: a pan aimed at 19,125 made 10,286 and 28,728,
+#: and the third try's 11,680 left it at the 28,728. Once one try is under and one over, the next goes between the two,
+#: for as long as they are far enough apart to be different meshes
 IN_MODEL_BAND = (0.85, 1.2)
 IN_MODEL_TRIES = 3
+#: ... and, for a mesh made again because the one before missed the size asked, within half of what counts as met: the
+#: elements 20% over the count aimed at are 9% smaller each, nearly the whole of it (a bracket asked 10 mm: 646 for 539
+#: aimed at, 8.7 mm). Not for a first mesh: what comes out near enough there is not given up for one that is nearer (four
+#: holes in a row: a mesh of 549 with two rings round each, given up for one of 678 whose rings left triangles)
+MISSED_BAND = ((1.0 + 0.5 * GLOBAL_MET_BAND) ** -2, (1.0 - 0.5 * GLOBAL_MET_BAND) ** -2)
 #: one forked mesh at most this long (seconds)
 IN_MODEL_COPY_S = 420.0
 #: a face that crashes gmsh's quad mesher (read from the forked process's log: the face it was meshing) is kept out
@@ -2337,9 +2373,9 @@ def _first_sizes_on(gmsh, sizes: np.ndarray | None) -> float:
 
 
 def _redo_child(gmsh, ents: dict, redo: set[int], want: dict[int, int], log: str, sizes: np.ndarray | None,
-                tri: set[int] | frozenset = frozenset()) -> dict:
+                tri: set[int] | frozenset = frozenset(), own: dict[int, int] | None = None) -> dict:
     """In the forked process: the whole mesh `ents` with the faces `redo` alone meshed again, inside the curves as they
-    are, by the mesher the faces after the quad mesher take (those in `tri` as triangles). A face past a limit costs its
+    are, by the mesher the faces after the quad mesher take (those in `tri` as triangles, those in `own` by theirs). A face past a limit costs its
     own mesh, never the part's again. Each is aimed at the elements its first mesh had (`want`), as the whole part is
     (IN_MODEL_BAND): one that comes out off is meshed again with its sizes scaled, while that brings it closer.
     Returns as _in_model_child: every entity, and how many elements each face has."""
@@ -2369,7 +2405,7 @@ def _redo_child(gmsh, ents: dict, redo: set[int], want: dict[int, int], log: str
         return max(n, 1) / want[t] if want.get(t) else 1.0
 
     for t in sorted(redo):
-        gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_TRI_ALGO if t in tri else IN_MODEL_SMALL_ALGO)
+        gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_TRI_ALGO if t in tri else (own or {}).get(int(t), IN_MODEL_SMALL_ALGO))
         if t not in tri:
             gmsh.model.mesh.setRecombine(2, int(t))
     for part in (set(tri) & redo, redo - set(tri)):
@@ -2393,7 +2429,8 @@ def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float,
                     topo: int | None = None, tri: set[int] | frozenset = frozenset(),
                     rows: set[int] | frozenset = frozenset(), place: set[int] | frozenset = frozenset(),
                     exact: dict[int, int] | None = None, mapped: dict[int, tuple] | None = None,
-                    strips: dict | None = None, pins: set[int] | frozenset = frozenset()) -> dict:
+                    strips: dict | None = None, pins: set[int] | frozenset = frozenset(),
+                    own: dict[int, int] | None = None) -> dict:
     """In the forked process: the model's mesh cleared, the held curves at half their counts, the hidden faces kept
     out, everything else meshed by the quasi-structured quad mesher; then the hidden faces meshed by Frontal quads from
     the curves it made. Returns every entity's nodes and elements ({(dim, tag): (node tags, xyz, params, types, element
@@ -2408,6 +2445,11 @@ def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float,
         # grow with the machine's load)
         gmsh.option.setNumber("General.NumThreads", 1)
         gmsh.option.setNumber("Mesh.MaxNumThreads2D", 1)
+    if not {int(t) for _d, t in gmsh.model.getEntities(2)} - {int(x) for x in hidden} - {int(x) for x in small}:
+        # (no face is left to the quad mesher, so nothing it sizes: every curve at its first mesh's count)
+        for _d, c in gmsh.model.getEntities(1):
+            k = int(sum(len(x) for x in gmsh.model.mesh.getElements(1, int(c))[1]))
+            hold = {int(c): k + k % 2, **hold}
     gmsh.model.mesh.clear()
     rim_lo = _rim_floor(gmsh, [int(c) for c in hold]) if IN_MODEL_RIM_LOOPS else {}
     try:
@@ -2438,9 +2480,11 @@ def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float,
         # (SHMESH-149: a feature strip's own curves - its ends - meshed after the quad mesher at their own counts)
         gmsh.model.mesh.setTransfiniteCurve(int(c), int(k) + 1)
     for t in sorted(small):
-        gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_SMALL_ALGO)    # (SHMESH-123: meshed after, Frontal-Delaunay)
+        gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_SMALL_ALGO)    # (SHMESH-123: meshed after, by Frontal-Delaunay)
     for t in sorted(set(tri) & set(small)):
         gmsh.model.mesh.setAlgorithm(2, int(t), IN_MODEL_TRI_ALGO)      # (SHMESH-133/136: as triangles)
+    for t, by in sorted((own or {}).items()):
+        gmsh.model.mesh.setAlgorithm(2, int(t), int(by))                # (as Opus said at that face)
     if hidden:
         gmsh.model.setVisibility([(2, int(t)) for t in sorted(hidden)], 0)
         if exact:
@@ -2487,6 +2531,9 @@ def _in_model_child(gmsh, hold: dict[int, int], hidden: set[int], factor: float,
         # (SHMESH-141: the strips as rows of quads, before the other faces meshed after)
         strip_done = _mesh_strips(gmsh, strips, hold, hidden, strip_why)
     if hidden:
+        # (the quad mesher leaves a size field of its own as the background: under it the faces meshed after came out
+        # 1.4 times the first mesh's sizes on a bracket, 2 times on a single plate, whatever the factor. Ours again)
+        base_f = _first_sizes_on(gmsh, sizes)
         gmsh.model.setVisibility([(2, int(t)) for t in sorted(hidden)], 1)
         only_vis = 0
         if exact or mapped:
@@ -4304,20 +4351,54 @@ def _mesh_strips(gmsh, strips: dict, hold: dict[int, int], hidden: set[int], why
     if done:
         print(f"Info    : SHMESH-141 {len(done)} strip(s) meshed as rows", flush=True)
     return done
+def _next_factor(seen: list[tuple[float, int]], aim: float, band: tuple[float, float] = IN_MODEL_BAND,
+                 tries: int = IN_MODEL_TRIES) -> float | None:
+    """The sizes' next factor after the tries `seen` ((factor, elements), in order) for a count of `aim`; None when no
+    other is worth a mesh: `tries` made and all on one side of it, or the nearest two on its sides closer than the half
+    of what the band allows."""
+    f, n = seen[-1]
+    under = [(f_, max(n_, 1)) for f_, n_ in seen if n_ < aim]
+    over = [(f_, n_) for f_, n_ in seen if n_ >= aim]
+    if not (under and over):
+        return f * math.sqrt(max(n, 1) / max(aim, 1.0)) if len(seen) < tries else None
+    (f_u, n_u), (f_o, n_o) = min(under), max(over)
+    if f_u <= f_o:                      # (a larger size made more: the counts tell nothing here)
+        return f * math.sqrt(max(n, 1) / max(aim, 1.0)) if len(seen) < tries else None
+    apart = math.log(f_u / f_o)
+    if apart < 0.25 * math.log(band[1]):
+        return None                     # (a count goes with the square of the size: half the band is a quarter here)
+    # (in from both ends, so that a jump right beside one of them is halved and not crept up to)
+    share = min(0.75, max(0.25, math.log(n_o / max(aim, 1.0)) / max(math.log(n_o / n_u), 1e-9)))
+    return f_o * math.exp(share * apart)
+
+
+def _mesher_of(face: int, after: set[int], own: dict[int, int]) -> str:
+    """The mesher this face was on, in words: the quad mesher, or the one that meshes it after that."""
+    if face not in after:
+        return "gmsh's quad mesher"
+    from meshpipeline.engines.shell_spot import MESHERS
+    name = next((n for n, k in MESHERS.items() if k == own.get(face)), "")
+    return f"{name}, the mesher asked for it," if name else "gmsh's triangle mesher, after the quad mesher,"
+
+
 def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *, budget_s: float | None = None,
                 first_count: int | None = None, small: set[int] | frozenset = frozenset(),
                 soft: set[int] | frozenset = frozenset(), ceiling: float | None = None,
                 low: float | None = None, face_size: dict[int, float] | None = None,
                 as_tri: set[int] | frozenset = frozenset(),
                 place: set[int] | frozenset = frozenset(), features=None,
-                rows_kept: set[int] | frozenset = frozenset(), pinned: set[int] | frozenset = frozenset()) -> dict:
+                rows_kept: set[int] | frozenset = frozenset(), pinned: set[int] | frozenset = frozenset(),
+                own: dict[int, int | None] | None = None, stop_at=None,
+                band: tuple[float, float] = IN_MODEL_BAND) -> dict:
     """SHMESH-120: the whole part meshed again in the model by the quasi-structured quad mesher (module notes): the
     curves in `hold` are given their counts ({curve: segments}, each even), the faces in `hide` (washers' rings) are
     meshed after it from its curves. The element count is aimed at the first mesh's (`first_count`, else the model's
     own now). SHMESH-127: local trouble never costs the whole mesh - a face the quad mesher stops or hangs on is meshed
     after it by Frontal-Delaunay (else the quad mesher is run without its topology optimisation), and the faces it left
     empty, folded or past Nastran's limits are meshed again the same way (IN_MODEL_REPAIR_ROUNDS); the model keeps its
-    first mesh only when the quad mesher made nothing at all or a face stays empty. Returns {"tried", "kept" (faces),
+    first mesh only when the quad mesher made nothing at all or a face stays empty. `own`: the faces kept out of the
+    quad mesher and meshed after it, each by the 2D mesher given (None: as any other). `stop_at`(face, why) is asked
+    before a face is given up to that; it may stop the mesh there. Returns {"tried", "kept" (faces),
     "why", "tries": [[factor, elements, seconds]], "crash_faces", "repaired", "measures": the new mesh's, "first": the
     first mesh's}."""
     out: dict = {"tried": len(faces), "kept": 0, "faces": [], "why": {}, "tries": [], "route": "in-model"}
@@ -4359,7 +4440,9 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
             out["aside_faces"] = len(aside)
             hidden |= aside
     crash: list[int] = []
-    local: set[int] = {int(t) for t in small}       # (meshed after the quad mesher, by Frontal-Delaunay)
+    # (meshed after the quad mesher, by Frontal-Delaunay; those of `own` by the mesher asked for them)
+    local: set[int] = {int(t) for t in small} | {int(t) for t in own or {}}
+    by_own: dict[int, int] = {int(t): int(by) for t, by in (own or {}).items() if by}
     # SHMESH-139: a face carrying a size the user typed in one place stands aside too, meshed after at its own sizes
     placed: set[int] = {int(t) for t in place} & {int(x) for x in faces}
     if placed:
@@ -4470,18 +4553,19 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
     def run(f_: float) -> dict:
         return _forked(lambda: _in_model_child(gmsh, hold, hidden, f_, log, local | set(crash), sizes,
                                                topo[0], forced_tri, zip_rows, placed,
-                                               f_exact, f_mapped, strip_set, {int(x) for x in pinned}),
-                       min(try_s, t_end - time.monotonic()))
+                                               f_exact, f_mapped, strip_set, {int(x) for x in pinned}, by_own),
+                       min(try_s, t_end - time.monotonic()), log=log)
 
     def again(bad: set[int], tri: set[int] | frozenset = frozenset()) -> dict:
         """The best mesh so far with the faces `bad` alone made again."""
         res = best[1]  # type: ignore[index]
-        return {**res, **_forked(lambda: _redo_child(gmsh, res["ents"], set(bad), first_of, log, sizes, tri),
-                                 min(try_s, t_end - time.monotonic()))}
+        return {**res, **_forked(lambda: _redo_child(gmsh, res["ents"], set(bad), first_of, log, sizes, tri, by_own),
+                                 min(try_s, t_end - time.monotonic()), log=log)}
 
     try:
         tries, stops = 0, 0
-        while tries < IN_MODEL_TRIES and time.monotonic() < t_end:
+        seen: list[tuple[float, int]] = []
+        while time.monotonic() < t_end:
             t0 = time.monotonic()
             try:
                 res = run(factor)
@@ -4491,7 +4575,7 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                 # optimisation
                 stops += 1
                 kind = ("stopped" if isinstance(exc, _NoAnswer) else "stuck" if str(exc).startswith("stuck")
-                        else "ran out of time")
+                        else ROUND if str(exc).startswith(ROUND) else "ran out of time")
                 f_ = _culprit(log)
                 # (what stopped and on which try; its seconds and the mesher's last words apart - they differ run to
                 # run, the record's other figures do not)
@@ -4504,6 +4588,9 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                     continue
                 if (f_ is not None and f_ in fset and f_ not in crash and f_ not in hidden
                         and len(crash) < IN_MODEL_CRASH_MAX):
+                    if stop_at is not None:
+                        stop_at(f_, f"{_mesher_of(f_, local, by_own)} {kind} on this face")
+                    by_own.pop(f_, None)            # (nothing said of it: meshed as any other after the quad mesher)
                     crash.append(f_)
                     continue
                 if topo[0] != _TOPO_OFF and stops <= IN_MODEL_CRASH_MAX + 1:
@@ -4593,9 +4680,15 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                 zip_rows.intersection_update(forced_rows)
                 tries -= 1
                 continue
-            n_new = sum(int(res["count"].get(t, 0)) for t in fset if t not in strip_set)
+            # (the count is aimed over the faces the factor sizes: those made triangles and those the user sized come
+            # out at their own sizes whatever it is)
+            own = (forced_tri - forced_rows) | placed
+            n_new = sum(int(res["count"].get(t, 0)) for t in fset if t not in strip_set and t not in own)
+            aim = first_count - sum(first_of[t] for t in own if t not in strip_set) if own else first_count
+            if not n_new:
+                aim = 0             # (every face at its own size: nothing left to aim)
             out["tries"].append([round(factor, 4), n_new, round(time.monotonic() - t0, 1)])
-            off = abs(math.log(max(n_new, 1) / max(first_count, 1)))
+            off = abs(math.log(max(n_new, 1) / max(aim, 1)))
             # SHMESH-137: a try with too many elements past the user's longest edge loses to any without
             long_ = _long_share(res, fset, float(ceiling)) if (IN_MODEL_LONG_SHARE and ceiling) else 0.0
             over = long_ > IN_MODEL_LONG_SHARE
@@ -4603,9 +4696,13 @@ def whole_model(gmsh, faces: list[int], hold: dict[int, int], hide: set[int], *,
                 out["tries"][-1].append(round(long_, 4))
             if best is None or (over, off) < best[0]:
                 best = ((over, off), res)
-            if over or IN_MODEL_BAND[0] * first_count <= n_new <= IN_MODEL_BAND[1] * first_count:
+            if over or band[0] * aim <= n_new <= band[1] * aim:
                 break
-            factor *= math.sqrt(max(n_new, 1) / max(first_count, 1))
+            seen.append((factor, n_new))
+            further = _next_factor(seen, float(aim), band)
+            if further is None:
+                break
+            factor = further
         # SHMESH-124/127: the local repair - the faces left empty, folded or past the limits meshed again by
         # Frontal-Delaunay after the quad mesher (the rest as it made them), kept while the trouble falls
         repaired: list[dict] = []

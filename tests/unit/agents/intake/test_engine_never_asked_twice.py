@@ -138,7 +138,7 @@ def test_a_proposal_of_an_engine_the_user_moved_away_from_takes_the_users_engine
 def _kept_2d(flow: str) -> dict:
     from tests.unit.agents.intake import kept_part as KP
     return {"dimensionality": "2D", "purpose": "internal_cfd" if flow == "through" else "external_cfd",
-            "geometry": {"ref": KP.upload_ref("section.step")}}
+            "geometry": {"ref": KP.upload_ref("section.ecxml")}}
 
 
 def _confirmed(kind: str, flow: str) -> dict:

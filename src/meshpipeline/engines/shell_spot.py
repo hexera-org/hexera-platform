@@ -2,6 +2,7 @@
 #   Opus goes in and fixes the spot"): the mesher stops at the face it cannot mesh, or the mid-surface at the walls it
 #   cannot join; what was made is kept; Opus is told the place and says what to do there; the build goes on.
 # Owns: what is said of a spot, the question to Opus in the words every stop has (contracts/fix_spot), the fixes (HOWS), the hole a left-out face leaves and its fill (triangles over its edge nodes, or Opus's own script).
+#   At every stop every tool of the step is told, and those of the steps before it (ways, earlier): what cannot run, with the fact.
 # Boundaries: it decides no fix. With no model in this process nothing here runs and the shell is made as before. A mesh
 #   made outside the spot is never touched by a fill: only elements are added, on the nodes that stand.
 # Collaborates with: engines/gmsh/shell_adapter.py (faces that stop gmsh), engines/shell_run.py (the mid-surface's walls),
@@ -44,9 +45,10 @@ QUIET_S = 120.0
 PICTURE_ALL, PICTURE_FACE = 1e-3, 5e-3
 #: the longest hole edge filled with triangles over its own nodes alone (the work grows with its cube)
 FILL_NODES = 160
-#: while Opus is being asked the run's outer stop is told, every HOLD_BEAT_S, to wait HOLD_S more: how often it is told,
-#: not how long an answer may take (that has no limit here: the model route ends a call whose line is dead)
-HOLD_BEAT_S, HOLD_S = 10.0, 120.0
+#: a build in whose folder nothing changes is taken for stuck and stopped (engineer/routes/base.run_watched): while Opus is
+#: being asked this file there is written again this often. Not how long an answer may take: that has no limit here (the
+#: model route ends a call whose line is dead)
+ASKING, HOLD_BEAT_S = "asking.txt", 10.0
 #: a model that cannot be reached for the moment is asked again, after this long at first and at most
 AGAIN_S, AGAIN_MOST_S = 5.0, 60.0
 GAVE_UP = "Opus could not mesh this spot"
@@ -55,7 +57,22 @@ GAVE_UP = "Opus could not mesh this spot"
 ANSWER: list[Callable[[dict, list[dict], list[bytes]], dict | None] | None] = [None]
 #: the run's own spots: where they are written, every try so far, the names of their places, and the whole shell mesh
 #: where Opus made it itself (engines/shell_whole)
-STATE: dict[str, Any] = {"out": None, "tries": [], "waited_s": 0.0, "places": [], "mesh": None}
+#: ... and what is still open between its walls (cad/shell_connect.gaps), with why where that could not be read
+STATE: dict[str, Any] = {"out": None, "tries": [], "waited_s": 0.0, "places": [], "mm": 1.0, "mesh": None, "gaps": [], "gaps_why": "",
+                         "names": {}}
+#: how far an element's middle may stand off its face, as a share of its own edge (a flat element on a curved face)
+OFF_FACE = 0.1
+#: how a tool of an earlier step is carried out from a face that stopped the mesher (engines/shell_run puts it here while
+#: it holds the part): (Opus's fix, the stop as that step reads it) -> what the mesh is then made of, or why nothing came
+BACK: list[Callable[[dict, dict], dict | str] | None] = [None]
+
+
+#: set in a process that makes a mesh beside the run's own (shell_adapter._Beside): it asks nothing, it stops
+BESIDE = [False]
+
+
+class Aside(RuntimeError):
+    """A mesh made beside the run's own stopped at a place: the run makes that mesh itself, and asks there."""
 
 
 class GivenUp(ValueError):
@@ -71,16 +88,19 @@ class _Down(RuntimeError):
 
 
 class Rejoin(RuntimeError):
-    """Opus wants the walls read or joined otherwise: the mid-surface is made again (`how`: extract_file's own words)."""
+    """Opus went back to a step before the mesh: the walls are read or joined otherwise (`how`: extract_file's own words),
+    or the mid-surface or its mesh is another already (`how`: its "record", and the "mesh" its script made)."""
 
     def __init__(self, how: dict[str, Any]):
-        super().__init__(json.dumps(how, sort_keys=True))
+        super().__init__("a step before the mesh is done otherwise: " + ", ".join(sorted(how)))
         self.how = how
 
 
 def begin(out: Path | str | None) -> None:
     """One shell run's spots start empty (None: no run, and Opus is not asked)."""
-    STATE.update(out=None if out is None else str(out), tries=[], waited_s=0.0, places=[], mesh=None)
+    STATE.update(out=None if out is None else str(out), tries=[], waited_s=0.0, places=[], mm=1.0, mesh=None, gaps=[], gaps_why="",
+                 names={})
+    BACK[0] = None
 
 
 def on() -> bool:
@@ -98,65 +118,110 @@ def on() -> bool:
 
 # ------------------------------------------------------------------------------------------------- asking
 SYSTEM = """You are the meshing engineer of a mid-surface shell mesh. The mesher stopped at ONE spot. Everything made so \
-far is kept. You are given the stop (the step, the reason, the places, what was tried and the ways that work there) and \
-pictures. Say to yourself why it fails there and answer with fix_spot, by one of its ways; the mesh then goes on, and if it \
-stops here again you are asked again. Never repeat a try that failed: change the kind of fix, not only its number."""
+far is kept. You are given the stop (the step, the reason, the places, what was tried, every tool of this step and, in \
+earlier_steps, of the steps before it) and pictures. Say to yourself why it fails there and answer with fix_spot; which tool \
+is right is yours to judge. The mesh then goes on, and if it stops here again you are asked again. Never repeat a try that failed: change the kind of fix, not only its number."""
 
 #: contracts/fix_spot's names for this step's own fixes
 OWN = {"size": "remesh", "again": "remesh", "redraw": "redraw", "merge": "merge_edges", "close": "fill", "script": "script",
        "leave_out": "leave_out", "walls": "join", "connect": "connect"}
 
 
+#: the steps of a shell in their order; a mesh that failed with no face to name ("mesh") comes where its faces do
+STAGES = ("mid-surface", "gaps", "faces")
+
+
 def step(spot: dict[str, Any]) -> str:
     return {"mid-surface": "joining the walls into the mid-surface",
-            "gaps": "walls of the mid-surface that should meet"}.get(spot["stage"], "meshing one face of the mid-surface")
+            "gaps": "walls of the mid-surface that should meet",
+            "mesh": "meshing the mid-surface"}.get(spot["stage"], "meshing one face of the mid-surface")
+
+
+def earlier(spot: dict[str, Any]) -> dict[str, tuple[Any, dict[str, Any]]]:
+    """The steps before the one that stopped, whose tools serve there too: {name: (this code, the stop as it reads it)}."""
+    if spot.get("later"):
+        return {}
+    was = {k: spot[k] for k in ("why", "faces", "cad_faces", "parts", "at_mm", "mm_per_unit") if k in spot}
+    before = STAGES[:STAGES.index(spot["stage"] if spot["stage"] in STAGES else "faces")]
+    out = [{**was, "stage": s, "later": True, **({"gaps": STATE["gaps"]} if s == "gaps" else {})} for s in before]
+    return {step(s): (sys.modules[__name__], s) for s in out}
 
 
 def ways(spot: dict[str, Any]) -> dict[str, Way]:
-    """What can be done at this stop, by contracts/fix_spot's names."""
-    walls = Way("the walls read or joined otherwise, for a face that should not exist (a false wall, a sliver of the join). It "
+    """EVERY tool of the step that stopped, by contracts/fix_spot's names: those that can run there first, then those that
+    cannot, with the plain fact. `later`: read from a stop of a later step, whose own end (give_up) it is not."""
+    out = {"mid-surface": _walls_ways, "gaps": _gaps_ways, "mesh": _mesh_ways}.get(spot["stage"], _face_ways)(spot)
+    out = dict(sorted(out.items(), key=lambda kw: bool(kw[1].cannot)))
+    return out if spot.get("later") else {
+        **out, "give_up": Way("nothing here can work: say in why what stops this part and where")}
+
+
+def _walls_ways(spot: dict[str, Any]) -> dict[str, Way]:
+    return {"walls": Way(
+                "the walls read or joined otherwise, for a face that should not exist (a false wall, a sliver of the join). It "
                 "makes the mid-surface again, which can take minutes. more takes plates false (short plates read as thick "
                 "metal), slivers false (the slivers the join drops are kept), and / or walls_out, pairs of CAD faces that are "
-                "not a wall", needs=("more",))
-    stop = Way("nothing above can work: say in why what stops this part and where")
-    if spot["stage"] == "mid-surface":
-        return {"walls": walls, "script": Way(
-            "it makes the mid-surface itself and meshes it: gmsh is open on the part (mm), np is numpy. Draw one surface for each "
-            "wall, halfway through its metal, joined where walls meet (occ.fragment), and mesh them; the part's own faces and "
-            "volumes are not taken; generate(2) is run for what you leave empty. Each wall's thickness is measured in the metal "
-            "at your elements. Right when walls has failed: the user then has a shell where there was none", needs=("code",)),
-            "give_up": stop}
-    if spot["stage"] == "gaps":
-        return {"connect": Way(
-            "a strip is drawn from the open edges of one wall to the nearest points of the other, and sewn in, for each pair named. "
-            "Right where the metal runs on from one to the other: a step in thickness, a wall that stops short of the one it "
-            "meets. It is as long as the gap, so name the wall the metal really runs to, not one across the part. more takes "
-            "walls, pairs of names as the gaps give them; every pair in one answer: you are asked again for what is still open",
-            needs=("walls",)),
-            "walls": walls, "leave_out": Way("the edge is where the metal ends, or closing it would add metal that is not there"),
-            "give_up": stop}
+                "not a wall", needs=("more",), more=("plates", "slivers", "walls_out")),
+            "script": Way(
+                "it makes the mid-surface itself and meshes it: gmsh is open on the part (mm), np is numpy. Draw one surface for each "
+                "wall, halfway through its metal, joined where walls meet (occ.fragment), and mesh them; the part's own faces and "
+                "volumes are not taken; generate(2) is run for what you leave empty. Each wall's thickness is measured in the metal "
+                "at your elements. Right when walls has failed: the user then has a shell where there was none", needs=("code",))}
+
+
+def _gaps_ways(spot: dict[str, Any]) -> dict[str, Way]:
+    none = "" if spot.get("gaps") or not spot.get("later") else (
+        f"where its walls end in the open could not be read ({STATE['gaps_why']}); walls makes the mid-surface again" if STATE["gaps_why"]
+        else "no wall of this mid-surface ends in the open with metal past it, so there is no gap to close")
+    return {"connect": Way(
+                "a strip is drawn from the open edges of one wall to the nearest points of the other, and sewn in, for each pair named. "
+                "Right where the metal runs on from one to the other: a step in thickness, a wall that stops short of the one it "
+                "meets. It is as long as the gap, so name the wall the metal really runs to, not one across the part. more takes "
+                "walls, pairs of names as the gaps give them; every pair in one answer: you are asked again for what is still open",
+                needs=("walls",), more=("walls",), cannot=none),
+            "script": Way(
+                "it draws what is missing between the walls, with gmsh.model.occ: gmsh is open on the mid-surface as it stands (mm), "
+                "np is numpy, WALLS (a wall's name: its surfaces) and OPEN (a wall's name: its open edges, as curves) name it, PART "
+                "is the part's own BREP file. Draw only the surfaces that are missing, each up to the edges it closes, no mesh; the "
+                "walls stay as they are. They are sewn in and the mesh goes on. Right where connect's straight strip is the wrong "
+                "shape or did not close it", needs=("code",), cannot=none),
+            "leave_out": Way("the edge is where the metal ends, or closing it would add metal that is not there",
+                             cannot=none or ("they are open now: the mesh was made with them so" if spot.get("later") else ""))}
+
+
+def _mesh_ways(spot: dict[str, Any]) -> dict[str, Way]:
+    """The mesher failed and named no face: the tools for one face are told with that."""
+    return {**{k: Way(w.says, by=w.by, needs=w.needs, takes=w.takes, more=w.more,
+                      cannot="the mesher did not say which face stopped it, and this is done to one face")
+               for k, w in _face_ways(spot).items()},
+            "script": Way("it meshes the mid-surface itself: gmsh is open on it as it stands (mm), np is numpy. Mend or draw again what "
+                          "stops the mesher, set the sizes, and mesh it; generate(2) is run for what you leave empty. Each wall's "
+                          "thickness is measured in the metal at your elements", needs=("code",))}
+
+
+def _face_ways(spot: dict[str, Any]) -> dict[str, Way]:
     alone = bool(spot.get("only_face"))
-    out = {"size": Way("this face at its own size", needs=("size_mm",)),
-           "again": Way("this face; meshadapt takes awkward faces, delaunay is robust", by=tuple(sorted(MESHERS)), needs=("by",)),
-           "redraw": Way("the same shape redrawn as one smooth surface (a face whose surface closes on itself or has a seam)"),
-           "merge": Way("right when the spot's shortest edges are far smaller than an element. A length between the tiny edges "
-                        "and the real ones", needs=("size_mm",)),
-           "close": Way("triangles over its own edges, divided at size_mm: this face is the whole surface, nothing stands round "
-                        "it", needs=("size_mm",)) if alone else
-                    Way("the face is left out while the rest is meshed, then its hole is closed with triangles over the nodes "
-                        "round it, no new nodes (slivers, and faces smaller than about two elements)"),
-           "script": Way("this face, edges and all: gmsh is open on it (mm); FACES and CURVES are empty, np is numpy; "
-                         "generate(2) is run for what you leave empty", needs=("code",)) if alone else
-                     Way("this face alone, left out and then meshed by it: gmsh is open on it (mm); the edges it shares carry "
-                         "the neighbours' nodes, which stay; FACES and CURVES (edges only it has) are empty, np is numpy; "
-                         "generate(2) is run for what you leave empty", needs=("code",)),
-           "leave_out": Way(), "walls": walls}
-    can = spot.get("can_use")
-    return {**{k: w for k, w in out.items() if not can or OWN[k] in can}, "give_up": stop}
+    back = ". The rest is meshed: it is meshed again with this face back in it" if spot.get("rest_is_meshed") else ""
+    return {"size": Way("this face at its own size" + back, needs=("size_mm",)),
+            "again": Way("this face; meshadapt takes awkward faces, delaunay is robust" + back, by=tuple(sorted(MESHERS)),
+                         needs=("by",), takes=("size_mm",)),
+            "redraw": Way("the same shape redrawn as one smooth surface (a face whose surface closes on itself or has a seam)" + back),
+            "merge": Way("right when the spot's shortest edges are far smaller than an element. A length between the tiny edges "
+                         "and the real ones" + back, needs=("size_mm",)),
+            "close": Way("triangles over its own edges, divided at size_mm: this face is the whole surface, nothing stands round "
+                         "it", needs=("size_mm",)) if alone else
+                     Way("the face is left out while the rest is meshed, then its hole is closed with triangles over the nodes "
+                         "round it, no new nodes (slivers, and faces smaller than about two elements)"),
+            "script": Way("this face, edges and all: gmsh is open on it (mm); FACES and CURVES are empty, np is numpy; "
+                          "generate(2) is run for what you leave empty", needs=("code",)) if alone else
+                      Way("this face alone, left out and then meshed by it: gmsh is open on it (mm); the edges it shares carry "
+                          "the neighbours' nodes, which stay; FACES and CURVES (edges only it has) are empty, np is numpy; "
+                          "generate(2) is run for what you leave empty", needs=("code",)),
+            "leave_out": Way(cannot="this face is the whole surface: without it there is no shell" if alone else "")}
 
 
 def own(a: dict[str, Any], spot: dict[str, Any]) -> dict[str, Any]:
-    """Opus's answer as this step's own fix."""
+    """Opus's answer as this step's own fix; `stage`: the earlier step it goes back to, where it names one."""
     how, more = str(a["how"]), dict(a.get("more") or {})
     out = {"how": OWN.get(how, how), "why": a.get("why")}
     if how in ("size", "again", "merge", "close"):
@@ -167,7 +232,22 @@ def own(a: dict[str, Any], spot: dict[str, Any]) -> dict[str, Any]:
         out.update({k: more[k] for k in ("plates", "slivers", "walls_out") if more.get(k) is not None})
     if how == "connect":
         out["walls"] = more["walls"]
-    return out
+    there = FX.chosen(a, sys.modules[__name__], spot)[1]
+    return {**out, "stage": there["stage"]} if there.get("later") else out
+
+
+def go_back(a: dict[str, Any], spot: dict[str, Any]) -> str:
+    """A tool of an earlier step (own's `stage`), chosen where a face stopped the mesher: Rejoin when the mesh is to be made
+    again, else why nothing came of it, for the next question."""
+    if a["how"] == "join":
+        raise Rejoin({k: a[k] for k in ("plates", "slivers", "walls_out") if a.get(k) is not None})
+    if BACK[0] is None:
+        return "there is no part with this mesh to go back to"
+    got = BACK[0](a, next(raw for _code, raw in earlier(spot).values() if raw["stage"] == a["stage"]))
+    if isinstance(got, str):
+        STATE["tries"][-1]["changed"] = False
+        return got
+    raise Rejoin(got)
 
 
 def _pictures(spot: dict[str, Any], brep: Path | None) -> tuple[list[bytes], str]:
@@ -183,9 +263,13 @@ def _pictures(spot: dict[str, Any], brep: Path | None) -> tuple[list[bytes], str
         return pics, "" if ok else (why or "the drawing stopped")
 
 
+def _before(spot: dict[str, Any]) -> dict[str, dict[str, Way]]:
+    return {n: code.ways(raw) for n, (code, raw) in FX.steps_before(sys.modules[__name__], spot).items()}
+
+
 def _messages(spot: dict[str, Any], tried: list[dict[str, Any]], pics: list[bytes]) -> list[dict[str, Any]]:
     from meshpipeline.engines.shell_ai_decide import _image
-    text = "THE STOP\n" + json.dumps(FX.told(spot, step(spot), ways(spot), tried), indent=1, sort_keys=True, default=float)
+    text = "THE STOP\n" + json.dumps(FX.told(spot, step(spot), ways(spot), tried, _before(spot)), indent=1, sort_keys=True, default=float)
     if pics:
         text += "\n\nPictures: the face in red on the part, then close up with its edges."
     return [{"role": "system", "content": SYSTEM},
@@ -213,16 +297,19 @@ async def _call(call, messages, hand):
 
 @contextlib.contextmanager
 def _held_open(folder: Path | None):
-    """The runner's outer stop waits for as long as Opus is being asked (shell_adapter.clock_files reads this)."""
+    """The build is seen to be waiting for as long as Opus is being asked, not stuck (ASKING)."""
     if folder is None:
         yield
         return
     done = threading.Event()
 
     def beat() -> None:
-        _hold_open(folder, HOLD_S)
-        while not done.wait(HOLD_BEAT_S):
-            _hold_open(folder, HOLD_S)
+        t0 = time.monotonic()
+        while True:
+            with contextlib.suppress(OSError):      # (a full disk for a moment: written the next time)
+                (folder / ASKING).write_text(f"Opus is being asked about this stop, for {time.monotonic() - t0:.0f} s now\n")
+            if done.wait(HOLD_BEAT_S):
+                return
 
     t = threading.Thread(target=beat, name="shell-spot-hold", daemon=True)
     t.start()
@@ -236,7 +323,10 @@ def _held_open(folder: Path | None):
 def wrong(a: dict[str, Any] | None, spot: dict[str, Any]) -> str:
     """What is wrong with an answer, "" when it can be carried out here."""
     if a is None:
-        return "how: one of " + ", ".join(ways(spot))
+        return "how: one of " + ", ".join(n for n, w in ways(spot).items() if not w.cannot)
+    _code, spot, bad = FX.chosen(a, sys.modules[__name__], spot)
+    if bad:
+        return bad
     if why := FX.wrong(a, ways(spot)):
         return why
     more = a.get("more") or {}
@@ -247,6 +337,13 @@ def wrong(a: dict[str, Any] | None, spot: dict[str, Any]) -> str:
             return f"this machine cannot lock a script down, so none runs here ({no})"
     if a["how"] == "walls" and not (more.get("plates") is False or more.get("slivers") is False or more.get("walls_out")):
         return "walls: more needs plates false, slivers false, or walls_out"
+    if a["how"] == "again" and a.get("by") == spot.get("stopped_by") and not a.get("size_mm"):
+        return f"again: {a['by']} is the mesher that stopped on this face, so it would stop again: name another, or give a size"
+    if a["how"] == "merge":
+        short = (spot.get("edges") or {}).get("shortest_mm") or []
+        if short and float(a["size_mm"]) <= float(short[0]):
+            return (f"merge: no edge of this face is under {float(a['size_mm']):g} mm (its shortest is {float(short[0]):g} mm), "
+                    "so nothing would be merged")
     if a["how"] == "connect":
         named = {w for g in spot.get("gaps") or [] for w in (g["wall"], *(n["wall"] for n in g["near"]))}
         pairs = more.get("walls")
@@ -254,7 +351,7 @@ def wrong(a: dict[str, Any] | None, spot: dict[str, Any]) -> str:
             return "connect: more takes walls, pairs of two different walls"
         if not {str(w) for p in pairs for w in p} <= named:
             return "connect: name walls that the gaps name"
-    return ""
+    return FX.lost(a, own(a, spot))
 
 
 def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
@@ -262,6 +359,8 @@ def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
     An answer that cannot be carried out, or that failed here before, is told back and Opus is asked again for as long as
     what it says is new. GivenUp when it says it has nothing more, or gives again an answer it was already told is no
     use, or cannot be asked at all."""
+    if BESIDE[0]:
+        raise Aside(str(spot.get("why") or "a place to settle"))
     t0 = time.monotonic()
     tried = [t for t in STATE["tries"] if t["spot"] == spot["key"]]
     if tried:
@@ -272,10 +371,15 @@ def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
         if brep is not None and brep.exists() and spot["stage"] == "faces" and not (folder / "surface.brep").exists():
             (folder / "surface.brep").write_bytes(brep.read_bytes())
     shown = {k: v for k, v in spot.items() if k != "key"}
+    if STATE["names"]:
+        shown["parts_in_the_model"] = STATE["names"]      # (the sheets alone are counted here, solid parts stand beside them)
+    if STATE["gaps"] and spot["stage"] in ("faces", "mesh"):
+        shown["gaps_left_open"] = [{**g, "at_mm": g["at_mm"][:PLACES]} for g in STATE["gaps"]]
     told = [{"fix": {k: v for k, v in t["asked"].items() if k != "code"}, "then": t.get("came_back")} for t in tried]
-    # (walls joined another way since make another mid-surface: what failed on the one before may work on it)
-    last = max((i for i, t in enumerate(STATE["tries"]) if t["how"] == "join"), default=-1)
-    here = [t for i, t in enumerate(STATE["tries"]) if t in tried and (i > last or t["how"] == "join")]
+    # (an earlier step done another way since makes another mid-surface: what failed on the one before may work on it)
+    back = [t["how"] == "join" or bool(t.get("stage")) for t in STATE["tries"]]
+    last = max((i for i, t in enumerate(STATE["tries"]) if back[i] and t.get("changed", True)), default=-1)
+    here = [t for i, t in enumerate(STATE["tries"]) if t in tried and (i > last or back[i])]
     why, a = "", None
     refused: list[dict[str, Any] | None] = []
     pause = AGAIN_S
@@ -299,6 +403,8 @@ def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
                 a, why = None, f"Opus could not be asked ({type(exc).__name__})"
                 break
             pause = AGAIN_S
+            if a is not None and a.get("step") == step(spot):
+                a = {k: v for k, v in a.items() if k != "step"}
             why = wrong(a, spot)
             if not why and a is not None and any(FX.same_try(a, t["asked"]) for t in here):
                 why = "that was tried here already and failed"
@@ -328,12 +434,6 @@ def _write(folder: Path | None, shown: dict, told: list[dict], a: dict) -> None:
         rows = []
     rows.append({**shown, "tries_before": len(told), "fix": a})
     p.write_text(json.dumps(rows, indent=1, sort_keys=True, default=float))
-
-
-def _hold_open(folder: Path, seconds: float) -> None:
-    """The runner's outer stop waits for the answer (shell_adapter.clock_files reads this)."""
-    from meshpipeline.engines.gmsh.shell_adapter import CLOCK_FILE
-    (folder / CLOCK_FILE).write_text(json.dumps({"end": time.time() + seconds, "by": "a spot is being fixed"}))
 
 
 def walls_spot(at: dict[str, Any]) -> dict[str, Any]:
@@ -373,6 +473,27 @@ def place_for(name: str) -> Path:
     return Path(tempfile.mkdtemp(prefix=f"{name}_", dir=base))
 
 
+def measured(mesh) -> None:
+    """What every fix at a face really came to, on its row: the finished shell's elements on that very face beside the rest
+    of the shell, mm (without the surface it stopped on: those in a circle of the face's own area)."""
+    from meshpipeline.engines.shell_ai_find import conn_of
+    conn = conn_of(mesh)
+    if not conn:
+        return
+    mid = np.array([mesh.xyz[e].mean(axis=0) for e in conn])
+    edge = np.array([np.linalg.norm(mesh.xyz[e] - mesh.xyz[[*e[1:], e[0]]], axis=1).mean() for e in conn])
+    brep, mm = Path(str(STATE["out"])) / FOLDER / "surface.brep", float(STATE["mm"])
+    for name, _wall, (at, area) in STATE["places"]:
+        on = (on_face(brep, np.asarray(at, dtype=float) / mm, area / mm ** 2, mid, OFF_FACE * edge, mm)
+              if STATE["out"] and brep.exists() else np.linalg.norm(mid - at, axis=1) <= np.sqrt(area / np.pi))
+        got = {"elements_there": int(on.sum()), **({"edge_mm_there": [float(f"{v:.4g}") for v in np.quantile(edge[on], (0.0, 0.5, 1.0))]}
+                                                   if on.any() else {}),
+               **({"edge_mm_elsewhere": float(f"{np.median(edge[~on]):.4g}")} if (~on).any() else {})}
+        for t in STATE["tries"]:
+            if t["spot"] == name:
+                t["measured"] = got
+
+
 def fixes() -> list[dict[str, Any]]:
     """Every fix made in this run, in order, for the run's record."""
     return [{k: v for k, v in t.items() if k not in ("spot", "code", "asked")} for t in STATE["tries"]]
@@ -384,6 +505,7 @@ def face_spot(record: dict, *, centre, area: float, mid: str, why: str, mm: floa
     m = next((x for x in record.get("mids") or [] if x.get("id") == mid), {})
     at = [float(f"{float(v) * mm:.7g}") for v in centre]
     said = next((r.get("join_said") for r in record.get("sewn") or [] if r.get("body") == m.get("body")), None)
+    STATE["mm"] = float(mm)
     return {"stage": "faces", "why": why, "faces": [mid] if mid else [], "cad_faces": list(m.get("faces") or []),
             "parts": [str(m["body"])] if m.get("body") else [], "at_mm": [at], "mm_per_unit": float(mm),
             "area_mm2": float(f"{float(area) * mm * mm:.7g}"), "wall_mm": m.get("thickness_mm"), "kind": m.get("kind"),
@@ -719,7 +841,7 @@ def edges_of(brep: Path, centre, area: float, mm: float) -> dict[str, Any]:
     said: dict[str, Any] = {"edges": {"count": len(long), "shortest_mm": [float(f"{v:.3g}") for v in long[:8]],
                                       "middle_mm": float(f"{long[len(long) // 2]:.3g}") if long else None}}
     if len(faces) == 1:
-        said.update(only_face=True, can_use=["remesh", "redraw", "merge_edges", "fill", "script", "join"])
+        said["only_face"] = True
     return said
 
 
@@ -738,6 +860,33 @@ def _nearest(faces: list, centre, area: float):
         at, a = place(f)
         return float(np.linalg.norm(at - np.asarray(centre, dtype=float))) + abs(a - float(area)) ** 0.5
     return min(faces, key=off, default=None)
+
+
+def on_face(brep: Path, centre, area: float, points, tol, mm: float = 1.0) -> np.ndarray:
+    """Which of `points` (mm) lie on the face of `brep` that stands at `centre` with this `area` (its own units), each
+    within its own `tol` (mm): the elements of one face of a finished shell, by their middles. A circle of the face's area
+    takes in its neighbours where the face is narrow."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.gp import gp_Pnt
+
+    from meshpipeline.cad import midsurface as ms
+    at = np.asarray(points, dtype=float).reshape(-1, 3) / mm
+    near = np.broadcast_to(np.asarray(tol, dtype=float), (len(at),)) / mm
+    on = np.zeros(len(at), dtype=bool)
+    face = _nearest(ms._faces(_read(brep)), centre, area)
+    if face is None or not len(at):
+        return on
+    box = Bnd_Box()
+    BRepBndLib.Add_s(face, box)
+    lim = np.asarray(box.Get(), dtype=float)
+    inside = ((at >= lim[:3] - near[:, None]) & (at <= lim[3:] + near[:, None])).all(axis=1)
+    for i in np.flatnonzero(inside):
+        off = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, at[i]))).Vertex(), face)
+        on[i] = off.IsDone() and off.Value() <= near[i]
+    return on
 
 
 def one_face(brep: Path, centre, area: float, out: Path) -> bool:

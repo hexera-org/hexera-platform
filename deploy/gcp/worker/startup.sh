@@ -248,6 +248,7 @@ docker rm -f hexera-worker >/dev/null 2>&1 || true
 docker run -d --name hexera-worker --restart always --stop-timeout "${WORKER_STOP_TIMEOUT}" --hostname "${WORKER_HOSTNAME}" \
   "${HEALTH_FLAGS[@]}" \
   --env-file /etc/hexera/worker.env \
+  -e "WORKER_STOP_SECONDS=${WORKER_STOP_TIMEOUT}" \
   -v /var/lib/hexera/workspaces:/srv/workspaces \
   -v /var/lib/hexera/data:/srv/data \
   "${WORKER_IMAGE}" \

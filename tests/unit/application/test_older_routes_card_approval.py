@@ -13,6 +13,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.said_route import said_route
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.application import build_checks as BC
@@ -20,11 +21,11 @@ from meshpipeline.application import card_press as CP
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import engineer_followup as FU
 from meshpipeline.application import intake_brief
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.contracts import object_storage
 
 SID = uuid.UUID("bbbb1111-2222-4222-b222-cccccccccccc")
 STEP = SimpleNamespace(suffix_hint=".step", original_filename="bracket.step")
+THERMAL = SimpleNamespace(suffix_hint=".ecxml", original_filename="board.ecxml")        # the kept route's
 NOTES = [{"id": "m1", "words": "make the wall layers finer near the inlet"}]
 
 
@@ -54,13 +55,13 @@ def store(monkeypatch):
     return s
 
 
-def _session(words=("here is my part, please mesh it",), *, analysis: str | None = None, opus: bool = True):
+def _session(words=("here is my part, please mesh it",), *, analysis: str | None = None, upload=STEP):
     """A session before its plan step: an upload, the user's words, no approval, no job; Opus's set_route when given."""
     messages = [{"role": "user", "content": w} for w in words]
     if analysis:
-        messages = pm.with_route_set(messages, analysis, opus=opus)
+        messages = said_route(messages, analysis)
     return SimpleNamespace(id=SID, owner_id="alice", job_id=None, purpose="", dimensionality="", messages=messages,
-                           geometry_source=STEP, intake_gate={}, intake_patches=[], user_notes=[])
+                           geometry_source=upload, intake_gate={}, intake_patches=[], user_notes=[])
 
 
 # ----------------------------------------------------------------------------- R7: no rule card for Opus's part
@@ -74,12 +75,12 @@ def test_the_older_rule_card_is_never_built_on_opus_s_part(store, monkeypatch, a
 
 
 def test_a_kept_route_still_keeps_its_approved_card(store, monkeypatch):
-    monkeypatch.setattr(intake_brief, "build_brief", lambda _s: {"label": "Shell mesh", "requirements_text": "x",
+    monkeypatch.setattr(intake_brief, "build_brief", lambda _s: {"label": "Thermal mesh", "requirements_text": "x",
                                                                  "repair_goal": ""})
-    row = _session(["a shell model with CQUAD4 for Femap"], analysis="fea", opus=False)   # Opus: not its to mesh
+    row = _session(["how hot does this board get"], upload=THERMAL)
     assert EC.owns(row) is False
     card = ap.approved_card(row)
-    assert card is not None and card["label"] == "Shell mesh" and "requirements_text" not in card
+    assert card is not None and card["label"] == "Thermal mesh" and "requirements_text" not in card
 
 
 # ------------------------------------------------------- R8: an older change card pressed on a part Opus owns now
@@ -145,7 +146,7 @@ async def test_on_a_kept_route_the_change_card_s_press_starts_its_change_run(sto
     monkeypatch.setattr(FU, "start_change", start_change)
     monkeypatch.setattr(CP, "_say", say)
     monkeypatch.setattr(EC, "ask", lambda *a, **k: (_ for _ in ()).throw(AssertionError("Opus asked off its part")))
-    row = _session(["a shell model with CQUAD4 for Femap"], analysis="fea", opus=False)
+    row = _session(["how hot does this board get"], upload=THERMAL)
     assert EC.owns(row) is False
     ask = CP._Ask(SID, "alice", "", "", session_repo=None, db_factory=db, send_change=None)
     got = await CP._start_change(ask, row, {"data": {"of_job": "job1", "notes": NOTES}})

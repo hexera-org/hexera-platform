@@ -50,7 +50,6 @@ FOR = "FEA, static stress, the plates as shells and the block solid"
 def _kept(monkeypatch, sid, said, **over):
     """A session on the kept shell + solid part (see the header) whose conversation goes on with `said`; the real check
     says it is not Opus's."""
-    KP.settle_a_shell(monkeypatch, "mixed")
     session = KP.session(sid=sid, messages=[*KP.opus_off([{"role": "user", "content": FOR}]), *said], **over)
     KP.assert_kept(session)
     return session

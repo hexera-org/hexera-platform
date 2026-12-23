@@ -329,7 +329,9 @@ def pair_words(pr: Pair, mm: float) -> str:
 
 
 def needs_split(pl: Plan) -> bool:
-    return any(pr.shared and pr.how in ("contact", "tie") for pr in pl.pairs)
+    """Whether a pair is joined with a side of its own for each part: also one that shares no face but a line or a point (22
+    Dec 2026: six rollers asked in contact with their race stayed welded to it along the line each stands on, 606 nodes)."""
+    return any(pr.how in ("contact", "tie") for pr in pl.pairs)
 
 
 # ----------------------------------------------------------------------------------------- one mesh, parted
@@ -469,7 +471,7 @@ def sidecar(pl: Plan, side: dict[tuple[int, int], int]) -> tuple[dict, dict[int,
 
 
 def prepared(mesh, pl: Plan):
-    """fea_assembly_deck.prepare on the mesh as the plan joins it: (prep, sidecar)."""
+    """fea_assembly_deck.prepare on the mesh as the plan joins it: (prep, sidecar, the faces no part's name covers)."""
     from meshpipeline.engines import fea_assembly_deck as AD
 
     if needs_split(pl):
@@ -477,7 +479,8 @@ def prepared(mesh, pl: Plan):
     else:
         parted, side = mesh, {(t, v): int(t) for t, vs in pl.bound.items() for v in vs}
     sc, surface_tag, volume_tag = sidecar(pl, side)
-    return AD.prepare(parted, sc, surface_tag=surface_tag, volume_tag=volume_tag), sc
+    loose = {int(t): rows for t, rows in (parted.faces or {}).items() if int(t) not in set(surface_tag.values()) and len(rows)}
+    return AD.prepare(parted, sc, surface_tag=surface_tag, volume_tag=volume_tag), sc, loose
 
 
 def open_check(prep) -> dict:
@@ -599,9 +602,11 @@ def facts(mesh, controls: list[dict] | None, *, mm_per_unit: float) -> dict:
         out["open_check"] = {"checked": 0, "closed": 0,
                              "words": "every joined pair shares its nodes (bonded, one mesh): none can be open"}
         return out
-    prep, _sc = prepared(mesh, pl)
+    prep, _sc, _loose = prepared(mesh, pl)
     checked = open_check(prep)
     joints = joint_rows(prep, pl.mm)
+    # each part's own nodes at a contact or a tie: in every file, so in the mesh's node count too
+    out["own_nodes"] = max(int(len(prep.node_ids)) - int(len(np.unique(np.asarray(mesh.elements)))), 0)
     out["joints"] = joints[:FACT_ROWS]
     if len(joints) > FACT_ROWS:
         out["joints_total"] = len(joints)
@@ -655,24 +660,31 @@ def summary(pl: Plan, prep, checked: dict, sc: dict) -> dict:
             "pairs": pairs, "joint_counts": FP.counts(pairs),
             "bonded_check": {k: v for k, v in checked.items() if k != "open"},
             "open_bonded": [_in_metres(o, pl.mm) for o in checked.get("open") or []],
-            "faces": len(prep.faces), "notes": list(pl.notes)}
+            "faces": len(prep.faces), "nodes": int(len(prep.node_ids)), "notes": list(pl.notes)}
 
 
 def write(ws: Path | str, mesh, controls: list[dict] | None, *, groups: dict | None = None, units: str = "m",
-          source: str = "", mm_per_unit: float = 1000.0) -> dict:
-    """mesh.inp, mesh.bdf and mesh.cdb of an assembly into `ws` (fea_assembly_deck: every part its own set and
-    property, every face Part_k_Face_j, the joints as the plan says, the engineer's groups). Returns {"deck",
-    "exports", "assembly"}. Raises when the mesh cannot be written as an assembly (the caller keeps its own files)."""
+          source: str = "", mm_per_unit: float = 1000.0, unv: bool = False) -> dict:
+    """mesh.inp, mesh.bdf, mesh.cdb and mesh.msh (mesh.unv too with `unv`) of an assembly into `ws`, all from one prepared
+    mesh (fea_assembly_deck: every part its own set and property, every face Part_k_Face_j, the joints as the plan says,
+    the engineer's groups; fea_assembly_msh for gmsh's formats). Returns {"deck", "exports", "assembly", "msh"}. Raises
+    when the mesh cannot be written as an assembly (the caller keeps its own files); gmsh's files alone failing is
+    {"error"} in "msh"."""
     from meshpipeline.engines import fea_assembly_deck as AD
+    from meshpipeline.engines import fea_assembly_msh as AM
 
     pl = plan(mesh, controls, mm_per_unit=mm_per_unit)
-    prep, sc = prepared(mesh, pl)
+    prep, sc, loose = prepared(mesh, pl)
+    named = assembly_groups(prep, groups) or None
     written = AD.write_all(ws, prep, units=units, source=source,
-                           connection="contact" if sc.get("mode") == "contact" else "bonded",
-                           groups=assembly_groups(prep, groups) or None)
+                           connection="contact" if sc.get("mode") == "contact" else "bonded", groups=named)
+    try:
+        msh = AM.write(Path(ws) / "mesh.msh", prep, groups=named, loose=loose, unv=Path(ws) / "mesh.unv" if unv else None)
+    except Exception as exc:  # noqa: BLE001 - the solver files stand; the caller says which mesh its .msh is
+        msh = {"error": f"{type(exc).__name__}: {exc}"[:300]}
     checked = open_check(prep)
     return {"deck": written["deck"], "exports": {"nastran": written["nastran"], "ansys": written["ansys"]},
-            "assembly": summary(pl, prep, checked, sc)}
+            "assembly": summary(pl, prep, checked, sc), "msh": msh}
 
 
 __all__ = ["KINDS", "OFF", "Pair", "Plan", "assembly_groups", "commands", "facts", "kind_of", "near_pairs",

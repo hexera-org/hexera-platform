@@ -177,6 +177,17 @@ def add(fields: dict, key: str, values, **how: Any) -> None:
 
 # ------------------------------------------------------------------------------------- the step between neighbours ----
 
+def cell_sizes(mesh, volumes: np.ndarray) -> np.ndarray:
+    """Each cell's size (engines/cell_size: the report's and Opus's own measure), in the mesh's unit; `mesh` as
+    render/face_quality holds it."""
+    from meshpipeline.engines.cell_size import of_cells
+    from meshpipeline.engines.cfd_cell_measures import kind_of_cells
+    off = np.asarray(mesh.face_off)
+    cells = {"points": mesh.points, "verts": mesh.face_flat, "start": off[:-1], "size": np.diff(off), "owner": mesh.owner,
+             "neighbour": mesh.neighbour, "n_cells": mesh.n_cells}
+    return of_cells(cells, volumes, kind_of_cells(cells))
+
+
 def on_surface(n: int, *behind: np.ndarray) -> np.ndarray:
     """Which of `n` elements are on the surface, from the element behind each drawn face (-1: none)."""
     out = np.zeros(int(n), dtype=bool)

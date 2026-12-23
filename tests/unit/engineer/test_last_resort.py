@@ -89,7 +89,7 @@ def test_a_script_meshes_the_part_and_the_build_checks_it_as_any_other(pair, tmp
     ("import subprocess\nsubprocess.run(['ls'])", "not permitted"),
     ("gmsh.model.occ.remove([(3, 2)], recursive=True)\ngmsh.model.occ.synchronize()\ngmsh.model.mesh.generate(3)",
      "changed the part"),
-    ("gmsh.clear()", "left no volume mesh"),
+    ("gmsh.clear()", "no volume mesh"),
     ("raise ValueError('my own words')", "my own words")],
     ids=["other_files", "network", "programs", "lost_part", "no_mesh", "its_own_error"])
 def test_a_script_reaches_nothing_else_and_its_failure_says_why(pair, tmp_path, code, why):

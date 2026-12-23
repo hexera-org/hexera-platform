@@ -44,8 +44,6 @@ EDIT_TAG = "change"
 UNREAD_WORDS = ("Your words could not be read into your model this time ({why}), so this run made only the sizes, "
                 "counts and layers they ask.")
 WHOLE_WORDS = "The whole part was meshed again, because what you asked changes how it is meshed."
-#: ...as the clause the shell's local route gives for not being used (engines/shell_mark.local_reasons)
-WHOLE_CLAUSE = "what you asked changes how the part is meshed, so the whole part was meshed again"
 FLOW_WHY = ("a flow mesh is made of its own cells by its mesher - bodies are not shell, solid or hex there, and there "
             "is no element order or analysis")
 #: what a change can set on a flow mesh (wave 6: a plain fact, no word formula to type; and no 3D-only mesher named, as this
@@ -285,12 +283,12 @@ def read_sync(notes: Any, facts: Mapping | None, **kw) -> dict:
                 "failed": type(exc).__name__} if items else {}
 
 
-def pinned(reading: Mapping, spec: Mapping | None, facts: Mapping | None, *, settled: str) -> list[dict]:
-    """VER-any2: the bodies a change that sets some bodies' treatment says nothing of keep what they were made as: on
-    a solid run they are pinned solid (the shell route makes an unset body a shell). [] otherwise. Pure."""
+def pinned(reading: Mapping, spec: Mapping | None, facts: Mapping | None) -> list[dict]:
+    """VER-any2: the bodies a change that sets some bodies' treatment says nothing of stay the solids they were
+    made as. [] otherwise. Pure."""
     said = {str(e["path"]).split(".")[1] for e in reading.get("edits") or ()
             if str(e.get("path") or "").startswith("bodies.") and str(e["path"]).endswith(".treatment")}
-    if not said or settled != "solid":
+    if not said:
         return []
     have = MS.treatments(spec)
     return [{"path": f"bodies.{pid}.treatment", "value": "solid"} for pid in _body_ids(facts)
@@ -357,10 +355,7 @@ def at_run_start(session_id: str, notes: Any, *, job_id: str, owner_id: str = ""
             return {}
         extra: list[dict] = []
         if reading.get("edits"):
-            from meshpipeline.application.shell_check import confirmed_choice
-            before = [n for n in notes or () if not (isinstance(n, Mapping) and str(n.get("change_of") or "") == job)]
-            settled = confirmed_choice(session_id, before)[0]
-            extra = pinned(reading, SPEC.spec_of(record, facts) if record else None, facts, settled=settled)
+            extra = pinned(reading, SPEC.spec_of(record, facts) if record else None, facts)
         new = folded(record, reading, job_id=job_id, extra=extra)
         if route and not new.get("route"):
             new["route"] = route
@@ -385,11 +380,6 @@ def of_state(state: Mapping | None) -> dict:
 def applies(state: Mapping | None) -> bool:
     """VER-any3: whether this run's change edits the spec (then the whole part is meshed again)."""
     return bool(of_state(state).get("edits"))
-
-
-def whole_why(state: Mapping | None) -> str:
-    """VER-any3: the plain reason no local change is made, "" when the change edits nothing of the spec."""
-    return WHOLE_CLAUSE if applies(state) else ""
 
 
 def _norm(t: Any) -> str:
@@ -718,7 +708,7 @@ def told_rows(ws: Path | str | None) -> list[dict]:
 
 
 __all__ = ["EDIT_TAG", "FILE", "FLOW_WAY", "FLOW_WHY", "MAX_READS", "NOTES_OWN_OPTIONS", "READS_KEY",
-           "RULE_TOLD", "STATE_KEY", "UNREAD_WORDS", "WHOLE_CLAUSE", "WHOLE_WORDS", "absorb", "applies",
+           "RULE_TOLD", "STATE_KEY", "UNREAD_WORDS", "WHOLE_WORDS", "absorb", "applies",
            "asks_more_than_sizes", "at_run_start", "change_job", "folded", "kept_path", "lines", "of_state", "opus_reads",
            "pinned",
-           "read", "read_sync", "rows_of", "state_marks", "tell", "told_rows", "whole_why", "words_of"]
+           "read", "read_sync", "rows_of", "state_marks", "tell", "told_rows", "words_of"]

@@ -43,7 +43,7 @@ LOG_TAIL_LINES = 25
 #: The measurement taken beside the mesh; foam_exec.check_mesh reads it before shelling out.
 QUALITY_FILE = "mesh_quality.json"
 
-#: Wall seconds per native stage (mesher, checkMesh, passage measure, foamToVTK, total),
+#: Wall seconds per native stage (mesher, checkMesh, passage measure, a 2-D mesh's foamToVTK, total),
 #: written beside the mesh and carried in the result as `timing`.
 TIMING_FILE = "mesh_timing.json"
 
@@ -88,10 +88,10 @@ _N_LISTED = re.compile(rb"^\s*(\d+)\s*\(", re.M)
 def ports_without_faces(polymesh: Path, ports: list[str]) -> list[str] | None:
     """INS-29: the `ports` a mesh holds no face of (missing or nFaces 0), or None when its boundary cannot be
     read (nothing judged)."""
-    from meshpipeline.engines.layer_census import NotMeasurable, _boundary
+    from meshpipeline.engines.layer_census import _boundary
     try:
         patches = _boundary(polymesh / "boundary")
-    except (OSError, NotMeasurable):
+    except OSError:
         return None
     return [p for p in ports if int(patches.get(p, (0, 0))[1]) <= 0]
 
@@ -125,16 +125,16 @@ def opening_regions(polymesh: Path, ports: list[str]) -> dict | None:
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
 
-    from meshpipeline.engines.layer_census import NotMeasurable, _boundary
-    from meshpipeline.render.face_quality import UnreadableMesh, _read_labels
+    from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.layer_census import _boundary
     try:
-        owner = _read_labels(polymesh / "owner")
-        neighbour = _read_labels(polymesh / "neighbour")
+        m = CM.lists_of(polymesh, "owner", "neighbour")
         patches = _boundary(polymesh / "boundary")
-    except (OSError, ValueError, UnreadableMesh, NotMeasurable):
+    except (OSError, ValueError):
         return None
-    if not len(owner):
+    if m is None or not len(m["owner"]):
         return None
+    owner, neighbour = m["owner"], m["neighbour"]
     n = int(max(int(owner.max()), int(neighbour.max()) if len(neighbour) else -1)) + 1
     k = len(neighbour)
     graph = coo_matrix((np.ones(k, dtype=np.int8), (owner[:k], neighbour)), shape=(n, n))
@@ -184,9 +184,12 @@ def regions_judged(read: dict, port_lists: list[list[str]]) -> tuple[str, str]:
     return "", account
 
 
-def finer_mesh_dict(text: str, factor: float = 0.5) -> str:
-    """INS-29: a meshDict with every cell size it sets (background, wall band, local boxes) times `factor`."""
-    return _CELL_SIZES.sub(lambda m: f"{m.group(1)}{m.group(2)}{float(m.group(3)) * factor:.6g}{m.group(4)}", text)
+def finer_mesh_dict(text: str, factor: float = 0.5, keeps: list[str] | tuple[str, ...] = ()) -> str:
+    """INS-29: a meshDict with every cell size it sets (background, wall band, local boxes) times `factor`, but those of
+    the blocks named in `keeps`."""
+    kept = [m.span() for n in keeps if n for m in re.finditer(r"(?<![\w.])" + re.escape(n) + r"\s*\{[^{}]*\}", text)]
+    return _CELL_SIZES.sub(lambda m: m.group(0) if any(a <= m.start() < b for a, b in kept) else
+                           f"{m.group(1)}{m.group(2)}{float(m.group(3)) * factor:.6g}{m.group(4)}", text)
 
 _BAD_FACES = re.compile(r"Number of bad faces is\s+(\d+)")
 _WRONG_WAY = re.compile(r"(\d+)\s+faces pointing the wrong way")
@@ -297,20 +300,19 @@ def _watches(*watches):
 
 
 #: What the run keeps back from its cap for the steps after the mesher (passage measure, layer
-#: census, foamToVTK), beyond twice the first checkMesh's time: a rescue never eats into them.
+#: census), beyond twice the first checkMesh's time: a rescue never eats into them.
 POST_MESH_RESERVE_S = 120.0
 
 
-def as_built_fidelity(ws: Path, *, bashrc: str, flow: str) -> dict | None:
+def as_built_fidelity(ws: Path, *, flow: str) -> dict | None:
     """TIME-15: the CAD check's own measure (engines/cad_fidelity.measure) of the mesh as it stands in `ws`, its boundary
-    written by foamToVTK first (removed again when this wrote it). None when it cannot be measured."""
+    files written first (removed again when this wrote them). None when it cannot be measured."""
+    from meshpipeline.engines.boundary_files import write_boundary
     from meshpipeline.engines.cad_fidelity import measure
-    from meshpipeline.engines.cfmesh.foam_exec import export_volume_vtk
     ws = Path(ws)
     had = (ws / "VTK").exists()
     try:
-        export_volume_vtk(ws, bashrc=bashrc)
-        if not any(ws.glob("VTK/**/boundary/*.vtp")):
+        if not write_boundary(ws):
             return None
         return measure(ws, intake_patches=[], flow=flow)
     finally:
@@ -318,11 +320,11 @@ def as_built_fidelity(ws: Path, *, bashrc: str, flow: str) -> dict | None:
             shutil.rmtree(ws / "VTK", ignore_errors=True)
 
 
-def _fidelity_of(bashrc: str, flow: str):
+def _fidelity_of(flow: str):
     """The TIME-15 check the rescue asks for: only an internal flow is held to all of its staged boundary."""
     if flow != "internal":
         return None
-    return lambda w: as_built_fidelity(w, bashrc=bashrc, flow=flow)
+    return lambda w: as_built_fidelity(w, flow=flow)
 
 
 def _rescued(ws: Path, q: dict, *, bashrc: str, timing: dict, t0: float, timeout: int,
@@ -352,7 +354,7 @@ def _rescued(ws: Path, q: dict, *, bashrc: str, timing: dict, t0: float, timeout
         # TIME-28: each rescue step also runs under its cfMesh budget, and a stop with nothing valid hands the run on
         out = rescue(ws, q, bashrc=bashrc, deadline=deadline, mesher_seconds=mesher_s,
                      check_seconds=float(timing.get("checkMesh_s") or 0.0), is_2d=is_2d, limit=limit,
-                     opus_limit=opus_limit is not None, fidelity=_fidelity_of(bashrc, flow), budgeted=True)
+                     opus_limit=opus_limit is not None, fidelity=_fidelity_of(flow), budgeted=True)
     except Exception:  # noqa: BLE001 - a second chance must never lose the first mesh
         logger.warning("cfMesh rescue errored; the mesh as built stands", exc_info=True)
         return q
@@ -397,7 +399,7 @@ def rescue_passage(sub: Path, *, bashrc: str, deadline: float, limit: float | No
         # attempt goes on to finish (and have judged) its own mesh
         # TIME-15: a passage (always an internal flow) that misses most of its own surface is merged as built
         return rescue(sub, q, bashrc=bashrc, deadline=deadline, mesher_seconds=0.0, step_only=True,
-                      limit=limit, opus_limit=opus, fidelity=_fidelity_of(bashrc, "internal"))
+                      limit=limit, opus_limit=opus, fidelity=_fidelity_of("internal"))
     except Exception:  # noqa: BLE001 - the rescue keeps the best mesh so far in place; the passage is merged with it
         logger.warning("cfMesh: %s - the passage rescue in %s failed", PASSAGE_RESCUE_RULE, sub.name, exc_info=True)
         return q
@@ -572,14 +574,33 @@ def _cfmesh_brake(ws: Path, log: Path):
     from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
     from meshpipeline.engines.size_brake import CFMESH_COUNTS, SizeBrake, release_band
     try:
-        est = int((json.loads((ws / RUN_PLAN_FILE).read_text()) or {}).get("estimated_cells") or 0)
-    except (OSError, ValueError, TypeError, AttributeError):
+        plan = dict(json.loads((ws / RUN_PLAN_FILE).read_text()) or {})
+        est, fits = int(plan.get("estimated_cells") or 0), int(plan.get(BUILT_TO) or 0)
+    except (OSError, ValueError, TypeError):
         return None
     # ENG-tmp7: a case that came out this size before it was re-planned is built this time, up to the cells a flow
     # mesh is built to without asking (release_ceiling) - not the standard machine's 8 M: the wrapped vehicle's octree
     # read 8.69 M twice on a 4.4 M plan and was stopped both times (fb3 lab, 4 Dec), where 8.69 M is a mesh we build
-    return (SizeBrake(log, est, counts=CFMESH_COUNTS, release=release_band(ws, release_ceiling()))
+    return (SizeBrake(log, est, counts=CFMESH_COUNTS, release=(1, fits) if fits else release_band(ws, release_ceiling()))
             if est > 0 else None)
+
+
+#: The run plan's key for a case that is built at the size its sizes and its part give, up to this many cells.
+BUILT_TO = "built_to_cells"
+
+
+def build_to_ceiling(workspace) -> None:
+    """Say on the case's run plan that it is built at the size it comes out at, up to what one job builds. The estimate it
+    was planned at is no reason to stop an engineer's build: its sizes are Opus's, and each build has a case folder of its
+    own, so release_band never saw the stop before (22 Dec: a turbine at 4.64 M cells on a 2.55 M estimate, stopped every
+    time)."""
+    from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
+    path = Path(workspace) / RUN_PLAN_FILE
+    try:
+        plan = dict(json.loads(path.read_text()) or {})
+    except (OSError, ValueError, TypeError):
+        return
+    path.write_text(json.dumps({**plan, BUILT_TO: release_ceiling()}))
 
 
 def release_ceiling() -> int:
@@ -674,6 +695,28 @@ def _not_started(ws: Path, stop: dict, timing: dict, t0: float) -> dict:
     return out
 
 
+def _turn_back(ws: Path, bashrc: str) -> int:
+    """A 2D mesh made in x-y of a section across another axis (cfmesh_runner.TURN_FILE) turned back to the part's own
+    axes, with the surface it is checked against, before anything measures or exports it. The step's exit code."""
+    from meshpipeline.cad.stl_io import read_stl_solids
+    from meshpipeline.engines.cfmesh.cfmesh_runner import TURN_FILE, _write_solid, turned_back
+    if not (ws / TURN_FILE).exists():
+        return 0
+    axis = int(json.loads((ws / TURN_FILE).read_text())["axis"])
+    # (the axes passed round once are 120 degrees about 1,1,1)
+    with (ws / "transformPoints.log").open("w") as fh:
+        got = run_guarded(["bash", "-lc", f"source {bashrc} >/dev/null 2>&1 && "
+                                          f"transformPoints -rotate-angle '((1 1 1) {120 * (axis - 2)})'"],
+                          cwd=str(ws), env=_foam_env(), stdout=fh, stderr=subprocess.STDOUT, timeout=CREATE_PATCH_TIMEOUT_S)
+    if got.returncode == 0:
+        solids = read_stl_solids(ws / "geom.stl")
+        with (ws / "geom.stl").open("w") as fh:
+            for name, tris in solids.items():
+                _write_solid(fh, name, turned_back(tris, axis).tolist())
+        (ws / TURN_FILE).unlink()
+    return got.returncode
+
+
 def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                               timeout: int = 1800) -> dict:
     ws = Path(workspace)
@@ -682,7 +725,7 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     log = ws / "cartesianMesh.log"
     cmd = f"source {bashrc} >/dev/null 2>&1 && {binary}"
     # WALL TIME PER STAGE, in the result and beside the mesh. The mesher's own budget bounds
-    # only the mesher; what runs after it (checkMesh, the passage measure, foamToVTK) has to
+    # only the mesher; what runs after it (checkMesh, the passage measure, the census) has to
     # be visible in the run's record, or a 13-second cartesianMesh inside an 18-minute
     # execution is invisible (Cloud Run execution f5r99, 2026-09-12).
     timing: dict[str, float] = {}
@@ -722,16 +765,20 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     if features_on_the_mesher(ws, bashrc=bashrc) is not None:
         timing["surfaceFeatureEdges_s"] = round(time.monotonic() - t_f, 1)
     # PLAN-cfd-11: the mesher's own first count says what it will build; outside the band around the plan it is
-    # stopped there and runs once more with every cell size scaled to the plan (an external flow with no typed size);
-    # a count the user typed is the count driven to, the plan's estimate otherwise
+    # stopped there and starts again with every cell size nobody set scaled to the plan; a count asked for is the count
+    # driven to (as often as it helps), the plan's estimate otherwise (once, an external flow with no size set)
     from meshpipeline.engines.cfmesh import count_drive as CD
     want, _typed = CD.goal(ws, plan_cells)
-    drive = CD.CountWatch(log, ws / "system" / "meshDict", want) if CD.drivable(ws) else None
+    asked, quote, keeps = CD.count_asked(ws)
+    drive = CD.CountWatch(log, ws / "system" / "meshDict", want, asked=bool(asked), quote=quote) if CD.drivable(ws) else None
     t_m = time.monotonic()
-    for run_no in (1, 2):
-        brake = _cfmesh_brake(ws, log)
+    while True:
+        # (a count asked is judged by the drive alone: headed for too many cells, it starts again)
+        brake = None if asked and drive is not None else _cfmesh_brake(ws, log)
+        stopped = ""                        # why we stopped it ourselves: said as that, never as a crash
         untangle = UntangleWatch(log)       # TIME-20: an untangling that is not converging stops the run
-        cap_now = mesher_cap if run_no == 1 else float(max(1.0, min(mesher_cap, engine_cap - (time.monotonic() - t0))))
+        cap_now = (mesher_cap if drive is None or not drive.tries else
+                   float(max(1.0, min(mesher_cap, engine_cap - (time.monotonic() - t0)))))
         try:
             with log.open("w") as fh:
                 proc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
@@ -748,10 +795,13 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                                         stdout=fh, stderr=subprocess.STDOUT,
                                         timeout=CREATE_PATCH_TIMEOUT_S)
                 rc = proc2.returncode
-        except StoppedByWatch:
-            rc, timed_out = -1, False
+            if rc == 0 and is_2d:
+                rc = _turn_back(ws, bashrc)
+        except StoppedByWatch as exc:
+            rc, timed_out, stopped = -1, False, exc.reason
         except MemoryExpired as exc:
             rc, timed_out, oom_gib = -1, False, float(exc.used_gib)
+            stopped = f"its machine was about to run out of memory ({oom_gib:.0f} GiB in use)"
         except StalledExpired:
             rc, timed_out, stalled = -1, True, True
         except subprocess.TimeoutExpired:
@@ -761,16 +811,16 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                 # run is handed on now (no replay of the same work, TIME-13)
                 budget_trip = _budget_trip("mesher", cap_now, plan_cells)
                 timed_out = False
-        if not (run_no == 1 and drive is not None and drive.tripped and not budget_trip
+        if not (drive is not None and drive.tripped and not budget_trip
                 and not (brake is not None and brake.tripped) and not untangle.tripped and oom_gib is None):
             break
-        # PLAN-cfd-11: stopped on its own first count - every cell size scaled once, and the mesher runs again
-        md = ws / "system" / "meshDict"
-        md.write_text(finer_mesh_dict(md.read_text(), float(drive.tripped["factor"])))
-        B.record(ws, count_drive=dict(drive.tripped))
-        timing["count_read_s"] = round(time.monotonic() - t_m, 1)
+        # PLAN-cfd-11: stopped on its own first count - the cell sizes scaled, and the mesher starts again
         logger.warning("cfMesh: %s - %s", CD.COUNT_RULE, drive.tripped["why"])
-        drive = None
+        md = ws / "system" / "meshDict"
+        md.write_text(finer_mesh_dict(md.read_text(), drive.start_again(), keeps))
+        timing["count_read_s"] = round(time.monotonic() - t_m, 1)
+    if drive is not None and len(drive.tries) > 1:
+        B.record(ws, count_drive=drive.record())
     timing[f"{binary}_s"] = round(time.monotonic() - t_m, 1)
     tail = ""
     if log.exists():
@@ -789,8 +839,9 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     # The SHARED reading of a native result - signal vs ordinary failure vs timeout - so this
     # bundle does not carry its own interpretation of a negative return code.
     out = describe_native_result(
-        returncode=rc, args=["bash", "-lc", cmd], stage=binary, output=tail,
-        outcome=NativeOutcome.timed_out if timed_out else None)
+        returncode=rc, args=["bash", "-lc", cmd], stage=binary,
+        output=f"{tail}\n[CFMESH] stopped by us: {stopped}" if stopped else tail,
+        outcome=NativeOutcome.timed_out if timed_out else NativeOutcome.failed if stopped else None)
     if stalled:
         out["stalled"] = True
     if oom_gib is not None:
@@ -819,8 +870,7 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     # for "required deterministic evidence missing ('metric:max_non_ortho',)" (HEX-6 pilot,
     # job 90f39982). Same remedy as engines/snappy/native.py: measure where the binary and the
     # bytes both are, write the figures next to the polyMesh, and read them back on the far
-    # side (foam_exec.check_mesh prefers the file). The volume VTK the reviewer slices is
-    # written by foamToVTK - another binary that exists only here - for the same reason.
+    # side (foam_exec.check_mesh prefers the file).
     if rc == 0 and not timed_out and (ws / "constant" / "polyMesh" / "owner").exists():
         # VER-mark8..11: the marks' asks met on the built mesh HERE, where OpenFOAM is (the finalizing worker has none)
         from meshpipeline.engines.mark_rework import rework_beside_mesher
@@ -872,14 +922,15 @@ def _run_cartesian_mesh_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                 (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))
         except Exception:  # noqa: BLE001 - a measurement must never lose a finished mesh
             logger.warning("checkMesh after meshing failed; quality omitted", exc_info=True)
-        try:
-            t3 = time.monotonic()
-            if export_volume_vtk(ws, bashrc=bashrc):
-                logger.info("volume VTK exported beside the mesh for review")
-            timing["foamToVTK_s"] = round(time.monotonic() - t3, 1)
-        except Exception:  # noqa: BLE001 - an export must never lose a finished mesh
-            logger.warning("foamToVTK after meshing failed; the reviewer will have no volume "
-                           "to slice", exc_info=True)
+        if is_2d:
+            # (Opus takes no 2-D flow yet, so the reviewer judges this mesh, on cuts of its volume file)
+            try:
+                t3 = time.monotonic()
+                export_volume_vtk(ws, bashrc=bashrc)
+                timing["foamToVTK_s"] = round(time.monotonic() - t3, 1)
+            except Exception:  # noqa: BLE001 - an export must never lose a finished mesh
+                logger.warning("foamToVTK after meshing failed; the reviewer will have no volume "
+                               "to slice", exc_info=True)
     timing["total_s"] = round(time.monotonic() - t0, 1)
     out["timing"] = timing
     try:

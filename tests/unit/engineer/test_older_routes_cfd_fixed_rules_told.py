@@ -31,6 +31,20 @@ def test_the_hex_core_defaults_name_its_fixed_rules_with_the_engines_own_numbers
     assert HC.mesher_defaults(None)["enclosed_rooms"]["opening_cells"] == EA.OPENING_CELLS
 
 
+def test_opus_is_told_the_wall_size_holds_at_the_edges_and_how_to_ask_finer_ones():
+    """The external fan, 22 Dec: "about 6.25 mm wall cells" went on the card from the default, and most of the wall was built at
+    1.5 mm by the edge rule, which no word before the build named."""
+    from meshpipeline.engineer.routes import hexcore_internal as HI
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
+    d = HC.mesher_defaults([0, 0, 0, 80, 370, 400])
+    wall, edge = d["wall_cell_mm"]["value"], d["sharp_edges"]
+    # the wall's own cell, set or not, which the build keeps (engines/test_bodyfit_size_rules)
+    assert edge["of_the_wall_cell"] == 1.0 and ES.edge_size(wall, None, 0.0, ES.AS_THE_WALL) == wall
+    # ...and what the finer ones cost when it asks for them, in this part's own numbers
+    assert f"{ES.edge_size(wall, None, 0.0):.4g} mm" in edge["rule"] and "set_automatic_refinement" in edge["rule"]
+    assert HI.internal_defaults()["sharp_edges"] == HC.mesher_defaults(None)["sharp_edges"]
+
+
 # ------------------------------------------------------------------------------------- after the build: its facts
 def test_a_wall_refit_inside_the_build_is_in_its_facts(tmp_path):
     (tmp_path / "case").mkdir()
@@ -62,8 +76,9 @@ def test_the_plan_line_says_the_planners_coarsening_while_it_stands():
 
 
 def test_netgens_plan_line_gives_the_sizes_as_built_and_its_shortest_edge():
-    said = NP.plan_words({"cells_across": 16.0, "h_narrow_m": 0.002, "maxh_m": 0.003, "layers": 0,
-                          "estimated_cells": 650_000})
+    plan = {"cells_across": 16.0, "h_narrow_m": 0.002, "maxh_m": 0.003, "layers": 0, "estimated_cells": 650_000, "edge_per_h": NP.EDGE_PER_H}
+    said = NP.plan_words(plan)
+    assert "every cell about 3 mm, as it was set" in NP.plan_words({**plan, "edge_per_h": 1.0})
     assert f"{0.002 * NP.EDGE_PER_H * 1e3:.3g}-{0.003 * NP.EDGE_PER_H * 1e3:.3g} mm as built" in said
     assert f"{NP.EDGE_PER_H:g} times smaller" in said and f"{NP.MIN_EDGE_SHARE:g} of the smallest" in said
 

@@ -477,6 +477,7 @@ def _bricks(solid, pr: pp.Prism, boxes: list, work: Path, size_mm: float, min_la
     return boxes, xyz, bricks, free_rows, notes, held, float(sum(pp.volume(s) for s in held))
 
 
+@pf.closes_gmsh
 def _mesh_carved(solid, work: Path, *, size_mm: float, min_layers: int) -> pf.Solid | None:
     from meshpipeline.engines.model_deck import solid_volumes
 

@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import os
+import time
 import uuid
 from pathlib import Path
 
@@ -130,6 +132,42 @@ async def test_a_run_that_will_not_unwind_is_handed_back_anyway():
     finally:
         task.cancel()
         await asyncio.wait({task}, timeout=1)
+
+
+def test_a_run_stops_within_what_its_machine_gives(monkeypatch, tmp_path):
+    # a reclaimed machine gives 25 s in all: a grace of 15 s and more behind it was not inside that
+    monkeypatch.setattr(worker_drain.rtcfg, "WORKER_STOP_SECONDS", 25.0)
+    mark = tmp_path / "draining"
+    monkeypatch.setattr(worker_drain, "_marks", lambda: (str(mark),))
+    assert worker_drain.release_in() == 12.5               # not told to stop yet
+    mark.touch()
+    assert 11.5 < worker_drain.release_in() <= 12.5
+    told = time.time() - 9.0
+    os.utime(mark, (told, told))
+    assert 2.5 < worker_drain.release_in() <= 3.5
+    os.utime(mark, (told - 60, told - 60))
+    assert worker_drain.release_in() == 0.0
+
+
+async def test_a_run_that_will_not_unwind_is_left_when_the_machine_says_so(monkeypatch, tmp_path):
+    monkeypatch.setattr(worker_drain.rtcfg, "WORKER_STOP_SECONDS", 1.0)
+    mark = tmp_path / "draining"
+    worker_drain.set_drain_probe(mark.exists, lambda: (str(mark),))
+    mark.touch()
+    let_go = asyncio.Event()
+
+    async def stubborn():
+        while not let_go.is_set():
+            try:
+                await let_go.wait()
+            except asyncio.CancelledError:
+                continue
+
+    t0 = time.monotonic()
+    with pytest.raises(WorkerDraining):
+        await run_unless_draining(stubborn(), poll_seconds=0.05)
+    assert time.monotonic() - t0 < 5.0
+    let_go.set()
 
 
 def test_a_probe_that_cannot_answer_reads_as_staying_up():

@@ -4,10 +4,7 @@
 // order the viewer's values() uses.
 
 import { displayUnit, allMetrics } from "../measures/defs.js";
-
-function b64u8(b) { const bin = atob(b), n = bin.length, u = new Uint8Array(n); for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return u; }
-const b64f32 = (b) => new Float32Array(b64u8(b).buffer);
-const b64u32 = (b) => new Uint32Array(b64u8(b).buffer);
+import { b64f32, b64u32 } from "../../viewer/scene/vtk_load.js";
 
 /** The patches of a payload, decoded: [{ name, type, pts, polys, nCells }]. A patch that will not decode is skipped. */
 export function decodePatches(surf) {

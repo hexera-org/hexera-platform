@@ -81,7 +81,7 @@ def _open(live, session: str) -> None:
 def _screen(live, session: str) -> dict:
     return live.evaluate(f"""(() => {{
       const box = document.getElementById('gstage-{session}');
-      return {{autoGo: !!box && box.classList.contains('info-tab'),
+      return {{noPanel: !!box && !!box.querySelector('.gc-panel').hidden,
                proceed: !!box && !!box.querySelector('.gc-proceed, .gc-actions'), confirms: window.__confirms}};
     }})()""")
 
@@ -96,7 +96,7 @@ def test_a_long_naming_goes_on_by_itself_and_the_names_land_as_an_amendment(live
     try:
         # within the grace: nothing to press and nothing confirmed on the measured part
         first = _screen(live, session)
-        assert first == {"autoGo": True, "proceed": False, "confirms": 0}, first
+        assert first == {"noPanel": True, "proceed": False, "confirms": 0}, first
         # past the grace, the naming still running: it goes on by itself, once, with the measured part
         live.wait_for("window.__confirms >= 1", timeout=30, what="the screen to go on by itself past the grace")
         assert live.evaluate("window.__confirmed.unit") == "m"

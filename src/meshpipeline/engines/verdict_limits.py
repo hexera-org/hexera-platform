@@ -467,13 +467,7 @@ def gating_rows(engine: str, manifest: Mapping) -> list[dict]:
         elif c.key in SIGNED_ROWS:
             rows.append({"key": c.key, "label": f"{c.label} above zero (no inverted element)", "op": ">",
                          "limit": 0.0, "measured": measured.get(c.key)})
-    from meshpipeline.contracts.mesh_purpose import is_fea_mesh
-    if not is_fea_mesh(manifest.get("quality")) and measured.get("max_non_ortho") is not None:
-        # LAD-cfd-11: on a flow mesh, non-orthogonality the solver will not run is validity (solver-unsafe); the
-        # engine's own lower bar stays a note (demoted_rows)
-        from meshpipeline.pipeline.engine_fallback import SOLVER_HARD_NON_ORTHO
-        rows.append({"key": "solver_safe_non_ortho", "label": "worst face non-orthogonality the solver can run",
-                     "op": "<=", "limit": SOLVER_HARD_NON_ORTHO, "measured": measured.get("max_non_ortho")})
+    # (LAD-cfd-11, 22 Dec: non-orthogonality past the solver's ceiling is a note, said by non_ortho_words - a solver reads it)
     return rows
 
 
@@ -817,7 +811,7 @@ def miss_name(row: Mapping) -> str:
     3 mm", the "You asked: " lead dropped), else the row's label."""
     label = str(row.get("label") or row.get("key") or "").strip()
     head, sep, tail = label.partition(": ")
-    if sep and (head == "You asked" or head.startswith("Your ") or head == "Chosen on the stage"):
+    if sep and (head == "You asked" or head.startswith("Your ")):
         return tail.strip()
     return label
 

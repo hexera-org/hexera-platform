@@ -77,10 +77,10 @@ def test_steps_used_up_before_a_decide_is_not_reviewed_and_says_the_mesher_and_w
     t = s.s["turns"][-1]
     assert out.delivered == "b1" and t["stopped_by"] == "rounds" and not s.reviewed("b1")
     note = next(m["content"] for m in eng.requests[-1][0] if m.get("role") == "user"
-                and "used its steps" in str(m.get("content")))
+                and "This run ends here" in str(m.get("content")))
     assert "NOT REVIEWED" in note and "the best mesh so far" in note
     said = " ".join(out.messages)
-    assert "This mesh was not reviewed: the run used up its steps before Opus finished reviewing it" in said
+    assert "This mesh was not reviewed: the run ended before Opus finished looking at it" in said
     assert "built as a tetrahedral or shell mesh" in said and "picked by the code" in said
     assert t["unreviewed"]["build"] == "b1"
     res, led = _files_say(tmp_path, s, out)
@@ -214,15 +214,11 @@ def test_a_card_claim_is_sent_back_and_never_cut(tmp_path):
 
 
 @gmsh_needed
-def test_a_reply_out_of_number_refusals_is_rewritten_by_opus_from_the_facts_before_any_canned_line(tmp_path):
-    # THE STAGE BEFORE THE PLAN STEP: a talk turn. Opus's reply quotes a number nobody measured three times; it is
-    # then asked once more from the facts, and its answer goes out - not the canned record line
-    bad = reply(("reply", {"message": "Use 1.75 mm everywhere."}))
-    good = reply(("reply", {"message": "I'd keep the sizes you have; tell me what to change and I'll measure it."}))
-    s = _session(tmp_path, Recorded([bad, bad, bad, good]))
+def test_a_reply_is_asked_about_once_and_the_answer_to_that_goes_out(tmp_path):
+    good = "I'd keep the sizes you have; tell me what to change and I'll measure it."
+    s = _session(tmp_path, Recorded([reply(("reply", {"message": "Use 1.75 mm everywhere."})), reply(("reply", {"message": good}))]))
     out = asyncio.run(s.talk("what size would you use?"))
-    assert out.messages == ["I'd keep the sizes you have; tell me what to change and I'll measure it."]
-    assert s.s["turns"][-1]["unchecked_numbers"][-1]["sent"] == out.messages[0]
+    assert out.messages == [good] and "unchecked_numbers" not in s.s["turns"][-1]
 
 
 def test_a_salvaged_turn_is_not_reviewed(tmp_path):
@@ -260,12 +256,12 @@ def test_steps_used_up_with_nothing_built_delivers_the_safety_mesh_labelled_not_
     t = s.s["turns"][-1]
     assert out.delivered == "b2" and s.s["builds"]["b2"]["safety"] and not s.reviewed("b2")
     note = next(m["content"] for m in eng.requests[-1][0] if m.get("role") == "user"
-                and "used its steps" in str(m.get("content")))
+                and "This run ends here" in str(m.get("content")))
     assert "plain safety mesh b2" in note and "NOT REVIEWED" in note
     said = " ".join(out.messages)
     assert "plain mesh of the whole part and it was not reviewed" in said \
         and "it was meshed as a tetrahedral or shell mesh" in said
-    assert "the run used up its steps before Opus finished reviewing it" in said
+    assert "nothing new was tried where the planned mesh stopped, and the run ended before Opus looked at this one" in said
     assert t["unreviewed"]["build"] == "b2"
 
 
@@ -284,7 +280,7 @@ def test_a_study_workers_not_reviewed_line_survives_the_cell_cap():
 def test_plain_text_delivered_after_the_nudges_run_out_is_held_to_the_reports_checks(tmp_path):
     """clean-out re-audit 8, end_to_end R6: Opus must report and answers in plain text past its nudges. That text is
     the delivery only if it passes the report's own checks; an internal build id (or a number not in the record) is
-    never sent - Opus's ending from the facts goes instead."""
+    told to Opus, and what it then writes goes."""
     from tests.unit.engineer.recorded import decide
     raw = "Done: b1 is delivered with 98765 elements."
     eng = Recorded([_plan_and_build(), reply(("look_views", {"build": "b1", "show": ["iso"]}), decide()),

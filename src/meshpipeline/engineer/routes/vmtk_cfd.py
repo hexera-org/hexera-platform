@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer.routes.base import write_json
-from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall
+from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall, finer_asked
 from meshpipeline.engineer.routes.passage_cfd import PassageCfd
 from meshpipeline.engineer.surface_fix import VMTK
 
@@ -92,7 +92,8 @@ class VmtkCfd(PassageCfd):
                 continue
             n = int(c.get("count") or 0)
             s["boundary_layers"] = n
-            words = f"{n} prism layers on the wall" if n else "no prism layers"
+            words = (f"{n} layers on the wall, each of their prisms cut into three tetrahedra (VMTK's mesh is tetrahedra all through)"
+                     if n else "no prism layers")
             g = float(c.get("growth") or 0.0)
             if n and g and abs(g - LAYER_GROWTH_RATIO) > 1e-6:
                 words += f"; growth {g:g} not applied (VMTK's layers grow {LAYER_GROWTH_RATIO:g})"
@@ -145,9 +146,9 @@ class VmtkCfd(PassageCfd):
 def measure(job: dict[str, Any]) -> None:
     """A VMTK build measured: VMTK's own check of its tetrahedra (mesh.vtu: inverted or folded cells, the scaled
     Jacobian, layer coverage, cells across the passages) and the wall sizes on its OpenFOAM case."""
-    import numpy as np
-
+    from meshpipeline.engineer import fluid_cells as FC
     from meshpipeline.engineer.routes.hexcore import _result, _wall_facts, downloads
+    from meshpipeline.engines.array_zip import save
     from meshpipeline.engines.bodyfit.polymesh_surface import read_boundary_patches
     from meshpipeline.engines.vmtk.vmtk_runner import check_mesh
 
@@ -164,6 +165,7 @@ def measure(job: dict[str, Any]) -> None:
         patches = read_boundary_patches(foam / "constant" / "polyMesh")
         walls = [p["name"] for p in patches if str(p.get("type") or "") == "wall"] or ["wall"]
         facts, arrays = _wall_facts(foam, scene, scene_path.with_suffix(".npz"), walls)
+        facts["finer"] = finer_asked(job, scene)
         cells = int(q.get("cells") or 0)
         facts.update(kinds={"tetrahedra": cells}, elements=cells, nodes=None, order=1, engine="vmtk")
         fatal = list(q.get("fatal") or [])
@@ -179,8 +181,9 @@ def measure(job: dict[str, Any]) -> None:
                         "layer_coverage_pct": cov, "passage_cells_across": q.get("passage_cells_across"),
                         "passage_cells_across_local": q.get("passage_cells_across_local"),
                         "under_resolved": q.get("under_resolved")}
+        FC.onto(facts, arrays, foam)
         facts["downloads"] = downloads(ws)
-        np.savez_compressed(out / "mesh_facts.npz", **arrays)
+        save(out / "mesh_facts.npz", arrays)
         write_json(out / "mesh_facts.json", facts)
         # the case's quality record, as every polyMesh engine's: the delivery marks it as the engineer's
         write_json(ws / "mesh_quality.json", q)

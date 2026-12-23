@@ -159,8 +159,6 @@ def route(fake_ledger, fake_session, monkeypatch):
     monkeypatch.setattr(GM, "source_ref_for_session", uploaded)         # (the database's row of the upload)
     monkeypatch.setattr(chat, "build_brief", lambda *a, **k: {"card": "the engineer's plan"})
     monkeypatch.setattr(PM, "view", lambda *a, **k: {})
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")   # (the stage settled a solid)
     monkeypatch.setattr(EC, "ask", _ask)
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "card_state", lambda sid: EC.UP)       # (Opus's plan has been shown)

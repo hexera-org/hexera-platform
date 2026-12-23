@@ -31,21 +31,35 @@ def of(controls: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 
 def mesh(gmsh, code: str, *, cores: int) -> str:
-    """Run the script on the model as it stands and put its mesh on it. What the script printed; raises with why."""
+    """Run the script on the model as it stands and put its mesh on it (on a part with no CAD solid: the mesh is the part,
+    engineer/script_part). What it came to and what the script printed; raises with why."""
+    from meshpipeline.engineer import script_part as PART
+    from meshpipeline.engineer.gmsh_prep import from_triangles
     from meshpipeline.sandbox import picture_jail as JAIL
+
+    faces, solids = PART.drawn(gmsh) if PART.needed(gmsh) else ({}, {})
 
     with tempfile.TemporaryDirectory(prefix="gmsh_script_") as d:
         part, got = Path(d) / "part.brep", Path(d) / "mesh.npz"
-        gmsh.write(str(part))
-        run = JAIL.run_mesh(code, part.read_bytes(), got, cores=cores)
+        if from_triangles(gmsh):
+            np.savez(part.with_suffix(".npz"), **PART.given(faces, solids))
+            run = JAIL.run_mesh(code, None, got, cores=cores, triangles=part.with_suffix(".npz").read_bytes())
+        else:
+            gmsh.write(str(part))
+            run = JAIL.run_mesh(code, part.read_bytes(), got, cores=cores)
         if run.printed:
             print(run.printed)
         if not run.ok:
-            raise RuntimeError(f"the script stopped: {run.error}")
+            raise RuntimeError(f"the script stopped: {run.error}"
+                               + (f"; it had printed: {run.printed.strip()[-600:]}" if run.printed.strip() else ""))
         with np.load(got, allow_pickle=False) as z:
             data = {k: z[k] for k in z.files}
-    put(gmsh, data)
-    return run.printed
+    printed = f"; it printed: {run.printed.strip()[-600:]}" if run.printed.strip() else ""
+    try:
+        said = PART.put(gmsh, data, faces, solids) if faces else put(gmsh, data)
+    except RuntimeError as exc:
+        raise RuntimeError(f"{exc}{printed}") from exc
+    return "; ".join(["meshed by the script", *([said] if said else [])]) + printed
 
 
 def _ours(gmsh) -> dict[int, list[tuple[int, float, np.ndarray]]]:

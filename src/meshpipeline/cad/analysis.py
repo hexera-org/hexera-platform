@@ -159,11 +159,22 @@ def analyze_surface(surface, *, max_samples: int = 60000) -> dict:
 def recommend_refinement(analysis: dict, *, cells_per_feature: int = 8,
                          base_divisions: int = 24, body_cells: int = 150,
                          max_level: int = 8, max_cells: int = 8_000_000,
-                         depth: int = 12) -> dict:
+                         depth: int = 12, wall_cell: float | None = None, far_cell: float | None = None) -> dict:
+    """The background cell, the wall's and the edges' levels and the bands round them. `wall_cell` (metres): the wall
+    cell asked, or the one a count comes to - the wall is then exactly it, the background that cell doubled as often as
+    comes nearest L / base_divisions, and neither the body's own level nor the cells allowed for move it. `far_cell`:
+    the background cell asked, in place of L / base_divisions."""
     diag, L = analysis["diag"], analysis["L"]
     minf = max(analysis["min_feature"], diag * 1e-4)
     area = float(analysis.get("surface_area") or diag * diag)
     base_cell = L / base_divisions
+    if far_cell:
+        max_level += max(0, int(math.ceil(math.log2(float(far_cell) / base_cell))))
+        base_cell = float(far_cell)
+    asked = 0
+    if wall_cell:
+        asked = max(1, int(round(math.log2(max(base_cell / float(wall_cell), 1.0)))))
+        base_cell, max_level = float(wall_cell) * 2.0 ** asked, max(max_level, asked + 2)
 
     def _level(cell_target: float) -> int:
         return int(math.ceil(math.log2(max(base_cell / max(cell_target, 1e-30), 1.0))))
@@ -176,6 +187,8 @@ def recommend_refinement(analysis: dict, *, cells_per_feature: int = 8,
 
     # GLOBAL surface level = min(capture-the-body, budget ceiling).
     surf_level = max(1, min(_level(diag / body_cells), afford, max_level - 1))
+    if asked:
+        surf_level = afford = asked
     # LOCAL feature (eMesh edge) level - cap the JUMP above the surface level to +2. A larger
     # jump (e.g. 3→6) forces huge nCellsBetweenLevels transition shells around every feature
     # edge (the second overshoot), and on a sub-mm TE over a 60 m wing you can't resolve it at
@@ -194,6 +207,7 @@ def recommend_refinement(analysis: dict, *, cells_per_feature: int = 8,
     resolve_angle = 25.0 if analysis.get("curvature_hi", 0) > 0.15 else 35.0
     return {
         "base_cell": float(base_cell),
+        "body_cell": float(diag / body_cells),
         "surface_level": (int(surf_level), int(surf_level)),
         "feature_level": int(feat_level),
         "feature_level_true": int(feat_level_true),

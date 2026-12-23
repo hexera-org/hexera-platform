@@ -245,3 +245,33 @@ def test_a_surface_that_is_not_closed_starts_no_other_rung(tmp_path: Path, monke
         assert len(runs) == rungs and got["rc"] != 0, got
     assert "do not join exactly two" in got["log_tail"] and got["netgen"]["rungs"][0]["why"].startswith(
         "no volume" if ended == "said why" else "it ended by itself")
+
+
+def test_a_flat_triangle_is_taken_out_without_opening_the_surface():
+    import numpy as np
+
+    from meshpipeline.engines.netgen.netgen_mesh import welded
+    # a tetrahedron one of whose edges carries a corner on one side only, closed there by a triangle with no area
+    a, b, c, d, m = (0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1), (0.5, 0, 0)
+    tris = np.array([(a, c, b), (a, m, d), (m, b, d), (a, d, c), (b, c, d), (a, b, m)], float)
+    labels = np.array([0, 0, 0, 0, 1, 0])
+    out, tag, rec = welded(tris, labels)
+    X, idx = np.unique(out.reshape(-1, 3), axis=0, return_inverse=True)
+    F = np.asarray(idx).reshape(-1, 3)
+    e = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+    assert set(np.unique(e, axis=0, return_counts=True)[1].tolist()) == {2}, "still closed"
+    assert rec["flat"] == 1 and (tag == 1).sum() == 1
+    area = 0.5 * np.linalg.norm(np.cross(out[:, 1] - out[:, 0], out[:, 2] - out[:, 0]), axis=1)
+    assert area.min() > 0.1
+    vol = abs(np.einsum("ij,ij->", out[:, 0], np.cross(out[:, 1], out[:, 2])) / 6)
+    assert vol == pytest.approx(1 / 6)
+
+
+def test_a_conversion_openfoam_stops_on_is_told_in_its_words(tmp_path):
+    from meshpipeline.engines.netgen import runner as R
+    log = tmp_path / "log.gmshToFoam"
+    log.write_text("Create time\n\n\n--> FOAM FATAL ERROR: (openfoam-2412 patch=260127)\n"
+                   'cannot find file "/case/system/controlDict"\n\n    From virtual Foam::autoPtr\nFOAM exiting\n')
+    assert R._foam_said(log) == ': cannot find file "/case/system/controlDict"'
+    log.write_text("Create time\nEnd\n")
+    assert R._foam_said(log) == ""

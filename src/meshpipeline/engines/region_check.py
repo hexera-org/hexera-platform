@@ -270,8 +270,8 @@ def port_area_misses(delivered: Mapping[str, float], expected: Mapping[str, floa
 
 
 def patch_areas_from_vtk(workspace) -> dict[str, float]:
-    """{patch: area m2} of an OpenFOAM case's boundary, read off the latest foamToVTK boundary
-    files (the ones engines/surface_deliverable converts). {} when there are none."""
+    """{patch: area m2} of an OpenFOAM case's boundary, read off the latest boundary files
+    (engines/boundary_files; the ones engines/surface_deliverable converts). {} when there are none."""
     from meshpipeline.engines.surface_deliverable import _patch_files
     out: dict[str, float] = {}
     for path in _patch_files(Path(workspace)):

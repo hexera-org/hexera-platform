@@ -38,6 +38,7 @@ from meshpipeline.persistence.models import (
     PartCheckList,
     SimulationJob,
     SourceObjectCleanup,
+    Study,
     User,
 )
 from meshpipeline.persistence.repositories import tenant_scope
@@ -51,6 +52,7 @@ OWNER_SCOPED: tuple = (
     GeometrySource, SimulationJob, ChatSession, CadRepairJob, GeometryInterpretationRow,
     CaptureOperation, ArtifactReconciliation, SourceObjectCleanup, ApiKey,
     PartBuild, PartCheckList,  # the workspace's builds and check lists (0028)
+    Study,                     # ... and its studies (0029)
 )
 
 #: Columns an export never carries. A credential's hash is not the subject's data, it is ours -

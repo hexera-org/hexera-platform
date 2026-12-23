@@ -109,12 +109,42 @@ def test_the_question_names_the_place_and_no_try_is_made_twice(tmp_path, monkeyp
     assert [r["fix"]["how"] for r in rows] == ["remesh", "give_up"]
 
 
+def test_what_a_fix_came_to_is_measured_on_the_finished_shell(monkeypatch):
+    mesh = _grid()
+    monkeypatch.setitem(S.STATE, "places", [("w1@1", "w1", (np.array([3.0, 3.0, 0.0]), 4.0)), ("w2@2", "w2", (np.array([90.0, 90.0, 0.0]), 4.0))])
+    monkeypatch.setitem(S.STATE, "tries", tries := [{"spot": "w1@1", "how": "remesh"}, {"spot": "w2@2", "how": "script"}])
+    S.measured(mesh)
+    assert tries[0]["measured"]["elements_there"] > 0 and tries[0]["measured"]["edge_mm_there"][1] == tries[0]["measured"]["edge_mm_elsewhere"]
+    assert tries[1]["measured"]["elements_there"] == 0 and "edge_mm_there" not in tries[1]["measured"]
+
+
+def test_a_fix_on_a_narrow_face_is_measured_on_that_face_alone(tmp_path, monkeypatch):
+    # (a strip 1 long and 0.1 wide, the file in units of 10 mm: a circle of its area takes in the elements beside it)
+    S.begin(tmp_path)
+    strip = _face(tmp_path, 0.0, 1.0, 0.0, 0.1)
+    (tmp_path / S.FOLDER).mkdir(parents=True, exist_ok=True)
+    (tmp_path / S.FOLDER / "surface.brep").write_bytes(strip.read_bytes())
+    S.face_spot({}, centre=(0.5, 0.05, 0.0), area=0.1, mid="w1", why="w", mm=10.0)
+    S.STATE["tries"].append({"spot": S.STATE["places"][0][0], "how": "size"})
+    S.measured(_grid())
+    got = S.STATE["tries"][0]["measured"]
+    mesh = _grid()
+    from meshpipeline.engines.shell_ai_find import conn_of
+    mids = np.array([mesh.xyz[e].mean(axis=0) for e in conn_of(mesh)])
+    assert got["elements_there"] == int(((mids[:, 1] < 1.0) & (mids[:, 0] < 10.0)).sum()) > 0
+    circle = np.linalg.norm(mids - [5.0, 0.5, 0.0], axis=1) <= np.sqrt(10.0 / np.pi)
+    assert circle.sum() != got["elements_there"] or (mids[circle][:, 1] > 1.0).any()
+    S.begin(None)
+
+
 def test_an_answer_that_cannot_be_used_there_is_sent_back(tmp_path, monkeypatch):
     S.begin(tmp_path)
-    asked = _answers(monkeypatch, {"how": "again", "by": "delaunay", "why": "w"}, {"how": "leave_out", "why": "w"})
-    a = S.ask({**_spot(4.0), "can_use": ["fill", "leave_out"]})
-    assert a["how"] == "leave_out"
-    assert "here one of close, leave_out" in asked[1][0]["your_last_answer"]
+    asked = _answers(monkeypatch, {"how": "leave_out", "why": "w"}, {"how": "connect", "more": {"walls": [["a", "b"]]}, "why": "w"},
+                     {"how": "again", "by": "delaunay", "why": "w"})
+    a = S.ask({**_spot(4.0), "only_face": True})
+    assert a["how"] == "remesh"
+    assert "the whole surface: without it there is no shell" in asked[1][0]["your_last_answer"]
+    assert "how: here one of" in asked[2][0]["your_last_answer"] and "leave_out" not in asked[2][0]["your_last_answer"]
 
 
 def test_without_a_run_or_a_model_nothing_is_asked(tmp_path, monkeypatch):
@@ -150,6 +180,45 @@ def test_a_face_that_stops_the_mesher_is_asked_about_and_the_mesh_goes_on(sheet,
     assert len(asked) == 1
     assert "could not get past" in asked[0][0]["why"]
     assert [f["how"] for f in S.fixes()] == ["remesh"]
+
+
+@pytest.mark.parametrize("says", ["again", "give_up"])
+def test_a_face_the_quad_mesher_goes_round_on_is_opuss_to_say_and_never_ends_the_mesh(sheet, tmp_path, monkeypatch, says):  # noqa: F811, E501
+    from tests.unit.engines.test_shell_face_watch import surface_run
+
+    from meshpipeline.engines.gmsh import shell_quadqs as Q
+
+    real = Q._in_model_child
+
+    def child(gmsh, hold, hidden, factor, log, small, *rest):
+        # the largest face holds the quad mesher until it is meshed after it
+        big = max((t for _d, t in gmsh.model.getEntities(2)), key=lambda t: gmsh.model.occ.getMass(2, t))
+        if big not in small:
+            with open(log, "a") as fh:
+                fh.write(f"Info    : Meshing surface {big} (Plane, Packing of Parallelograms)\n")
+            while True:
+                pass
+        return real(gmsh, hold, hidden, factor, log, small, *rest)
+    monkeypatch.setattr(Q, "_in_model_child", child)
+    monkeypatch.setattr(Q, "FORK_IDLE_S", 6.0)                 # (a sound step here is silent for a second or two)
+    monkeypatch.setattr(Q, "STILL_X", 1.0)
+    monkeypatch.setattr(SA, "_quality_passes", lambda out, *a, **k: out)    # (not what this is about)
+    asked = _answers(monkeypatch, {"how": says, "why": "x", **({"by": "meshadapt"} if says == "again" else {})})
+    S.begin(tmp_path)
+    (tmp_path / "ws").mkdir()
+    rec = surface_run.run(tmp_path / "ws", sheet, mm_per_unit=1.0, thickness_mm=1.0, said_shell=True, source="bead.step")
+    assert rec["made"], rec.get("why")
+    spot = asked[0][0]
+    assert spot["stage"] == "faces" and spot["faces"] and spot["at_mm"] and Q.ROUND in spot["why"]
+    assert len(asked) == 1                                      # and it is not stopped at again
+
+
+def test_a_face_that_stops_again_is_told_by_the_mesher_it_was_really_on():
+    """Asked again with the same words, Opus cannot tell that its own answer is what stopped (22 Dec)."""
+    from meshpipeline.engines.gmsh.shell_quadqs import _mesher_of
+    assert _mesher_of(3, set(), {}) == "gmsh's quad mesher"
+    assert _mesher_of(3, {3}, {3: S.MESHERS["meshadapt"]}).startswith("meshadapt, the mesher asked for it")
+    assert "after the quad mesher" in _mesher_of(3, {3}, {})
 
 
 def _plate(tmp: Path) -> Path:
@@ -211,6 +280,20 @@ def test_the_run_reads_the_walls_again_as_the_engineer_says(tmp_path, monkeypatc
     assert "a solid bar" in rec["spot_gave_up"]
 
 
+def test_the_wait_for_opus_is_not_what_reading_the_walls_took(tmp_path, monkeypatch):
+    # (the attempt that keeps thick regions solid is not started where the reading took long)
+    import time
+    stop = {"stage": "mid-surface", "why": "w", "faces": [], "walls": [["Face_1", "Face_2"]], "cad_faces": [], "parts": [], "at_mm": []}
+    monkeypatch.setattr(ms, "extract_file", lambda step, out, *, mm_per_unit, **how: {} if how else {"stopped_at": stop, "bodies": []})
+
+    def slow(spot, tried, pics):
+        time.sleep(1.5)
+        return {"how": "walls", "more": {"walls_out": [["Face_1", "Face_2"]]}, "why": "no wall"}
+    monkeypatch.setattr(S, "ANSWER", [slow])
+    rec = R.run(tmp_path / "ws", _plate(tmp_path), mm_per_unit=1.0, source="plate.step")
+    assert rec["opus_s"] >= 1.5 and rec["extract_s"] < 1.0 and rec["seconds"] >= 1.5
+
+
 def test_a_piece_that_fails_is_listed_and_the_rest_are_made():
     failed: list = []
 
@@ -245,7 +328,7 @@ def test_a_face_that_is_its_whole_body_is_told_so_with_its_shortest_edges(tmp_pa
     assert got["only_face"]
     spot = {**_spot(0.012), **got}
     assert "size_mm" in S.wrong({"how": "close", "why": "x"}, spot), "nothing stands round it to fill it from: its own edges are divided"
-    assert "here one of" in S.wrong({"how": "leave_out", "why": "x"}, spot), "a surface of one face left out is no shell"
+    assert "whole surface" in S.wrong({"how": "leave_out", "why": "x"}, spot), "a surface of one face left out is no shell"
     assert "size_mm" in S.wrong({"how": "merge", "why": "x"}, spot)
     assert S.wrong({"how": "merge", "size_mm": 0.01, "why": "x"}, spot) == ""
     assert "edges and all" in S.ways(spot)["script"].says
@@ -294,6 +377,65 @@ def test_walls_that_do_not_meet_are_joined_where_opus_says(monkeypatch, tmp_path
     assert "name walls" in asked[1][0]["your_last_answer"] and len(asked) == 2
     assert S.fixes()[-1]["came_back"].startswith("2 open edge(s) closed")
     assert SC.gaps(d) == []
+
+
+def test_walls_that_do_not_meet_are_closed_by_opus_own_script(monkeypatch, tmp_path):
+    # (the strip can be the wrong shape, or not close it: the script is offered at this stop as at every other)
+    from tests.unit.cad.test_shell_connect import stepped
+
+    from meshpipeline.cad import shell_connect as SC
+    from meshpipeline.sandbox import picture_jail as JAIL
+
+    if not JAIL.available()[0]:
+        pytest.skip("no jail on this machine")
+    d = stepped(tmp_path)
+    said = iter(["raise ValueError('no such edge')",
+                 "occ = gmsh.model.occ\n"
+                 "a, b = (occ.addCurveLoop([OPEN[w][0]]) for w in sorted(OPEN))\n"
+                 "assert sorted(WALLS) == ['Mid_1', 'Mid_2'] and PART is None\n"
+                 "occ.addPlaneSurface([b, a])"])
+    asked = []
+
+    def answer(spot, tried, _pics):
+        asked.append(tried)
+        return {"how": "script", "code": next(said), "why": "a flat step between two tubes"}
+
+    monkeypatch.setattr(S, "ANSWER", [answer])
+    S.begin(tmp_path / "s")
+    record, more = R._gaps(d, json.loads((d / ms.RECORD_FILE).read_text()), 1.0)
+    assert more is None and record["sewn"][0]["open_edges"] == 0 and SC.gaps(d) == []
+    assert "no such edge" in asked[1][-1]["then"]
+    assert "2 open edge(s) closed; 128.8 mm2 of surface added: 128.8 mm2 from Mid_" in S.fixes()[-1]["came_back"]
+
+
+GAP = [{"wall": "Mid_1", "body": "Part_1", "wall_mm": 2.0, "edges": 1, "length_mm": 5.0, "at_mm": [[0.0, 0.0, 0.0]],
+        "near": [{"wall": "Mid_2", "gap_mm": [0.0, 1.0]}]}]
+STOPS = {"walls": {"stage": "mid-surface"}, "gaps": {"stage": "gaps", "gaps": GAP}, "whole": {"stage": "mesh"}, "face": {"stage": "faces"},
+         "lone face": {"stage": "faces", "only_face": True}, "hole": {"stage": "faces", "rest_is_meshed": True}}
+
+
+@pytest.mark.parametrize("name", STOPS)
+@pytest.mark.parametrize("open_", [[], GAP])
+def test_every_tool_of_a_sheet_is_told_at_every_stop(monkeypatch, name, open_):
+    """Opus judges, not our code: each step's tools and those of the steps before it, script always one that can run; what
+    cannot run says why, and is refused in the same words."""
+    monkeypatch.setitem(S.STATE, "gaps", open_)
+    spot = {**STOPS[name], "why": "it stopped", "faces": [], "cad_faces": [], "at_mm": [], "mm_per_unit": 1.0}
+    mine, before = S.ways(spot), S.earlier(spot)
+    assert mine["script"].needs == ("code",) and not mine["script"].cannot
+    kinds = [bool(w.cannot) for n, w in mine.items() if n != "give_up"]
+    assert kinds == sorted(kinds), "those that can run come first"
+    have = set(mine) | {n for code, raw in before.values() for n in code.ways(raw)}
+    assert have >= {"walls": {"walls"}, "gaps": {"walls", "connect", "leave_out"}}.get(name, set(S.OWN)), name
+    told = S.FX.told(spot, S.step(spot), mine, [], {n: c.ways(r) for n, (c, r) in before.items()})
+    for step, (code, raw) in {S.step(spot): (S, spot), **before}.items():
+        for how, w in code.ways(raw).items():
+            there = told if step == told["step"] else told["earlier_steps"][step]
+            assert how in there["ways"] or there["ways_not_now"][how] == w.cannot
+            if w.cannot:
+                assert w.cannot in S.wrong({"how": how, "step": step, "why": "w"}, spot)
+    if name not in ("walls", "gaps"):
+        assert ("connect" in told["earlier_steps"][S.step({"stage": "gaps"})]["ways"]) == bool(open_)
 
 
 def test_gaps_opus_leaves_do_not_end_the_run(monkeypatch, tmp_path):
@@ -375,27 +517,24 @@ def _reply(args=None, marker=""):
     return ModelRoundResult(tool_calls=calls, failure_marker=marker)
 
 
-def test_a_slow_answer_is_waited_for_and_the_run_told_to_wait(monkeypatch, tmp_path):
+def test_a_build_is_never_taken_for_stuck_while_opus_thinks(monkeypatch, tmp_path):
+    # (engineer/routes/base.run_watched stops a build when neither its log nor its folder changes)
     import asyncio
-    import time
 
-    from meshpipeline.engines.gmsh.shell_adapter import CLOCK_FILE
+    from meshpipeline.engineer.routes import base as B
 
-    ends = []
+    seen = []
 
     async def slow():
         for _ in range(4):
-            await asyncio.sleep(0.2)
-            ends.append(json.loads((tmp_path / S.FOLDER / CLOCK_FILE).read_text())["end"])
+            await asyncio.sleep(0.3)
+            seen.append(B._progress(tmp_path / "build.log", tmp_path))
         return _reply({"how": "close", "why": "x"})
 
-    # (an answer that takes longer than the hold it was last given: the hold moves with it)
     monkeypatch.setattr(S, "HOLD_BEAT_S", 0.05)
-    monkeypatch.setattr(S, "HOLD_S", 0.3)
     _model(monkeypatch, tmp_path, [slow])
-    t0 = time.time()
     assert S.ask(dict(SPOT))["how"] == "fill"
-    assert ends == sorted(ends) and ends[-1] > t0 + 0.8
+    assert len(set(seen)) == 4, "something in the build's folder is new at every look"
 
 
 def test_a_model_down_for_the_moment_is_asked_again_and_a_refused_key_is_not(monkeypatch, tmp_path):
@@ -546,3 +685,135 @@ def test_closed_faces_are_cut_open_once_for_every_try_of_a_mesh(tmp_path, monkey
     assert own == owners and "would not fuse" in note and cut.read_bytes() == Path(brep).read_bytes()
     monkeypatch.setattr(SA, "split_closed", lambda *a: pytest.fail("cut again"))
     assert SA._cut_open(Path(brep), owners, other) == (cut, own, note)
+
+
+def test_the_mesher_that_stopped_is_read_from_gmshs_log_and_not_taken_again(tmp_path):
+    log = tmp_path / "gmsh.out"
+    for named, by in (("Frontal-Delaunay", "frontal"), ("MeshAdapt", "meshadapt"), ("Delaunay", "delaunay"),
+                      ("Packing of Parallelograms", "")):
+        log.write_text("Info    : [  0%] Meshing surface 3 (Plane, MeshAdapt)\n"
+                       f"Info    : [ 50%] Meshing surface 7 (Cylinder, {named})\nInfo    : 2 self intersections\n")
+        assert SA._held_by(tmp_path) == by
+    spot = {**_spot(36.0), "stage": "faces", "stopped_by": "frontal"}
+    assert "stop again" in S.wrong({"how": "again", "by": "frontal", "why": "x"}, spot)
+    assert S.wrong({"how": "again", "by": "meshadapt", "why": "x"}, spot) == ""
+    assert S.wrong({"how": "again", "by": "frontal", "size_mm": 0.4, "why": "x"}, spot) == ""
+
+
+def test_a_merge_under_the_faces_shortest_edge_is_refused_with_that_edge():
+    spot = {**_spot(36.0), "stage": "faces", "edges": {"count": 4, "shortest_mm": [0.9, 6.0], "middle_mm": 6.0}}
+    no = S.wrong({"how": "merge", "size_mm": 0.5, "why": "x"}, spot)
+    assert "0.9 mm" in no and "nothing would be merged" in no
+    assert S.wrong({"how": "merge", "size_mm": 1.2, "why": "x"}, spot) == ""
+
+
+def test_the_elements_of_a_narrow_face_are_told_from_its_neighbours(tmp_path):
+    # (a strip 1 mm wide and 40 mm long between two wide ones: a circle of its area takes in 7 mm of its neighbours)
+    strip = _face(tmp_path, 0.0, 40.0, 0.0, 1.0)
+    mids = np.array([[x, y, 0.0] for x in (1.0, 20.0, 39.0) for y in (-2.0, -0.5, 0.25, 0.75, 1.5)] + [[20.0, 0.5, 2.0]])
+    on = S.on_face(strip, (20.0, 0.5, 0.0), 40.0, mids, 0.1)
+    assert [bool(v) for v in on] == [y in (0.25, 0.75) for _x in range(3) for y in (-2.0, -0.5, 0.25, 0.75, 1.5)] + [False]
+
+
+# ------------------------------------------------------------------------------- a step before the mesh, from a face that stopped it
+WALLS, GAPS = S.step({"stage": "mid-surface"}), S.step({"stage": "gaps"})
+
+
+def _stops_once(monkeypatch, tripped: list):
+    """The mesher stops at the smallest face of the mid-surface, for as long as `tripped` has fewer than its first number."""
+    real, times = SA._mesh_shell_child, tripped.pop(0)
+
+    def child(brep, record, **kw):
+        if len(tripped) >= times:
+            return real(brep, record, **kw)
+        c, area = min((S.place(f) for f in ms._faces(S._read(brep))), key=lambda v: v[1])
+        (Path(kw["watch_dir"]) / "surface.brep").write_bytes(Path(brep).read_bytes())
+        tripped.append(area)
+        return ("trip", ("gmsh", (tuple(c), area, record["surface_faces"][0]), [], "gmsh could not get past this face"))
+    monkeypatch.setattr(SA, "_mesh_shell_child", child)
+
+
+def _stepped_run(monkeypatch, tmp_path):
+    """A run on two tubes with a step between them whose gap Opus first leaves open; the mesher then stops at a face."""
+    from tests.unit.cad.test_shell_connect import stepped
+    d = stepped(tmp_path)
+
+    def extract(step, out, *, mm_per_unit, **how):
+        for f in (ms.SURFACE_FILE, ms.RECORD_FILE):
+            (Path(out) / f).write_bytes((d / f).read_bytes())
+        rec = json.loads((d / ms.RECORD_FILE).read_text())
+        rec["pairs"] = [{"id": f"Pair_{m['id']}", "thickness_mm": m["thickness_mm"], "size_mm": 10.0} for m in rec["mids"]]
+        for m in rec["mids"]:
+            m["pair"] = f"Pair_{m['id']}"
+            m.setdefault("faces", [])
+        (Path(out) / ms.RECORD_FILE).write_text(json.dumps(rec))
+        return rec
+    monkeypatch.setattr(ms, "extract_file", extract)
+    monkeypatch.setattr(R, "KEEP_THICK", False)
+
+
+def test_a_gap_left_open_is_closed_from_the_face_that_stops_and_the_mesh_goes_on(tmp_path, monkeypatch):
+    _stepped_run(monkeypatch, tmp_path)
+    _stops_once(monkeypatch, [1])
+    asked = _answers(monkeypatch, {"how": "leave_out", "why": "it may end there"},
+                     {"how": "connect", "step": GAPS, "more": {"walls": [["Mid_1", "Mid_9"]]}, "why": "no such wall"},
+                     {"how": "connect", "step": GAPS, "more": {"walls": [["Mid_1", "Mid_2"]]}, "why": "one tube after all"})
+    rec = R.run(tmp_path / "ws", _plate(tmp_path), mm_per_unit=1.0)
+    assert rec["made"], rec.get("why")
+    assert [s["stage"] for s, _t in asked] == ["gaps", "faces", "faces"] and rec["open_edges"] == 0
+    assert asked[1][0]["gaps_left_open"][0]["wall"] == "Mid_1" and "name walls" in asked[2][0]["your_last_answer"]
+    assert rec["spots"][-1]["stage"] == "gaps" and rec["elements"] > 20
+
+
+def test_the_walls_are_read_again_from_a_face_that_stops(tmp_path, monkeypatch):
+    monkeypatch.setattr(ms, "EXTRACT_DEADLINE_S", 0.0)
+    seen, real = [], ms.extract_file
+    monkeypatch.setattr(ms, "extract_file", lambda step, out, **how: (seen.append(how), real(step, out, mm_per_unit=1.0))[1])
+    _stops_once(monkeypatch, [1])
+    _answers(monkeypatch, {"how": "walls", "step": WALLS, "more": {"slivers": False}, "why": "a sliver of the join"})
+    rec = R.run(tmp_path / "ws", _plate(tmp_path), mm_per_unit=1.0)
+    assert rec["made"], rec.get("why")
+    assert [h.get("slivers") for h in seen] == [None, False]
+
+
+def test_a_script_draws_the_mid_surface_from_a_face_that_stops_and_is_told_what_failed(tmp_path, monkeypatch):
+    from meshpipeline.sandbox import picture_jail as JAIL
+    if not JAIL.available()[0]:
+        pytest.skip("no jail on this machine")
+    monkeypatch.setattr(ms, "EXTRACT_DEADLINE_S", 0.0)
+    _stops_once(monkeypatch, [9])
+    draw = ("gmsh.model.occ.addRectangle(0, 0, 1.0, 100, 60)\ngmsh.model.occ.synchronize()\n"
+            "gmsh.option.setNumber('Mesh.MeshSizeMax', 10)")
+    asked = _answers(monkeypatch, {"how": "script", "step": WALLS, "code": "raise ValueError('no wall')", "why": "x"},
+                     {"how": "script", "step": WALLS, "code": draw, "why": "one flat wall"})
+    rec = R.run(tmp_path / "ws", _plate(tmp_path), mm_per_unit=1.0)
+    assert rec["made"], rec.get("why")
+    assert "could not get past this face. the script stopped" in asked[1][0]["why"] and "no wall" in asked[1][0]["why"]
+    assert len(asked) == 2 and rec["elements"] >= 60 and rec["walls_mm"] == [2.0]
+
+
+def test_a_mesh_that_names_no_face_is_meshed_by_a_script_on_the_mid_surface_itself(tmp_path, monkeypatch):
+    from meshpipeline.sandbox import picture_jail as JAIL
+    if not JAIL.available()[0]:
+        pytest.skip("no jail on this machine")
+    monkeypatch.setattr(ms, "EXTRACT_DEADLINE_S", 0.0)
+    monkeypatch.setattr(SA, "_mesh_shell_child", lambda *a, **k: ("error", "ValueError: it went wrong all over", None))
+    asked = _answers(monkeypatch, {"how": "size", "size_mm": 5.0, "why": "finer"},
+                     {"how": "script", "code": "gmsh.option.setNumber('Mesh.MeshSizeMax', 10)", "why": "plain sizes"})
+    rec = R.run(tmp_path / "ws", _plate(tmp_path), mm_per_unit=1.0)
+    assert rec["made"], rec.get("why")
+    assert asked[0][0]["stage"] == "mesh" and "did not say which face" in asked[1][0]["your_last_answer"]
+    assert rec["elements"] >= 60 and rec["walls_mm"] == [2.0]
+
+
+def test_a_face_left_out_goes_back_in_when_its_hole_cannot_be_closed(sheet, tmp_path, monkeypatch):  # noqa: F811
+    from tests.unit.engines.test_shell_face_watch import _run
+    _stops_once(monkeypatch, [1])
+    monkeypatch.setattr(S, "close", lambda *a: "it has two edge loops")
+    asked = _answers(monkeypatch, {"how": "close", "why": "small"}, {"how": "again", "by": "meshadapt", "why": "awkward"})
+    S.begin(tmp_path)
+    rec, _q = _run(tmp_path / "ws", sheet)
+    assert rec["made"], rec.get("why")
+    assert asked[1][0]["rest_is_meshed"] and "two edge loops" in asked[1][0]["why"] and len(asked) == 2
+    assert not SA._FACE_FATE["out"] and not SA._FACE_FATE["fill"]
+    assert not (rec["quality"].get("face_watch") or {}).get("left_out")

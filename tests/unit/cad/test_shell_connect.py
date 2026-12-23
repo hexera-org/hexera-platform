@@ -1,5 +1,6 @@
 # Responsibility: Verify that two walls of a mid-surface that do not meet are named with their gap, and joined where the
 # engineer says so (cad/shell_connect): the strip meets both, the record says it, and nothing changes when it cannot be.
+# The same for surfaces drawn by hand: only what closes a gap, in the metal, on no wall, is taken.
 # Boundaries: a stepped tube (two rings on different radii) and two plates, written as cad/midsurface writes them.
 from __future__ import annotations
 
@@ -80,3 +81,60 @@ def test_what_cannot_be_joined_is_said_and_nothing_is_written(tmp_path):
     assert "separate parts" in C.connect(d, [["Mid_1", "Mid_2"]])["why"]
     assert "Mid_9" in C.connect(d, [["Mid_1", "Mid_9"]])["why"]
     assert (d / ms.SURFACE_FILE).read_bytes() == before
+
+
+def flat_ring(r0, r1, z):
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeEdge, BRepBuilderAPI_MakeWire
+    from OCP.gp import gp_Ax2, gp_Circ
+
+    def wire(r):
+        return BRepBuilderAPI_MakeWire(BRepBuilderAPI_MakeEdge(
+            gp_Circ(gp_Ax2(gp_Pnt(0, 0, z), gp_Dir(0, 0, 1)), r)).Edge()).Wire()
+
+    from OCP.TopoDS import TopoDS
+    face = BRepBuilderAPI_MakeFace(wire(r1), True)
+    face.Add(TopoDS.Wire_s(wire(r0).Reversed()))
+    return face.Face()
+
+
+def tube(r0, r1, z0, z1):
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2
+    from OCP.TopAbs import TopAbs_SOLID
+
+    at = gp_Ax2(gp_Pnt(0, 0, z0), gp_Dir(0, 0, 1))
+    cut = BRepAlgoAPI_Cut(BRepPrimAPI_MakeCylinder(at, r1, z1 - z0).Shape(), BRepPrimAPI_MakeCylinder(at, r0, z1 - z0).Shape())
+    m = ms._map(cut.Shape(), TopAbs_SOLID)
+    return [m.FindKey(i) for i in range(1, m.Extent() + 1)]
+
+
+def test_the_surface_drawn_between_two_walls_is_sewn_in_and_told(tmp_path):
+    d = stepped(tmp_path)
+    assert C.names(d)["walls"] == ["Mid_1", "Mid_2"] and {w: len(p) for w, p in C.names(d)["open"].items()} == {"Mid_1": 1, "Mid_2": 1}
+    got = C.add(d, [flat_ring(20.0, 21.0, 10.0)], metal=tube(19.0, 22.0, 0.0, 20.0))
+    assert (got["joined"], got["open_edges"], got["why"]) == (2, 0, "")
+    row = got["added"][0]
+    assert {row["wall"], row["to"]} == {"Mid_1", "Mid_2"} and row["in_metal"] == 1.0
+    assert row["area_mm2"] == pytest.approx(3.14159265 * (21 ** 2 - 20 ** 2), rel=1e-4)
+    rec = json.loads((d / ms.RECORD_FILE).read_text())
+    assert rec["checks"]["connected"] and "surface(s) Opus drew" in rec["notes"][-1] and C.gaps(d) == []
+    assert [x for m in rec["mids"] for x in m["extended"]][0]["by"] == "script"
+
+
+def test_what_is_drawn_beside_the_point_is_said_and_nothing_is_written(tmp_path):
+    d = stepped(tmp_path)
+    before = (d / ms.SURFACE_FILE).read_bytes()
+    metal = tube(19.0, 22.0, 0.0, 20.0)
+    assert "outside the metal" in C.add(d, [flat_ring(2.0, 15.0, 10.0)], metal=metal)["why"]
+    assert "lies on a wall" in C.add(d, [ring(20.0, 2.0, 5.0)], metal=metal)["why"]
+    assert "closes no open edge" in C.add(d, [flat_ring(20.2, 20.8, 10.0)], metal=metal)["why"]
+    assert (d / ms.SURFACE_FILE).read_bytes() == before
+
+
+def test_a_drawing_that_takes_the_walls_with_it_leaves_them_as_they_were(tmp_path):
+    # (a script that joins its surface to the walls hands back their pieces too)
+    d = stepped(tmp_path)
+    got = C.add(d, [flat_ring(20.0, 21.0, 10.0), ring(20.0, 0.0, 10.0), ring(21.0, 10.0, 20.0)])
+    assert got["joined"] == 2 and len(got["added"]) == 1 and "2 of the surfaces drawn lie on a wall" in got["why"]
+    assert len(C._Surface(d).faces) == 3

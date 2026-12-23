@@ -182,6 +182,38 @@ def test_a_step_assembly_is_staged_as_its_fluid_through_tessellate_internal(tmp_
     assert hi[1] - lo[1] == pytest.approx(2 * R_BORE, rel=0.02)   # the fluid, not the pipe's metal
 
 
+def test_a_mesher_that_fills_a_closed_surface_gets_the_fluid_cut_from_the_solids_first(tmp_path, monkeypatch):
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Trsf
+
+    from meshpipeline.cad import internal_surface as isf
+    from meshpipeline.contracts.coordinate_state import from_occ_transfer
+    from meshpipeline.contracts.geometry_units import GeometryInterpretation, LengthUnit, ResolutionBasis
+    tr = gp_Trsf()
+    tr.SetScaleFactor(1000.0)
+    path = tmp_path / "pipe.step"
+    w = STEPControl_Writer()
+    w.Transfer(BRepBuilderAPI_Transform(_two_halves(), tr, True).Shape(), STEPControl_AsIs)
+    assert w.Write(str(path)) == IFSelect_RetDone
+    prepared = from_occ_transfer(GeometryInterpretation(
+        interpretation_id="t", owner_id="t", geometry_source_id="t", unit=LengthUnit.millimetre, scale_to_metres=0.001,
+        basis=ResolutionBasis.file_declared, evidence="declared"), LengthUnit.millimetre)
+    read: list[str] = []
+    monkeypatch.setattr(isf, "stage_internal_surface", lambda p, *a, **k: read.append(str(p)) or {"source": "surface"})
+
+    def staged(outlet_x):
+        return isf.stage_wall_around_fluid(path, tmp_path, prepared=prepared, input_kind="body-surface", intake_patches=[
+            {"name": "inlet", "type": "inlet", "near_mm": [0.0, 0.0, 0.0], "diameter_mm": 2000 * R_BORE},
+            {"name": "outlet", "type": "outlet", "near_mm": [outlet_x, 0.0, 0.0], "diameter_mm": 2000 * R_BORE},
+            {"name": "wall", "type": "wall"}])
+
+    got = staged(1000 * L)
+    assert got["facts"]["fluid_volume"] and got["facts"]["open_edges"] == 0 and got["facts"]["nonmanifold_edges"] == 0
+    assert got["facts"]["volume_m3"] == pytest.approx(math.pi * R_BORE ** 2 * L, rel=0.02) and not read
+    # an opening the split does not have: the triangle reading is the way left
+    assert staged(900.0)["source"] == "surface" and len(read) == 1
+
+
 def test_a_bounded_run_that_runs_out_of_time_says_so(tmp_path):
     ans = fv.run_bounded({"task": "propose", "source": str(tmp_path / "none.step")}, tmp_path, 0.001)
     assert "error" in ans

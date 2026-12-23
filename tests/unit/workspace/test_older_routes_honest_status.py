@@ -99,7 +99,7 @@ def test_a_succeeded_job_with_no_review_outcome_is_never_passed():
 @pytest.mark.parametrize("outcome", ["delivered_not_reviewed", None])
 def test_a_run_nobody_reviewed_is_never_passed_in_the_projects_list(outcome):
     got = P.mark("succeeded", outcome)
-    assert got == {"tone": "warn", "status_words": "Ready", "verdict": "Delivered, not reviewed"}
+    assert got == {"tone": "ok", "status_words": "Ready", "verdict": "Delivered, not reviewed"}
 
 
 def test_a_reviewed_pass_is_still_passed_in_the_projects_list():

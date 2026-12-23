@@ -1,9 +1,7 @@
 # Responsibility: Say whether a run is Opus's, and hand a check's refusal of Opus's mesh back to it.
 # Owns: owns(state) - the run-level half of the ONE ownership check (application/engineer_chat.owns is the session
-#   half; both read the same kinds: engines/cfd_engineer.applies, engines/fea_driver.applies / mesh_as_of): every CFD
-#   run Opus takes and every FEA solid, recorded at the run's start (RUN_OWNER, pipeline/engine_select) and moved
-#   only by a recorded mid-run hand-off (HANDOFF_KEY: a shell run handed to Opus as a solid, or a solid Opus handed
-#   to the shell route); the hand-off record itself (note_handoff / handoff_patch); builds(state) - whether Opus
+#   half; both read the same kinds: engines/cfd_engineer.applies, engines/fea_driver.applies): every CFD
+#   run Opus takes and every FEA run, recorded at the run's start (RUN_OWNER, pipeline/engine_select); builds(state) - whether Opus
 #   built the mesh this attempt left (its workspace mark); what Opus planned for the near-wall layers
 #   (layers_planned, read from its own delivered commands - never from the user's words); the hand-back record on
 #   state (REFUSAL_KEY) and the words Opus's next turn reads from it (handback_words); the tripwire every older path
@@ -27,19 +25,11 @@ REFUSAL_KEY = "engineer_refusal"
 #: the state field the run's owner is recorded in at its start (pipeline/engine_select): OWNER_OPUS or OWNER_KEPT
 RUN_OWNER = "run_owner"
 OWNER_OPUS, OWNER_KEPT = "opus", "kept"
-#: the state field a mid-run hand-off rides in: {"mesh_as": "solid" | "shell", "by": who handed it, "why": ...}
-HANDOFF_KEY = "route_handoff"
-#: the workspace file the hand-off is written to by the driver that hands over (engines/fea_driver.solid_instead,
-#: engines/fea_engineer's shell hand-off); the executor puts it on the run's state (handoff_patch)
-HANDOFF_FILE = "route_handoff.json"
-#: the state key engines/fea_driver.SOLID_INSTEAD names (a shell run already handed to Opus as a solid: never twice)
-SOLID_INSTEAD_KEY = "fea_solid_instead"
 
 
 def kind_owns(state: Mapping | None) -> bool:
     """The kind test both halves of the one ownership check read: every CFD run Opus takes
-    (engines/cfd_engineer.applies, whichever mesher) and every FEA solid (engines/fea_driver: a structural 3D part
-    meshed as a solid). A KEPT run is one whose kind is a kept route (_kept_kind: a shell or shell + solid, a 2D case,
+    (engines/cfd_engineer.applies, whichever mesher) and every FEA run (engines/fea_driver). A KEPT run is one whose kind is a kept route (_kept_kind:
     an ECXML thermal / electronics model's multi-region run, a drawing or thermal-model file). Anything else - an
     uploaded run with no purpose or flow kind, or a kind no route names - is Opus's once there is an upload (wave 9
     decision 3, parity with engineer_chat.owns' unknown owner: _unknown_owner), never the kept route's by default.
@@ -50,7 +40,7 @@ def kind_owns(state: Mapping | None) -> bool:
         return True
     from meshpipeline.engines import fea_driver as FD
     if FD.applies(s):
-        return FD.mesh_as_of(s) == "solid"
+        return True
     if _kept_kind(s):
         return False
     return _unknown_owner(s)
@@ -63,31 +53,23 @@ _KEPT_FLOW_KINDS = ("multi-region",)
 
 
 def _kept_kind(state: Mapping) -> bool:
-    """The run's kind names a kept route: a 2D case (plane stress, a 2D flow), a shell or shell + solid
-    (fea_mesh_as / a shell model), or the multi-region thermal run. The file kinds Opus has no path for (a whole
+    """The run's kind names a kept route: the multi-region thermal run. The file kinds Opus has no path for (a whole
     thermal model) are _unknown_owner's."""
-    if str(state.get("dimensionality") or "").strip().upper() == "2D":
-        return True
     if str(state.get("purpose") or "").strip() in _KEPT_PURPOSES:
         return True
     if str(state.get("flow_topology") or "").strip().lower() in _KEPT_FLOW_KINDS:
         return True
-    from meshpipeline.engines import fea_driver as FD
-    return FD.mesh_as_of(state) in ("shell", "mixed")
+    return False
 
 
 def owns(state: Mapping | None) -> bool:
-    """The run is Opus's. Read in this order, so one answer holds for the whole run: a recorded mid-run hand-off
-    (HANDOFF_KEY: a solid is Opus's, a shell the shell route's); else the owner recorded at the run's start
+    """The run is Opus's. Read in this order, so one answer holds for the whole run: the owner recorded at the run's start
     (RUN_OWNER, pipeline/engine_select.node_engine_select); else the kind (kind_owns) read from the payload - so a run
     that fails, or whose mesh a check refuses, before Opus delivered is still Opus's, never the rule ladder's; an
     uploaded run with no purpose or flow kind is Opus's (kind_owns, wave 9 decision 3). Never raises: a payload that cannot be read is logged and read as UNKNOWN IS OPUS'S once the run has an upload (wave 6
     decision 4, mirroring application/engineer_chat._unknown_owner; _unknown_owner below). The start records the
     answer once, so the run never flips between the two."""
     s = state or {}
-    handed = s.get(HANDOFF_KEY)
-    if isinstance(handed, Mapping) and handed.get("mesh_as") in ("solid", "shell"):
-        return handed.get("mesh_as") == "solid"
     recorded = str(s.get(RUN_OWNER) or "")
     if recorded in (OWNER_OPUS, OWNER_KEPT):
         return recorded == OWNER_OPUS
@@ -163,49 +145,6 @@ def attempts_left(state: Mapping | None) -> bool:
     for the executor (R4) and the graph (node_engineer_refused)."""
     import meshpipeline.agents.builder.settings as bcfg
     return int((state or {}).get("retry_count", 0) or 0) <= bcfg.MAX_BUILDER_RETRIES
-
-
-def note_handoff(workspace: str | Path, *, mesh_as: str, by: str, why: str = "") -> None:
-    """A DRIVER HANDS THE RUN TO THE OTHER ROUTE MID-RUN (decision 3, 20 Dec): a shell run's stop hands the part to
-    Opus as a solid (engines/fea_driver.solid_instead, NODE-2), or Opus hands a solid to the shell route
-    (engines/fea_engineer). Written to the attempt's workspace, so the executor puts it on the run's state
-    (handoff_patch) and owns reads it from then on. Best effort: a record not written is logged."""
-    if mesh_as not in ("solid", "shell") or not workspace:
-        return
-    try:
-        (Path(workspace) / HANDOFF_FILE).write_text(json.dumps({"mesh_as": mesh_as, "by": str(by or ""),
-                                                                "why": str(why or "")}), encoding="utf-8")
-    except OSError:
-        logger.warning("opus run: the hand-off to the %s route was not written in %s", mesh_as, workspace,
-                       exc_info=True)
-
-
-def handoff_of(workspace: str | Path | None) -> dict:
-    """The hand-off record an attempt's driver wrote in its workspace ({} when none)."""
-    if not workspace or str(workspace) == ".":
-        return {}
-    try:
-        rec = json.loads((Path(workspace) / HANDOFF_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return dict(rec) if isinstance(rec, Mapping) and rec.get("mesh_as") in ("solid", "shell") else {}
-
-
-def handoff_patch(state: Mapping | None) -> dict:
-    """The state update a recorded hand-off makes ({} when the attempt handed nothing over): the hand-off itself (what
-    owns reads), the mesh kind the run is meshed as from now on (fea_mesh_as, so the next attempt's driver is the route
-    the run went to), and - for a shell run handed to Opus - the mark that it was handed once already
-    (SOLID_INSTEAD_KEY: Opus never hands it back, the shell route never hands it again)."""
-    s = state or {}
-    rec = handoff_of(s.get("openfoam_workspace"))
-    if not rec or (isinstance(s.get(HANDOFF_KEY), Mapping) and dict(s[HANDOFF_KEY]) == rec):
-        return {}
-    out: dict[str, Any] = {HANDOFF_KEY: rec, "fea_mesh_as": rec["mesh_as"]}
-    if rec["mesh_as"] == "solid":
-        out[SOLID_INSTEAD_KEY] = str(rec.get("why") or "handed to Opus as a solid")
-    logger.warning("opus run: the run was handed to the %s route mid-run (%s) - job_id=%s", rec["mesh_as"],
-                   rec.get("by"), s.get("job_id"))
-    return out
 
 
 def _engineer_block(workspace: str | Path | None) -> dict:
@@ -290,14 +229,14 @@ def handback_words(state: Mapping | None) -> str:
                 f"any build: \"{rec.get('proves')}\". What it measured: {measured}. Decide: build it on another "
                 "engine you have, or in a way this check allows; or, if no build can take the part as it is, tell "
                 "the user plainly what the check found and what they can change (the part's CAD, its openings).]")
-    return (f"[The product's check after your delivery refused the mesh you delivered (attempt {rec.get('attempt')}): "
-            f"\"{rec.get('proves')}\" did not hold. What it measured: {measured}. Review it: fix what it found and "
+    return (f"[The product's check after your turn refused the mesh you chose (attempt {rec.get('attempt')}), so the user "
+            f"was not given it: \"{rec.get('proves')}\" did not hold. What it measured: {measured}. Review it: fix what it found and "
             "deliver again; or, if no build can meet it, deliver your best mesh and tell the user plainly what the "
             "check found and why; or, if only the user can settle it (the part's size or unit, say), ask them.]")
 
 
-__all__ = ["HANDOFF_FILE", "HANDOFF_KEY", "OWNER_KEPT", "OWNER_OPUS", "REFUSAL_KEY", "RUN_OWNER", "SOLID_INSTEAD_KEY",
-           "attempts_left", "builds", "drives", "handback_words", "handoff_of", "is_current", "handoff_patch", "kind_owns", "layers_planned", "note_handoff",
+__all__ = ["OWNER_KEPT", "OWNER_OPUS", "REFUSAL_KEY", "RUN_OWNER",
+           "attempts_left", "builds", "drives", "handback_words", "is_current", "kind_owns", "layers_planned",
            "owner_of", "owns", "refusal_of"]
 
 

@@ -30,7 +30,8 @@ HAND_OVER = "shell_ai_fix.json"
 #: the entry a run is started through when the loop is on (runtime/shell_ai_entry)
 ENTRY = "meshpipeline.runtime.shell_ai_entry"
 #: the runs the loop is on for (a mixed run, the bodies and the analysis model routes are not tidied yet)
-MODULES = frozenset({"meshpipeline.engines.shell_run", "meshpipeline.engines.surface_run"})
+MODULES = frozenset({"meshpipeline.engines.shell_run", "meshpipeline.engines.surface_run",
+                     "meshpipeline.engineer.routes.sheet_fea"})
 #: seconds kept, past the loop's own budget, for writing the files after it
 WRITE_S = 180.0
 #: set by runtime/shell_ai_entry when the router could not be installed in this process: why

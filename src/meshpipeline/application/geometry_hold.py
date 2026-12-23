@@ -115,15 +115,11 @@ def carried_on(messages: list[dict] | None) -> bool:
                and not asks_check_again(str(m.get("content"))) for m in said[last + 1:])
 
 
-#: What a message sent while an FEA part is still being checked is answered with: the stage step's line.
-FEA_WAIT_REPLY = HOLD_REPLY
-
-
 def _route(reading) -> str:
     return str(getattr(reading, "route", "") or "")
 
 
-def hold_reply(thermal: bool, headline: str = "", reading=None, *, solid: bool = False) -> str:
+def hold_reply(thermal: bool, headline: str = "", reading=None) -> str:
     """The holding line for this upload: the generic one (a picture with numbered openings to
     check), an FEA part's (its size, unit and clean check; no openings), or a thermal model's - its
     own headline when the check has read the file, else the plain "opening your thermal model"
@@ -132,7 +128,7 @@ def hold_reply(thermal: bool, headline: str = "", reading=None, *, solid: bool =
         from meshpipeline.application import purpose_map as pm
 
         if _route(reading) == pm.ROUTE_FEA:
-            return f"{DRAWING_MARK} {pm.fea_hold_text(reading, solid=solid)}"
+            return f"{DRAWING_MARK} {pm.fea_hold_text(reading)}"
         if _route(reading) == pm.ROUTE_ELECTRONICS:
             # cooling words on a file that is not an ECXML model: the cooling air is set up through
             # the flow check, and the line says where the full electronics setup comes from
@@ -144,15 +140,15 @@ def hold_reply(thermal: bool, headline: str = "", reading=None, *, solid: bool =
     return THERMAL_HOLD_REPLY.format(headline=said if said.endswith(".") else said + ".")
 
 
-def wait_reply(thermal: bool, reading=None, *, solid: bool = False) -> str:
-    """What a message sent while the check is still drawing is answered with (`solid`: the engineer's FEA solid)."""
+def wait_reply(thermal: bool, reading=None) -> str:
+    """What a message sent while the check is still drawing is answered with."""
     if thermal:
         return THERMAL_WAIT_REPLY
     from meshpipeline.application import purpose_map as pm
 
-    if solid and _route(reading) == pm.ROUTE_FEA:
+    if _route(reading) == pm.ROUTE_FEA:
         return f"{DRAWING_MARK} {pm.FEA_SOLID_HOLD}"
-    return FEA_WAIT_REPLY if _route(reading) == pm.ROUTE_FEA else WAIT_REPLY
+    return WAIT_REPLY
 
 
 def stored_thermal(session_id: str) -> tuple[bool, str]:

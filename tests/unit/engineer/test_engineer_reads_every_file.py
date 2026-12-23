@@ -459,7 +459,7 @@ def test_the_wake_gives_opus_the_part_unless_a_run_is_going(monkeypatch):
 
     from meshpipeline.application import engineer_chat as EC
     said = [{"role": "user", "content": "mesh this bracket as a shell"}]
-    opus_row = kept_part.session(sid="s1", owner_id="u1", messages=said)
+    opus_row = kept_part.opus_session(sid="s1", owner_id="u1", messages=said)
     kept_row = kept_part.session(sid="s1", owner_id="u1", messages=kept_part.opus_off(said))
     assert EC.owns(opus_row)
     kept_part.assert_kept(kept_row)

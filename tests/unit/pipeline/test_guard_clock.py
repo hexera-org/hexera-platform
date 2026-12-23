@@ -71,8 +71,8 @@ def test_a_trip_is_replayed_once_then_the_run_ran_out_of_time():
 def _kept_run(**over) -> dict:
     """A kept route's run (re-audit 8 tests ROUTE 23): a 2D external flow round a section on cfMesh, with its upload -
     its only rung is its own engine - the owner read by opus_run.owner_of, never a kind-less state."""
-    s = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
-         "dimensionality": "2D", "geometry": {"ref": KP.upload_ref("section.step")},
+    s = {"job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "input_kind": "body-surface",
+         "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("section.ecxml")},
          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
                             {"name": "frontAndBack", "type": "empty"}], **over}
     assert OR.owner_of(s) == OR.OWNER_KEPT
@@ -89,7 +89,8 @@ def _tripped(**over) -> dict:
 
 def _opus_tripped(**over) -> dict:
     """The same trip on Opus's run: a 3D external flow round a hull on snappyHexMesh, with its upload."""
-    s = {**_tripped(**over), "engine": "snappy", "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("hull.step")},
+    s = {**_tripped(**over), "engine": "snappy", "purpose": "external_cfd", "dimensionality": "3D",
+         "geometry": {"ref": KP.upload_ref("hull.step")},
          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
          "executor_failure_facts": {"engine": "snappyHexMesh", "guard": {"where": "snappy", "guard_s": 4000.0}}}
     s.pop(OR.RUN_OWNER)

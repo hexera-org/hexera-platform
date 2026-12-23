@@ -18,7 +18,6 @@ from tests import shell_fixtures as sf  # noqa: E402
 from tests import shell_readback as SRB
 from tests.fea_fixtures import _compound  # noqa: E402
 
-from meshpipeline.application import shell_check as sc  # noqa: E402
 from meshpipeline.cad import midsurface as ms  # noqa: E402
 from meshpipeline.cad import shell_words as sw  # noqa: E402
 
@@ -108,52 +107,6 @@ def test_a_body_with_no_shell_is_left_out_whole():
     assert sw.left_out_words(lo) == (f"{block['body']} (about 50 x 40 x 30 mm, {sw.pct(60000.0 / total)} of the part's "
                                      "volume) is not in this shell mesh. A solid mesh includes it.")
     assert sw.left_out_lines(lo)[-1].startswith(f"- {block['body']}: the whole part, about 50 x 40 x 30 mm")
-
-
-def test_the_stage_says_what_the_shell_will_keep_as_solid_and_what_if_the_join_fails(boss):
-    # MIXED-15: one mixed body MIXED-12 will try to keep whole - the stage said its boss was "not in this shell mesh"
-    view = sc.shell_view({"status": sc.READY, "scale_to_m": 0.001, "summary": sc.summarise(boss[0])},
-                         {"source_format": "step", "validity": {"kind": "brep"}, "scale_to_m": 0.001},
-                         {"value": "shell", "by": "table"})
-    assert view["mesh_as"] == "shell"
-    assert view["reason"] == ("1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is kept as solid "
-                              "elements in the same mesh. If it cannot be joined to the shell, it is left out and the "
-                              "result says so.")
-    head, row = view["not_shelled"]
-    assert head["words"] == view["reason"] and "not in this shell mesh" not in json.dumps(view)
-    assert row["words"] == ("A thick region of the part (5 faces, about 30 x 30 x 30 mm, 26% of the part's volume) is "
-                            "kept as solid elements: it is 30 mm thick or more, too thick for a shell.")
-    assert row["short"] == "Thick region · 30 mm+ thick, 30 x 30 x 30 mm · kept as solid"
-    assert sc.settle(view)["why"] == f"{sc.SAID_SHELL} {view['reason']}"
-    _no_old_words(json.dumps(view))
-
-
-def test_the_stage_says_what_the_shell_leaves_out_and_settles_it(boss, monkeypatch):
-    from meshpipeline.engines import shell_run
-
-    monkeypatch.setattr(shell_run, "KEEP_THICK", False)      # (MIXED-12 off: the boss is left out, SHSTAGE-9)
-    view = sc.shell_view({"status": sc.READY, "scale_to_m": 0.001, "summary": sc.summarise(boss[0])},
-                         {"source_format": "step", "validity": {"kind": "brep"}, "scale_to_m": 0.001},
-                         {"value": "shell", "by": "table"})
-    assert view["mesh_as"] == "shell"
-    assert view["reason"] == sw.left_out_words(sw.left_out(boss[0]))
-    head, row = view["not_shelled"]
-    assert head == {"id": "", "kind": "solid_head", "at_mm": None, "faces": [],
-                    "words": view["reason"], "short": "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh."}
-    assert row["id"] == "S1" and row["words"] == (
-        "A thick region of the part (5 faces, about 30 x 30 x 30 mm, 26% of the part's volume) is not in this "
-        "shell mesh: it is 30 mm thick or more, too thick for a shell.")
-    assert row["short"] == "Thick region · 30 mm+ thick, 30 x 30 x 30 mm · not in the mesh"
-    settled = sc.settle(view)
-    assert settled["mesh_as"] == "shell" and settled["why"] == f"{sc.SAID_SHELL} {view['reason']}"
-    assert sc.declaration_words(settled).startswith(sc.SHELL_HEAD)
-    _no_old_words(json.dumps(view))
-    # a body with no shell beside a shell body: named, not in the mesh
-    summary = {"bodies": [{"body": "Part_1", "verdict": "shell"}, {"body": "Part_2", "verdict": "solid"}],
-               "solid_regions": [{"body": "Part_2", "whole": True, "why": "no wall of it is a plate"}]}
-    (whole,) = sc.not_shelled(summary)
-    assert whole["words"] == "Part_2 is not in this shell mesh: no wall of it is a plate."
-    _no_old_words(json.dumps(sc.not_shelled({**summary, "solid_more": 3})))
 
 
 def test_the_run_the_result_the_decks_and_the_reviewer_say_it(tmp_path, monkeypatch):

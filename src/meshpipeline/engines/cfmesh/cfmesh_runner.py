@@ -29,7 +29,6 @@ from meshpipeline.engines.cfmesh.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
     _foam_env,
     check_mesh,
-    export_volume_vtk,
     scan_case_dicts,
 )
 from meshpipeline.engines.cfmesh.native import (  # noqa: F401  (engine-adapter seam)
@@ -42,7 +41,7 @@ from meshpipeline.engines.cfmesh.solvability import check_solvability  # noqa: F
 # pipeline resolves off the cfMesh engine - `get_engine("cfmesh").finalize`,
 # `.check_domain_extents`, `.check_solvability`, and the names `finalize.py` resolves off the
 # engine it is handed (`check_mesh`, `write_manifest`, `read_stl_solids`, `inspect_stl`,
-# `export_volume_vtk`, `build_review_msh`) - is resolved HERE, at run time, by name.
+# `build_review_msh`) - is resolved HERE, at run time, by name.
 # None of those reads is a static import, so a static scan reports every one of these imports as
 # unused. Deleting them on that evidence breaks cfMesh finalization at run time and nothing else.
 # `test_cfmesh_runtime_surface.py` pins the exact set; that test, not this comment, is the guard.
@@ -246,7 +245,7 @@ def domain_from_strategy(body_bbox, L: float, strategy: dict | None = None,
     before, and every body whose largest extent is not streamwise failed that gate: a rotor came
     back with 47.8 lengths downstream where 8 were asked (2026-10-04). It is kept in the signature
     for callers only."""
-    from meshpipeline.engines.far_field import chosen_ruler, far_field_box, margins_from
+    from meshpipeline.engines.far_field import chosen_ruler, far_field_box, margins_from, own_margins
     (bmin, bmax) = body_bbox
     s = strategy or {}
     req = request or {}
@@ -257,7 +256,8 @@ def domain_from_strategy(body_bbox, L: float, strategy: dict | None = None,
     flat = flat and not s.get("reference_length_m")
     logger.info("far field sized in %s", ruler_words)
     margins = margins_from(s.get("domain_margin"), req.get("requested_extents"),
-                           req.get("request_txt"), flat=flat)
+                           req.get("request_txt"), own=own_margins(
+                               bmin, bmax, req.get("flow_axis"), ref_m, flat=flat, up_axis=req.get("up_axis")))
     return far_field_box(bmin, bmax, margins, flow_axis=req.get("flow_axis"),
                          reference_length_m=ref_m, up_axis=req.get("up_axis"))
 
@@ -295,6 +295,42 @@ def _object_refinement_blocks(features: list, *, cell_floor: float = 0.0) -> lis
     return blocks
 
 
+#: cells of each size between a refined place and the background, as the hex core's cubes and snappyHexMesh step
+#: (their nCellsBetweenLevels): cfMesh alone goes to the next size after one cell, so a region's own outline showed
+CELLS_PER_STEP = 3
+
+
+def _stepped(features: list, max_cell: float) -> list[dict]:
+    """The builder's regions with their steps back to the background (engines/region_size.halvings): each region at its
+    size, then the same place grown by CELLS_PER_STEP cells of twice, four times ... that size."""
+    from meshpipeline.engines import region_size as RS
+    out = []
+    for f in features or []:
+        try:
+            size, typ = float(f["cellSize"]), str(f.get("type", "box")).strip().lower()
+            if typ == "box":
+                half = [0.5 * float(f[k]) for k in ("lengthX", "lengthY", "lengthZ")]
+                ref = {"box": [f["centre"][i] - half[i] for i in range(3)] + [f["centre"][i] + half[i] for i in range(3)]}
+            elif typ == "sphere":
+                ref = {"sphere": [*f["centre"], f["radius"]]}
+            elif typ == "cone":
+                ref = {"cone": [*f["p0"], *f["p1"], f["radius0"], f["radius1"]]}
+            else:
+                out.append(f)
+                continue
+            for i, (r, cell) in enumerate(RS.halvings(ref, size, max_cell, cells=CELLS_PER_STEP)):
+                (_kind, v), = r.items()
+                at = ({"centre": [0.5 * (v[k] + v[k + 3]) for k in range(3)], "lengthX": v[3] - v[0],
+                       "lengthY": v[4] - v[1], "lengthZ": v[5] - v[2]} if typ == "box" else
+                      {"centre": v[:3], "radius": v[3]} if typ == "sphere" else
+                      {"p0": v[:3], "p1": v[3:6], "radius0": v[6], "radius1": v[7]})
+                out.append({**f, **(at if i else {}), "cellSize": cell,
+                            **({"name": f"{f.get('name') or 'region'}_step{i}"} if i else {})})
+        except (AttributeError, KeyError, TypeError, ValueError):
+            out.append(f)          # (left as it reads: _object_refinement_blocks drops what cfMesh cannot take)
+    return out
+
+
 #: EXTERNAL FLOW, a builder that sets no wall cell: the wall is sized from the measured wetted area
 #: so the wall shell, its grading and its layers spend about this share of the cell budget (the
 #: way snappy's planner back-solves its surface level from the area). The old default was L/20:
@@ -313,6 +349,8 @@ EXTERNAL_SHELL_DEPTH = 4.0
 #: how many halvings below the background cell the wall may sit, external flow (2^8: a far field
 #: tens of body lengths across still reaches a wall cell sized for the body)
 EXTERNAL_MAX_HALVINGS = 8
+#: ...and the most any cell of the case is halved: an opening's own cells, a wall size that was set
+OCTREE_HALVINGS = 12
 #: the growth of a layer stack when none is set (cfMesh's thicknessRatio)
 DEFAULT_LAYER_GROWTH = 1.2
 
@@ -589,6 +627,15 @@ def _mm_words(m: float) -> str:
     return f"{m:.3g} m" if m >= 1.0 else f"{m * 1e3:.3g} mm"
 
 
+def background_for(max_cell: float, wall_cell: float) -> float:
+    """The background cell nearest `max_cell`, under 1.42 times either way, whose halves land on `wall_cell`: cfMesh makes
+    max / 2^n only, so a size that was set is met by moving the background, never by taking the next finer level."""
+    import math
+    if not (max_cell > 0.0 and wall_cell > 0.0) or wall_cell >= max_cell:
+        return max(max_cell, wall_cell)
+    return wall_cell * 2.0 ** round(math.log2(max_cell / wall_cell))
+
+
 def snap_to_octree(max_cell: float, wall_cell: float) -> float:
     """The octree cell (max_cell / 2^n) no finer than `wall_cell`, nudged up so cfMesh stops at that
     level: it refines a cell while it is larger than the size asked."""
@@ -635,6 +682,10 @@ def _plan_run(*, volume: float, max_cell: float, wall_cell: float, wall_area: fl
     return plan
 
 
+#: the strategy's cell far out round a body (metres), the background's
+FAR = "far_cell"
+#: the strategy's one size (metres) for a whole part's inside: its middle, its wall and its passages alike
+EVEN = "even_cell"
 #: INTERNAL FLOW: the cells cfMesh is asked to put across the passage - the wall band at its
 #: radius, the background at the typical one, each narrow passage at its own. The resolution
 #: floor counts 12 at the narrowest wall, on the delivered mesh's own boundary edges and chords,
@@ -811,16 +862,8 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
     # (a budget under the standard machine's - a pass cut coarser, a caller's own - stays the limit it set)
     import meshpipeline.settings.policy as _pol_n
     from meshpipeline.engines import cell_need as _CN
-    # TIME-tmp1: the base plan fits what is left of the attempt's share of the run's time (engines/cell_need.time_fit)
     #: what the mesher decided by itself on this case, said to the engineer with the build (never silent)
     _told: list[str] = []
-    _fit = _CN.time_fit()
-    if _fit is not None and int(cell_budget or _pol_n.CELL_HARD_LIMIT) > _fit:
-        logger.info("cfMesh: budget %s -> %d cells to fit this attempt's share of the run's time (%s)",
-                    cell_budget, _fit, _CN.RULE_FIT)
-        _told.append(f"the cell budget was cut from {int(cell_budget or _pol_n.CELL_HARD_LIMIT):,} to {int(_fit):,} "
-                     "to fit what is left of this attempt's share of the run's time")
-        cell_budget = int(_fit)
     _theirs = _ask is not None and (_ask.user_budget() or _ask.floor is not None)
     _grow_lim = (int(cell_budget) if cell_budget and (_theirs or int(cell_budget) < int(_pol_n.CELL_HARD_LIMIT))
                  else int(_CN.job_limit(_ask)))
@@ -839,10 +882,19 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
             max_cell = floor_cell
     if _ask is not None:
         max_cell = CR.cfmesh_max_cell(_ask, max_cell, vol)
+    if strategy.get(FAR) and not internal:
+        # the cell far out as asked, and as many halvings as the wall's own size takes from it
+        max_cell = float(strategy[FAR])
+        if strategy.get("wall_cell"):
+            max_halvings = max(int(max_halvings), math.ceil(math.log2(max(max_cell / float(strategy["wall_cell"]), 1.0))))
     # wall refinement cell (absolute m): default L/20, never finer than
     # max_cell/16 (cfMesh halves - an unreachable size just wastes the run).
     wall_cell = float(strategy.get("wall_cell", L / 20.0))
-    # PASSAGE CAPS (internal flow): whatever the strategy asked for, the wall band is no
+    # A WALL SIZE THAT WAS SET IS THE ONE BUILT (Areen, 22 Dec: only the card counts). 3.1 mm set inside a pipe was written
+    # as 1.4 mm by the caps below, and outside a bar as 1.9 mm by the halving: neither rule stands over a size that was set.
+    # What it gives a passage is said, and the cells it needs to stay open are kept (gap_sizing.MIN_ACCEPTED_CELLS)
+    _set = 0.0 if snap_wall else float(strategy.get("wall_cell") or 0.0)
+    # PASSAGE CAPS (internal flow): with no wall size set, the wall band is no
     # coarser than CFMESH_CELLS_ACROSS (15) across its passage and the background no coarser
     # than 15 across the typical one, with the band one radius thick so a narrow passage is
     # filled at the wall size end to end - then put on the coarsest octree level that still holds
@@ -850,22 +902,31 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
     # a 1.26 m reducer.
     _caps: dict = {}
     _band_r = 0.0               # the band radius the caps sized the wall for, when they did
-    if passage_radius and passage_radius.get("p05") and passage_radius.get("median"):
+    _even = float(strategy.get(EVEN) or 0.0)
+    if _even > 0.0:
+        # one size asked for the part: the background, the wall and every passage, none of the caps below
+        max_cell = wall_cell = _even
+        passage_field = None
+    elif passage_radius and passage_radius.get("p05") and passage_radius.get("median"):
         from meshpipeline.engines.passage import size_caps
         _caps = size_caps(passage_radius, target=CFMESH_CELLS_ACROSS)
         max_cell = min(max_cell, _caps["max_cell"])
-        _asked = strategy.get("wall_cell")
-        # the wall size is the caps' own unless the builder asked for a finer one (a retry
-        # answering the resolution floor), which stands as asked
-        if _asked is None or float(_asked) >= _caps["wall_cell"]:
+        if _set <= 0.0:
             _band_r = float(passage_radius.get("band") or passage_radius["p05"])
-        wall_cell = min(wall_cell, _caps["wall_cell"])
+            wall_cell = min(wall_cell, _caps["wall_cell"])
+        elif _set > 1.001 * _caps["wall_cell"]:
+            _told.append(f"the wall cells are the {_set * 1e3:.4g} mm set: about "
+                         f"{CFMESH_CELLS_ACROSS * _caps['wall_cell'] / _set:.2g} of them cross the passage this mesher would "
+                         f"put {CFMESH_CELLS_ACROSS:g} across by itself ({_caps['wall_cell'] * 1e3:.3g} mm)")
     # NOTE-13: THE CONTROLS the user's words set, the one seam (control_appliers). Notes are read only on the kept 2D
     # route (agents/builder/invoke._read_flow_requirements; Opus's routes strip them, engineer/routes/hexcore.
     # commands_only), and a 2D case is external: the rows say each control is not applied there
     if _ask is not None:
         _ask.controls({"internal": False, "passage_d": 0.0, "wall_cell": wall_cell})
     _wall_asked = wall_cell
+    if _set > 0.0:
+        max_cell = background_for(max_cell, wall_cell)
+        max_halvings = max(int(max_halvings), OCTREE_HALVINGS)
     wall_cell = max(wall_cell, max_cell / float(2 ** max(1, int(max_halvings))))
     if wall_cell > _wall_asked * (1.0 + 1e-6) and strategy.get("wall_cell") is not None:
         _told.append(f"the wall cells were held at {wall_cell * 1e3:.4g} mm, not the {_wall_asked * 1e3:.4g} mm set: "
@@ -877,10 +938,14 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
     elif _band_r > 0.0:
         # ...and the internal band the same way, by the cells it must put across the band
         max_cell, wall_cell = internal_band_cells(max_cell, wall_cell, _band_r)
+    elif _set > 0.0:
+        wall_cell = snap_to_octree(max_cell, wall_cell)
     # PASSAGE CEILING: neither the wall band nor a refinement box may cut finer than 40 cells
     # across the narrowest passage (the top of industry practice). A builder that asked for
     # 79 across turned a tee into 16.4 M hexes, an 886 MB deliverable and a 161-minute run.
     _floor = float(_caps.get("wall_cell_floor") or 0.0)
+    if _set > 0.0:
+        _floor = min(_floor, wall_cell)
     wall_cell = max(wall_cell, _floor)
     _ask_local, _ask_boxes = "", []
     if _ask is not None:
@@ -922,7 +987,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         if str(_pn) in _missed:
             _c = 0.5 * min(_c, wall_cell)
         if 0.0 < _c < wall_cell and _pn != wall_patch:
-            _port_cells[str(_pn)] = max(_c, _floor, max_cell / float(2 ** 12))
+            _port_cells[str(_pn)] = max(_c, _floor, max_cell / float(2 ** OCTREE_HALVINGS))
     _local = "".join(f"    {_pn} {{ cellSize {_c:.6g}; }}\n" for _pn, _c in _port_cells.items())
     _picked = ""
     if _ask is not None:
@@ -971,7 +1036,10 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         # locally, in their boxes; the band and the background keep their cells (PLAN-cfd-1)
         from meshpipeline.engines.resolution_policy import factor_of
         _rung = factor_of(ws)
-        _detect = NARROW_DETECT_FACTOR * CFMESH_MIN_CELLS_ACROSS * _rung
+        # (a wall size that was set holds in the narrow places too: only one it would close is made finer, and told)
+        _across, _least = ((CFMESH_CELLS_ACROSS, CFMESH_MIN_CELLS_ACROSS) if _set <= 0.0 else
+                           (GS.MIN_ACCEPTED_CELLS, GS.MIN_ACCEPTED_CELLS))
+        _detect = NARROW_DETECT_FACTOR * _least * _rung
 
         _n_layers = max(0, int(strategy.get("n_layers", 0)))
 
@@ -1003,7 +1071,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         # the passage the wall points bound - priced at its fluid, a valve cage adapter's boxes
         # read 2.3 M and cartesianMesh made 20.2 M cells (lab, 2026-10-21)
         _gap = GS.plan_gaps(_regions_at, cell_m=wall_cell, budget=_limit, limit=_limit,
-                            base_cells=_base, target=CFMESH_CELLS_ACROSS * _rung,
+                            base_cells=_base, target=_across * _rung,
                             accept_fewer=accept_fewer, whole_box=True)
         _gap.write(ws)
         _narrow = list(_gap.regions)
@@ -1016,7 +1084,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
             # slit got 0.425 mm cells, cfMesh kept the larger region and two outlets came back with
             # no faces. What is left of the limit goes to the other spots, as before.
             _left = 0.5 * float(cell_budget or _limit)
-            _spots = list(_regions_at(CFMESH_CELLS_ACROSS * _rung))
+            _spots = list(_regions_at(_across * _rung))
             if _spots:
                 _necks, _neck_stop = neck_plan(
                     passage_surfaces(ws, surface_file), wall_patch, _spots, wall_cell=wall_cell,
@@ -1031,7 +1099,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                                f" - STOP: {_neck_stop}" if _neck_stop else "")
             _narrow = list(_necks) + (list(narrow_passage_regions(
                 passage_field[0], passage_field[1], cell_m=wall_cell, areas=_areas,
-                target=CFMESH_CELLS_ACROSS * _rung, detect=_detect,
+                target=_across * _rung, detect=_detect,
                 budget_cells=_left, whole_box=True) or []) if _left > 0.0 else [])
         _narrow_note = (_gap.words(wall_cell) + (". What would hold the rule: " + " ".join(
             f"({i}) {o}" for i, o in enumerate(_gap.options(), 1))
@@ -1088,9 +1156,10 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                                theirs=_CN.user_count(_ask) is not None)
         if not _thin_note:
             (ws / _TB.FILE).unlink(missing_ok=True)
-    # the builder's own regions stop at the ceiling; a narrow passage's box is sized for it
-    _blocks = (_object_refinement_blocks([*(strategy.get("features") or []), *(_ask_boxes if _ask else [])],
-                                         cell_floor=_floor)
+    # (a region's size that was set stands as the wall's does; a narrow passage's box is sized for it)
+    _own = _stepped(strategy.get("features") or [], max_cell)
+    _blocks = (_object_refinement_blocks(_own)
+               + _object_refinement_blocks(_ask_boxes if _ask else [], cell_floor=_floor)
                + _object_refinement_blocks(
                    [{"name": f"narrowPassage{i}", "type": "box", "cellSize": b["cell_needed_m"],
                      "centre": [0.5 * (b["min"][k] + b["max"][k]) for k in range(3)],
@@ -1131,6 +1200,8 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         # the wake's boxes are in the cells the run is planned at, so the machine is chosen for them and the size
         # brake measures the octree against what the case really makes (a protected near wake can cost past the body)
         _add_to_plan(plan, _wp.cells)
+    # (the regions sized by the user or Opus: unplanned, the size brake stopped the mesh they were asked for - lab, 22 Dec)
+    _add_to_plan(plan, _planned_total(base=0.0, narrow=[], wall_cell=wall_cell, max_cell=max_cell, features=_own) or 0.0)
     if _blocks:
         dict_parts.append("objectRefinements\n{\n" + "\n".join(_blocks) + "\n}\n")
 
@@ -1145,8 +1216,8 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                                        n_layers=max(0, int(strategy.get("n_layers", 0))))
     _planned = _planned_total(
         base=_planned_base, narrow=_narrow, wall_cell=wall_cell, max_cell=max_cell,
-        features=[*(strategy.get("features") or []), *(_ask_boxes if _ask else []), *_wake_boxes],
-        cell_floor=_floor)
+        features=[*_own, *(_ask_boxes if _ask else []), *_wake_boxes],
+        cell_floor=_floor if _ask else 0.0)
     if _planned and _thin_cells:
         _planned = int(float(_planned) + _thin_cells)
     if _ask is not None and _planned:
@@ -1185,7 +1256,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         # a level coarser at a time: the wall first, then - once the wall is the background, as in a
         # passage the band fills - the background with it
         _med = float((passage_radius or {}).get("median") or 0.0)
-        w, m, est, levels = ((wall_cell, max_cell, _asked, 0) if _user_count else
+        w, m, est, levels = ((wall_cell, max_cell, _asked, 0) if _user_count or _even else
                              coarser_wall(_priced, est=_asked, wall_cell=wall_cell, max_cell=max_cell,
                                           limit=_limit, median_radius=_med))
         _box_cells = box_cost(_narrow, w, whole_box=True)
@@ -1213,7 +1284,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                 except (TypeError, ValueError):
                     continue
                 if 0.0 < _c < w and _pn != wall_patch and str(_pn) not in _port_cells:
-                    _port_cells[str(_pn)] = max(_c, _floor, max_cell / float(2 ** 12))
+                    _port_cells[str(_pn)] = max(_c, _floor, max_cell / float(2 ** OCTREE_HALVINGS))
             _local = "".join(f"    {_pn} {{ cellSize {_c:.6g}; }}\n" for _pn, _c in _port_cells.items())
             if _ask is not None:
                 _local += _ask_local
@@ -1818,6 +1889,12 @@ def configure_staged(workspace, *, t: dict, srcs: dict, wall_key: str, declarati
         _why = str(summary["neck_stop"])
         neck_stop_refusal(_why).write(workspace)
         return {"success": False, "error": _why, **summary}
+    from meshpipeline.contracts.mesh_machine import ceiling_cells
+    if strategy.get(EVEN) and int(summary.get("planned_cells") or 0) > ceiling_cells():
+        from meshpipeline.engines.count_aim import CLASH
+        return {"success": False, "error": (
+            f"{CLASH}cells of {float(strategy[EVEN]) * 1e3:.3g} mm come to about {int(summary['planned_cells']):,} cells here, "
+            f"and the largest machine meshes {ceiling_cells():,}. A coarser size or fewer layers brings it under that")}
     _sizes = list((t.get("binding") or {}).get("size_notes") or [])
     # what the staging decided by itself is told with the build (engineer/routes/foam_cfd reads `told`), beside the
     # plan's own budget and thin-spot lines
@@ -1980,6 +2057,29 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
     return {"success": True, "wrote": ["system/meshDict"], "topology": "external", **summary}
 
 
+#: cartesian2DMesh meshes in x-y: a section across another axis is turned there, and the mesh back (engines/cfmesh/native)
+TURN_FILE = "turned_2d.json"
+
+
+def turned(v, axis: int):
+    """Points (.., 3) with `axis` brought to z, the axes passed round in order (a rotation, so nothing is mirrored)."""
+    import numpy as np
+    return np.roll(np.asarray(v, float), 2 - int(axis), axis=-1)
+
+
+def turned_back(v, axis: int):
+    import numpy as np
+    return np.roll(np.asarray(v, float), int(axis) - 2, axis=-1)
+
+
+def _turned_feature(f: dict, axis: int) -> dict:
+    out = {**f, **{k: turned(f[k], axis).tolist() for k in ("centre", "p0", "p1") if f.get(k) is not None}}
+    if f.get("lengthX") is not None:
+        out.update(zip(("lengthX", "lengthY", "lengthZ"), turned([f["lengthX"], f["lengthY"], f["lengthZ"]], axis).tolist(),
+                       strict=True))
+    return out
+
+
 def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, surface=None,
                            wall_patch: str, contract_patches: list, args: dict,
                            cell_budget: int) -> dict:
@@ -2009,6 +2109,10 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
     _solids = {n: drop_degenerate(v) for n, v in read_stl_solids(ws / geometry_file).items()}
     _regions = stage_regions({n: v for n, v in _solids.items() if v} if len(_solids) > 1 else {},
                              body_walls(_inplane) or [wall_patch])
+    axis = int(args.get("axis", 2))
+    if axis != 2:
+        body, _regions = turned(body, axis).tolist(), {n: turned(t, axis).tolist() for n, t in _regions.items()}
+        strategy = {**strategy, "features": [_turned_feature(f, axis) for f in strategy.get("features") or []]}
     zs = [v[2] for t in body for v in t]
     z0, z1 = min(zs), max(zs)
     if not (z1 - z0) > 0:
@@ -2025,6 +2129,8 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
         dmin, dmax = domain_from_strategy(body_bbox, analysis["L"], strategy,
                                           request={**read_far_field_request(workspace),
                                                    "request_txt": read_request_txt(workspace)})
+    if axis != 2:
+        body_bbox, dmin, dmax = tuple(turned(b, axis).tolist() for b in body_bbox), *(turned(d, axis).tolist() for d in (dmin, dmax))
     # 2D: the far-field is a SIDE RIBBON over the body's exact z span (cartesian2DMesh
     # meshes one cell through the thickness; a z-padded or capped box breaks it).
     dmin[2], dmax[2] = z0, z1
@@ -2043,10 +2149,11 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
         else:
             _write_solid(fh, wall_patch, body)
         _write_solid(fh, _farfield, ff)
-    (ws / "geom_box.json").write_text(json.dumps({
-        "domain_min": [float(v) for v in dmin],
-        "domain_max": [float(v) for v in dmax],
-    }))
+    (ws / "geom_box.json").write_text(json.dumps({          # (in the part's own axes, as the finished mesh is)
+        "domain_min": turned_back(dmin, axis).tolist(), "domain_max": turned_back(dmax, axis).tolist()}))
+    (ws / TURN_FILE).unlink(missing_ok=True)
+    if axis != 2:
+        (ws / TURN_FILE).write_text(json.dumps({"axis": axis}))
     surface = _to_fms(ws, float(args.get("feature_angle", 30.0)), _DEFAULT_BASHRC)
 
     # renameBoundary carries ONLY the in-plane contract patches and NO default
@@ -2058,7 +2165,7 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
         workspace, surface_file=surface, wall_patch=wall_patch,
         patches=_inplane, body_bbox=body_bbox, L=analysis["L"],
         domain_min=dmin, domain_max=dmax, strategy=strategy,
-        cell_budget=cell_budget, default_boundary=False)
+        cell_budget=cell_budget, default_boundary=False, max_halvings=EXTERNAL_MAX_HALVINGS)
     # post-mesh merge of the tool's native top/bottom empties into the contract name
     (ws / "system").mkdir(parents=True, exist_ok=True)
     (ws / "system" / "createPatchDict").write_text(

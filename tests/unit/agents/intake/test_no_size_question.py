@@ -78,7 +78,6 @@ def kept(monkeypatch):
     box: dict = {"record": {}}
     monkeypatch.setattr(SPEC, "load", lambda sid: dict(box["record"]))
     monkeypatch.setattr(SPEC, "save", lambda sid, rec: box.__setitem__("record", dict(rec)))
-    KP.settle_a_shell(monkeypatch)
     monkeypatch.setattr(SPEC, "_facts", lambda sid: FACTS)
     from meshpipeline.application import geometry_check
     monkeypatch.setattr(geometry_check, "read_check", lambda sid: {})

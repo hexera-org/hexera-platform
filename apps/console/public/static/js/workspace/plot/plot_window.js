@@ -165,7 +165,7 @@ export function createPlotWindow(deps) {
   function mount(el, ctx) {
     S.el = el;
     el.classList.add("wpl-win", "wsp");
-    S.tree = createTree({ ticks: true });
+    S.tree = createTree({ ticks: true, onPoint: point });
     S.add = h("button", { type: "button", class: "wsp-add", hidden: true, onclick: addPlot }, "Add plot");
     S.head = h("div", { class: "wpl-head wsp-head" }, S.tree.btn, h("h2", { class: "wpl-title wsp-title" }, "Plot"), S.add);
     S.list = h("div", { class: "wsp-list" });
@@ -593,11 +593,17 @@ export function createPlotWindow(deps) {
     p.result = drawChart(p.chart, {
       kind: p.spec.kind, spec: p.spec, series: p.data.series, hists: p.data.hists,
       fields: S.fields || [], width, height,
-      onHover: (info, node) => showTip(info, node), onLeave: hideTip, onPick: openBuild,
+      onHover: (info, node) => showTip(info, node), onLeave: hideTip, onPick: openBuild, onPoint: point,
     });
+    if (S.pointed) p.result.light(S.pointed);
   }
 
   /* ------------------------------------------------------------------ hover and click ------------------------- */
+  /* builds pointed at, in the tree or on any plot, stand out on every plot */
+  function point(builds) {
+    S.pointed = builds;
+    S.plots.forEach((p) => { if (p.result) p.result.light(builds); });
+  }
   function showTip(info, node) {
     if (!S.el || !S.tip) return;
     const kids = [h("div", {}, info.words)];

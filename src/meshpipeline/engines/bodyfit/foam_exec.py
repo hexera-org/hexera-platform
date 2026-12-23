@@ -55,7 +55,7 @@ _CM = {
 #: "mesher"), said as the mesh check
 CHECK_KIND = "mesher"
 CHECK_PLAIN = "mesh check"
-#: how often a checkMesh or foamToVTK run is looked at (seconds): each run is a few seconds, so the watch's own 5 s
+#: how often a checkMesh run is looked at (seconds): each run is a few seconds, so the watch's own 5 s
 #: step was up to half of it (LAD-cfd-tmp96: a local rework checks the mesh after every area)
 FOAM_POLL_S = 1.0
 
@@ -83,11 +83,13 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
     cmd = f"source {bashrc} >/dev/null 2>&1 && checkMesh -constant{_reg}"
     import subprocess
 
+    from meshpipeline.engines.binary_twin import binary_twin
     from meshpipeline.engines.watched_step import run_captured, stop_words
     try:
         # INT-tmp48: checkMesh runs to its end while its log moves (one section after another); no clock stops it
-        proc = run_captured(["bash", "-lc", cmd], CHECK_KIND, log_path=ws / f"log.checkMesh{region and '.' + region}",
-                            cwd=ws, env=_foam_env(), plain=CHECK_PLAIN, poll_s=FOAM_POLL_S)
+        with binary_twin(ws, bashrc=bashrc, region=region) as case:
+            proc = run_captured(["bash", "-lc", cmd], CHECK_KIND, log_path=ws / f"log.checkMesh{region and '.' + region}",
+                                cwd=case, env=_foam_env(), plain=CHECK_PLAIN, poll_s=FOAM_POLL_S)
     except subprocess.TimeoutExpired as exc:
         # #31: A BUILT MESH IS NEVER DROPPED BECAUSE ITS CHECK WAS STOPPED - the check is unmeasured, said plainly, and the
         # mesh stands as sound with a check missed (no fatal defect was read), never thrown away
@@ -144,26 +146,6 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
         except Exception:
             pass
     return q
-
-
-def export_volume_vtk(workspace, *, bashrc: str = _DEFAULT_BASHRC) -> str | None:
-    """The volume view (VTK) of the case's polyMesh. INT-tmp48: watched, never clocked; a stopped export is logged and
-    the mesh stands (an export never loses a mesh)."""
-    ws = Path(workspace)
-    reason = scan_case_dicts(ws)
-    if reason:
-        logger.warning("export_volume_vtk: %s", reason)
-        return None
-    cmd = f"source {bashrc} >/dev/null 2>&1 && foamToVTK -constant -noFaceZones"
-    from meshpipeline.engines.watched_step import run_captured
-    try:
-        run_captured(["bash", "-lc", cmd], "export", log_path=ws / "log.foamToVTK", cwd=ws, env=_foam_env(),
-                     plain="writing of the mesh view", poll_s=FOAM_POLL_S)
-    except Exception:
-        logger.exception("export_volume_vtk: foamToVTK failed")
-        return None
-    hits = sorted(ws.glob("VTK/**/internal.vtu"))
-    return str(hits[0].relative_to(ws)) if hits else None
 
 
 _DECOMPOSE_DICT = ("FoamFile {{ version 2.0; format ascii; class dictionary; object decomposeParDict; }}\n"

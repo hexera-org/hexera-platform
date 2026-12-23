@@ -57,7 +57,7 @@ def test_a_size_on_an_edge_is_a_band_along_it_marked_on_the_faces_either_side(tm
     assert marks["F3"]["what"] == "size" and "line_m" not in marks["F3"]
 
 
-def test_a_band_mark_is_held_along_the_edge_and_a_coarser_band_leaves_the_wall():
+def test_a_band_mark_is_held_along_the_edge_and_a_coarser_one_leaves_the_faces_either_side():
     X = np.array([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0], [20, 0, 0], [20, 10, 0]], float)
     per = {1: np.array([[0, 1, 2], [0, 2, 3]]), 2: np.array([[1, 4, 5], [1, 5, 2]])}
     pts = (X[np.vstack(list(per.values()))].mean(axis=1) * 1e-3).tolist()
@@ -66,8 +66,11 @@ def test_a_band_mark_is_held_along_the_edge_and_a_coarser_band_leaves_the_wall()
     assert fine["surfaces"] == [1, 2] and fine["kind"] == "finer"
     assert np.allclose(fine["pts_mm"][:, 0], 10.0)                         # held along the edge only
     coarse = MKS.match([{"id": "C2", "what": "size", "mm": 50.0, "pts_m": pts, "line_m": line}], per, X, 6.0)[0]
-    assert coarse["kind"] == "kept"                                         # never coarsens the faces either side
-    assert not MKS.Sizer([coarse], 0.3).active
+    s = MKS.Sizer([coarse], 0.3)
+    s.hold(None, "C2", 50.0, curves=(), by_name=True)
+    s.held[(1, 7)] = (50.0, "asked:C2")
+    assert coarse["kind"] == "coarser" and s(1, 7, 10, 5, 0, 1.5) == 50.0    # the edge itself, over the engine's own
+    assert s(2, 1, 9.5, 5, 0, 1.5) == 1.5                                   # never coarsens the faces either side
 
 
 def test_faces_meshed_as_one_are_a_gmsh_compound_and_never_bare():
@@ -126,6 +129,16 @@ def test_the_built_size_is_said_on_the_row_and_a_miss_says_why(tmp_path):
     # (the rule measured there is named, never the plan's points per circle, which set nothing here)
     assert "sharp_edges" in applied[0]["note"] and "per circle" not in applied[0]["note"]
     assert applied[1]["note"].endswith("(built 0.31 mm)")
+
+
+@pytest.mark.parametrize(("rep", "why"), (
+    ({"surface": {"why": "a triangle file"}, "wrap": {"reason": "stl"}}, "remeshed as one from its triangles (a triangle file)"),
+    ({"surface": {"marks_why": "the marked faces were not sized (ValueError)"}}, "were not sized (ValueError)")))
+def test_a_size_the_wall_could_not_take_on_a_face_is_never_said_as_done(tmp_path, rep, why):
+    (tmp_path / "bodyfit_report.json").write_text(json.dumps(rep))
+    applied = [{"id": "C1", "op": "size", "done": True, "note": "cells of 0.5 mm on F7"}]
+    HC._built_marks(tmp_path, {"marks": [{"id": "C1", "what": "size"}]}, applied)
+    assert not applied[0]["done"] and "not on the mesh" in applied[0]["note"] and why in applied[0]["note"]
 
 
 def test_a_size_finer_than_the_engines_floor_lowers_the_walls_smallest_cell():

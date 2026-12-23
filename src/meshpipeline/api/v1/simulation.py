@@ -9,7 +9,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.api import pagination
@@ -538,7 +538,7 @@ def worker_wake_estimate(job) -> int | None:
 @router.get("/{job_id}/surface")
 async def get_surface(request: Request, job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                       organization_id: str = Depends(org_dep)):
-    from meshpipeline.api.middleware.pieces import in_pieces
+    from meshpipeline.api.v1.mesh_reply import mesh_reply
     from meshpipeline.application.held_payload import Held
     held = await _viewer_read(job_id, owner_id, Held, organization_id=organization_id)
     surface = held.data.get("surface")
@@ -551,7 +551,7 @@ async def get_surface(request: Request, job_id: uuid.UUID, owner_id: str = Depen
     up = await _up_axis_of(job_id, owner_id, organization_id)
     if up:
         out["up_axis"] = up
-    return in_pieces(request, held.pieces(out), media_type="application/json")
+    return mesh_reply(request, held, out)
 
 
 async def _up_axis_of(job_id: uuid.UUID, owner_id: str, organization_id: str) -> str | None:
@@ -596,35 +596,20 @@ async def get_surface_vtk(request: Request, job_id: uuid.UUID, owner_id: str = D
 
 
 @router.get("/{job_id}/section.bin")
-async def get_section_volume(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+async def get_section_volume(job_id: uuid.UUID, at: int | None = Query(None, ge=0),
+                             size: int | None = Query(None, alias="bytes", ge=1), owner_id: str = Depends(owner_dep),
                              organization_id: str = Depends(org_dep)):
-    """THE INSIDE OF AN FEA SOLID for the viewer's Section (engines/fea_section): the tetrahedra, their neighbours and
-    each element's quality, packed small and read the first time Section is turned on. Passed on from the store a piece
-    at a time, gzipped as stored (the browser unpacks it). 404 when the job stored none - the view then clips the
-    surface."""
-    from fastapi.responses import StreamingResponse
-
-    from meshpipeline.contracts.object_storage import get_object_store
-    from meshpipeline.engines.fea_section import SECTION_LOGICAL_KEY
-    from meshpipeline.persistence.repositories.artifact_repository import ArtifactRepository
-
+    """THE INSIDE OF THE MESH for the viewer's Section (api/v1/inside_reply), read the first time Section is turned on:
+    a flow mesh's a piece at a time (`at`, `bytes`)."""
+    from meshpipeline.api.v1.inside_reply import inside_reply
+    from meshpipeline.application.build_mesh import BuildMesh
     async with get_db() as db:
         job = await svc.get_job(db, job_id, owner_id, organization_id=organization_id)
         if not job:
             raise HTTPException(404, "Job not found")
         if _is_cancelled(job):
             raise HTTPException(404, "This run was cancelled; it has no delivered mesh")
-        row = await ArtifactRepository().get_by_logical_key(db, job_id, SECTION_LOGICAL_KEY)
-    if row is None:
-        raise HTTPException(404, "No section view was stored for this job")
-    try:
-        stored = await asyncio.to_thread(lambda: get_object_store().open_pieces(object_key=row.storage_key))
-    except Exception as exc:  # noqa: BLE001 - the object store is a dependency, not the caller
-        logger.warning("section view unreadable for job %s: %s", job_id, type(exc).__name__)
-        raise HTTPException(503, "The section view is temporarily unavailable") from exc
-    return StreamingResponse(stored, media_type="application/octet-stream",
-                             headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600",
-                                      "X-Content-Type-Options": "nosniff"})
+    return await inside_reply(BuildMesh(number=0, job_id=str(job_id)), at, size)
 
 
 @router.get("/{job_id}/report.html")
@@ -925,6 +910,7 @@ async def _change_request(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, 
     from meshpipeline.agents.intake import change_reply
     from meshpipeline.application import change_request as CR
     from meshpipeline.application import dispute_operation
+    from meshpipeline.application.run_facts import mesher_of_job
     from meshpipeline.persistence.repositories.job_repository import JobRepository
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
 
@@ -945,7 +931,7 @@ async def _change_request(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, 
         facts, _marks = await asyncio.to_thread(_change_facts, flags, comment, session_id=_intake.session_id,
                                                 payload=parent_payload, started=_run_start(parent),
                                                 ended=getattr(parent, "ended_at", None),
-                                                engine=CR.delivered_engine(parent))
+                                                engine=mesher_of_job(parent))
 
         def _out(new_id, text: str) -> DisputeOut:
             return DisputeOut(job_id=new_id, dispute_of=job_id, flags=len(body.flags), kind=facts.kind, reply=text,
@@ -983,7 +969,7 @@ async def _change_request(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, 
                                         brief=CR.brief_line(comment or "; ".join(
                                             f"mark {m['mark']}: {m['asked']}" for m in facts.each_mark),
                                             facts.faces, of_job_id=str(job_id)),
-                                        engine=CR.delivered_engine(parent))
+                                        engine=mesher_of_job(parent))
             await db.commit()
 
     if new_job is not None:

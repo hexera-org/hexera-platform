@@ -1,7 +1,7 @@
 # Responsibility: Run a body-fitted plan where the mesh is built (the mesh image): the closed-solid test and wall surface, route A, route B when A misses a check, the pick, and an OpenFOAM case measured the way every polyMesh engine is measured; and give the pipeline the engine's runtime names.
 # Owns: the native run (bodyfit_mesh.py stages, gmshToFoam, the wall retype, snappyHexMesh layers-only for route B, checkMesh, the layer census, the volume export), its time and its record.
 # Boundaries: no plan is chosen here (engines/bodyfit/plan.py); the OpenFOAM-family finalize, quality reading and solvability are this bundle's engine-local copies of cfMesh's.
-# Collaborates with: engines/dispatch.py (_run_bodyfit_local), engines/bodyfit/adapter.py (forwards here), engines/bodyfit/finalize.py (calls back by name: check_mesh, write_manifest, read_stl_solids, inspect_stl, export_volume_vtk, build_review_msh, review_geometry_stls).
+# Collaborates with: engines/dispatch.py (_run_bodyfit_local), engines/bodyfit/adapter.py (forwards here), engines/bodyfit/finalize.py (calls back by name: check_mesh, write_manifest, read_stl_solids, inspect_stl, build_review_msh, review_geometry_stls).
 from __future__ import annotations
 
 import json
@@ -13,11 +13,14 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 from meshpipeline.cad.cad_tessellate import tessellate_to_stl as _cad_tessellate_to_stl
 
 # THE ENGINE'S DECLARED NAMESPACE (as in engines/cfmesh/cfmesh_runner.py): the finalize resolves these by name
 # off the engine it is handed, so each import below is used at run time.
 from meshpipeline.cad.stl_io import inspect_stl, read_stl_solids  # noqa: F401
+from meshpipeline.engines.bodyfit import count_again as CNT
 from meshpipeline.engines.bodyfit import hexcore as HX
 from meshpipeline.engines.bodyfit import hexcore_block as HB
 from meshpipeline.engines.bodyfit import last_rung as LR
@@ -28,10 +31,10 @@ from meshpipeline.engines.bodyfit.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
     _foam_env,
     check_mesh,
-    export_volume_vtk,
 )
 from meshpipeline.engines.bodyfit.solvability import check_solvability  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.bodyfit.staging import stage_cad
+from meshpipeline.engines.cfd_cell_measures import read_once
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.mesher_stage import note as note_stage
 from meshpipeline.engines.signs_of_life import FILE as LIFE
@@ -125,10 +128,8 @@ INNER_WATCHED = {"wrap": "_wrap"}
 #: progress_watch "mesher"), and the step in plain words for the user's sentence
 FOAM_KIND = {"snappyHexMesh": ("cubes", "cutting of the cubes")}
 FOAM_PLAIN = {"gmshToFoam": "conversion of the mesh", "mergeMeshes": "joining of the meshes",
-              "stitchMesh": "joining of the cubes and the tetrahedra", "blockMesh": "cube block",
-              "subsetMesh": "cut of the cubes", "decomposePar": "split of the mesh across the cores",
-              "reconstructParMesh": "joining of the mesh from the cores", "checkMesh": "mesh check",
-              "foamToVTK": "writing of the mesh files"}
+              "subsetMesh": "cut of the closed-off air", "decomposePar": "split of the mesh across the cores",
+              "reconstructParMesh": "joining of the mesh from the cores", "checkMesh": "mesh check"}
 _POLYMESH = ("points", "faces", "owner", "neighbour", "boundary")
 
 
@@ -259,7 +260,9 @@ def _foam(ws: Path, cmd: str, log: str, *, bashrc: str, kind: str = "", plain: s
     """One OpenFOAM command in `ws`, its output in `log`. INT-tmp48: it runs to its end while its log moves (a new
     line, an iteration) and is stopped only on a stall or a crawl (watched_step.StepStopped) or by the memory guard -
     never at a time of ours (LAD-cfd-tmp69 too: `timeout`, a caller's old limit, is never read)."""
+    from meshpipeline.engines.cfd_cell_measures import let_go
     from meshpipeline.engines.watched_step import run_step
+    let_go()
     k, p = foam_kind(cmd)
     proc = run_step(["bash", "-lc", f"source {bashrc} >/dev/null 2>&1 && {cmd}"], kind or k, cwd=ws, env=_foam_env(),
                     log_path=ws / log, log_mode="w", plain=plain or p)
@@ -287,7 +290,9 @@ def _stage(ws: Path, stage: str, *, threads: int, extra: tuple[str, ...] = (), m
     clock. `timeout` (a caller's old limit) is accepted and never read: the platform's run wall owns the job's end.
     `window_s`: a shorter stall window this part's own record gives (a wall fix: _fix_window)."""
     from meshpipeline.engines import progress_watch as PW
+    from meshpipeline.engines.cfd_cell_measures import let_go
     from meshpipeline.engines.watched_step import run_step
+    let_go()
     if stage in _STAGE_STEP:
         note_stage(ws, _STAGE_STEP[stage], stage)
     inner = stage in INNER_WATCHED          # one watch decides: the inner one (INNER_WATCHED)
@@ -352,37 +357,72 @@ def _snappy_layers(ws: Path, *, bashrc: str, ranks: int) -> int:
 
 
 def _check(ws: Path, *, bashrc: str) -> dict:
+    """checkMesh's own report of the mesh as it is now. What is measured from the mesh next (its volumes, its cells by
+    kind, its worst fill cell, the wall layers) is worked out while checkMesh runs, for whoever holds the read
+    (cfd_cell_measures.read_once)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from meshpipeline.engines import cfd_cell_measures as CM
     note_stage(ws, "checking", "checking the cells")
     (ws / QUALITY_FILE).unlink(missing_ok=True)
-    return check_mesh(ws, bashrc=bashrc)
+    shutil.rmtree(ws / "constant" / "polyMesh" / "sets", ignore_errors=True)       # (another mesh's, if any)
+
+    def measured() -> None:
+        m = CM.read(ws) if CM.fits(ws)[0] else None
+        if m is not None:
+            CM.measure_read(m)
+            CM.kind_of_cells(m)
+    with ThreadPoolExecutor(1) as beside:
+        if CM.holding():
+            beside.submit(measured)
+        return check_mesh(ws, bashrc=bashrc)
 
 
-def _check_mended(ws: Path, *, bashrc: str) -> tuple[dict, dict]:
-    """checkMesh, and LAD-cfd-tmp83 when it found highly skewed faces on a sound mesh: those faces mended where they
-    are (engines/bodyfit/skew_mend) and the mesh checked again. (the check, the mend's record or {})."""
-    q = _check(ws, bashrc=bashrc)
-    if q.get("fatal") or not int(q.get("skew_faces") or 0):
-        return _band_mended(ws, q, {}, bashrc=bashrc)
+def _check_mended(ws: Path, *, bashrc: str, mended: dict | None = None) -> tuple[dict, dict]:
+    """checkMesh, with LAD-cfd-tmp83's mend of the highly skewed faces where they are (engines/bodyfit/skew_mend): before
+    it when the mesh was still in memory (`mended`, the join's record), else after a check that found such faces on a
+    sound mesh, and the mesh checked again. (the check, the mend's record or {})."""
     from meshpipeline.engines.bodyfit import skew_mend as SM
-    # (tried however many and however skewed they are: it goes on while it squares them and stops itself when it does not)
-    t = time.monotonic()
-    rec = SM.mend(ws)
-    if rec.get("changed"):
+
+    def again() -> dict:
         shutil.rmtree(ws / "constant" / "polyMesh" / "sets", ignore_errors=True)
-        again = _check(ws, bashrc=bashrc)
-        if again.get("fatal") or int(again.get("failed_checks") or 0) > int(q.get("failed_checks") or 0):
+        return _check(ws, bashrc=bashrc)
+
+    def fails(q: dict) -> tuple[bool, int]:
+        return bool(q.get("fatal")), int(q.get("failed_checks") or 0)
+    t = time.monotonic()
+    built: dict | None = None
+    if mended is not None:
+        rec, q = mended, again()
+    else:
+        built = q = _check(ws, bashrc=bashrc)
+        if built.get("fatal") or not int(built.get("skew_faces") or 0):
+            return _band_mended(ws, built, {}, bashrc=bashrc)
+        # (tried however many and however skewed they are: it goes on while it squares them and stops itself when it
+        # does not)
+        rec = SM.mend(ws)
+        if rec.get("changed"):
+            q = again()
+    if rec.get("changed"):
+        if built is None and fails(q) > (False, int(bool(q.get("skew_faces")))):
+            # more than skewness is missed: the mesh as it was built is checked too
+            SM.swap(ws)
+            built = again()
+            SM.swap(ws)
+        if built is not None and fails(q) > fails(built):
             # never expected (every moved cell is checked the right way out): the mesh as built is put back
             logger.warning("bodyfit: the skew mend did not pass the check; the mesh as built is kept")
-            SM.restore(ws)
-            again = _check(ws, bashrc=bashrc)
+            SM.swap(ws)
+            q = again()
             rec.update(changed=False, undone=True)
         else:
-            rec.update(skew_faces_before=int(q.get("skew_faces") or 0),
-                       skew_faces_after=int(again.get("skew_faces") or 0),
-                       max_skewness_before=q.get("max_skewness"), max_skewness_after=again.get("max_skewness"))
+            if built is not None:
+                rec.update(skew_faces_before=int(built.get("skew_faces") or 0),
+                           max_skewness_before=built.get("max_skewness"))
+            rec.update(skew_faces_after=int(q.get("skew_faces") or 0), max_skewness_after=q.get("max_skewness"))
         SM.drop_backup(ws)
-        q = again
-    rec["seconds"] = round(time.monotonic() - t, 1)
+    if rec:
+        rec["seconds"] = round(time.monotonic() - t, 1)
     return _band_mended(ws, q, rec, bashrc=bashrc)
 
 
@@ -391,34 +431,36 @@ BAND_MEND_FILE = "band_mend.json"
 
 
 def _band_mended(ws: Path, q: dict, rec: dict, *, bashrc: str) -> tuple[dict, dict]:
-    """LAD-cfd-tmp95: when the plan asks a non-orthogonality limit (the engineer's set_quality_limits max_non_ortho)
-    and a sound mesh is past it, the band faces past it are squared by moving free band points only
-    (engines/bodyfit/band_mend) and the mesh checked again; a check that comes back worse puts the points back.
+    """LAD-cfd-tmp95: a sound mesh past the non-orthogonality limit asked (the engineer's set_quality_limits
+    max_non_ortho), else past the check's own (contracts/quality_limits), has its band faces past it squared where they
+    are (engines/bodyfit/band_mend: cells joined, points moved) and is checked again; a check that comes back worse puts
+    the mesh back.
     Never raises; the record goes into `rec["band_mend"]` and beside the case."""
     try:
-        lim = (_spec_of(ws).get("_limits") or {}).get("max_non_ortho")
-        if lim is None or q.get("fatal") or q.get("max_non_ortho") is None or float(q["max_non_ortho"]) <= float(lim):
+        from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT
+        lim = (_spec_of(ws).get("_limits") or {}).get("max_non_ortho") or NON_ORTHO_LIMIT
+        if q.get("fatal") or q.get("max_non_ortho") is None or float(q["max_non_ortho"]) <= float(lim):
             return q, rec
         from meshpipeline.engines.bodyfit import band_mend as BM
-        pts = ws / "constant" / "polyMesh" / "points"
-        backup = pts.with_name("points.before_band_mend")
-        if pts.exists():
-            shutil.copyfile(pts, backup)
+        pm = ws / "constant" / "polyMesh"
+        backup = ws / "before_band_mend" / "polyMesh"     # (by this name the case's own check reads it as mesh data, not a dictionary)
+        shutil.rmtree(backup.parent, ignore_errors=True)
+        shutil.copytree(pm, backup, ignore=shutil.ignore_patterns("sets"))
         bm = BM.mend_non_ortho(ws, float(lim))
         if bm.get("changed"):
             shutil.rmtree(ws / "constant" / "polyMesh" / "sets", ignore_errors=True)
             again = _check(ws, bashrc=bashrc)
             if again.get("fatal") or int(again.get("failed_checks") or 0) > int(q.get("failed_checks") or 0):
                 logger.warning("bodyfit: the band mend did not pass the check; the mesh as built is kept")
-                shutil.copyfile(backup, pts)
-                shutil.rmtree(ws / "constant" / "polyMesh" / "sets", ignore_errors=True)
+                shutil.rmtree(pm)
+                shutil.copytree(backup, pm)
                 again = _check(ws, bashrc=bashrc)
                 bm.update(changed=False, undone=True, why="the check came back worse after the mend; put back")
             else:
                 bm.update(max_non_ortho_checkmesh_before=q.get("max_non_ortho"),
                           max_non_ortho_checkmesh_after=again.get("max_non_ortho"))
             q = again
-        backup.unlink(missing_ok=True)
+        shutil.rmtree(backup.parent, ignore_errors=True)
         bm["words"] = BM.words(bm)
         (ws / BAND_MEND_FILE).write_text(json.dumps(bm, indent=1, default=float))
         rec = {**rec, "band_mend": bm}
@@ -445,9 +487,14 @@ def _census(ws: Path, walls: list[str], layers: int, first_m: float | None) -> d
     from meshpipeline.engines.layer_census import census, first_layer_quality
     if layers <= 0:
         return {}
+    from meshpipeline.engines import layer_walls as LW
     plan = _spec_of(ws)
     visc = float(plan.get("wall_visc_m") or 0.0)
-    per, why = census(ws / "constant" / "polyMesh", layers, walls, planned_first_m=first_m, visc_m=visc or None)
+    beside = LW.others(ws / "constant" / "polyMesh", walls)
+    per, why = census(ws / "constant" / "polyMesh", layers, [*walls, *beside], planned_first_m=first_m, visc_m=visc or None,
+                      beside=beside)
+    every = LW.of(per)
+    per = {n: v for n, v in per.items() if n not in beside}
     if not per:
         return {"layers_requested": layers, "layer_coverage_source": "unmeasured", "layer_census_note": why}
     faces = sum(v["faces"] for v in per.values()) or 1
@@ -459,7 +506,9 @@ def _census(ws: Path, walls: list[str], layers: int, first_m: float | None) -> d
            "layer_area_full_pct": round(100.0 * sum(v["area_with_full_layers"] * v["area_m2"]
                                                     for v in per.values()) / area, 2),
            "layer_area_any_pct": round(100.0 * sum(v["area_with_any_layer"] * v["area_m2"]
-                                                   for v in per.values()) / area, 2)}
+                                                   for v in per.values()) / area, 2),
+           # each wall's shares with every layer, fewer and none, and where - the ground's as well as the part's
+           LW.KEY: every}
     # CFDREQ-905: the two layer figures by wall area (beside the counts above, which the gates read), and the first
     # cell built against the plan's first layer (area-weighted over the walls)
     from meshpipeline.engines.layer_census import core_jump, layer_figures
@@ -613,16 +662,16 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
     entry: dict = {"route": route}
     rc, rec = _stage(ws, route, threads=threads, extra=("hexcore",) if cubes else ())
     entry.update({k: rec.get(k) for k in ("ok", "why", "cells", "elements3d", "volume_s", "layer_total_mm",
-                                          "bl_scale_share_reduced", "bl_scale_min", "bl_untangle_bad_left",
-                                          "wall_full_stack_share", "wall_reduced_share", "wall_collapsed_share",
-                                          "wall_full_built_share", "stack_layers_asked", "stack_layers_built",
+                                          "bl_scale_min", "bl_untangle_bad_left",
+                                          "wall_collapsed_share", "stack_layers_asked", "stack_layers_built",
                                           "layers_said", "fewer_layers", "a2_nodes_collapsed", "a2_factor", "wall_bare_share",
                                           "nodes_without_direction", "stitch_faces_shared_by_3_or_more",
                                           "stitch_boundary_faces_off_every_patch", "prisms", "step_bands",
-                                          "nodes_lowered_flat_top", "nodes_lowered_top_shape", "slot_rule",
+                                          "wall_share_lowered_flat_top", "lowered_flat_top_to", "nodes_lowered_top_shape", "slot_rule",
                                           "wall_slot_thinned_share", "wall_slot_bare_share", "slot_scale_min",
                                           "slot_first_layer_min_mm", "slot_gap_max_mm", "first_cells",
                                           "nodes_bare_asked", "plan_scale_min", "plan_scale_p50",
+                                          "first_short", "spread_nodes", "lean_back_nodes", "lean_back_faces_left", "lean_most_deg",
                                           "filler_hxt_retries", "filler_crossings_not_the_stack", "memory_fit",
                                           "p_stitch_estimate_gb", "p_stitch_room_gb", "p_stitch_cells",
                                           "fill_points_mm", "band_flat_lowered", "sharp_edge_nodes",
@@ -644,6 +693,7 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
             return entry
         shutil.rmtree(pm, ignore_errors=True)
         (ws / "constant").mkdir(exist_ok=True)
+        note_stage(ws, "joining", "joining the pieces")
         crc = _foam(ws, f"gmshToFoam {msh.name}", f"log.gmshToFoam.{route}", bashrc=bashrc)
         msh.unlink(missing_ok=True)
         missing = [f for f in _POLYMESH if not (pm / f).is_file() or (pm / f).stat().st_size == 0]
@@ -653,9 +703,10 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
         retype_walls(pm, [spec["wall_name"], *([str(spec["ground"]["name"])] if spec.get("ground") else [])])
         _drop_empty_default(pm)
     layered_b = route == "B" and int(spec.get("layers") or 0) > 0
+    mended = None
     if cubes and not layered_b:
         # LAD-cfd-23: the band of tetrahedra stitched to the cubes at the join
-        why = HB.join_core(ws, foam=_foam, bashrc=bashrc)
+        why, mended = HB.join_core(ws)
         if why:
             entry.update(why=f"hex core: {why}", seconds=round(time.monotonic() - t0, 1))
             return entry
@@ -681,15 +732,15 @@ def _route_once(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, 
             # band's join points the shrink slid are put back on the cubes' and the band is stitched to the cubes
             try:
                 entry.update(HB.pin_join(ws, spec))
-                why = HB.join_core(ws, foam=_foam, bashrc=bashrc)
+                why, mended = HB.join_core(ws)
             except (ValueError, KeyError, OSError, StopIteration) as exc:
                 why = f"the join could not be put back ({exc})"
             if why:
                 entry.update(why=f"hex core: {why}", seconds=round(time.monotonic() - t0, 1))
                 return entry
-    shutil.rmtree(pm / "sets", ignore_errors=True)
-    # LAD-cfd-tmp83: a handful of highly skewed faces are mended where they are before the route is weighed
-    q, mended = _check_mended(ws, bashrc=bashrc)
+    # LAD-cfd-tmp83: the highly skewed faces are mended where they are before the route is weighed
+    CNT.filled(spec, ws)
+    q, mended = _check_mended(ws, bashrc=bashrc, mended=mended)
     if mended:
         entry["skew_mend"] = mended
     entry["mesh_ok"] = bool(q.get("mesh_ok"))
@@ -836,11 +887,11 @@ def _route_p(ws: Path, spec: dict, *, bashrc: str, threads: int, record: dict,
 
 def _snappy_ranks(spec: dict | None = None) -> int:
     """REPEATABLE (engines/determinism.py): route B's snappy ranks. LAD-cfd-tmp73: from the vCPUs of the machine the
-    product gives this plan (bodyfit_mesh.tier_cpus) - never the box's CPU quota: a 10-CPU lab slot and the plan's
-    32-vCPU machine decomposed differently, and the decomposition is part of the result."""
+    run has (bodyfit_mesh.tier_cpus, engines/mesher_cores)."""
     from meshpipeline.engines import determinism as det
     from meshpipeline.engines.bodyfit.bodyfit_mesh import tier_cpus
-    ranks, basis = det.snappy_ranks(tier_cpus(spec or {}), 0)
+    from meshpipeline.engines.mesher_cores import CORES
+    ranks, basis = det.snappy_ranks(tier_cpus(spec or {}), 0, hard_max=CORES["hexcore"])
     det.note_setting("bodyfit_snappy_ranks", ranks, basis)
     return int(ranks)
 
@@ -858,7 +909,6 @@ def _route_a2(ws: Path, spec: dict, a: dict, *, bashrc: str, threads: int, recor
     broke; route A again with the stack thinned over the wall within reach of them (the stack plus 1.5 wall cells),
     the full stack elsewhere; again on each new mesh's places, at most len(A2_FACTORS) passes, each thinner. A's mesh
     is kept as polyMesh.A and the best pass as polyMesh.A2, whose record is returned."""
-    import numpy as np
 
     from meshpipeline.engines.bodyfit.bad_cells import bad_places
     n, g, h1 = int(spec.get("layers") or 0), float(spec.get("layer_growth") or 1.2), float(spec.get("first_m") or 0)
@@ -926,8 +976,8 @@ _CEILING_FILES = (REPORT_FILE, QUALITY_FILE, TIMING_FILE)
 def _over_ceiling_cells(ws: Path, out: dict) -> int:
     """The delivered mesh's cells when they are past plan.cell_ceiling on an external CAD run, else 0."""
     spec = P.read_spec(ws)
-    if spec.get("flow") == "internal" or (out.get("quality") or {}).get("wrap"):
-        return 0
+    if spec.get("flow") == "internal" or (out.get("quality") or {}).get("wrap") or spec.get(CNT.KEY):
+        return 0                # (a count asked sets the sizes itself, and its row says what came of it)
     cells = int((out.get("quality") or {}).get("cells") or 0)
     return cells if out.get("rc") == 0 and cells > P.cell_ceiling(spec) else 0
 
@@ -998,8 +1048,26 @@ def _out_of_memory(ws: Path, stop: HB.OutOfMemoryStop, plan_text: str | None) ->
     return out
 
 
+def _run_counted(ws: Path, *, timeout: int, bashrc: str) -> dict:
+    """One hex core run, started over at another wall cell while the count asked is worth another try (count_again)."""
+    from meshpipeline.engines.bodyfit import internal_mesh as IM
+    from meshpipeline.engines.bodyfit import internal_plan as IP
+    spec = P.read_spec(ws)
+    f = ws / str(spec.get("size_file") or "-")
+    first, wall = (f.read_text(encoding="utf-8") if spec.get(CNT.KEY) and f.is_file() else ""), float(spec.get("wall_m") or 0.0)
+    while True:
+        try:
+            return _run_bodyfit_once(ws, timeout=timeout, bashrc=bashrc)
+        except CNT.SizesAgain as again:
+            logger.info("bodyfit: the count asked: %s", again)
+            P.write_spec(ws, CNT.set_again(P.read_spec(ws), again))
+            if first:                                   # (from the plan's own file: a run may refine it on its way)
+                f.write_text(IP.scaled(first, again.wall_m / wall), encoding="utf-8")
+                (ws / IM.SIZE_PLAN_FILE).unlink(missing_ok=True)
+
+
 def _run_bodyfit_retries(ws: Path, t0: float, *, timeout: int, bashrc: str) -> dict:
-    out = _run_bodyfit_once(ws, timeout=timeout, bashrc=bashrc)
+    out = _run_counted(ws, timeout=timeout, bashrc=bashrc)
     for k in range(CEILING_RETRIES):
         cells = _over_ceiling_cells(ws, out)
         if not cells:
@@ -1055,7 +1123,7 @@ def _wall_stopped(ws: Path, spec: dict, record: dict, surf: dict) -> dict:
         spot = WSP.spot("slow" if surf.get("stopped") else "died", str(surf.get("why") or "the wall step stopped"), [],
                         suspects=faces, surface_kept=False)
         if spec.get("ground"):
-            spot["ways"] = ["repair", "wrap"]       # (a wall on the ground is made in one go)
+            spot[WSP.IN_ONE_GO] = True
     record["wall_stop"] = spot
     (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
     out = describe_native_result(returncode=NOT_CLOSED_RC, args=[MODULE], stage="bodyfit",
@@ -1080,6 +1148,7 @@ def same_mesh(ws: Path, spec: dict, record: dict, surf: dict) -> dict | None:
     return out
 
 
+@read_once()
 def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_BASHRC, **_ignored) -> dict:
     """One hex core run: the wall, then the planned routes in their counted order (LAD-cfd-17/19/18). INT-tmp48: every
     route runs to its end while it progresses and gives way only on a stall or a crawl; nothing is skipped for the time
@@ -1103,22 +1172,23 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     if not spec or not ((ws / "bodyfit_cad.json").exists() or tri_file):
         return {"rc": 1, "timed_out": False,
                 "log_tail": "bodyfit: no plan (bodyfit_spec.json) or no staged CAD - the mesher was not started"}
-    # LAD-cfd-tmp73: the threads of the machine the product gives this plan (bodyfit_mesh.tier_cpus), never the box's
-    # cores - the same count on every box; the fill itself stays on one thread (LAD-cfd-tmp28)
+    # (the machine's cores, up to the measured best: engines/mesher_cores)
     from meshpipeline.engines.bodyfit.bodyfit_mesh import tier_cpus
     threads = tier_cpus(spec)
     _write_system(ws)
     record: dict = {"plan": {k: spec.get(k) for k in ("wall_m", "far_m", "layers", "first_m", "layer_growth",
                                                       "estimated_cells")}, "routes": []}
+    CNT.start(spec, record)
     timing: dict = {}
     log_lines: list[str] = []
     # WALL-tmp1: the run plans by the job's time, never past its own cap
     planned_s = run_budget(spec, timeout)
     kept = None if tri_file else SF.kept_wall(ws, spec)
+    surf: dict
     if kept is not None:
         rc_s, surf = 0, kept
     elif tri_file:
-        surf: dict = {"why": "a triangle file", "seconds": 0.0}
+        surf = {"why": "a triangle file", "seconds": 0.0}
         rc_s = NOT_CLOSED_RC
     elif WSP.chosen(spec):
         # Opus chose the wrap: the CAD's own faces are not meshed first
@@ -1170,7 +1240,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
 
         def _prepare() -> None:
             _floor_mend(ws, spec, record)
-            HB.prepare(ws, spec, record, foam=_foam, bashrc=bashrc, ranks=_snappy_ranks(spec))
+            HB.prepare(ws, spec, record, stage=_stage, threads=threads)
         p = WRP.run(ws, spec, record, stage=_stage, route=_route, keep=_keep, restore=_restore, prepare=_prepare,
                     bashrc=bashrc, deadline=wrap_end, threads=threads, log_lines=log_lines,
                     budget_s=planned_s)
@@ -1218,7 +1288,8 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         # the engineer drives (engines/bodyfit/spot_fill): one way, once; a stage that fails stops the build there
         def _core() -> None:
             _floor_mend(ws, spec, record)
-            HB.prepare(ws, spec, record, foam=_foam, bashrc=bashrc, ranks=_snappy_ranks(spec))
+            HB.prepare(ws, spec, record, stage=_stage, threads=threads)
+            CNT.check(spec, record)
         p = SF.run(ws, spec, record, route_fn=_route, prepare=_core, bashrc=bashrc, threads=threads, log_lines=log_lines)
         timing["hexcore_s"] = (record.get("hexcore") or {}).get("seconds")
         if p is not None:
@@ -1227,7 +1298,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     elif rc_s == 0:
         # LAD-cfd-24: the hex core is chosen by rule and built once; every route then fills with it
         _floor_mend(ws, spec, record)
-        HB.prepare(ws, spec, record, foam=_foam, bashrc=bashrc, ranks=_snappy_ranks(spec))
+        HB.prepare(ws, spec, record, stage=_stage, threads=threads)
         timing["hexcore_s"] = (record.get("hexcore") or {}).get("seconds")
         if spec.get("ground"):
             # a body on the ground: gmsh's own layers cannot end on the floor, so routes A and A2 are not run
@@ -1355,8 +1426,8 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     shutil.rmtree(ws / KEEP_DIR, ignore_errors=True)
     if not record.get("spot"):                  # (a stopped build keeps its cubes: the next one goes on from them)
         shutil.rmtree(ws / HX.CORE_DIR, ignore_errors=True)
-        (ws / HX.JOIN_FILE).unlink(missing_ok=True)
-        (ws / SF.KEPT).unlink(missing_ok=True)
+        for f in (HX.JOIN_FILE, SF.KEPT, WSP.JOINED, WSP.KEPT):
+            (ws / f).unlink(missing_ok=True)
     if record.get("hexcore"):
         # LAD-cfd-24: which filler delivered the mesh and why, with its cells by type (the run's row)
         record["filler"] = HB.filler_record(record, entries.get(built["route"]) if built else None)
@@ -1387,7 +1458,11 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                                  cell_types={k: q[k] for k in CELL_TYPES if q.get(k) is not None})
         # LAD-cfd-tmp83: the skewed faces squared up where they were, said with the mesh (the route's mend and the
         # rooms cut's, added up)
-        skew_words = _skew_words([(chosen or {}).get("skew_mend"), record.get("skew_mend_cut")])
+        mended = (chosen if isinstance(chosen, dict) else {}).get("skew_mend")
+        skew_words = _skew_words([mended, record.get("skew_mend_cut")])
+        got_steep = mended.get("band_mend") if isinstance(mended, dict) else None
+        steep: dict = got_steep if isinstance(got_steep, dict) else {}
+        skew_words = " ".join(w for w in (skew_words, steep.get("words") if steep.get("changed") else "") if w)
         if skew_words:
             record["pick"]["skew_words"] = skew_words
         if isinstance(chosen, dict) and chosen.get("sharp_edge_words"):
@@ -1405,16 +1480,6 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         if mfit is not None:
             from meshpipeline.engines.bodyfit.bodyfit_mesh import memory_words
             record["pick"]["memory_words"] = memory_words(mfit)
-        # (the volume file for the pictures is written while the layers are counted: both only read the finished mesh)
-        from concurrent.futures import ThreadPoolExecutor
-
-        def _volume_file() -> float:
-            t_v = time.monotonic()
-            export_volume_vtk(ws, bashrc=bashrc)
-            return round(time.monotonic() - t_v, 1)
-        beside = ThreadPoolExecutor(1)
-        volume_file = beside.submit(_volume_file)
-        beside.shutdown(wait=False)
         q.update(_census(ws, [spec["wall_name"]], n_built, spec.get("first_m")))
         if spec.get("layer_groups"):
             # CFDREQ-64: the delivered mesh's stack told where it was asked (the gates and the words read these)
@@ -1459,10 +1524,6 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         if wrapped:
             # WRAP-6: a mesh built on a wrapped wall says so, with its own numbers, wherever the mesh's record goes
             q["wrap"] = WRP.delivered(record)
-        try:
-            timing["foamToVTK_s"] = volume_file.result()
-        except Exception:  # noqa: BLE001 - an export never loses a mesh
-            logger.warning("bodyfit: foamToVTK failed", exc_info=True)
         (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))
         record["built"] = {"route": built["route"], "cells": q.get("cells")}
         if t_rung is not None:

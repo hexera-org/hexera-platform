@@ -152,7 +152,7 @@ def chat(page, base_url):
 
 
 #: the /chat/card requests stood in for, as api/v1/chat_card.py answers them: window.__answer(kind, body) ->
-#: [status, body], kind "read" | "approve" | "repair" | "save" | "change"; every card request kept in window.__sent as [kind, body],
+#: [status, body], kind "read" | "approve" | "repair" | "save" | "change" | "working"; every card request kept in window.__sent as [kind, body],
 #: every POST's url in window.__posts
 SERVER = """(async () => {
   (await import('/static/js/core/state.js')).set.sessionId('mock-wing');
@@ -161,7 +161,7 @@ SERVER = """(async () => {
   window.fetch = async (u, o) => {
     const url = String(u && u.url || u);
     if ((o && o.method) === 'POST') window.__posts.push(url);
-    const m = /\\/chat\\/card\\/[^/]+(\\/approve|\\/repair|\\/save|\\/change)?$/.exec(url);
+    const m = /\\/chat\\/card\\/[^/]+(\\/approve|\\/repair|\\/save|\\/change|\\/working)?$/.exec(url);
     if (!m) return window.__realFetch(u, o);
     const kind = m[1] ? m[1].slice(1) : 'read', body = o && o.body ? JSON.parse(o.body) : null;
     window.__sent.push([kind, body]);
@@ -182,7 +182,8 @@ def _server(page, answer, card=None):
 
 
 def _sent(page):
-    return page.evaluate("window.__sent.filter((s) => s[0] !== 'read')")
+    """What went to the card, but its reads and the word that the user is at work on it (their machine kept: RUN-20)."""
+    return page.evaluate("window.__sent.filter((s) => s[0] !== 'read' && s[0] !== 'working')")
 
 
 # ------------------------------------------------------------------------------------------------ the form
@@ -218,9 +219,12 @@ def test_an_edit_lights_save_holds_proceed_adds_nothing_to_the_chat_and_the_old_
     assert got["save"] is True and got["off"] and got["state"] == "held", "Save lights, Proceed waits"
     assert got["changed"] == ["size.base"] and got["was"] == ["2.5 mm"] and got["word"] == "Changed", got
     assert got["foot"] == "1 change, not saved", got
-    # an edit is not a message: nothing in the chat, no request at all
+    # an edit is not a message: nothing in the chat, and nothing of it is sent - only that the user is at work, once a
+    # minute at most, so their mesh machine stays ready (RUN-20)
     assert got["chat"] == before["chat"] and got["ccHtml"] == before["ccHtml"], "the conversation is as it was"
-    assert chat.evaluate("window.__posts") == [] and _sent(chat) == [], "nothing is sent"
+    working = ["/api/v1/chat/card/mock-wing/working"]
+    assert chat.evaluate("window.__posts") == working and _sent(chat) == [], "nothing of the edit is sent"
+    assert chat.evaluate("window.__sent.filter((s) => s[0] === 'working')") == [["working", None]]
     _shot(chat, "card_edited")
     # a second edit: a choice
     two = _pick(chat, '#live-card [data-pick="elements.order"]', "Linear")
@@ -230,7 +234,7 @@ def test_an_edit_lights_save_holds_proceed_adds_nothing_to_the_chat_and_the_old_
     _pick(chat, '#live-card [data-pick="elements.order"]', "Quadratic")
     back = _type(chat, "size.base", "2.50")
     assert back["save"] is False and not back["off"] and back["changed"] == [] and back["dirty"] == 0, back
-    assert back["word"] == "Waits for Proceed" and chat.evaluate("window.__posts") == [], back
+    assert back["word"] == "Waits for Proceed" and chat.evaluate("window.__posts") == working, back
     # the field keeps what was typed and the caret where it was through every redraw
     assert chat.evaluate("document.activeElement.dataset.edit") == "size.base"
     assert_clean(chat, "an edit on the card")
@@ -420,6 +424,49 @@ def test_a_family_card_shows_its_range_and_says_to_ask_opus(chat):
     assert got["save"] is False and got["go"] == "Proceed" and not got["off"], got
     assert got["foot"] == "Only Proceed starts the meshes.", got
     _shot(chat, "card_family")
+
+
+def _family_with_builds():
+    """A family round a part as the server sends its card: what every mesh has, and what each has of its own."""
+    from meshpipeline.application import card_builds as CB
+    size = {"op": "size", "where": ["all"], "size_mm": 10}
+    rest = [{"op": "flow", "direction": "+y"}, {"op": "layers", "where": ["all"], "count": 8, "first_height_mm": 0.05, "growth": 1.2},
+            {"op": "graded_size", "from": ["F3"], "near_mm": 2, "far_mm": 10, "over_mm": 40}, {"op": "volume_mesher", "algorithm": "hxt"}]
+    of = {"s": {"engine": "bodyfit"}, "purpose": "cfd", "facts": None, "flow": "external"}
+    form = CF.family_form({"set": "Tube v1", "size_mm": 10, "plan": [{"scale": 1.4}, {"scale": 1.0}, {"scale": 0.7143}]}, of=of, builds=[
+        (n, [{**size, "size_mm": round(10 * k, 3)}, *rest]) for n, k in (("Coarse", 1.4), ("Medium", 1.0), ("Fine", 0.7143))])
+    far = [{**CF._setting(k, v, editable=True, unit="body lengths"), "lengths_mm": {"x": 60.0, "y": 60.0, "z": 60.0}}
+           for k, v in (("domain.upstream", 10), ("domain.downstream", 20))]
+    page = CF.page_form(CB.page(form, far))
+    return {**FAMILY_FORM, "form": {**page, "revision": FAMILY_FORM["revision"]}}
+
+
+def test_a_family_s_card_says_what_every_mesh_has_and_what_each_has_in_closed_lines(chat):
+    card = _family_with_builds()
+    _server(chat, "(kind) => [500, {}]", card)
+    got = chat.evaluate(READ)
+    assert got["sections"] == ["Variables", "Settings", "Details"] and got["fields"] == 0, got
+    heads = "[...document.querySelectorAll('#live-card .lc-more')].map((e) => [e.dataset.more, e.getAttribute('aria-expanded')])"
+    assert chat.evaluate(heads) == [["every", "false"], ["graded_size", "false"], ["domain", "false"], ["each", "false"]]
+    _shot(chat, "card_family_closed")
+    for line in ("every", "each"):
+        _click(chat, f"#live-card [data-more='{line}']")
+    chat.wait_for("document.querySelectorAll('#live-card .lc-more[aria-expanded=true]').length === 2", what="the lines to open")
+    text = chat.evaluate("document.querySelector('#live-card .lc-body').innerText.replace(/\\s+/g, ' ')")
+    for words in ("+y", "10 body lengths = 600 mm", "20 body lengths = 1200 mm", "14 mm", "7.143 mm", "Coarse", "Fine",
+                  "does not use: Volume mesher"):
+        assert words in text, (words, text)
+    got = chat.evaluate(READ)
+    assert got["fields"] == 0 and not got["off"] and not got["save"], "its rows are read, and changed through Opus"
+    _shot(chat, "card_family_open")
+
+
+def test_a_study_s_limits_are_read_on_its_card(chat):
+    form = CF.study_form({"name": "Base size", "limits": [{"field": "cells", "op": "<=", "value": 30000}],
+                          "vary": [{"field": "base_size_mm", "from": 3, "to": 6}]})
+    _server(chat, "(kind) => [500, {}]", _card("study", "Study · Base size", form={**CF.page_form(form), "revision": 1}))
+    assert chat.evaluate("document.querySelectorAll('#live-card .lc-rls input').length") == 0, "a field no Save takes"
+    assert "30,000" in chat.evaluate("document.querySelector('#live-card .lc-rls').textContent")
 
 
 def test_the_repair_choice_is_a_row_saved_with_the_card(chat):

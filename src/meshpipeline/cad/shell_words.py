@@ -1,10 +1,9 @@
 # Responsibility: THE ONE LINE OF ADVICE for walls that are a shell only because the user asked for one (SHELL-23):
 # under ten of their thicknesses across, or under four wide. Plain words with the wall's own numbers and the measured
 # cost, from the rows the extraction keeps (cad/midsurface "short_walls").
-# Boundaries: pure - no geometry, no OpenCASCADE, no numpy - so the stage (application/shell_check) can say the line
-# again after the user corrects the unit, without loading the extraction.
+# Boundaries: pure - no geometry, no OpenCASCADE, no numpy - so the line can be said without loading the extraction.
 # Collaborates with: cad/midsurface.py (writes the rows and the record's "advice"), cad/shell_pairs.py (the two
-# ratios; a test holds these equal to them), application/shell_check.py (the stage's line), engines/shell_run.py
+# ratios; a test holds these equal to them), engines/shell_run.py
 # (the result's words), docs/design/shell/README.md (1.5: where the numbers were measured).
 """SHELL-23's advice.
 

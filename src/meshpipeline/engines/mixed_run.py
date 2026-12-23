@@ -1,5 +1,5 @@
 # Responsibility: THE MIXED MESH OF AN FEA RUN (MIXED-4..6, placeholders): whether a part is recommended "Mixed"
-# (thin walls as shell, thick regions as solid, joined), and, when the stage settles Mixed, the run itself - the
+# (thin walls as shell, thick regions as solid, joined), and the run itself - the
 # part's mid-surface (cad/midsurface), the split (cad/mixed_split), the shell mesh of the trimmed mid-faces
 # (engines/gmsh/shell_adapter), the solid region meshed by the FEA path's own plan and adapter (engines/fea_driver,
 # engines/gmsh/fea_adapter), the join (engines/mixed_mesh) and every solver's file - with a short record of what was
@@ -8,8 +8,7 @@
 # Boundaries: deterministic, no model call, no store. Writes only into the workspace it is given, under mixed_*
 # names and its own folder. Never raises from run(): a mixed mesh that cannot be made says why, and the solid mesh
 # is delivered.
-# Collaborates with: application/shell_check.py and engines/shell_run.py (the stage's Auto / Shell / Solid, design
-# PR 4 #377, which adds Mixed by calling recommend() and run()), cad/mixed_split.py, engines/mixed_mesh.py.
+# Collaborates with: engines/shell_run.py (calls recommend() and run()), cad/mixed_split.py, engines/mixed_mesh.py.
 """MIXED: SHELL WHERE THIN, SOLID WHERE THICK.
 
 MIXED-4, AUTO RECOMMENDS MIXED when the part is one body the shell check calls mixed (thin walls and thick regions,
@@ -51,8 +50,6 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-#: SHMESH-139: a mixed run with a typed global size meshes its walls by today's route (the clean layout off for it)
-MIXED_SIZE_TODAY = True
 RECORD = "mixed_run.json"
 FOLDER = "_mixed"
 #: the files a mixed run leaves in the workspace, Nastran first
@@ -326,19 +323,8 @@ def build(step: Path | str, out: Path, *, mm_per_unit: float, rec: dict, require
     t1 = time.time()
     # MIXED-13: the walls are meshed by the shell-only run's own path (sa.mesh_run: its count set aside beside a typed
     # global size, its count aimed again, its whole-face retry, its plan), not by the bare mesher
-    # SHMESH-139: a typed global size is not yet held by the clean layout on a mixed run's walls (a plate asked 6 mm
-    # came out 10 mm): with one typed, the walls keep today's mesh, told in the record
-    from meshpipeline.engines.gmsh import shell_quadqs as sqq
-
-    clean_was = sqq.CLEAN_FREE
-    if clean_was and MIXED_SIZE_TODAY and ((requirements or {}).get("sizes") or {}).get("global_mm") is not None:
-        sqq.CLEAN_FREE = False
-        rec["shell_route"] = "today's mesh: the clean layout does not hold a typed size on a mixed run yet (SHMESH-139)"
-    try:
-        shell, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, requirements=requirements, target=target,
-                                     surface=out / "shell_trimmed.brep", record=rec2)
-    finally:
-        sqq.CLEAN_FREE = clean_was
+    shell, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, requirements=requirements, target=target,
+                                 surface=out / "shell_trimmed.brep", record=rec2)
     if isinstance(applied, dict):
         rec["shell_plan"] = {k: applied[k] for k in ("target", "sizing", "count_set_aside", "places")
                              if applied.get(k)}

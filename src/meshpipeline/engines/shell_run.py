@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -104,6 +105,10 @@ def words(rec: dict) -> str:
         said += " " + left_out_words(rec["left_out"])
     elif rec.get("solid_bodies"):
         said += f" {rec['solid_bodies']} part(s) or region(s) are not in this shell mesh."
+    if rec.get("aside"):
+        from meshpipeline.cad.shell_aside import words as aside_words
+
+        said += " " + aside_words(rec["aside"])
     if rec.get("open_edges"):
         said += f" The plates do not meet at {rec['open_edges']} edge(s): the shell has gaps there."
     if rec.get("advice"):
@@ -263,7 +268,7 @@ def _again(rec: dict, record: dict) -> None:
                open_edges=int(sum(int(r.get("open_edges") or 0) for r in record.get("sewn") or [])),
                solid_bodies=int(verdicts.get("solid", 0)) + sum(len(b.get("solid_regions") or [])
                                                                 for b in record.get("bodies") or []),
-               left_out=left_out(record))
+               left_out=left_out(record), aside=record.get("aside") or {})
     late = [str(b.get("body")) for b in record.get("bodies") or [] if b.get("out_of_time")]
     if late:
         from meshpipeline.cad import midsurface as ms
@@ -943,6 +948,33 @@ def _deliver_kept(ws: Path, joined, sub: dict, record: dict, rec: dict, *, sourc
         rec["why"] = "the solver files could not all be written"
 
 
+#: what Opus gives a sheet before its build (engineer/routes/sheet_fea, after a build that failed outside the stops below):
+#: {"how": "join", ...}, its walls read otherwise from the start, or {"how": "script", "code"}, its own mesh of it. {}: nothing
+FIRST: dict[str, Any] = {}
+
+
+def read_walls(step, out: Path, how: dict, rec: dict, mm_per_unit: float) -> dict:
+    """The sheet's first reading (_walls), or, where Opus gave its own script for the whole sheet, what that made: the
+    build ends with why when it cannot be taken."""
+    from meshpipeline.engines import shell_spot as SPOT
+    from meshpipeline.engines import shell_whole as WHOLE
+
+    if FIRST.get("how") == "script":
+        part = _part_file(step, out)
+        bare = {"mids": [], "pairs": [], "sewn": [], "surface_faces": [],
+                "bodies": [{"body": f"Part_{k + 1}", "verdict": "solid", "why": "", "area_mm2": SPOT.place(s)[1] * mm_per_unit ** 2}
+                           for k, s in enumerate(WHOLE._solids(SPOT._read(part)))]}
+        got = _done(FIRST, {"stage": "mid-surface", "why": "an earlier build of it failed", "mm_per_unit": float(mm_per_unit)},
+                    lambda: part, bare, out)
+        if isinstance(got, str):
+            raise ValueError(f"the script for the whole sheet was not taken: {got}")
+        return got["record"]
+    how.update({k: v for k, v in FIRST.items() if k != "how"})
+    record = _walls(step, out, how, rec, mm_per_unit)
+    SPOT.BACK[0] = _back(step, out)
+    return record
+
+
 def _walls(step, out: Path, how: dict, rec: dict, mm_per_unit: float) -> dict:
     """The part's mid-surface read as `how` says; where it stops at walls, Opus is asked what to do with them and it is
     made again (engines/shell_spot), until it is made or Opus has nothing more to try (said). What was read before the
@@ -959,11 +991,11 @@ def _walls(step, out: Path, how: dict, rec: dict, mm_per_unit: float) -> dict:
                 return record
             try:
                 if record.get("stopped_at"):
-                    answer = _walls_answer(record["stopped_at"], out / ms.PART_FILE, out / ms.PART_FILE, record)
-                    if answer["how"] == "script":
+                    answer = _walls_answer(record["stopped_at"], out / ms.PART_FILE, out / ms.PART_FILE, record, out)
+                    if "record" in answer:
                         return answer["record"]
                 else:
-                    record, answer = _gaps(out, record, mm_per_unit)
+                    record, answer = _gaps(out, record, mm_per_unit, step)
                     if answer is None:
                         return record
                 new = SPOT.joined(how, answer)
@@ -974,61 +1006,116 @@ def _walls(step, out: Path, how: dict, rec: dict, mm_per_unit: float) -> dict:
             how.update(new)
 
 
-def _walls_answer(at: dict, part: Path, shown: Path, record: dict) -> dict:
-    """What Opus wants of walls that stopped, `shown` its pictures' shape: how to read them otherwise ("join"), or, by
-    "script", its own mesh of the mid-surface (engines/shell_whole: "mesh", with the record as it then is), asked again
-    while a script's mesh cannot be taken."""
+def _walls_answer(at: dict, part: Path, shown: Path, record: dict, out: Path | None = None) -> dict:
+    """What Opus wants of walls that stopped, or of a mesh of them that named no face, `shown` its pictures' shape: how to
+    read them otherwise ("join"), or what the mid-surface then is ("record", with the "mesh" its own script made), asked
+    again while nothing comes of a fix."""
     from meshpipeline.engines import shell_spot as SPOT
-    from meshpipeline.engines import shell_whole as WHOLE
 
     while True:
-        a = SPOT.ask(SPOT.walls_spot(at), shown)
-        if a["how"] != "script":
+        a = SPOT.ask(at if at.get("key") else SPOT.walls_spot(at), shown)
+        if a["how"] == "join":
             return a
-        try:
-            got = WHOLE.from_part(part, at, a, record)
-        except Exception as exc:  # noqa: BLE001 - told to Opus; nothing was changed
-            got = f"{type(exc).__name__}: {str(exc)[:300]}"
+        got = _done(a, {**at, "stage": a.get("stage") or at["stage"]}, lambda: part, record, out)
         if not isinstance(got, str):
-            SPOT.STATE["mesh"] = got[0]
-            return {**a, "mesh": got[0], "record": got[1]}
+            return {**a, **got}
         SPOT.came_back(got)
 
 
-def _gaps(out: Path, record: dict, mm_per_unit: float) -> tuple[dict, dict | None]:
-    """The walls that do not meet, joined where Opus says so (cad/shell_connect), asked again for what is still open:
+def _done(a: dict, spot: dict, part: Callable[[], Path | None], record: dict, out: Path | None) -> dict | str:
+    """One fix to the walls or the mid-surface carried out, whichever step asked for it: {"record": what the mid-surface
+    then is, "said": what the fix did, "mesh": the one its script made}, or why nothing came of it. `part`: gives the CAD
+    part as a BREP; `out`: the mid-surface's own folder."""
+    from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad import shell_connect as SC
+    from meshpipeline.engines import shell_spot as SPOT
+    from meshpipeline.engines import shell_whole as WHOLE
+
+    try:
+        if spot["stage"] == "gaps":
+            if a["how"] == "script":
+                got = WHOLE.between(out, spot, a, part())
+            else:
+                got = SC.connect(out, [[str(w) for w in p] for p in a["walls"]], float(spot["mm_per_unit"]))
+            said = f"{got['joined']} open edge(s) closed" + _added(got.get("added")) + (f"; {got['why']}" if got["why"] else "")
+            return {"record": json.loads((Path(out) / ms.RECORD_FILE).read_text()), "said": said} if got["joined"] else said
+        made = WHOLE.on_surface(Path(out) / ms.SURFACE_FILE, spot, a, record) if spot["stage"] == "mesh" \
+            else WHOLE.from_part(part(), spot, a, record)
+    except Exception as exc:  # noqa: BLE001 - told to Opus; nothing was changed
+        return f"{type(exc).__name__}: {str(exc)[:300]}"
+    if isinstance(made, str):
+        return made
+    if spot["stage"] != "mesh" and out is not None:
+        # (this mesh is of no mid-surface read from the CAD: what was read before says nothing of it)
+        (Path(out) / ms.SURFACE_FILE).unlink(missing_ok=True)
+        (Path(out) / ms.RECORD_FILE).write_text(json.dumps(made[1], indent=1, sort_keys=True, default=float))
+    SPOT.STATE["mesh"] = made[0]
+    return {"mesh": made[0], "record": made[1], "said": "the shell mesh was made by the script"}
+
+
+def _back(step, out: Path) -> Any:
+    """What engines/shell_spot.go_back calls: a tool of a step before the mesh, carried out while a face waits. One at a
+    time, since bodies are meshed side by side and each may stop."""
+    from meshpipeline.cad import midsurface as ms
+
+    def back(a: dict, spot: dict) -> dict | str:
+        import fcntl
+
+        with open(Path(out) / "back.lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return _done(a, spot, lambda: _part_file(step, out), json.loads((Path(out) / ms.RECORD_FILE).read_text()), out)
+    return back
+
+
+def _gaps(out: Path, record: dict, mm_per_unit: float, step=None) -> tuple[dict, dict | None]:
+    """The walls that do not meet, joined where Opus says so (cad/shell_connect) or by the surfaces its own script draws
+    (engines/shell_whole.between, in the metal of the CAD file `step`), asked again for what is still open:
     (the record as it then is, None), or Opus's answer when it wants the walls read otherwise. Gaps it leaves, or has
     nothing more to try at, stay and are said (the record's open edges): they never end the run."""
     from meshpipeline.cad import midsurface as ms
     from meshpipeline.cad import shell_connect as SC
     from meshpipeline.engines import shell_spot as SPOT
 
+    SPOT.STATE.update(gaps=[], gaps_why="")
     while any(int(r.get("open_edges") or 0) for r in record.get("sewn") or []):
         try:
-            gaps = SC.gaps(out, mm_per_unit)
+            gaps = SPOT.STATE["gaps"] = SC.gaps(out, mm_per_unit)
         except Exception as exc:  # noqa: BLE001 - the surface as made is meshed, its gaps said
             logger.warning("shell run: the gaps could not be read (%s: %s)", type(exc).__name__, str(exc)[:200])
+            SPOT.STATE["gaps_why"] = f"{type(exc).__name__}: {str(exc)[:200]}"
             break
         if not gaps:
             break
         try:
             said = [w for r in record.get("sewn") or [] if r.get("open_edges") for w in r.get("join_said") or []]
-            a = SPOT.ask(SPOT.gaps_spot(gaps, mm_per_unit, said), out / ms.SURFACE_FILE)
+            spot = SPOT.gaps_spot(gaps, mm_per_unit, said)
+            a = SPOT.ask(spot, out / ms.SURFACE_FILE)
         except SPOT.GivenUp as exc:
             logger.info("shell run: %s", exc)
             break
         if a["how"] == "join":
             return record, a
-        if a["how"] != "connect":
+        if a["how"] not in ("connect", "script"):
             break
-        try:
-            got = SC.connect(out, [[str(w) for w in p] for p in a["walls"]], mm_per_unit)
-        except Exception as exc:  # noqa: BLE001 - told to Opus; the surface stands as it was
-            got = {"joined": 0, "why": f"{type(exc).__name__}: {str(exc)[:200]}"}
-        SPOT.came_back(f"{got['joined']} open edge(s) closed" + (f"; {got['why']}" if got["why"] else ""))
-        if got["joined"]:
-            record = json.loads((out / ms.RECORD_FILE).read_text())
+        got = _done(a, {**spot, "stage": a.get("stage") or "gaps"},
+                    lambda: _part_file(step, out) if step is not None else None, record, out)
+        SPOT.came_back(got if isinstance(got, str) else got["said"])
+        if not isinstance(got, str):
+            record = got["record"]
+            if "mesh" in got:
+                break
+    else:
+        SPOT.STATE["gaps"] = []
     return record, None
+
+
+def _added(rows: list[dict] | None) -> str:
+    """What a script's surfaces added between the walls, in words: how much, where, and how much of it is in the metal."""
+    if not rows:
+        return ""
+    each = [f"{r['area_mm2']:.4g} mm2 from {r['wall']} to {r['to'] or 'no wall'} at {tuple(r['at_mm'])}"
+            + (f", {100 * r['in_metal']:.0f}% in the metal" if "in_metal" in r else "") for r in rows]
+    return f"; {sum(r['area_mm2'] for r in rows):.4g} mm2 of surface added: " + "; ".join(each)
 
 
 def _join_for(exc: Exception, record: dict, step, out: Path, mm_per_unit: float) -> dict:
@@ -1041,13 +1128,60 @@ def _join_for(exc: Exception, record: dict, step, out: Path, mm_per_unit: float)
         return exc.how
     if not SPOT.on() or past_limit(exc) or SPOT.GAVE_UP in str(exc):
         raise exc
-    whole = {"stage": "mid-surface", "why": f"no face could be named; the mesher said: {sa.said_words(exc) or exc}"[:600],
+    # (with no surface at all it is the walls that failed)
+    stage = "mesh" if record.get("surface_faces") else "mid-surface"
+    whole = {"stage": stage, "key": stage, "why": f"no face could be named; the mesher said: {sa.said_words(exc) or exc}"[:600],
              "faces": [], "cad_faces": [], "walls": [], "at_mm": [], "mm_per_unit": float(mm_per_unit),
              "parts": [str(b.get("body")) for b in record.get("bodies") or []][:40]}
     try:
-        return _walls_answer(whole, _part_file(step, out), out / "midsurface.brep", record)
+        return _walls_answer(whole, _part_file(step, out), out / "midsurface.brep", record, out)
     except SPOT.GivenUp:
         raise exc from None
+
+
+class _Stopped(Exception):
+    """The sheet's mesh ended in `exc`, on the mid-surface `record` tells of."""
+
+    def __init__(self, exc: ValueError, record: dict):
+        super().__init__(str(exc))
+        self.exc, self.record = exc, record
+
+
+def mesh_sheet(step, out: Path, how: dict, record: dict, rec: dict, *, mm_per_unit: float, target: dict | None,
+               requirements: dict | None) -> tuple[Any, dict, dict]:
+    """The mesh of the mid-surface in `out`, a stop in it fixed by Opus where it is: (the mesh, its plan as applied, the
+    record of the mid-surface it is of, which a fix may have changed). _Stopped when nothing more can be tried."""
+    from meshpipeline.engines import shell_ai_loop as AIL
+    from meshpipeline.engines import shell_spot as SPOT
+    from meshpipeline.engines import shell_whole as WHOLE
+    from meshpipeline.engines.gmsh import shell_adapter as sa
+
+    while True:
+        if SPOT.STATE.get("mesh") is not None:
+            # (Opus made it by its own script: its figures are measured as any mesh's)
+            applied: dict = {}
+            AIL.refresh_quality(applied, SPOT.STATE["mesh"], requirements)
+            return SPOT.STATE["mesh"], applied, record
+        try:
+            return (*sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements), record)
+        except WHOLE.Whole as made:
+            SPOT.STATE["mesh"] = made.mesh
+        except (SPOT.Rejoin, ValueError) as exc:
+            try:
+                answer = _join_for(exc, record, step, out, mm_per_unit)
+                if answer.get("record") is not None:
+                    # (another mid-surface already, or Opus's own mesh of it: made where the mesh stopped)
+                    record, SPOT.STATE["mesh"] = answer["record"], answer.get("mesh")
+                    _again(rec, record)
+                    continue
+                # Opus wants the walls read otherwise: the mid-surface again, then its mesh
+                how = SPOT.joined(how, answer)
+                record = _walls(step, out, how, rec, mm_per_unit)
+                _again(rec, record)
+                if not record.get("surface_faces"):
+                    raise ValueError(no_shell_why(record)) from exc
+            except ValueError as stop:
+                raise _Stopped(stop, record) from exc
 
 
 def _part_file(step, out: Path) -> Path:
@@ -1083,7 +1217,6 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
     from meshpipeline.engines import shell_ai_loop as AIL
     from meshpipeline.engines import shell_progress as PROG
     from meshpipeline.engines import shell_spot as SPOT
-    from meshpipeline.engines import shell_whole as WHOLE
     from meshpipeline.engines import shell_writers as sw
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
@@ -1113,8 +1246,9 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
         _seed(ws)
         SPOT.begin(out)
         how: dict = {}
-        record = _walls(step, out, how, rec, mm_per_unit)
-        rec.update(extract_s=round(time.time() - started, 1), advice=str(record.get("advice") or ""))
+        record = read_walls(step, out, how, rec, mm_per_unit)
+        # (what the reading took, not what Opus took over a wall: the kept-solid attempt is priced on it)
+        rec.update(extract_s=round(time.time() - started - SPOT.STATE["waited_s"], 1), advice=str(record.get("advice") or ""))
         _again(rec, record)
         kept_record = record
         keep = solid_bodies_to_keep(record, spec) if KEEP_SOLID_BODIES and record.get("surface_faces") else []
@@ -1140,7 +1274,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
             elif KEEP_THICK and _kept_shape(record) and kept_cannot_pay(record):
                 rec["kept_solid_why"] = KEPT_NOT.format(why=kept_cannot_pay(record))      # MIXED-18, said
             before.update(rec)      # as they were, should the kept-solid mesh be delivered
-            t1, c1 = time.time(), _cpu_self()
+            t1, c1, w1 = time.time(), _cpu_self(), SPOT.STATE["waited_s"]
             # VER-shmark1..4: a change asked by marks on the finished shell - made on that mesh where it can be (the
             # local route), else meshed again keeping the finished run's plan, with the marks sized from what stood
             from meshpipeline.engines import shell_mark as SM
@@ -1150,30 +1284,12 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                 if mark.get("mesh") is not None:
                     mesh, applied = mark["mesh"], mark["applied"]
                 else:
-                    while True:
-                        if SPOT.STATE.get("mesh") is not None:
-                            # (Opus made it by its own script: its figures are measured as any mesh's)
-                            mesh, applied = SPOT.STATE["mesh"], {}
-                            AIL.refresh_quality(applied, mesh, requirements)
-                            break
-                        try:
-                            mesh, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target,
-                                                        requirements=requirements)
-                            break
-                        except WHOLE.Whole as made:
-                            SPOT.STATE["mesh"] = made.mesh
-                        except (SPOT.Rejoin, ValueError) as exc:
-                            # Opus wants the walls read otherwise: the mid-surface again, then its mesh
-                            answer = _join_for(exc, record, step, out, mm_per_unit)
-                            if answer.get("mesh") is not None:
-                                record = answer["record"]
-                                _again(rec, record)
-                                continue
-                            how = SPOT.joined(how, answer)
-                            record = _walls(step, out, how, rec, mm_per_unit)
-                            _again(rec, record)
-                            if not record.get("surface_faces"):
-                                raise ValueError(no_shell_why(record)) from exc
+                    try:
+                        mesh, applied, record = mesh_sheet(step, out, how, record, rec, mm_per_unit=mm_per_unit, target=target,
+                                                           requirements=requirements)
+                    except _Stopped as stopped:
+                        record = stopped.record
+                        raise stopped.exc from None
             except ValueError as exc:
                 if past_limit(exc) or not (ms.has_plates(record) or (SLIVERS_AGAIN and ms.has_slivers(record))):
                     raise
@@ -1203,7 +1319,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                         raise
                     again = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
                 mesh, applied = again
-            rec["mesh_s"] = round(time.time() - t1, 1)
+            rec["mesh_s"] = round(time.time() - t1 - (SPOT.STATE["waited_s"] - w1), 1)
             # AILOOP-8 / AILOOP-11: the AI fix loop on the finished shell, when SHELL_AI_FIX is on (off: the mesh as
             # made, nothing else done); the quality record is measured again on a tidied mesh
             if mark.get("mesh") is None:
@@ -1213,6 +1329,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                 # VER-shmark3: the finished mesh changed only round the marks - no new AI pass over the rest
                 AIL.refresh_quality(applied, mesh, requirements)
             SM.finish(rec, mark, mesh, applied)
+            SPOT.measured(mesh)
             if spec is not None:
                 # NOTE-spec1: a thickness the user's model gives a body is its wall in every file (after the AI tidy,
                 # so the elements it remade carry the said wall too)
@@ -1267,7 +1384,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                 # MIXED-26: the all-shell mesh is in hand; the attempt gets a clock set from what it cost
                 h, pending = pending, None
                 PROG.step("shell_thick")        # (the run's live line: the thick regions' solid mesh is waited on)
-                _kept_finish(ws, h, kept_record, rec, before, plain_s=time.time() - t1, source=source,
+                _kept_finish(ws, h, kept_record, rec, before, plain_s=time.time() - t1 - (SPOT.STATE["waited_s"] - w1), source=source,
                              requirements=requirements, plain_cpu_s=_cpu_self() - c1)
         for name in (ms.RECORD_FILE, ms.SURFACE_FILE):
             if (out / name).exists():
@@ -1287,9 +1404,11 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
             except Exception as exc2:  # noqa: BLE001 - the shell's own reason is kept
                 logger.warning("shell run: kept-solid mesh not delivered (%s)", str(exc2)[:300])
         if not kept:
-            rec.update(made=False, why=said_words(exc) or f"the shell mesh could not be made ({type(exc).__name__})")
+            rec.update(made=False, why=said_words(exc) or f"the shell mesh could not be made ({type(exc).__name__}: {str(exc)[:300]})")
     if SPOT.fixes():
         rec["spots"] = SPOT.fixes()         # what Opus did at each spot the mesh stopped at
+    if SPOT.STATE["waited_s"]:
+        rec["opus_s"] = round(SPOT.STATE["waited_s"], 1)    # (and what the run waited for it)
     SPOT.begin(None)
     rec["seconds"] = round(time.time() - started, 1)
     rec["words"] = words(rec)

@@ -343,24 +343,20 @@ def _samples(t: np.ndarray, h: float) -> np.ndarray:
 
 
 def _boundary(case: Path) -> dict[str, tuple[int, int, str]]:
+    from meshpipeline.engines.polymesh_surface import read_boundary_patches
     try:
-        t = (case / "constant" / "polyMesh" / "boundary").read_text(errors="replace")
+        return {p["name"]: (p["start_face"], p["n_faces"], p["type"])
+                for p in read_boundary_patches(case / "constant" / "polyMesh")}
     except OSError:
         return {}
-    out = {}
-    for name, blk in re.findall(r"(\w[\w.:-]*)\s*\{([^}]*)\}", t):
-        nf, sf, ty = re.search(r"nFaces\s+(\d+)", blk), re.search(r"startFace\s+(\d+)", blk), re.search(
-            r"\btype\s+(\w+)", blk)
-        if nf and sf:
-            out[name] = (int(sf.group(1)), int(nf.group(1)), ty.group(1) if ty else "")
-    return out
 
 
 def measure(case, *, picked: str | None = None, patches=None, size_m: float | None = None) -> dict | None:
     """CFDREQ-35: the wall cells the built mesh has on a place - the boundary faces lying on picked_<n> (within half
-    the size asked of its triangles), or the faces of the named patches - as {"median_m", "p90_m", "n_faces"} (the
-    square root of each face's area, the face's own cell size along the wall). None when not measurable."""
+    the size asked of its triangles), or the faces of the named patches - as {"median_m", "p90_m", "n_faces"} (each
+    face's size, engines/cell_size, by area). None when not measurable."""
     from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.cell_size import middle, of_faces
 
     case = Path(case)
     bnd = _boundary(case)
@@ -389,7 +385,8 @@ def measure(case, *, picked: str | None = None, patches=None, size_m: float | No
            "size": size[idx]}
     sub["start"] = np.cumsum(sub["size"]) - sub["size"]
     ctr, Sf = CM._faces(sub)
-    w = np.sqrt(np.linalg.norm(Sf, axis=1))
+    much = np.linalg.norm(Sf, axis=1)
+    w = of_faces(P, sub["verts"], sub["start"], sub["size"], much)
     if t is not None:
         from scipy.spatial import cKDTree
 
@@ -404,7 +401,7 @@ def measure(case, *, picked: str | None = None, patches=None, size_m: float | No
         tree = cKDTree(_samples(t, h))
         d, _i = tree.query(ctr, distance_upper_bound=tol)
         on = np.isfinite(d)
-        w = w[on]
+        w, much = w[on], much[on]
     if len(w) < MIN_FACES:
         return None
-    return {"median_m": float(np.median(w)), "p90_m": float(np.quantile(w, 0.9)), "n_faces": int(len(w))}
+    return {"median_m": middle(w, much), "p90_m": middle(w, much, 0.9), "n_faces": int(len(w))}

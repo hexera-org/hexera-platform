@@ -25,7 +25,6 @@ const SLIDE_MS = 300;          // the slide (css --wpl-t)
 /** the steps with a picture of the mesh, made as the step ends */
 const PICTURED = new Set(["surface", "volume", "far_field", "layers", "quality", "fix"]);
 const UNIT_WORDS = { 1: "mm", 10: "cm", 25.4: "in", 1000: "m", 304.8: "ft" };
-const OP = { "<=": "\u2264", ">=": "\u2265", "<": "<", ">": ">", "==": "=" };
 
 function h(tag, props, ...kids) {
   const n = document.createElement(tag);
@@ -123,7 +122,7 @@ export function keyOf(node) {
   if (k === "quality") {
     const pc = passCount(node);
     if (!pc) return { text: "" };
-    return { text: `${pc.passed} of ${pc.of} pass`, role: pc.passed === pc.of ? "ok" : "warn" };
+    return { text: `${pc.passed} of ${pc.of} pass`, role: pc.passed === pc.of ? "ok" : null };
   }
   if (k === "review") return { text: (node.review || {}).summary || "" };
   if (k === "export") {
@@ -392,7 +391,10 @@ export function createPipelineView(deps) {
     if (!going || !run) return;
     const r = run() || {};
     const steps = r.run ? [...(r.run.steps || []), ...(r.run.repair ? [r.run.repair] : [])] : [];
-    const sig = JSON.stringify([r.job, steps.map((s) => [s.key, s.state, (s.steps || []).length]), !!(r.run && r.run.ended)]);
+    // (what it says it is doing counts too, its numbers left out: after the mesh is made the run box has no new step,
+    // only a new line - writing the files, the 3D view, packing - and each is a step of the Export here)
+    const sig = JSON.stringify([r.job, steps.map((s) => [s.key, s.state, (s.steps || []).length,
+      String(s.doing || "").replace(/[\d.,\s]+/g, " ")]), !!(r.run && r.run.ended)]);
     if (sig !== S.runSig) {
       const first = !S.runSig;
       S.runSig = sig;
@@ -483,7 +485,7 @@ export function createPipelineView(deps) {
     sv("path", { class: "wpl-hex", pathLength: 6, d: "M9 1.5 15.5 5.25V12.75L9 16.5 2.5 12.75V5.25Z" }, g);
     if (how === "is-tick") sv("path", { class: "wpl-hex-tick", d: "M6 9.2 8.2 11.4 12.2 6.9" }, g);
     else if (["is-done", "is-run", "is-bad"].includes(how)) sv("path", { class: "wpl-hex-core", d: "M9 5.4 12.1 7.2V10.8L9 12.6 5.9 10.8V7.2Z" }, g);
-    return h("span", { class: `wpl-mk ${how}`.trim(), "aria-hidden": "true" }, g);
+    return h("span", { class: `wpl-mk ${how}`.trim(), "aria-hidden": "true", title: node.label }, g);
   }
 
   function stepEl(node, i) {
@@ -497,8 +499,8 @@ export function createPipelineView(deps) {
       h("div", { class: "wpl-n" }, h("b", { class: "wpl-name" }, node.label || cap(node.kind)),
         time ? h("span", { class: "wpl-time" }, time)
           : st === "running" && node.started_at ? h("span", { class: "wpl-time", "data-since": node.started_at }) : null),
-      !todo && tool ? h("div", { class: "wpl-tool" }, tool) : null,
-      !todo && key.text ? h("div", { class: "wpl-key", "data-role": key.role || null }, key.text) : null,
+      !todo && tool ? h("div", { class: "wpl-tool", title: tool }, tool) : null,
+      !todo && key.text ? h("div", { class: "wpl-key", "data-role": key.role || null, title: key.text }, key.text) : null,
       st === "running" ? h("div", { class: "wpl-key wpl-nomesh" }, "running") : null);
     const mid = h("div", { class: "wpl-mid" });
     if (!todo) {
@@ -508,7 +510,7 @@ export function createPipelineView(deps) {
         mid.append(h("div", { class: "wpl-bar", "data-share": share.toFixed(4), title: `${Math.round(share * 100)} % of the build's time` },
           h("i", { style: `width:${Math.max(share * 100, 0.6).toFixed(2)}%` })));
       }
-      for (const l of linesOf(node)) mid.append(h("div", { class: "wpl-line" }, l));
+      for (const l of linesOf(node)) mid.append(h("div", { class: "wpl-line", title: l }, l));
       // the mesher's own sub-steps: rows against the clock on the step at work, one quiet line on a finished one
       if (st === "running") {
         const rows = subRows(node, live);
@@ -549,6 +551,7 @@ export function createPipelineView(deps) {
     work.classList.toggle("is-live", isLive());
     setHead();
     setTree();
+    list.style.setProperty("--wpl-n", g.nodes.length);       // (the steps share the height, up to 128 px each)
     list.replaceChildren(...g.nodes.map((node, i) => stepEl(node, i)));
     tick();
     if (S.sel) {
@@ -648,7 +651,7 @@ export function createPipelineView(deps) {
     const meta = [node.status === "skipped" ? "skipped" : timeOf(node), toolWords(node)]
       .filter(Boolean).join(" \u00b7 ");
     popHead.replaceChildren(h("b", { class: "wpl-pop-name" }, node.label || cap(node.kind)),
-      meta ? h("span", { class: "wpl-pop-meta" }, meta) : null,
+      h("span", { class: "wpl-pop-meta" }, meta),
       h("button", { type: "button", class: "wpl-x", "aria-label": "Close", title: "Close (Esc)" }, "\u00d7"));
     let panel = null;
     const opts = {

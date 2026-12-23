@@ -1,8 +1,8 @@
 # Responsibility: Verify INS-23's reading on the stage. ON A PART OPUS OWNS, BEFORE THE PLAN STEP (console R1): only the
 # plain statement of what was read shows - no fixed answers under it, even when a stored check still carries them; Opus
 # asks in its own words. ON A KEPT ROUTE (the check carries no `opus`: a part handed to an older route) the plate's two
-# sides are the openings, the check's question shows with its three answers, read-only (INFO-ONLY, 17 Dec), and it goes
-# on by itself with what was read.
+# sides are the openings, the check's question is kept with its three answers but nothing of it is on the screen (no
+# panel beside the part, 22 Dec: the chat asks), and it goes on by itself with what was read.
 # Boundaries: the page the user is served, with its own composer and stage; only the network is stood in for (the
 # check, the skin).
 from __future__ import annotations
@@ -97,13 +97,13 @@ def test_on_opus_part_only_the_statement_shows_and_no_answers(live):
     assert_clean(live, "the perforated reading on Opus's part")
 
 
-def test_the_perforated_reading_is_shown_and_goes_on_by_itself(live):
+def test_the_perforated_reading_is_kept_and_goes_on_by_itself(live):
     """A KEPT ROUTE: the check names no owner, so the older stage draws the question with its answers."""
     _open(live, SESSION, _check())
     got = _read(live, SESSION)
-    # the question with its three answers, as before (the information tab keeps it out of sight; the chat asks it)
+    # the question with its three answers, out of sight: the chat asks it
     assert QUESTION in got["text"] and all(a in got["text"] for a in ANSWERS), got
-    assert {k: got[k] for k in ("answers", "rows", "pins", "flow")} == {"answers": 6, "rows": 2, "pins": 2,
+    assert {k: got[k] for k in ("answers", "rows", "pins", "flow")} == {"answers": 0, "rows": 2, "pins": 2,
                                                                         "flow": "internal"}, got
 
     # nothing to press: it goes on by itself with the plate's two sides

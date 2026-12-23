@@ -217,6 +217,33 @@ def curved_size(radius: float, width: float, *, floor: float, rule: float, per_t
     return min(max(rule, floor), 2.0 * math.pi * radius / per_turn, held)
 
 
+#: the requirements' own note to size_plan: what the size typed is multiplied by for the plan, once a finished mesh of it
+#: was measured coarser or finer than asked (shell_adapter.mesh_run); what was asked, and is reported against, stays
+SIZE_AIM = "size_aim"
+#: a mesh made again because the one before missed the size or the count asked: its own count is aimed at more closely
+MISSED = "missed_before"
+
+
+def _edge_cap(req: Mapping | None) -> float | None:
+    """FEAREQ-new1: a longest edge typed (not said flexible) is a hard cap, with a global size too: no face is given a
+    size its edges could come out over it at (gmsh's edges come out round the size given, MAX_MARGIN)."""
+    s = (req or {}).get("sizes") or {}
+    flexible = any(r.get("field") == "max_edge" and r.get("strictness") == "flexible" for r in (req or {}).get("rows") or [])
+    return None if s.get("max_edge_mm") is None or s.get("global_mm") is None or flexible else float(s["max_edge_mm"]) / MAX_MARGIN
+
+
+def typed_size(req: Mapping | None) -> float | None:
+    """The size the faces are planned at for the size typed, its aim on what was measured and the longest edge typed taken
+    in; None with no size typed."""
+    G = ((req or {}).get("sizes") or {}).get("global_mm")
+    if G is None:
+        return None
+    # FEAREQ-new2 (shell): a size typed is handed over SET_OVER_TYPED times, so the flats build at it
+    size = float(G) * float((req or {}).get(SIZE_AIM) or 1.0) * SET_OVER_TYPED
+    cap = _edge_cap(req)
+    return size if cap is None else min(size, cap)
+
+
 def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, planned_max: float,
               curved: list[tuple[float | None, float]] | None = None) -> dict | None:
     """SHMESH-24: the plan's rows sized in place to the user's sizes; None (rows untouched) when the notes ask for no
@@ -235,14 +262,11 @@ def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, 
                   if lim.get("measure") == "aspect_ratio" and "quad" in _shapes(lim)], default=None)
     if G is None and lo is None and hi is None and growth is None and aspect is None:
         return None
-    # FEAREQ-new1: a longest edge typed (not said flexible) is a hard cap, with a global size too: no face is given a
-    # size its edges could come out over it at (gmsh's edges come out round the size given, MAX_MARGIN)
-    flexible_hi = any(r.get("field") == "max_edge" and r.get("strictness") == "flexible"
-                      for r in (req or {}).get("rows") or [])
-    hi_cap = float(hi) / MAX_MARGIN if hi is not None and G is not None and not flexible_hi else None
+    typed = typed_size(req)
     if G is not None:
         lo = BAND[0] * G if lo is None else lo
         hi = BAND[1] * G if hi is None else hi
+        G = float(G) * float((req or {}).get(SIZE_AIM) or 1.0)
     fd = feature_detail(req)
     if fd is not None and G is not None and fd["fraction"] * G < lo * (1 - 1e-9):
         # SHMESH-149: features may go finer than the band's shortest edge, down to the level's share of G
@@ -251,7 +275,7 @@ def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, 
     if floor is not None and G is not None:
         floor = min(floor, G)
     rules_planned = sum(a / r["size_mm"] ** 2 for a, r in zip(areas_mm2, rows, strict=True))
-    out: dict = {"global_mm": G, "low_mm": lo, "high_mm": hi, "floor_mm": _r(floor) if floor is not None else None,
+    out: dict = {"global_mm": s.get("global_mm"), "low_mm": lo, "high_mm": hi, "floor_mm": _r(floor) if floor is not None else None,
                  "growth": growth, "stretch": ASPECT_SHARE * aspect if aspect is not None else None,
                  "rules_planned": int(round(rules_planned)), "held": False, "low_typed": lo_typed,
                  **({"feature_detail": fd} if fd is not None else {})}
@@ -263,12 +287,9 @@ def size_plan(rows: list[dict], req: Mapping | None, areas_mm2: list[float], *, 
         planned, coarser, finer = 0.0, False, False
         for k, (a, r) in enumerate(zip(areas_mm2, rows, strict=True)):
             rule = float(r["_rule_size"])
-            # FEAREQ-new2 (shell): a size typed is handed over SET_OVER_TYPED times, so the flats build at it
-            size = G * SET_OVER_TYPED if G is not None else rule
+            size = typed if typed is not None else rule
             if G is None and hi is not None:
                 size = min(size, hi / MAX_MARGIN)
-            if hi_cap is not None:
-                size = min(size, hi_cap)
             if G is None and floor is not None:
                 size = max(size, floor)
             bend, width = curved[k] if curved else (None, 0.0)

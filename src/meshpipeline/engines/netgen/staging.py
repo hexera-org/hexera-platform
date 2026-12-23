@@ -31,7 +31,7 @@ def stage_declared(workspace, *, geometry_path, prepared, intake_patches: list,
              and str(p.get("type") or "").strip() in ("inlet", "outlet")]
     if not ports:
         return None
-    from meshpipeline.cad.internal_surface import is_cad, stage_internal_surface
+    from meshpipeline.cad.internal_surface import is_cad, stage_wall_around_fluid
     fluid_solid = str(input_kind or "").strip() == "fluid-domain"
     t = None
     if fluid_solid or not is_cad(geometry_path):
@@ -42,10 +42,10 @@ def stage_declared(workspace, *, geometry_path, prepared, intake_patches: list,
     if t is None or not t.get("wall_bounds_fluid", True):
         # A CAD PART AROUND THE FLUID (a pipe, a housing): its B-rep tessellation is the METAL skin -
         # bore, outer skin and ring end faces - and Netgen fills whatever a closed surface bounds, so
-        # it would mesh the metal. The surface staging finds the fluid side of the wall and closes it
-        # at the confirmed openings (as engines/gmsh/gmsh_runner.stage_declared does).
-        t = stage_internal_surface(ws / "input.stl", ws / STAGED_DIR, intake_patches=intake_patches,
-                                   input_kind=input_kind)
+        # it would mesh the metal. This staging takes the fluid side of the wall, closed at the confirmed
+        # openings (as engines/gmsh/gmsh_runner.stage_declared does).
+        t = stage_wall_around_fluid(geometry_path, ws, prepared=prepared, intake_patches=intake_patches,
+                                    input_kind=input_kind, out_name=STAGED_DIR)
     # THE USER'S NAMES, as every carving engine binds them (engines/port_binding.bind_intake): the
     # B-rep path stages engine-canonical keys (inlet, outlet_1, ...), the surface path the declared
     # ones - one binding re-keys both, and folds a blind opening into the wall

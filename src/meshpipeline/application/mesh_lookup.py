@@ -28,8 +28,7 @@ OVERVIEW_N = 3
 
 #: what each part of a lookup means, as the chat is told it (the model reads the numbers with these)
 MEANS = {
-    "edge_mm": "element edge lengths on that face's surface: [smallest, median, largest] in mm - the median is "
-               "the element size there, as the FEA checks measure a face",
+    "edge_mm": "that face's surface elements, mm: [the shortest edge, the element size there (by area), the longest edge]",
     "behind_mm": "edge lengths of the volume elements right behind that face: [smallest, median, largest] in mm",
     "tris": "surface elements on that face", "behind": "volume elements touching that face",
     "quality": "each quality measure over the elements at that face: worst and typical (median), the limit the "

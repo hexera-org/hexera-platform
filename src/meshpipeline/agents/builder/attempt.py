@@ -266,6 +266,24 @@ def _stage_surface(geometry, workspace: Path, engine: str) -> None:
                 prepared.consumed.current_unit.value, prepared.origin.value)
 
 
+def _keep_cad(workspace: Path, geometry, state) -> None:
+    """THE CAD STAYS BESIDE A FLOW RUN'S CASE, on every mesher and every try: the run reads the part from it (its
+    faces by the names the chat has for them, the gap from the mesh to it: engines/cfd_engineer.staged_body), else from
+    the metre triangles. Only the hex core kept it, and a try after the first carried the triangles alone, so a second
+    try on the hex core meshed those. Never raises: without it the triangles stand."""
+    from meshpipeline.engines import cfd_engineer
+    if geometry is None or not cfd_engineer.applies(state):
+        return
+    try:
+        from meshpipeline.cad.staging import staged_surface
+        from meshpipeline.engines.bodyfit.staging import read_cad_record, stage_cad
+        if (workspace / str(read_cad_record(workspace).get("file") or "-")).is_file():
+            return
+        stage_cad(geometry.path, workspace, staged_surface(geometry, workspace / "input.stl").consumed)
+    except Exception:  # noqa: BLE001 - see above
+        logger.warning("Builder: the CAD was not kept beside the case", exc_info=True)
+
+
 def _stage_mesh_hints(workspace: Path, geometry, state) -> None:
     """A RETURNED STEP'S MESH-SIZE HINTS for the mesher (engines/gmsh/staged_hints.py): staged into the
     workspace, in the staged solid's unit, only when the repair attempt's sidecar names the exact bytes this
@@ -519,6 +537,7 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     if mode in ("initial", "rebuild"):
         if source_path and Path(source_path).exists():
             _stage_surface(geometry, workspace, engine)
+            _keep_cad(workspace, geometry, state)
             _stage_mesh_hints(workspace, geometry, state)
             # the leak size the user confirmed (INS-8), beside the surface before any staging reads it
             from meshpipeline.agents.builder.workspace import write_leak_closing
@@ -547,6 +566,7 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
         if prev.is_dir() and not _same_dir(prev, workspace):
             _carry_forward(prev, workspace, engine, job_id)
         _ensure_surface(workspace, geometry, source_path, engine, job_id)
+        _keep_cad(workspace, geometry, state)
         _stage_mesh_hints(workspace, geometry, state)
         if source_path and Path(source_path).exists():
             _stage_declared(workspace, geometry, state, engine)

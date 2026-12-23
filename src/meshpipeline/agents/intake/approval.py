@@ -172,27 +172,24 @@ def engineer_payload(run: dict, *, domain: str = "") -> dict:
     """THE PAYLOAD OF OPUS'S PLAN, from the card's revision alone (`run`: application/card_part.run_of): the FEA solid, or CFD
     round a body (its direction, its far field, a typed reference length, the ground) or through a part (its openings and
     what the file is - never assumed: a payload without an inlet, an outlet or it raises). Routing only (clean-out R8, 20 Dec): it sends the run to the engineer's route
-    (engines/fea_engineer, engines/cfd_engineer), which builds the plan from Opus's own record of the conversation -
-    the mesher on the card (cfd_engineer.card_engine), its sizes and its element order. No mesh
-    choice of Opus's is made here: `mesh_engine` names the route's entry engine (pipeline/opus_run.owns reads the
-    purpose), and no engine parameter is set."""
+    (engines/fea_engineer, engines/cfd_engineer), which builds the plan from Opus's own record of the conversation: its
+    sizes, its element order. `mesh_engine` is the mesher on the card (card_part.mesher_of), the one place the run, the
+    Builds list, the files and every other screen have it from; no engine parameter is set."""
     base = {"domain": str(domain or "the uploaded part")[:120], "request_txt": ENGINEER_REQUEST,
             "review_brief_txt": ENGINEER_BRIEF, "dimensionality": "3D", "mesh_fidelity": "standard",
-            "engine_source": "suggested_confirmed"}
+            "engine_source": "suggested_confirmed", "mesh_engine": str(run["mesher"]), "engine_params": {}}
     analysis, patches, kind = str(run.get("analysis") or ""), list(run.get("patches") or []), str(run.get("input_kind") or "")
     if analysis == "internal_cfd":
         if not {"inlet", "outlet"} <= {str(p.get("type")) for p in patches} or not kind.strip():
             raise ValueError("flow through a part needs an inlet, an outlet and what the file is")
-        return {**base, "purpose": analysis, "input_kind": kind, "mesh_engine": "bodyfit", "engine_params": {},
-                "patches": patches, "requirements_strict": False}
+        return {**base, "purpose": analysis, "input_kind": kind, "patches": patches, "requirements_strict": False}
     if analysis == "external_cfd":
-        return {**base, "purpose": analysis, "input_kind": kind or "body-surface", "mesh_engine": "bodyfit",
-                "engine_params": {}, "patches": patches, "requirements_strict": False,
+        return {**base, "purpose": analysis, "input_kind": kind or "body-surface", "patches": patches,
+                "requirements_strict": False,
                 **{k: run[k] for k in ("flow_axis", "reference_length_m", "requested_extents") if run.get(k)}}
     if analysis != "fea":
         raise ValueError("the plan does not say what the part is meshed for")
-    return {**base, "purpose": "structural", "input_kind": "solid-body", "mesh_engine": "gmsh",
-            "engine_params": {}, "patches": []}
+    return {**base, "purpose": "structural", "input_kind": "solid-body", "patches": []}
 
 
 def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source_ref, revision: str,

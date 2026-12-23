@@ -388,7 +388,6 @@ def world(monkeypatch, tmp_path):
         "cap_frac": 0.1})
     for mod in (R, C):
         monkeypatch.setattr(mod, "check_mesh", lambda *_a, **_k: dict(_QUALITY), raising=False)
-        monkeypatch.setattr(mod, "export_volume_vtk", lambda *_a, **_k: None, raising=False)
         monkeypatch.setattr(mod, "build_review_msh",
                             lambda _ws, solids: ({n: [] for n in solids}, (0.0,) * 6),
                             raising=False)

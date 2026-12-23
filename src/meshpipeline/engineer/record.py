@@ -462,16 +462,6 @@ def save(folder: Path, session_id: str, *, store: Any = None) -> bool:
         return False
 
 
-def read_session(session_id: str, into: Path, *, store: Any = None) -> dict[str, Any]:
-    """The conversation's record as stored (session.json), unpacked under `into`; {} when it has none. A store that
-    cannot be read raises: "no record" is never answered for "not read" (engines/cfd_engineer.card_engine)."""
-    from meshpipeline.artifact_keys import engineer_record_key
-    if not session_id or not _fetch(_store(store), engineer_record_key(str(session_id)), Path(into)):
-        return {}
-    path = Path(into) / "session.json"
-    return dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else {}
-
-
 def restore(session_id: str, dest: Path, *, store: Any = None) -> bool:
     """The conversation's record brought into dest (an empty or missing folder). False when there is none."""
     if not session_id:

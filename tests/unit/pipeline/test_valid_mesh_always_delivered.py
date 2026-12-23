@@ -60,11 +60,15 @@ def test_the_old_shape_words_still_lead_when_non_ortho_was_measured():
     assert c is not None and "78 degrees" in c["words"]
 
 
-def test_a_flow_mesh_past_the_hard_non_ortho_bar_is_refused_on_any_row():
-    # LAD-cfd-11: solver-unsafe is not valid for flow, whatever row the gate refused on
+def test_a_flow_mesh_past_the_hard_non_ortho_bar_is_kept_and_a_broken_one_is_not():
+    # LAD-cfd-11 (22 Dec: two cells at 86.8 degrees cost the user 1,248,369 good ones): a solver reads it, so it is said
     facts = {"checks": [{"key": "min_quality", "label": "tetrahedron quality", "measured": 0.003, "op": ">=",
                          "threshold": 0.01}]}
-    assert lad.deliverable_refusal("quality_floor", {**SOUND, "max_non_ortho": 88.0}, facts) is None
+    assert lad.deliverable_refusal("quality_floor", {**SOUND, "max_non_ortho": 88.0}, facts) is not None
+    past = {"checks": [{"key": "max_non_ortho", "label": "non-orthogonality", "measured": 88.0, "op": "<=", "threshold": 85.0}]}
+    said = lad.deliverable_refusal("quality_floor", {**SOUND, "max_non_ortho": 88.0}, past)
+    assert said is not None and "88 degrees" in said["words"]
+    assert lad.deliverable_refusal("quality_floor", {**SOUND, "fatal": ["negative volume cells"]}, facts) is None
 
 
 def test_a_boundary_type_refusal_is_said_in_what_the_check_proves():

@@ -29,7 +29,7 @@ AXES = {"x": 0, "y": 1, "z": 2}
 @dataclass
 class Volume:
     """A flow mesh as the cut reads it: points (mm), faces (flat vertex list with offsets), owner / neighbour, and
-    per cell its size (cube-equivalent edge, mm), whether it is a layer cell and its worst non-orthogonality (deg)."""
+    per cell its size (engines/cell_size, mm), whether it is a layer cell and its worst non-orthogonality (deg)."""
     P: np.ndarray
     flat: np.ndarray
     off: np.ndarray
@@ -47,6 +47,8 @@ class Volume:
 
 def read(polymesh_dir: Path | str, to_mm: float = 1e3) -> Volume:
     """The hex core's polyMesh (written in metres) read for cutting."""
+    from meshpipeline.engines.cell_size import of_cells
+    from meshpipeline.engines.cfd_cell_measures import kind_of_cells
     from meshpipeline.render import face_quality as FQ
 
     m = FQ.read_polymesh(Path(polymesh_dir))
@@ -60,10 +62,12 @@ def read(polymesh_dir: Path | str, to_mm: float = 1e3) -> Volume:
     np.maximum.at(cell_no, m.neighbour, no)
     tri = (np.diff(m.face_off) == 3).astype(np.int64)
     ntri = np.bincount(m.owner, weights=tri, minlength=nc) + np.bincount(m.neighbour, weights=tri[:ni], minlength=nc)
+    cells = {"points": np.asarray(m.points, float), "verts": m.face_flat, "start": np.asarray(m.face_off)[:-1], "size": np.diff(m.face_off),
+             "owner": m.owner, "neighbour": m.neighbour, "n_cells": nc}
     layer = (nfc == LAYER_FACES) & (ntri == LAYER_TRIANGLES)
     return Volume(P=np.asarray(m.points, float) * to_mm, flat=np.asarray(m.face_flat, np.int64),
                   off=np.asarray(m.face_off, np.int64), owner=np.asarray(m.owner, np.int64),
-                  neighbour=np.asarray(m.neighbour, np.int64), size=np.cbrt(np.abs(cV)) * to_mm, layer=layer,
+                  neighbour=np.asarray(m.neighbour, np.int64), size=of_cells(cells, cV, kind_of_cells(cells)) * to_mm, layer=layer,
                   cell_no=cell_no, face_no=no)
 
 
@@ -233,7 +237,7 @@ def cut_image(scene, vol: Volume, *, axis: str = "x", at_mm: float | None = None
     PIC.scale_strip(img, lo, hi)
     info.update(view=basis["source"], cells_cut=int(len(u)), layer_cells_cut=int(lay[u].sum()),
                 size_mm={"min": round(lo, 4), "max": round(hi, 4)},
-                colour_scale=f"deep blue = {lo:.3g} mm cells, yellow = {hi:.3g} mm (log scale, cube-equivalent edge)",
+                colour_scale=f"deep blue = {lo:.3g} mm cells, yellow = {hi:.3g} mm (log scale, each cell's own spacing)",
                 past_limit={"limit_deg": limit, "cells": int(len(past))}, outlined=outline,
                 how=("cells cut by the plane, straight on; dark blue line = the top of the layer cells; red = the "
                      "CAD's line; magenta = a cell past the non-orthogonality limit; orange = the worst cell in view"

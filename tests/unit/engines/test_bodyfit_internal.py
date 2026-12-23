@@ -353,7 +353,6 @@ def _internal_case(tmp_path, monkeypatch, recs: dict, probe: dict | None = None,
         return {**r, "route": name}
     monkeypatch.setattr(IR, "_route_once", once)
     monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
     monkeypatch.setattr(PA, "passage_of_polymesh", lambda *a, **kw: {})
     full = {"wall_name": "wall", "layers": 5, "first_m": 1e-4, "layer_growth": 1.2, "interior_point": [0, 0, 0], **spec}
     return IR, started, full
@@ -438,12 +437,10 @@ def test_a_clean_internal_mesh_ends_the_ladder_at_once(tmp_path, monkeypatch):
 def test_a_cap_the_rim_layers_would_push_out_of_the_part_is_measured_before_route_ia_builds_it():
     # LAD-cfd-25: 131564's inlet met its wall tangentially; the stack leant out and the cap bulged 1.12 mm out
     from meshpipeline.engines.bodyfit import internal_mesh as IM
-    X = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]])
-    T = np.array([[0, 1, 2], [1, 3, 2]])                      # the stack grows along +z
-    sc = np.ones(4)
-    out = IM.cap_bulge(X, T, sc, 0.5, [("in", np.array([0, 1]), np.array([0.0, 0.0, 1.0]), 2.0)])
+    columns = np.tile([0.0, 0.0, 0.5], (4, 1))                 # the stack grows along +z
+    out = IM.cap_bulge(columns, [("in", np.array([0, 1]), np.array([0.0, 0.0, 1.0]), 2.0)])
     assert out[0][0] == "in" and out[0][1] == pytest.approx(0.5) and out[0][2] == pytest.approx(1.0)
-    beside = IM.cap_bulge(X, T, sc, 0.5, [("in", np.array([0, 1]), np.array([1.0, 0.0, 0.0]), 2.0)])
+    beside = IM.cap_bulge(columns, [("in", np.array([0, 1]), np.array([1.0, 0.0, 0.0]), 2.0)])
     assert beside[0][1] == pytest.approx(0.0)                   # the stack runs along the opening's plane: no bulge
 
 

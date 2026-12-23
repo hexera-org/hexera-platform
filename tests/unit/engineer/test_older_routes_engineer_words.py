@@ -10,7 +10,7 @@ import inspect
 from pathlib import Path
 from types import SimpleNamespace
 
-from tests.unit.engineer.recorded import Recorded, reply
+from tests.unit.engineer.recorded import Recorded
 
 from meshpipeline.engineer import session as S
 
@@ -73,7 +73,7 @@ def test_the_prompt_and_the_count_check_read_the_cells_built_without_asking(monk
     import meshpipeline.settings.policy as policy
     from meshpipeline.engineer import controls as CTL
     from meshpipeline.engineer import prompts as PR
-    from meshpipeline.engineer.routes.hexcore import LAYER_TOP_AIM_JUMP
+    from meshpipeline.engineer.routes.layer_fit import LAYER_TOP_AIM_JUMP
     monkeypatch.setattr(policy, "CELL_BUILD_WITHOUT_ASKING", 30_000_000)
     text = " ".join(PR.engineer().split())
     assert "Above about 30 M cells needs the user's OK" in text and "about 30 million cells needs no question" in text
@@ -91,51 +91,25 @@ def test_the_header_says_default_only_of_the_default_engine():
 
 
 # ------------------------------------------ R8 + R9: out of refusals, Opus is asked again; its words never edited
-def test_a_talk_reply_with_a_build_id_out_of_refusals_is_asked_of_opus_again_never_rewritten(tmp_path):
-    eng = Recorded([reply(("reply", {"message": "It looks like the mesh you have."}))])
-    s = _talk(tmp_path, eng)
-    assert "build ids (b6)" in s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())["refused"]
-    asyncio.run(s._t_reply({"message": "It looks like b6."}, S.TurnOutcome()))
-    assert s.t["reply"] == "It looks like the mesh you have."
-    assert "mesh 6" not in s.t["reply"] and len(eng.requests) == 1
-    # A WORDING FAULT NEVER COSTS THE MESSAGE (22 Dec): asked for again and again, and still an id in it, a true answer
-    # goes as Opus wrote it - never edited, never swapped for the code's words
-    eng = Recorded([reply(("reply", {"message": "It looks like b6."}))] * 2)
-    s = _talk(tmp_path, eng)
-    s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
-    asyncio.run(s._t_reply({"message": "It looks like b6."}, S.TurnOutcome()))
-    assert s.t["reply"] == "It looks like b6." and len(eng.requests) == 2
-    # one that is not true does not: the record's own words go when Opus has none that are
-    eng = Recorded([reply(("reply", {"message": "It is 7.3 mm."}))] * 2)
-    s = _talk(tmp_path, eng)
-    s._t_reply({"message": "It is 7.3 mm."}, S.TurnOutcome())
-    asyncio.run(s._t_reply({"message": "It is 7.3 mm."}, S.TurnOutcome()))
-    assert s.t["reply"] == s._record_reply() and "7.3" not in s.t["reply"]
-    assert "I'll" not in s._record_reply() and "press proceed" not in s._record_reply().lower()
-
-
-def test_a_question_with_unchecked_numbers_is_asked_of_opus_again_before_any_canned_words(tmp_path):
-    eng = Recorded([reply(("reply", {"message": "Do you want the holes finer than the rest?"}))])
-    s = _talk(tmp_path, eng)
-    out = S.TurnOutcome()
+def test_what_a_check_finds_is_told_once_and_then_opus_words_go_as_it_wrote_them(tmp_path):
+    """(Areen, 22 Dec: replies come from Opus, and code never replaces or swallows them)"""
+    eng = Recorded([])
+    for words, told in (("It looks like b6.", "build ids (b6)"), ("It is 7.3 mm.", "7.3 is not in the record")):
+        s = _talk(tmp_path, eng)
+        assert told in s._t_reply({"message": words}, S.TurnOutcome())["refused"]
+        out = S.TurnOutcome()
+        s._t_reply({"message": words, "plan": "5 mm everywhere"}, out)
+        assert s.t["reply"] == words and out.messages == [words] and s.s["card_plan"] == "5 mm everywhere"
+        assert s.t["unchecked_numbers"] == [{"message": words, "wrong": s.t["tries"]["reply"][-1], "sent": words}]
+    # a question and the plan before a build follow the same rule for their numbers
+    s, out = _talk(tmp_path, eng), S.TurnOutcome()
     assert "1.75 is not in the record" in asyncio.run(s._t_ask_user({"question": "Use 1.75 mm? Shall I?"}, out))["refused"]
     asyncio.run(s._t_ask_user({"question": "Use 1.75 mm? Shall I?"}, out))
-    assert out.messages == ["Do you want the holes finer than the rest?"]
-    asked = eng.requests[0][0][-1]["content"]
-    assert "Ask the user your question again" in asked
-
-
-def test_a_plan_with_unchecked_numbers_is_asked_of_opus_again_from_its_checklist(tmp_path):
-    eng = Recorded([reply(("reply", {"message": "About 5 mm everywhere, as the checklist says."}))])
+    assert out.messages == ["Use 1.75 mm? Shall I?"]
     s = _talk(tmp_path, eng)
-    def said():
-        return asyncio.run(s._checked("Plan: 7.3 mm.", "plan", again="plan",
-                                      facts={"checklist": [{"id": "A1", "says": "about 5 mm"}]},
-                                      instead=lambda: "Plan: about 5 mm."))
-    assert "7.3 is not in the record" in said()[0]["refused"]
-    got, how = said()
-    assert got is None and how == "About 5 mm everywhere, as the checklist says."
-    assert "about 5 mm" in eng.requests[0][0][-1]["content"]
+    assert "7.3 is not in the record" in s._checked("Plan: 7.3 mm.", "plan")["refused"]
+    assert s._checked("Plan: 7.3 mm.", "plan") is None
+    assert eng.requests == []                                     # (no second thread writes in its place)
 
 
 def test_the_run_box_line_is_opus_status_as_written_and_a_long_one_goes_back(tmp_path):
@@ -159,20 +133,6 @@ def test_the_codes_own_fallback_lines_never_speak_as_the_assistant(tmp_path):
     assert s._fallback_words("stopped") == f"No mesh could be built for this part, so nothing was delivered. {NEXT_STEP}"
     src = inspect.getsource(S.EngineerSession._fallback_end)
     assert "I couldn't" not in src and "The engineer could not answer just now" in src
-
-
-def test_the_record_only_reply_ends_on_the_way_on_never_a_promise_from_typed_words(tmp_path):
-    # re-audit 4 end_to_end R3: at the stage before the plan step nothing is measured from words - Opus plans and the
-    # card's Proceed builds - so the record-only reply ends on fea_engineer.NEXT_STEP
-    from meshpipeline.engines.fea_engineer import NEXT_STEP
-    s = _talk(tmp_path)
-    s._last_delivered = lambda: None
-    for t in ({}, {"part_builds": ["b1"]}):
-        s.t = {**s.t, **t}
-        said = s._record_reply()
-        assert said.endswith(NEXT_STEP) and "Say what" not in said and "ask about" not in said
-    s._last_delivered = lambda: {"elements": 12000}
-    assert s._record_reply().startswith("The mesh you have now has 12,000 elements.")
 
 
 # --------------------------------------------------------------- R18: a worker's report is never cut silently

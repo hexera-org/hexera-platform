@@ -148,6 +148,28 @@ def mesher_runs(events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return runs
 
 
+def after_mesh(events: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """What the run does with the mesh it finished last, before the user has it - writing its files, its measures, its 3D
+    view, packing (the stages contracts/narration.STAGES calls `export`, said after the newest `meshed`): each with its
+    times and its count, as mesher_runs keeps a mesher's. A mesher that starts again drops them: that mesh is not the
+    one the user gets."""
+    from meshpipeline.contracts.narration import STAGES
+    rows: list[dict[str, Any]] = []
+    after = False
+    for e in events:
+        t = e.get("type")
+        if t in ("meshing", "meshed"):
+            rows, after = [], t == "meshed"
+        elif after and t == "mesh_stage" and STAGES.get(str(e.get("key") or ""), ("",))[0] == "export":
+            if rows:
+                rows[-1].setdefault("end", e["ts"])
+            rows.append({"key": str(e["key"]), "start": e["ts"]})
+        elif rows and t == "narrate" and e.get("kind") == "export" and _num(e.get("n")):
+            rows[-1].update({"n": int(e["n"]), **({"of": int(e["of"])} if _num(e.get("of")) else {}),
+                             **({"unit": str(e["unit"])} if e.get("unit") else {})})
+    return rows
+
+
 def _log(events: Sequence[Mapping[str, Any]], start: Any, end: Any) -> list[dict[str, Any]]:
     """The run box's own lines (narrate) said between start and end (end None: to now)."""
     a, b = _epoch(start), _epoch(end)
@@ -182,6 +204,8 @@ def _steps(rows: Iterable[Mapping[str, Any]], *, running: bool = False) -> list[
             s["n"] = int(r["n"])
             if r.get("unit"):
                 s["unit"] = str(r["unit"])
+            if _num(r.get("of")):
+                s["of"] = int(r["of"])
         if _num(r.get("mesher_s")):
             s["mesher_seconds"] = float(r["mesher_s"])      # the mesher's own measured time for it
         out.append(s)
@@ -445,14 +469,15 @@ def _mesh_nodes(trace: Mapping[str, Any], events: Sequence[Mapping[str, Any]], b
                 outputs: list[Mapping[str, Any]] | None) -> list[dict[str, Any]]:
     """Surface, volume and quality of the run's first build, Opus's review of it, each later build as a fix round, and
     the export of the delivered one."""
+    from meshpipeline.application.build_mesh import WITH_MESH
+    handed_over = str(build.get("status") or "") in WITH_MESH
     runs = mesher_runs(events)
     builds = _build_rows(trace, runs, live=str(build.get("status") or "") == "building")
     if not builds and build.get("steps"):
         # an older run or a study build: no trace and no log, only the ledger's timed steps (one build, as it ended)
         # (a delivered build's stages all finished; which stage an undelivered one stopped at is not recorded, so its
         # nodes carry no status)
-        delivered_statuses = ("passed", "notes", "concerns", "not_reviewed")
-        builds = [{"row": {"ok": True if build.get("status") in delivered_statuses else None, "ledger_only": True},
+        builds = [{"row": {"ok": True if handed_over else None, "ledger_only": True},
                    "run": None, "running": False}]
     delivered = trace.get("delivered")
     decisions = [d for d in trace.get("decisions") or [] if isinstance(d, Mapping)]
@@ -470,7 +495,9 @@ def _mesh_nodes(trace: Mapping[str, Any], events: Sequence[Mapping[str, Any]], b
         decision = next((d for d in decisions if d.get("after") == bid), None)
         review = row.get("review") if isinstance(row.get("review"), Mapping) else None
         checks = _mesh_checks(row)
-        is_delivered = bool(bid) and bid == delivered
+        # (the mesh Opus chose is the delivered one only once the job has handed it over: not while it is checked, nor
+        # when the run ended without it)
+        is_delivered = bool(bid) and bid == delivered and handed_over
         if is_delivered:
             checks = _ledger_checks(build) + [c for c in checks if c["name"] not in
                                               {x["name"] for x in _ledger_checks(build)}]
@@ -552,13 +579,22 @@ def _mesh_nodes(trace: Mapping[str, Any], events: Sequence[Mapping[str, Any]], b
         if row.get("error") and status == FAILED:
             mesher = next(n for n in reversed(nodes) if n["id"] in ("surface", "volume") or n["id"].startswith("fix:"))
             mesher.setdefault("log", []).append({"text": str(row["error"])})
+    live = str(build.get("status") or "") == "building"
+    handing = after_mesh(events)
+    if handing and not live:
+        handing[-1].setdefault("end", build.get("ended_at"))
+    spent = {"steps": _steps(handing, running=live),
+             **_span(handing[0]["start"], handing[-1].get("end"))} if handing else {}
+    if not outputs and handing and live:
+        # the mesh is made and on its way to the user: the step at work, minutes long on a large mesh
+        nodes.append(_node(id="export", kind="export", label=LABELS["export"], status=RUNNING, **spent))
     if outputs:
         rows = [{"key": str(o.get("kind") or ""), "label": str(o.get("label") or ""),
                  **({"bytes": int(o["bytes"])} if _num(o.get("bytes")) else {}),
                  **({"url": str(o["url"])} if o.get("url") else {})} for o in outputs]
         controls = next((b["row"].get("controls") for b in builds if b["row"].get("id") == delivered), None) or []
         nodes.append(_node(id="export", kind="export", label=LABELS["export"], status=DONE, build=delivered,
-                           inputs=_inputs(controls, "export"), outputs=rows))
+                           inputs=_inputs(controls, "export"), outputs=rows, **spent))
     return nodes
 
 
@@ -788,4 +824,4 @@ def read_check(session_id: str) -> dict[str, Any] | None:
 
 
 __all__ = ["DONE", "EVENT_TYPES", "FAILED", "LABELS", "NODE_FIELDS", "OP_STAGE", "RUNNING", "SKIPPED", "WAITING",
-           "aevents", "edges_of", "family_of", "graph_of", "mesher_runs", "parse_events", "read_check", "read_trace"]
+           "aevents", "after_mesh", "edges_of", "family_of", "graph_of", "mesher_runs", "parse_events", "read_check", "read_trace"]

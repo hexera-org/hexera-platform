@@ -20,6 +20,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
 from meshpipeline.api.security import org_dep, owner_dep
+from meshpipeline.contracts.mesh_execution import user_at_work
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -177,27 +178,6 @@ class ConfirmIn(BaseModel):
     joints_summary: str = ""
     #: PLAN-fea-17: the stage measured the parts and none touches another (set by the server, never by the client)
     parts_apart: bool = False
-    #: SET BY THE SERVER for an assembly the older route meshes (a shell or shell + solid): its parts are joined by
-    #: that route's rule (bonded, small gaps joined: engines/fea_driver), said in the declaration. Never on Opus's
-    #: solid: its joins are Opus's call (clean-out, 20 Dec: the form never sent a join, a pair or a size).
-    joined_by_rule: bool = False
-    #: SET BY THE SERVER with it, for an assembly with small-gap joints: where they are joined, in words.
-    gap_summary: str = ""
-    #: SHSTAGE-5: SET BY THE SERVER at Proceed (application/shell_check.settle): "shell" only when the user's words
-    #: asked for one, else "solid" - whatever a client sends here is ignored (the stage has no pick). Said in the
-    #: declaration and read into the run from the stored confirmation.
-    fea_mesh_as: str = ""
-    #: SET BY THE SERVER with the settled choice: "shell (words)" when a shell was asked for ("" otherwise), and
-    #: the declaration line that says it.
-    fea_mesh_as_picked: str = ""
-    mesh_as_summary: str = ""
-    #: CHAT-llm11: SET BY THE SERVER - each part's treatment when the user's model sets a mix ("Shell: 5 parts; solid:
-    #: Block", application/model_spec.plan_mix), said in the declaration in place of one "meshed as" for every part
-    fea_mix_summary: str = ""
-    #: SURF-4: SET BY THE SERVER at Proceed for a file that is a surface: the wall thickness the user's words gave,
-    #: in millimetres (None: none given - the run delivers the shell with its thickness not set). Whatever a client
-    #: sends here is ignored. Read into the run from the stored confirmation (application/surface_check).
-    fea_shell_thickness_mm: float | None = None
     #: INS-8: THE LEAK SIZE, in the reading's millimetres, when the check found leaks in the
     #: surface: every leak up to that wide is closed for the mesh (never in the file). Sent by the
     #: stage's switch and box; left out, the check's proposal; 0 switches it off. Checked by the
@@ -419,12 +399,6 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     async with get_db() as db:
         interpretation = await gh.interpretation_payload(db, session, owner_id, organization_id)
         fixing = await gh.unit_fixing_format(db, session, owner_id, organization_id)
-    from meshpipeline.application import geometry_check as gc
-    if not _owned and session.job_id is None and gc.measured_for_opus_only(stored):
-        # (a part Opus no longer owns: the FEA measurement its naming skipped for Opus is made now, for the older route)
-        purpose = gh.purpose_from(session.messages)
-        await asyncio.to_thread(gc.restart_naming, str(session_id), owner_id, purpose_text=purpose,
-                                interpretation=interpretation)
     # the naming starts with the user's first answer: until then the stage must say it is
     # waiting for the chat, not that the model is working
     try:
@@ -486,35 +460,11 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             # null, not left out (live run 2, 15 Dec: the line drawn before the part was known to be an FEA solid stood
             # on - a poll without the key changes nothing): null takes the drawn line away (fea_form.dropPlan)
             payload["fea"]["plan"] = None
-        # SHSTAGE-2: A SHELL ONLY WHEN THE USER'S WORDS ASKED FOR ONE - the shell check as it stands (started now when
-        # it was asked for after the naming); nothing at all for a solid, the stage from before shell existed. NOT ON
-        # OPUS'S PART: no word rule reads "shell" there - Opus reads the words, and a shell it does not mesh is its
-        # set_route with opus_meshes false, after which the part is the older route's and this runs (clean-out, 20 Dec)
-        from meshpipeline.application import shell_check
-        _msgs = _words
-        # SURF-6: A FILE THAT IS A SURFACE is a shell by what it is: its one line, and no mid-surface to extract
+        # SURF-6: A FILE THAT IS A SURFACE says so in its one line; what a part is meshed as is a setting of Opus's plan
         from meshpipeline.application import surface_check
-        _shell = surface_check.view(payload.get("facts"), _msgs, live=_live)
-        if _shell is None and not _owned:
-            try:
-                await asyncio.to_thread(shell_check.start_if_asked, str(session_id), owner_id,
-                                        facts=payload.get("facts"), messages=_msgs, interpretation=interpretation)
-            except Exception as exc:  # noqa: BLE001 - not started: the run still makes a said shell
-                logger.warning("geometry check: the shell check was not started (%s)", type(exc).__name__)
-            _shell = await asyncio.to_thread(shell_check.view_for, str(session_id), payload.get("facts"), _msgs)
-        if _shell is not None:
-            # SHSTAGE-8: a shell's one element choice, Quads | Triangles, on its line (none for a solid)
-            from meshpipeline.application import shell_elements
-            if _shell.get("mesh_as") == "shell" and not _owned:
-                # (api R1, wave 9: ON OPUS'S PART a surface file's fold is its one line only - no shell planner's
-                # count and no elements control beside Opus's own plan, which stays null above)
-                _std = await _meshing_standard_of(organization_id)
-                _shell = {**_shell, "elements": shell_elements.view(_shell, _msgs, standard=_std)}
-                # SHSTAGE-n (card size): a shell's card tells the shell plan's count (never the solid's) and what the shell
-                # does at the hot spots - counted again with a size the user typed
-                payload["fea"] = await asyncio.to_thread(shell_check.with_shell_card, payload["fea"], _shell,
-                                                         str(session_id))
-            payload["fea"]["shell"] = _shell
+        _surface = surface_check.view(payload.get("facts"), _words, live=_live)
+        if _surface is not None:
+            payload["fea"]["surface"] = _surface
         # ...and NO OPENINGS: a solid part for structural analysis has no inlet or outlet, so the
         # scout's flow openings (read before the purpose was known) are not served on its check
         # (the dry run's stud punch carried 18, the knuckle 7). Stored as they were, for a user who
@@ -773,6 +723,7 @@ async def retry_check(session_id: uuid.UUID, body: RetryIn | None = None,
     asked = body.step if body is not None else None
     if asked and asked != step:
         raise HTTPException(409, f"The step to run again on this check is the {step}, not the {asked}")
+    user_at_work(session_id)
     async with get_db() as db:
         interpretation = await gh.interpretation_payload(db, session, owner_id, organization_id)
         source = await _source_payload(db, session, owner_id, organization_id)
@@ -984,28 +935,12 @@ async def check_face_at(session_id: uuid.UUID, body: FaceAtIn, owner_id: str = D
     session = await _owned_session(session_id, owner_id, organization_id)
     if session.job_id is not None:
         raise HTTPException(409, "The run has already started, so faces cannot be picked for it.")
+    user_at_work(session_id)
     from meshpipeline.application import face_pick
     got = await asyncio.to_thread(face_pick.face_at, str(session_id), body.point_m, body.normal)
     if got is None:
         raise HTTPException(404, "Faces cannot be picked on this part.")
     return got
-
-
-@router.get("/{session_id}/check/shell-surface")
-async def get_check_shell_surface(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
-                                  organization_id: str = Depends(org_dep)) -> Response:
-    """SHSTAGE-4: an FEA part's mid-surface as the stage draws it over the part - triangles in the reading's
-    millimetres, each with the wall it stands for, and the open edges (cad/shell_preview overlay.json).
-    Fetched once, when the stage's "Mesh as" view says the shell check is ready. 404 until then."""
-    await _owned_session(session_id, owner_id, organization_id)
-    from meshpipeline.application.shell_check import OVERLAY_FILE, key
-    from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
-
-    try:
-        raw = await asyncio.to_thread(get_object_store().get_bytes, object_key=key(str(session_id), OVERLAY_FILE))
-    except ObjectNotFound:
-        raise HTTPException(404, "No mid-surface has been stored for this session's part") from None
-    return Response(content=raw, media_type="application/json")
 
 
 @router.post("/{session_id}/check/confirm")
@@ -1025,6 +960,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     session = await _owned_session(session_id, owner_id, organization_id)
     if session.job_id is not None:
         raise HTTPException(409, "This session has already been dispatched")
+    if body.amend or body.opening_edits:
+        user_at_work(session_id)          # (the first answer goes by itself when the part opens: nobody's work)
     silent = await _opus_reads(session)
     if not silent:
         # (the kept confirm below: the shell words, the stated flow, the flow-kind question, the intake's turn)
@@ -1142,8 +1079,7 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         facts = _stored_check.get("facts") or {}
         _live = fea_check.check_live(_stored_check)
         # DECISION 1 (20 Dec): on Opus's part no word rule reads shell, a gap's way on or a thickness here - a 409 is the
-        # file's shape alone, and fea_mesh_as is never settled "shell" from the words (that would hand the part away
-        # from Opus by a word table: engineer_chat._stage_says_solid reads it)
+        # file's shape alone; what the part is meshed as is a setting of Opus's plan
         _words = None if _owned else session.messages
         blocked, _kind, way_out = fea_check.blocker(facts, _words, live=_live, opus=_owned)
         if blocked:
@@ -1151,58 +1087,13 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
             # solid mesh of a surface - said with the way on, never a silent failure later
             raise HTTPException(409, f"{blocked} {way_out}".strip())
         # AN ASSEMBLY (several bodies): its parts and where they meet, as measured. HOW THEY ARE JOINED is not the
-        # form's (the console sends no join, pair or size: clean-out, 20 Dec): on Opus's solid it is Opus's call
-        # (its set_joints), and the older route (a shell or shell + solid, engines/fea_driver) joins by its own rule
-        # when nothing is confirmed - bonded, small gaps joined, every pair by the rule (fea_check.confirmed_*)
+        # form's: it is Opus's call (its set_joints)
         asm = fea_check.assembly_view(facts)
         body = body.model_copy(update={
             "parts_summary": (fea_check.parts_words(asm) or "several parts") if asm else "",
             "joints_summary": fea_check.joints_words(asm.get("interfaces")) if asm else "",
             # PLAN-fea-17: MEASURED and nothing touches - said on the card, never "bonded"
             "parts_apart": bool(asm and asm.get("measured") and asm.get("parts") and not asm.get("interfaces"))})
-        # SHSTAGE-5: SHELL OR SOLID, SETTLED NOW - a shell only when the user's words asked for one (never the
-        # form's: it has no pick), else a solid as before shell existed. The run never waits on the user after this.
-        from meshpipeline.application import shell_check, surface_check
-        # SURF-6: a surface file is a shell by what it is, at the thickness the user's words gave (None: not set)
-        _view = surface_check.view(facts, _words, live=_live)
-        if _view is None and not _owned:
-            # (not on Opus's part: a shell Opus does not mesh is its set_route, and the part is then not its own)
-            try:
-                await asyncio.to_thread(shell_check.start_if_asked, str(session_id), owner_id, facts=facts,
-                                        messages=session.messages, interpretation=interpretation)
-            except Exception as exc:  # noqa: BLE001 - not started: the run still makes a said shell
-                logger.warning("geometry confirm: the shell check was not started (%s)", type(exc).__name__)
-            _view = await asyncio.to_thread(shell_check.view_for, str(session_id), facts, session.messages)
-        _settled = shell_check.settle(_view)
-        if _settled["mesh_as"] != "solid" and asm is not None:
-            # the older route's joins, said as its rule makes them (nothing is written into the run for them)
-            gaps = list(asm.get("gap_joins") or [])
-            body = body.model_copy(update={
-                "joined_by_rule": True,
-                "gap_summary": ("Joined across small gaps: " + "; ".join(g["words"].split(" - ")[0] for g in gaps[:8])
-                                + (f" and {len(gaps) - 8} more" if len(gaps) > 8 else "") + ".") if gaps else ""})
-        if _settled["mesh_as"] == "solid":
-            # BACKGROUND MID-SURFACE: settled solid - the mid-surface started when FEA was picked stops, quietly
-            await asyncio.to_thread(shell_check.cancel_quietly, str(session_id))
-        # SHSTAGE-8: the shell's elements - the form sends no pick: the notes and settings decide as the run reads
-        # them; the declaration says which
-        from meshpipeline.application import shell_elements
-        _elements = {"words": ""}
-        if _settled["mesh_as"] == "shell":
-            _started = shell_elements.start(_words, standard=await _meshing_standard_of(organization_id))
-            _elements = shell_elements.settle(_started)
-        # CHAT-llm11: a model whose parts are set differently (this one solid, the rest shells) is said part by part -
-        # never "one shell model" / "You asked for a shell mesh" over the user's own mix
-        from meshpipeline.application import model_spec as _spec
-        _mix = await asyncio.to_thread(_spec.plan_mix, session) if _settled["mesh_as"] != "solid" else ""
-        body = body.model_copy(update={"fea_mesh_as": _settled["mesh_as"], "fea_mix_summary": _mix,
-                                       "fea_shell_thickness_mm": (_view or {}).get("thickness_mm")
-                                       if (_view or {}).get("surface") else None,
-                                       "fea_mesh_as_picked": (f"{_settled['picked']} ({_settled['by']})"
-                                                              if _settled["picked"] else ""),
-                                       "mesh_as_summary": " ".join(w for w in (
-                                           shell_check.mix_declaration_words(_mix) if _mix else
-                                           shell_check.declaration_words(_settled), _elements["words"]) if w)})
         proposed = _stored_check.get("proposal") or {}
         body = body.model_copy(update={
             "input_kind": "solid-body", "flow": None, "openings": [], "seed_point_mm": None,

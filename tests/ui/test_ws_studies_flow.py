@@ -239,7 +239,7 @@ def test_a_two_round_study_plays_in_time_order_with_no_card_moving(live):
     assert cards["rows2"][1] == "Build 14 Passed 3.4 M · worst shape 0.23 · y+ estimate 0.90", cards
     assert cards["foot1"] == cards["foot2"] == "Best Build 14 · 7 of 8 builds used", cards
     # status colour on the word only, by its meaning
-    assert [w[1].split()[-1] for w in cards["words"]] == ["ws-st-ok", "ws-st-warn", "ws-st-ok", "ws-st-bad"], cards
+    assert [w[1].split()[-1] for w in cards["words"]] == ["ws-st-ok", "ws-st-ok", "ws-st-ok", "ws-st-bad"], cards
     assert cards["startFolded"] and cards["start"].startswith("Start a study?"), cards
     assert cards["start"].endswith("Approved Show the study"), cards
     assert cards["end"].startswith("Study ended · Best shape under 20 M"), cards

@@ -24,7 +24,6 @@ from meshpipeline.application import card_part as CARD
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_check as GC
 from meshpipeline.application import plan_record as PLAN
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.engineer.ws_tools import stage_inputs as SI
 
 pytestmark = pytest.mark.ui
@@ -111,7 +110,7 @@ def stage(live, part, monkeypatch):  # noqa: F811
 
     def _open(name: str, reload: bool = False) -> Stage:
         session, store = make()
-        session.messages = pm.with_route_set([{"role": "user", "content": SAID}], "internal_cfd")
+        session.messages = [{"role": "user", "content": SAID}]
         assert EC.owns(session) and PLAN.OF_FLOW["internal"] == PLAN.INTERNAL
         facts, skin = (json.loads(x) for x in FP.read(name))
         opus = {"analysis": PLAN.INTERNAL, "flow": "internal"}

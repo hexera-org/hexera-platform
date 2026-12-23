@@ -339,7 +339,7 @@ def test_a_deep_disc_stops_the_build_on_that_opening_and_a_shallow_one_still_bui
     # build stops on that cap before any boolean, and the run meshes the staged wall with its own lid (INT-tmp15)
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.gp import gp_Pnt
-    monkeypatch.setattr(FS, "_rim_loop", lambda edges, p, boxed: (None, "", "no closed loop along the rim"))
+    monkeypatch.setattr(FS, "_rim_loop", lambda *_a: (None, "", "no closed loop along the rim"))
     inlet = _port("inlet", "inlet", (0, 0, 0), (0, 0, -1))
     slit = R_IN
     part = _cut(_tube(), BRepPrimAPI_MakeBox(gp_Pnt(-0.001, 0.0, L - slit), gp_Pnt(0.001, 2 * R_OUT, L + 0.01)).Shape())
@@ -372,3 +372,285 @@ def test_a_thin_walled_throat_is_capped_on_the_bores_loop_not_the_metals_outer_c
     assert rec["ok"], rec
     assert rec["caps_disc"] == 0 and rec["caps_loop"] == 2, rec
     assert rec["volume_m3"] == pytest.approx(math.pi * r * r * h, rel=2e-3)
+
+
+def _duct(w, h, length, wall):
+    """A rectangular duct along z with a flange round its mouth at z = 0, each a body of its own, the flange's bore in
+    line with the duct's."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+    def box(a, b, z0, z1):
+        return BRepPrimAPI_MakeBox(gp_Pnt(-a / 2, -b / 2, z0), gp_Pnt(a / 2, b / 2, z1)).Shape()
+    long = _cut(box(w + 2 * wall, h + 2 * wall, 0.0, length), box(w, h, -1.0, length + 1.0))
+    flange = _cut(box(1.8 * w, 1.2 * h, 0.0, wall), box(w + 2 * wall, h + 2 * wall, -1.0, 1.0))
+    return long, flange
+
+
+def _lid(w, h, z, out):
+    c = [[-w / 2, -h / 2, z], [w / 2, -h / 2, z], [w / 2, h / 2, z], [-w / 2, h / 2, z]]
+    tris = np.array([[c[0], c[1], c[2]], [c[0], c[2], c[3]]])
+    return {"centroid": [0.0, 0.0, z], "normal": [0.0, 0.0, out], "area": w * h, "rim": FS.rim_of(tris).tolist(),
+            "lid": tris.tolist()}
+
+
+def _together(*shapes):
+    from OCP.BRep import BRep_Builder
+    from OCP.TopoDS import TopoDS_Compound
+    comp, bld = TopoDS_Compound(), BRep_Builder()
+    bld.MakeCompound(comp)
+    for s in shapes:
+        bld.Add(comp, s)
+    return comp
+
+
+def test_a_rectangular_mouth_is_capped_on_its_own_loop_not_a_strip_beside_it(tmp_path):
+    # a duct elbow on dev-areen: its lids have a point at each corner only, so no straight side of the mouth was near
+    # one; the loop taken was the end of the flange, 600 mm2 for an opening of 97,399, nothing was closed, and the
+    # kernel's 107 s were thrown away
+    w, h, length = 0.40, 0.25, 0.6
+    cad = _write(_together(*_duct(w, h, length, 0.002)), tmp_path)
+    ports = [{"name": "inlet", "role": "inlet", **_lid(w, h, 0.0, -1.0)},
+             {"name": "outlet", "role": "outlet", **_lid(w, h, length, 1.0)}]
+    rec = FS.build(_job(cad, ports, interior=(0, 0, length / 2)), tmp_path)
+    assert rec["ok"], rec
+    assert rec["caps_loop"] == 2 and rec["caps_disc"] == 0, rec
+    assert rec["volume_m3"] == pytest.approx(w * h * length, rel=1e-9)
+    assert [c["area_m2"] for c in rec["caps"]] == pytest.approx([w * h, w * h], rel=1e-9)
+
+
+def test_a_mouth_two_bodies_share_is_one_loop(tmp_path):
+    # two pipes end to end in one ring of edges, each body with its own copy: a loop joined from both goes out along
+    # one and back along the other, round nothing
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.GeomAbs import GeomAbs_Circle
+    a, b = _tube(L / 2), _tube(L / 2, p=(0, 0, L / 2))
+    rings = [(e, s) for sh in (a, b) for e in FS._explore(sh, "edge") for s in [FS._edge_samples(e)]
+             if s is not None and np.allclose(s[:, 2], L / 2) and BRepAdaptor_Curve(e).GetType() == GeomAbs_Circle]
+    assert len(rings) == 4                                  # the bore's and the outside's, once per body
+    assert len(FS._once(rings, 1e-6)) == 2
+
+
+def test_with_no_fluid_among_the_volumes_no_point_is_tried(tmp_path, monkeypatch):
+    # the openings and the faces close nothing: every volume is the part's own metal, told by one point of each
+    cad = _write(_cut(_tube(), _cyl(0.4 * R_IN, 3 * R_OUT, (0, 0, L / 2), (1, 0, 0))), tmp_path)
+    monkeypatch.setattr(FS, "_seals", lambda *a: [])
+    monkeypatch.setattr(FS, "_overlap", lambda *a: None)
+    asked = []
+    real = FS._Within.__call__
+    monkeypatch.setattr(FS._Within, "__call__", lambda self, i, pt: asked.append(i) or real(self, i, pt))
+    ports = [_port("inlet", "inlet", (0, 0, 0), (0, 0, -1)), _port("outlet", "outlet", (0, 0, L), (0, 0, 1))]
+    rec = FS.build(_job(cad, ports, interior=(0, 0, L / 2)), tmp_path)
+    assert not rec["ok"] and rec["code"] == "leak", rec
+    assert len(asked) < 40, len(asked)
+
+
+def test_the_step_says_how_far_it_is_and_leaves_nothing_behind(tmp_path, capsys):
+    cad = _write(_tube(), tmp_path)
+    ports = [_port("inlet", "inlet", (0, 0, 0), (0, 0, -1)), _port("outlet", "outlet", (0, 0, L), (0, 0, 1))]
+    seen = []
+    real = FS._Doing.__call__
+
+    def said(self, step, done=0, of=0, port=None, **kw):
+        real(self, step, done, of, port, **kw)
+        seen.append((step, (tmp_path / FS.DOING_FILE).exists()))
+    FS._Doing.__call__, was = said, real
+    try:
+        rec = FS.build(_job(cad, ports, interior=(0, 0, L / 2)), tmp_path)
+    finally:
+        FS._Doing.__call__ = was
+    assert rec["ok"], rec
+    assert [s for s, _ in seen][:2] == ["read", "lids"] and {"holes", "close", "spaces", "write"} <= {s for s, _ in seen}
+    assert all(there for _s, there in seen) and not (tmp_path / FS.DOING_FILE).exists()
+    out = capsys.readouterr().out
+    assert "putting a lid on each opening: 0 of 2" in out and "closing the part's 4 faces with its 2 lids" in out
+
+
+def test_an_opening_the_fluid_does_not_reach_is_told_with_what_lies_behind_it(tmp_path):
+    # the pipe carries fluid; a second outlet marked on a blind end of the metal, a third on a tube beside the pipe that is
+    # open at its other end, a fourth on a can in two pieces with a 2 mm slit between them: nothing behind the first, open
+    # space behind the second, and the last gets out at its slit
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+    block = BRepPrimAPI_MakeBox(gp_Pnt(0.05, -0.02, 0.0), gp_Pnt(0.09, 0.02, 0.04)).Shape()
+    side = _tube(0.05, p=(0.2, 0, 0))
+    cup = _fuse(_tube(0.02, p=(0.3, 0, 0)), _cyl(R_OUT, 0.002, p=(0.3, 0, -0.002)))
+    cad = _write(_together(_tube(), block, side, cup, _tube(0.028, p=(0.3, 0, 0.022))), tmp_path)
+    ports = [_port("inlet", "inlet", (0, 0, 0), (0, 0, -1)), _port("outlet", "outlet", (0, 0, L), (0, 0, 1)),
+             _port("blind", "outlet", (0.07, 0, 0.04), (0, 0, 1)), _port("open", "outlet", (0.2, 0, 0.05), (0, 0, 1)),
+             _port("slit", "outlet", (0.3, 0, 0.05), (0, 0, 1))]
+    rec = FS.build(_job(cad, ports, interior=(0, 0, L / 2)), tmp_path)
+    assert not rec["ok"] and rec["code"] == "port_off_fluid", rec
+    behind = {b["openings"][0]: b for b in rec["problem"]["behind"]}
+    assert set(behind) == {"blind", "open", "slit"} and behind["blind"].get("metal") is True and behind["open"].get("wide") is True
+    x, y, z = behind["slit"]["at_mm"]
+    assert math.hypot(x - 300.0, y) < 1000 * R_OUT + 2.0 and z == pytest.approx(21.0, abs=1.5)      # (a slit all round: its middle)
+    assert behind["slit"]["gap_mm"] == pytest.approx(2.0, abs=1.0)
+    assert "blind opens onto the part's own material" in rec["words"]
+    assert "the space behind slit is open to the outside: it gets out at about" in rec["words"]
+    assert "the space behind open is open to the outside, by a way as wide as the opening" in rec["words"]
+
+
+def test_an_overlap_is_told_with_what_was_found(tmp_path):
+    # two bodies share a corner, and an opening is marked on solid metal: both are said, with both places
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+    a = BRepPrimAPI_MakeBox(gp_Pnt(0.05, -0.02, 0.0), gp_Pnt(0.09, 0.02, 0.04)).Shape()
+    b = BRepPrimAPI_MakeBox(gp_Pnt(0.08, 0.01, 0.0), gp_Pnt(0.12, 0.05, 0.03)).Shape()
+    ports = [_port("inlet", "inlet", (0, 0, 0), (0, 0, -1)), _port("outlet", "outlet", (0, 0, L), (0, 0, 1)),
+             _port("blind", "outlet", (0.065, 0, 0.04), (0, 0, 1))]
+    rec = FS.build(_job(_write(_together(_tube(), a, b), tmp_path), ports, interior=(0, 0, L / 2)), tmp_path)
+    assert rec["code"] == "overlap" and rec["problem"]["found"] == "port_off_fluid", rec
+    assert "2 bodies of your part overlap" in rec["words"] and "blind opens onto the part's own material" in rec["words"]
+    assert rec["problem"]["at_mm"] == pytest.approx([85.0, 15.0, 15.0], abs=0.2)
+    assert rec["problem"]["places_mm"] == [[65.0, 0.0, 40.0]]
+
+
+def test_the_outside_given_as_a_solid_is_no_space_of_the_part():
+    ball = _cyl(0.01, 0.02)
+    turned = FS._explore(ball.Reversed(), "solid")[0]
+    metal = FS._Within([], 0.0)
+    for solid, fluid in ((FS._explore(ball, "solid")[0], True), (turned, False)):
+        inside = FS._Within([solid], 1e-9)
+        assert FS.holds_fluid(inside, 0, metal, 0.03) is fluid and inside.outside == (set() if fluid else {0})
+
+
+def test_a_lid_in_the_outside_air_is_told_as_open_to_the_outside(monkeypatch):
+    # the cut found the outside on both sides of the lid; the flood, which says where it gets out, found no place
+    ports = [_port("near", "outlet", (0.1, 0, 0), (1, 0, 0)), _port("far", "outlet", (0.2, 0, 0), (1, 0, 0))]
+    monkeypatch.setattr(FS, "_Skin", lambda *_a: None)
+    monkeypatch.setattr(FS, "_gets_out", lambda *_a: {})
+    behind, told = FS._behind([], [], ports, 0.1, None, {}, lambda *_a: None, {"near"})
+    assert behind == [{"openings": ["near"], "outside": True}, {"openings": ["far"]}]
+    assert "the space behind near is open to the outside" in told and "no closed space was found behind far" in told
+
+
+def test_the_kernels_own_report_gives_the_places():
+    class Alert:
+        def __init__(self, shape):
+            self.shape = shape
+
+        def GetShape(self):
+            return self.shape
+
+    class Report:
+        def GetAlerts(self, gravity):
+            return [Alert(_cyl(0.001, 0.002, p=(0.01, 0, 0))), Alert(_cyl(0.001, 0.002, p=(0.01, 0, 0))),
+                    Alert(_cyl(R_OUT, L)), object()] if gravity.name.endswith("Warning") else []
+    # (each place once; a shape as large as a body says no place)
+    assert FS._kernel_places(Report(), [_cyl(R_OUT, L)]) == [[10.0, 0.0, 1.0]]
+
+
+@pytest.mark.parametrize("disc_too", [False, True])
+def test_one_lid_the_kernel_fails_on_gives_way_alone_or_is_named(tmp_path, monkeypatch, disc_too):
+    # the kernel fails its whole cut on one lid and does not say which (one of 413 on a real part): the lid is found by
+    # cutting with fewer of them, and gives way to the disc inside its mouth - or its opening is named
+    import OCP.BOPAlgo as BOP
+    from OCP.BOPAlgo import BOPAlgo_MakerVolume
+    bad: list = []
+    real_loop, real_disc = FS._rim_loop, FS._disc
+
+    def rim_loop(edges, port, *a):
+        got = real_loop(edges, port, *a)
+        if port["name"] == "outlet":
+            bad.append(got[0])
+        return got
+
+    def disc(port):
+        got = real_disc(port)
+        if disc_too and port["name"] == "outlet":
+            bad.append(got)
+        return got
+
+    class Kernel(BOPAlgo_MakerVolume):
+        def AddArgument(self, shape):
+            self.has = getattr(self, "has", False) or any(shape.IsSame(b) for b in bad)
+            super().AddArgument(shape)
+
+        def HasErrors(self):
+            return self.has or super().HasErrors()
+    monkeypatch.setattr(FS, "_rim_loop", rim_loop)
+    monkeypatch.setattr(FS, "_disc", disc)
+    monkeypatch.setattr(BOP, "BOPAlgo_MakerVolume", Kernel)
+    part = _together(_tube(), _tube(0.05, p=(0.2, 0, 0)))
+    ports = [_port("inlet", "inlet", (0, 0, 0), (0, 0, -1)), _port("outlet", "outlet", (0, 0, L), (0, 0, 1)),
+             _port("in_2", "inlet", (0.2, 0, 0), (0, 0, -1)), _port("out_2", "outlet", (0.2, 0, 0.05), (0, 0, 1))]
+    rec = FS.build(_job(_write(part, tmp_path), ports), tmp_path)
+    assert bad and rec["lids_kernel_failed"] == (2 if disc_too else 1), rec
+    if disc_too:
+        assert rec["code"] == "port_off_fluid" and "the CAD kernel fails on every lid tried for outlet" in rec["words"]
+        assert rec["problem"]["behind"][0] == {"openings": ["outlet"], "lid_fails": True}
+    else:
+        assert rec["ok"] and rec["caps_disc"] == 1 and rec["caps_loop"] == 3 and len(rec["spaces"]) == 2, rec
+
+
+def _block_with_bore(flawed=False):
+    """A block with a straight bore along z. `flawed`: one edge of the bore's outline runs the wrong way round, so the
+    kernel's check refuses that face and every solid it bounds."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Pnt
+    block = _cut(BRepPrimAPI_MakeBox(gp_Pnt(-0.02, -0.02, 0), gp_Pnt(0.02, 0.02, L)).Shape(), _cyl(R_IN, L))
+    if not flawed:
+        return block
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepTools import BRepTools_ReShape
+    from OCP.TopoDS import TopoDS, TopoDS_Iterator, TopoDS_Wire
+    bore = next(f for f in FS._explore(block, "face") if abs(FS._area(f) - 2 * math.pi * R_IN * L) < 1e-9)
+    b, outline, face = BRep_Builder(), TopoDS_Wire(), TopoDS.Face_s(bore.EmptyCopied())
+    b.MakeWire(outline)
+    edges = TopoDS_Iterator(FS._explore(bore, "wire")[0])
+    for k in range(4):
+        b.Add(outline, edges.Value().Reversed() if k == 1 else edges.Value())
+        edges.Next()
+    b.Add(face, outline)
+    swap = BRepTools_ReShape()
+    swap.Replace(bore, face)
+    return swap.Apply(block)
+
+
+def _ends():
+    return [_port("inlet", "inlet", (0, 0, 0), (0, 0, -1)), _port("outlet", "outlet", (0, 0, L), (0, 0, 1))]
+
+
+def test_lids_on_the_parts_own_edges_close_the_fluid_without_cutting_and_give_the_same_fluid(tmp_path, monkeypatch):
+    cad = _write(_block_with_bore(), tmp_path)
+    rec = FS.build(_job(cad, _ends(), interior=(0, 0, L / 2)), tmp_path)
+    assert rec["ok"], rec
+    assert rec["closed_on_own_edges"]
+    monkeypatch.setattr(FS, "lids_on_own_edges", lambda *_a: False)
+    cut = FS.build(_job(cad, _ends(), interior=(0, 0, L / 2)), tmp_path)
+    assert cut["ok"] and not cut["closed_on_own_edges"]
+    assert rec["volume_m3"] == pytest.approx(cut["volume_m3"], rel=1e-9)
+    assert rec["fluid_faces"] == cut["fluid_faces"]
+
+
+def test_two_bodies_are_still_cut_against_each_other(tmp_path):
+    from OCP.BRep import BRep_Builder
+    from OCP.TopoDS import TopoDS_Compound
+    both = TopoDS_Compound()
+    b = BRep_Builder()
+    b.MakeCompound(both)
+    b.Add(both, _tube(L / 2))
+    b.Add(both, _tube(L / 2, p=(0, 0, L / 2)))
+    rec = FS.build(_job(_write(both, tmp_path), _ends(), interior=(0, 0, L / 2)), tmp_path)
+    assert rec["ok"], rec
+    assert not rec["closed_on_own_edges"]
+
+
+def test_a_part_whose_own_face_is_flawed_is_named_with_the_place_and_never_cut(tmp_path, monkeypatch):
+    cad = _write(_block_with_bore(flawed=True), tmp_path)
+    cuts = []
+    from OCP import BOPAlgo
+    real = BOPAlgo.BOPAlgo_MakerVolume
+
+    class Watched(real):
+        def SetIntersect(self, on):
+            cuts.append(on)
+            super().SetIntersect(on)
+
+    monkeypatch.setattr(BOPAlgo, "BOPAlgo_MakerVolume", Watched)
+    rec = FS.build(_job(cad, _ends(), interior=(0, 0, L / 2)), tmp_path)
+    assert not rec["ok"] and rec["code"] == "part_flawed", rec
+    assert "1 face(s) of your part" in rec["words"]
+    assert rec["problem"]["at_mm"][0] == pytest.approx([0.0, 0.0, 50.0], abs=0.2)
+    assert rec["problem"]["users_to_settle"] is False
+    assert cuts == [False]

@@ -115,9 +115,10 @@ async def test_fix_family_hands_the_service_flat_fix_commands(monkeypatch):
 
 def test_study_round_and_propose_study_read_each_point_s_commands():
     from meshpipeline.engineer.ws_tools import study_lead as SL
-    points, bad = SL._points([{"commands": [{"op": {"size": {"where": ["all"], "size_mm": 3}}}], "parent": 9}])
+    points, bad, kept = SL._points(_session(), [{"commands": [{"op": {"size": {"where": ["all"], "size_mm": 3}}}], "parent": 9}])
     assert bad == "" and points == [{"commands": [{"op": "size", "where": ["all"], "size_mm": 3}], "parent": 9}]
-    _p, bad = SL._points([{"commands": [SIZE]}, {"commands": [{"op": "nope"}]}])
+    assert not kept                     # (the user set nothing in this one)
+    _p, bad, _kept = SL._points(_session(), [{"commands": [SIZE]}, {"commands": [{"op": "nope"}]}])
     assert bad.startswith('points[1].commands[0] was not read: "nope" is not a command\'s op')
 
 

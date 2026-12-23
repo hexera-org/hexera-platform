@@ -48,13 +48,7 @@ RULE_FACTS = "VER-shmark4"
 
 #: the change's marks, as engines/fea_driver writes them for the shell run (read by `marks_in`)
 MARKS_FILE = "shell_marks.json"
-#: the finished run's files the change reads (out of its delivered case bundle)
-PARENT_FILES = ("shell.bdf", "shell_run.json", "fea_plan.json")
 BUNDLE = "gmsh_case.tar.gz"
-#: the most of a bundle read to find those files (compressed bytes), and the largest one file kept
-READ_MAX = 768 * 1024 * 1024
-FILE_MAX = 256 * 1024 * 1024
-
 #: VER-shmark1: the steps of a relative ask, as shares of the size measured at the mark
 FINER = 0.5
 BIT_FINER = 0.7
@@ -78,46 +72,6 @@ LOCAL_KINDS = ("finer", "coarser", "size", "quality")
 # #
 # the change's marks
 # #
-
-def marks_from_notes(notes: Iterable[Any] | None) -> tuple[list[dict], int]:
-    """(the change's marks, the change's notes that carry no mark) from a run's notes (contracts/user_notes): each mark
-    {ordinal, ask, center_m, radius_m, picked, faces, change_of, words}; a note of the change is one with `change_of`."""
-    from meshpipeline.contracts.user_notes import mark_of
-
-    marks: list[dict] = []
-    other = 0
-    for n in notes or ():
-        if not isinstance(n, Mapping) or not n.get("change_of"):
-            continue
-        m = mark_of(n)
-        if not m:
-            other += 1
-            continue
-        marks.append({"ordinal": int(m.get("ordinal") or len(marks) + 1), "ask": dict(m.get("ask") or {}),
-                      "center_m": m.get("center_m"), "radius_m": m.get("radius_m"), "picked": bool(m.get("picked")),
-                      "faces": [str(f.get("id")) for f in n.get("faces") or () if isinstance(f, Mapping)],
-                      "change_of": str(n.get("change_of") or ""), "words": str(n.get("text") or "")[:400]})
-    return marks, other
-
-
-def write_marks(ws, notes, *, whole: str = "") -> dict | None:
-    """The change's marks kept for the shell run (MARKS_FILE): {"job", "marks", "other_notes", "whole"?}; None (and no
-    file) for a run that is no change with marks. `whole`: why the whole part is meshed again whatever the marks ask
-    (VER-any3: the change's words set something of the model). Never raises."""
-    try:
-        marks, other = marks_from_notes(notes)
-        path = Path(ws) / MARKS_FILE
-        if not marks:
-            path.unlink(missing_ok=True)
-            return None
-        got = {"job": next((m["change_of"] for m in marks if m["change_of"]), ""), "marks": marks,
-               "other_notes": int(other), **({"whole": str(whole)} if whole else {})}
-        path.write_text(json.dumps(got, indent=1, default=float))
-        return got
-    except Exception:  # noqa: BLE001 - no marks kept: the run is the rebuild it always was
-        logger.warning("shell mark: the marks were not kept", exc_info=True)
-        return None
-
 
 def marks_in(ws) -> dict | None:
     try:
@@ -171,70 +125,6 @@ def parent_dir(ws, job: str) -> Path | None:
         return None
     d = Path(ws) / PREV_DIR / str(job)[:64]
     return d if (d / "shell.bdf").is_file() else None
-
-
-def _from_tar(fileobj, dest: Path) -> int:
-    import tarfile
-    got = 0
-    with tarfile.open(fileobj=fileobj, mode="r|gz") as tar:
-        for m in tar:
-            name = m.name.rsplit("/", 1)[-1]
-            if m.isfile() and name in PARENT_FILES and m.size <= FILE_MAX:
-                f = tar.extractfile(m)
-                if f is not None:
-                    (dest / name).write_bytes(f.read())
-                    got += 1
-                    if got == len(PARENT_FILES):
-                        break
-    return got
-
-
-class _Capped:
-    def __init__(self, raw, cap: int):
-        self.raw, self.left = raw, int(cap)
-
-    def read(self, n: int = -1) -> bytes:
-        if self.left <= 0:
-            return b""
-        n = self.left if n is None or n < 0 else min(n, self.left)
-        b = self.raw.read(n)
-        self.left -= len(b)
-        return b
-
-
-def fetch_parent(ws, job: str) -> Path | None:
-    """The finished run's shell files (PARENT_FILES), out of its delivered case bundle, kept under
-    mark_measure.PREV_DIR/<job>; the folder, or None when its shell.bdf cannot be had. Never raises."""
-    from meshpipeline.engines.mark_measure import PREV_DIR
-    if not job:
-        return None
-    have = parent_dir(ws, job)
-    if have is not None:
-        return have
-    d = Path(ws) / PREV_DIR / str(job)[:64]
-    key = f"jobs/{job}/{BUNDLE}"
-    try:
-        from meshpipeline.contracts.object_storage import get_object_store
-        d.mkdir(parents=True, exist_ok=True)
-        store = get_object_store()
-        try:
-            import urllib.request
-            from datetime import timedelta
-            url = store.create_download_url(object_key=key, expires_in=timedelta(minutes=15))
-            with urllib.request.urlopen(url, timeout=60) as resp:  # noqa: S310 - the store's own signed URL
-                _from_tar(_Capped(resp, READ_MAX), d)
-        except Exception as exc:  # noqa: BLE001 - not streamable here: whole, when small enough
-            logger.info("shell mark: the bundle of %s was not streamed (%s)", job, type(exc).__name__)
-            if int(store.stat_object(object_key=key).size_bytes or 0) <= READ_MAX:
-                import tempfile
-                with tempfile.TemporaryDirectory(prefix="prev_shell_") as tmp:
-                    dest = Path(tmp) / BUNDLE
-                    store.download_file(object_key=key, destination=dest)
-                    with dest.open("rb") as fh:
-                        _from_tar(fh, d)
-    except Exception as exc:  # noqa: BLE001 - no finished mesh: the rebuild, said
-        logger.info("shell mark: the finished shell of %s was not read (%s)", job, type(exc).__name__)
-    return parent_dir(ws, job)
 
 
 def parent_record(pdir: Path | None) -> dict:
@@ -724,7 +614,7 @@ def local(mesh, cad, change: Mapping, record: Mapping | None = None) -> tuple[An
                 # there as it was, said - never the whole part meshed again (c05/c11: everything else moved)
                 logger.info("shell mark: mark %s kept as it was (%s)", m.get("ordinal"), str(info.get("note"))[:300])
                 done.append({**info, "ok": True, "kept": True, "unchanged": True, "region": [],
-                             "note": KEPT_WORDS})
+                             "note": KEPT_WORDS, "why": str(info.get("note") or "")})
                 continue
             if cur is not base:
                 # (ids of a later mark are on the mesh after the earlier ones: told as elements of the finished mesh)
@@ -1009,86 +899,12 @@ def local_rows(applied: Mapping | None, fx: Mapping | None) -> int:
         return 0
 
 
-def rows_with_facts(rows: list[dict], fx: Mapping | None) -> list[dict]:
-    """The marks' result rows (one per mark: duplicates of a mark merged) with the measured size there before and after
-    from the facts (VER-shmark4), and the status the two numbers give."""
-    from meshpipeline.engines.mark_measure import judge
-    by = {}
-    for r in rows or []:
-        k = (r.get("ordinal"), r.get("kind"))
-        if k not in by:
-            by[k] = dict(r)
-    out = list(by.values())
-    if not fx:
-        return out
-    seen = {r.get("ordinal") for r in out}
-    done_by = {d.get("ordinal"): d for d in fx.get("marks_done") or [] if isinstance(d, Mapping)}
-    for m in fx.get("marks") or []:
-        before, after = (m.get("size_mm") or [None, None])[:2]
-        kind = m.get("kind")
-        mine = [r for r in out if r.get("ordinal") == m.get("ordinal")]
-        if not mine and m.get("ordinal") not in seen:
-            mine = [{"ordinal": m.get("ordinal"), "kind": "coarser" if kind == "coarser" else
-                     ("quality" if kind == "quality" else "size"), "rule": RULE_FACTS}]
-            out.append(mine[0])
-        for r in mine:
-            r["measured"] = [{"what": "element size at the mark", "before": before, "after": after, "unit": "mm"}]
-            r["facts"] = {"route": fx.get("route"), "changed_outside": fx.get("changed_outside"),
-                          "elements": fx.get("elements"), "rest_kept": fx.get("rest_kept"),
-                          **({"hole_round": m["hole_round"]} if m.get("hole_round") else {})}
-            if kind in ("finer", "coarser", "size") and before and after:
-                v = judge(before, after, "coarser" if kind == "coarser" else "finer")
-                if kind == "size":
-                    # (a typed size measured off it stays partly: VER-shmark8 local_row)
-                    v = "short" if r.get("status") == "partly" else "changed"
-                r["status"] = "done" if v == "changed" else "not_done" if v == "other_way" else r.get("status", "partly")
-            done = done_by.get(m.get("ordinal")) or {}
-            if done.get("kept"):
-                # (VER-shmark7: not made, the mesh there as it was - said once, in plain words)
-                r.update(status="not_done", said=KEPT_WORDS, why=KEPT_WORDS)
-            elif kind == "quality" and done.get("unchanged"):
-                # (VER-shmark4: "better quality" that changed nothing is never told as done)
-                r.update(status="not_done", said=str(done.get("note") or ""), why=str(done.get("note") or ""))
-            elif kind == "quality" and done.get("how") == "evened out":
-                # (only nodes moved: hardly visible, said as it is)
-                b0, b1 = (list(done.get("badness") or []) + [None, None])[:2]
-                said = ("Only smoothed: the elements there were evened out"
-                        + (f" (corners {b0:.0f} -> {b1:.0f} degrees off square on average)" if b0 is not None
-                           and b1 is not None else "")
-                        + ", but no way tried gave fewer triangles there. A finer size there or a wider marked "
-                          "area is what could change more")
-                r.update(status="partly", said=said)
-            elif kind in ("finer", "coarser") and r.get("status") in ("done", "partly"):
-                short = short_words(kind, before, after, done.get("asked_mm") or done.get("size_mm"),
-                                    bool(done.get("curve_held")), done.get("measured_mm"))
-                if short:
-                    r.update(status="partly", said=short)
-    return out
-
-
 #: VER-shmark4: a size change that reaches less than this share of the way asked (in ratio, log scale) is told as
 #: partly done, with how far it got
 SHORT_SHARE = 0.75
 
 
-def short_words(kind: str, before: float | None, after: float | None, asked: float | None, curve: bool = False,
-                base: float | None = None) -> str:
-    """VER-shmark4: when a "finer" / "coarser" mark got clearly less far than asked, the plain words of how far it got
-    and why ("made about 1.5 times coarser (2 asked); the area is too small for more"); "" when it got there. base: the
-    size the ask was read from (a hole's spacing round its rim), else `before`."""
-    if not before or not after or not asked or before <= 0 or after <= 0 or asked <= 0:
-        return ""
-    base = float(base) if base and float(base) > 0 else float(before)
-    want, got = math.log(float(asked) / base), math.log(float(after) / float(before))
-    if abs(want) < 1e-9 or got / want >= SHORT_SHARE:
-        return ""
-    times = math.exp(abs(got))
-    why = ("the surface curves there, and coarser elements would stand off it" if curve and kind == "coarser" else
-           "the area is too small for more")
-    return (f"made about {times:.1f} times {kind} ({math.exp(abs(want)):.1f} times asked); {why}")
-
-
 __all__ = ["BIT_FINER", "COARSER", "FINER", "GROWTH", "MARKS_FILE", "RULE_FACTS",
-           "asked_count", "facts", "fetch_parent", "finish", "hole_at", "holes", "keep_rows", "local",
+           "asked_count", "facts", "finish", "hole_at", "holes", "keep_rows", "local",
            "local_reasons", "local_row", "local_rows", "marks_in", "parent_dir", "parent_mesh", "parent_record", "plan_rows",
-           "prepare", "resolve", "rows_with_facts", "size_at", "with_measured", "write_marks"]
+           "prepare", "resolve", "size_at", "with_measured"]

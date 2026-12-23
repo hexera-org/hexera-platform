@@ -66,7 +66,7 @@
 .ws-sw-word{white-space:nowrap}
 .ws-sw-nums{min-width:0;color:var(--text-muted);font-variant-numeric:tabular-nums;line-height:1.45}
 .ws-sw-nums .ws-num{white-space:nowrap}
-.ws-st-ok{color:var(--ok)}.ws-st-warn{color:var(--warn)}.ws-st-bad{color:var(--danger)}
+.ws-st-ok{color:var(--ok)}.ws-st-bad{color:var(--danger)}
 .ws-st-busy{color:var(--text-muted)}.ws-st-idle{color:var(--text-muted)}
 /* the five-step bar: done steps stone, the current one breathing, the rest a faint track */
 .ws-sw-bar{display:flex;gap:2px}

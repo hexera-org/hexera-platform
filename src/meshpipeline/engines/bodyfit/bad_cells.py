@@ -95,14 +95,20 @@ def _face_centres(pm: Path, faces: np.ndarray, pts: np.ndarray) -> np.ndarray:
     return np.array(out)
 
 
-def bad_places(workspace, most: int | None = MAX_PLACES) -> tuple[np.ndarray, dict]:
+#: the sets of cells and faces no solver can run on; the others are only out of shape
+BROKEN = ("wrongOrientedFaces", "zeroVolumeCells", "nonClosedCells", "negativeVolumeCells", "zeroAreaFaces")
+
+
+def bad_places(workspace, most: int | None = MAX_PLACES, *, broken: bool = False) -> tuple[np.ndarray, dict]:
     """(places in metres (k, 3), {set name: count}) of everything checkMesh put in its sets beside the mesh.
-    Empty when it wrote none. At most `most` of them, evenly taken (None: every one)."""
+    Empty when it wrote none. At most `most` of them, evenly taken (None: every one). `broken`: the places of the BROKEN
+    sets alone when there are any (22 Dec, the live fan: 66 broken cells were told as 60,104 places, 59,839 of them
+    faces merely past 70 degrees, and the layers were halved on two thirds of the wall)."""
     pm = Path(workspace) / "constant" / "polyMesh"
     sets = pm / "sets"
     counts: dict = {}
-    faces: list[np.ndarray] = []
-    cells: list[np.ndarray] = []
+    faces: list[tuple[str, np.ndarray]] = []
+    cells: list[tuple[str, np.ndarray]] = []
     if not sets.is_dir():
         return np.zeros((0, 3)), counts
     for name in SETS:
@@ -114,12 +120,13 @@ def bad_places(workspace, most: int | None = MAX_PLACES) -> tuple[np.ndarray, di
         except (OSError, ValueError):
             continue
         counts[name] = int(len(labels))
-        (cells if "cell" in cls.lower() else faces).append(labels)
+        (cells if "cell" in cls.lower() else faces).append((name, labels))
     if not counts:
         return np.zeros((0, 3)), counts
     pts = _points(pm)
-    f = np.unique(np.concatenate(faces)) if faces else np.zeros(0, dtype=np.int64)
-    c = np.unique(np.concatenate(cells)) if cells else np.zeros(0, dtype=np.int64)
+    only = broken and any(counts.get(k) for k in BROKEN)
+    f, c = (np.unique(np.concatenate([np.zeros(0, dtype=np.int64), *(v for k, v in rows if not only or k in BROKEN)]))
+            for rows in (faces, cells))
     if len(c):
         # a cell is placed at the centre of a face it owns
         _fmt, _cls, ob = _body(_raw(pm / "owner"))
@@ -133,4 +140,4 @@ def bad_places(workspace, most: int | None = MAX_PLACES) -> tuple[np.ndarray, di
     return _face_centres(pm, f, pts), counts
 
 
-__all__ = ["MAX_PLACES", "SETS", "bad_places"]
+__all__ = ["BROKEN", "MAX_PLACES", "SETS", "bad_places"]

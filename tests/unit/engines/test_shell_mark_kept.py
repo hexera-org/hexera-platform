@@ -48,19 +48,6 @@ def test_a_spot_listing_the_holes_wall_snaps_to_it_from_further_out(monkeypatch)
     assert info.get("where") == "hole" and seen[-1] == "hole_size"       # Face_7: the hole's wall, no mid-face
 
 
-def test_a_mark_that_cannot_be_made_keeps_the_mesh_there_and_says_so_once(monkeypatch):
-    mesh = _plate()
-    monkeypatch.setattr(SM, "_one_mark", lambda cur, _cad, m, _mids: (cur, {"ok": False, "kind": "finer",
-                                                                            "ordinal": 1, "note": "skewed rows"}))
-    new, info = SM.local(mesh, None, {"marks": [_spot((1.0, 1.0, 0.0), 1.0)]})
-    assert new is mesh and info["route"] == "local" and info["region"] == []
-    done = info["marks"][0]
-    assert done["kept"] and done["note"] == SM.KEPT_WORDS and "skewed" not in done["note"]
-    fx = {"marks": [{"ordinal": 1, "kind": "finer", "size_mm": [1.7, 1.7]}], "marks_done": [done]}
-    (row,) = SM.rows_with_facts([{"ordinal": 1, "kind": "finer"}], fx)
-    assert row["status"] == "not_done" and row["said"] == SM.KEPT_WORDS
-
-
 def test_a_requirement_row_said_twice_is_told_once():
     r = {"asked": "finer elements at the place you marked", "delivered": "about 1.5 mm there now", "met": False}
     rep = MR.finish_report([dict(r), dict(r), {**r, "asked": "a size"}], 100, "")

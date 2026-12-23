@@ -199,22 +199,27 @@ def curve_extra_triangles(cs: dict, h: float, floor: float, *, rate: float = EDG
     area = cs["area"]
     if not len(area) or h <= 0:
         return 0.0
+    s = np.clip(cs["size"], curve_floor(h, floor), float(h))
+    if not (s < float(h)).any():
+        return 0.0
     from scipy.spatial import cKDTree
-    t, s = _split_until(cs["tris"], np.clip(cs["size"], curve_floor(h, floor), float(h)), SPLIT_SHARE * float(h))
+    t, s = _split_until(cs["tris"], s, SPLIT_SHARE * float(h))
     a = 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
     c = t.mean(axis=1)
     k = min(GRADE_NEIGHBOURS + 1, len(c))
-    d, nb = cKDTree(c).query(c, k=k)
+    d, nb = cKDTree(c).query(c, k=k, workers=-1)
     d, nb = np.atleast_2d(d)[:, 1:], np.atleast_2d(nb)[:, 1:]
-    r = max(float(rate), 1e-9)
-    if not (s < float(h)).any():
-        return 0.0
     if nb.size:
+        step = max(float(rate), 1e-9) * d
+        at = np.arange(len(s))                  # (a piece is read again only once a neighbour of it is finer)
         for _ in range(int(passes)):
-            new = np.minimum(s, (s[nb] + r * d).min(axis=1))
-            if np.allclose(new, s, rtol=1e-6, atol=0.0):
+            new = np.minimum(s[at], (s[nb[at]] + step[at]).min(axis=1))
+            if np.allclose(new, s[at], rtol=1e-6, atol=0.0):
                 break
-            s = new
+            finer = np.zeros(len(s), dtype=bool)
+            finer[at] = new < s[at]
+            s[at] = new
+            at = np.flatnonzero(finer[nb].any(axis=1))
     return float(max(0.0, (a / (TRI_AREA * s * s)).sum() - a.sum() / (TRI_AREA * float(h) ** 2)))
 
 
@@ -343,9 +348,39 @@ def size_step(size: float, lo: float) -> float:
     return float(max(float(lo), 2.0 ** (k / EDGE_BINS_PER_OCTAVE)))
 
 
-def _thin(r: dict, h: float, floor: float, scale: float) -> bool:
+def thin(r: dict, h: float, floor: float, scale: float) -> bool:
     """Whether the edge's own thickness set its cell, not the wall cell's share."""
-    return edge_size(h, r.get("width"), floor, scale) < 0.999 * edge_size(h, None, floor, scale)
+    k = float(r.get("scale") or scale)
+    return edge_size(h, r.get("width"), floor, k) < 0.999 * edge_size(h, None, floor, k)
+
+
+def edge_cells(rows: list[dict], *, h: float, floor: float, local=None, scale: float = 1.0) -> list[tuple[dict, float, float]]:
+    """(row, its edge cell, the wall cell there) for each sharp curve whose cells go finer than the wall's. A row's own `scale`
+    stands for the wall's (past_the_named)."""
+    out = []
+    for r in rows:
+        hc = float(local(r["curve"])) if local is not None else float(h)
+        he = edge_size(hc, r.get("width"), floor, float(r.get("scale") or scale))
+        if he < hc * 0.999:
+            # LAD-cfd-tmp7: one field per step of size (repeatable: the same curves give the same fields)
+            out.append((r, size_step(he, max(float(floor), hc / EDGE_FLOOR_DIV)), hc))
+    return out
+
+
+def past_the_named(gmsh, rows: list[dict], faces: set[int], edges: set[int]) -> list[dict]:
+    """The sharp curves the wall's own rule still sizes where some faces and edges were sized by name: none of those edges,
+    and round those faces only a curve whose other face, which nobody sized, is the thin one (its two cells across)."""
+    out, widths = [], {}
+    for r in rows:
+        c = int(r["curve"])
+        beside = {int(s) for s in gmsh.model.getAdjacencies(1, c)[0]}
+        if c in edges or beside <= faces:
+            continue
+        if not beside & faces:
+            out.append(r)
+        elif r.get("width") is not None:
+            out.append({**r, "width": min(_face_width(gmsh, s, widths) for s in beside - faces), "scale": AS_THE_WALL})
+    return out
 
 
 def edge_fields(gmsh, rows: list[dict], *, h: float, floor: float, rate: float,
@@ -357,15 +392,8 @@ def edge_fields(gmsh, rows: list[dict], *, h: float, floor: float, rate: float,
     Threshold fields, the record)."""
     rate = max(float(rate), EDGE_RATE)
     groups: dict[tuple[float, float], list[dict]] = {}
-    for r in rows:
-        hc = float(local(r["curve"])) if local is not None else float(h)
-        he = edge_size(hc, r.get("width"), floor, scale)
-        if he >= hc * 0.999:
-            continue
-        # LAD-cfd-tmp7: one field per step of size (repeatable: the same curves give the same fields)
-        he = size_step(he, max(float(floor), hc / EDGE_FLOOR_DIV))
-        key = (float(f"{he:.4g}"), float(f"{hc:.4g}"))
-        groups.setdefault(key, []).append(r)
+    for r, he, hc in edge_cells(rows, h=h, floor=floor, local=local, scale=scale):
+        groups.setdefault((float(f"{he:.4g}"), float(f"{hc:.4g}")), []).append(r)
     ids: list[int] = []
     rec: dict = {"rule": RULE, "sharp_deg": SHARP_DEG, "curves": len(rows), "band_rate": rate, "ask_scale": float(scale),
                  "sized_curves": sum(len(v) for v in groups.values()),
@@ -379,7 +407,7 @@ def edge_fields(gmsh, rows: list[dict], *, h: float, floor: float, rate: float,
         field.setNumber(dist, "Sampling", n)
         ids.append(_threshold(gmsh, dist, he, hc, rate))
         rec["groups"].append({"edge_cell": he, "wall_cell": hc, "curves": len(rs), "on": sorted(int(r["curve"]) for r in rs),
-                              "thin": sorted(int(r["curve"]) for r in rs if _thin(r, hc, floor, scale)), "sampling": n,
+                              "thin": sorted(int(r["curve"]) for r in rs if thin(r, hc, floor, scale)), "sampling": n,
                               "length": round(sum(float(r["length"]) for r in rs), 6)})
     return ids, rec
 
@@ -500,11 +528,23 @@ def edge_cells_on(gmsh, rows: list[dict], *, probe: int = 64) -> dict:
             "edge_segment_max": round(max(seg), 6)}
 
 
+def told(wall_mm: float | None = None) -> dict[str, object]:
+    """WHAT THE SHARP EDGES GET, for whoever plans (external fan, 22 Dec: "about 6.25 mm wall cells" on the card, 1.5 mm built
+    on most of a wall of blades, whose edges took a quarter of it unasked)."""
+    asked = f"{1.0 / EDGE_DIV:g} of the wall cell" + (f" ({float(wall_mm) / EDGE_DIV:.4g} mm)" if wall_mm else "")
+    return {"of_the_wall_cell": 1.0,
+            "rule": "the wall cell holds along the sharp edges too, set by you (set_size, all) or the mesher's own. Only an edge "
+                    "thinner than two wall cells (two cells across it) and a curved face go finer, for their own shape, in a band "
+                    f"that grows back from there. set_automatic_refinement on for sharp_edges puts {asked} along every sharp "
+                    "edge, where the flow separates or loads peak at them: on a part of narrow blades or fins those bands are most "
+                    "of the wall, so put that size on the card too"}
+
+
 def finest_edge(rec: dict | None) -> float | None:
     """The smallest edge cell the record's fields ask (None when no edge was sized)."""
     g = [float(x["edge_cell"]) for x in ((rec or {}).get("groups") or [])]
     return min(g) if g else None
 
 
-__all__ = ["SHARED_RETRIES", "clear_fields", "retry_rows", "shared_edge_curves", "finest_edge", "short_curve_rows", "short_fields", "EDGE_DIV", "EDGE_RATE", "EDGE_FLOOR_DIV", "RULE", "SHARP_DEG", "edge_cells_on", "edge_fields", "edge_size",
+__all__ = ["SHARED_RETRIES", "clear_fields", "told", "retry_rows", "shared_edge_curves", "finest_edge", "short_curve_rows", "short_fields", "EDGE_DIV", "EDGE_RATE", "EDGE_FLOOR_DIV", "RULE", "SHARP_DEG", "edge_cells_on", "edge_fields", "edge_size",
            "extra_triangles", "set_background", "sharp_curves", "sharp_length"]

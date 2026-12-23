@@ -27,6 +27,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.application import build_mesh as BM
+from meshpipeline.application import flow_inside
 from meshpipeline.application import study_service as SS
 from meshpipeline.application import worker_records as WR
 from meshpipeline.application.study_pick import DELIVERED as WITH_MESH
@@ -250,38 +252,49 @@ def engine_of(mesh_path: Path, rec: Mapping[str, Any]) -> str:
 
 def measure_delivered(here: Path, mesh_path: Path, rec: Mapping[str, Any], bid: str, route: Any, *,
                       keep: Callable[[Path, str], Any] | None = None,
-                      named: list[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                      named: list[Mapping[str, Any]] | None = None,
+                      inside_of: BM.BuildMesh | None = None) -> dict[str, Any]:
     """THE SURFACE FACTS A PIPELINE JOB'S BUILD GETS (cad_gap_max_mm, layer_cover_pct, y_plus_est_max,
     cells_across_min and the sizes), measured on this worker's delivered mesh the way a job's are: the mesh laid into a
     job-shaped workspace by the engineer's own delivery (fea_engineer / cfd_engineer `deliver`) and finalized by the
     engine's own finalize, as pipeline/executor does; then the engine's own viewer hook (package 03's measures run
     inside it) and render.surface_extras.summary_facts. Only what was measured: {} when nothing could be (logged), so
     a check on it reads not measured, never passed. `keep(ws, engine)` then runs on the same workspace (the build's
-    downloads, keep_outputs); a keep that fails costs nothing measured."""
+    downloads, keep_outputs); a keep that fails costs nothing measured. A flow mesh's inside for Section is begun with
+    its view, for the build `inside_of` (application/flow_inside)."""
+    from meshpipeline.application.viewer_payload import drawn_once
+    from meshpipeline.engines.cfd_cell_measures import read_once
     from meshpipeline.render.surface_extras import summary_facts
     ws = here / "_measure"
     shutil.rmtree(ws, ignore_errors=True)
     ws.mkdir(parents=True)
     try:
         facts: dict[str, Any] = {}
-        engine = engine_of(mesh_path, rec)
-        try:
-            if engine != FEA_VIEWER:
-                resp = _cfd_surface(ws, mesh_path, rec, bid, route)
-            else:
-                resp = _fea_surface(ws, mesh_path, rec, bid, route, named=named)
-            facts = summary_facts(resp) if resp else {}
-            _write_spreads(ws, resp)
-        except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the build stands; these facts read not measured
-            logger.warning("study worker: the surface measures were not made on %s", bid, exc_info=True)
-        if keep is not None:
+        # (one read of the mesh and one drawing of it for the measures, the view and the downloads)
+        with read_once(), drawn_once():
             try:
-                keep(ws, engine)
-            except Exception:  # noqa: BLE001 - the build and its facts stand; its downloads are said as not kept
-                logger.warning("study worker: the downloads of %s were not kept", bid, exc_info=True)
+                resp = _surface_of(ws, mesh_path, rec, bid, route, named=named, inside_of=inside_of)
+                facts = summary_facts(resp) if resp else {}
+                _write_spreads(ws, resp)
+            except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the build stands; these facts read not measured
+                logger.warning("study worker: the surface measures were not made on %s", bid, exc_info=True)
+            if inside_of is not None:
+                flow_inside.begin(ws, inside_of)        # (nothing where it was begun with the view)
+            if keep is not None:
+                try:
+                    keep(ws, engine_of(mesh_path, rec))
+                except Exception:  # noqa: BLE001 - the build and its facts stand; its downloads are said as not kept
+                    logger.warning("study worker: the downloads of %s were not kept", bid, exc_info=True)
         return facts
     finally:
-        shutil.rmtree(ws, ignore_errors=True)
+        flow_inside.after(ws, lambda: shutil.rmtree(ws, ignore_errors=True))
+
+
+def _surface_of(ws: Path, mesh: Path, rec: Mapping[str, Any], bid: str, route: Any, *,
+                named: list[Mapping[str, Any]] | None = None, inside_of: BM.BuildMesh | None = None) -> dict | None:
+    if mesh.name == "polyMesh":
+        return _cfd_surface(ws, mesh, rec, bid, route, inside_of)
+    return _fea_surface(ws, mesh, rec, bid, route, named=named)
 
 
 def _write_spreads(ws: Path, resp: Mapping[str, Any] | None) -> None:
@@ -410,32 +423,40 @@ def _stage_brep(ws: Path, route: Any) -> None:
             gmsh.finalize()
 
 
-def _cfd_surface(ws: Path, polymesh: Path, rec: Mapping[str, Any], bid: str, route: Any) -> dict | None:
+def _cfd_surface(ws: Path, polymesh: Path, rec: Mapping[str, Any], bid: str, route: Any,
+                 inside_of: BM.BuildMesh | None = None) -> dict | None:
     """A flow mesh as a CFD job of its mesher delivers it (the job's own `deliver`: the case's files into the workspace),
     its manifest written with what that mesher's finalize records (the case's quality, the flow, each patch's role),
-    then that mesher's viewer hook."""
+    then its surface as the job's view draws it, the solver files written beside it (engines/cfd_exports) and its inside
+    for Section begun, for the build `inside_of`."""
+    from meshpipeline.application.viewer_payload import delivered_surface
     from meshpipeline.engineer.routes import passage_job
+    from meshpipeline.engines import cfd_exports
     from meshpipeline.engines.cfd_engineer import CfdJob
-    from meshpipeline.engines.registry import get_spec
     from meshpipeline.engines.workspace_facts import read_flow_topology
     engine = engine_of(polymesh, rec)
     (passage_job(engine) or CfdJob(engine)).deliver(ws, polymesh, build=rec, report="", floor={}, delivered=bid)
     _stage_reference(ws, route)
     state = _route_state(route)
-    if finalize_like_a_job(ws, engine, route) and (ws / "mesh_manifest.json").exists():
-        manifest = json.loads((ws / "mesh_manifest.json").read_text(encoding="utf-8"))
-        roles = {str(k): str(v) for k, v in (manifest.get("patch_types") or {}).items()} or patch_roles(ws, state)
-        hook = get_spec(engine).viewer_surface
-        return hook(ws, roles=roles, units="m") if hook is not None else None
-    q = json.loads((ws / "mesh_quality.json").read_text(encoding="utf-8")) if (ws / "mesh_quality.json").exists() \
-        else {}
-    flow = read_flow_topology(ws) or str(state.get("flow_topology") or "") or "external"
-    roles = patch_roles(ws, state)
-    (ws / "mesh_manifest.json").write_text(json.dumps({
-        "mesh_units": "m", "mesh_mode": engine, "flow_topology": flow, "patch_types": roles, "quality": q,
-        "cell_count": q.get("cells")}, default=str), encoding="utf-8")
-    hook = get_spec(engine).viewer_surface
-    return hook(ws, roles=roles, units="m") if hook is not None else None
+    path = ws / "mesh_manifest.json"
+    if finalize_like_a_job(ws, engine, route) and path.exists():
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        if not manifest.get("patch_types"):
+            path.write_text(json.dumps({**manifest, "patch_types": patch_roles(ws, state)}, indent=2, default=str),
+                            encoding="utf-8")
+    else:
+        q = json.loads((ws / "mesh_quality.json").read_text(encoding="utf-8")) if (ws / "mesh_quality.json").exists() \
+            else {}
+        flow = read_flow_topology(ws) or str(state.get("flow_topology") or "") or "external"
+        path.write_text(json.dumps({
+            "mesh_units": "m", "mesh_mode": engine, "flow_topology": flow, "patch_types": patch_roles(ws, state),
+            "quality": q, "cell_count": q.get("cells")}, default=str), encoding="utf-8")
+    if inside_of is not None:
+        flow_inside.begin(ws, inside_of)
+    with cfd_exports.beside(ws) as done:
+        resp = delivered_surface(ws)
+        done()
+    return resp if resp and resp.get("is_mesh") else None
 
 
 def patch_roles(ws: Path, state: Mapping[str, Any] | None = None) -> dict[str, str]:
@@ -825,6 +846,10 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         engine = (str(json.loads((here / "session.json").read_text(encoding="utf-8")).get("engine") or "")
                   if purpose == "cfd" else None)
         part = talk_part(here, sid, source, purpose, lambda w: doing(w, step=1, of=STEPS), flow=flow, engine=engine)
+        try:
+            SS._ledger().finish_build(sid, int(build), engine=part.name)      # (the mesher it builds on, while it builds)
+        except Exception:  # noqa: BLE001 - its name is written again with its result
+            logger.warning("study worker: build #%s's mesher was not written", build, exc_info=True)
         caps = Caps(rebuilds=0) if brief.get("mode") == "as_set" else Caps()
         # (the seam's handler fields: a worker's tools and hooks know it is a worker of this study, on this part)
         session = EngineerSession(here, purpose=purpose, routes={part.name: part.route},
@@ -882,7 +907,8 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
             doing("Measuring the mesh", step=STEPS, of=STEPS)
             result["facts"].update(measure_delivered(
                 here, Path(out.mesh_path), rec, str(out.delivered or ""), part.route,
-                keep=lambda ws, engine: keep_outputs(ws, engine, study, build), named=named))
+                keep=lambda ws, engine: keep_outputs(ws, engine, study, build), named=named,
+                inside_of=BM.BuildMesh(number=int(build), study_id=str(study["id"]))))
             misses = list(rec.get("final_check") or [])
             # A WORKER'S BUILD NOBODY REVIEWED IS NEVER "passed", with notes or without (clean-out R1, 20 Dec:
             # engineer/session.reviewed) - it is "not_reviewed", its row says so, with the mesher it ended on and why;
@@ -903,7 +929,7 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         return result
     finally:
         # the record is kept in the store; the folder's meshes are kept under the study (keep_mesh)
-        shutil.rmtree(here, ignore_errors=True)
+        flow_inside.after(here, lambda: shutil.rmtree(here, ignore_errors=True))
 
 
 def _no_mesh_reason(session: Any, rec: Mapping[str, Any]) -> str:
@@ -1066,11 +1092,12 @@ def keep_outputs(ws: Path, engine: str, study: Mapping[str, Any], build: int) ->
     try:
         plan = AU.plan_artifacts(build_uuid(study["id"], build), ws, scratch, engine)
         names: set[str] = set()
+        going: list[Any] = []
         for p in plan:
             t = p.artifact_type.value
             if p.logical_key == VIEWER_LOGICAL_KEY and p.local_path.is_file():
                 # THE 3D VIEW, AS A JOB'S (19 Dec): the job's own viewer payload kept as the build's view
-                viewed = bool(put_view(p.local_path, study["id"], build))
+                going.append(p)
                 continue
             if output_kind(t, p.logical_key) is None:
                 continue
@@ -1080,14 +1107,23 @@ def keep_outputs(ws: Path, engine: str, study: Mapping[str, Any], build: int) ->
             if name in names:
                 name = f"{p.logical_key}_{name}"
             names.add(name)
-            q = replace(p, object_key=study_key(study["id"], build, f"outputs/{name}"))
-            try:
-                stored = AU.upload_planned(store, q, scratch_dir=ws)
-            except Exception:  # noqa: BLE001 - one download not kept never costs the others
-                logger.warning("study worker: %s of build #%s was not kept", name, build, exc_info=True)
-                continue
-            rows.append({"artifact_type": t, "logical_key": p.logical_key, "storage_key": stored.object_key,
-                         "size_bytes": stored.size_bytes})
+            going.append(replace(p, object_key=study_key(study["id"], build, f"outputs/{name}")))
+
+        def send(p: Any) -> Any:
+            if p.logical_key != VIEWER_LOGICAL_KEY:
+                return AU.upload_planned(store, p, scratch_dir=ws)
+            put_inside(ws, study["id"], build)
+            return put_view(p.local_path, study["id"], build)
+        sent = AU.at_once(going, send, holds=lambda p: AU.stream_holds(store, p))
+        for p, stored in zip(going, sent, strict=True):
+            if p.logical_key == VIEWER_LOGICAL_KEY:
+                viewed = bool(stored) and not isinstance(stored, Exception)
+            elif isinstance(stored, Exception):        # one download not kept never costs the others
+                logger.warning("study worker: %s of build #%s was not kept", Path(p.object_key).name, build,
+                               exc_info=stored)
+            else:
+                rows.append({"artifact_type": p.artifact_type.value, "logical_key": p.logical_key,
+                             "storage_key": stored.object_key, "size_bytes": stored.size_bytes})
     finally:
         if not viewed:
             # (the planner stopped before its viewer payload, or made none: the view made here, as the job makes it)
@@ -1125,6 +1161,19 @@ def put_view(path: Path, study_id: str, build: int) -> str:
         return ""
 
 
+def put_inside(ws: Path, study_id: str, build: int) -> None:
+    """The delivered solid's section file (engines/fea_section: written with its view), kept beside the view as a job's
+    is. One that was not kept is made from the kept mesh the first time Section is asked for (application/build_inside)."""
+    from meshpipeline.engines.fea_section import SECTION_FILE
+    if not (Path(ws) / SECTION_FILE).is_file():
+        return
+    try:
+        _store().upload_file(local_path=Path(ws) / SECTION_FILE, object_key=study_key(study_id, build, SECTION_FILE),
+                             content_type="application/gzip")
+    except Exception:  # noqa: BLE001
+        logger.warning("study worker: the inside of build #%s was not kept", build, exc_info=True)
+
+
 def keep_view(ws: Path, study_id: str, build: int) -> str:
     """The delivered workspace's viewer payload, made as the job's planner makes it (application/viewer_payload; an
     FEA mesh whose surface cannot be drawn gets the job's own FEA fallback), kept as the build's view. '' when none."""
@@ -1137,9 +1186,12 @@ def keep_view(ws: Path, study_id: str, build: int) -> str:
             if not is_fea_workspace(ws):
                 raise
             payload = fea_viewer_fallback(ws, f"{type(exc).__name__}: {exc}")
+        if not is_fea_workspace(ws):
+            flow_inside.say(ws, payload)
         out = ws / "_view.json"
         out.write_text(json.dumps(payload, sort_keys=True, default=str), encoding="utf-8")
         try:
+            put_inside(ws, study_id, build)
             return put_view(out, study_id, build)
         finally:
             out.unlink(missing_ok=True)
@@ -1163,7 +1215,8 @@ def remake_view(study_id: str, build: int) -> dict[str, Any]:
     stops waiting and says so."""
     import tempfile
 
-    from meshpipeline.application import build_mesh as BM
+    from meshpipeline.application.viewer_payload import drawn_once
+    from meshpipeline.engines.cfd_cell_measures import read_once
     st = SS._store().get(str(study_id))
     if st is None:
         return {"status": "failed", "reason": "no such study"}
@@ -1184,13 +1237,14 @@ def remake_view(study_id: str, build: int) -> dict[str, Any]:
             mesh, rec, bid = _kept_mesh(study, n, here)
             ws = here / "_measure"
             ws.mkdir(parents=True)
-            resp = (_cfd_surface if mesh.name == "polyMesh" else _fea_surface)(ws, mesh, rec, bid, None)
-            engine = engine_of(mesh, rec)
-            _write_spreads(ws, resp)
-            if not _kept(study_key(study["id"], n, OUTPUTS_FILE)):
-                keep_outputs(ws, engine, study, n)        # (keeps the view and the spreads too)
-            else:
-                keep_view(ws, study["id"], n)
+            with read_once(), drawn_once(), flow_inside.again(ws, BM.BuildMesh(number=n, study_id=str(study["id"]))):
+                _write_spreads(ws, _surface_of(ws, mesh, rec, bid, None))
+                outputs = _kept(study_key(study["id"], n, OUTPUTS_FILE))
+                if outputs:
+                    keep_view(ws, study["id"], n)
+                else:
+                    keep_outputs(ws, engine_of(mesh, rec), study, n)    # (keeps the view and the spreads too)
+            if outputs:
                 spreads = ws / Path(spreads_key(study["id"], n)).name
                 if spreads.is_file() and not _kept(spreads_key(study["id"], n)):
                     _store().upload_file(local_path=spreads, object_key=spreads_key(study["id"], n),

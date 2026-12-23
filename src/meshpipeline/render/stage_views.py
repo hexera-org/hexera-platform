@@ -184,7 +184,8 @@ def from_polymesh(polymesh_dir: Path | str, *, to_mm: float = 1000.0) -> Volume:
 READ_MSH_S = 600.0
 
 _READ_MSH = """
-import pickle, sys
+import json, pickle, sys
+sys.path[:0] = json.loads(sys.argv[3])          # (the parent's own path: an installed package or a checkout)
 from meshpipeline.engines.gmsh.viewer_surface import read_msh
 got = read_msh(sys.argv[1], by_face=False)
 with open(sys.argv[2], "wb") as f:
@@ -196,7 +197,7 @@ def _read_msh_apart(folder: Path) -> dict | None:
     """mesh.msh as read_msh gives it, read IN A PROCESS OF ITS OWN. gmsh keeps one model for the whole process and is not
     thread-safe, and these views are made on a thread of their own while the run goes on to write its delivery with
     gmsh: two threads in it at once end the worker with a segmentation fault. UnreadableMesh when that process gave none."""
-    import os
+    import json
     import pickle
     import subprocess
     import sys
@@ -205,10 +206,9 @@ def _read_msh_apart(folder: Path) -> dict | None:
     from meshpipeline.render.face_quality import UnreadableMesh
     with tempfile.TemporaryDirectory(prefix="stage_views_") as tmp:
         out = Path(tmp) / "mesh.pickle"
-        env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
         try:
-            run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out)], env=env,
-                                 capture_output=True, text=True, timeout=READ_MSH_S)
+            run = subprocess.run([sys.executable, "-c", _READ_MSH, str(folder), str(out),
+                                  json.dumps([p for p in sys.path if p])], capture_output=True, text=True, timeout=READ_MSH_S)
         except subprocess.TimeoutExpired:
             raise UnreadableMesh(f"reading the mesh took over {READ_MSH_S:.0f} s") from None
         if run.returncode or not out.exists():

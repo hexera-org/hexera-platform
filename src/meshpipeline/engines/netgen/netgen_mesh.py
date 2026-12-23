@@ -56,9 +56,55 @@ def read_solids(path: Path) -> dict[str, np.ndarray]:
 WELD_SHARE = 1e-6
 
 
+def without_flat(F: np.ndarray, X: np.ndarray, labels: np.ndarray, tol: float) -> tuple[np.ndarray, np.ndarray, int]:
+    """Triangles with three separate corners on one line, taken out without opening the surface. Such a triangle holds
+    a corner that lies on its neighbour's edge; dropping it tears both its short edges open (a five-way valve: 7 dropped,
+    21 open edges, and every rung failed on them). The neighbour across its long edge is split at that corner instead."""
+    F, labels, gone = F.copy(), labels.copy(), 0
+    for _ in range(8):
+        T = X[F]
+        E = np.stack([np.linalg.norm(T[:, (k + 1) % 3] - T[:, k], axis=1) for k in range(3)], axis=1)
+        area = 0.5 * np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
+        flat = np.flatnonzero(area <= np.maximum(tol * tol, 0.5 * tol * E.max(axis=1)))
+        if not len(flat):
+            break
+        at: dict[tuple[int, int], list[int]] = {}
+        for t, f in enumerate(F.tolist()):
+            for k in range(3):
+                at.setdefault((min(f[k], f[(k + 1) % 3]), max(f[k], f[(k + 1) % 3])), []).append(t)
+        used: set[int] = set()
+        drop: list[int] = []
+        add: list[list[int]] = []
+        tag: list[int] = []
+        is_flat = set(flat.tolist())
+        for t in flat.tolist():
+            k = int(np.argmax(E[t]))
+            a, c, b = int(F[t][k]), int(F[t][(k + 1) % 3]), int(F[t][(k + 2) % 3])
+            mates = [m for m in at[(min(a, c), max(a, c))] if m != t]
+            if len(mates) != 1 or {t, mates[0]} & used:
+                continue
+            m = mates[0]
+            d = [int(v) for v in F[m] if int(v) not in (a, c)]
+            if len(d) != 1 or d[0] == b or (m in is_flat and E[m].max() > E[t].max()):
+                continue
+            row = [int(v) for v in F[m]]
+            add += [[b if v == a else v for v in row], [b if v == c else v for v in row]]
+            tag += [int(labels[m])] * 2
+            drop += [t, m]
+            used |= {t, m}
+        if not drop:
+            break
+        keep = np.ones(len(F), dtype=bool)
+        keep[drop] = False
+        F = np.concatenate([F[keep], np.asarray(add, dtype=F.dtype)])
+        labels = np.concatenate([labels[keep], np.asarray(tag, dtype=labels.dtype)])
+        gone += len(drop) // 2
+    return F, labels, gone
+
+
 def welded(tris: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
-    """The staged triangles with near-coincident corners merged, and the triangles that collapse (two
-    corners one point, or no area) and exact repeats dropped - each kept triangle keeps its label."""
+    """The staged triangles with near-coincident corners merged, the ones that collapse to an edge and exact repeats
+    dropped, and the flat ones taken out without opening the surface - each kept triangle keeps its label."""
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
@@ -73,17 +119,15 @@ def welded(tris: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, np.ndarray
         order = np.arange(len(P))[::-1]
         first[comp[order]] = order
         P = P[first[comp]]
-    _u, idx = np.unique(P, axis=0, return_inverse=True)
-    F = idx.reshape(-1, 3)
-    T = P.reshape(-1, 3, 3)
-    area = 0.5 * np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1)
-    keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2]) & (area > tol * tol)
-    key = np.sort(F, axis=1)
-    _k, first_of = np.unique(key, axis=0, return_index=True)
+    X, idx = np.unique(P, axis=0, return_inverse=True)
+    F = np.asarray(idx).reshape(-1, 3)
+    keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
+    _k, first_of = np.unique(np.sort(F, axis=1), axis=0, return_index=True)
     unique = np.zeros(len(F), dtype=bool)
     unique[first_of] = True
     keep &= unique
-    return T[keep], labels[keep], {"merged_corners": int(len(pairs)), "dropped": int((~keep).sum())}
+    F, labels, flat = without_flat(F[keep], X, labels[keep], tol)
+    return X[F], labels, {"merged_corners": int(len(pairs)), "dropped": int((~keep).sum()), "flat": flat}
 
 
 def unclosed(ws: Path) -> int:

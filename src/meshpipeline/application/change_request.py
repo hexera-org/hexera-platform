@@ -366,9 +366,6 @@ def change_payload(parent_payload: Mapping, *, job_id: str, note: Mapping | None
     return build(**fields)
 
 
-# VER-mark6: a change run starts with the engine that delivered the finished run
-
-
 def _notes_name_engine(notes: Sequence[Mapping]) -> bool:
     from meshpipeline.engines.notes_acted import engine_asked
 
@@ -376,21 +373,6 @@ def _notes_name_engine(notes: Sequence[Mapping]) -> bool:
         return any(engine_asked(str(n.get("text") or ""))[0] for n in notes)
     except Exception:  # noqa: BLE001 - an unreadable note names no engine
         return False
-
-
-def delivered_engine(parent) -> str:
-    """VER-mark6: the engine that delivered the finished run (its final result), else the one it was dispatched with,
-    else "" - only a registered engine name."""
-    from meshpipeline.engines.registry import engine_names
-
-    names = set(engine_names())
-    fr = getattr(parent, "final_result", None)
-    for d in (fr, (fr or {}).get("summary") if isinstance(fr, Mapping) else None):
-        e = str((d or {}).get("engine") or "").strip().lower() if isinstance(d, Mapping) else ""
-        if e in names:
-            return e
-    e = str(getattr(parent, "mesh_engine", "") or "").strip().lower()
-    return e if e in names else ""
 
 
 def mark_notes(flags: Sequence[Mapping], marks: Sequence[MarkFaces], asks: Sequence[Any], *, of_job_id: str,
@@ -826,7 +808,7 @@ def said_in_chat(comment: Any, *, marks: int, where: str = "") -> str:
     return f"{words}\n\n{note}" if words else note
 
 
-__all__ = ["flags_of_picked", "delivered_engine", "mark_notes", "picked_faces",
+__all__ = ["flags_of_picked", "mark_notes", "picked_faces",
            "ACCEPT_REPLY", "BUILT_MESH_KINDS", "KIND_ASK", "KIND_CANNOT", "KIND_CHANGE", "KIND_REVIEW", "MAX_FACES",
            "REWORK_ENGINES", "cannot_here", "nothing_else_asked", "SIZE_STEP_COARSER", "SIZE_STEP_FINER",
            "SMALL_FACE_SHARE", "UPLOAD_GONE",

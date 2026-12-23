@@ -48,8 +48,8 @@ _DISPUTE = {"of_job_id": "parent-1",
 # is an Opus turn and its own review stands), so these runs are a kept route's real run (re-audit 8 tests ROUTE 24, as
 # test_human_flag_rereview.py does): a 2D flow round a section on gmsh, with its upload, which the one run check says
 # is not Opus's.
-_KEPT_RUN = {"purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh",
-             "geometry": {"ref": kept_part.upload_ref("section.step")}}
+_KEPT_RUN = {"purpose": "conjugate_heat_transfer", "dimensionality": "3D", "engine": "gmsh",
+             "geometry": {"ref": kept_part.upload_ref("section.ecxml")}}
 
 
 def _kept(**over) -> dict:

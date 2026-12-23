@@ -146,7 +146,8 @@ def test_the_review_row_tells_one_story_that_agrees_with_the_runs_verdict(live):
     # what was noted comes before the pictures (owner, 6 Dec)
     # (once delivered the pictures sit in the folded box's thumbnail row, after the steps - owner, 14 Dec)
     assert out["notedBeforePics"], out["all"]
-    assert out["mark"] == "warn", out["mark"]
+    # a delivered mesh is green in every row: what fell short is in the words above (Areen, 22 Dec)
+    assert out["mark"] == "done", out["mark"]
     # nothing internal, nothing twice
     for word in ("layer_stack", "rubric", "Finalized review findings", "tool call", "the builder", "I need to"):
         assert word not in out["all"], word
@@ -162,7 +163,7 @@ def test_a_review_that_asked_for_no_rebuild_says_no_rebuild_line(live):
       return readRow();
     }})()""", timeout=60)
     assert not any("one more pass" in s for s in out["said"]), out["said"]
-    assert out["said"][0] == "Passed with notes" and out["mark"] == "warn", out
+    assert out["said"][0] == "Passed with notes" and out["mark"] == "done", out
 
 
 def test_a_relaunched_run_counts_its_checks_once(live):

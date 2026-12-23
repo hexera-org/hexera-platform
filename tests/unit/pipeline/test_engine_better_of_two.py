@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import time
 
+from tests.unit.agents.intake import kept_part as KP
+
 from meshpipeline.contracts import native_time as NT
 from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import resolution_policy as RP
@@ -32,7 +34,6 @@ def _stack_concern(cover):
 def _state(tmp_path, *, cfmesh_cover=79.2, gmsh_q=None, cfmesh_refused=True):
     """The kept 2D run: cfMesh's mesh (attempt 1) refused by its layer-stack gate, the run moved to gmsh (attempt 2,
     whose verdict judges no layer row)."""
-    from meshpipeline.pipeline import opus_run
     c_ws = _mesh(tmp_path / "a1", "cfmesh", layer_coverage_pct=cfmesh_cover)
     g_ws = _mesh(tmp_path / "a2", "gmsh", **(gmsh_q or {"max_non_ortho": 75.07}))
     cfmesh = {"attempt": 1, "workspace": c_ws, "engine": "cfmesh", "engine_params": {},
@@ -43,8 +44,7 @@ def _state(tmp_path, *, cfmesh_cover=79.2, gmsh_q=None, cfmesh_refused=True):
     state = {"job_id": "t", "purpose": "external_cfd", "dimensionality": "2D", "engine": "gmsh", "retry_count": 2,
              "executor_success": True, "requirement_caveats": [], "openfoam_workspace": g_ws,
              RP.SOUND_KEY: [cfmesh, gmsh]}
-    assert not opus_run.owns(state)
-    return state
+    return KP.older_run(state)
 
 
 def test_the_gate_and_the_verdict_hold_one_bar():
@@ -103,9 +103,9 @@ def _one_engine(tmp_path, q1, q2):
     w2 = _mesh(tmp_path / "attempt_2", "cfmesh", **q2)
     rows = [{"attempt": n, "workspace": w, "engine": "cfmesh", "engine_params": {}, "requirement_caveats": []}
             for n, w in ((1, w1), (2, w2))]
-    return {"job_id": "t", "purpose": "external_cfd", "dimensionality": "2D", "engine": "cfmesh", "retry_count": 2,
+    return KP.older_run({"job_id": "t", "purpose": "external_cfd", "dimensionality": "2D", "engine": "cfmesh", "retry_count": 2,
             "executor_success": True, "requirement_caveats": [{"kind": "requirement", "gate": ""}],
-            "openfoam_workspace": w2, RP.SOUND_KEY: rows}
+            "openfoam_workspace": w2, RP.SOUND_KEY: rows})
 
 
 def test_one_engine_the_later_mesh_is_delivered_when_it_measures_better(tmp_path):

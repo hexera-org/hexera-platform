@@ -247,12 +247,18 @@ async def test_a_sound_mesh_refused_for_fidelity_is_kept_deliverable(quiet, monk
     assert json.loads((tmp_path / "gate_facts.json").read_text())["gate"] == "cad_fidelity"
 
 
-async def test_a_mesh_that_is_not_the_part_is_not_kept(quiet, monkeypatch, tmp_path):
+async def test_a_mesh_that_is_not_the_part_is_kept_as_the_last_resort_alone_and_says_what_it_missed(
+        quiet, monkeypatch, tmp_path):
+    # LAD-cfd-tmp30 (docs/RULES.md): never a success, ranked under every other kept mesh, its miss said in the words
     _arm(monkeypatch, tmp_path)
     _with_quality(tmp_path, _fidelity_q(0.6))
     _with_gates(monkeypatch, (_refusing("cad_fidelity", "patch_not_captured"),))
     out = await ex.node_executor(_state(tmp_path))
-    assert out["executor_success"] is False and not out.get("sound_attempts")
+    assert out["executor_success"] is False and out["executor_failed_gate"] == "cad_fidelity"
+    (row,) = out["sound_attempts"]
+    assert row["refused"] == "cad_fidelity" and row["last_resort"] == "LAD-cfd-tmp30"
+    (concern,) = row["requirement_caveats"]
+    assert "About 60% of your CAD surface" in concern["words"] and "missing from this mesh" in concern["words"]
 
 
 async def test_a_refused_mesh_a_later_gate_also_refuses_is_kept_with_both_said(quiet, monkeypatch, tmp_path):
@@ -343,14 +349,15 @@ async def test_a_refusal_kept_deliverable_says_what_it_measured(quiet, monkeypat
     assert failed["detail"] == concern["words"] and "'outlet'" in failed["detail"]
 
 
-async def test_a_flow_mesh_past_the_solver_hard_bar_is_not_kept(quiet, monkeypatch, tmp_path):
-    # LAD-cfd-11 / NODE-1: solver-unsafe is not valid for flow - the refused mesh is not kept to be delivered
+async def test_a_flow_mesh_past_the_solver_hard_bar_is_kept_with_its_number(quiet, monkeypatch, tmp_path):
+    # LAD-cfd-11 (22 Dec): a solver reads it, so it is kept to be delivered when nothing better comes, and says its number
     _arm(monkeypatch, tmp_path)
     _with_quality(tmp_path, {"max_non_ortho": 86.56})
     _with_gates(monkeypatch, (_refusing("quality_floor", "mesh_quality", checks=[
         {"key": "max_non_ortho", "measured": 86.56, "op": "<=", "threshold": 85.0}]),))
     out = await ex.node_executor(_state(tmp_path))
-    assert out["executor_success"] is False and not out.get("sound_attempts")
+    (row,) = out["sound_attempts"]
+    assert out["executor_success"] is False and "worst non-orthogonality 87 degrees" in row["requirement_caveats"][-1]["words"]
 
 
 # WAVE 5 B (pipeline R1): ON OPUS'S RUN A CHECK'S CONCERN CARRIES ITS MEASURED WORDS ONLY - never the older routes'
@@ -369,8 +376,8 @@ def _kept_run(ws: Path) -> dict:
     from tests.unit.agents.intake import kept_part as KP
 
     from meshpipeline.pipeline import opus_run
-    s = {**_state(ws), "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "2D",
-         "intake_patches": list(_KEPT_PATCHES), "geometry": {"ref": KP.upload_ref("section.step")}, "retry_count": 1}
+    s = {**_state(ws), "purpose": "conjugate_heat_transfer", "input_kind": "body-surface", "dimensionality": "3D",
+         "intake_patches": list(_KEPT_PATCHES), "geometry": {"ref": KP.upload_ref("section.ecxml")}, "retry_count": 1}
     assert opus_run.owner_of(s) == opus_run.OWNER_KEPT
     return {**s, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
 
@@ -385,7 +392,7 @@ def _owned_run(ws: Path, *, attempts_left: bool) -> dict:
     (ws / "mesh_quality.json").write_text(json.dumps({"cells": 1000, CE.MARK_KEY: {"made_by": "engineer"}}))
     s = {**_state(ws), "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "3D",
          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
-         "geometry": {"ref": KP.upload_ref("hull.step")},
+         "geometry": {"ref": KP.upload_ref("hull.ecxml")},
          "retry_count": 1 if attempts_left else bcfg.MAX_BUILDER_RETRIES + 1}
     assert opus_run.owner_of(s) == opus_run.OWNER_OPUS
     s[opus_run.RUN_OWNER] = opus_run.OWNER_OPUS

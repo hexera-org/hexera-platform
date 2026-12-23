@@ -388,8 +388,7 @@ def _opus_after_failure(
     Opus's earlier mesh a check refused, when the run holds one (_opus_end)."""
     job_id = state.get("job_id")
     if guard_trip_of(state):
-        from meshpipeline.contracts import run_clock as _clock
-        if guard_trip_of(state).get("rule") != _clock.RULE and _after_guard_trip(state) == "replay":
+        if _after_guard_trip(state) == "replay":
             return "node_guard_replay"
         logger.warning("route_after_executor: a guard clock stopped Opus's attempt and no replay is left (ran out of "
                        "time) - job_id=%s", job_id)
@@ -511,18 +510,11 @@ def route_after_executor(
                            "sound mesh → node_deliver_sound (%s) - job_id=%s", _rp.ENGINE_BETTER_OF_TWO,
                            state.get("job_id"))
             return "node_deliver_sound"
-        from meshpipeline.contracts import run_clock as _clock
-        if guard_trip_of(state).get("rule") == _clock.RULE:
-            # TIME-tmp1: the run's one clock stopped it - replaying the same work would spend time the run no longer
-            # has; the run ends on what it holds (an earlier sound mesh)
-            logger.warning("route_after_executor: the run's clock stopped the attempt (%s) → no replay - job_id=%s",
-                           _clock.RULE, state.get("job_id"))
-            return _sound_or_end(state)
         if (not state.get("user_dispute") and int(state.get("retry_count", 0) or 0) <= bcfg.MAX_BUILDER_RETRIES
                 and another_engine_takes_over(state)):
             # TIME-tmp2: NO UNCHANGED REPLAY WHILE ANOTHER ENGINE CAN TAKE THE RUN. A replay does the same planned work
             # on the same plan (owner part B, 4 Dec: snappyHexMesh ran 36 min at 4 M cells and was cut); the ladder
-            # hands the run to the next engine instead, with the time the run has left
+            # hands the run to the next engine instead
             logger.warning("route_after_executor: a guard clock stopped the attempt on %s - another engine takes "
                            "over instead of an unchanged replay (%s) → classifier - job_id=%s",
                            state.get("engine"), RULE_NO_UNCHANGED_REPLAY, state.get("job_id"))

@@ -6,6 +6,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+pytestmark = pytest.mark.forks_quad_mesher
+
 gmsh = pytest.importorskip("gmsh")
 
 from meshpipeline.engines.gmsh import shell_quadqs as Q  # noqa: E402

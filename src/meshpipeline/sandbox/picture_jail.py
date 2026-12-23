@@ -162,11 +162,23 @@ def run_surface(code: str, skin: bytes, spot: str, keep: Path, *, cores: int = 1
                cores=max(1, int(cores)))
 
 
-def run_mesh(code: str, part: bytes, keep: Path, *, cores: int = 1, surface: bytes | None = None, dim: int = 3) -> Run:
+def run_mesh(code: str, part: bytes | None, keep: Path, *, cores: int = 1, surface: bytes | None = None, dim: int = 3,
+             triangles: bytes | None = None) -> Run:
     """Run Opus's meshing script jailed on `part` (a BREP in mm); its mesh, as plain arrays, is copied to `keep`.
     `surface`: the script is for one spot of this surface mesh (engineer/spot), and only the spot's mesh comes back.
-    `dim` 2: the script draws and meshes surfaces of its own (a mid-surface), and only those come back."""
-    return run(code, {"part.brep": part, **({"surface.npz": surface} if surface else {})}, limits=_mesh_limits(cores), mesh_to=Path(keep), cores=max(1, int(cores)), dim=dim)
+    `dim` 2: the script draws and meshes surfaces of its own (a mid-surface), and only those come back.
+    `triangles`: a part with no CAD at all, as engineer/script_part writes it."""
+    data = {"part.brep": part, "surface.npz": surface, "triangles.npz": triangles}
+    return run(code, {k: v for k, v in data.items() if v}, limits=_mesh_limits(cores), mesh_to=Path(keep),
+               cores=max(1, int(cores)), dim=dim)
+
+
+def run_between(code: str, surface: bytes, told: Mapping[str, object], keep: Path, *, part: bytes | None = None) -> Run:
+    """Run Opus's script jailed on a mid-surface whose walls do not all meet (a BREP in mm; `told`: the wall of each of its
+    surfaces, and points on each wall's open edges); the surfaces it draws come back as a BREP at `keep`. `part`: the
+    part itself, for the script to look at."""
+    return run(code, {"part.brep": surface, "open.json": json.dumps(told).encode(), **({"metal.brep": part} if part else {})},
+               limits=_mesh_limits(1), mesh_to=Path(keep))
 
 
 def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh_to: Path | None = None,
@@ -223,8 +235,8 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
             return Run(False, printed=printed, error=f"the code stopped: {why}".strip(), jailed=True,
                        seconds=time.monotonic() - t0)
         if mesh_to is not None:
-            made = out / "mesh.npz"
-            if not result.get("error") and made.is_file():
+            made = next((p for p in (out / "mesh.npz", out / "mesh.brep") if p.is_file()), None)
+            if not result.get("error") and made is not None:
                 shutil.move(str(made), str(mesh_to))
                 return Run(True, [], printed, "", time.monotonic() - t0, True)
             return Run(False, [], printed, str(result.get("error") or "it made no mesh"), time.monotonic() - t0, True)

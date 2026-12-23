@@ -96,19 +96,6 @@ def test_a_section_that_does_not_load_says_why_the_part_looks_hollow(live, solid
     assert live.evaluate(f"{note}.hidden") is True
 
 
-def test_a_solid_stored_without_its_inside_says_so(live, solid):
-    payload = json.loads(json.dumps(solid[0]))
-    payload.pop("section")
-    payload["is_mesh"], payload["fea"] = True, {"summary": "solid tetrahedra", "elements": 1000}
-    _stand_in(live, payload)
-    _open(live)
-    live.wait_for(T, timeout=90, what="the viewer toolbar")
-    note = f"document.getElementById('v-cut-note-{JOB}')"
-    live.evaluate(f"document.getElementById('v-{JOB}-vt-section').click(); {T}.cut().on || document.getElementById('v-cut-on-{JOB}').click()")
-    live.wait_for(f"!{note}.hidden", timeout=10, what="the note")
-    assert live.evaluate(f"{note}.textContent") == "This mesh was stored without the elements inside, so only the surface is cut."
-
-
 @pytest.mark.parametrize("how", list(WAYS))
 def test_a_file_that_does_not_come_says_why(live, solid, how):
     payload, section = solid

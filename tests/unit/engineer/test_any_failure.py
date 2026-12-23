@@ -232,6 +232,43 @@ def _fail():
     raise RuntimeError(SAID)
 
 
+#: the bore of bored.step as a closed skin: its wall (0) and a lid on each opening, turned so that `R` of it is the bore
+FLUID = ("n = 48\nw = np.arange(n) * 2 * np.pi / n\n"
+         "ring = lambda z: np.c_[R * np.cos(w), R * np.sin(w), np.full(n, z)]\n"
+         "ops = SPOT['openings']\nz = [o['centre_mm'][2] for o in ops]\n"
+         "NODES = np.vstack([ring(z[0]), ring(z[1]), [[0, 0, z[0]], [0, 0, z[1]]]])\n"
+         "i, j = np.arange(n), (np.arange(n) + 1) % n\n"
+         "TRIANGLES = np.vstack([np.c_[i, j, i + n], np.c_[j, j + n, i + n], np.c_[i * 0 + 2 * n, j, i], np.c_[i * 0 + 2 * n + 1, i + n, j + n]])\n"
+         "PATCH = np.repeat([0, ops[0]['patch'], ops[1]['patch']], [2 * n, n, n])\n")
+
+
+@pytest.mark.parametrize("engine", ["bodyfit", "snappy", "cfmesh"])
+def test_where_no_fluid_could_be_made_inside_a_part_opus_makes_it(cads, tmp_path, monkeypatch, engine):
+    """Nothing was meshed and nothing was kept there, so repair was all Opus had (22 Dec)."""
+    from meshpipeline.engines.bodyfit import internal as I
+
+    async def none(ws, state, **_k):
+        (Path(ws) / I.STAGING_STOP).write_text(json.dumps({"why": "occ_failed", "words": SAID}))
+        return {"ok": False, "why": "occ_failed", "words": SAID}
+    monkeypatch.setattr(I, "stage_fluid", none)
+    mesher = Mesher(monkeypatch, None)
+    o = Opus(engine, _route(engine, True, cads), tmp_path)
+    assert not o.build("b1").ok and not mesher.handed
+    got = o.stop("b1")
+    assert got["kind"] == "no_fluid" and SAID in got["reason"]
+    assert {"size", "again", "wrap"} <= set(got["ways_not_now"]), "told, with why they cannot run yet"
+    # a space wider than the bore is metal: not taken, said so, and the stop still stands
+    o.script("R = 9.0\n" + FLUID)
+    assert not o.build("b2").ok and not mesher.handed
+    now = o.stop("b2")
+    assert now["kind"] == "no_fluid" and "metal of the part" in now["your_last_fix_stopped"], now
+    c = o.script("R = 5.0\n" + FLUID)
+    o.build("b3")
+    row = next(r for r in json.loads((tmp_path / "builds" / "b3" / "result.json").read_text())["applied"] if r.get("id") == c["id"])
+    assert row["done"] and "the space your script made: 4.6" in row["note"] and "inlet" in row["note"], row
+    assert len(mesher.handed) == 1, "and the mesher was handed it"
+
+
 @pytest.mark.parametrize("kind", ["cubes", "layers", "fill", "join", "cells", "memory", "quiet", "a step made up here"])
 @pytest.mark.parametrize("placed", [True, False], ids=["placed", "no_place"])
 def test_a_step_of_the_hex_core_after_its_wall(cads, tmp_path, monkeypatch, kind, placed):

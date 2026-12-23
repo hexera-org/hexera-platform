@@ -82,9 +82,13 @@ def test_the_columns_are_built_once(tmp_path, monkeypatch):
     whole = BM.layered_wall(tmp_path, {**PLAN, SF.FIXES: [spot]}, {})
     assert len(calls) > n and np.array_equal(whole.s, again.s) and np.array_equal(whole.points(), again.points())
     assert first.s.max() == 1.0
-    # another plan, or a fix that counts the layers there: other columns, so they are built
+    # fewer layers there are the first ones of the same columns
+    n, two = len(calls), {**spot, "count": 2}
+    fewer = BM.layered_wall(tmp_path, {**PLAN, SF.RESUME: True, SF.FIXES: [two]}, {})
+    assert len(calls) == n and np.array_equal(fewer.s, first.s) and sorted(set(fewer.counts())) == [2, 3, 4, 5]
+    assert np.array_equal(BM.layered_wall(tmp_path, {**PLAN, SF.FIXES: [two]}, {}).counts(), fewer.counts())
+    # another plan: other columns, so they are built
     assert SF.kept_stack(tmp_path, {**PLAN, SF.RESUME: True, "layers": 4}) is None
-    assert SF.kept_stack(tmp_path, {**PLAN, SF.RESUME: True, SF.FIXES: [{**spot, "count": 2}]}) is None
 
 
 def test_inside_a_part_one_way_is_planned():
@@ -118,12 +122,11 @@ def test_a_space_that_stops_is_fixed_and_the_ones_made_are_kept(tmp_path, monkey
     monkeypatch.setattr(R, "_foam", lambda *a, **k: 0)
     monkeypatch.setattr(R, "_check", lambda *a, **k: {"mesh_ok": True, "cells": 10})
     monkeypatch.setattr(R, "_census", lambda *a, **k: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **k: None)
     out = IR.run_spaces(tmp_path, {**spec, SF.RESUME: True}, spaces, bashrc="")
     assert ran == ["s1", "s2", "s2"] and out["rc"] == 0 and (tmp_path / "constant/polyMesh/owner").is_file()
 
 
-def test_finer_cells_inside_are_points_of_the_fill(tmp_path):
+def test_finer_cells_inside_are_regions_of_the_plan(tmp_path):
     ws = tmp_path / "builds" / "b1" / "case"
     ws.mkdir(parents=True)
     IP.write_sizes(ws / "sizes.txt", [[0, 0, 0]], [0.004], [0.01])
@@ -142,11 +145,12 @@ def test_finer_cells_inside_are_points_of_the_fill(tmp_path):
         (out / "spot.json").write_text((ws.parent / "spot.json").read_text())
         f = {**fix, "base": was}
         assert SC.go_on(tmp_path, out, [f], {}) and SC.arm(tmp_path, out, [f], resumed=True) == ""
-        pts, h = IP.read_sizes(out / "case" / "sizes.txt")
-        n.append(len(pts))
-        assert n[-1] > 1 and (h[1:] == 0.001).all() and np.linalg.norm(pts[1:] - [0.01, 0, 0], axis=1).max() < 0.02
-        assert P.read_spec(out / "case")["min_m"] == 0.001 and "regions" not in P.read_spec(out / "case")
-    assert n[0] == n[1]                                     # (each build's points are set from the plan's, not added up)
+        spec = P.read_spec(out / "case")
+        n.append(len(spec["regions"]))
+        (reg,) = spec["regions"]                            # (each build's regions are set from the plan's, not added up)
+        assert reg["sphere"][:3] == pytest.approx([0.01, 0, 0]) and reg["m"] == 0.001 and spec["min_m"] == 0.001
+        assert len(IP.read_sizes(out / "case" / "sizes.txt")[0]) == 1          # (the plan's own sizes stay)
+    assert n == [1, 1]
 
 
 @pytest.mark.parametrize("fill, shots", [(True, 2), (False, 1)])
@@ -259,7 +263,7 @@ def test_thinner_layers_by_gmsh_are_set_place_by_place(tmp_path):
     assert SF._collapse(tmp_path, spec) == "A2"
     X = np.array([[0, 0, 0], [3, 0, 0], [50, 0, 0], [54, 0, 0], [60, 0, 0.0]])
     rec: dict = {}
-    assert BM._collapse(tmp_path, X, np.ones(5), rec).tolist() == [0.5, 1.0, 0.2, 0.2, 1.0]
+    assert BM._collapse(tmp_path, X, np.ones(5), rec, np.zeros((0, 3), np.int64)).tolist() == [0.5, 1.0, 0.2, 0.2, 1.0]
     assert rec["spot_layers"][0]["columns"] == 3
     # none, or fewer, at a place: gmsh's extrusion cannot, the column builder can
     for f in ({"count": 0, "places": [[0, 0, 0, 1.0, 0.5], [9, 0, 0, 1.0, 0.0]]}, {"count": 2, "places": [[0, 0, 0, 1.0, 0.0]]}):

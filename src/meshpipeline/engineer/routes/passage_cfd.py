@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts import fix_spot as FX
+from meshpipeline.contracts import mesh_progress
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
 from meshpipeline.engineer.routes.foam_cfd import FIX, FoamCfd, _rows
 from meshpipeline.engines.cfd_engineer import CfdJob
@@ -90,6 +91,8 @@ class PassageCfd(FoamCfd):
         for d in self.staged_dirs:
             if (base / d).is_dir():
                 shutil.copytree(base / d, case / d, dirs_exist_ok=True)
+        from meshpipeline.engines.registry import get_spec
+        get_spec(self.name).scaffold_workspace(case)        # (the case setup its converter to OpenFOAM reads: routes/foam_cfd too)
         commands_only(case, None)
         return ""
 
@@ -115,7 +118,8 @@ class PassageCfd(FoamCfd):
         case.mkdir(parents=True, exist_ok=True)
         t0 = time.monotonic()
         scene_path = run_dir / "scene" / "scene.json"
-        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k}
+        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k,
+               "controls": list(controls)}
         applied: list[dict[str, Any]] = []
         notes: list[str] = []
 
@@ -177,6 +181,7 @@ class PassageCfd(FoamCfd):
         write_json(out / "result.json", {"ok": False, "engine": self.name, "applied": applied, "notes": notes,
                                          "error": ""})
         write_json(out / "job.json", {**job, "polymesh": str(self.polymesh(case))})
+        mesh_progress.report({"key": "measuring", "label": "measuring"})
         code, _s, tail = run_child(self.module, ["measure", str(out / "job.json")], stall_s=stall_s,
                                    log=out / "measure.log", watch=out)
         from meshpipeline.engineer.routes.hexcore import _result

@@ -114,6 +114,25 @@ def test_opus_script_runs_in_the_box_on_the_surface_the_mesher_reads(tmp_path):
         assert f.read_bytes() == before
 
 
+def test_a_script_that_is_not_taken_is_told_what_lies_in_its_reach_and_what_it_printed(tmp_path, monkeypatch):
+    s = _skin(_box())
+    assert "0 whole triangles and 0 nodes that no triangle outside shares: there is no node to move there" in SF.room(
+        s, np.array([[1.0, 1.0, 1.0]]), 0.2)
+    corner = SF.room(s, np.array([[1.0, 1.0, 1.0]]), 0.4)      # (its triangles are whole in reach, and only it is free)
+    assert "and 1 nodes that no triangle outside shares" in corner and "no node to move" not in corner
+    f = tmp_path / "input.stl"
+    write_stl_binary(f, _box() * 1e-3)
+
+    def ran(code, blob, told, keep, **_):
+        keep.write_bytes(blob)
+        return SimpleNamespace(ok=True, error="", printed="moved 0 nodes")
+    monkeypatch.setattr(JAIL, "run_surface", ran)
+    was = f.read_bytes()
+    with pytest.raises(RuntimeError, match="changed no triangle; within 0.2 mm .* no node to move there.*it printed: moved 0 nodes"):
+        SF.scripts(tmp_path, f, [{"how": "script", "code": "x", "at_mm": [[1, 1, 1]], "reach_mm": 0.2}], [])
+    assert f.read_bytes() == was
+
+
 def test_every_triangle_mesher_has_a_fixer_that_takes_a_script():
     from meshpipeline.engineer import controls as C
     from meshpipeline.engineer.routes.foam_cfd import INSIDE_ROUTES, ROUTES
@@ -141,6 +160,12 @@ def test_a_stop_that_names_no_cell_says_what_is_wrong_on_the_surface(tmp_path):
                    surface=out / "case" / "input.stl", cell_mm=0.1, fixes=False)
     spot = SF.CFMESH.read(out)
     assert not r.ok and "3 open edges" in spot["why"] and spot["faces"] == ["F1"] and spot["count"] == 3 and len(spot["all_mm"]) == 3
+    # stopped for its size: the counts and what makes it smaller, never a fault of the surface it was given
+    (out / "native.json").write_text(json.dumps({"rc": -1, "oversize": {"stage": "from the octree", "cells": 90_000_000, "budget": 2_500_000}}))
+    r = SF.stopped(tmp_path, "b1", BuildResult(build_id="b1", ok=False, seconds=1.0, error="cfMesh made no mesh"), makes="cfMesh: x",
+                   surface=out / "case" / "input.stl", cell_mm=0.1, fixes=False)
+    spot = SF.CFMESH.read(out)
+    assert spot["kind"] == "too big" and "90,000,000" in r.error and "2,500,000" in r.error and "open edges" not in r.error
 
 
 def test_a_surface_left_inside_out_is_turned_and_one_given_so_is_told(tmp_path, monkeypatch):

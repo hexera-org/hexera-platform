@@ -137,7 +137,7 @@ def test_a_cut_is_a_view_the_engineer_and_the_review_can_ask_for():
 
 
 def test_a_few_coarser_cells_never_read_zero_percent():
-    reg = {"asked_mm": 20.0, "built": {"max": 21.7, "count": 158684}, "over_asked_pct": 0.0, "over_asked_cells": 3}
-    assert "<0.01% of its 158,684 cells coarser than asked" in region_built_words(reg)
-    reg = {"asked_mm": 20.0, "built": {"max": 16.3, "count": 123049}, "over_asked_pct": 0.0, "over_asked_cells": 0}
-    assert " 0% of its 123,049 cells coarser" in region_built_words(reg)
+    reg = {"asked_mm": 20.0, "built": {"median": 19.9, "max": 41.7, "count": 158684}, "over_asked_pct": 0.0, "over_asked_cells": 3}
+    assert "the largest of its 158,684 cells 41.7 mm; <0.01% " in region_built_words(reg)
+    reg = {"asked_mm": 20.0, "built": {"median": 15.0, "max": 16.3, "count": 123049}, "over_asked_pct": 0.0, "over_asked_cells": 0}
+    assert "<" not in region_built_words(reg)

@@ -170,10 +170,48 @@ def test_the_layer_census_does_not_walk_a_mesh_past_its_share_of_memory(tmp_path
     assert mesh is None and why.startswith("not walked") and "RUN-17" in why
 
 
-@pytest.mark.parametrize("cells", [6_500_000])
-def test_a_mesh_past_max_cells_is_not_read(tmp_path, cells, monkeypatch):
-    _grid(tmp_path, (3, 3, 3))
-    monkeypatch.setattr(CM, "counts", lambda case, region=None: {"points": 1, "cells": cells, "faces": 1, "internal": 0})
-    monkeypatch.setattr(CM, "MAX_CELLS", 6_000_000)
-    monkeypatch.setattr(CM, "read", lambda *a, **k: pytest.fail("read past MAX_CELLS"))
-    assert CM.measure(tmp_path) is None
+def test_a_mesh_read_once_is_the_same_for_every_reader_until_its_files_change(tmp_path):
+    _grid(tmp_path, (5, 4, 3), jitter=0.1)
+    pm = tmp_path / "constant" / "polyMesh"
+    alone = CM.measure(tmp_path)
+    assert CM.read(tmp_path) is not CM.read(tmp_path)
+    with CM.read_once():
+        m = CM.read(tmp_path)
+        assert CM.read_polymesh(pm) is m
+        assert CM.volumes_and_centres(m)[0] is CM.volumes_and_centres(m)[0]
+        with pytest.raises(ValueError):
+            m["points"][0, 0] = 1.0                                       # held for every reader: written by none
+        held = CM.measure(tmp_path)
+        assert all(np.array_equal(alone[k], held[k]) for k in alone)
+        _grid(tmp_path, (5, 4, 2), jitter=0.1)                            # another mesh in the same folder
+        assert CM.read(tmp_path)["n_cells"] == 40
+    assert CM.read(tmp_path) is not CM.read(tmp_path)
+
+
+def test_a_copy_with_moved_points_is_measured_for_itself(tmp_path):
+    """A mend weighs {**mesh, "points": moved} against the mesh it was read from: the held figures are not the copy's."""
+    _grid(tmp_path, (5, 4, 3), jitter=0.1)
+    with CM.read_once():
+        m = CM.read(tmp_path)
+        volumes = CM.volumes_and_centres(m)[0].copy()
+        CM.measure_read(m)
+        moved = {**m, "points": m["points"] * 2.0}
+        assert np.allclose(CM.volumes_and_centres(moved)[0], 8.0 * volumes)
+        assert np.allclose(CM.measure_read(moved)["min_volume"], 8.0 * volumes)
+        assert np.array_equal(CM.volumes_and_centres(m)[0], volumes)
+
+
+def test_a_mesh_past_the_share_of_memory_is_not_held(tmp_path, monkeypatch):
+    _grid(tmp_path, (5, 4, 3))
+    monkeypatch.setattr(CM, "_limit_bytes", lambda: 1000)
+    with CM.read_once():
+        assert CM.read(tmp_path) is not CM.read(tmp_path)
+
+
+def test_each_cell_s_faces_stand_in_openfoam_s_order(tmp_path):
+    _grid(tmp_path, (4, 3, 2), jitter=0.1)
+    m = CM.read(tmp_path)
+    at, faces = CM.cell_faces(m)
+    for c in range(m["n_cells"]):
+        want = [*np.flatnonzero(m["owner"] == c), *np.flatnonzero(m["neighbour"] == c)]
+        assert faces[at[c]:at[c + 1]].tolist() == want

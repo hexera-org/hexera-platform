@@ -176,8 +176,12 @@ def test_skewness_and_non_orthogonality_are_said_not_gated():
     other = said + ["Number of regions: 2 The mesh has multiple regions which are not connected by any face."]
     assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_skewness": 7.0,
                                            "checkmesh_failed": other}})[0]["measured"] == 1
-    # the platform verdict's solver-safe non-orthogonality (85 degrees) is gated here as there
-    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 87.0}})[0]["floor"] == 85.0
+    # past the 85 degrees a solver's correction holds to: worked on and said first, never a reason to keep the mesh (live fan, 22 Dec)
+    from meshpipeline.engineer import ready_mesh as RM
+    (row,) = CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 86.8314}})
+    assert row["floor"] == 85.0 and row["measured"] == 86.8 and row[RM.SAID_ONLY] is True
+    assert RM.ready({"ok": True, "mesh_path": "m", "final_check": [row]})
+    assert not RM.ready({"ok": True, "mesh_path": "m", "final_check": CE.final_check({}, {"quality": balanced})})
 
 
 def test_the_delivered_case_is_laid_in_the_run_as_the_hex_cores_and_read_as_the_engineers(tmp_path):
@@ -257,9 +261,7 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     written only off Opus's parts, and whose part it is is engineer_chat.owns - the one check - read on the turn's
     state, before the plan step and at it."""
     from meshpipeline.agents.intake.agent import _opus_part
-    from meshpipeline.application import shell_check
 
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
 
     def st(purpose, *, plan=False):
         return {"session_id": "s1", "purpose": purpose, "dimensionality": "3D", "messages": [],
@@ -293,9 +295,6 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     turn = {"job_id": "j", "session_id": "s1", "user_id": "u", "messages": words,
             "geometry": {"ref": kept_part.upload_ref("car.step")}}
     assert _opus_part(turn, geometry_ref(turn)) and not flow.owned(words)
-
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
-    assert not _opus_part(st("structural"), ref("panel.step"))                   # nor a shell
 
 
 def test_the_staged_cad_keeps_its_own_unit_and_the_run_reads_it(tmp_path):
@@ -473,6 +472,26 @@ def test_a_graded_size_from_the_wall_is_the_fills_own_grading_and_curved_refinem
     assert plan["curvature_points"] == 0
     assert "sharp edges, thin edges" in off[0]["note"]
     assert off[1]["done"] and "sampled" in off[1]["note"], off[1]     # a formula is sampled, and said (16 Dec)
+
+
+@pytest.mark.parametrize(("what", "on"), [
+    (None, {"curvature", "sharp_edges", "thin"}), (["sharp_edges", "thin"], {"sharp_edges", "thin"}),
+    (["curvature"], {"curvature"}), (["thin"], {"thin"}), (["sharp_edges"], {"sharp_edges"})])
+@pytest.mark.parametrize("before", [[], [{"id": "R0", "op": "auto_refinement", "on": False}]])
+@pytest.mark.parametrize("sized", [True, False])
+def test_the_list_of_a_refinement_that_is_on_is_what_is_on(what, on, before, sized):
+    # (22 Dec, the card run over the hex core: "Curved faces" unticked on the card, and the curves were refined all the same)
+    from meshpipeline.engines.bodyfit import edge_sizing as ES
+    size = [{"id": "S", "op": "size", "where": ["all"], "size_mm": 8.0}] if sized else []
+    rows: list = []
+    plan = HC.plan_overrides({"wall_m": 0.006, "min_m": 0.003, "far_m": 0.2, "growth_rate": 0.15, "curvature_points": 48},
+                             [*size, *before, {"id": "R", "op": "auto_refinement", "on": True, **({"what": what} if what else {})}],
+                             _WING_SCENE, rows)
+    edges = plan.get("sharp_edges") is not False and plan.get("edge_scale") != ES.AS_THE_WALL
+    assert plan["curvature_points"] == (48 if "curvature" in on else 0)
+    assert (plan.get("thin_edges") is not False) is ("thin" in on) and edges is ("sharp_edges" in on)
+    note = next(r["note"] for r in rows if r["id"] == "R")
+    assert ("no finer cells on" in note) is bool({"curvature", "thin"} - on), note
 
 
 def test_an_ecxml_thermal_model_and_a_session_with_no_upload_stay_off_the_engineers_cfd():

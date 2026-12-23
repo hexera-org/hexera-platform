@@ -146,7 +146,7 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
     from meshpipeline.engines import mixed_mesh as mm
     from meshpipeline.engines import shell_progress as PROG
     from meshpipeline.engines import shell_run as SR
-    from meshpipeline.engines.gmsh import shell_adapter as sa
+    from meshpipeline.engines import shell_spot as SPOT
     from meshpipeline.engines.mixed_run import _solid_mesh
 
     ws = Path(ws)
@@ -169,15 +169,25 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
         # THE SHELL BODIES: mid-surfaced and meshed by the shell run's own path
         PROG.step("midsurface")
         shell_step = _write([solids[ids.index(i)] for i in p["shell"]], out / "shell_bodies.brep")
-        record = ms.extract_file(shell_step, out, mm_per_unit=mm_per_unit)
         back = {f"Part_{k + 1}": pid for k, pid in enumerate(p["shell"])}
+        SPOT.begin(out)
+        SPOT.STATE["names"] = {k: v for k, v in back.items() if k != v}
+        how: dict = {}
+        record = SR.read_walls(shell_step, out, how, rec, mm_per_unit)
         for b in record.get("bodies") or []:
             b["body"] = back.get(str(b.get("body")), b.get("body"))
-        rec.update(extract_s=round(time.time() - started, 1), advice=str(record.get("advice") or ""))
+        rec.update(extract_s=round(time.time() - started - SPOT.STATE["waited_s"], 1), advice=str(record.get("advice") or ""))
         if not record.get("surface_faces"):
             raise ValueError(SR.no_shell_why(record))
         t1 = time.time()
-        shell, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
+        shell, applied, record = SR.mesh_sheet(shell_step, out, how, record, rec, mm_per_unit=mm_per_unit, target=target,
+                                               requirements=requirements)
+        SPOT.measured(shell)
+        if SPOT.fixes():
+            rec["spots"] = SPOT.fixes()         # (what Opus did at each spot the sheets stopped at)
+        if SPOT.STATE["waited_s"]:
+            rec["opus_s"] = round(SPOT.STATE["waited_s"], 1)
+        SPOT.begin(None)
         shell.part = [back.get(str(x), str(x)) for x in shell.part]
         rec["thickness_set"] = apply_thickness(shell, spec)
         orders = MS.per_body(spec, "element_order")
@@ -252,6 +262,7 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
 
         rec.update(made=False, why=said_words(exc) or f"the shell mesh could not be made ({type(exc).__name__}: "
                                                      f"{str(exc)[:160]})")
+    SPOT.begin(None)
     rec["spec_told"] = told
     rec["seconds"] = round(time.time() - started, 1)
     rec["words"] = " ".join([SR.words(rec), *told]).strip()

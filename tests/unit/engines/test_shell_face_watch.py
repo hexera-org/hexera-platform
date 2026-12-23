@@ -20,7 +20,7 @@ gmsh = pytest.importorskip("gmsh")
 from tests.unit.engines.test_surface_requirements import asked  # noqa: E402
 
 from meshpipeline.engines import shell_delivery as SD  # noqa: E402
-from meshpipeline.engines import surface_run  # noqa: E402
+from meshpipeline.engines import shell_writers, surface_run  # noqa: E402
 from meshpipeline.engines.gmsh import shell_adapter as SA  # noqa: E402
 
 
@@ -93,6 +93,15 @@ def _run(ws: Path, step: Path) -> tuple[dict, dict]:
     return rec, json.loads((ws / "shell_quality.json").read_text())
 
 
+def _area(ws: Path) -> float:
+    """The area the delivered mesh covers, mm2, read back from its deck."""
+    rb = shell_writers.read_bdf(ws / "shell.bdf")
+    cells = [np.array([rb.nodes[n] for n in ns[:4]], float) for ns in rb.elements.values()]
+    # (the deck is in metres)
+    return 1e6 * sum(0.5 * float(np.linalg.norm(np.cross(p[k] - p[0], p[k + 1] - p[0]))) for p in cells
+                     for k in range(1, len(p) - 1))
+
+
 def test_a_face_gmsh_holds_goes_down_its_ladder_then_is_left_out_and_said(tmp_path, sheet, monkeypatch):
     monkeypatch.setattr(SA, "FACE_WATCH_S", 0.0)       # every face "held too long": the first one meshed trips
     monkeypatch.setattr(SA, "FACE_WATCH_POLL", 0.02)
@@ -133,7 +142,9 @@ def test_a_face_gmsh_holds_goes_down_its_ladder_then_is_left_out_and_said(tmp_pa
     assert any(r["key"] == "faces_left_out" and r["ok"] is False for r in check["rows"])
     monkeypatch.setattr(SA, "FACE_WATCH_S", 240.0)
     whole, _a = _run(tmp_path / "whole", sheet)
-    assert 0 < rec["elements"] < whole["elements"]                       # the rest of the part is meshed
+    # the rest of the part is meshed, all of it (by its area: the counts are of two meshes, each the best of its own tries)
+    left, all_ = _area(tmp_path / "w"), _area(tmp_path / "whole")
+    assert rec["elements"] > 0 and left + watch["left_out_mm2"][0] == pytest.approx(all_, rel=0.01), (left, all_, watch)
 
 
 def test_with_nothing_tripped_the_watched_mesh_is_the_mesh_without_a_watchdog(tmp_path, sheet, monkeypatch):

@@ -1,4 +1,5 @@
 # Responsibility: test a quiet mesher step - its own code leaves marks while it gets on, none while it goes round or hangs; the few crooked places of a fill put right where they are.
+import os
 import subprocess
 import sys
 import time
@@ -72,3 +73,34 @@ def test_the_few_crooked_places_are_straightened_and_the_boundary_stays(tmp_path
     # nothing past the bar: nothing moves
     X3, rec = ST.straighten(X, tets, bar_deg=before + 1.0)
     assert np.array_equal(X3, X) and rec["moved"] == 0
+
+
+def test_the_user_is_told_what_the_fill_does_from_gmshs_own_lines(monkeypatch):
+    from meshpipeline.contracts.narration import plain
+    from meshpipeline.engines.bodyfit import heard as H
+    said = [("Info    : Recovering 129950 missing facet(s)", "Fitting the fill to the layers and the outer cells"),
+            ("Info    : Tetrahedrizing 208334 nodes...", "Fitting the fill to the layers and the outer cells"),
+            ("Info    : It. 57500 - 57203 nodes created - worst tet radius 1.41 (nodes removed 0 3)",
+             "Filling the volume: 57,203 points placed"),
+            ("Info    : Delaunay of      26060 points on   4 threads - mesh.nvert: 208334",
+             "Filling the volume: 208,334 points placed"),
+            ("Info    : Improving      74451 tet. on   4 thrd (S & ER)", "Improving the fill: 74,451 cells to look at"),
+            ("Info    : 25344 edge swaps, 1604 node relocations (volume = 1.58e+06): worst = 0 / average = 0.70",
+             "Improving the fill's cells")]
+    for line, words in said:
+        assert H.doing(line) == words and plain(words) == words
+    assert H.doing("\n".join(line for line, _w in said)) == said[-1][1]        # the last one said is what it does now
+    assert H.doing("Info    : 1671163 nodes 4167973 elements") == ""
+
+    class Gmsh:
+        class option:
+            getNumber = staticmethod(lambda _k: 4.0)
+            setNumber = staticmethod(lambda _k, _v: None)
+    told: list[str] = []
+    monkeypatch.setattr(H, "tells", told.append)
+    with H.heard(Gmsh) as out:
+        os.write(1, said[2][0].encode() + b"\n")
+        while b"nodes created" not in out.text.encode():
+            time.sleep(0.01)
+        os.write(1, said[4][0].encode() + b"\n")
+    assert told == [said[2][1]]                 # (at most one a TELL_EVERY_S)

@@ -1,5 +1,5 @@
-# Responsibility: Verify both mesh-exchange archives (the payload the worker sends, the workspace the
-# mesh job returns) are written at the exchange's gzip level, not tarfile's level-9 default.
+# Responsibility: Verify the payload the worker sends is written at the exchange's gzip level, not tarfile's level-9
+# default, and the workspace the mesh job returns comes back whole.
 from __future__ import annotations
 
 import io
@@ -62,19 +62,23 @@ def test_the_payload_archive_is_written_at_the_exchange_level(monkeypatch, tmp_p
         assert "system/blockMeshDict" in tf.getnames()
 
 
-def test_the_returned_archive_is_written_at_the_exchange_level(monkeypatch, tmp_path):
+def test_the_returned_archive_carries_every_file_as_it_was(monkeypatch, tmp_path):
     from google.cloud import storage
 
     import meshpipeline.adapters.mesh_execution.gcs_exchange as gx
     ws = tmp_path / "ws"
     ws.mkdir()
-    (ws / "snappyHexMesh.log").write_text("Finished meshing in = 1 s.\n" * 100)
+    log = "Finished meshing in = 1 s.\n" * 100
+    (ws / "snappyHexMesh.log").write_text(log)
+    (ws / "constant" / "empty").mkdir(parents=True)
+    (ws / "constant" / "nothing").write_text("")
+    (ws / "constant" / "nothing").chmod(0o600)
     sink: dict = {}
     monkeypatch.setattr(storage, "Client", lambda *a, **k: _FakeGcsClient(sink))
-    seen = _spy(monkeypatch, gx)
     gx.upload_result("gs://b/jobs/j/output.tar.gz", str(ws), {"rc": None})
-    assert seen and seen[-1].get("compresslevel") == EXCHANGE_GZIP_LEVEL
     data, _ = sink["jobs/j/output.tar.gz"]
-    assert data[8] == 0
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
-        assert "snappyHexMesh.log" in tf.getnames()
+        assert sorted(tf.getnames()) == ["constant", "constant/empty", "constant/nothing", "snappyHexMesh.log"]
+        assert tf.extractfile("snappyHexMesh.log").read().decode() == log
+        assert tf.getmember("constant/nothing").mode == 0o600 and tf.getmember("constant/empty").isdir()
+        assert abs(tf.getmember("snappyHexMesh.log").mtime - (ws / "snappyHexMesh.log").stat().st_mtime) < 0.001

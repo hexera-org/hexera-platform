@@ -248,16 +248,12 @@ MISSILE = [1200.0, 150.0, 150.0]
 
 class _Settled:
     """The message authority over a part check that is ready, on a file that states no unit. By default on a kept route
-    the intake still asks the unit on - an FEA shell (panel.brep, the stage settled shell) - so the unit question runs
-    as it does in the product (reaudit R4: this row used to be an external-flow missile with no upload, a state the
+    the intake still asks the unit on - a whole thermal model - so the unit question runs as it does in the product (reaudit R4: this row used to be an external-flow missile with no upload, a state the
     product never reaches - with its upload the missile is Opus's, see the Opus twin below). opus_part=True is that
     missile with its upload."""
 
     def __init__(self, monkeypatch, gate=None, ready=True, size=None, opus_part=False):
         self.gate, self.said, self.recorded = dict(gate or {}), [], []
-        from meshpipeline.application import shell_check
-        monkeypatch.setattr(shell_check, "confirmed_choice", lambda *a, **k: ("solid" if opus_part else "shell", ""))
-        monkeypatch.setattr(shell_check, "stage_choice", lambda *a, **k: "solid" if opus_part else "shell")
         monkeypatch.setattr(gh, "measured_size_mm", lambda sid: MISSILE if size is None else size)
         monkeypatch.setattr(gh, "measured_unit_inference", lambda sid, words="": None)
         monkeypatch.setattr(gh, "check_ready", lambda sid: ready, raising=False)
@@ -278,7 +274,7 @@ class _Settled:
         async def append(db, sid, role, content, extra=None):
             self.said.append((role, content))
         name, said, purpose = (("ext_missile.brep", "CFD, air at 200 m/s around this missile", "external_cfd")
-                               if opus_part else ("panel.brep", "FEA of this sheet panel, mesh it as a shell",
+                               if opus_part else ("box.ecxml", "cool this box",
                                                   "structural"))
         self.messages = [{"role": "user", "content": said}]
         source_id = uuid.uuid4()

@@ -209,7 +209,7 @@ def _foundation_patch_files(ws: Path) -> list[Path]:
 
 def mesh_patches(workspace) -> dict[str, Surface]:
     """{patch: Surface} of the delivered mesh's boundary, from whatever the engine left: the
-    OpenFOAM boundary as foamToVTK wrote it, else Gmsh's mesh.msh, else VMTK's mesh.vtu. {} when
+    OpenFOAM boundary's own files (engines/boundary_files), else Gmsh's mesh.msh, else VMTK's mesh.vtu. {} when
     none can be read. Named by the files, never by the engine."""
     ws = Path(workspace)
     from meshpipeline.engines.surface_deliverable import _patch_files

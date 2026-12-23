@@ -214,10 +214,10 @@ jobs:
   # ON PULL REQUESTS TOO (owner decision, 2026-11-30). Reserving it for main (#348) meant a regression was
   # first seen AFTER the merge: about 30 red runs on main between 27 Oct and 29 Nov were unit, integration or UI
   # failures no pull request ever ran, each followed by a "Fix main after #NNN". The unit tier is the cheap one
-  # (about 100 runner-minutes, ~20-25 min wall, on 6 shards) and runs only when Python changed; integration, UI,
+  # (about 185 runner-minutes, ~25 min wall, on 8 shards) and runs only when Python changed; integration, UI,
   # images, FEA accuracy and CodeQL stay reserved for full CI.
   unit:
-    name: Unit suite (${{ matrix.shard }}/6)
+    name: Unit suite (${{ matrix.shard }}/8)
     needs: [preflight]
     if: needs.preflight.outputs.run_python == 'true'
     strategy:
@@ -225,13 +225,15 @@ jobs:
       # four ways the whole point is to see ALL of the failures in one run rather than the first.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     runs-on: ubuntu-24.04
-    # A sixth of the work, and the old 40 was already generous for the whole of it. The partition is
+    # An eighth of the work, and the old 40 was already generous for the whole of it. The partition is
     # by MEASURED time (devtools/quality/test_durations.json); when it was by file size the heaviest
     # shard ran 18m25s against ~7m for the rest, so leave cleanup and runner-variance headroom.
     # 35, not 25: on the 2-core runners shard 3 already took 22 of 25 min on a green run, and #382
-    # timed out twice on it with no unit test changed - runner speed, not a hang.
+    # timed out twice on it with no unit test changed - runner speed, not a hang. Eight shards, not six: since
+    # 19 Dec a shell mesh is made up to four times and the best kept, and three of six shards ran into the 35
+    # minutes on 22 Dec, so their failures were never seen.
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -242,10 +244,10 @@ jobs:
       # SHARDS is spelled out rather than derived, because the shard count has to agree in three
       # places - this matrix, this argument, and the totality test - and a literal is what the test
       # reads to check that it does.
-      - name: Unit shard ${{ matrix.shard }} of 6
+      - name: Unit shard ${{ matrix.shard }} of 8
         env:
           SHARD: ${{ matrix.shard }}
-        run: make test-fast-shard SHARD="$SHARD" SHARDS=6
+        run: make test-fast-shard SHARD="$SHARD" SHARDS=8
 
   # THE FEA TEXTBOOK ACCURACY SUITE (FEA build step 7): the kept shell, surface and mixed shell + solid routes'
   # classic cases meshed by the real FEA driver and SOLVED in CalculiX, each against its closed-form answer (the solid
@@ -739,11 +741,17 @@ jobs:
         run: bash tests/native/run_tier.sh repair
 
   ui:
-    name: UI in a real browser
+    name: UI in a real browser (${{ matrix.shard }}/3)
     needs: [preflight]
     if: needs.preflight.outputs.run_python == 'true' && needs.preflight.outputs.full_ci == 'true'
+    strategy:
+      # Every shard's failures in one run, as the unit suite. Three: the workspace page's tests made the lane about
+      # 50 minutes long, and on one runner it was cut at 20 with a third of the files run.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -754,7 +762,10 @@ jobs:
       # and the page's own behaviour, which no Python-level test reaches. The runner image ships
       # Chrome; the suite fails loudly rather than skipping when it cannot find one, which is the
       # property that makes this lane worth having.
-      - run: make test-ui
+      - name: UI shard ${{ matrix.shard }} of 3
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: make test-ui-shard SHARD="$SHARD" SHARDS=3
 
   web:
     name: Workspace (pnpm)

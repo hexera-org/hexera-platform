@@ -1,9 +1,8 @@
 # Responsibility: Verify the snappy native run records the wall seconds of every step beside the
-# mesh, and measures the finished mesh (checkMesh) while foamToVTK exports it, not after.
+# mesh, and measures the finished mesh there.
 from __future__ import annotations
 
 import json
-import threading
 from pathlib import Path
 
 from meshpipeline.engines.snappy import native as N
@@ -35,7 +34,7 @@ def test_stage_timing_without_a_log_has_no_phase_keys():
     assert t == {"ranks": 1, "blockMesh_s": 1.0}
 
 
-def test_the_mesh_is_measured_while_it_is_exported_and_every_step_is_timed(tmp_path, monkeypatch):
+def test_the_mesh_is_measured_beside_itself_and_every_step_is_timed(tmp_path, monkeypatch):
     import meshpipeline.engines.snappy.foam_exec as FE
 
     class _Done:
@@ -53,42 +52,21 @@ def test_the_mesh_is_measured_while_it_is_exported_and_every_step_is_timed(tmp_p
                 (ws / k / "polyMesh" / f).write_text("x\n")
         return _Done()
 
-    # both steps must be running AT ONCE to pass this barrier; one after the other, the first
-    # waits it out and breaks it, and neither is recorded as met
-    together = threading.Barrier(2, timeout=30)
-    met: dict[str, str] = {}
-
-    def fake_check(ws, **k):
-        together.wait()
-        met["checkMesh"] = threading.current_thread().name
-        return {"mesh_ok": True, "cells": 10, "fatal": []}
-
-    def fake_vtk(ws, **k):
-        together.wait()
-        met["foamToVTK"] = threading.current_thread().name
-        return "VTK/case_0/internal.vtu"
-
     monkeypatch.setattr(N, "run_guarded", fake_run)
     monkeypatch.setattr(N, "_foam_version", lambda *a, **k: "v2412")
     monkeypatch.setattr(N, "_rank_count", lambda: 1)
-    monkeypatch.setattr(FE, "check_mesh", fake_check)
-    monkeypatch.setattr(FE, "export_volume_vtk", fake_vtk)
+    monkeypatch.setattr(FE, "check_mesh", lambda ws, **k: {"mesh_ok": True, "cells": 10, "fatal": []})
     ws = tmp_path / "case"
     (ws / "system").mkdir(parents=True)
 
     out = N._run_snappy_local(ws)
 
-    assert set(met) == {"checkMesh", "foamToVTK"}, "checkMesh and foamToVTK did not run at once"
-    assert met["checkMesh"] != met["foamToVTK"]
-    # the measure stays on the calling (main) thread: the passage measure's guard is a SIGALRM,
-    # which only arms there (engines/passage.measure_deadline)
-    assert met["checkMesh"] == threading.main_thread().name
     t = out["timing"]
     assert out["quality"]["cells"] == 10
     on_disk = json.loads((ws / N.TIMING_FILE).read_text())
     assert on_disk == t
     for key in ("ranks", "blockMesh_s", "surfaceFeatureExtract_s", "snappyHexMesh_s",
-                "checkMesh_s", "foamToVTK_s", "measure_wall_s", "total_s"):
+                "checkMesh_s", "measure_wall_s", "total_s"):
         assert key in t, key
     assert json.loads((ws / "mesh_quality.json").read_text())["cells"] == 10
 
@@ -106,12 +84,11 @@ def test_a_run_without_a_mesh_writes_its_timing_and_measures_nothing(tmp_path, m
     monkeypatch.setattr(N, "_foam_version", lambda *a, **k: "v2412")
     monkeypatch.setattr(N, "_rank_count", lambda: 8)
     monkeypatch.setattr(FE, "check_mesh", lambda *a, **k: called.append("checkMesh") or {})
-    monkeypatch.setattr(FE, "export_volume_vtk", lambda *a, **k: called.append("foamToVTK"))
     ws = tmp_path / "case"
     (ws / "system").mkdir(parents=True)
 
     out = N._run_snappy_local(ws)
 
     assert called == []
-    assert out["timing"]["ranks"] == 8 and "blockMesh_s" in out["timing"]
+    assert out["timing"]["ranks"] == 8 and "surfaceFeatureExtract_s" in out["timing"]
     assert json.loads((ws / N.TIMING_FILE).read_text())["ranks"] == 8

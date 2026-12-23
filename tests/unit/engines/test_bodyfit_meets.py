@@ -107,7 +107,8 @@ def test_a_met_cap_whose_ring_crosses_goes_back_to_its_staged_cap_before_gmsh_se
     monkeypatch.setattr(IM, "rings_simple", lambda P, loops, nrm: False if nrm[2] < 0 else real(P, loops, nrm))
     meshed = []
     real_cap = IM.cap_inside_rings
-    monkeypatch.setattr(IM, "cap_inside_rings", lambda P, loops, nrm: meshed.append(list(nrm)) or real_cap(P, loops, nrm))
+    monkeypatch.setattr(IM, "cap_inside_rings", lambda P, loops, nrm, lid=None:
+                        meshed.append(list(nrm)) or real_cap(P, loops, nrm, lid))
     rec: dict = {}
     stack, _P, _F, cap_keys, _capof = IM._stack_and_caps(X, allT, grp, 2, V, T, remap, 0.1, 1.2, 5, rec)
     assert rec["caps_ring_crossed_kept_staged"] == [0]
@@ -149,3 +150,74 @@ def test_without_meets_the_stack_is_unchanged():
     b = PL.build(V, T, first=0.1, growth=1.2, n=5, rec={}, bare_nodes=np.isin(np.arange(len(V)), np.r_[bot, top]),
                  meets=None)
     assert np.array_equal(a.s, b.s) and np.array_equal(a.D, b.D) and a.meets is None and b.meet_rings() == []
+
+
+@pytest.mark.parametrize("round_r", [30.0, 14.0])
+def test_the_layers_run_into_a_lid_on_a_round_pipes_outside(round_r):
+    """A tap's bore ends on the outside of a round pipe: its lid is part of that cylinder. The rim keeps its whole stack,
+    laid along the lid, and the lid is closed anew inside the ring of the tops, on the staged lid's own surface."""
+    pytest.importorskip("gmsh")
+    from meshpipeline.engines.bodyfit import internal_mesh as IM
+    V, T, bot, top = tube(90.0)
+    zt = float(V[:, 2].max())
+
+    def z_of(x):
+        return zt - round_r + np.sqrt(round_r ** 2 - x ** 2)
+    V[:, 2] *= z_of(V[:, 0]) / zt
+    rad = np.r_[0.0, np.repeat(np.linspace(1.0, 9.0, 9), 48)]
+    th = np.r_[0.0, np.tile(np.linspace(0, 2 * math.pi, 48, endpoint=False), 9)]
+    disc = np.c_[rad * np.cos(th), rad * np.sin(th)]
+    n0 = len(V)
+    X = np.vstack([V, np.c_[disc, np.zeros(len(disc))], np.c_[disc, z_of(disc[:, 0])]])
+    from scipy.spatial import Delaunay
+
+    def lid(rim, first):
+        ids = np.r_[rim, first + np.arange(len(disc))]
+        t = Delaunay(X[ids][:, :2]).simplices
+        return ids[t]
+    capb, capt = lid(bot, n0), lid(top, n0 + len(disc))
+    for c, up in ((capb, 1.0), (capt, -1.0)):           # turned into the fluid
+        w = np.cross(X[c[:, 1]] - X[c[:, 0]], X[c[:, 2]] - X[c[:, 0]])[:, 2] * up < 0
+        c[w] = c[w][:, ::-1]
+    allT = np.vstack([T, capb, capt])
+    grp = np.r_[np.zeros(len(T), int), np.ones(len(capb), int), np.full(len(capt), 2)]
+    remap = np.r_[np.arange(n0), np.full(2 * len(disc), -1)]
+    planes = IM.cap_planes(X, allT, grp, 2)
+    assert planes[0]["flat"] and planes[0]["lid"] is None and not planes[1]["flat"] and planes[1]["lid"] is not None
+    rec: dict = {}
+    stack, P, F, cap_keys, _capof = IM._stack_and_caps(X, allT, grp, 2, V, T, remap, 0.1, 1.2, 5, rec)
+    assert rec["caps_met_in_plane"] == 2 and rec["rim_nodes_bare"] == 0 and "rim_in_plane_undone" not in rec
+    assert (stack.s[top] > 0.999).all()
+    # the rim's columns lie along the pipe's outside, and so does the lid closed inside them
+    own = stack.meets[1]["nodes"]
+    # ...every level of them on it, not on the chord from the rim to the top (the staged lid is drawn by triangles itself,
+    # as long as their diagonal: its own sag)
+    levels = P[np.unique(stack.column_ids()[own][:, 1:])]
+    assert np.abs(planes[1]["lid"].past(levels)).max() < 0.1 * stack.H[-1] ** 2 / (8 * round_r) + 1e-3
+    assert np.abs(levels[:, 2] - z_of(levels[:, 0])).max() < (1.0 + (2 * math.pi * 10.0 / 48) ** 2) / (8 * round_r) + 2e-3
+    new = np.unique(np.array([k for k, i in cap_keys.items() if i == 2]))
+    assert len(new) > 48 and np.abs(P[new, 2] - z_of(P[new, 0])).max() < 0.05
+    assert len(PL.crossing_triangles(P, F)) == 0
+
+
+def test_a_lid_that_folds_over_its_plane_is_not_met():
+    from meshpipeline.engines.bodyfit.lid_surface import Lid
+    X = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0.5, 0.5, 5.0]], float)
+    tri = np.array([[4, 1, 0], [4, 2, 1], [4, 3, 2], [4, 0, 3]])
+    assert Lid.of(X, tri, [0, 0, 1], [0.5, 0.5, 1.0]) is None
+    X[4, 2] = 0.2
+    lid = Lid.of(X, tri, [0, 0, 1], [0.5, 0.5, 0.05])
+    assert lid is not None and lid.past(X) == pytest.approx(np.zeros(5), abs=1e-12)
+
+
+def test_a_ring_a_hair_off_its_plane_keeps_its_cap_in_that_plane():
+    # a 45 mm inlet's ring of 96 points, every other one 0.001 mm off its plane: gmsh's own plane through it was tilted,
+    # and the cap stood 18 mm into the pipe (its rim lost its layers for it)
+    pytest.importorskip("gmsh")
+    from meshpipeline.engines.bodyfit import internal_mesh as IM
+    t = np.linspace(0, 2 * math.pi, 96, endpoint=False)
+    off = np.zeros(96)
+    off[1::2] = 0.001
+    P = np.c_[off, -22.3 * np.cos(t), 22.3 * np.sin(t)]
+    new, tri = IM.cap_inside_rings(P, [np.arange(96)], [-1.0, 0.0, -1e-6])
+    assert len(new) > 100 and len(tri) > 200 and np.abs(new[:, 0]).max() < 0.0019

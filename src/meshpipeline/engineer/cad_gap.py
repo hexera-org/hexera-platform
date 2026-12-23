@@ -29,6 +29,8 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.cad.nearest_triangle import nearest
+
 logger = logging.getLogger(__name__)
 
 #: a gap past this share of the local element's size is a bad spot, when the user set no tolerance: the sag of a flat
@@ -49,6 +51,24 @@ FINE_FILE = "cad_fine.npz"
 FINE_TRIED = "cad_fine.none"
 
 _CACHE: dict[str, tuple[float, Any]] = {}
+
+
+def at_hand(scene_path: str | Path, cad: str) -> None:
+    """THE CAD THE SCENE NAMES IS THE ONE THIS RUN HOLDS. A part read ahead of the run (in the API) leaves a scene whose
+    job names the CAD where that process had it; the run finds its scene ready and no file there, so the fine copy was
+    never made and the gap was measured against a coarse one (a fan, 22 Dec: 0.89 mm said, 0.074 mm real). The run's own
+    file takes its place in the scene's job."""
+    job_path = Path(scene_path).parent / "job.json"
+    if not cad or not Path(cad).is_file() or not job_path.exists():
+        return
+    try:
+        job = json.loads(job_path.read_text(encoding="utf-8"))
+        if isinstance(job, dict) and job.get("cad") != cad and not Path(str(job.get("cad") or "")).is_file():
+            from meshpipeline.engineer.routes.base import write_json
+            write_json(job_path, {**job, "cad": cad})
+            (job_path.parent / FINE_TRIED).unlink(missing_ok=True)      # (that try had no file to read)
+    except (OSError, ValueError):
+        logger.info("cad gap: the scene's job was not read", exc_info=True)
 
 
 def _own_triangles(sdir: Path) -> tuple[np.ndarray, np.ndarray] | None:
@@ -126,39 +146,6 @@ def reference(scene) -> tuple[np.ndarray, str] | None:
 def distances(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
     """Each point's distance to the nearest place on the triangles (m, 3, 3)."""
     return nearest(points, tris)[0]
-
-
-def nearest(points: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Each point's distance to the nearest place on the triangles (m, 3, 3) and which triangle that is, exact whatever
-    their shapes: a CAD kernel's triangles are long strips beside tiny ones, so the triangle nearest a point is often
-    not among those whose centres are."""
-    from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
-    from vtkmodules.vtkCommonCore import reference as ref
-    from vtkmodules.vtkCommonCore import vtkPoints
-    from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkGenericCell, vtkPolyData, vtkStaticCellLocator
-
-    X, at = np.unique(tris.reshape(-1, 3), axis=0, return_inverse=True)
-    T = at.reshape(-1, 3).astype(np.int64)
-    nodes, cells, surface = vtkPoints(), vtkCellArray(), vtkPolyData()
-    nodes.SetDataTypeToDouble()
-    nodes.SetData(numpy_to_vtk(X, deep=True))
-    cells.SetData(numpy_to_vtkIdTypeArray(np.arange(0, 3 * len(T) + 1, 3, dtype=np.int64), deep=True),
-                  numpy_to_vtkIdTypeArray(T.ravel(), deep=True))
-    surface.SetPoints(nodes)
-    surface.SetPolys(cells)
-    find = vtkStaticCellLocator()
-    find.SetDataSet(surface)
-    find.BuildLocator()
-    # (a corner is on six triangles, an edge middle on two: each place is measured once)
-    places, back = np.unique(points, axis=0, return_inverse=True)
-    near, cell = [0.0, 0.0, 0.0], vtkGenericCell()
-    cid, sub, d2 = ref(0), ref(0), ref(0.0)
-    out, which = np.empty(len(places)), np.empty(len(places), np.int64)
-    for k, p in enumerate(places.tolist()):
-        find.FindClosestPoint(p, near, cell, cid, sub, d2)
-        out[k], which[k] = float(d2), int(cid)
-    back = back.reshape(-1)
-    return np.sqrt(out)[back], which[back]
 
 
 def _wall(mesh, box: list[float] | None, diag: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

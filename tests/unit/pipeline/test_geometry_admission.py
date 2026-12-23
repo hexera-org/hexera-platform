@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from tests._geometry_support import geometry_state, stale_geometry_state
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.engines import registry as ec  # noqa: E402
 from meshpipeline.pipeline.geometry_admission import node_geometry_admission  # noqa: E402
@@ -151,12 +152,12 @@ def test_a_file_no_engine_takes_is_refused_by_design_before_anything_is_built(
     # nothing staged, nothing built - with the facts the message is told from
     _cad_only_fea(monkeypatch)
     tripped = _tripwired(monkeypatch)
-    # (a kept route's run: the shell the geometry stage settled - an FEA solid is Opus's, and on Opus's run the refusal
-    # goes to Opus before it builds, test_older_routes_pipeline_runtime)
-    out = _run({"job_id": "t", "engine": "gmsh", "purpose": "structural", "fea_mesh_as": "shell",
-                "input_kind": "solid-body", "dimensionality": "3D", "intake_patches": [],
-                "engine_params": ec.resolve_engine_params("gmsh", {}),
-                "geometry": geometry_state(tmp_path, filename="bracket.stl")})
+    # (a run the older path started: on Opus's the refusal goes to Opus before it builds,
+    # test_older_routes_pipeline_runtime)
+    out = _run(kept_part.older_run({
+        "job_id": "t", "engine": "gmsh", "purpose": "structural", "input_kind": "solid-body", "dimensionality": "3D",
+        "intake_patches": [], "engine_params": ec.resolve_engine_params("gmsh", {}),
+        "geometry": geometry_state(tmp_path, filename="bracket.stl")}))
     assert tripped["v"] is False
     assert out["executor_success"] is False
     facts = out["executor_failure_facts"]

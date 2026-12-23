@@ -77,7 +77,8 @@ def test_a_failed_wall_stops_with_its_places_and_keeps_the_rest(stopped):
     assert got["kind"] == "faces" and got["count"] == 2 and got["surface_kept"], got
     assert any(abs(p["at_mm"][2] - 20) < 0.01 for p in got["places"]), got
     assert (ws / WS.JOINED).exists() and (ws / WS.KEPT).exists()
-    assert got["ways"] == ["remesh", "script", "repair", "wrap"]
+    ways = CW.ways({**got, "faces": ["F6"]})
+    assert list(ways) == ["size", "again", "script", "wrap", "repair"] and not any(w.cannot for w in ways.values())
 
 
 def test_the_faces_are_meshed_again_on_the_kept_surface(stopped):
@@ -210,7 +211,7 @@ def test_the_command_is_checked():
     assert got(how="remesh", faces=["P1"], size_mm=1) and got(how="script", faces=["F1"]) and got(how="glue")
 
 
-def _session(tmp_path, monkeypatch, ways=("remesh", "script", "repair", "wrap"), stage="wall surface"):
+def _session(tmp_path, monkeypatch, kind="faces", stage="wall surface"):
     from types import SimpleNamespace
 
     from meshpipeline.engineer.routes.hexcore import HexCore
@@ -222,7 +223,7 @@ def _session(tmp_path, monkeypatch, ways=("remesh", "script", "repair", "wrap"),
     s.routes = {"bodyfit": HexCore("x.step")}
     out = tmp_path / "builds" / "b1"
     out.mkdir(parents=True)
-    (out / CW.FILE).write_text(json.dumps({"stage": stage, "why": "a hole", "surface_kept": True, "ways": list(ways)}))
+    (out / CW.FILE).write_text(json.dumps({"stage": stage, "why": "a hole", "kind": kind, "surface_kept": True}))
     monkeypatch.setattr(Session, "_checker", lambda self: SimpleNamespace(review=lambda c: ([], [])))
     return s
 
@@ -234,10 +235,10 @@ def test_opus_wraps_and_is_told_to_say_so(tmp_path, monkeypatch):
     assert s.s["controls"][0]["base"] == "b1"
 
 
-def test_a_way_that_cannot_mend_it_is_refused_with_the_ones_that_can(tmp_path, monkeypatch):
-    s = _session(tmp_path, monkeypatch, ways=("repair", "wrap"))
+def test_a_way_that_cannot_run_there_is_refused_with_the_fact(tmp_path, monkeypatch):
+    s = _session(tmp_path, monkeypatch, kind="join")
     got = s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
-    assert "repair, wrap, script" in got["refused"] and not s.s["controls"]
+    assert "stopped before any face was meshed" in got["refused"] and not s.s["controls"]
     s.s["builds"]["b2"] = {"ok": True}
     assert "refused" in s._t_fix_spot({"how": "repair", "why": "x"}, None)
 
@@ -292,11 +293,15 @@ def test_a_step_that_died_goes_on_with_its_fix_set_first(tmp_path, block):
         {"id": "C1", "faces": ["F6"], "size_mm": 0.7, "mesher": "meshadapt", "pts_mm": [top]}]})
     assert rc == got == 0 and rec["fixes_before"][0]["found"] == 1, rec
     assert rec["triangles"] > 1.3 * plain["triangles"], (rec["triangles"], plain["triangles"])
+    # and what it came to is measured on that wall, beside the size asked
+    assert "every face has new triangles" in rec["fixes_before"][0]["note"] and "for the 0.7 mm asked" in rec["fixes_before"][0]["note"]
 
 
-def test_a_part_on_the_ground_is_not_offered_a_fix_it_cannot_take():
+def test_a_part_on_the_ground_is_told_why_no_face_of_it_is_meshed_alone():
     got = WS.from_record({"why": "x", "folded_edges": 3, "folded_at_mm": [[0, 0, 0]]})
-    assert got["kind"] == "folded" and got["ways"] == ["repair", "wrap"]
+    ways = CW.ways(got)
+    assert got["kind"] == "folded" and "wall and the floor are made in one go" in ways["size"].cannot == ways["again"].cannot
+    assert not any(ways[h].cannot for h in ("script", "wrap", "repair"))
 
 
 def test_open_edges_name_the_face_meshed_in_part_and_a_rim_of_the_body(block):
@@ -330,7 +335,7 @@ def test_a_script_that_fails_leaves_the_place_to_try_again(tmp_path, monkeypatch
     b2.mkdir()
     CW.fix_stopped(b2, [first], "ZeroDivisionError")
     s.s["builds"]["b2"] = {"ok": False, "controls": list(s.s["controls"])}
-    assert "ZeroDivisionError" in s._spot_of("b2")["your_script_stopped"]
+    assert "ZeroDivisionError" in s._spot_of("b2")["your_last_fix_stopped"]
     s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     assert [(c["how"], c["base"]) for c in s.s["controls"]] == [("remesh", "b1")]
 
@@ -407,9 +412,10 @@ def test_opus_picks_the_next_wrap_size_code_does_not(tmp_path, monkeypatch):
     (tmp_path / "mesh_stage.json").write_text(json.dumps({"key": "wrap", "words": "Cleaning", "n": 70, "unit": "left"}))
     stop = WS.no_wrap(tmp_path, "no progress", {"alpha_mm": 1.0, "diag_mm": 1000.0,
                                                 "crossed_with_features": [[1, 2, 3]]})
-    assert stop["ways"] == ["wrap", "repair"] and stop["coarser_wrap_mm"]["most"] == 25.0
+    assert stop["coarser_wrap_mm"]["most"] == 25.0 and not CW.ways(stop)["wrap"].cannot and "being wrapped" in CW.ways(stop)["size"].cannot
     assert stop["stopped_while"] == "Cleaning 70 left" and stop["places"][0]["at_mm"] == [1, 2, 3]
-    assert WS.no_wrap(tmp_path, "x", {"alpha_mm": 24.0, "diag_mm": 1000.0})["ways"] == ["repair"]
+    most = CW.ways(WS.no_wrap(tmp_path, "x", {"alpha_mm": 24.0, "diag_mm": 1000.0}))
+    assert "up to 24 mm" in most["wrap"].cannot and not most["script"].cannot
 
 
 def test_the_waiting_line_says_the_step_and_what_is_left():
@@ -462,7 +468,7 @@ def test_a_remesh_that_got_stuck_leaves_the_kept_wall_and_its_place(tmp_path, mo
     b2.mkdir()
     CW.fix_stopped(b2, s.s["controls"], "no progress for 26 minutes", how="remesh")
     s.s["builds"]["b2"] = {"ok": False}
-    assert "26 minutes" in s._spot_of("b2")["your_remesh_stopped"]
+    assert "26 minutes" in s._spot_of("b2")["your_last_fix_stopped"]
     s._t_fix_spot({"how": "again", "faces": ["F1"], "by": "meshadapt", "why": "x"}, None)
     assert [(c["mesher"], c["base"]) for c in s.s["controls"]] == [("meshadapt", "b1")]
 
@@ -590,8 +596,28 @@ def test_an_inside_with_no_fluid_stops_at_its_openings_unless_the_user_has_to_se
     if not ours:
         assert got is None
         return
-    assert got["kind"] == "no_fluid" and got["ways"] == ["repair"] and "Nothing was meshed" not in got["why"]
+    ways = CW.ways(got)
+    assert got["kind"] == "no_fluid" and "Nothing was meshed" not in got["why"]
+    assert not ways["script"].cannot and all("no fluid" in ways[h].cannot or "none could be made" in ways[h].cannot for h in ("size", "again", "wrap"))
     assert got["places"] == [{"at_mm": [10.0, 0.0, 2.0], "opening": "inlet"}]
     (tmp_path / I.STAGING_STOP).write_text(json.dumps({"why": "overlap", "words": "2 bodies overlap.", "problem": {
         "kind": "overlap", "users_to_settle": True, "at_mm": [15.0, 0.0, -37.1]}}))
     assert HI.no_fluid_stop([tmp_path])["places"][0] == {"at_mm": [15.0, 0.0, -37.1]}
+
+
+def test_the_faces_at_a_place_are_the_nearest_ones_of_the_whole_part():
+    # triangles from hair to half the part long: what is found through the index is what measuring every triangle finds, and
+    # the part is read once, however many places a wall that crosses itself has (1,983 on a real one)
+    rng = np.random.default_rng(7)
+    at, long = rng.uniform(0, 100, (3000, 3)), 10.0 ** rng.uniform(-2, 1.7, 3000)
+    X = (at[:, None] + rng.normal(size=(3000, 3, 3)) * long[:, None, None]).reshape(-1, 3)
+    T, F = np.arange(9000).reshape(-1, 3), np.arange(3000) // 5
+    part, tri = CW._Part(X, T, F), X[T]
+    P = np.vstack([rng.uniform(-20, 120, (150, 3)), tri[::60].mean(axis=1), X[::200]])
+    for p in P:
+        d = CW._to_triangles(p, tri)
+        k = int(d.argmin())
+        size = max(np.linalg.norm(tri[k][i] - tri[k][i - 1]) for i in range(3))
+        want = {f"F{F[i]}" for i in np.flatnonzero(d <= d.min() * 1.0001 + 1e-9)} if d.min() <= size else set()
+        on, away = part.faces_at([p])
+        assert set(on) == want and away == pytest.approx(float(d.min()))

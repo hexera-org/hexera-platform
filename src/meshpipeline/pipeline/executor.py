@@ -190,15 +190,6 @@ def _broken_mesh(workspace, before: tuple[int, int] | None) -> list[str]:
     return [str(x) for x in fatal if str(x).strip()] if isinstance(fatal, list) else []
 
 
-def _past_run_share(workspace) -> bool:
-    """TIME-tmp1: the engine was stopped at its share of the run's clock (engines/clock_stop.write_step_aside). That
-    stop is the attempt's verdict even when a guard clock tripped at the same moment (the share IS that guard's bound):
-    the run hands over or ends on its spent clock, never replays the attempt as an infrastructure stop (4 Dec, owner
-    part B: snappyHexMesh cut at 36 min was read as a guard trip and routed to a replay)."""
-    from meshpipeline.engines.clock_stop import stepped_aside_here
-    return stepped_aside_here(workspace)
-
-
 def passed_line(state, *, owned: bool, engineer_kept: bool) -> str:
     """The run box's line for a mesh the checks passed. "Reviewed" is said only when the delivery carries Opus's
     review (lead decision 2, pipeline R1): a mesh Opus built but never looked at (a safety mesh:
@@ -227,9 +218,6 @@ def refusal_stands_over_mesh(refusal) -> bool:
     the CAD check's refusal of a mesh as built that missed more of the CAD than a rescue could bring back (it was not
     rescued, so its cells were never meant to be judged)."""
     facts = getattr(refusal, "facts", None) or {}
-    if facts.get("run_clock_share"):
-        # TIME-tmp1: the mesher was stopped at its share of the run's clock - what it left on disk is no mesh
-        return True
     if facts.get("launch_failed"):
         # the mesher never started (`launch_failed`, engines/snappy/native): whatever is on disk is no mesh
         return True
@@ -379,17 +367,13 @@ def _no_mesh_cause(state, workspace, cause: str, facts: dict) -> tuple[str, dict
 
 
 async def node_executor(state: PipelineState) -> dict:
-    """Judge the attempt the builder left. A mid-run hand-off the attempt's driver recorded (a shell run handed to Opus
-    as a solid, or a solid Opus handed to the shell route: pipeline/opus_run.handoff_patch, lead decision 3) goes on
-    the run's state first, so this judgement and every route after it read the run as the route it went to."""
-    from meshpipeline.pipeline import opus_run
-    handed = opus_run.handoff_patch(state)
-    # THE OPENINGS OPUS PUT THE RUN ON (engines/openings_set): the gates, the review and the result read those
+    """Judge the attempt the builder left, on the openings Opus put the run on (engines/openings_set): the gates, the
+    review and the result read those."""
     from meshpipeline.engines import openings_set
-    if (opened := openings_set.read(str(state.get("openfoam_workspace") or ""))) is not None:
-        handed = {**handed, "intake_patches": opened}
-    out = await _judge({**state, **handed} if handed else state)
-    return {**handed, **out} if handed else out
+    opened = openings_set.read(str(state.get("openfoam_workspace") or ""))
+    if opened is None:
+        return await _judge(state)
+    return {"intake_patches": opened, **await _judge({**state, "intake_patches": opened})}
 
 
 async def _judge(state: PipelineState) -> dict:
@@ -445,7 +429,7 @@ async def _judge(state: PipelineState) -> dict:
     # (a mesh kept "as built because time ran out" is not what a quiet machine delivers), and the
     # graph replays the attempt (route_after_executor).
     _trip = _guard_trip(state, workspace)
-    if _trip and not _past_run_share(workspace):
+    if _trip:
         return await _guard_failure(state, _trip, _pub)
 
     # A PRE-FLIGHT REFUSAL: the builder found, before the mesher ran, that what it was about to
@@ -899,12 +883,12 @@ async def _judge(state: PipelineState) -> dict:
                     # ON OPUS'S RUN the refusal goes back to Opus as measured (graph.node_engineer_refused) and Opus
                     # writes the words; a kept route keeps the check's own sentence
                     from meshpipeline.pipeline import opus_run as _opus_run
-                    _said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
-                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _said}
+                    _size_said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
+                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _size_said}
                     contract_failed = True
-                    executor_output += f"\n[TRUE_SIZE] {_said}"
+                    executor_output += f"\n[TRUE_SIZE] {_size_said}"
                     logger.warning("Executor: true-size check REJECTED mesh (%s) - job_id=%s - %s", _tsv.status,
-                                   job_id, _said)
+                                   job_id, _size_said)
                 if _tsv.wrong or _tsv.status == "match":
                     # ONE publication site for the size check, said whichever way it went (unmeasured: not said)
                     await _pub.acheck("The mesh is the size of your part", ok=not _tsv.wrong)

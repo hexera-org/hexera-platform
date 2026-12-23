@@ -63,17 +63,11 @@ def unworded(images: list | None, picks: list | None) -> str:
 # --------------------------------------------------------------------------------------------------- which session
 def owns(session) -> bool:
     """OPUS OWNS THIS PART (19 Dec): THE ONE CHECK every call site that chooses between Opus and an older route reads.
-    True from the upload on: at the plan step or after it (applies), before it (early_route), and on an Opus kind - an
-    FEA solid, or a flow round or through a part from CAD or a triangle file - whose part check was opened again after
-    a run. False only on the routes with no Opus path, and only when Opus or the file says so - never a word table over
-    the user's words (decision 3, 20 Dec): Opus's set_route with opus_meshes false (a shell or shell + solid, 2D plane
-    stress, a 2D flow, a drawing - a 2D case keeps dimensionality 2D on the part through the part check's
-    confirmation, so the 3D checks below stay False: wave 4 decision 4; and a structural / 3D or CFD purpose the kept
-    route wrote afterwards does not take it back either: handed_off, wave 6 J), a shell or shell + solid the stage settled
-    (shell_check.stage_choice), an ECXML thermal model or a drawing file, or no upload yet. ONE WORD READER sits in this check, and only off Opus's parts: on a part Opus said
-    is not its (OPUS_OFF), the kept route's own word table hands a later ask for a flow or a solid back to Opus
-    (purpose_map._route_back_to_opus) - the kept route has no other way back, and Opus then reads that message and
-    sets the route itself. No word is read while the part is Opus's. The runs' twin is pipeline/opus_run.owns (the same answer from the payload).
+    True from the upload on: at the plan step or after it (applies), before it (early_route), and on a part whose check
+    was opened again after a run - FEA (a solid, a thin sheet, a mix, a 2D model: engineer/mesh_as, one setting of the
+    plan) and a flow round or through a part, from CAD or a triangle file. False only before an upload, and for a file
+    Opus has no path for (_generic_upload). No word table reads the user's words, and nothing the part check settled
+    counts against it. The runs' twin is pipeline/opus_run.owns (the same answer from the payload).
     (Two checks, each call site reading one, let the older routes' card sync take Opus's card back before the plan
     step, 19 Dec.) Never raises: UNKNOWN IS OPUS'S PART once there is an upload (wave 5 decision 2, re-audit 4
     end_to_end R2 - as geometry_check.read_opus_stage, upload.upload_greeting and final_result already decide it), so no
@@ -83,8 +77,7 @@ def owns(session) -> bool:
         if applies(session) or early_route(session) is not None:
             return True
         ref = getattr(session, "geometry_source", None)
-        return ref is not None and _generic_upload(ref) and (solid_path(session) or cfd_path(session)) \
-            and not handed_off(session)
+        return ref is not None and _generic_upload(ref) and (solid_path(session) or cfd_path(session))
     except Exception:  # noqa: BLE001
         mine = _unknown_owner(session)
         logger.warning("engineer chat: whether Opus owns the part was not read - taken as %s - session=%s",
@@ -107,10 +100,10 @@ def _unknown_owner(session) -> bool:
 
 def applies(session) -> bool:
     """THE PLAN-STEP HALF OF owns: whether Opus answers a message as the plan step's (or a run's) - read only where
-    the step matters (who answers a turn), never to choose between Opus and an older route. An FEA solid session at the plan step or after a run: structural, a 3D solid (the stage's settled choice, not a
-    shell or shell + solid), faces named with a role or not - the sessions engines/fea_engineer meshes. And every CFD
+    the step matters (who answers a turn), never to choose between Opus and an older route. An FEA
+    session at the plan step or after a run, faces named with a role or not (engines/fea_engineer). And every CFD
     session at the same steps - round a body or through a part, CAD or a triangle file (engines/cfd_engineer)."""
-    if not (solid_path(session) or cfd_path(session)) or handed_off(session):
+    if not (solid_path(session) or cfd_path(session)):
         return False
     approval = (getattr(session, "intake_gate", None) or {}).get("approval") or {}
     # no plan yet: the intake's questions still run. The same once the part check was opened again after the plan (the
@@ -118,24 +111,9 @@ def applies(session) -> bool:
     return bool(approval.get("payload")) and not approval.get("part_reopened")
 
 
-def handed_off(session) -> bool:
-    """OPUS SAID THE PART IS NOT ITS (wave 6 J): the latest route Opus set is opus_meshes false (purpose_map.opus_route
-    OPUS_NOT: a shell, shell + solid, 2D plane stress, a 2D flow, a drawing) - so a structural / 3D or CFD purpose the
-    kept route wrote afterwards never makes the part Opus's again through solid_path / cfd_path. Not handed off once the
-    stage settled a solid (the shell could not be made: the part is meshed as a solid, by Opus), nor once a later
-    message took the route back (purpose_map._opus_set). Unknown raises: owns reads that as its unknown owner."""
-    from meshpipeline.application import purpose_map as pm
-    if route_read(session)[0] != pm.OPUS_NOT:
-        return False
-    from meshpipeline.application import shell_check
-    mesh_as, settled = shell_check.stage_settled(str(getattr(session, "id", "") or ""))
-    return not (settled and mesh_as == pm.MESH_SOLID)
-
-
 def route_read(session) -> tuple[str, Any]:
     """WHAT THE PART IS MESHED FOR, as purpose_map.opus_route says it: the plan's one record (application/plan_record) once
-    Opus or a Save of the card set it; else what a session from before that record carries on its messages, where a part
-    Opus handed to an older route (opus_meshes false) is kept too."""
+    Opus or a Save of the card set it; else what a session from before that record carries on its messages."""
     from meshpipeline.application import plan_record as PLAN
     from meshpipeline.application import purpose_map as pm
     to = PLAN.analysis(PLAN.read(getattr(session, "id", None)))
@@ -153,17 +131,15 @@ def _route_state(session) -> dict:
 
 
 def solid_path(session) -> bool:
-    """The AI mesh engineer's FEA solid from the part check on, the plan step not yet reached included: structural, a
-    3D solid as things stand (not a shell or shell + solid), with the faces the user named with a role or without
-    (Opus places them: engines/fea_engineer.named_said). What the panel and the stage
-    say on this path is the engineer's to say - no rule estimate or rule verdict beside it (live run 1, 15 Dec).
-    Shell or solid is the stage's settled choice only (shell_check.stage_choice): no note is read by rule."""
+    """An FEA part, from the part check on (solid, thin sheet, mix or 2D: what it is meshed as is Opus's plan's to say),
+    with the faces the user named with a role or without (engines/fea_engineer.named_said). What the panel and the stage
+    say on this path is Opus's to say - no rule estimate or rule verdict beside it (live run 1, 15 Dec)."""
     if session is None or not getattr(session, "id", None):
         return False
     from meshpipeline.engines import fea_driver as FD
     state = {**_route_state(session),
              "intake_patches": list(getattr(session, "intake_patches", None) or [])}
-    return FD.applies(state) and _stage_says_solid(session)
+    return FD.applies(state)
 
 
 def cfd_path(session) -> bool:
@@ -257,24 +233,11 @@ def _generic_upload(ref: Any) -> bool:
     return fmt is None or not str(getattr(fmt, "check_mode", "") or "")
 
 
-def _stage_says_solid(session) -> bool:
-    """The part check's stage left the part a solid (not a shell, nor shell + solid): its settled choice only
-    (shell_check.stage_choice), never the user's notes read by rule; unknown is a solid."""
-    try:
-        from meshpipeline.application import shell_check
-        mesh_as = shell_check.stage_choice(str(session.id))
-    except Exception:  # noqa: BLE001 - unknown is the solid, as the run reads it
-        return True
-    return mesh_as not in ("shell", "mixed")
-
-
 def early_route(session) -> str | None:
     """OPUS FROM THE UPLOAD ON (Areen, 18 Dec): a session before its plan step whose every message Opus answers at once
-    - EARLY_FEA (an FEA solid), EARLY_CFD (flow round a body or through a part, from CAD or a triangle file - 19 Dec)
+    - EARLY_FEA (FEA), EARLY_CFD (flow round a body or through a part, from CAD or a triangle file - 19 Dec)
     or EARLY_UNSAID (nothing set yet). None when it is not Opus's this way: the plan step reached (applies), a run
-    going, no upload yet, a whole thermal model or a drawing file, a shell or shell + solid the stage settled, or a
-    route Opus itself said it does not mesh (set_route with opus_meshes false: a shell, shell + solid, 2D plane stress,
-    a 2D flow).
+    going, no upload yet, or a file Opus has no path for.
     The route is what Opus set with its set_route (route_read); no word table reads the user's words here (decision 3,
     20 Dec)."""
     if session is None or not getattr(session, "id", None) or getattr(session, "job_id", None):
@@ -287,12 +250,10 @@ def early_route(session) -> str | None:
     # (THE LATEST ROUTE OPUS SET WINS: a session whose analysis changed after its check carries the old one in its
     # purpose until the new plan is pressed)
     kind, reading = route_read(session)
-    if kind == pm.OPUS_NOT:
-        return None
     if not reading.route and str(getattr(session, "purpose", "") or ""):
         return EARLY_CFD if cfd_path(session) else EARLY_FEA if solid_path(session) else None
     if kind == pm.OPUS_FEA:
-        return EARLY_FEA if _stage_says_solid(session) else None
+        return EARLY_FEA
     if reading.route == pm.ROUTE_FLOW and not CE.engineer_upload(ref):
         return None
     return EARLY_CFD if kind == pm.OPUS_CFD else EARLY_UNSAID
@@ -1268,7 +1229,8 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
                          faces=list(faces or []), source=source, images=pictures,
                          running=running, on_tool=doing, into=into, on_reply=shown,
                          on_live=lambda p: chat_push.publish_live(sid, key, p),
-                         purpose=purpose, context=context, named=list(named or []), flow=flow, seen=seen)
+                         purpose=purpose, context=context, named=list(named or []), flow=flow, seen=seen,
+                         job_id=str(job_id or ""))
             reply, plan, note, proceed = asyncio.run(asyncio.wait_for(talk, timeout=TURN_STOP_S))
             if seen.get("stopped_by") == MODEL_DOWN and row["status"] != DONE and not running:
                 # (no answer from the model: the record of this go is not kept, and the turn is asked once more)
@@ -1357,69 +1319,6 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
     return {"status": row["status"]}
 
 
-#: what a command sets, as a card row's label when it applies to no place
-_OP_WORDS = {"quality_limits": "Quality limits", "growth": "Growth", "elements": "Elements",
-             "exports": "Export", "joints": "Joints", "flow": "Flow", "domain": "Domain", "engine": "Mesher",
-             "layers": "Layers", "auto_refinement": "Refinement", "optimise": "Shape pass", "ground": "Ground"}
-
-
-def _count_noun(purpose: Any) -> str:
-    """What the mesh's count is counted in on this job (wave 11, decision 13): cells on a CFD job, elements on FEA - as
-    the run box says it (engines/fea_engineer)."""
-    return "cells" if str(purpose or "").lower().startswith("cfd") else "elements"
-
-
-def _op_label(op: str, purpose: Any) -> str:
-    """A command's row label when it applies to no place. count_target is a target Opus aims at, never a limit:
-    "Element target" on FEA, "Cell target" on CFD."""
-    if op == "count_target":
-        return "Cell target" if _count_noun(purpose) == "cells" else "Element target"
-    return _OP_WORDS.get(op, op.replace("_", " ").capitalize())
-
-
-def _user_quotes(command: dict) -> list[str]:
-    """The user's own words a command's numbers came from (its sources that quote the user)."""
-    src = command.get("sources")
-    found = [src] if isinstance(src, dict) and "from" in src else list((src or {}).values()) if isinstance(src, dict) \
-        else []
-    return list(dict.fromkeys(str(s.get("quote")).strip() for s in found
-                              if isinstance(s, dict) and s.get("from") == "user" and str(s.get("quote") or "").strip()))
-
-
-def _place(where: Any, names: dict[str, str]) -> str:
-    """Where a command applies, in the user's terms: a named group, the whole part, or what it was called."""
-    items = where if isinstance(where, (list, tuple)) else [where] if where else []
-    said = []
-    for w in items:
-        w = w.get("name") or w.get("label") or "" if isinstance(w, dict) else str(w)
-        word = "the whole part" if w == "all" else names.get(w, w)
-        if word and word not in said:
-            said.append(word)
-    text = ", ".join(said)
-    return text[:1].upper() + text[1:]
-
-
-def requirement_rows(controls: list[dict] | None, purpose: str = "fea") -> list[list[str]]:
-    """EVERY REQUIREMENT THE USER GAVE, A ROW EACH IN THEIR OWN WORDS (18 Dec: the card is the only place the list
-    shows): each command whose numbers came from the user's words, labelled by the place it applies to (a named group,
-    the whole part) or by what it sets ("Element target" on FEA, "Cell target" on CFD). A later command on the same place and kind replaces the earlier."""
-    controls = [c for c in controls or [] if isinstance(c, dict)]
-    names: dict[str, str] = {}
-    for c in controls:
-        if c.get("op") == "group" and c.get("name"):
-            for f in [*(c.get("faces") or []), *(c.get("parts") or [])]:
-                names[str(f)] = str(c["name"])
-    rows: dict[str, list[str]] = {}
-    for c in controls:
-        quotes = _user_quotes(c)
-        if c.get("op") == "group" or not quotes:
-            continue
-        where = c.get("where") or c.get("faces") or c.get("parts")
-        label = _place(where, names) or _op_label(str(c.get("op") or ""), purpose)
-        rows[json.dumps([c.get("op"), where], sort_keys=True, default=str)] = [label, "; ".join(quotes)[:200]]
-    return list(rows.values())
-
-
 def plan_record(session_id: str) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
     """The plan as Opus's record holds it (engineer/session's s) and the part's facts, read outside a turn; None with no
     record."""
@@ -1474,8 +1373,9 @@ def _plan_card(session_id: str, session, began: float) -> None:
         from meshpipeline.application import card_form as CF
         if row is not None and row.get("kind") == "plan" and row.get("state") == CR.WAITING and CF.untaken(sid, s):
             return      # (the user saved the card after this turn began: the card stays as saved; the next turn takes it)
-        rows = [["Plan", without_tool_names(CF.plan_line(s) or ("" if plan else str(session.t.get("reply") or "")) or "The changes set in this chat")]]
-        rows += requirement_rows(s.get("controls"), purpose)
+        # (Opus's own line, while it says what its commands do; what is set is the form's rows alone)
+        line = without_tool_names(CF.plan_line(s))
+        rows = [[CF.PLAN_LINE, line]] if line else []
         # (with a mesh delivered, Opus's next plan is a change to it: the card says so)
         title = CR.title("change", "the delivered mesh") if s.get("delivered") else CR.title("plan")
         # (its press names the run it changes, so the page holds that mesh as "being changed": card_press._start_plan)
@@ -1494,7 +1394,7 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
                 on_reply=None, purpose: str = "fea", on_live=None,
                 context: dict | None = None, named: list | None = None,
                 flow: dict | None = None, seen: dict | None = None,
-                told: str = "") -> tuple[str, str, dict | None, bool]:
+                told: str = "", job_id: str = "") -> tuple[str, str, dict | None, bool]:
     """One talk turn on the record in `here`: (the reply, the plan, the mid-run note, whether a plan waits to be
     built). `seen` (run_talk's) gets how the turn went: "unread" (it began while the part was still being read) and
     "stopped_by" (engineer/session's rail: "stop" for the chat's Stop, MODEL_DOWN when the model could not be
@@ -1527,6 +1427,8 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     if not running:
         session.on_flow("" if purpose != "cfd" else "internal" if flow else "external")
     session.on_tool = on_tool
+    # (a message during a run: the run it is about, read as it stands - engineer/ws_tools/take_ready)
+    session.run_job = job_id if running else ""
 
     async def on_route(analysis: str) -> dict:
         # THE MESSAGE MEANT ANOTHER ANALYSIS (engineer/ws_tools/route_set): this turn goes on as that job, on its route
@@ -1605,8 +1507,8 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
         # STOP KEEPS WHAT WAS WRITTEN (20 Dec): the replies said before the stop, else the text that had streamed
         said_now = [m for m in said_now if m.strip() != STOPPED_WORD]
         live = getattr(session, "_live", None)
-        if not said_now and live is not None and str(getattr(live, "text", "") or "").strip():
-            said_now = [str(live.text)]
+        if not said_now and live is not None and str(getattr(live, "reply_text", "") or "").strip():
+            said_now = [str(live.reply_text)]
     reply = without_lead("\n\n".join(said_now))
     return (reply, str(session.s.get("card_plan") or ""), (session.midrun_note() if running else None),
             bool(session.s.get("plan_to_build")))
@@ -1614,5 +1516,5 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OWED", "PART_READ_KIND",
            "OVERDUE_S", "RETRY_WORDS", "STOPPED", "UNSAID_LINE", "WAKE", "applies", "ask", "busy", "collect",
-           "early_route", "flow_set", "flow_through", "handed_off", "keep_unasked", "mark_early", "owed", "owns", "plan_record", "purpose_unsaid", "requirement_rows",
+           "early_route", "flow_set", "flow_through", "keep_unasked", "mark_early", "owed", "owns", "plan_record", "purpose_unsaid",
            "route_read", "run_talk", "running_key", "slot", "solid_path", "superseded", "turn_keys", "turn_route", "wake_reading"]

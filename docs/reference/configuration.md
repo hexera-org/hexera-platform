@@ -930,12 +930,12 @@ Every supported setting (384 entries). `template` settings are the ones `.env.ex
 | `WORKER_HEARTBEAT_SECONDS` | template | app |  |
 | `WORKER_IDLE_RETIRE_MINUTES` | template | app |  |
 | `WORKER_LEASE_SECONDS` | template | app |  |
+| `WORKER_STOP_SECONDS` | template | app |  |
 | `WORKER_WAKE_MINUTES` | template | app |  |
 | `BODYFIT_WRAPPED_ATTEMPT_MAX_S` | template | app |  |
 | `CAD_FIDELITY_RETRY_ENABLED` | template | app |  |
 | `CELL_BUILD_WITHOUT_ASKING` | template | app |  |
 | `CELL_HARD_LIMIT` | template | app |  |
-| `CFD_RUN_TIME_CEILING_S` | internal | app |  |
 | `DOMAIN_EXTENT_GATE_ENABLED` | template | app |  |
 | `ENGINE_FALLBACK_ENABLED` | template | app |  |
 | `MESH_SCRIPT_SCAN_ENABLED` | template | app |  |

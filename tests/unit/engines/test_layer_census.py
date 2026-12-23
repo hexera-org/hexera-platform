@@ -129,16 +129,17 @@ def test_layers_short_of_the_request_read_as_short(tmp_path):
 
 
 def test_why_a_mesh_is_not_measured_is_said(tmp_path, monkeypatch):
+    from meshpipeline.engines import cfd_cell_measures as cm
     from meshpipeline.engines import layer_census as lc
     pm = tmp_path / "polyMesh"
     _write_column_mesh(pm, [0.05, 1.0])
-    monkeypatch.setattr(lc, "CENSUS_MAX_CELLS", 3)
+    monkeypatch.setattr(cm, "_limit_bytes", lambda: 1 << 10)
     out, why = lc.census(pm, 2, ["wall"])
-    assert out == {} and "above the census limit" in why
+    assert out == {} and why.startswith("not walked")
     monkeypatch.undo()
     (pm / "owner").write_text((pm / "owner").read_text().replace("format ascii", "format binary"))
     out, why = lc.census(pm, 2, ["wall"])
-    assert out == {} and "ascii" in why
+    assert out == {} and "could not be read" in why
 
 
 def test_the_requested_count_is_the_users(tmp_path):
@@ -309,3 +310,92 @@ def test_a_plain_wall_cell_under_the_ask_is_the_plan_s_miss_not_a_thin_part(tmp_
     assert w["miss_plain_small_area"] == 1.0 and w["small_cells_area"] == 0.0 and w["area_treated"] == 0.0
     w2 = lc.census(pm, 1, ["wall"], planned_first_m=1.5, wall_cell_m=2.0)[0]["wall"]
     assert w2["small_cells_area"] == 1.0 and w2["area_treated"] == 1.0
+
+
+# 22 Dec: a layer is counted by what it is, the cells that grew from the wall face, and not by how flat it is
+def test_a_stack_on_wall_faces_as_narrow_as_it_is_tall_is_whole(tmp_path):
+    pm = tmp_path / "polyMesh"
+    _write_column_mesh(pm, [0.3 * 1.25 ** k for k in range(5)] + [1.0, 1.0])         # (the last three past 0.6 of a face)
+    assert census(pm, 5, ["wall"])[0]["wall"]["layers_by_area"] == {5: 1.0}
+
+
+def test_a_cell_of_the_fill_as_flat_as_a_layer_is_not_one_more(tmp_path):
+    pm = tmp_path / "polyMesh"
+    stack = [0.1 * 1.25 ** k for k in range(4)]
+    _write_column_mesh(pm, stack + [0.4, 1.0])                                       # (over the last: 2.05 times, flat)
+    assert census(pm, 5, ["wall"])[0]["wall"]["layers_by_area"] == {4: 1.0}
+    _write_column_mesh(pm, stack + [0.21, 1.0])                                      # (1.08 times it, where 1.25 grows)
+    assert census(pm, 5, ["wall"])[0]["wall"]["layers_by_area"] == {4: 1.0}
+
+
+def test_a_patch_beside_the_wall_is_counted_and_kept_out_of_the_whole_walls_first_layer(tmp_path):
+    pm = tmp_path / "polyMesh"
+    _write_column_mesh(pm, [0.05, 0.06, 1.0])
+    alone, both = census(pm, 2, ["wall"])[0], census(pm, 2, ["wall", "side"], beside=["side"])[0]
+    assert both["wall"] == alone["wall"] and set(both) == {"wall", "side"}
+
+
+def _step_end(pm: Path, upright: bool = False) -> None:
+    """Two wall faces side by side: on the right one two layers, on the left the one cell their stack ends with, as tall
+    as both at the shared edge and nothing at its other end (`upright`: as tall there too); the extrusion's own record
+    names all three."""
+    import json
+    P = [(0, 0, 0), (1, 0, 0), (2, 0, 0), (0, 1, 0), (1, 1, 0), (2, 1, 0),
+         (1, 0, .1), (2, 0, .1), (1, 1, .1), (2, 1, .1), (1, 0, .22), (2, 0, .22), (1, 1, .22), (2, 1, .22)]
+    end, low, up = 0, 1, 2
+    inner = [([1, 4, 8, 6], end, low), ([6, 8, 12, 10], end, up), ([6, 7, 9, 8], low, up)]
+    wall = [([0, 3, 4, 1], end), ([1, 4, 5, 2], low)]
+    side = [([1, 2, 7, 6], low), ([4, 8, 9, 5], low), ([2, 5, 9, 7], low), ([6, 7, 11, 10], up), ([8, 12, 13, 9], up),
+            ([7, 9, 13, 11], up), ([10, 11, 13, 12], up)]
+    if upright:
+        P += [(0, 0, .22), (0, 1, .22)]
+        side += [([14, 10, 12, 15], end), ([0, 1, 6, 10, 14], end), ([3, 15, 12, 8, 4], end), ([0, 14, 15, 3], end)]
+    else:
+        side += [([0, 10, 12, 3], end), ([0, 1, 6, 10], end), ([3, 12, 8, 4], end)]
+    pm.mkdir(parents=True)
+
+    def put(name, cls, items):
+        (pm / name).write_text(HDR.format(cls=cls, obj=name) + f"{len(items)}\n(\n" + "\n".join(items) + "\n)\n")
+    put("points", "vectorField", [f"({x} {y} {z})" for x, y, z in P])
+    put("faces", "faceList", [f"{len(f)}({' '.join(map(str, f))})" for f in [r[0] for r in inner + wall + side]])
+    put("owner", "labelList", [str(r[1]) for r in inner + wall + side])
+    put("neighbour", "labelList", [str(r[2]) for r in inner])
+    (pm / "boundary").write_text(HDR.format(cls="polyBoundaryMesh", obj="boundary") + "2\n(\n"
+                                 "    wall { type wall; nFaces 2; startFace 3; }\n"
+                                 f"    side {{ type patch; nFaces {len(side)}; startFace 5; }}\n)\n")
+    mean = np.mean([P[i] for i in (0, 1, 3, 4, 6, 8, 10, 12) + ((14, 15) if upright else ())], axis=0).tolist()
+    (pm / "layerCells.json").write_text(json.dumps({"first": 0, "count": 3, "samples": {"0": mean}}))
+
+
+def test_the_cell_a_stack_ends_with_is_no_layer_and_is_told_with_its_place(tmp_path):
+    pm = tmp_path / "polyMesh"
+    _step_end(pm)
+    each: dict = {}
+    out = census(pm, 2, ["wall"], per_face=each)[0]["wall"]
+    assert out["layer_count_basis"] == "extrusion" and each["wall"]["count"].tolist() == [0, 2]
+    assert (out["area_with_full_layers"], out["area_with_fewer_layers"], out["area_without_layers"]) == (0.5, 0.0, 0.5)
+    assert out["fewer_at"] == [] and out["none_at"] == [{"faces": 1, "area_share": 0.5, "at_m": [0.5, 0.5, 0.0], "layers": [0, 0]}]
+
+
+def test_the_face_across_is_found_on_a_cell_with_a_cut_side(tmp_path):
+    # seven faces, the side towards the two layers cut in two: across from the wall is the top, not the cut side's upper half
+    from meshpipeline.engines import layer_census as lc
+    pm = tmp_path / "polyMesh"
+    _step_end(pm, upright=True)
+    owner, _n, geo, bnd, cstart, cf, _i = lc._read_mesh(pm)[0]
+    wall = np.array([bnd["wall"][0]])
+    c, a = geo.of(wall)
+    f, h, _par, _c = lc._far_face(owner, cstart, cf, geo, owner[wall], c, a / np.linalg.norm(a), wall)
+    assert cstart[1] - cstart[0] == 7 and h[0] == pytest.approx(0.22)
+    assert sorted(geo.dat[geo.offs[f[0]]:geo.offs[f[0] + 1]].tolist()) == [10, 12, 14, 15]
+
+
+@pytest.mark.parametrize(("declared", "walls"), [
+    ([{"name": "wall", "type": "wall"}, {"name": "opening_1", "type": "inlet"}], ["wall"]),
+    ([], ["wall"]), ([{"name": "farfield", "type": "farfield"}], ["wall"]), ([{"name": "ground", "type": "wall"}], [])])
+def test_a_part_in_the_open_air_is_counted_on_the_meshs_own_walls(tmp_path, declared, walls):
+    # (a far field declares no wall, and cfMesh's layers were never measured: lab, 22 Dec)
+    from meshpipeline.engines.layer_census import body_walls_of
+    _write_column_mesh(tmp_path / "constant" / "polyMesh", [0.05, 0.06, 1.0])
+    assert body_walls_of(tmp_path, declared) == walls
+    assert body_walls_of(tmp_path / "none", []) == []

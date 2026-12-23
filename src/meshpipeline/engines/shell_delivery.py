@@ -453,7 +453,7 @@ def deliver(workspace, rec: Mapping, *, target: Mapping | None = None) -> bool:
 
     plan: dict[str, Any] = {"shell": True, "words": [w for w in (rec.get("words"), count_words(tgt)) if w],
             "target": tgt or None, "faces": [], "hot_spots": [], "asked": dict(target or {}) or None}
-    # STD-4 / SHSTAGE-8: which elements were made and why ("Triangles, as chosen on the stage."), said first
+    # STD-4 / SHSTAGE-8: which elements were made and why ("Triangles, from your notes."), said first
     from meshpipeline.engines import mesh_requirements as _MR
     from meshpipeline.engines.meshing_standard import elements_of
 
@@ -555,7 +555,9 @@ def design(mesh, applied: Mapping, requirements: Mapping | None, *, tria: str = 
     words = f"Elements about {_g(flat)} mm" + (" on the flat areas" if on_flats else "")
     if on_flats and 0.0 < rest < flat / 1.2:
         words += f", finer in the bends and round the holes (about {_g(rest)} mm)"
+    count = _map(_map(applied).get("target"))
     words += f", for the {_g(asked)} mm you asked." if asked else (
+        f", for the {int(count['asked']):,} elements you asked.") if count.get("size_mm") else (
         f": a tenth of each sheet, at least {SPL.MIN_ACROSS} across every face and {SPL.PANEL_ACROSS} across a wide "
         "panel.")
     out.append({"decided": "element size", "value": float(f"{flat:.4g}"), "words": words, "rule": "SHMESH-1"})

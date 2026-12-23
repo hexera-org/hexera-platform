@@ -9,6 +9,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+from tests.unit.agents.intake import kept_part
+
 from meshpipeline.engineer import prompts as PR
 from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer.routes import gmsh_fea as GF
@@ -47,17 +49,13 @@ def test_the_old_flow_notes_reader_does_not_run_under_the_engineer(monkeypatch, 
     monkeypatch.setattr(CR, "read_for_attempt", read)
     monkeypatch.setattr(CR, "flow_run", lambda ws, state: True)
     attempt = SimpleNamespace(workspace=tmp_path, engine="cfmesh")
-    # real run states, owned as the run's start records them (opus_run.owner_of): a 3D external flow is Opus's, a 2D
-    # section on cfMesh the kept 2D route's
+    # an external flow starting now is Opus's; one the older path started keeps its owner for the whole run
     flow = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
             "request_txt": "External flow around a wing at 40 m/s."}
-    three_d = {**flow, "dimensionality": "3D"}
-    two_d = {**flow, "dimensionality": "2D"}
-    three_d[opus_run.RUN_OWNER], two_d[opus_run.RUN_OWNER] = opus_run.owner_of(three_d), opus_run.owner_of(two_d)
-    assert (three_d[opus_run.RUN_OWNER], two_d[opus_run.RUN_OWNER]) == (opus_run.OWNER_OPUS, opus_run.OWNER_KEPT)
-    asyncio.run(INV._read_flow_requirements(attempt, three_d, job_id="j", publish=None))
+    assert opus_run.owner_of(flow) == opus_run.OWNER_OPUS
+    asyncio.run(INV._read_flow_requirements(attempt, flow, job_id="j", publish=None))
     assert called == []                                   # the engineer reads the words itself
-    asyncio.run(INV._read_flow_requirements(attempt, two_d, job_id="j", publish=None))
+    asyncio.run(INV._read_flow_requirements(attempt, kept_part.older_run(flow), job_id="j", publish=None))
     assert called == ["cfmesh"]                           # the platform's own route keeps its reader
 
 

@@ -41,6 +41,7 @@ const PROCEED = "Proceed";
 const live = createLiveCard(() => document.getElementById("input-bar"), {
   press: async () => { let why = ""; await chat.press({}, (line) => { why = line; }); return why; },
   save: (edits) => chat.save(edits),
+  atWork: () => chat.atWork(),
   part: { away: chat.part.away, show: () => { openWindow("viewer"); chat.part.show(); } },
 });
 /* a mesh or the part taking the Viewer: the card offers the part while it is away */

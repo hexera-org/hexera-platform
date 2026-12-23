@@ -207,6 +207,31 @@ def test_opus_is_sent_back_once_when_its_line_was_kept_over_a_change(plan, was, 
     assert card_saved.plan_line_agrees(session, "Here is the plan.") is None
 
 
+async def test_an_opening_changed_on_the_part_takes_opus_s_line_about_the_old_ones_off_the_card(part):
+    # (22 Dec, live manifold: an outlet added and another made an inlet on the part; the line above them named the old ones)
+    from meshpipeline.engineer.ws_tools import stage_inputs as SI
+    line = lambda card: [v for k, v in card["rows"] if k == CF.PLAN_LINE] + [card["form"]["goal"]["text"]]      # noqa: E731
+    before = await part.up(PIPE)
+    assert line(before) == ["Hexahedra round the part."] * 2
+    opus = SimpleNamespace(s=_s(card_plan_part=CARD.part_said(CARD.part_of(str(SID)))), t={}, session_id=str(SID))
+    assert card_saved.plan_line_agrees(opus, "Here it is.") is None
+    SI.user_openings(str(SID), [{"id": 2, "role": "inlet"}], 0.001)
+    card = await part.live.card()
+    assert line(card) == [""] and card["revision"] == before["revision"] + 1 and _rows(card)["part.opening@2"] == "inlet"
+    # Opus is asked for the line again at its next reply; the line it gives then is about the part as it is
+    assert "inlet" in card_saved.plan_line_agrees(opus, "Here it is.")["refused"] and CF.plan_line(opus.s) == ""
+    opus.t = {"reply_plan": "Two inlets."}
+    card_saved.plan_line_agrees(opus, "Here it is.")
+    assert opus.t["part_said"] == CARD.part_said(CARD.part_of(str(SID)))
+
+
+def test_what_the_check_measures_later_makes_no_line_old():
+    was = [["part.unit", "Unit", ""], ["part.flow", "Flow", "internal"]]
+    more = [["part.unit", "Unit", "mm"], ["part.flow", "Flow", "internal"], ["part.opening", "in", "inlet"]]
+    assert CARD.part_moved(was, more) == [] == CARD.part_moved(None, more) == CARD.part_moved(more, was[1:])
+    assert CARD.part_moved(more, [*more[:2], ["part.opening", "feed", "inlet"]]) == ["feed: inlet", "in: gone"]
+
+
 def test_no_words_of_opus_s_line_are_read_for_a_count():
     s = _s([_layers(7)], plan="7 layers on the wall, at least 3 cell layers across the gap.", card_plan_controls=[_layers(7)])
     assert CF.plan_line(s) == s["card_plan"]

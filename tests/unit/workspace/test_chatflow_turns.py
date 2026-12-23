@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import re
 import uuid
 from pathlib import Path
 
@@ -74,7 +75,7 @@ class World:
         # the part's upload, before the plan step, nothing set yet: the real engineer_chat.owns says Opus's part
         # (early_route EARLY_UNSAID - Opus reads the words and sets the route)
         from tests.unit.agents.intake import kept_part
-        self.session = kept_part.session(sid=SID)
+        self.session = kept_part.opus_session(sid=SID)
         assert EC.owns(self.session) and EC.early_route(self.session) == EC.EARLY_UNSAID
         monkeypatch.setattr(EC, "_load_row", lambda sid: (self.session, False))
         #: the part's reading: "running" while it is read, then "done" (or "failed")
@@ -264,6 +265,12 @@ def test_a_stopped_turns_reply_drops_the_sessions_stopped_word(tmp_path):
     from meshpipeline.application import engineer_chat as EC
     src = inspect.getsource(EC._talk)
     assert 'seen["stopped_by"] == "stop"' in src and "STOPPED_WORD" in src and "_live" in src
+    # (what it reads off the watcher is something the watcher has: the reply as far as it was written)
+    from meshpipeline.engineer.live import LiveReply
+    live = LiveReply(lambda p: None, lambda: [])
+    live.tool_input("reply", {"message": "Static stress, got it."})
+    read = set(re.findall(r'getattr\(live, "(\w+)"', src)) | set(re.findall(r"\blive\.(\w+)", src))
+    assert read and all(getattr(live, name, None) == "Static stress, got it." for name in read), read
 
 
 # --------------------------------------------------------------------------------------------- the part's reading

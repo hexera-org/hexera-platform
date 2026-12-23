@@ -119,6 +119,40 @@ def test_a_running_build_follows_the_runs_own_events():
     assert fix["steps"][-1]["n"] == 260000 and "ended_at" not in fix["steps"][-1]
 
 
+def _said(s, key, **n):
+    """A step the run says after its mesh, as contracts/mesh_progress publishes it: the stage, then its line."""
+    from meshpipeline.contracts.narration import STAGES
+    kind, words = STAGES[key]
+    return [json.dumps({"type": "mesh_stage", "ts": R.iso(s), "key": key, "label": key}),
+            json.dumps({"type": "narrate", "ts": R.iso(s), "kind": kind, "text": words, **n})]
+
+
+def test_what_is_done_with_a_finished_mesh_is_the_export_running():
+    """Live, 22 Dec: a finished mesh of 2 M elements was silent for four minutes - nothing on the page moved while its
+    files were written and packed."""
+    ev = [json.dumps({"type": "meshing", "ts": R.iso(0)}), *_said(1, "writing"),
+          json.dumps({"type": "meshed", "ts": R.iso(9), "cells": 2019752}),
+          *_said(60, "writing"), *_said(70, "view"), *_said(80, "packing", n=0, of=7, unit="files"),
+          json.dumps({"type": "narrate", "ts": R.iso(84), "kind": "export", "text": "Packing your downloads",
+                      "n": 5, "of": 7, "unit": "files"})]
+    by = _by(BG.graph_of({"number": 1, "status": "building"}, events=ev))
+    out = by["export"]
+    assert out["status"] == "running" and "outputs" not in out and out["started_at"] == BG._iso(R.iso(60))
+    assert [(s["label"], s["status"], s.get("seconds")) for s in out["steps"]] == [
+        ("Writing the solver files", "done", 10.0), ("Making the 3D view", "done", 10.0),
+        ("Packing your downloads", "running", None)]
+    assert (out["steps"][-1]["n"], out["steps"][-1]["of"], out["steps"][-1]["unit"]) == (5, 7, "files")
+    # the same step inside a mesher's run is the mesher's
+    assert [s["key"] for s in by["volume"]["steps"]] == ["writing"]
+    # another build after it: that mesh is not the one the user gets
+    again = [*ev, json.dumps({"type": "meshing", "ts": R.iso(90)})]
+    assert "export" not in _by(BG.graph_of({"number": 1, "status": "building"}, events=again))
+    # and once it is delivered the files are the step's, with the time it took
+    done = _by(BG.graph_of({"number": 1, "status": "passed", "ended_at": R.iso(90)}, events=ev,
+                           outputs=[{"kind": "mesh", "label": "Mesh", "bytes": 4}]))["export"]
+    assert done["status"] == "done" and done["seconds"] == 30.0 and done["outputs"][0]["label"] == "Mesh"
+
+
 def test_events_alone_give_the_running_builds_steps():
     g = BG.graph_of({"number": 2, "status": "building"}, events=R.events(False)[:8])
     by = _by(g)
@@ -187,7 +221,7 @@ def test_the_trace_is_the_runs_record_build_by_build():
                                       {"id": "L9", "says": "never measured"}],
          "checks": [{"build": "b1", "summary": "ok", "broken": False, "at": 1.0, "verdicts": {"L1": True}}],
          "decisions": [{"action": "deliver", "after": "b1", "why": "met", "seconds": 4, "at": 2.0}],
-         "best": "b1"}
+         "best": "b1", "delivered": "b1"}
     scene = {"parts": [{}], "faces": [{}] * 3, "edges": [{}] * 5, "box_mm": [0, 0, 0, 1, 1, 1], "diag_mm": 1.7,
              "loaded": {"unit_to_mm": 1.0, "reader": {"name": "gmsh", "version": "4.15.2"}}}
     tr = trace_of(s, t, job_id="j1", scene=scene, done=True)
@@ -201,6 +235,8 @@ def test_the_trace_is_the_runs_record_build_by_build():
     assert tr["decisions"] == [{"action": "deliver", "why": "met", "after": "b1", "at": 2.0}]
     assert tr["delivered"] == "b1" and tr["cad"]["faces"] == 3 and tr["cad"]["reader"]["version"] == "4.15.2"
     assert cad_of(None) == {} and "cad" not in trace_of({}, {}, job_id="j")
+    # a run that chose no mesh says none: the one an earlier run delivered is not this run's
+    assert "delivered" not in trace_of(s, {"builds": ["b1"]}, job_id="j2", done=True)
 
 
 def test_keep_writes_beside_the_record_and_to_the_store(tmp_path):

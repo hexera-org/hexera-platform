@@ -698,7 +698,7 @@ def _declared_names(ports) -> tuple[str, str]:
 
 def _external_fluid(gmsh, ws, spec, discrete, surfaces, bmin, bmax, h, ports):
     """(fluid volumes, the body + far-field groups, facts for quality.json) of an external case."""
-    from meshpipeline.engines.far_field import far_field_box, margins_from, ruler_of
+    from meshpipeline.engines.far_field import far_field_box, margins_from, own_margins, ruler_of
     from meshpipeline.engines.gmsh.surface_volume import (
         external_fluid_cad,
         external_fluid_discrete,
@@ -712,7 +712,8 @@ def _external_fluid(gmsh, ws, spec, discrete, surfaces, bmin, bmax, h, ports):
     # PLAN-cfd-new2: a body flat across the flow (a rotor) is measured in its largest extent across it
     from meshpipeline.engines.far_field import chosen_ruler
     ref_m, flat, _ruler_words = chosen_ruler(bmin, bmax, ffr.get("flow_axis"), ffr)
-    margins = margins_from(spec.get("domain_margin"), None, None, flat=flat)
+    margins = margins_from(spec.get("domain_margin"), None, own=own_margins(
+        bmin, bmax, ffr.get("flow_axis"), ref_m, flat=flat, up_axis=ffr.get("up_axis")))
     ruler = ruler_of(bmin, bmax, ffr.get("flow_axis"), ref_m)
     dmin, dmax = far_field_box(bmin, bmax, margins, flow_axis=ffr.get("flow_axis"),
                                reference_length_m=ref_m, up_axis=ffr.get("up_axis"))

@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from typing import Any
+
+from meshpipeline.engineer.formula import check as check_formula
 
 #: the shape passes the engineer can run (engineer/routes/gmsh_fea.OPTIMISERS, plus straight midside nodes on a
 #: quadratic mesh)
@@ -43,6 +45,8 @@ WIDE_GAP_SHARE = 0.05
 #: the quality limits the engineer may set (set_quality_limits)
 QUALITY_LIMITS = ("max_non_ortho", "max_skewness", "max_aspect_ratio", "min_quality", "max_growth")
 DOMAIN_SIDES = ("upstream", "downstream", "sides", "top", "bottom")
+#: the cell sizes of the air a domain command sets: far out, and in the box behind the body
+AIR_CELLS = ("far_cell_mm", "wake_cell_mm")
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
 
 
@@ -101,9 +105,29 @@ def in_force(controls: Iterable[Any] | None) -> list[dict[str, Any]]:
     return out[::-1]
 
 
-def _users(c: dict[str, Any]) -> bool:
+def users(c: dict[str, Any]) -> bool:
     """Whether the user gave this command's numbers, in words or on the card."""
     return any(isinstance(s, dict) and s.get("from") in ("user", FROM_CARD) for s in (c.get("sources") or {}).values())
+
+
+def _listed(v: Any) -> list[Any]:
+    return v if isinstance(v, list) else []
+
+
+def with_the_users(plan: Iterable[Any] | None, commands: Iterable[Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """WHAT THE USER SET HOLDS IN EVERY BUILD OF A STUDY OR FAMILY (22 Dec: +y saved on the card, and a family round the part
+    built along +z, because its own commands said no direction): (`commands` with each of the plan's commands the user gave
+    a number of, and these say nothing of, in front of them, those). One on the same places in `commands` stands instead,
+    and a size or a count of the whole mesh stands instead of either."""
+    commands = [dict(c) for c in commands or [] if isinstance(c, Mapping)]
+    now = in_force(plan)
+    have = {aimed(c) for c in commands}
+    sized = any(base_size(c) or c.get("op") == "count_target" for c in commands)
+    kept = [c for c in now if users(c) and aimed(c) not in have and not (sized and (base_size(c) or c["op"] == "count_target"))]
+    # (a group one of them names goes with it)
+    places = {w for c in kept for k in AIMS for w in _listed(c.get(k)) if isinstance(w, str)}
+    groups = [c for c in now if c["op"] == "group" and c.get("name") in places and c not in kept and aimed(c) not in have]
+    return [*(dict(c) for c in (*groups, *kept)), *commands], kept
 
 
 def one_size(controls: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -114,7 +138,7 @@ def one_size(controls: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list
     count = next((i for i in range(len(controls) - 1, -1, -1) if controls[i].get("op") == "count_target"), None)
     if size is None or count is None:
         return controls, []
-    count_wins = _users(controls[count]) and (not _users(controls[size]) or count > size)
+    count_wins = users(controls[count]) and (not users(controls[size]) or count > size)
 
     def out(c: dict[str, Any]) -> bool:
         return base_size(c) if count_wins else c.get("op") == "count_target"
@@ -165,9 +189,9 @@ def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] 
 
 def spot_modules() -> tuple[Any, ...]:
     """The modules that fix a spot a build stopped at, one per mesher (each: OP, HOWS, problems, ways, own, step)."""
-    from meshpipeline.engineer import foam_spot, spot, surface_fix
+    from meshpipeline.engineer import foam_spot, sheet_spot, spot, surface_fix
     from meshpipeline.engineer.routes import hexcore_spot
-    return spot, hexcore_spot, foam_spot, surface_fix.CFMESH
+    return spot, hexcore_spot, foam_spot, surface_fix.CFMESH, sheet_spot
 
 
 def _num(v: Any) -> float | None:
@@ -176,6 +200,16 @@ def _num(v: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return f if math.isfinite(f) else None
+
+
+def size_or_mesher(c: dict[str, Any], meshers: Collection[str], *, needed: bool) -> list[str]:
+    """What is wrong with a size and a mesher given for faces: each one given holds, and one is `needed`."""
+    out = []
+    if (size := c.get("size_mm")) is not None and not (_num(size) or 0) > 0:
+        out.append(f"size_mm {size!r}: a length above 0 mm")
+    if (by := c.get("mesher")) not in (None, "") and by not in meshers:
+        out.append(f"mesher {by!r}: one of " + ", ".join(meshers))
+    return out or (["size_mm above 0, or mesher: one of " + ", ".join(meshers)] if needed and size is None and not by else [])
 
 
 def _region_problem(r: dict[str, Any]) -> str:
@@ -281,8 +315,10 @@ class Checker:
                         (k == "max_growth" and v <= 1) or (k == "max_aspect_ratio" and v < 1):
                     add(f"{k}: {v:g} is not a limit a mesh can keep")
         elif op == "expression_size":
-            if not str(c.get("expression") or "").strip():
-                add("expression: write the size in mm as a gmsh expression of x, y, z (mm)")
+            # (read before it is set: a word gmsh's reader does not know ends the mesher at the build, roller race, 22 Dec)
+            why = check_formula(c.get("expression"))
+            if why:
+                add(f"expression: {why}")
             if c.get("within"):
                 add(self.places(c.get("within"), "within"))
             add(self.source(c, "expression"))
@@ -318,6 +354,17 @@ class Checker:
                         add(self.source(c, "growth"))
                         if not GROWTH_USUAL[0] <= g <= GROWTH_USUAL[1]:
                             w.append(f"layer growth {g:g} is outside the usual {GROWTH_USUAL[0]}-{GROWTH_USUAL[1]}")
+        elif op == "mesh_as":
+            from meshpipeline.engineer.mesh_as import FLOW_2D, KINDS
+            if str(c.get("as") or "") not in (*KINDS, FLOW_2D):
+                add("as: one of " + ", ".join((*KINDS, FLOW_2D)))
+            places = [str(p) for p in c.get("where") or []]
+            if not places or any(p != "all" and not p.startswith("P") for p in places):
+                add("where: parts (P1...) or 'all'")
+            elif [p for p in places if p != "all"]:
+                add(self.places([p for p in places if p != "all"], "where"))
+            if c.get("thickness_mm") is not None:
+                add(self.length(c, "thickness_mm", w))
         elif op == "growth":
             g = _num(c.get("rate"))
             if g is None or g <= 1.0:
@@ -385,9 +432,10 @@ class Checker:
                     add("faces: the spot's own, W23 (its places' wall_face) or the part's F12")
                 elif part := [f for f in named if f.startswith("F")]:
                     add(self.places(part, "faces"))
-            if how == "remesh" and not (_num(c.get("size_mm")) or 0) > 0 and c.get("mesher") not in WALL_MESHERS:
-                add("size_mm above 0, or mesher: one of " + ", ".join(WALL_MESHERS))
-            if how in ("script", "triangles") and not str(c.get("code") or "").strip():
+            if how in ("remesh", "wrap"):
+                for said in size_or_mesher(c, WALL_MESHERS, needed=how == "remesh"):
+                    add(said)
+            if how in ("script", "triangles", "fluid") and not str(c.get("code") or "").strip():
                 add("code: the python to run")
             if how in ("wrap", "repair") and not str(c.get("note") or "").strip():
                 add("why: the reason, told to the user")
@@ -462,10 +510,11 @@ class Checker:
                     add(f"{k} must be above 0")
                 else:
                     add(self.source(c, k))
-            if c.get("far_cell_mm") is not None:
-                add(self.length(c, "far_cell_mm", w))
-            if not keys and c.get("far_cell_mm") is None and c.get("split_box") is None:
-                add("give at least one of " + ", ".join(DOMAIN_SIDES) + ", far_cell_mm or split_box")
+            cells = [k for k in AIR_CELLS if c.get(k) is not None]
+            for k in cells:
+                add(self.length(c, k, w))
+            if not keys and not cells and c.get("split_box") is None:
+                add("give at least one of " + ", ".join((*DOMAIN_SIDES, *AIR_CELLS)) + " or split_box")
         elif op == "ground":
             if c.get("on", True):
                 if str(c.get("up") or "") not in AXES:

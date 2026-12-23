@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests.unit.said_route import said_route
 
 SID = uuid.UUID("ddddeeee-4444-4444-b444-dddddddddddd")
 
@@ -73,7 +74,8 @@ def test_after_a_delivery_every_talk_turn_says_to_set_only_what_was_asked():
     assert "you suggest in your reply, in words, and do not set" in S.ONLY_WHAT_WAS_ASKED
     assert "Set it once they agree" in S.ONLY_WHAT_WAS_ASKED
     src = inspect.getsource(S.EngineerSession)
-    assert 'if self.s.get("delivered"):\n                text += ONLY_WHAT_WAS_ASKED' in src
+    # (the mesh the user has, never one a run only chose: engineer/handover)
+    assert 'if HO.had(self.s):\n                text += ONLY_WHAT_WAS_ASKED' in src
     # (no source check: "twice as coarse" is derived from the delivered size, as an extra of Opus's own would be)
     assert "_unasked_change" not in src
 
@@ -123,12 +125,10 @@ async def test_the_press_on_a_change_card_carries_the_run_it_changes(monkeypatch
     assert CR.OF_DELIVERED == "of_delivered"
     from tests.unit.agents.intake import kept_part
 
-    from meshpipeline.application import purpose_map as pm
     # the delivered run's session: its upload, the external flow Opus set and planned, the old job on it - the real
     # check (card_press._opus: engineer_chat.owns) says Opus's part, so the press reads no notes
-    session = kept_part.session(sid=SID, job_id="old-job", purpose="external_cfd", dimensionality="3D",
-                                messages=pm.with_route_set([{"role": "user", "content": "air round this car"}],
-                                                           "external_cfd"),
+    session = kept_part.opus_session(sid=SID, job_id="old-job", purpose="external_cfd", dimensionality="3D",
+                                messages=said_route([{"role": "user", "content": "air round this car"}], "external_cfd"),
                                 intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}}})
     assert CP._opus(session)
     monkeypatch.setattr(msg, "arm_for_press", AsyncMock(return_value=("", session)))

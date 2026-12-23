@@ -9,6 +9,8 @@ import math
 import re
 from pathlib import Path
 
+import numpy as np
+
 from meshpipeline.cad.cad_tessellate import tessellate_to_stl  # noqa: F401
 from meshpipeline.cad.stl_io import (  # noqa: F401
     _write_solid,
@@ -33,11 +35,12 @@ from meshpipeline.engines.ground_plane import (
     to_up_frame,
 )
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
+from meshpipeline.engines.mesh_requirements import COUNT_BAND
+from meshpipeline.engines.snappy import sized_places as SP
 from meshpipeline.engines.snappy.finalize import finalize  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.snappy.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
     check_mesh,
-    export_volume_vtk,
     scan_case_dicts,
 )
 
@@ -123,11 +126,18 @@ _HDR = ("FoamFile{{ version 2.0; format ascii; class {cls}; object {obj}; }}\n")
 # #
 # case skeleton  (boilerplate snappy needs; the AI never authors these)
 # #
-def _feature_extract_dict(surf_file: str, feature_angle: float) -> str:
-    return (_HDR.format(cls="dictionary", obj="surfaceFeatureExtractDict")
-            + f"{surf_file}\n{{ extractionMethod extractFromSurface;\n"
-            f"  extractFromSurfaceCoeffs {{ includedAngle {feature_angle:g}; }}\n"
-            "  writeObj yes; }\n")
+#: two faces of the part whose directions differ by more than this meet in a sharp edge: the snapping follows it, and
+#: the wall is cut across it where it is not told of it
+SHARP_EDGE_DEG = 30.0
+
+
+def _feature_extract_dict(surf_files: list[str]) -> str:
+    """The edges each surface gives the snapping. OpenFOAM's includedAngle is the angle BETWEEN two faces, so a flat wall
+    is 180 and a square corner 90: written as the angle the faces turn by (30), it marked no corner of any part."""
+    return _HDR.format(cls="dictionary", obj="surfaceFeatureExtractDict") + "".join(
+        f"{f}\n{{ extractionMethod extractFromSurface;\n"
+        f"  extractFromSurfaceCoeffs {{ includedAngle {180.0 - SHARP_EDGE_DEG:g}; }}\n"
+        "  writeObj yes; }\n" for f in surf_files)
 
 
 #: meshQualityControls minVol as OpenFOAM's tutorials set it - an ABSOLUTE volume, m^3.
@@ -248,7 +258,7 @@ def set_layer_heights(text: str, *, n_layers: int, growth: float, wall_cell_m: f
 # #
 def prepare_surface(workspace, *, geometry_file: str,
                     domain_min=None, domain_max=None, wall_patch: str = "body",
-                    farfield_patch: str = "farfield", feature_angle: float = 30.0,
+                    farfield_patch: str = "farfield",
                     mirror_y_half: bool = False, reference_length_m: float | None = None,
                     region_labeler=None, body_walls: list | None = None,
                     symmetry_faces: list | None = None,
@@ -307,7 +317,7 @@ def prepare_surface(workspace, *, geometry_file: str,
 
     _write_case_skeleton(ws)
     (ws / "system" / "surfaceFeatureExtractDict").write_text(
-        _feature_extract_dict(surf_file, feature_angle))
+        _feature_extract_dict([surf_file]))
 
     if domain_min is not None and domain_max is not None:
         # Parity with cfMesh's geom_box.json so the A1 domain-extent gate measures the
@@ -342,9 +352,10 @@ def surface_capture_reference(workspace, patch_types: dict | None = None):
                  if t == "wall" and not is_ground(n, t)), None)
     if not wall:
         return None
-    vtps = sorted(ws.glob(f"VTK/*/boundary/{wall}.vtp"))
+    from meshpipeline.engines.surface_deliverable import _patch_files
+    made = next((f for f in _patch_files(ws) if f.stem == wall), None)
     ref = ws / "input.stl"
-    return (vtps[0], ref) if vtps and ref.exists() else None
+    return (made, ref) if made and ref.exists() else None
 
 
 # DECLARED reviewer-surface hooks (consumed by the shared finalize instead of engine-name
@@ -674,8 +685,14 @@ def planned_cells_on_record(workspace) -> int | None:
 EXTERNAL_LAYERS, EXTERNAL_LAST_LAYER_REL, EXTERNAL_EXPANSION = 3, 0.35, 1.2
 EXTERNAL_MIN_THICKNESS_REL = 0.05
 EXTERNAL_MAX_CELLS = 8_000_000
-#: the strategy key that says max_cells is a count the engineer set: it stands (nothing raises the plan past it)
+#: the strategy key that says max_cells is a count asked: the wall cell is the one that count comes to
+#: (engines/snappy/count_case), and nothing raises the plan past it
 COUNT_SET = "count_set"
+#: the strategy key of a wall size asked (metres): the wall, its edges and the band along it are that size, and only a
+#: part of the body too thin for it goes finer
+WALL_SET = "wall_cell_m"
+#: ... and the cell far out, the background's, asked for
+FAR_SET = "far_cell"
 
 
 def external_defaults() -> dict:
@@ -692,9 +709,9 @@ def external_defaults() -> dict:
                       "rule": f"planned for {EXTERNAL_MAX_CELLS:,} cells (maxGlobalCells) unless a count is set"},
             "added_by_the_mesher": ("a graded wake behind the body and a box round it, bands round thin parts, the "
                                     "contact line of a body on a raised floor, and room for a body at its sealing "
-                                    "level: each may raise the planned cells, within the most built without asking; "
-                                    "a count set stands and nothing raises the plan past it. Each is said in the "
-                                    "build's notes")}
+                                    "level: each may raise the planned cells, within the most built without asking. A "
+                                    "count set makes the wall cell the one that count comes to with all of these in it, "
+                                    "corrected by a first coarse cut of the cells. Each is said in the build's notes")}
 
 
 def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analysis: dict,
@@ -735,7 +752,14 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     #
     # So budget the background directly - with CUBIC cells (background_grid): the same cell on
     # every axis, coarsened in whole doublings until the box fits the budget.
-    div, deficit = background_grid(ext, base)
+    # A count asked gives the background the share of it that the standard plan's has.
+    _bg = int(BG_CELL_BUDGET * float(strategy["max_cells"]) / EXTERNAL_MAX_CELLS) if strategy.get(COUNT_SET) else BG_CELL_BUDGET
+    if strategy.get(FAR_SET):
+        # (asked for: held to what a machine meshes, not to our own share of it nor to our own count along a side)
+        from meshpipeline.contracts.mesh_machine import ceiling_cells
+        div, deficit = background_grid(ext, base, budget=ceiling_cells(), max_div=ceiling_cells())
+    else:
+        div, deficit = background_grid(ext, base, budget=_bg)
 
     # DOMAIN-DECOUPLED RESOLUTION. A refinement LEVEL is relative to the background base cell,
     # but the budget (needed so a large far-field doesn't explode the background) makes the
@@ -762,6 +786,11 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     smin = smax = lvl
     flevel = plan_int(strategy, "feature_level", int(rec["feature_level"]))
     flevel = min(_HARD_MAX_LEVEL, max(smax, min(flevel, int(rec["feature_level"])) + deficit))
+    if strategy.get(WALL_SET):
+        flevel = smax                     # (the size asked is the edges' too, as on the hex core)
+    # the faces, edges and regions with a size of their own: asked for, so priced beside the body and never held back
+    placed = SP.snappy(strategy.get(SP.KEY) or [], base_cell=base_actual, wall_level=smax,
+                       n_layers=max(0, plan_int(strategy, "n_layers", EXTERNAL_LAYERS)), box=(domain_min, domain_max))
     bands = rec["distance_bands"]
     _wake_level = smax
     if deficit:
@@ -845,6 +874,8 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     _min_thick = EXTERNAL_MIN_THICKNESS_REL
     (b0d, b0l), (b1d, b1l) = bands
     near_band_level = min(int(b0l) + deficit, smax + 2)   # bumped with the surface (see deficit above)
+    # (snappyHexMesh takes no band finer than the one inside it, and stops before a cell is made)
+    far_band_level = min(max(1, smin - 1), near_band_level)
 
     # quality vs coverage: "balanced" buys layer coverage with relaxed cell quality (some
     # high-skew cells); "strict" enforces a real tet quality + tighter relaxed bounds so
@@ -877,7 +908,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     _any_layers = n_layers > 0
     # minVol from the mesh's own finest wall cell (layer_min_vol): the feature/near-band level
     _finest = (min(ext[i] / max(div[i], 1) for i in range(3))
-               / (2 ** max(smax, flevel, near_band_level)))
+               / (2 ** max(smax, flevel, near_band_level, placed.top_level)))
     _min_vol = layer_min_vol(_finest, n_layers=n_layers, min_thickness_rel=_min_thick)
     # CFDREQ-51: THE WALL'S FACES AS THE CASE WILL REFINE THEM, PRICED BEFORE ANY PLAN USES THEM - the face factor
     # (the feature band's price, RUN-12) on the castellated wall cells and the layers alike, for every estimate
@@ -890,7 +921,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
 
     def _body_cast() -> float | None:
         return castellated_estimate(area=analysis.get("surface_area"), divisions=div, base_cell=base_actual,
-                                    surface_level=smax, near=(b0d, near_band_level), far=(b1d, max(1, smin - 1)),
+                                    surface_level=smax, near=(b0d, near_band_level), far=(b1d, far_band_level),
                                     face_factor=_face_k)
     # THE WAKE (engines/wake_region.py). Graded boxes behind the body, along the flow, each one
     # level coarser and longer than the one inside it, sized on the background cell the mesher
@@ -899,6 +930,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     # review that asked for a resolved wake could never be answered by a rebuild (job 679ae2a9).
     # No request (an internal case, a caller that owns no flow) authors the historical dict.
     _wake = None
+    _air_cells = 0.0                     # what the wake's boxes and the one round the body hold
     _wake_raise = 0.0                    # RUN-18: the cells the near wake and the near-body box raised the budget by
     from meshpipeline.engines import cell_need as _CN
     if wake is not None:
@@ -927,6 +959,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
                         _near.level, _near.cell_m * 1e3, _near.cells / 1e6)
             told.append(f"a box round the body is refined to cells of about {_near.cell_m * 1e3:.3g} mm "
                         f"(about {_near.cells / 1e6:.2g} M cells)")
+        _air_cells = float(_wake.cells) + (float(_near.cells) if _near is not None else 0.0)
         _extra = (_wake.raised if _wake.near else 0.0) + (_near.cells if _near is not None else 0.0)
         if _extra > 0 and not _their_count:
             # RUN-18: within the size built without asking
@@ -945,11 +978,15 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
         for k, t in enumerate(_wake_tiers))
     _wake_refine = "".join(f" {_WAKE_BOX}{k} {{ mode inside; levels ((1e15 {t.level})); }}"
                            for k, t in enumerate(_wake_tiers))
-    _planned_cells = max_cells          # the plan's budget before the thin parts price themselves in
+    _planned_cells = max_cells          # the plan's budget before the places and the thin parts price themselves in
+    if placed.cells and not _their_count:
+        from meshpipeline.contracts.mesh_machine import ceiling_cells
+        max_cells = int(min(float(max(max_cells, ceiling_cells())), max_cells + placed.cells))
 
     # CFDREQ-43/44: THE BODY'S THIN PARTS (a wing, a fin, a trailing edge) get cells of their own size, in a band round
     # their own faces - about 4 across each region's own thickness, within what one job builds (engines/thin_body)
     _thin_geom = _thin_refine = _thin_note = ""
+    _thin_full = 0.0                     # the thin parts' cells at their full rule
     from meshpipeline.engines import thin_body as _TB
     from meshpipeline.engines.workspace_facts import read_flow_topology as _flow_of
     _wall_stl = ws / "constant" / "triSurface" / f"{surface_name}.stl"
@@ -957,7 +994,8 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     (ws / _CN.FILE).unlink(missing_ok=True)
     if (_flow_of(ws) or "external") != "internal" and _wall_stl.exists():
         # RUN-18: the thin parts grow the plan up to the engineer's count, else the size built without asking
-        _t_lim = int(max_cells) if _their_count else int(_CN.job_limit())
+        # (a count asked: the wall cell is the one that pays for them too, so they have the count and its band)
+        _t_lim = int(max_cells * (1.0 + COUNT_BAND)) if _their_count else int(_CN.job_limit())
         _t_lay = n_layers if _any_layers else 0
         # CFDREQ-51: the base as the case will build it - the wall's faces at their priced factor, castellated
         # and layered (the lab's 12 bodies: 0.63-1.15 of what they built, was 0.70-1.57; the aircraft of 30 Nov
@@ -966,7 +1004,8 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
             castellated=_body_cast(),
             budget=10 ** 12, area=analysis.get("surface_area"), wall_cell=base_actual / (2 ** smax),
             n_layers=_t_lay, face_factor=_face_k) or float(_planned_cells)
-        _t_used = _TB.retry_base(ws, float(_t_base) + _wake_raise + float(max(0, max_cells - _planned_cells)))
+        _t_used = (float(_t_base) + _air_cells + placed.cells if _their_count else
+                   _TB.retry_base(ws, float(_t_base) + _wake_raise + float(max(0, max_cells - _planned_cells))))
         # CFDREQ-46: the attempt after one whose wall missed the thin parts while their plan was held back plans
         # them at their full rule, within the one-job limit
         _t_full = _TB.full_rule_asked(ws, "snappy")
@@ -980,7 +1019,8 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
             _thin_geom, _thin_refine = _TB.snappy_regions(_thin, wall_level=smax, max_level=_HARD_MAX_LEVEL,
                                                           base_cell=base_actual,
                                                           tri_dir=ws / "constant" / "triSurface" / "refine")
-            if _thin.kept:
+            _thin_full = float(_thin.full_cells)
+            if _thin.kept and not _their_count:
                 max_cells = int(min(float(_t_lim), float(max_cells) + _thin.cells))
             _thin_note = _thin.note(base_cells=_t_used, limit=_t_lim)
             _thin.write(ws, engine="snappy", wall_level=smax, base_cells=int(_t_used), limit=int(_t_lim),
@@ -1020,18 +1060,23 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     _need = final_estimate(castellated=_cast_est, budget=10 ** 12, area=analysis.get("surface_area"),
                            wall_cell=base_actual / (2 ** smax), n_layers=_n_lay_est, face_factor=_face_k)
     _at_floor = smax <= floor
-    if _need is not None and _at_floor and _need > SIZE_BRAKE_MARGIN * max_cells and not _their_count:
-        _hard = int(_CN.job_limit())     # RUN-18
+    _sized = bool(strategy.get(WALL_SET))    # (a wall size asked is built at that size, whatever it comes to)
+    if _need is not None and _at_floor and _need > (1.0 if _sized else SIZE_BRAKE_MARGIN) * max_cells and not _their_count:
+        from meshpipeline.contracts.mesh_machine import ceiling_cells
+        _hard = int(ceiling_cells() if _sized else _CN.job_limit())     # RUN-18
         _was = max_cells
         max_cells = int(min(max(float(max_cells), _need), float(_hard)))
         _final = final_estimate(castellated=_cast_est, budget=max_cells, area=analysis.get("surface_area"),
                                 wall_cell=base_actual / (2 ** smax), n_layers=_n_lay_est, face_factor=_face_k)
-        _size_note = (f"the body meshed at the coarsest wall cells that seal it ({base_actual / 2 ** smax * 1e3:.3g} mm) "
+        _size_note = (f"the body meshed at the {'wall cells asked' if _sized else 'coarsest wall cells that seal it'} "
+                      f"({base_actual / 2 ** smax * 1e3:.3g} mm) "
                       f"comes to about {_need / 1e6:.3g} M cells with its layers, more than the {_was / 1e6:.3g} M "
                       f"planned: it is meshed at that"
                       + (f" (over the {_hard / 1e6:.3g} M one job builds: delivered as it is)" if _need > _hard else ""))
         logger.warning("render_snappy_case: %s", _size_note)
-    cast_cells = castellation_budget(max_cells, _final, margin=SIZE_BRAKE_MARGIN)
+    # (a count asked is met by its sizes: castellation is only stopped where it runs away from them)
+    cast_cells = (int(SIZE_BRAKE_MARGIN * max_cells) if _their_count or _sized else
+                  castellation_budget(max_cells, _final, margin=SIZE_BRAKE_MARGIN))
     if _size_note and _cast_est:
         # never cut short of the body's own castellated mesh: a cut stopped short of sealing it leaves
         # the run no wall at all (RM5: 211,680 cells, no wall faces)
@@ -1064,7 +1109,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
         _plan_rec = {**_plan_rec, "wall_faces_est": int(_wf), "layers_est": int(_n_lay_est),
                      **({"wall_face_factor": round(_face_k, 3), "wall_faces_priced": int(_wf * _face_k),
                          "feature_length_m": round(_feat_len, 3)} if _face_k > 1.0 else {})}
-    if cast_cells != max_cells and _final:
+    if cast_cells < max_cells and _final:
         logger.info("render_snappy_case: the finished mesh is estimated at %.3g cells with its layers, "
                     "%.1f times the %d budget - castellation budget %d", _final, _final / max_cells,
                     max_cells, cast_cells)
@@ -1072,11 +1117,11 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     _shm = (
         _HDR.format(cls="dictionary", obj="snappyHexMeshDict") + f"""
 castellatedMesh true; snap true; addLayers {'true' if _any_layers else 'false'};
-geometry {{ {surface_name}.stl {{ type triSurfaceMesh; name {surface_name};{_geo_regions} }}{_wake_geom}{_near_geom}{_thin_geom} }}
+geometry {{ {surface_name}.stl {{ type triSurfaceMesh; name {surface_name};{_geo_regions} }}{_wake_geom}{_near_geom}{_thin_geom}{placed.geometry} }}
 castellatedMeshControls {{ maxLocalCells {cast_cells}; maxGlobalCells {cast_cells}; minRefinementCells 10;
   maxLoadUnbalance 0.10; nCellsBetweenLevels {NCELLS_BETWEEN_LEVELS}; features ( {{ file "{feature_file}"; level {flevel}; }}{_contact_feature} );
   refinementSurfaces {{ {surface_name} {{ level ({smin} {smax});{_ref_regions} }} }} resolveFeatureAngle {ang:.0f};
-  refinementRegions {{ {surface_name} {{ mode distance; levels (({b0d:.6g} {near_band_level}) ({b1d:.6g} {max(1, smin - 1)})); }}{_wake_refine}{_near_refine}{_thin_refine} }}
+  refinementRegions {{ {surface_name} {{ mode distance; levels (({b0d:.6g} {near_band_level}) ({b1d:.6g} {far_band_level})); }}{_wake_refine}{_near_refine}{_thin_refine}{placed.refinement} }}
   locationInMesh {vf(loc)}; allowFreeStandingZoneFaces true; }}
 snapControls {{ nSmoothPatch 3; tolerance 2.0; nSolveIter 50; nRelaxIter 8; nFeatureSnapIter 15;
   implicitFeatureSnap false; explicitFeatureSnap true; multiRegionFeatureSnap false; }}
@@ -1102,8 +1147,15 @@ mergeTolerance 1e-6; debug 0;
     out = {"divisions": div, "surface_level": [smin, smax], "feature_level": flevel,
            "location_in_mesh": [round(x, 4) for x in loc], "max_cells": max_cells,
            "n_layers": n_layers, "expansion_ratio": expansion, "domain_min": [round(x, 3) for x in domain_min],
-           "domain_max": [round(x, 3) for x in domain_max]}
-    if cast_cells != max_cells:
+           "domain_max": [round(x, 3) for x in domain_max], **({SP.KEY: placed.rows} if placed.rows else {})}
+    if _need:
+        # what the whole case comes to, for a count that sets the sizes (engines/snappy/count_case)
+        out["wall_cell_m"], out["far_cell_m"] = base_actual / 2 ** smax, base_actual
+        out["estimated_cells"] = int(_need + _air_cells + _thin_full + placed.cells)
+        out["estimated_parts"] = {"in the air round it": int(math.prod(div)), "in the wake and the box round the body": int(_air_cells),
+                                  "at its thin parts": int(_thin_full), "at the places with a size of their own": int(placed.cells),
+                                  "on the rest of its wall": int(max(0.0, _need - math.prod(div)))}
+    if cast_cells < max_cells:
         # recorded only when the layers changed the castellation budget: a plan within its budget
         # keeps exactly the summary it always had
         out["estimated_final_cells"] = int(_final) if _final else None
@@ -1148,13 +1200,11 @@ mergeTolerance 1e-6; debug 0;
 def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch: str,
                    contract_patches: list, args: dict, cell_budget: int,
                    surface=None) -> dict:
-    from meshpipeline.cad.analysis import analyze_surface, recommend_refinement
+    from meshpipeline.cad.analysis import analyze_surface
     from meshpipeline.cad.prepared_surface import require_metre_surface
     from meshpipeline.engines.declared_boundary import body_walls, farfield_name
     measured = require_metre_surface(surface, workspace, geometry_file)
     analysis = analyze_surface(measured)
-    import meshpipeline.settings.policy as polcfg
-    rec = recommend_refinement(analysis, max_cells=int(strategy.get("max_cells", polcfg.CELL_HARD_LIMIT)))
     # a declared ground plane is the box's floor, laid by the domain whichever path authors it - on the side under the
     # body for the way that is up in the file (INS-9), and where it sits is the body's contact's call, measured in that frame
     ground = ground_patch_name(contract_patches)
@@ -1187,30 +1237,76 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
     prep = prepare_surface(
         workspace, geometry_file=geometry_file, domain_min=dmin, domain_max=dmax,
         wall_patch=wall_patch, farfield_patch=farfield,
-        feature_angle=float(args.get("feature_angle", 150)),
         body_walls=body_walls(contract_patches) or None, symmetry_faces=symmetry_box_faces(symmetry))
-    summary = render_snappy_case(
-        workspace, surface_name=prep["surface_name"], feature_file=prep["feature_file"],
-        analysis=analysis, recommendation=rec, domain_min=dmin, domain_max=dmax,
-        strategy=strategy, dimensionality=args.get("dimensionality", "3D"), ground=ground, ground_face=floor,
-        symmetry=symmetry, surface_regions=prep.get("surface_regions") or None, farfield=farfield,
-        # no flow axis reaches this tool: the wake goes where the box has the most room behind
-        # the body, which is downstream by every margin this function sizes
-        wake=WakeRequest(knobs=strategy.get("wake"),
-                         ruler_m=strategy.get("reference_length_m")),
-        contact=contact)
+    strategy = dict(strategy)
+    known = strategy.pop("count_known", None)
+    case = {"analysis": analysis, "wake": {"knobs": strategy.get("wake"), "ruler_m": strategy.get("reference_length_m")},
+            "contact": contact,
+            "render": {"surface_name": prep["surface_name"], "feature_file": prep["feature_file"], "domain_min": dmin,
+                       "domain_max": dmax, "strategy": strategy, "dimensionality": args.get("dimensionality", "3D"),
+                       "ground": ground, "symmetry": symmetry, "surface_regions": prep.get("surface_regions") or None,
+                       "farfield": farfield, "ground_face": floor}}
+    if strategy.get(COUNT_SET):
+        from meshpipeline.engines.snappy import count_case
+        own = _external_sizes(case)
+        summary = count_case.plan(workspace, flow="external", case=case, asked=int(strategy["max_cells"]), known=known,
+                                  quote=str(strategy.pop("count_quote", "") or ""), coarsest_m=own["base_cell"] / 2,
+                                  start_m=own["base_cell"] / 2 ** own["surface_level"][0])
+        if not summary.get("success", True):
+            return summary
+    else:
+        summary = external_at(workspace, case, strategy.get(WALL_SET))
+        from meshpipeline.contracts.mesh_machine import ceiling_cells
+        if (strategy.get(WALL_SET) or strategy.get(FAR_SET) or strategy.get(SP.KEY)) and summary.get("estimated_cells", 0) > ceiling_cells():
+            from meshpipeline.engines.count_aim import CLASH
+            at = int(summary["estimated_parts"]["at the places with a size of their own"])
+            return {"success": False, "error": (
+                f"{CLASH}wall cells of {float(summary['wall_cell_m']) * 1e3:.3g} mm growing to "
+                f"{float(summary['far_cell_m']) * 1e3:.3g} mm far out come to about {summary['estimated_cells']:,} "
+                f"cells here{f', about {at:,} of them at the places with a size of their own' if at else ''}, and the largest "
+                f"machine meshes {ceiling_cells():,}. A coarser {'size there or on the wall' if at else 'wall cell'}, fewer "
+                "layers or a smaller far field brings it under that")}
     return {"success": True, "wrote": ["system/blockMeshDict", "system/snappyHexMeshDict"], **summary}
+
+
+def _external_sizes(case: dict, wall_m: float | None = None) -> dict:
+    import meshpipeline.settings.policy as polcfg
+    from meshpipeline.cad.analysis import recommend_refinement
+    strategy = case["render"]["strategy"]
+
+    def sizes(wall: float | None) -> dict:
+        return recommend_refinement(case["analysis"], max_cells=int(strategy.get("max_cells", polcfg.CELL_HARD_LIMIT)),
+                                    wall_cell=wall, far_cell=strategy.get(FAR_SET))
+    got = sizes(wall_m or None)
+    if not wall_m and strategy.get(SP.KEY):       # (the wall's size is ours to set: a place's is then one of its halvings)
+        # (from the size the body asks for: `own` is that, halved down to a level)
+        own = got["base_cell"] / 2 ** got["surface_level"][0]
+        step = SP.on_a_step(max(own, got["body_cell"]), strategy[SP.KEY])
+        got = got if step == own else sizes(step)
+    return got
+
+
+def external_at(workspace, case: dict, wall_m: float | None = None) -> dict:
+    """The case round a body written with wall cells of `wall_m` metres (None: the part's own): render_snappy_case on
+    what configure_mesh worked out once - or on its record, written again on the mesh machine (count_case)."""
+    contact = case.get("contact")
+    if isinstance(contact, dict):
+        contact = GroundContact(**contact)
+    # no flow axis reaches this tool: the wake goes where the box has the most room behind the body, which is downstream
+    # by every margin this function sizes
+    return render_snappy_case(workspace, analysis=case["analysis"], recommendation=_external_sizes(case, wall_m),
+                              wake=WakeRequest(**case["wake"]), contact=contact, **case["render"])
 
 
 # #
 # INTERNAL-FLOW surface prep + renderer  (inverted topology: mesh the CAVITY)
 # #
-def prepare_surface_internal(workspace, *, surfaces_src: dict, feature_angle: float = 30.0,
+def prepare_surface_internal(workspace, *, surfaces_src: dict,
                              bashrc: str = _DEFAULT_BASHRC) -> dict:
     ws = Path(workspace)
     tri = ws / "constant" / "triSurface"
     tri.mkdir(parents=True, exist_ok=True)
-    names, feats, body = {}, {}, ""
+    names, feats = {}, {}
     for patch, src in surfaces_src.items():
         paths = list(src) if isinstance(src, (list, tuple)) else [src]
         tris = []
@@ -1223,12 +1319,9 @@ def prepare_surface_internal(workspace, *, surfaces_src: dict, feature_angle: fl
             _write_solid(fh, name, tris)
         names[patch] = name
         feats[patch] = f"{name}.eMesh"
-        body += (f'{name}.stl {{ extractionMethod extractFromSurface; '
-                 f'extractFromSurfaceCoeffs {{ includedAngle {feature_angle:g}; }} '
-                 f'writeObj yes; }}\n')
     _write_case_skeleton(ws)
     (ws / "system" / "surfaceFeatureExtractDict").write_text(
-        _HDR.format(cls="dictionary", obj="surfaceFeatureExtractDict") + body)
+        _feature_extract_dict([f"{n}.stl" for n in names.values()]))
     return {"names": names, "features": feats}
 
 
@@ -1237,6 +1330,8 @@ def prepare_surface_internal(workspace, *, surfaces_src: dict, feature_angle: fl
 # level past the wall's surface level, so the wall's own cells are HALF the planned wall cell.
 # #
 
+#: the fewest background cells along any side of the box round the fluid
+INTERNAL_MIN_DIV = 8
 #: The band's depth by default: eight wall cells, or 2% of the part's longest side if deeper.
 NEAR_BAND_WALL_CELLS = 8.0
 NEAR_BAND_EXTENT_FRACTION = 0.02
@@ -1274,7 +1369,7 @@ def _port_levels(*, base_cell: float, default_level: int, smin: int,
         if dia and dia > 0:
             needed = math.ceil(math.log2(max(base_cell * PORT_MIN_CELLS_ACROSS / dia, 1.0)))
             lvl = max(default_level, needed)
-        clamped = max(1, min(ceiling, lvl))
+        clamped = max(min(1, default_level), min(ceiling, lvl))
         if clamped < lvl:
             logger.warning("_port_levels: port '%s' (Ø%.2g m) needs level %d but is clamped "
                            "to %d - the opening may still be under-resolved", key, dia, lvl, clamped)
@@ -1286,14 +1381,83 @@ def _port_levels(*, base_cell: float, default_level: int, smin: int,
 _off_grid = off_grid_point
 
 
+def internal_at(workspace, case: dict, wall_m: float, *, even: bool = False) -> dict:
+    """The case through a part written with cells of `wall_m` metres on the wall (render_internal_case): the wall's own
+    level is twice that, the band along it one level finer. `even`: that size through the whole part, the middle too."""
+    if even:
+        return render_internal_case(workspace, base_cell=float(wall_m), surface_level=0, feature_level=0, even=True, **case)
+    level, longest = INTERNAL_SURFACE_LEVEL, max(float(b) - float(a) for a, b in zip(case["bbox_min"], case["bbox_max"], strict=True))
+    while level > 1 and 2.0 * float(wall_m) * 2 ** level * INTERNAL_MIN_DIV > longest:
+        level -= 1                       # (a background cell the box cannot hold would be cut to its own size, not this)
+    return render_internal_case(workspace, base_cell=2.0 * float(wall_m) * 2 ** level, surface_level=level,
+                                feature_level=level + 1, **case)
+
+
+def configure_internal(workspace, strategy: dict, case: dict) -> dict:
+    """The case through a part from its strategy: at the wall cell a count comes to (count_case), else at the one given."""
+    from meshpipeline.engines.size_brake import SIZE_BRAKE_MARGIN
+    if strategy.get(COUNT_SET):
+        from meshpipeline.engines.snappy import count_case
+        case = {**case, "max_cells": int(SIZE_BRAKE_MARGIN * case["max_cells"])}
+        got = count_case.plan(workspace, flow="internal", case=case, asked=int(strategy["max_cells"]),
+                              known=strategy.get("count_known"), quote=str(strategy.get("count_quote") or ""),
+                              start_m=float(strategy["wall_m"]),
+                              # (a cell for each side of the narrowest opening, at the least)
+                              coarsest_m=min((float(v) for v in (case["port_sizes"] or {}).values() if v), default=math.inf) / 2.0)
+        return {"success": True, **got}
+    even = bool(strategy.get(WALL_SET))      # (the size asked is the size of the cells in the part, not only on its wall)
+    got = internal_at(workspace, case, strategy["wall_m"], even=even)
+    from meshpipeline.contracts.mesh_machine import ceiling_cells
+    from meshpipeline.engines.cell_need import job_limit
+    room = min(int(SIZE_BRAKE_MARGIN * got["estimated_cells"]), int(ceiling_cells() if strategy.get(WALL_SET) or case.get(SP.KEY) else job_limit()))
+    if room > case["max_cells"]:          # (never stopped refining short of the size it is to have)
+        got = internal_at(workspace, {**case, "max_cells": room}, strategy["wall_m"], even=even)
+    if got["estimated_cells"] > ceiling_cells():
+        from meshpipeline.engines.count_aim import CLASH
+        return {"success": False, "error": (
+            f"{CLASH}{'' if even else 'wall '}cells of {float(strategy['wall_m']) * 1e3:.3g} mm come to about {got['estimated_cells']:,} cells "
+            f"here{f', about {at:,} of them at the places with a size of their own' if (at := got['cells_at_places']) else ''}, and "
+            f"the largest machine meshes {ceiling_cells():,}. A coarser size or fewer layers brings it under that")}
+    return {"success": True, **got}
+
+
+def fluid_size(workspace, names: dict, wall_key: str) -> tuple[float, float]:
+    """(the fluid's volume, its wall's area) in metres, off the case's own closed surfaces."""
+    from meshpipeline.engines.snappy.wall_price import _triangles
+    tri, volume, area = Path(workspace) / "constant" / "triSurface", 0.0, 0.0
+    for key, name in names.items():
+        t = _triangles(tri / f"{name}.stl")
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        volume += float(np.einsum("ij,ij->i", t[:, 0], n).sum()) / 6.0
+        if key == wall_key:
+            area = float(np.linalg.norm(n, axis=1).sum()) / 2.0
+    return abs(volume), area
+
+
+def internal_estimate(*, volume: float, wall_area: float, band_m: float, band_cell: float, base_cell: float,
+                      n_layers: int) -> float:
+    """The cells of a case through a part: the band along the wall at its cell, the cells snappyHexMesh keeps between two
+    levels at each level up to the background's, the background in what is left, and the layers. Each depth counts
+    against the volume there is."""
+    left, cells, depth, h = float(volume), 0.0, float(band_m), float(band_cell)
+    while left > 0.0:
+        here = left if h >= base_cell * (1.0 - 1e-6) else min(left, wall_area * depth)
+        cells, left, h = cells + here / h ** 3, left - here, 2.0 * h
+        depth = NCELLS_BETWEEN_LEVELS * h
+    return cells + max(0, int(n_layers)) * wall_area / float(band_cell) ** 2
+
+
 def render_internal_case(workspace, *, names: dict, features: dict, interior_point,
                          bbox_min, bbox_max, base_cell: float, surface_level: int,
                          feature_level: int, n_layers: int, last_layer_rel: float = 0.3,
                          max_cells: int = 8_000_000, quality: str = "balanced",
                          wall_key: str = "wall", port_sizes: dict[str, float] | None = None,
-                         thin_regions: list | None = None,
+                         places: list | None = None,
                          expansion_ratio: float = 1.2, first_layer_m: float | None = None,
-                         stack_m: float | None = None) -> dict:
+                         stack_m: float | None = None, fluid: tuple[float, float] | None = None,
+                         even: bool = False) -> dict:
+    """`fluid`: (volume, wall area) in metres (fluid_size), for the estimate of the cells this comes to. `even`: the
+    cells of the surface level through the whole fluid, no finer band along the wall and nothing coarser in the middle."""
     ws = Path(workspace)
     ext = [float(bbox_max[i] - bbox_min[i]) for i in range(3)]
     maxext = max(ext)
@@ -1306,23 +1470,21 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
     # be clamped on its axis alone - cells twice as long as they were wide, all the way down to
     # the wall. Domain-decoupled resolution: every doubling the clamp takes is one level the wall
     # gets back, so the ABSOLUTE wall cell size is held (same rationale as render_snappy_case).
-    div, deficit = background_grid(dext, base_cell, budget=120 ** 3, max_div=120, min_div=8)
-    base_actual = max(dext[i] / max(div[i], 1) for i in range(3))
-    # THE OTHER DIRECTION, which was missing and detonated the internal cluster: when the
-    # min-8 division clamp makes the background FINER than base_cell (a high planner
-    # surface_level inflates base_cell = wall_cell * 2^level far past the domain), keeping
-    # the planned level over-refines every band by the same factor. The autopsied
-    # mini_housing ended with EVERY cell at level 8: the whole budget burned before the
-    # fluid volume was covered, and the ports farthest from the seed simply never got
-    # cells - the true mechanism behind the zero-face-port cluster. Rounding to nearest
-    # holds the ABSOLUTE wall cell closest to the planner's intent.
-    surplus = max(0, int(round(math.log2(max(max(base_cell, 1e-30) / max(base_actual, 1e-30),
-                                             1.0)))))
+    div, deficit = background_grid(dext, base_cell, budget=120 ** 3, max_div=120, min_div=INTERNAL_MIN_DIV)
+    # WHOLE CUBES OF THE SIZE ASKED FOR: the box is opened to a whole number of them each way (what is outside the fluid
+    # is thrown away). Cut to the box instead, eight at least a side, the cells were finer than planned and longer than
+    # wide: 2.71 mm set on a wall was written 1.98 by 2.76 mm (lab, 22 Dec), and a background cell far larger than the
+    # part (a high planned level) once burned the whole budget at level 8 before the fluid was covered.
+    base_actual = float(base_cell) * 2.0 ** deficit
+    div = [max(INTERNAL_MIN_DIV, math.ceil(d / base_actual - 1e-6)) for d in dext]
+    for i in range(3):
+        grown = div[i] * base_actual - dext[i]
+        dmin[i], dmax[i] = dmin[i] - 0.5 * grown, dmax[i] + 0.5 * grown
     _HARD_MAX_LEVEL = 10
 
-    smin = smax = max(1, min(_HARD_MAX_LEVEL, int(surface_level) + deficit - surplus))
-    flevel = min(_HARD_MAX_LEVEL, max(smax, int(feature_level) + deficit - surplus))
-    port_level = max(1, smin - 1)                 # ports resolved, one below the wall
+    smin = smax = max(0 if even else 1, min(_HARD_MAX_LEVEL, int(surface_level) + deficit))
+    flevel = min(_HARD_MAX_LEVEL, max(smax, int(feature_level) + deficit))
+    port_level = smin if even else max(1, smin - 1)                 # ports resolved, one below the wall
     # ... except where a port's OWN opening is too small for that: each port's level is
     # sized from its own diameter so castellation cannot seal it. Sized against the
     # background cell the mesher will ACTUALLY use, not the pre-clamp intent.
@@ -1335,15 +1497,17 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
     wall_cell_actual = base_actual / (2 ** smin)
     near_dist = default_near_band_depth(wall_cell_actual, bbox_min, bbox_max)
     near_level = min(_HARD_MAX_LEVEL, smax + 1) if near_dist > 0.0 else smax
+    if even:
+        # (the whole fluid is within the box's diagonal of its wall; no refining where the background is that size)
+        near_dist, near_level = (math.dist(dmin, dmax) if smin > 0 else 0.0), smin
     near_region = (f"{names[wall_key]} {{ mode distance; levels (({near_dist:.6g} {near_level})); }} "
                    if near_dist > 0.0 else "")
     max_cells = int(max_cells)
     n_layers = max(0, int(n_layers))
     last_rel = float(last_layer_rel)
-    if deficit or surplus:
-        logger.info("render_internal_case: clamp correction deficit=%d surplus=%d "
-                    "(base_cell=%.4g base_actual=%.4g) → surf=%d feat=%d wall_cell=%.4g",
-                    deficit, surplus, base_cell, base_actual, smax, flevel, wall_cell_actual)
+    if deficit:
+        logger.info("render_internal_case: the background cell %d doubling(s) coarser than %.4g m, the levels as many higher "
+                    "(surface %d, edges %d, wall cell %.4g m)", deficit, base_cell, smax, flevel, wall_cell_actual)
 
     def vf(p) -> str:
         return f"({p[0]:.6g} {p[1]:.6g} {p[2]:.6g})"
@@ -1359,17 +1523,21 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
         "boundary (outer { type patch; faces "
         "((0 3 2 1)(4 5 6 7)(0 1 5 4)(2 3 7 6)(1 2 6 5)(0 4 7 3)); });\nmergePatchPairs ();\n")
 
+    # the faces, edges and regions with a size of their own
+    placed = SP.snappy(list(places or []), base_cell=base_actual, wall_level=near_level, n_layers=n_layers,
+                       box=(dmin, dmax))
+
     # THE SEED OFF THE GRID. A part symmetric about a plane has its seed on that plane, and the
     # background box, built round the part, is symmetric about it too: the plane is a cell face
     # whenever the cell count across it is even, and a face of every refined cell whenever it
     # is odd. snappyHexMesh cannot then say which cell holds locationInMesh ("is not inside the
     # mesh or on a face or edge") and stops before it carves - every attempt on the centred
     # tee_wye_018_fluid did, and the untouched background box read back as an exterior leak.
-    # The point the mesher gets is the centre of the finest cell (_HARD_MAX_LEVEL) holding the
+    # The point the mesher gets is the centre of the finest cell this case may have holding the
     # seed, on the box as written: strictly inside one cell at every level, and never more
     # than half a finest cell from the seed.
     location = _off_grid(interior_point, [float(f"{v:.6g}") for v in dmin],
-                         [float(f"{v:.6g}") for v in dmax], div, _HARD_MAX_LEVEL)
+                         [float(f"{v:.6g}") for v in dmax], div, max(_HARD_MAX_LEVEL, placed.top_level))
 
     # THE SEED BUBBLE. locationInMesh decides which region survives; interior cells far
     # from any surface stay at the BACKGROUND size, and a background cell containing the
@@ -1383,19 +1551,6 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                     for p in names)
             + f"seedZone {{ type searchableSphere; centre ({' '.join(f'{v:.6g}' for v in interior_point)}); "
               f"radius {seed_r:.6g}; }} ")
-    # THIN FEATURES. A plate thinner than the wall cell is never captured by castellation
-    # (the orifice class: a 3 mm disc inside a 106 mm pipe). Refining globally to reach it
-    # would detonate the budget, so each MEASURED thin region gets its own box, refined
-    # locally to put cells across the plate.
-    _thin = list(thin_regions or [])
-    thin_refine = ""
-    for _i, _tr in enumerate(_thin):
-        _lvl = min(_HARD_MAX_LEVEL, smin + int(_tr.get("level_bump", 1)))
-        _lo, _hi = _tr["min"], _tr["max"]
-        geom += (f"thinZone{_i} {{ type searchableBox; "
-                 f"min ({_lo[0]:.6g} {_lo[1]:.6g} {_lo[2]:.6g}); "
-                 f"max ({_hi[0]:.6g} {_hi[1]:.6g} {_hi[2]:.6g}); }} ")
-        thin_refine += f"thinZone{_i} {{ mode inside; levels ((1e15 {_lvl})); }} "
     # a small port's rim must be feature-snapped at least as finely as its surface is
     # refined, or snapping re-opens the very cells the refinement just won
     feat_entries = "".join(
@@ -1429,19 +1584,17 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
         min_tet, relaxed_no, n_relaxed, medial, relaxed_tet = balanced_quality()
     # minVol from the finest wall cell this case refines to (layer_min_vol): a passage a few
     # millimetres across has layer cells far below the tutorials' absolute 1e-13 m^3
-    _top = max([smax, flevel, near_level, *port_lvls.values(),
-                *(min(_HARD_MAX_LEVEL, smin + int(r.get("level_bump", 1)))
-                  for r in _thin)])
+    _top = max([smax, flevel, near_level, placed.top_level, *port_lvls.values()])
     _min_vol = layer_min_vol(min(dext[i] / max(div[i], 1) for i in range(3)) / (2 ** _top),
                              n_layers=n_layers, min_thickness_rel=0.05)
     _shm = (
         _HDR.format(cls="dictionary", obj="snappyHexMeshDict") + f"""
 castellatedMesh true; snap true; addLayers {'true' if _any_lay else 'false'};
-geometry {{ {geom} }}
+geometry {{ {geom}{placed.geometry} }}
 castellatedMeshControls {{ maxLocalCells {max_cells}; maxGlobalCells {max_cells}; minRefinementCells 10;
   maxLoadUnbalance 0.10; nCellsBetweenLevels 3; features ( {feat_entries} );
   refinementSurfaces {{ {refine_surfs} }} resolveFeatureAngle 30;
-  refinementRegions {{ {near_region}{port_regions}{thin_refine}seedZone {{ mode inside; levels ((1e15 {smin})); }} }}
+  refinementRegions {{ {near_region}{port_regions}{placed.refinement} seedZone {{ mode inside; levels ((1e15 {smin})); }} }}
   locationInMesh ({location[0]:.12g} {location[1]:.12g} {location[2]:.12g}); allowFreeStandingZoneFaces true; }}
 snapControls {{ nSmoothPatch 3; tolerance 2.0; nSolveIter 50; nRelaxIter 8; nFeatureSnapIter 15;
   implicitFeatureSnap false; explicitFeatureSnap true; multiRegionFeatureSnap false; }}
@@ -1469,27 +1622,27 @@ mergeTolerance 1e-6; debug 0;
     _plan = [CRec.entry("wall", smin, "cells across the bore (the plan's cells_across_diameter)",
                         cell_m=_cell(smin)),
              CRec.entry("seed bubble", smin, "INS-4", cell_m=_cell(smin)),
-             CRec.entry("feature edges", flevel, "feature edges (includedAngle 30)", cell_m=_cell(flevel))]
+             CRec.entry("feature edges", flevel, f"the edges where the wall turns by more than {SHARP_EDGE_DEG:g} degrees", cell_m=_cell(flevel))]
     if near_dist > 0.0:
-        _plan.append(CRec.entry("near-wall band", near_level, "near-wall band (8 wall cells deep)",
+        _plan.append(CRec.entry("the fluid" if even else "near-wall band", near_level,
+                                "the size asked, through the part" if even else "near-wall band (8 wall cells deep)",
                                 cell_m=_cell(near_level)))
     for p in names:
         if p != wall_key:
             _lv = port_lvls.get(p, port_level)
             _plan.append(CRec.entry(f"opening {names[p]}", _lv, "PLAN-cfd-2", cell_m=_cell(_lv)))
-    for _r in _thin:
-        _lv = min(_HARD_MAX_LEVEL, smin + int(_r.get("level_bump", 1)))
-        _thin_plate = "thinnest_m" in _r
-        _plan.append(CRec.entry("thin plates" if _thin_plate else "narrow passages", _lv,
-                                "thin-feature probe" if _thin_plate else "PLAN-cfd-1", cell_m=_cell(_lv)))
+    for _r in placed.rows:
+        _plan.append(CRec.entry(f"the place {_r['id']} names", _r["level"], "the size asked there", cell_m=_r["cell_m"]))
     CRec.write_plan(ws, _plan, base_cell_m=base_actual, n_layers=n_layers, max_cells=max_cells)
     return {"divisions": div, "surface_level": [smin, smax], "feature_level": flevel,
             "near_band_m": round(near_dist, 6), "near_band_level": near_level,
             "location_in_mesh": [round(x, 9) for x in location], "max_cells": max_cells,
-            "n_layers": n_layers, "domain_min": [round(x, 4) for x in dmin],
+            "n_layers": n_layers, "domain_min": [round(x, 4) for x in dmin], "wall_cell_m": base_actual / 2 ** near_level,
+            "middle_cell_m": base_actual / 2 ** (smin if even else 0),
+            **({"estimated_cells": int(internal_estimate(
+                volume=fluid[0], wall_area=fluid[1], band_m=near_dist, band_cell=base_actual / 2 ** near_level,
+                base_cell=base_actual / (2 ** smin if even else 1), n_layers=n_layers) + placed.cells),
+                "cells_at_places": int(placed.cells)} if fluid else {}),
             "domain_max": [round(x, 4) for x in dmax], "patches": list(names.values()),
             "port_levels": {names[p]: port_lvls[p] for p in port_lvls if p in names},
-            "thin_regions": [{"level": min(_HARD_MAX_LEVEL,
-                                           smin + int(r.get("level_bump", 1))),
-                              "thinnest_m": r.get("thinnest_m"),
-                              "n_triangles": r.get("n_triangles")} for r in _thin]}
+            **({SP.KEY: placed.rows} if placed.rows else {})}

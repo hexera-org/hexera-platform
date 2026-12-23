@@ -175,6 +175,66 @@ def test_a_build_that_finishes_arrives_ticked_until_somebody_has_chosen(live, ba
     assert_clean(live, "a build arriving")
 
 
+def _at(live, js):
+    """The pointer in the middle of what `js` finds."""
+    x, y = live.evaluate(f"(() => {{ const e = {js}; e.scrollIntoView({{block: 'nearest'}}); const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }})()")
+    live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
+    live.settle(0.3)
+
+
+def _strong(live, kind):
+    """[the builds a plot brings out, the opacity of the others] - none brought out: every build is as it was."""
+    return live.evaluate(f"""(() => {{ const s = document.querySelector('.pl-kind-{kind}'), of = (e) => Number(e.dataset.build), faint = (e) => getComputedStyle(e.querySelector('.pl-bar') || e).opacity;
+      const marks = [...s.querySelectorAll('.pl-points>*')], on = marks.filter((e) => e.classList.contains('is-on'));
+      if (!s.classList.contains('has-on')) return [[], [...new Set(marks.map(faint))].join()];
+      return [[...new Set(on.map(of))].sort((a, b) => a - b), [...new Set(marks.filter((e) => !on.includes(e)).map(faint))].join()]; }})()""")
+
+
+def test_a_build_pointed_at_stands_out_on_every_plot(live, base_url):
+    """With twelve builds the histogram's lines were one pale colour: pointing at a build says which is which."""
+    _part(live, base_url)
+    ticked = _ticked(live)
+    assert len(ticked) > 6
+    _tab(live, "plot", {"plots": KINDS})
+    for kind in ("scatter", "line", "bar", "histogram"):
+        live.wait_for(f"!!document.querySelector('.pl-kind-{kind}')", timeout=30, what=kind)
+        assert _strong(live, kind) == [[], "0.9" if kind == "bar" else "1"], kind
+    n = ticked[3]
+    # a row of the tree
+    live.evaluate(f"(({VIS}).querySelectorAll('.wpl-folder[aria-expanded=false]')).forEach((f) => f.querySelector('.wpl-chev').click()); true")
+    live.settle(0.3)
+    _at(live, f"({VIS}).querySelector('[data-mesh=\"{n}\"]')")
+    for kind in ("scatter", "line", "bar", "histogram"):
+        assert _strong(live, kind) == [[n], "0.18"], kind
+    assert live.evaluate(f"getComputedStyle(document.querySelector('.pl-kind-histogram .pl-out[data-build=\"{n}\"] .pl-outline')).strokeWidth") == "2px"
+    live.evaluate("document.querySelector('.pl-kind-histogram').scrollIntoView({block: 'center'}); true")
+    _shoot(live, "pointed_tree.png")
+    # the whole part's row: every build, so nothing goes faint
+    _at(live, f"({VIS}).querySelector('.wpl-tree-part')")
+    assert _strong(live, "histogram") == [[], "1"]
+    # its name in the histogram's key
+    key = "[...document.querySelectorAll('.pl-kind-histogram .pl-name')]"
+    m = live.evaluate(f"Number({key}[1].dataset.build)")
+    _at(live, f"{key}[1]")
+    assert _strong(live, "histogram") == [[m], "0.18"] and _strong(live, "bar") == [[m], "0.18"]
+    # a line of the histogram: it stands out and is named
+    live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 5, "y": 5})
+    live.settle(0.3)
+    assert _strong(live, "histogram") == [[], "1"], "the pointer left"
+    k = live.evaluate("""(() => { const g = [...document.querySelectorAll('.pl-kind-histogram .pl-bing')].filter((e) => Number(e.dataset.count) > 0)
+        .map((e) => ({ e, r: e.querySelector('.pl-hit').getBoundingClientRect() }));
+      // (a line no other lies on, there: two builds made alike have the same one)
+      const alone = g.filter((a) => g.every((b) => b === a || b.r.right <= a.r.left || b.r.left >= a.r.right || Math.abs(b.r.top - a.r.top) > 3));
+      const best = alone.reduce((m, x) => (x.r.top < m.r.top ? x : m));
+      best.e.id = 'the-top'; return Number(best.e.dataset.build); })()""")
+    _at(live, "document.querySelector('#the-top .pl-hit')")
+    assert _strong(live, "histogram") == [[k], "0.18"]
+    assert live.evaluate(f"document.querySelector('.wsp-tip').textContent.startsWith(window.__P.buildName({k}) + ' ·') && !document.querySelector('.wsp-tip').hidden")
+    _shoot(live, "pointed_line.png")
+    live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": 5, "y": 5})
+    assert_clean(live, "pointing at builds")
+
+
 @pytest.mark.parametrize("w,h", [(1440, 900), (1920, 1080)])
 @pytest.mark.parametrize("name,keep", [("one", [1]), ("three", [1, 2, 3]), ("many", None)])
 def test_each_tab_with_one_three_and_many_builds(live, base_url, w, h, name, keep):

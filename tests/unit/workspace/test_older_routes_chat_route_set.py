@@ -20,6 +20,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from tests._geometry_support import source_ref, source_row
+from tests.unit.agents.intake.kept_part import step_upload
 
 from meshpipeline.agents.intake import message as msg
 from meshpipeline.api.v1 import chat
@@ -29,7 +30,6 @@ from meshpipeline.application import chat_extras as CX
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import plan_record as PLAN
 from meshpipeline.application import purpose_map as pm
-from meshpipeline.application import shell_check
 from meshpipeline.contracts import geometry_check as seam
 from meshpipeline.engineer.ws_tools import route_set as RS
 
@@ -96,7 +96,6 @@ def world(monkeypatch):
     monkeypatch.setattr(chat, "_keep_unasked_before", AsyncMock())
     monkeypatch.setattr(chat, "_live_card", AsyncMock(return_value=None))
     monkeypatch.setattr(CA, "resolve", lambda s, a: [])
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid_: "solid")
     return w
 
 
@@ -224,20 +223,6 @@ async def test_the_route_set_is_applied_when_a_newer_message_has_been_answered_o
     assert EC.early_route(world.row) == EC.EARLY_FEA
 
 
-async def test_a_2d_plane_stress_model_stays_off_opus(world):
-    # (fea_driver keeps 2D on the builder loop. No word pattern hands it off: the words are Opus's to read...)
-    world.row = _session(world.sid, ["2D plane stress model of this bracket"])
-    assert EC.owns(world.row) and EC.early_route(world.row) == EC.EARLY_UNSAID
-    # (...and Opus hands it off: its set_route with opus_meshes false, and no follow-up turn)
-    world.row = _session(world.sid, ["ein ebener Spannungszustand, bitte"])
-    key = (await _say(world, "ein ebener Spannungszustand, bitte")).engineer_reply
-    world.queued.clear()
-    await _sets(world, key, "ebener Spannungszustand", "fea", opus=False)
-    _answered(world, key, "That is a 2D plane-stress model: it is set up on the part check.")
-    await chat.engineer_reply(world.sid, key, owner_id="alice", organization_id="")
-    assert not EC.owns(world.row) and world.queued == []
-
-
 # ------------------------------------------------------------------------- 3. a turn nobody typed quotes no user
 @pytest.mark.parametrize("text", [EC.PART_READ_TEXT, EC.PART_NOT_READ_TEXT,
                                   RS.FOLLOW_TEXT.format(what="an FEA solid (structural)")])
@@ -270,7 +255,7 @@ async def test_no_rule_question_s_buttons_under_opus_s_replies(world):
     world.row.messages.append({"role": "assistant", "content": CHECK_FAILED_LINE})
     assert pm.choices_for(CHECK_FAILED_LINE)                    # (the rule's buttons exist...)
     assert await chat._last_choices(world.row) == []            # (...and are never sent on Opus's part)
-    shell = _session(world.sid, [], messages=pm.with_route_set(
-        [{"role": "user", "content": "a shell model with CQUAD4 for Femap"}], "fea", opus=False))
-    shell.messages.append({"role": "assistant", "content": CHECK_FAILED_LINE})
-    assert await chat._last_choices(shell) == pm.choices_for(CHECK_FAILED_LINE)     # (a kept route keeps them)
+    kept = _session(world.sid, [], messages=[{"role": "user", "content": "cool this box"}],
+                    geometry_source=step_upload())
+    kept.messages.append({"role": "assistant", "content": CHECK_FAILED_LINE})
+    assert await chat._last_choices(kept) == pm.choices_for(CHECK_FAILED_LINE)     # (a kept route keeps them)

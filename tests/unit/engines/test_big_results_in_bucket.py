@@ -309,6 +309,47 @@ def test_the_streamed_bundle_is_the_same_archive_byte_for_byte(tmp_path, small_f
     assert b"".join(BF.bundle_chunks(entries, bucket.reader)) == streamed
 
 
+def test_an_archive_never_reads_what_a_link_points_at(tmp_path):
+    """The bundle and the second-look archive both leave links out before this; the writer does not follow one either."""
+    outside = tmp_path / "outside.txt"
+    outside.write_text("not yours")
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "a").symlink_to(outside)
+    with pytest.raises(BF.KeptFileError, match="ws/a is a link"):
+        b"".join(BF.bundle_chunks([("ws/a", ws / "a", None)]))
+
+
+def test_bytes_in_memory_are_one_gzip_member_whatever_their_length(monkeypatch):
+    monkeypatch.setattr(BF, "PACK_PIECE_BYTES", 1000)
+    for n in (0, 1, 999, 1000, 1001, 12345):
+        data = bytes(i * i % 251 for i in range(n))
+        packed = BF.gzipped(data)
+        assert gzip.decompress(packed) == data and packed == BF.gzipped(data), n
+
+
+@pytest.mark.parametrize("level", [1, BF.BUNDLE_LEVEL])
+def test_a_bundle_packed_on_every_core_is_tarfiles_own_archive(tmp_path, monkeypatch, level):
+    """Files of every length about a piece's, one packed already, a record made in memory: what is in the archive is byte
+    for byte what tarfile would write, however many cores pack it."""
+    import os
+    monkeypatch.setattr(BF, "PACK_PIECE_BYTES", 4096)
+    ws = tmp_path / "ws"
+    (ws / "sub").mkdir(parents=True)
+    for n in (0, 1, 511, 512, 4095, 4096, 4097, 40000):
+        (ws / "sub" / f"f{n}").write_bytes(b"0123456789 abc\n" * (n // 15) + b"x" * (n % 15))
+    (ws / "sub" / "packed.zip").write_bytes(os.urandom(50000))
+    expected = _tarfile_bundle(ws, ["sub"], "c")
+    entries = BF.bundle_entries(ws, ["sub"], "c")
+    one = b"".join(BF.bundle_chunks(entries, level=level))
+    assert gzip.decompress(one) == expected
+    monkeypatch.setattr(BF, "_cores", lambda: 1)
+    assert b"".join(BF.bundle_chunks(entries, level=level)) == one, "the cores must not show in the bytes"
+    with tarfile.open(fileobj=io.BytesIO(b"".join(BF.bundle_chunks([("note.json", b"{}", None), *entries]))), mode="r|gz") as tf:
+        first = tf.next()
+        assert (first.name, first.size, first.mtime, first.isreg()) == ("note.json", 2, 0, True)
+
+
 def test_a_file_over_8_gib_gets_the_header_tarfile_would_write():
     ti = tarfile.TarInfo("gmsh_case/mesh.inp")
     ti.size, ti.mode = 9 * 1024 ** 3, 0o644

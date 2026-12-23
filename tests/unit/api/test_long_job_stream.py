@@ -86,14 +86,26 @@ def test_the_log_expires_so_redis_does_not_grow_without_bound():
         "the event log must outlive a long mesh run, or a reload loses the timeline")
 
 
-def test_screenshot_bytes_are_streamed_live_but_not_persisted():
+def test_a_big_screenshots_bytes_are_streamed_live_but_not_persisted():
+    from meshpipeline.adapters.event_stream.redis import DURABLE_PICTURE_MAX
     p = _pub("j1", "reviewer")
-    p.screenshot("A" * 5000)
+    big = "A" * (DURABLE_PICTURE_MAX + 1)
+    p.screenshot(big)
 
     stored = json.loads(p._redis.lists[log_key_for("j1")][0])
     assert stored["type"] == "screenshot" and "image" not in stored
     live = json.loads(p._redis.published[0][1])
-    assert live["image"] == "A" * 5000
+    assert live["image"] == big
+    assert live["seq"] == stored["seq"], "live and stored disagree on seq - cursor breaks"
+
+
+def test_a_small_screenshot_is_in_the_log_too_so_a_reopened_run_shows_what_its_review_looked_at():
+    p = _pub("j1", "reviewer")
+    p.screenshot("A" * 5000)
+
+    stored = json.loads(p._redis.lists[log_key_for("j1")][0])
+    live = json.loads(p._redis.published[0][1])
+    assert stored["image"] == live["image"] == "A" * 5000
     assert live["seq"] == stored["seq"], "live and stored disagree on seq - cursor breaks"
 
 

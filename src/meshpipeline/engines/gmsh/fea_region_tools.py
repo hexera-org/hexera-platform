@@ -3667,16 +3667,17 @@ def apply_tool(mesh, cad, name: str, args: dict) -> ToolResult:
 
 
 # ------------------------------------------------------------------------------------------------ writing
-def write_msh(mesh, cad: Cad | None, path: str | Path, *, keep_model: bool = False) -> None:
+def write_msh(mesh, cad: Cad | None, path: str | Path | None, *, keep_model: bool = False) -> None:
     """The mesh as a gmsh .msh in a model on the CAD's entities (one volume per element volume, the boundary
-    triangles on their CAD faces; 6-node triangles for a 10-node mesh), as the route's viewer reads it."""
+    triangles on their CAD faces; 6-node triangles for a 10-node mesh), as the route's viewer reads it. `path` None: the
+    model alone (with keep_model), for the caller to add its groups and write."""
     import gmsh
 
     from meshpipeline.engines.gmsh.abaqus_deck import GMSH_TET10_TO_SOLVER, non_tet
     if non_tet(mesh):
         _write_msh_mixed(mesh, path, keep_model=keep_model)
         return
-    _ensure_gmsh()
+    mine = _ensure_gmsh() and not keep_model
     ix = _Ix(mesh)
     gmsh.model.add(f"fea_region_out_{id(mesh)}")
     vols = sorted({int(v) for v in np.asarray(mesh.element_volume).tolist()})
@@ -3718,9 +3719,12 @@ def write_msh(mesh, cad: Cad | None, path: str | Path, *, keep_model: bool = Fal
         nxt += len(conn)
     gmsh.model.addPhysicalGroup(3, vols, name="solid")
     gmsh.model.addPhysicalGroup(2, [int(t) for t in tags], name="free")
-    gmsh.write(str(path))
+    if path is not None:
+        gmsh.write(str(path))
     if not keep_model:
         gmsh.model.remove()
+    if mine:
+        gmsh.finalize()
 
 
 def _bounding_faces(mesh, vols: list[int], tags: list[int]) -> dict[int, list[int]]:
@@ -3742,7 +3746,7 @@ def _bounding_faces(mesh, vols: list[int], tags: list[int]) -> dict[int, list[in
     return out
 
 
-def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> None:
+def _write_msh_mixed(mesh, path: str | Path | None, *, keep_model: bool = False) -> None:
     """write_msh for a mesh holding hexahedra, prisms or pyramids (abaqus_deck.SolidMesh.element_nodes): every kind
     as gmsh's own element type in gmsh's node order, and the boundary triangles and quadrilaterals on their CAD faces
     (6-node triangles and 8-node quadrilaterals, on the elements' own midside nodes, for a quadratic mesh)."""
@@ -3810,7 +3814,8 @@ def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> Non
             nxt += len(conn)
     gmsh.model.addPhysicalGroup(3, vols, name="solid")
     gmsh.model.addPhysicalGroup(2, [int(t) for t in tags], name="free")
-    gmsh.write(str(path))
+    if path is not None:
+        gmsh.write(str(path))
     if not keep_model:
         gmsh.model.remove()
 

@@ -1495,13 +1495,13 @@ def cfmesh_wall(ask: Ask, wall_cell: float, max_cell: float, floor: float) -> tu
     its time, the background cell) for the user's size at the walls and their smallest cell. cfMesh lands on
     max / 2^n: with no background size of the user's, the background is nudged (under 1.42 times either way) to the
     wall size times a whole power of two, so the walls land on the size asked; with one, the nearest halving, said."""
-    from meshpipeline.engines.cfmesh.cfmesh_runner import octree_cell, snap_to_octree
+    from meshpipeline.engines.cfmesh.cfmesh_runner import background_for, octree_cell, snap_to_octree
 
     fit = True
     if ask.wall_m is not None:
         w = float(ask.wall_m)
         if ask.global_m is None and ask.max_m is None and 0 < w < max_cell:
-            max_cell = w * 2.0 ** round(math.log2(max_cell / w))
+            max_cell = background_for(max_cell, w)
         n = max(0, round(math.log2(max_cell / w))) if w < max_cell else 0
         target = max_cell / 2.0 ** n
         wall_cell, fit = snap_to_octree(max_cell, target), False

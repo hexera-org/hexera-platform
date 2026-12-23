@@ -207,6 +207,8 @@ export async function mountPartsView(host, payload, opts = {}) {
     if (sig === camSig) return;
     camSig = sig; soon(); tip.hidden = true;
   });
+  // A NEW SIZE IS A NEW PICTURE TOO: with the camera the user's own, a resize moves nothing the signature reads
+  canvas.resized = soon;
 
   /* THE TAGS: the coloured parts' numbers, where each is seen; a part behind others has none. A row of many
      parts gets one tag per cluster of them. Rings round areas too small to see. */

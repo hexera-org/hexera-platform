@@ -3,7 +3,7 @@
 # numbers are the shell's element count and worst element shape with no "Walls OK", the status line says in one
 # plain line it is a mid-surface shell with each element's wall thickness in the file, and nothing on the screen
 # speaks of tetrahedra or elements through a wall.
-# Boundaries: the shell made here by the real FEA driver and shell run on a small T-joint, finalized and turned into
+# Boundaries: the sheet made here by the real run and Opus's recorded turns on a small T-joint, finalized and turned into
 # the viewer payload by the backend's own code; only the network is stood in for.
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def shell_payload(tmp_path_factory):
     pytest.importorskip("OCP.BRepPrimAPI")
     pytest.importorskip("gmsh")
     from tests import shell_fixtures as sf
-    from tests.unit.engines.test_shell_delivery import _drive, _stage
+    from tests.unit.engineer.test_mesh_as import sheet_run
 
     from meshpipeline.application.viewer_payload import build_viewer_payload
     from meshpipeline.engines import shell_run
@@ -32,11 +32,10 @@ def shell_payload(tmp_path_factory):
 
     mp = pytest.MonkeyPatch()
     try:
-        ws = _stage(sf.t_joint(), tmp_path_factory.mktemp("shell_result") / "ws")
-        ok, _m, calls = _drive(ws, mp, {"purpose": "structural", "fea_mesh_as": "shell"})
+        folder = tmp_path_factory.mktemp("shell_result")
+        ws, _told = sheet_run(folder, sf.write_step(sf.t_joint(), folder / "joint.step"), mp)
     finally:
         mp.undo()
-    assert ok and calls == []
     assert finalize(str(ws), [], "gmsh", domain="structural FEA")["success"]
     return build_viewer_payload(ws)["surface"], shell_run.read(ws)
 

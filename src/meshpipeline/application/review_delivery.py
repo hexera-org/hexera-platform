@@ -214,6 +214,12 @@ def _engine_of(manifest: Mapping, entry: Mapping, state: Mapping) -> str:
             or str(state.get("engine") or ""))
 
 
+def mesher_built(state: Mapping) -> str:
+    """The mesher this run's result names: of a mesh, the one its own manifest says built it; the run's otherwise."""
+    held = state.get("mesh_manifest") if state.get("executor_success") is True else None
+    return _engine_of(held if isinstance(held, Mapping) else {}, {}, state)
+
+
 def candidates(state: Mapping) -> list[Candidate]:
     """Every attempt of this run that produced a complete, valid mesh still on disk."""
     out: list[Candidate] = []

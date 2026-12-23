@@ -70,6 +70,24 @@ def test_the_render_records_the_plan_and_the_run_reads_its_cap(tmp_path):
     assert not (tmp_path / R.RUN_PLAN_FILE).exists() and R.planned_run_cap(tmp_path) is None
 
 
+def test_the_cells_of_a_region_with_its_own_size_are_in_the_plan_the_brake_reads(tmp_path):
+    # (lab, 22 Dec: 0.849 mm asked in a box round a bar was planned at 0.1 M cells, stopped at 0.78 M, and told as a mesher killed)
+    from meshpipeline.engineer.foam_spot import too_big
+    region = {"name": "C1_0", "type": "box", "centre": [7, 5, 5], "lengthX": 1.0, "lengthY": 0.5, "lengthZ": 0.5, "cellSize": 0.01}
+    got = {}
+    for name, features in (("without", []), ("with", [region])):
+        (tmp_path / name).mkdir()
+        out = R.render_cfmesh_case(tmp_path / name, surface_file="geom.fms", wall_patch="body", patches=BODY, body_bbox=None, L=1.0,
+                                   domain_min=[0, 0, 0], domain_max=[14, 11, 11], strategy={"wall_cell": 0.02, "features": features},
+                                   cell_budget=8_000_000, max_halvings=R.EXTERNAL_MAX_HALVINGS, wall_area=1.6)
+        got[name] = json.loads((tmp_path / name / R.RUN_PLAN_FILE).read_text())["estimated_cells"]
+    far = out["max_cell_size"]                                      # (with its steps back to the background, as it is built)
+    built = R._planned_total(base=0.0, narrow=[], wall_cell=0.02, max_cell=far, features=R._stepped([region], far))
+    assert got["with"] - got["without"] == pytest.approx(built, rel=1e-3) and built > 0.25 / R.octree_cell(far, 0.01) ** 3
+    said = too_big({"stage": "from the octree", "cells": 784_980, "budget": 113_272})
+    assert "stopped at 784,980 cells" in said and "113,272 it was planned for" in said
+
+
 def test_a_plan_past_the_cloud_run_wall_goes_to_a_vm_before_anything_is_made_coarser(tmp_path):
     # 40 m2 of wall at 2 mm: ~60M cells, hours of cfMesh. It used to be made coarser until it fit
     # 50 minutes; now it is planned as asked and sent to a VM, which has no wall (RUN-5)

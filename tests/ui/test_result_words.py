@@ -12,7 +12,7 @@ def test_a_typed_ask_missed_reads_the_same_everywhere_and_never_as_a_pass(live):
     out = live.evaluate("""(async () => {
       const O = await import('/static/js/render/outcome.js');
       const { verdictOf } = await import('/static/js/viewer/result_panel.js');
-      const { reviewEnd, reviewMark } = await import('/static/js/render/review_row.js');
+      const { reviewEnd } = await import('/static/js/render/review_row.js');
       const { createRunProgress } = await import('/static/js/render/run_progress.js');
       const asks = {missed: 1, total: 3};
       const data = {pass: true, reviewOutcome: 'asks_not_met', asks, concerns: [], notes: [], findings: []};
@@ -27,17 +27,17 @@ def test_a_typed_ask_missed_reads_the_same_everywhere_and_never_as_a_pass(live):
         panel: verdictOf({outcome: 'asks_not_met', asks, withNotes: []}),
         panelOld: verdictOf({outcome: 'asks_not_met', asks: null}),
         notes: verdictOf({outcome: 'passed_with_notes', withNotes: ['x']}),
-        review: end.verdict, mark: reviewMark(end, {checks: {bad: []}}),
+        review: end.verdict,
         box: m.view().current,
         chat: head(O.outcomeHtml('Mesh generation completed successfully.', {asks, notes: false})),
       };
     })()""")
     said = "1 of the 3 things you asked for was not met"
     assert out["words"] == [said, "2 things you asked for were not met", "the one thing you asked for was not met", "", ""]
-    assert out["panel"]["cls"] == "warn" and out["panel"]["head"] == f"Delivered, but {said}.", out["panel"]
-    assert "Passed" not in out["panelOld"]["head"] and out["panelOld"]["cls"] == "warn", out["panelOld"]
+    assert out["panel"]["cls"] == "pass" and out["panel"]["head"] == f"Delivered, but {said}.", out["panel"]
+    assert out["panelOld"]["head"] == "Delivered, but something you asked for was not met.", out["panelOld"]
     assert out["notes"]["head"] == "Passed with notes.", "our own limits past their mark stay a pass with notes"
-    assert out["review"] == f"Delivered, but {said}." and out["mark"] == "warn"
+    assert out["review"] == f"Delivered, but {said}."
     assert out["box"] == f"Mesh ready in 9 min, but {said}", out["box"]
     assert out["chat"] == f"Mesh ready, but {said}."
 

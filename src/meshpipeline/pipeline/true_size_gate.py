@@ -23,7 +23,7 @@ WALL_ROLES = ("wall",)
 
 def wall_patch_box_mm(workspace, manifest: Mapping | None) -> tuple | None:
     """The delivered mesh's wall patches' box in mm, measured on the mesh itself (engines/cad_fidelity.mesh_patches:
-    the boundary as foamToVTK wrote it, else Gmsh's or VMTK's file). The wall patches are those the manifest types as
+    the boundary's own files, else Gmsh's or VMTK's file). The wall patches are those the manifest types as
     walls; None when there are none or nothing can be read."""
     roles = (manifest or {}).get("patch_types") if isinstance(manifest, Mapping) else None
     walls = {str(n) for n, r in (roles or {}).items() if str(r).lower() in WALL_ROLES} if isinstance(roles, Mapping) \

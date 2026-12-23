@@ -206,7 +206,7 @@ def _skin_run(spec: dict, code: str) -> None:
     with open(os.path.join(spec["data_dir"], "spot.json"), encoding="utf-8") as fh:
         spot = json.load(fh)
     room = {"__name__": "__main__", "np": np, "NODES": z["P"], "TRIANGLES": z["T"], "PATCH": z["L"],
-            "PATCHES": [str(n) for n in z["names"]], "PART_TO_MM": float(spot.pop("part_to_mm", 1.0)), "SPOT": spot,
+            "PATCHES": [str(n) for n in z["names"]], **({"FACE": z["F"]} if "F" in z else {}), "PART_TO_MM": float(spot.pop("part_to_mm", 1.0)), "SPOT": spot,
             "PART": next((os.path.join(spec["data_dir"], f) for f in os.listdir(spec["data_dir"]) if f.startswith("part.")), None), "CORES": int(spec.get("cores") or 1)}
     exec(compile(code, "<opus>", "exec"), room)  # noqa: S102 - the jailed child exists to run it
     T = np.asarray(room["TRIANGLES"], dtype=np.int64).reshape(-1, 3)
@@ -227,11 +227,16 @@ def _mesh_run(spec: dict, code: str) -> None:
     part = os.path.join(spec["data_dir"], "part.brep")
     gmsh.model.add("part")
     gmsh.option.setString("Geometry.OCCTargetUnit", "")
+    if os.path.exists(os.path.join(spec["data_dir"], "triangles.npz")):
+        return _triangle_run(spec, code, gmsh, np)
     gmsh.model.occ.importShapes(part)
     gmsh.model.occ.synchronize()
     if os.path.exists(os.path.join(spec["data_dir"], "surface.npz")):
         return _spot_run(spec, code, gmsh, np, part)
-    dim, own = int(spec.get("dim") or 3), set(gmsh.model.getEntities())
+    if os.path.exists(os.path.join(spec["data_dir"], "open.json")):
+        return _between_run(spec, code, gmsh, np)
+    # (`own`, a part's surfaces, never a shell's; a file with no solid in it IS a mid-surface, whose faces are the walls)
+    dim, own = int(spec.get("dim") or 3), set(gmsh.model.getEntities()) if gmsh.model.getEntities(3) else set()
     exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "PART": part,  # noqa: S102 - the jailed child exists to run it
                                            "CORES": int(spec.get("cores") or 1)})
     if dim == 2:
@@ -247,20 +252,64 @@ def _mesh_run(spec: dict, code: str) -> None:
         if not any(gmsh.model.mesh.getElements(*e)[0] for e in new):
             raise RuntimeError("the script drew no surface of its own, or left none meshed")
     else:
-        if not gmsh.model.mesh.getElements(3)[0]:
-            gmsh.model.mesh.generate(3)
-        if not gmsh.model.mesh.getElements(3)[0]:
-            raise RuntimeError("the script left no volume mesh")
-        ents = gmsh.model.getEntities()
+        ents = _filled(gmsh)
+    _written(spec, gmsh, np, ents)
+
+
+def _filled(gmsh) -> list:
+    """Every entity, with a volume mesh on it: gmsh's own when the script left none."""
+    if not gmsh.model.mesh.getElements(3)[0]:
+        if not gmsh.model.getEntities(3):
+            raise RuntimeError("the script left no solid and no volume mesh")
+        gmsh.model.mesh.generate(3)
+    if not gmsh.model.mesh.getElements(3)[0]:
+        raise RuntimeError("the script left no volume mesh")
+    return gmsh.model.getEntities()
+
+
+def _triangle_run(spec: dict, code: str, gmsh, np) -> None:
+    """A MESHING SCRIPT ON A PART THAT IS TRIANGLES AND NO CAD (engineer/script_part): gmsh open on them, a discrete surface
+    for each face by its own number, a volume for each solid they close."""
+    with np.load(os.path.join(spec["data_dir"], "triangles.npz"), allow_pickle=False) as f:
+        P, T, F, solids = (f[k] for k in ("P", "T", "F", "solids"))
+    done, model = np.zeros(len(P), dtype=bool), gmsh.model
+    for s in np.unique(F).tolist():
+        model.addDiscreteEntity(2, s)
+        mine = np.unique(T[F == s])
+        new = mine[~done[mine]]
+        done[new] = True
+        model.mesh.addNodes(2, s, (new + 1).tolist(), P[new].ravel().tolist())
+    for s in np.unique(F).tolist():
+        model.mesh.addElementsByType(s, 2, [], (T[F == s] + 1).ravel().tolist())
+    model.mesh.createTopology(False, True)
+    for v in np.unique(solids[:, 0]).tolist():
+        on, loops = {s: set(np.unique(T[F == s]).tolist()) for s in solids[solids[:, 0] == v][:, 1].tolist()}, []
+        while on:                               # (faces that hang together are one shell, the outer one first)
+            s, nodes = on.popitem()
+            group = [s]
+            while more := [k for k, n in on.items() if n & nodes]:
+                for k in more:
+                    nodes |= on.pop(k)
+                    group.append(k)
+            loops.append((-float(np.linalg.norm(np.ptp(P[sorted(nodes)], axis=0))), sorted(group)))
+        model.geo.addVolume([model.geo.addSurfaceLoop(g) for _size, g in sorted(loops)], v)
+    model.geo.synchronize()
+    exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "NODES": P, "TRIANGLES": T,  # noqa: S102 - the jailed child exists to run it
+                                           "FACE": F, "CORES": int(spec.get("cores") or 1)})
+    _written(spec, gmsh, np, _filled(gmsh))
+
+
+def _written(spec: dict, gmsh, np, ents: list) -> None:
+    """The mesh on these entities as plain arrays."""
     place, size, start, tags, xyz, blocks, conn, at = [], [], [0], [], [], [], [], 0
     for i, (d, t) in enumerate(ents):
-        if d == 0:
-            place.append(gmsh.model.getValue(0, t, []))
-            size.append(0.0)
-        else:
-            place.append(gmsh.model.occ.getCenterOfMass(d, t))
-            size.append(gmsh.model.occ.getMass(d, t))
         nt, nx, _p = gmsh.model.mesh.getNodes(d, t)
+        try:
+            place.append(gmsh.model.getValue(0, t, []) if d == 0 else gmsh.model.occ.getCenterOfMass(d, t))
+            size.append(0.0 if d == 0 else gmsh.model.occ.getMass(d, t))
+        except Exception:  # noqa: BLE001 - not of the CAD kernel (triangles): where its nodes are, and no size
+            place.append(np.asarray(nx).reshape(-1, 3).mean(axis=0) if len(nt) else np.zeros(3))
+            size.append(-1.0)
         tags.append(np.asarray(nt, dtype=np.int64))
         xyz.append(np.asarray(nx, dtype=float))
         start.append(start[-1] + len(nt))
@@ -331,6 +380,42 @@ def _spot_run(spec: dict, code: str, gmsh, np, part: str) -> None:
              node_start=np.array(start, dtype=np.int64), node_tags=own, xyz=np.concatenate(pts),
              blocks=np.array(blocks, dtype=np.int64), conn=conn, other_tags=other,
              other_xyz=np.array([mesh.getNode(int(n))[0] for n in other], dtype=float).reshape(-1, 3))
+
+
+def _between_run(spec: dict, code: str, gmsh, np) -> None:
+    """A SCRIPT FOR WALLS THAT DO NOT MEET (engines/shell_whole.between): gmsh open on the mid-surface, its walls (WALLS)
+    and their open edges (OPEN) by name; the surfaces the code draws, never the walls, are written as a BREP."""
+    with open(os.path.join(spec["data_dir"], "open.json"), encoding="utf-8") as fh:
+        told = json.load(fh)
+    own = set(gmsh.model.getEntities())
+    faces = sorted(t for d, t in own if d == 2)         # (numbered in the file's order, which is the names')
+    if len(faces) != len(told["walls"]):
+        raise RuntimeError(f"the mid-surface opened with {len(faces)} surfaces where it has {len(told['walls'])}")
+    walls: dict = {}
+    for t, name in zip(faces, told["walls"], strict=True):
+        walls.setdefault(name, []).append(t)
+    round_ = {t: [c for _d, c in gmsh.model.getBoundary([(2, t)], combined=False, oriented=False)] for t in faces}
+    held = [c for cs in round_.values() for c in cs]
+    opened: dict = {}
+    for name, points in told["open"].items():
+        free = sorted({c for t in walls[name] for c in round_[t] if held.count(c) == 1})
+        for p in points if free else []:
+            c = min(free, key=lambda c, p=p: float(np.linalg.norm(np.array(gmsh.model.getClosestPoint(1, c, p)[0]) - p)))
+            if c not in opened.setdefault(name, []):
+                opened[name].append(c)
+    metal = os.path.join(spec["data_dir"], "metal.brep")
+    exec(compile(code, "<opus>", "exec"), {"__name__": "__main__", "gmsh": gmsh, "np": np, "WALLS": walls, "OPEN": opened,  # noqa: S102 - the jailed child exists to run it
+                                           "PART": metal if os.path.exists(metal) else None,
+                                           "CORES": int(spec.get("cores") or 1)})
+    occ = gmsh.model.occ
+    occ.synchronize()
+    drawn = [e for e in occ.getEntities(2) if e not in own]
+    if not drawn:
+        raise RuntimeError("the script drew no surface of its own (gmsh.model.occ)")
+    occ.remove(occ.getEntities(3))
+    occ.remove([e for e in occ.getEntities(2) if e not in drawn])
+    occ.synchronize()
+    gmsh.write(os.path.join(spec["out_dir"], "mesh.brep"))
 
 
 def _own_words() -> str:

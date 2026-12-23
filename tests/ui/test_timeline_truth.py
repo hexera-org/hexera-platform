@@ -105,13 +105,14 @@ def test_a_review_that_sends_the_mesh_back_reads_sent_back_never_a_tick(live):
     # the new attempt says why in one line, under its own heading "Attempt N of M"
     assert "The last try stopped: the review asked for changes · building it again" in out["sent"]["lanes"][3]["said"]
     assert out["sent"]["lanes"][3]["said"].endswith("Attempt 3 of 3"), out["sent"]["lanes"][3]["said"]
+    # delivered: green, and the words say with concerns (Areen, 22 Dec: "I only want it to be green or red")
     end = out["end"]
     assert marks(end) == [(ROWS[0], "skip"), (ROWS[1], "done"), (ROWS[2], "skip"),
-                        (ROWS[3], "done"), (ROWS[4], "warn")], marks(end)
+                        (ROWS[3], "done"), (ROWS[4], "done")], marks(end)
     assert end["attempts"].count("Attempt 2") == 3, "each row's steps set the second attempt apart"
     assert "Took 2 attempts." in end["lanes"][3]["said"]
     assert end["title"] == "Mesh ready, with concerns" and end["count"] == "2 attempts"
-    assert "r-concerns" in end["head"], "the header's mark did not take the verdict's colour"
+    assert "r-pass" in end["head"], end["head"]
 
 
 def test_a_failed_run_never_wears_a_tick_on_its_review_or_its_header(live):

@@ -66,7 +66,6 @@ def _case(tmp_path: Path) -> tuple[Path, Path]:
 def quiet_native(monkeypatch):
     monkeypatch.setattr(N, "_rank_count", lambda **_k: 4)
     monkeypatch.setattr(N, "_measure", lambda *_a, **_k: None)
-    monkeypatch.setattr(N, "_export_volume_timed", lambda *_a, **_k: 0.0)
 
 
 def _unwritable(tmp_path: Path) -> Path:

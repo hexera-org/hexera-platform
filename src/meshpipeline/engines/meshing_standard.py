@@ -19,12 +19,6 @@
            the standard's is told as not applied. Every row of the set says where it came from.
     STD-3  NOTHING IN EITHER, NOTHING CHANGES. With no standard the notes' section is returned as it was read: every
            plan, mesh and record is byte for byte the run before the standard existed.
-    STD-4  THE STAGE HAS THE LAST WORD ON A SHELL'S ELEMENTS. The shell line's "Elements: Quads | Triangles" (SHSTAGE-8,
-           application/shell_elements) is one more source of the same field, after the notes: rules < settings < notes
-           < the stage, for the shell element kind only. Triangles: triangles only, whatever the notes or settings
-           said of quads (told as not applied). Quads: quad-dominant, as the rules make it - a "quads only" or a share
-           of triangles from the notes or settings stays (Quads covers both); only a "triangles only" gives way. No
-           click on the stage (the control left where it started): nothing changes.
 
 A per-part size stays the notes' own (engines/fea_part_sizes reads the notes' phrases against the parts): a part the
 notes size keeps its size, and a global size from the standard covers the rest (engines/fea_requirements.whole_sizes).
@@ -351,14 +345,11 @@ def route_of(state: Mapping | None) -> str:
     return "fea" if is_fea((state or {}).get("purpose")) else FLOW
 
 
-def here_of(state: Mapping | None, route: str) -> str:
-    """STD-5: the kind of mesh this run builds on its route - "solid", "shell" or "mixed" (both) on the FEA route
-    (engines/fea_driver.mesh_as_of: a shell only when the user's words asked for one), "" elsewhere. STD-new1: a
-    standard's lines are applied only to the kind of mesh they are written for (_fits)."""
-    if route != "fea":
-        return ""
-    from meshpipeline.engines.fea_driver import mesh_as_of
-    return mesh_as_of(state)
+def here_of(route: str) -> str:
+    """STD-5: the kind of mesh a run made from the notes builds on its route: "solid" on the FEA route, "" elsewhere (what
+    Opus's runs are meshed as is on the card). STD-new1: a standard's lines are applied only to the kind of mesh they are
+    written for (_fits)."""
+    return "solid" if route == "fea" else ""
 
 
 def _section_for_guidance(std: Mapping, route: str, state: Mapping) -> dict | None:
@@ -389,7 +380,7 @@ def guidance(state: Mapping | None, route: str | None = None) -> list[dict]:
         return []
     r = route_of(state) if route is None else route
     sec = _section_for_guidance(std, r, state or {})
-    return guidance_split(sec, r, here_of(state, r))[0] if sec else []
+    return guidance_split(sec, r, here_of(r))[0] if sec else []
 
 
 def guidance_notes(state: Mapping | None, route: str | None = None) -> list:
@@ -520,7 +511,7 @@ async def decide_and_base(state: Mapping, *, route: str = "", job_id: str = "", 
         return MR.with_spec(got, state, route=route) or got, MR.section("none")
     started = time.monotonic()
     user_id = str((state or {}).get("user_id") or "")
-    here = here_of(state, route)
+    here = here_of(route)
     try:
         settings = (await read(std, route=route, job_id=job_id, run=run, enabled=enabled, wait_s=wait_s,
                                user_id=user_id, here=here)) if str(std.get("text") or "").strip() else MR.section("none")
@@ -1072,16 +1063,13 @@ def decisions(sec: Mapping | None, stage: str = "notes") -> list[dict]:
 # the stage's element choice for a shell (STD-4)
 # #
 
-RULE_STAGE = "STD-4"
-#: the pipeline state field the stage's pick reaches the run in (application/shell_elements.confirmed)
-STAGE_KEY = "fea_shell_elements"
-#: the stage's two choices
+#: the two kinds a team's standard says
 QUADS, TRIANGLES = "quads", "triangles"
 PICKS = (QUADS, TRIANGLES)
 #: the element-kind rows of the set (engines/mesh_requirements)
 _SHELL_KIND_FIELDS = ("quads_only", "triangles_only", "max_triangle_percent")
 #: where a value came from, in the words the user reads
-_FROM_WORDS = {"stage": "chosen on the stage", "notes": "from your notes", "settings": "from your settings",
+_FROM_WORDS = {"notes": "from your notes", "settings": "from your settings",
                "default": "the default"}
 
 
@@ -1113,7 +1101,7 @@ def switched(settings: dict, kind: str) -> dict:
 
 
 def pick_of(value) -> str:
-    """A stage pick read strictly: "quads", "triangles", or "" (nothing picked)."""
+    """A standard's pick read strictly: "quads", "triangles", or "" (nothing picked)."""
     v = str(value or "").strip().lower()
     return v if v in PICKS else ""
 
@@ -1123,54 +1111,10 @@ def _from(row: Mapping) -> str:
     return str(row.get("from") or "notes")
 
 
-def stage(sec: dict, pick) -> dict:
-    """STD-4: the section with the stage's element pick applied - the SAME field the notes and settings set
-    (requirements' kind.shell, its row from "stage"). No pick: the section itself, the same object (nothing changes).
-    A section nothing was read into ("none", or the AI not answering) becomes a "used" one holding only the pick."""
-    p = pick_of(pick)
-    if not p:
-        return sec
-    used = sec.get("status") == "used"
-    before = MR.words(sec)
-    req = copy.deepcopy(dict(sec.get("requirements") or MR.empty())) if used else MR.empty()
-    req.setdefault("kind", {"shell": None, "tria_percent_max": None, "order": None})
-    req.setdefault("rows", [])
-    gone = [dict(r) for r in req["rows"] if r.get("field") in _SHELL_KIND_FIELDS
-            and (p == TRIANGLES or r.get("field") == "triangles_only")]
-    for r in gone:
-        _drop_row(req, r)
-    told = [f"{r['asked']} ({'your settings' if _from(r) == 'settings' else 'your notes'}) - you chose "
-            f"{p.capitalize()} on the stage" for r in gone]
-    if p == TRIANGLES:
-        req["kind"]["shell"] = TRIANGLES
-        req["kind"]["tria_percent_max"] = None
-        req["rows"].append({"id": "e1", "field": "triangles_only", "quote": "", "asked": MR.KIND_WORDS[TRIANGLES],
-                            "from": "stage"})
-    out = MR.section("used", requirements=req, dropped=list(sec.get("dropped") or []) if used else [],
-                     not_applied=list(sec.get("not_applied") or []) if used else [],
-                     note=str(sec.get("note") or ""), key=str(sec.get("key") or ""),
-                     source=str(sec.get("source") or "") if used else "stage")
-    for k in ("standard", "stated_unit"):
-        if k in sec:
-            out[k] = copy.deepcopy(sec[k])
-    if isinstance(out.get("standard"), dict):
-        came = {rid: v for rid, v in (out["standard"].get("from") or {}).items()
-                if rid not in {str(r.get("id")) for r in gone}}
-        if p == TRIANGLES:
-            came["e1"] = "stage"
-        out["standard"]["from"] = came
-    gone_lines = {f"From your {'settings' if _from(r) == 'settings' else 'notes'}: {r['asked']}." for r in gone}
-    out["lines"] = ([w for w in before if w not in gone_lines] + [f"On the stage: {p}."]
-                    + [f"Not applied: {t}." for t in told])
-    out["stage"] = {"pick": p, "overridden": [{"field": r.get("field"), "asked": r.get("asked"), "from": _from(r)}
-                                              for r in gone]}
-    return out
-
-
 def elements_of(sec: Mapping | None) -> dict:
-    """WHICH SHELL ELEMENTS A RUN MAKES AND WHY, from the section in force (after the stage, STD-4): {"kind": "quads" |
-    "quads_only" | "quad_share" | "triangles", "from": "stage" | "notes" | "settings" | "default", "words":
-    "Triangles, as chosen on the stage."}. Nothing said anywhere: quad-dominant, the default."""
+    """WHICH SHELL ELEMENTS A RUN MAKES AND WHY, from the section in force: {"kind": "quads" |
+    "quads_only" | "quad_share" | "triangles", "from": "notes" | "settings" | "default", "words":
+    "Triangles, from your notes."}. Nothing said anywhere: quad-dominant, the default."""
     s = sec if isinstance(sec, Mapping) else {}
     req = (s.get("requirements") or {}) if s.get("status") == "used" else {}
     k = req.get("kind") or {}
@@ -1183,30 +1127,13 @@ def elements_of(sec: Mapping | None) -> dict:
         kind, said = "quad_share", f"Quads, at most {MR._g(float(k['tria_percent_max']))}% triangles"
     else:
         kind, said = "quads", "Quads"
-    if row is not None:
-        came = _from(row)
-    elif (s.get("stage") or {}).get("pick"):
-        came = "stage"
-    else:
-        came = "default"
+    came = "default" if row is None else _from(row)
     return {"kind": kind, "from": came, "words": f"{said}, {_FROM_WORDS[came]}."}
 
 
-def stage_decisions(sec: Mapping | None, stage_name: str = "notes") -> list[dict]:
-    """The why-record entry of the stage's pick (contracts/decision_record.cite shape): [] with no pick."""
-    st = (sec or {}).get("stage") if isinstance(sec, Mapping) else None
-    if not st:
-        return []
-    got = elements_of(sec)
-    return [{"stage": stage_name, "decided": "shell elements chosen on the stage", "value": st.get("pick"),
-             "rule": RULE_STAGE, "inputs": {"pick": st.get("pick"), "overridden": list(st.get("overridden") or []),
-                                            "in_force": got["kind"]},
-             "words": got["words"]}]
-
-
 __all__ = ["ELSEWHERE_WORDS", "MAX_CHARS", "OFF_WORDS", "PICKS", "QUADS", "RULE_MERGE", "RULE_READ",
-           "RULE_STAGE", "SAVE_WAIT_S", "SOURCE", "STAGE_KEY", "STATE_KEY", "TRIANGLES", "UNREAD_WORDS", "checked",
+           "SAVE_WAIT_S", "SOURCE", "STATE_KEY", "TRIANGLES", "UNREAD_WORDS", "checked",
            "switch_chosen", "switch_of",
            "decide", "decide_and_base", "decisions", "elements_of", "kept_reading", "key_of", "lines", "merge", "messages", "pick_of",
-           "read", "read_at_save", "remark", "snapshot", "snapshot_key", "stage", "stage_decisions", "standard_of",
+           "read", "read_at_save", "remark", "snapshot", "snapshot_key", "standard_of",
            "understood", "words_read"]

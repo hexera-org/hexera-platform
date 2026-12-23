@@ -29,7 +29,6 @@ from meshpipeline.application import fea_check as FC
 from meshpipeline.application import geometry_check as GC
 from meshpipeline.application import mesh_lookup as ML
 from meshpipeline.application import part_matches as PM
-from meshpipeline.application import plan_cost as PC
 from meshpipeline.application import plan_sizes as PS
 from meshpipeline.application.geometry_confirmation import STILL_MEASURING_FEA, preview_hold
 from meshpipeline.contracts import user_notes as UN
@@ -54,15 +53,10 @@ PRE_NOTE = ("0.7603", "0.76", "0.442", "0.589", "11.5", "360")
 
 def _session(sid, words=WORDS, *, made=True):
     notes = UN.clean([UN.make(words, source=UN.SOURCE_CHAT, turn=1)]) if words and made else []
-    row = KP.session(sid=sid, user_notes=notes, request_txt=words if made else None, purpose="structural",
+    row = KP.session(sid=sid, user_notes=notes, request_txt=words if made else None, purpose="conjugate_heat_transfer",
                      dimensionality="3D", messages=[{"role": "user", "content": words}] if words else [])
     KP.assert_kept(row)
     return row
-
-
-@pytest.fixture(autouse=True)
-def _a_shell(monkeypatch):
-    KP.settle_a_shell(monkeypatch)
 
 
 def _key(session):
@@ -119,46 +113,6 @@ def test_a_sizing_that_ended_unsized_leaves_the_reading_not_costed_as_before():
     _check(s.id, {"sized": False, "why": "out of time", "stopped": "clock"})
     _read_before_sizing(s)
     assert ML.notes_state(s.id, s) == ML.NOTES_NOT_COSTED
-
-
-def test_the_reading_is_read_again_the_moment_the_sizing_lands(monkeypatch):
-    s = _session("n8-landed")
-    queued = []
-    monkeypatch.setattr(PM, "enqueue_reading", lambda sid, key, notes, req, **kw: queued.append((sid, key, kw)) or True)
-    # the worker's step: no cost while the stage sizes the part - kept as waiting for it, with what reads it again
-    _check(s.id, _sizing())
-    PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "done", "at": time.time(), "cost_pending": True})
-    assert PM.keep_cost(s.id, _key(s), None, after_sizing={"user_notes": [], "request_txt": WORDS, "owner_id": "u1"})
-    assert PM._read(s.id, PM.MATCHES)[PM.COST_AFTER_SIZING]["owner_id"] == "u1"
-    assert not PM.cost_when_sized(s.id) and not queued          # not sized yet: nothing to read it again against
-    # the sizing lands on the check: the notes are read again at once, not at the user's next message
-    GC._store_json(GC.check_object_key(s.id, "scout.json"),
-                   {"status": GC.STATUS_READY, "session_id": s.id, "written_at": time.time(),
-                    "source": {"sha256": "x"}, "facts": {FC.PLAN_FACT_KEY: _sizing()}})
-    assert GC.store_plan_fact(s.id, "t1", lambda mark: {"sized": True, "full": {}})
-    assert queued and queued[0][:2] == (s.id, _key(s)) and queued[0][2]["owner_id"] == "u1", queued
-    # a reading costed after its sizing is the plan as before
-    PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "done", "at": time.time(), "cost": {"after": {}}})
-    assert PM.waits_for_sizing(PM._read(s.id, PM.MATCHES), s.id) == ""
-
-
-def test_a_reading_kept_before_the_part_became_opus_s_is_never_read_again_when_the_sizing_lands(monkeypatch):
-    """Clean-out wave 4 intake R1: a reading of the notes made on an older route while the stage was still sizing, then
-    the part became Opus's before the plan step (its set_route; the OPUS_STAGE marker follows engineer_chat.owns). The
-    sizing landing reads none of the user's words by rule: Opus reads them itself (as read_owed already does)."""
-    s = _session("r1-opus-sized")
-    queued = []
-    monkeypatch.setattr(PM, "enqueue_reading", lambda sid, key, notes, req, **kw: queued.append(sid) or True)
-    _check(s.id, _sizing())
-    PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "done", "at": time.time(), "cost_pending": True})
-    assert PM.keep_cost(s.id, _key(s), None, after_sizing={"user_notes": [], "request_txt": WORDS, "owner_id": "u1"})
-    assert GC.keep_opus_stage(s.id, {})                         # the part is Opus's now
-    GC._store_json(GC.check_object_key(s.id, "scout.json"),
-                   {"status": GC.STATUS_READY, "session_id": s.id, "written_at": time.time(),
-                    "source": {"sha256": "x"}, "facts": {FC.PLAN_FACT_KEY: _sizing()}})
-    assert GC.store_plan_fact(s.id, "t1", lambda mark: {"sized": True, "full": {}})
-    assert PC.stage_sized(s.id)                                 # sized: only Opus's ownership holds it back
-    assert not PM.cost_when_sized(s.id) and not queued
 
 
 def test_words_typed_before_the_plan_is_made_are_not_in_any_plans_sizes():
@@ -248,20 +202,6 @@ def test_the_size_at_face_13_is_the_size_maps_with_its_reason():
     # a face no zone reaches is the plan's overall size, said so
     other = ML.planned_at(NOTES_PLAN, [{"id": "Face_40"}])["faces"]["Face_40"]
     assert other["planned_size_mm"] == 2.0 and other["size_and_why"].startswith("2 mm - "), other
-
-
-def test_a_settled_plan_answers_the_pick_with_the_size_and_why_the_map_shows():
-    s = _session("n8-settled")
-    _check(s.id, SIZED)
-    PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "done", "at": time.time() - 5, "cost_pending": True})
-    PC.keep_notes_plan(s.id, PC.zones_kept(NOTES_PLAN))
-    PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "done", "at": time.time() - 5, "cost": {"after": {}}})
-    plan = asyncio.run(ML.next_run_plan(s.id, session=s, wait_s=0))
-    assert plan.get("with_your_notes") and not plan.get("pending"), plan
-    face = asyncio.run(ML.at_plan_step(s.id, PICK, session=s, plan=plan))["planned_for_the_next_run"]["faces"]["Face_13"]
-    assert face["planned_size_mm"] == 1.1781, face
-    assert face["size_and_why"].startswith("1.18 mm - ") and "4.5 mm hole needs it to mesh validly" in \
-        face["size_and_why"], face
 
 
 # 3. Proceed's hold: the route's words, counted from the preview, a minute at most

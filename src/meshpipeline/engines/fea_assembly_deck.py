@@ -32,6 +32,16 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engines.deck_rows import (
+    bdf_card,
+    bdf_elements,
+    bdf_nodes,
+    cdb_elements,
+    cdb_nodes,
+    cmblock,
+    inp_elements,
+    inp_nodes,
+)
 from meshpipeline.engines.gmsh.abaqus_deck import (
     TET10_FACE_NODES,
     TET_FACE_CORNERS,
@@ -41,6 +51,7 @@ from meshpipeline.engines.gmsh.abaqus_deck import (
     _coord,
     _write_ids,
 )
+from meshpipeline.engines.number_text import write_lines
 
 NOT_TESTED = "not yet tested in the real solver"
 #: The contact interaction every pair is written with: a default for the user to change.
@@ -687,11 +698,11 @@ def _surface(fh, fs: FaceSet) -> None:
     for lab in range(1, 5):
         sel = np.sort(fs.elements[fs.labels == lab])
         if len(sel):
-            fh.write(f"*ELSET, ELSET={fs.name}_S{lab}\n")
+            write_lines(fh, [f"*ELSET, ELSET={fs.name}_S{lab}"])
             _write_ids(fh, sel)
-    fh.write(f"*SURFACE, NAME={fs.name}, TYPE=ELEMENT\n")
-    fh.writelines(f"{fs.name}_S{lab}, S{lab}\n" for lab in range(1, 5) if (fs.labels == lab).any())
-    fh.write(f"*NSET, NSET={fs.name}\n")
+    write_lines(fh, [f"*SURFACE, NAME={fs.name}, TYPE=ELEMENT",
+                     *(f"{fs.name}_S{lab}, S{lab}" for lab in range(1, 5) if (fs.labels == lab).any()),
+                     f"*NSET, NSET={fs.name}"])
     _write_ids(fh, fs.nodes)
 
 
@@ -773,18 +784,13 @@ def write_inp(path: Path | str, prep: Prepared, *, units: str = "m", source: str
         head.append("** Some contact pairs start overlapping (the CAD parts pass into each other there).")
     head.append("** Every face of every part is a *SURFACE and *NSET named Part_k_Face_j.")
     head += skin_lines(prep, "**")
-    with open(path, "w", encoding="ascii", newline="\n") as fh:
-        fh.write("\n".join(head) + "\n*NODE\n")
-        fh.writelines(f"{int(i)}, {_coord(x)}, {_coord(y)}, {_coord(z)}\n"
-                      for i, (x, y, z) in zip(prep.node_ids.tolist(), prep.xyz.tolist(), strict=True))
-        num = np.arange(1, len(prep.elements) + 1)
+    with open(path, "wb") as fh:
+        write_lines(fh, [*head, "*NODE"])
+        inp_nodes(fh, prep.node_ids, prep.xyz)
         for p in prep.parts:
-            sel = (num >= p["first"]) & (num <= p["last"])
-            fh.write(f"*ELEMENT, TYPE={etype}, ELSET={p['id']}\n")
-            fh.writelines(f"{e}, " + ", ".join(map(str, conn)) + "\n"
-                          for e, conn in zip(num[sel].tolist(), prep.elements[sel].tolist(), strict=True))
-        fh.write("*ELSET, ELSET=solid, GENERATE\n")
-        fh.writelines(f"{p['first']}, {p['last']}, 1\n" for p in prep.parts)
+            write_lines(fh, [f"*ELEMENT, TYPE={etype}, ELSET={p['id']}"])
+            inp_elements(fh, int(p["first"]), prep.elements[int(p["first"]) - 1:int(p["last"])])
+        write_lines(fh, ["*ELSET, ELSET=solid, GENERATE", *(f"{p['first']}, {p['last']}, 1" for p in prep.parts)])
         for fs in prep.faces:
             _surface(fh, fs)
         for j in prep.joints:
@@ -795,33 +801,34 @@ def write_inp(path: Path | str, prep: Prepared, *, units: str = "m", source: str
         for fs in face_groups.values():
             _surface(fh, fs)
         for name, nums in part_groups.items():
-            fh.write(f"*ELSET, ELSET={name}\n" + ", ".join(f"Part_{n}" for n in nums) + "\n")
+            write_lines(fh, [f"*ELSET, ELSET={name}", ", ".join(f"Part_{n}" for n in nums)])
         if contacts:
-            fh.write(f"*SURFACE INTERACTION, NAME={INTERACTION}\n")
-            fh.write("*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=HARD\n")
+            write_lines(fh, [f"*SURFACE INTERACTION, NAME={INTERACTION}",
+                             "*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=HARD"])
             for j in contacts:
-                fh.write(f"** {j.name}: Part_{j.parts[0]} (slave) on Part_{j.parts[1]} (master)"
-                         + (" - they start overlapping" if j.overlap else "") + "\n")
-                fh.write(f"*CONTACT PAIR, INTERACTION={INTERACTION}, TYPE=SURFACE TO SURFACE\n")
-                fh.write(f"{j.sides[0].name}, {j.sides[1].name}\n")
+                write_lines(fh, [f"** {j.name}: Part_{j.parts[0]} (slave) on Part_{j.parts[1]} (master)"
+                                 + (" - they start overlapping" if j.overlap else ""),
+                                 f"*CONTACT PAIR, INTERACTION={INTERACTION}, TYPE=SURFACE TO SURFACE",
+                                 f"{j.sides[0].name}, {j.sides[1].name}"])
         for j in ties:
             tied = tied_nodes(j)
-            fh.write(f"** {j.name}: Part_{j.parts[0]} (slave) tied to Part_{j.parts[1]} (master)"
-                     + (f", the reach set for this pair on the stage, {_coord(j.reach)}" if j.reach and j.reach_set
-                        else f", a small-gap joint - the parts are {_coord(j.reach)} or less apart there" if j.reach else "")
-                     + f"; {len(tied)} of the slave's {len(j.sides[0].nodes)} nodes tied" + _left_out_words(j) + "\n")
+            write_lines(fh, [
+                f"** {j.name}: Part_{j.parts[0]} (slave) tied to Part_{j.parts[1]} (master)"
+                + (f", the reach set for this pair on the stage, {_coord(j.reach)}" if j.reach and j.reach_set
+                   else f", a small-gap joint - the parts are {_coord(j.reach)} or less apart there" if j.reach else "")
+                + f"; {len(tied)} of the slave's {len(j.sides[0].nodes)} nodes tied" + _left_out_words(j)])
             if not len(tied):
-                fh.write(f"** {j.name}: no slave node lies within the tolerance of the master - nothing to tie\n")
+                write_lines(fh, [f"** {j.name}: no slave node lies within the tolerance of the master - nothing to tie"])
                 continue
             # THE NODES TIED, as a node surface (settle_ties): never the master's own, never one twice
-            fh.write(f"*NSET, NSET={j.sides[0].name}_Tied\n")
+            write_lines(fh, [f"*NSET, NSET={j.sides[0].name}_Tied"])
             _write_ids(fh, tied)
-            fh.write(f"*SURFACE, NAME={j.sides[0].name}_Tied, TYPE=NODE\n{j.sides[0].name}_Tied\n")
             tol = tie_tolerance(j)
             # ADJUST=NO: each node is tied where it stands; moving a corner onto the master without its edge
             # midpoints turns elements inside out
-            fh.write(f"*TIE, NAME={j.name}" + (f", POSITION TOLERANCE={_coord(tol)}" if tol else "") + ", ADJUST=NO\n")
-            fh.write(f"{j.sides[0].name}_Tied, {j.sides[1].name}\n")
+            write_lines(fh, [f"*SURFACE, NAME={j.sides[0].name}_Tied, TYPE=NODE", f"{j.sides[0].name}_Tied",
+                             f"*TIE, NAME={j.name}" + (f", POSITION TOLERANCE={_coord(tol)}" if tol else "") + ", ADJUST=NO",
+                             f"{j.sides[0].name}_Tied, {j.sides[1].name}"])
     return {"element_type": etype, "elements": int(len(prep.elements)), "units": units,
             "parts": [{k: p[k] for k in ("id", "name", "first", "last")} for p in prep.parts],
             "face_sets": {f.name: i for i, f in enumerate(prep.faces, start=1)},
@@ -843,7 +850,7 @@ def write_inp(path: Path | str, prep: Prepared, *, units: str = "m", source: str
 
 def write_bdf(path: Path | str, prep: Prepared, *, units: str = "m", source: str = "",
               groups: dict | None = None) -> dict:
-    from meshpipeline.engines.fea_writers import _cards, _f16
+    from meshpipeline.engines.fea_writers import _cards, corner_grids
 
     per = prep.elements.shape[1]
     contacts = _joined(prep.joints)
@@ -874,30 +881,51 @@ def write_bdf(path: Path | str, prep: Prepared, *, units: str = "m", source: str
     if bonds:
         lines += ["$ BONDED: one conformal mesh - the parts share their grids where they touch. Each joint's faces:",
                   *[f"$   {j.name}: BSURFS {JOINT_ID_BASE + 2 * i + 1} ({j.sides[0].name}), "
-                    f"{JOINT_ID_BASE + 2 * i + 2} ({j.sides[1].name})" for i, j in enumerate(bonds)]]
-    for i, (x, y, z) in zip(prep.node_ids.tolist(), prep.xyz.tolist(), strict=True):
-        lines.append(f"{'GRID*':<8}{int(i):>16d}{'':>16}{_f16(x)}{_f16(y)}*")
-        lines.append(f"{'*':<8}{_f16(z)}")
-    for e, (conn, p) in enumerate(zip(prep.elements.tolist(), prep.element_part.tolist(), strict=True), start=1):
-        lines.extend(_cards("CTETRA", [e, int(p), *conn]))
-    for p in prep.parts:
-        lines.extend(_cards("PSOLID", [p["n"], p["n"]]))
+                    f"{JOINT_ID_BASE + 2 * i + 2} ({j.sides[1].name})" for i, j in enumerate(bonds, start=len(contacts))]]
 
-    def bsurfs(sid: int, fs: FaceSet) -> list[str]:
-        tri = []
-        for el, lab in zip(fs.elements.tolist(), fs.labels.tolist(), strict=True):
-            conn = prep.elements[el - 1]
-            tri.extend([el, *conn[list(TET_FACE_CORNERS[lab - 1])].tolist()])
-        return _cards("BSURFS", [sid, "", "", "", *tri])
+    def bsurfs(sid: int, fs: FaceSet) -> np.ndarray:
+        return bdf_card("BSURFS", [sid, "", "", ""], corner_grids(prep.elements, None, fs))
 
-    for k, f in enumerate(prep.faces, start=1):
-        lines.append(f"$ {f.name}")
-        lines.extend(_cards("SET3", [k, "GRID", *f.nodes.tolist()]))
-        lines.extend(bsurfs(k, f))
-    for i, j in enumerate(contacts + bonds):
-        for s, side in enumerate(j.sides):
-            lines.append(f"$ {side.name}")
-            lines.extend(bsurfs(JOINT_ID_BASE + 2 * i + 1 + s, side))
+    with open(path, "wb") as fh:
+        write_lines(fh, lines)
+        bdf_nodes(fh, prep.node_ids, prep.xyz)
+        bdf_elements(fh, "CTETRA", 1, prep.element_part, prep.elements)
+        write_lines(fh, [c for p in prep.parts for c in _cards("PSOLID", [p["n"], p["n"]])])
+        for k, f in enumerate(prep.faces, start=1):
+            write_lines(fh, [f"$ {f.name}"])
+            fh.write(bdf_card("SET3", [k, "GRID"], f.nodes).data)
+            fh.write(bsurfs(k, f).data)
+        for i, j in enumerate(contacts + bonds):
+            for s, side in enumerate(j.sides):
+                write_lines(fh, [f"$ {side.name}"])
+                fh.write(bsurfs(JOINT_ID_BASE + 2 * i + 1 + s, side).data)
+        write_lines(fh, _contact_cards(contacts))
+        # named groups: faces as one SET3 + BSURFS, parts as a SET1 of their element numbers (ids after the faces')
+        face_groups, part_groups = named_groups(prep, groups)
+        face_names = {f.name for f in prep.faces}
+        k = len(prep.faces)
+        for name, fs in face_groups.items():
+            k += 1
+            write_lines(fh, [f"$ group {name} = " + ", ".join(n for n in (groups or {})[name].get("faces") or []
+                                                              if n in face_names)])
+            fh.write(bdf_card("SET3", [k, "GRID"], fs.nodes).data)
+            fh.write(bsurfs(k, fs).data)
+        by_n = {int(p["n"]): p for p in prep.parts}
+        for name, nums in part_groups.items():
+            k += 1
+            write_lines(fh, [f"$ group {name}: its elements (SET1 {k})"])
+            fh.write(bdf_card("SET1", [k], np.concatenate([np.arange(by_n[n]["first"], by_n[n]["last"] + 1)
+                                                           for n in nums])).data)
+    return {"file": Path(path).name, "faces": len(prep.faces), "skins_left_out": len(prep.skins),
+            "elements": int(len(prep.elements)),
+            "parts": len(prep.parts), "pairs": len(contacts)}
+
+
+def _contact_cards(contacts: list[Joint]) -> list[str]:
+    """Nastran's contact for these pairs: every part in one a deformable body, and the table of the pairs."""
+    from meshpipeline.engines.fea_writers import _cards
+
+    lines: list[str] = []
     if contacts:
         bodies = sorted({p for j in contacts for p in j.parts})
         lines.extend(_cards("BCPARA", [0, "NBODIES", len(bodies)]))
@@ -916,52 +944,36 @@ def write_bdf(path: Path | str, prep: Prepared, *, units: str = "m", source: str
                         f"{1 if j.kind == 'tie' else 0:>8d}{0:>8d}")
             rows.append(f"{'':<8}{'MASTERS':<8}{j.parts[1]:>8d}")
         lines.extend(rows)
-    # named groups: faces as one SET3 + BSURFS, parts as a SET1 of their element numbers (ids after the faces')
-    face_groups, part_groups = named_groups(prep, groups)
-    face_names = {f.name for f in prep.faces}
-    k = len(prep.faces)
-    for name, fs in face_groups.items():
-        k += 1
-        lines.append(f"$ group {name} = " + ", ".join(n for n in (groups or {})[name].get("faces") or []
-                                                      if n in face_names))
-        lines.extend(_cards("SET3", [k, "GRID", *fs.nodes.tolist()]))
-        lines.extend(bsurfs(k, fs))
-    by_n = {int(p["n"]): p for p in prep.parts}
-    for name, nums in part_groups.items():
-        k += 1
-        els = np.concatenate([np.arange(by_n[n]["first"], by_n[n]["last"] + 1) for n in nums])
-        lines.append(f"$ group {name}: its elements (SET1 {k})")
-        lines.extend(_cards("SET1", [k, *els.tolist()]))
-    Path(path).write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
-    return {"file": Path(path).name, "faces": len(prep.faces), "skins_left_out": len(prep.skins),
-            "elements": int(len(prep.elements)),
-            "parts": len(prep.parts), "pairs": len(contacts)}
+    return lines
 
 
 # #
 # Ansys MAPDL
 # #
 
-def _oriented(conn: np.ndarray, lab: int, xyz_of) -> list[int]:
-    """The six nodes of a tet face (three corners, then the edge midpoints 1-2, 2-3, 3-1, or three
-    corners for a 4-node tet), ordered so the right-hand normal points out of the element."""
-    corners = list(TET_FACE_CORNERS[lab - 1])
-    other = ({0, 1, 2, 3} - set(corners)).pop()
-    a, b, c = (xyz_of(np.asarray([conn[i]]))[0] for i in corners)
-    d = xyz_of(np.asarray([conn[other]]))[0]
-    if float(np.dot(np.cross(b - a, c - a), d - a)) > 0:     # points in: turn it round
-        corners = [corners[0], corners[2], corners[1]]
-    nodes = [int(conn[i]) for i in corners]
-    if len(conn) == 10:
-        mid = {frozenset((0, 1)): 4, frozenset((1, 2)): 5, frozenset((2, 0)): 6, frozenset((0, 3)): 7,
-               frozenset((1, 3)): 8, frozenset((2, 3)): 9}
-        nodes += [int(conn[mid[frozenset((corners[i], corners[(i + 1) % 3]))]]) for i in range(3)]
-    return nodes
+#: a tet's edge midpoint between two of its corners, by the corners' positions (solver order)
+_MIDSIDE = np.zeros((4, 4), np.int64)
+for _k, (_a, _b) in enumerate(((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)), start=4):
+    _MIDSIDE[_a, _b] = _MIDSIDE[_b, _a] = _k
+
+
+def _oriented(elements: np.ndarray, fs: FaceSet, xyz_of) -> np.ndarray:
+    """The six nodes of each tet face of `fs` (three corners, then the edge midpoints 1-2, 2-3, 3-1; the three corners
+    alone for a 4-node tet), ordered so the right-hand normal points out of the element."""
+    conn = elements[np.asarray(fs.elements, np.int64) - 1]
+    corners = np.asarray(TET_FACE_CORNERS)[np.asarray(fs.labels, np.int64) - 1]
+    at = np.concatenate([corners, 6 - corners.sum(axis=1, keepdims=True)], axis=1)        # (the fourth corner last)
+    a, b, c, d = np.moveaxis(xyz_of(np.take_along_axis(conn, at, axis=1).ravel()).reshape(-1, 4, 3), 1, 0)
+    inward = np.einsum("ij,ij->i", np.cross(b - a, c - a), d - a) > 0                    # points in: turn it round
+    corners = np.where(inward[:, None], corners[:, [0, 2, 1]], corners)
+    if elements.shape[1] == 10:
+        corners = np.concatenate([corners, _MIDSIDE[corners, corners[:, [1, 2, 0]]]], axis=1)
+    return np.take_along_axis(conn, corners, axis=1)
 
 
 def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str = "",
               groups: dict | None = None) -> dict:
-    from meshpipeline.engines.fea_writers import _cmblock, unique_ansys_name
+    from meshpipeline.engines.fea_writers import unique_ansys_name
 
     per = prep.elements.shape[1]
     # 10-node: SOLID187; 4-node (linear, asked by the user): SOLID285 (fea_writers.LINEAR_ELEMENTS), whose 3-corner
@@ -1000,10 +1012,8 @@ def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str
         tol = tie_tolerance(j) if j.kind == "tie" else j.reach
         lines.append(f"R,{i},,,,,,{tol:.6E}" if tol else f"R,{i}")
     lines += [f"NBLOCK,6,SOLID,{int(prep.node_ids.max()):>10d},{len(prep.node_ids):>10d}", "(3i9,6e21.13e3)"]
-    for i, (x, y, z) in zip(prep.node_ids.tolist(), prep.xyz.tolist(), strict=True):
-        lines.append(f"{int(i):>9d}{0:>9d}{0:>9d}{x:21.13E}{y:21.13E}{z:21.13E}")
-    lines.append("N,R5.3,LOC,       -1,")
-    surf = []
+    #: the contact and target elements: (the first one's number, element type, real constant, their nodes)
+    surf: list[tuple[int, int, int, np.ndarray]] = []
     nxt = len(prep.elements) + 1
     #: (joint, side) -> the element numbers of its contact (side 0, the slave) or target (side 1) elements
     ranges: dict[tuple[int, int], tuple[int, int]] = {}
@@ -1016,65 +1026,50 @@ def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str
                 # A TIE'S CONTACT ELEMENTS: only the slave faces that hold a node it ties and none it left out on
                 # the joint (settle_ties) - a bond there would join what the other files keep apart
                 fs = _faces_with(fs, tied_nodes(j), prep.elements, j.held_out)
-            for el, lab in zip(fs.elements.tolist(), fs.labels.tolist(), strict=True):
-                nodes = _oriented(prep.elements[el - 1], lab, xyz_of)
-                if etype in (3, 5) and len(nodes) == 6:
-                    c1, c2, c3, m12, m23, m31 = nodes
-                    nodes = [c1, c2, c3, c3, m12, m23, c3, m31]       # CONTA174 as a triangle (K = L = O)
-                elif etype in (3, 5) and len(nodes) == 3:
-                    nodes = [*nodes, nodes[2]]                       # CONTA173 as a triangle (K = L)
-                surf.append((nxt, etype, i, nodes))
-                nxt += 1
+            nodes = _oriented(prep.elements, fs, xyz_of)
+            if etype in (3, 5):
+                # CONTA174 as a triangle (K = L = O), CONTA173 as one (K = L)
+                nodes = nodes[:, [0, 1, 2, 2, 3, 4, 2, 5] if per == 10 else [0, 1, 2, 2]]
+            surf.append((nxt, etype, i, nodes))
+            nxt += len(nodes)
             ranges[(id(j), s)] = (first, nxt - 1)
-    total = len(prep.elements) + len(surf)
-    lines += [f"EBLOCK,19,SOLID,{total:>10d},{total:>10d}", "(19i9)"]
-    for e, (conn, p) in enumerate(zip(prep.elements.tolist(), prep.element_part.tolist(), strict=True), start=1):
-        head = [int(p), 1, 1, 1, 0, 0, 0, 0, per, 0, e]
-        lines.append("".join(f"{v:>9d}" for v in head + conn[:8]))
-        if per > 8:
-            lines.append("".join(f"{v:>9d}" for v in conn[8:]))
-    for e, etype, real, nodes in surf:
-        head = [1, etype, real, 1, 0, 0, 0, 0, len(nodes), 0, e]
-        lines.append("".join(f"{v:>9d}" for v in head + nodes[:8]))
-        if len(nodes) > 8:
-            lines.append("".join(f"{v:>9d}" for v in nodes[8:]))
-    lines.append(f"{-1:>9d}")
+    total = nxt - 1
     taken: set[str] = set()
-    for p in prep.parts:
-        nm = unique_ansys_name(p["id"], taken)
+
+    def component(fh, raw: str, ids: np.ndarray, kind: str) -> None:
+        nm = unique_ansys_name(raw, taken)
         taken.add(nm)
-        lines.extend(_elem_cmblock(nm, np.arange(p["first"], p["last"] + 1)))
-    for f in prep.faces:
-        nm = unique_ansys_name(f.name, taken)
-        taken.add(nm)
-        lines.extend(_cmblock(nm, f.nodes))
-    for j in prep.joints:
-        for s, side in enumerate(j.sides):
-            nm = unique_ansys_name(side.name, taken)
-            taken.add(nm)
-            lines.extend(_cmblock(nm, side.nodes))
-            rng = ranges.get((id(j), s))
-            if rng and rng[1] >= rng[0]:
-                enm = unique_ansys_name(f"{side.name}_{'CONTA' if s == 0 else 'TARGE'}", taken)
-                taken.add(enm)
-                lines.extend(_elem_cmblock(enm, np.arange(rng[0], rng[1] + 1)))
-    # named groups: faces as a node component, parts as an element component
-    face_groups, part_groups = named_groups(prep, groups)
-    by_n = {int(p["n"]): p for p in prep.parts}
-    for name, fs in face_groups.items():
-        nm = unique_ansys_name(name, taken)
-        taken.add(nm)
-        lines.extend(_cmblock(nm, fs.nodes))
-    for name, nums in part_groups.items():
-        nm = unique_ansys_name(name, taken)
-        taken.add(nm)
-        lines.extend(_elem_cmblock(nm, np.concatenate([np.arange(by_n[n]["first"], by_n[n]["last"] + 1)
-                                                        for n in nums])))
-    lines.append("FINISH")
-    Path(path).write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
+        fh.write(cmblock(nm, ids, kind))
+
+    with open(path, "wb") as fh:
+        write_lines(fh, lines)
+        cdb_nodes(fh, prep.node_ids, prep.xyz)
+        write_lines(fh, ["N,R5.3,LOC,       -1,", f"EBLOCK,19,SOLID,{total:>10d},{total:>10d}", "(19i9)"])
+        cdb_elements(fh, 1, prep.elements, material=prep.element_part)
+        for first, etype, real, nodes in surf:
+            cdb_elements(fh, first, nodes, kind=etype, real=real)
+        write_lines(fh, [f"{-1:>9d}"])
+        for p in prep.parts:
+            component(fh, p["id"], np.arange(p["first"], p["last"] + 1), "ELEM")
+        for f in prep.faces:
+            component(fh, f.name, f.nodes, "NODE")
+        for j in prep.joints:
+            for s, side in enumerate(j.sides):
+                component(fh, side.name, side.nodes, "NODE")
+                rng = ranges.get((id(j), s))
+                if rng and rng[1] >= rng[0]:
+                    component(fh, f"{side.name}_{'CONTA' if s == 0 else 'TARGE'}", np.arange(rng[0], rng[1] + 1), "ELEM")
+        # named groups: faces as a node component, parts as an element component
+        face_groups, part_groups = named_groups(prep, groups)
+        by_n = {int(p["n"]): p for p in prep.parts}
+        for name, fs in face_groups.items():
+            component(fh, name, fs.nodes, "NODE")
+        for name, nums in part_groups.items():
+            component(fh, name, np.concatenate([np.arange(by_n[n]["first"], by_n[n]["last"] + 1) for n in nums]), "ELEM")
+        write_lines(fh, ["FINISH"])
     return {"file": Path(path).name, "faces": len(prep.faces), "skins_left_out": len(prep.skins),
             "elements": int(len(prep.elements)),
-            "parts": len(prep.parts), "pairs": len(contacts), "contact_elements": len(surf)}
+            "parts": len(prep.parts), "pairs": len(contacts), "contact_elements": total - len(prep.elements)}
 
 
 def _faces_with(fs: FaceSet, nodes: np.ndarray, elements: np.ndarray, never: np.ndarray | None = None) -> FaceSet:
@@ -1087,14 +1082,6 @@ def _faces_with(fs: FaceSet, nodes: np.ndarray, elements: np.ndarray, never: np.
     if never is not None and len(never):
         keep &= ~np.isin(face, never).any(axis=1)
     return FaceSet(name=fs.name, tag=fs.tag, elements=fs.elements[keep], labels=fs.labels[keep], nodes=fs.nodes)
-
-
-def _elem_cmblock(name: str, ids: np.ndarray) -> list[str]:
-    ids = np.unique(np.asarray(ids, dtype=np.int64))
-    out = [f"CMBLOCK,{name},ELEM,{len(ids):>8d}", "(8i10)"]
-    for i in range(0, len(ids), 8):
-        out.append("".join(f"{v:>10d}" for v in ids[i:i + 8].tolist()))
-    return out
 
 
 # #

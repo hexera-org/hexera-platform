@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from tests.unit.agents.intake import kept_part as KP
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.eligibility import Eligibility, evaluate_eligibility
@@ -25,9 +26,9 @@ def _drive(monkeypatch, tmp_path, **overrides):
     # a kept route's run, by its kind and its upload: a 2D flow on cfMesh's native 2D workflow (the older reviewer
     # judges only a kept run; engines/cfd_engineer.applies is False on 2D), read as kept by the real check
     state = {
-        "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+        "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D", **KEPT_UPLOAD,
         "openfoam_workspace": str(tmp_path), "mesh_manifest": {}, "engine_params": {}, "retry_count": 0,
-        "geometry": {"ref": KP.upload_ref("wing.step")},
+        "geometry": {"ref": KP.upload_ref("wing.ecxml")},
         "request_txt": "r", "review_brief_txt": "b", "user_id": "u",
     }
     state.update(overrides)

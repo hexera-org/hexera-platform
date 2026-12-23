@@ -15,6 +15,7 @@ import logging
 import threading
 from typing import Any
 
+from meshpipeline.application import card_builds as BUILDS
 from meshpipeline.application import gci as G
 from meshpipeline.application import version_service as VS
 from meshpipeline.engineer import tools as TL
@@ -195,12 +196,16 @@ async def propose_family(session: Any, args: dict) -> dict:
     commands, bad = CMD.read(args.get("commands"), "commands")
     if bad:
         return _refused(bad)
+    kept: dict[str, Any] = {}
+    if not args.get("base_build"):               # (the other levels of a delivered build are that build's own settings)
+        (commands,), kept = CMD.for_builds(session, [commands])
     try:
         got = await VS.propose_family(session.session_id, base_build=int(args.get("base_build") or 0) or None,
                                       ratio=float(args.get("ratio") or 0), commands=commands,
                                       keep=args.get("keep") or [], count=int(args.get("count") or 3),
                                       base_as=str(args.get("base_as") or "medium"), name=args.get("name"),
-                                      cells=args.get("cells"), mode="as_set" if untouched else "fix")
+                                      cells=args.get("cells"), mode="as_set" if untouched else "fix",
+                                      of=BUILDS.plan_of(session))
     except (VS.VersionError, ValueError, TypeError) as e:
         return _refused(str(e))
     from meshpipeline.application import study_lead as LEAD
@@ -210,7 +215,7 @@ async def propose_family(session: Any, args: dict) -> dict:
     _card_up(str(session.session_id), "family", got["study"], got["card"], form=got.get("form"))
     LP.must_say(session, got["budget_words"], spare=got["spare"])
     return {"on_the_card": "the mesh family", "study": got["study"], "rows": got["card"]["rows"],
-            "warnings": got["warnings"], "say": LEAD.say_words(got["mode"], got["budget_words"]), "next": _WAITS,
+            "warnings": got["warnings"], "say": LEAD.say_words(got["mode"], got["budget_words"]), "next": _WAITS, **kept,
             **({"count_test": got["count_test"]} if got.get("count_test") else {})}
 
 

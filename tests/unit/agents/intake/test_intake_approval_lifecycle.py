@@ -48,7 +48,7 @@ _SUBMIT = {"domain": "duct internal", "request_txt": _R, "review_brief_txt": _B,
            "mesh_engine": "gmsh", "mesh_fidelity": "standard", "engine_source": "user_direct",
            "engine_params": {"element_order": "2"}, "patches": _PATCHES}
 # A whole intake turn runs only on a kept route's part (every 3D flow is Opus's from the upload): the submit turns below
-# are the kept 2D flow route's (Opus read a 2D case and handed it on, kept_part.opus_off_2d), with the part's upload.
+# are the kept 2D flow route's (Opus read a 2D case and handed it on, kept_part.opus_off), with the part's upload.
 _PATCHES_2D = [*_PATCHES, {"name": "frontAndBack", "type": "empty"}]
 _DECL_2D = {**_DECL, "dimensionality": "2D", "patches": _PATCHES_2D}
 _SUBMIT_2D = {**_SUBMIT, "dimensionality": "2D", "patches": _PATCHES_2D}
@@ -59,7 +59,7 @@ def _kept_2d_state(gate: dict) -> dict:
     (two_d, opus off) on the user's message, and the real ownership check (agent._opus_part) says not Opus's."""
     from meshpipeline.pipeline.geometry_state import geometry_ref
     state = {"job_id": "j", "session_id": "s", "user_id": "u", "geometry": {"ref": kept_part.upload_ref()},
-             "messages": kept_part.opus_off_2d([{"role": "assistant", "content": un.QUESTION},
+             "messages": kept_part.opus_off([{"role": "assistant", "content": un.QUESTION},
                                                 {"role": "user", "content": "go on"}], "internal_cfd"),
              "intake_gate": gate}
     assert not intake._opus_part(state, geometry_ref(state)), "the fixture is a part Opus owns"
@@ -299,7 +299,7 @@ def _route(user_message, approval, selection, *, owned: bool = False):
     msgs = [{"role": "user", "content": "earlier"}]
     session = _session_with(approval, selection, msgs)
     if not owned:
-        session.purpose, session.input_kind, session.domain = "structural", "solid", None
+        session.geometry_source = kept_part.step_upload()            # (a whole thermal model: the older intake's)
     repo = MagicMock()
     repo.get_internal = AsyncMock(return_value=session)
     repo.get_for_owner = AsyncMock(return_value=session)
@@ -324,12 +324,7 @@ def _route(user_message, approval, selection, *, owned: bool = False):
                 return_value=repo),
           patch("meshpipeline.agents.intake.agent.node_intake", _fake_intake),
           patch.object(ap, "confirm_pending_approval", _never),
-          patch("meshpipeline.application.pipeline_run.dispatch", _never),
-          # (the stage's settled choice: a shell on the kept route; Opus's solid is never this)
-          patch("meshpipeline.application.shell_check.confirmed_choice",
-                lambda *_a, **_k: ("solid" if owned else "shell", "")),
-          patch("meshpipeline.application.shell_check.stage_choice",
-                lambda *_a, **_k: "solid" if owned else "shell")):
+          patch("meshpipeline.application.pipeline_run.dispatch", _never)):
         body = SimpleNamespace(session_id=sid, content=user_message)
         resp = asyncio.run(chat_mod.chat_message(body, owner_id="alice"))
     return resp, calls, repo

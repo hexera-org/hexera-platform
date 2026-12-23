@@ -314,7 +314,6 @@ def test_the_run_weighs_every_built_mesh_and_delivers_the_cover_lead(tmp_path, m
     monkeypatch.setattr(R, "_route_p", route_p)
     monkeypatch.setattr(R, "_route_a2", lambda *a, **kw: None)
     monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
     out = R._run_bodyfit_local(tmp_path, timeout=3600)
     assert out["bodyfit"]["pick"]["route"] == "P" and "94%" in out["bodyfit"]["pick"]["why"]
     assert (tmp_path / "constant" / "polyMesh" / "owner").read_text() == "P"
@@ -344,7 +343,6 @@ def _runner_case(tmp_path, monkeypatch, recs: dict, **spec):
     monkeypatch.setattr(R, "_route_once", once)
     monkeypatch.setattr(R, "_route_a2", lambda *a, **kw: None)
     monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
     return R, started
 
 

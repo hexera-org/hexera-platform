@@ -25,7 +25,7 @@ CI = REPO / ".github/workflows/ci.yml"
 
 #: The sharded lanes, and the tree each one cuts up. Adding a lane here is what puts it under
 #: every assertion below; a sharded lane that is NOT here is the one case this file cannot see.
-SHARDED_LANES = {"unit": "tests/unit", "integration": "tests/integration"}
+SHARDED_LANES = {"unit": "tests/unit", "integration": "tests/integration", "ui": "tests/ui"}
 
 
 def _shard_tests():

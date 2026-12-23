@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.contracts.fix_spot import Way
+from meshpipeline.engineer import fix_args as FA
 from meshpipeline.engineer import foam_spot as FS
 
 OP, FILE = FS.OP, FS.FILE
@@ -261,11 +262,25 @@ def edge_at(s: Skin, at: np.ndarray) -> float:
 def places_of(c: dict[str, Any], run_dir: Path) -> tuple[dict[str, Any], np.ndarray, float]:
     """(the stop a fix goes on from, its places in mm, how far round each one may change)."""
     spot = FS.read(Path(run_dir) / "builds" / str(c.get("base") or "")) or {}
-    at = c.get("at_mm") or [w["point"] for w in c.get("where") or [] if isinstance(w, dict) and w.get("point")] \
-        or spot.get("all_mm") or spot.get("at_mm") or []
+    at = c.get("at_mm") or spot.get("all_mm") or spot.get("at_mm") or []
     cell = FS.cell_there(spot) or 0.0
-    reach = float(c.get("reach_mm") or c.get("radius_mm") or FS.REACH_CELLS * cell)
+    reach = float(c.get("reach_mm") or FS.REACH_CELLS * cell)
     return spot, np.asarray(at, float).reshape(-1, 3)[:, :3], reach
+
+
+def room(s: Skin, at: np.ndarray, reach: float) -> str:
+    """What a script finds inside its reach, in words: large triangles leave it no node that may move."""
+    from scipy.spatial import cKDTree
+    near = cKDTree(np.asarray(at, float)).query(s.P)[0] <= reach
+    whole = near[s.T].all(axis=1)
+    held = np.zeros(len(s.P), bool)
+    held[np.unique(s.T[~whole])] = True
+    used = np.zeros(len(s.P), bool)
+    used[np.unique(s.T)] = True
+    free = int((near & used & ~held).sum())
+    return (f"within {reach:.4g} mm of the places lie {int(whole.sum()):,} whole triangles and {free:,} nodes that no triangle "
+            "outside shares" + ("" if free else ": there is no node to move there, so cut the triangles smaller first or give a "
+                                "larger reach_mm"))
 
 
 def scripts(run_dir: Path, path: Path, fixes: list[dict[str, Any]], applied: list[dict[str, Any]], *,
@@ -297,7 +312,8 @@ def scripts(run_dir: Path, path: Path, fixes: list[dict[str, Any]], applied: lis
         now, turned = facing_out(now) if len(now.T) and now.T.min() >= 0 and now.T.max() < len(now.P) else (now, 0)
         why, said = check(s, now, at, reach)
         if why:
-            raise RuntimeError(f"the script's surface was not taken: {why}")
+            raise RuntimeError(f"the script's surface was not taken: {why}; {room(s, at, reach)}"
+                               + (f"; it printed: {ran.printed[-400:]}" if ran.printed else ""))
         s = now
         applied.append({"id": c.get("id"), "op": OP, "done": True, "note": f"your script: {said}"
                         + (f"; {turned} of its triangles faced the space it encloses, so they were turned" if turned else "")})
@@ -310,8 +326,8 @@ class Fixer:
     """What fix_spot can do on one mesher that makes its mesh in one go (engineer/session, engineer/controls)."""
     OP, FILE = OP, FILE
 
-    def __init__(self, *hows: str):
-        self.HOWS = hows
+    def __init__(self, *hows: str, only_finer: bool = False):
+        self.HOWS, self.only_finer = hows, only_finer
 
     def problems(self, c: dict[str, Any]) -> list[str]:
         how = c.get("how")
@@ -321,13 +337,34 @@ class Fixer:
             return script_problems(c)
         return FS.problems(c)
 
+    def before(self, c: dict[str, Any], was: Path, scene_npz: Path) -> tuple[str, dict[str, Any]]:
+        """Why a fix would change nothing or cannot be made as given, known before a build ("" when it can), and what it reaches."""
+        spot = FS.read(was) or {}
+        if c.get("how") != "cells":
+            return "", {}
+        size, cell = float(c["size_mm"]), FS.cell_there(spot)
+        try:
+            a = FS.area_of(c, spot, cell or size)
+        except ValueError as exc:
+            return str(exc), {}
+        if a.faces:
+            return "faces: this mesher sizes no single face - give at_mm with a reach_mm, or where", {}
+        # (the wall's cells as built in the place asked; the stop's own cell where that build left none to read there)
+        built = FS.wall_there(was, FS._metres(a)) or ([cell] if cell else [])
+        said = {"reaches": FA.words(a), "cells_there_now_mm": FS._span(built) if built else "unknown"}
+        if self.only_finer and built and size >= max(built):
+            return f"size_mm {size:g}: the cells there are {max(built):.4g} mm already and this mesher only makes them finer there", said
+        return "", said
+
     read, own, step = staticmethod(FS.read), staticmethod(FS.own), staticmethod(FS.step)
 
     def ways(self, raw: dict[str, Any]) -> dict[str, Way]:
-        """What can be done at this stop, by contracts/fix_spot's names."""
-        at = () if raw.get("at_mm") else ("at_mm",)
-        return {**({"size": Way("at the places; the mesh is made again with it", needs=("size_mm", *at))}
-                   if "cells" in self.HOWS else {}), "repair": Way(), "script": FS.SCRIPT}
+        """Everything that can be done on this mesher, by contracts/fix_spot's names, at every stop."""
+        at = () if raw.get("at_mm") else ("at_mm|where",)
+        return {"size": Way("at the places; the mesh is made again with it", needs=("size_mm", *at), takes=("at_mm", "reach_mm", "where"),
+                            cannot="" if "cells" in self.HOWS else "this mesher sizes every cell from the passage's own radius, "
+                                   "no place alone: set_size sets the whole wall's"),
+                "script": FS.SCRIPT, "repair": Way()}
 
 
 def script_problems(c: dict[str, Any]) -> list[str]:
@@ -338,21 +375,18 @@ def script_problems(c: dict[str, Any]) -> list[str]:
     return out
 
 
-CFMESH, NETGEN, VMTK = Fixer("script", "cells"), Fixer("script", "cells"), Fixer("script")
+CFMESH, NETGEN, VMTK = Fixer("script", "cells", only_finer=True), Fixer("script", "cells"), Fixer("script")
 
 
-def cell_spheres(run_dir: Path, c: dict[str, Any]) -> tuple[list[list[float]], float]:
-    """Where a fix "cells" asks for its size: a sphere (mm) round each of its places, and that size."""
+def cells_where(run_dir: Path, c: dict[str, Any]) -> tuple[list[dict[str, list[float]]], float]:
+    """Where a fix "cells" asks for its size: a sphere round each of its places and its boxes as given (mm), and that size."""
     spot = FS.read(Path(run_dir) / "builds" / str(c.get("base") or "")) or {}
     cell = FS.cell_there(spot) or float(c["size_mm"])
     area, _said = FS._area(c, run_dir, cell)
-    balls = [[v * 1e3 for v in s] for s in area["spheres"]]
-    for b in area["boxes"]:
-        lo, hi = np.minimum(b[:3], b[3:]), np.maximum(b[:3], b[3:])
-        balls.append([*(1e3 * (lo + hi) / 2), 5e2 * float(np.linalg.norm(hi - lo))])
-    if not balls:
+    at = [{"sphere": [v * 1e3 for v in s]} for s in area["spheres"]] + [{"box": [v * 1e3 for v in b]} for b in area["boxes"]]
+    if area["faces"] or not at:
         raise RuntimeError("where: a box, or a point with a radius_mm (this mesher sizes no single face)")
-    return balls, float(c["size_mm"])
+    return at, float(c["size_mm"])
 
 
 # ------------------------------------------------------------------------------------------------- the stop
@@ -397,6 +431,7 @@ def stopped(run_dir: Path, build_id: str, r, *, makes: str, surface: Path, cell_
         except (OSError, ValueError, TypeError):
             return {}
     name = makes.split(":")[0]
+    big = dict(of("native.json").get("oversize") or {})
     q = of("case/mesh_quality.json") or dict(of("mesh_facts.json").get("quality") or {})
     fatal = [str(x) for x in q.get("fatal") or []]
     if r.ok and not fatal:
@@ -409,11 +444,13 @@ def stopped(run_dir: Path, build_id: str, r, *, makes: str, surface: Path, cell_
         why = f"{name} made a mesh with {', '.join(fatal)}" + (f" ({len(points)} cells or faces)" if points else "")
     elif not (out / "native.json").exists():
         kind, why = "fix" if fixes else "case", r.error
+    elif big:
+        kind, why = "too big", FS.too_big(big)
     else:
         kind, why = "start", r.error
     if points:
         why += at_places(surface, points, cell_mm, rims=rims)
-    elif kind != "fix":
+    elif kind not in ("too big", "fix"):
         points, count, more = on_surface(surface, count, rims=rims)
         why += more
     scene = json.loads((Path(run_dir) / "scene" / "scene.json").read_text(encoding="utf-8"))

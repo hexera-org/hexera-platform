@@ -1,7 +1,7 @@
 # Responsibility: Run a Netgen plan where the mesh is built (the mesh image), walk its ladder, and deliver an OpenFOAM case measured the way every polyMesh engine is measured; and give the pipeline the engine's runtime names.
 # Owns: the native run (netgen_mesh.py under the netgen interpreter, gmshToFoam, the wall retype, checkMesh, the passage measure, the layer census, the volume export), its time and its record.
 # Boundaries: no plan is chosen here (engines/netgen/plan.py), nothing is staged here (engines/netgen/staging.py); the OpenFOAM-family finalize, quality reading and solvability are the bundle's engine-local copies of cfMesh's.
-# Collaborates with: engines/dispatch.py (_run_netgen_local), engines/netgen/adapter.py (forwards here), engines/netgen/finalize.py (cfMesh's, engine-local; calls back by name: check_mesh, write_manifest, read_stl_solids, inspect_stl, export_volume_vtk, build_review_msh, review_geometry_stls).
+# Collaborates with: engines/dispatch.py (_run_netgen_local), engines/netgen/adapter.py (forwards here), engines/netgen/finalize.py (cfMesh's, engine-local; calls back by name: check_mesh, write_manifest, read_stl_solids, inspect_stl, build_review_msh, review_geometry_stls).
 from __future__ import annotations
 
 import json
@@ -23,7 +23,6 @@ from meshpipeline.engines.netgen.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
     _foam_env,
     check_mesh,
-    export_volume_vtk,
 )
 from meshpipeline.engines.netgen.solvability import check_solvability  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.netgen.staging import FLUID_BOUNDARY, stage_declared  # noqa: F401
@@ -124,8 +123,16 @@ def _convert(ws: Path, *, bashrc: str, timeout: float) -> tuple[bool, str]:
     pm = ws / "constant" / "polyMesh"
     missing = [f for f in _POLYMESH if not (pm / f).is_file() or (pm / f).stat().st_size == 0]
     if proc.returncode != 0 or missing:
-        return False, f"gmshToFoam rc {proc.returncode}, missing {missing}"
+        return False, f"gmshToFoam rc {proc.returncode}, missing {missing}" + _foam_said(ws / "log.gmshToFoam")
     return True, ""
+
+
+def _foam_said(log: Path) -> str:
+    """What OpenFOAM stopped on, in its own words (the lines after FOAM FATAL ...), '' when it says none."""
+    lines = [line.strip() for line in log.read_text(errors="replace").splitlines()]
+    at = next((i for i, line in enumerate(lines) if "FOAM FATAL" in line), None)
+    said = [line for line in lines[at + 1:at + 6] if line] if at is not None else []
+    return f": {said[0][:300]}" if said else ""
 
 
 def _measure(ws: Path, *, bashrc: str, walls: list[str], layers: int, timing: dict) -> dict:
@@ -293,12 +300,6 @@ def _run_netgen_local(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                                            f"rung {r['rung']} {r.get('why') or 'failed'}"
                                            for r in record["rungs"][:-1]))
         q["netgen"] = record["built"]
-        try:
-            t = time.monotonic()
-            export_volume_vtk(ws, bashrc=bashrc)
-            timing["foamToVTK_s"] = round(time.monotonic() - t, 1)
-        except Exception:  # noqa: BLE001 - an export never loses a mesh
-            logger.warning("netgen: foamToVTK failed", exc_info=True)
         (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))
     timing["total_s"] = round(time.monotonic() - t0, 1)
     record["timing"] = timing

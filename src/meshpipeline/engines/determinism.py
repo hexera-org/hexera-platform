@@ -67,7 +67,7 @@ if MESH_THREADS < 1:
 #: order threads reach them), at several times the run time - a measured choice, not a default.
 MESH_CFMESH_THREADS: str = optional_env("MESH_CFMESH_THREADS", "")
 
-#: snappyHexMesh's MPI ranks. Blank = the job's CPU quota (at most snappy/native.RANKS_MAX, 64), or
+#: snappyHexMesh's MPI ranks. Blank = one for each real core of the job's CPU quota (engines/mesher_cores), or
 #: MESH_THREADS when the container has no quota - never the host's core count. Memory may still lower
 #: it (3 GiB a rank), and the stamp then says so.
 MESH_SNAPPY_RANKS: str = optional_env("MESH_SNAPPY_RANKS", "")
@@ -187,7 +187,8 @@ def native_environment(engine: str) -> dict[str, str]:
         "OMP_NUM_THREADS": n,
         # no runtime-chosen team sizes: the count asked is the count used
         "OMP_DYNAMIC": "FALSE",
-        "OPENBLAS_NUM_THREADS": n,
+        # one, as in the image (Dockerfile): with more, a fork beside a numpy product can wait forever
+        "OPENBLAS_NUM_THREADS": "1",
         "MKL_NUM_THREADS": n,
         "VTK_SMP_MAX_THREADS": n,
         "PYTHONHASHSEED": PYTHON_HASH_SEED,

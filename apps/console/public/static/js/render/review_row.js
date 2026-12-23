@@ -89,15 +89,6 @@ export function reviewEnd(data, row) {
   return { outcome, limits, noted, verdict, rebuildSkipped: !!(row && row.rebuild) };
 }
 
-/** The row's mark once a delivered run ended: a warning when anything fell short or the result carries notes or
- *  concerns, a tick when everything passed - never a cross on a mesh that was delivered. */
-export function reviewMark(end, row) {
-  if (!end) return null;
-  const short = (row.checks && row.checks.bad.length) || end.limits.length;
-  return short || end.outcome === "passed_with_notes" || end.outcome === "delivered_with_concerns"
-    || end.outcome === "asks_not_met" || notReviewed(end.outcome) ? "warn" : "done";
-}
-
 function list(items) {
   const more = items.length - REVIEW_SHOWN;
   return `<ul class="rr-dec rr-rv">${items.map((t, i) => `<li${i >= REVIEW_SHOWN ? ' class="rr-more"' : ""}>${esc(t)}</li>`).join("")}`

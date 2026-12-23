@@ -122,7 +122,7 @@ def test_a_number_without_a_source_is_refused_and_the_quote_must_be_the_users(tm
     assert out.asked and out.messages == ["Fine like this?"]
 
 
-def test_a_checker_that_always_complains_still_ends_within_the_caps_and_keeps_the_best(tmp_path):
+def test_a_checker_that_always_complains_still_ends_once_nothing_gets_nearer_and_keeps_the_best(tmp_path):
     cad = SP.two_blocks(tmp_path)
     # (2.2 mm, 3%: none of the sizes tried lands on it - since 19 Dec a size asked lands, so 3 mm would pass at once)
     sizes = iter([6.0, 3.0, 5.0, 4.0, 2.5, 2.0])
@@ -130,7 +130,7 @@ def test_a_checker_that_always_complains_still_ends_within_the_caps_and_keeps_th
             "measure": {"what": "element_size", "where": ["all"]}, "target": 2.2, "tolerance_pct": 3}
 
     def rebuild(_messages):
-        size = next(sizes)
+        size = next(sizes, 2.0)
         return reply(("look_views", {"show": ["iso"]}), decide("rebuild", "the checker failed A1"),
                      ("set_size", {"where": ["all"], "size_mm": size, "sources": {"size_mm": derived(f"the last build missed 2.2 mm, so try {size} mm")}}),
                      ("build", {}))
@@ -142,11 +142,12 @@ def test_a_checker_that_always_complains_still_ends_within_the_caps_and_keeps_th
     for _ in range(12):
         script += [reply(("look_views", {"show": ["iso"]}), decide("deliver")), rebuild]
     eng = Recorded(script, when_empty=reply(("report", {"message": "Best I could do."})))
-    s = session(tmp_path, cad, eng, checker_always_fails(), rebuilds=4, checker_sendbacks=2)
+    s = session(tmp_path, cad, eng, checker_always_fails())
     out = asyncio.run(s.turn("blocks about 2.2 mm"))
     t = s.s["turns"][-1]
-    assert out.delivered is not None and t["rebuilds"] <= 4 and t["sendbacks"] <= 2
-    assert 3 <= len(t["builds"]) <= 5      # it really rebuilt, and stopped at the caps
+    # 6 mm, then 3 mm (nearer), then 5 mm (not): Opus's next deliver hands over b2, which its reviewer has already
+    # read, so the turn ends on Opus's word and on no number of rebuilds
+    assert out.delivered == "b2" and t["builds"] == ["b1", "b2", "b3"] and not t.get("stopped_by")
     # the delivered mesh is the best one seen: no build measured closer to 2.2 mm on A1
     misses = {b: s.s["builds"][b]["scores"]["A1"] for b in t["builds"] if s.s["builds"][b].get("scores")}
     assert misses[out.delivered] == min(misses.values())

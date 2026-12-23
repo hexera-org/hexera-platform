@@ -38,24 +38,6 @@ def _hold_for_handback(workspace, state) -> None:
         logger.debug("builder: hand-back hold not written", exc_info=True)
 
 
-def open_run_clock(workspace, state, engine: str) -> bool:
-    """TIME-tmp1: on a flow run the run's one clock is started (at its first attempt) and this attempt's share kept
-    beside its case (contracts/run_clock). True when the clock is already spent: no other attempt is started."""
-    try:
-        from meshpipeline.engines.capability import flow_of
-        if flow_of(state.get("purpose", "")) not in ("external", "internal") or state.get("user_dispute"):
-            return False
-        from meshpipeline.contracts import run_clock
-        from meshpipeline.engines.live_estimate import planned_live_count
-        run_clock.set_planned_reader(planned_live_count)
-        if run_clock.spent(run_clock.job_root(workspace)):
-            return True
-        run_clock.open_attempt(workspace, engine=engine)
-    except Exception:  # noqa: BLE001 - a clock not started never stops an attempt
-        logger.debug("builder: run clock not opened", exc_info=True)
-    return False
-
-
 async def _held_to_handback(work, workspace, *, job_id: str) -> tuple:
     """TIME-27: with a kept mesh in hand (CFDREQ-28's hold), the attempt's work - a deterministic driver's staging and
     measuring too, and a model-led loop whose own clock stands still while a mesher runs - is stopped by the wall clock
@@ -113,18 +95,6 @@ async def node_builder(state: PipelineState) -> dict:
             retry_count=retry_count, noop_count=noop_count, api_failure=api_failure,
             flag_responses=attempt_mod.flag_responses(attempt.workspace), stop=stop).state()
 
-    # TIME-tmp1: a flow run's one clock - started at its first attempt; spent, no other attempt starts
-    _clock_spent = open_run_clock(attempt.workspace, state, attempt.engine)
-    if _clock_spent:
-        from meshpipeline.contracts.run_clock import RULE as _CLOCK_RULE
-        from meshpipeline.engines.determinism import note_guard_trip
-        logger.warning("Builder: the run's time is spent (%s) - job_id=%s: no other attempt", _CLOCK_RULE, job_id)
-        note_guard_trip("builder.run", rule=_CLOCK_RULE)
-        await _publish.anote("This run's time is spent, so no other attempt is started.",
-                             op_id=f"run-clock-spent:{attempt.retry_count}")
-        return _patch(noop_count=state.get("builder_noop_count", 0),
-                      **attempt_mod.stop_without_building(attempt.workspace, state,
-                                                          stopped=attempt_mod.STOPPED_TIME_SPENT))
     # A DETERMINISTIC DRIVER (the FEA driver) is judged by the pipeline's time, which progress moves
     # on - never by the model loop's aggregate budget, which an earlier attempt's long mesh spends
     if budget.driver_exhausted if invoke.takes_driver(attempt, state) else budget.exhausted:
@@ -216,17 +186,8 @@ async def node_builder(state: PipelineState) -> dict:
         from meshpipeline.contracts.native_time import within_handback
         _guard_s = within_handback(attempt.workspace, _rung_s)
         _rule = TIME_HELD_ATTEMPT if _guard_s < _rung_s else TIME_JOB_GUARD
-        # TIME-tmp1: and no longer than the attempt's share of the flow run's one clock (and a little more: the native
-        # run, capped at the share, hands over first with its reason)
-        from meshpipeline.contracts import run_clock as _clock
-        _guard_s, _by_clock = _clock.attempt_guard(attempt.workspace, _guard_s)
-        _rule = _clock.RULE if _by_clock else _rule
-        _driver_s, _ = _clock.attempt_guard(attempt.workspace,
-                                            within_handback(attempt.workspace, budget.driver_remaining_s))
-        # TIME-tmp1: every plan this attempt makes (a driver's, the AI loop's, the rules plan's) is held to what fits
-        # its share of the run's time - its deadline, told before it plans (engines/cell_need.fit_to_share)
-        from meshpipeline.engines.cell_need import fit_to_share as _fit_to_share
-        with _det.recording() as _attempt_rec, _fit_to_share(attempt.workspace):
+        _driver_s = within_handback(attempt.workspace, budget.driver_remaining_s)
+        with _det.recording() as _attempt_rec:
             outcome, _stopped_held = await _held_to_handback(
                 invoke.run_attempt(attempt, state, job_id=job_id, publish=_publish, timeout_s=_guard_s,
                                    driver_timeout_s=_driver_s),
@@ -320,11 +281,6 @@ def _closing_note(attempt, steps: int, started: int | None) -> str:
     try:
         d = get_spec(attempt.engine).deliverable
         built = d is not None and (attempt.workspace / d.marker).exists()
-        if built:
-            # TIME-tmp1: an engine stopped at its share of the run's clock left only its background cells on disk (the
-            # owner part B's snapped attempt said "Mesh built" over a 0.3 M-cell block, 4 Dec)
-            from meshpipeline.engines.clock_stop import stepped_aside_here
-            built = not stepped_aside_here(attempt.workspace)
     except Exception:  # noqa: BLE001 - a note never decides anything
         built = True
     if built:

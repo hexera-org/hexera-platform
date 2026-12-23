@@ -12,6 +12,7 @@
  * needs those rejects the request at the edge; the page does not carry secrets.
  */
 import { set as setState } from "../core/state.js";
+import { MESH_TYPE, arriving, readMesh, source } from "./mesh_wire.js";
 
 const KEY_UID = "mg_uid";
 
@@ -79,22 +80,36 @@ export class NotLoaded extends Error {
 const NO_ROOM = "This browser does not have enough memory for it.";
 /** Why a mesh did not load, for the end of the page's own sentence: "" when all that is known is that it did not. */
 export const whyNot = (e) => (e instanceof NotLoaded ? e.message : e instanceof RangeError ? NO_ROOM : "");
+/** The part of a stored file a request is for ({at, bytes}), as its address says it; "" for the file as it is served. */
+export const pieceOf = (piece) => (piece ? `?at=${piece.at}&bytes=${piece.bytes}` : "");
 /** A MESH, READ WHOLE (its view, its inside, one of its colours, a file made of it): the body as JSON, as bytes with
- *  `as` "bin", as a file with "blob". It can be long, so it can also stop half way: every way it can fail is thrown as a
- *  NotLoaded. */
-export async function loadMesh(url, as = "json") {
+ *  `as` "bin", as a file with "blob", or as a reader makes it (`as`: a function of api/mesh_wire.js's source). A view
+ *  comes as the mesh travels when the server has it so; with `share(f, here)` it is handed over as soon as its part can
+ *  be drawn, `arriving(it)` being the rest, and `share` is told how much has come. It can be long, so it can also stop
+ *  half way: every way it can fail is thrown as a NotLoaded. */
+export async function loadMesh(url, as = "json", share = null) {
   let r;
-  try { r = await apiFetch(url, { headers: headers() }); } catch (e) {
+  const ask = as === "json" ? { ...headers(), Accept: `${MESH_TYPE}, application/json` } : headers();
+  try { r = await apiFetch(url, { headers: ask }); } catch (e) {
     throw new NotLoaded(e.status ? "This account cannot open it." : "The connection to the server was lost.", e.status);
   }
   if (!r.ok) {
     const said = await r.json().then((b) => (typeof b.detail === "string" ? b.detail : ""), () => "");
     throw new NotLoaded(said || "The server could not send it.", r.status);
   }
-  try { return as === "bin" ? await r.arrayBuffer() : as === "blob" ? await r.blob() : await r.json(); } catch (e) {
-    throw new NotLoaded(e instanceof RangeError ? NO_ROOM
-      : "It stopped part of the way. The connection may have dropped.", r.status);
-  }
+  const broke = (e) => (e instanceof NotLoaded ? e : new NotLoaded(e instanceof RangeError ? NO_ROOM
+    : "It stopped part of the way. The connection may have dropped.", r.status));
+  if (r.status === 202) return null;                        // being made: ask again in a moment
+  try {
+    if (as === "bin") return await r.arrayBuffer();
+    if (as === "blob") return await r.blob();
+    if (typeof as === "function") return await as(source(r.body, broke));
+    const type = (r.headers && r.headers.get("content-type")) || "";
+    if (!type.startsWith(MESH_TYPE)) return await r.json();
+    const mesh = await readMesh(source(r.body, broke), share);
+    if (!share) await arriving(mesh);
+    return mesh;
+  } catch (e) { throw broke(e); }
 }
 
 /** READINESS for the header chip: whether the API can actually serve a job, not merely whether

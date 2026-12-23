@@ -16,6 +16,7 @@ from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.cfmesh import cfmesh_runner as C
 from meshpipeline.engines.cfmesh import count_drive as CD
 from meshpipeline.engines.cfmesh import native as N
+from meshpipeline.engines.size_brake import SIZE_BRAKE_MARGIN
 from meshpipeline.engines.snappy import snappy_runner as R
 from meshpipeline.engines.wake_region import WakeRequest
 
@@ -37,7 +38,7 @@ def test_before_the_plan_opus_reads_snappys_own_numbers_from_its_runner():
     from meshpipeline.engines.cell_need import build_without_asking
     assert d["cells"]["most_without_asking"] == build_without_asking()
     # what it adds by itself is said before the build, not found after it
-    assert "wake" in d["added_by_the_mesher"] and "a count set stands" in d["added_by_the_mesher"]
+    assert "wake" in d["added_by_the_mesher"] and "corrected by a first coarse cut" in d["added_by_the_mesher"]
     assert "far_field" in d
 
 
@@ -52,7 +53,7 @@ def test_before_the_plan_opus_reads_that_cfmesh_lays_no_layers_unless_set():
 # ------------------------------------------------------------------------------------- Opus's growth, as written
 def _strategy(controls, monkeypatch):
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016, "afford_level": 2})
     applied: list = []
     s = _route("snappy").strategy(controls, SCENE, {}, applied, [])
     return s, {r["id"]: r for r in applied}
@@ -97,7 +98,8 @@ def test_opus_count_is_never_raised_by_the_meshers_own_refinement(monkeypatch, t
     s, rows = _strategy([{"id": "C1", "op": "count_target", "elements": 400_000}], monkeypatch)
     assert s[R.COUNT_SET] is True and s["max_cells"] == 400_000
     theirs, d = _render(tmp_path / "theirs", s, wake=WakeRequest(flow_axis="+x"))
-    assert theirs["max_cells"] == 400_000 and "maxGlobalCells 400000;" in d
+    # (the count sets the wall cell, engines/snappy/count_case; this is only where the mesher gives up cutting)
+    assert theirs["max_cells"] == 400_000 and f"maxGlobalCells {int(SIZE_BRAKE_MARGIN * 400_000)};" in d
     assert not any("budget was raised" in t for t in theirs["told"])
 
 

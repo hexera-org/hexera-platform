@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 from meshpipeline.agents.intake import brief_reader as BR
-from meshpipeline.application import model_spec as SPEC
 from meshpipeline.contracts import model_spec as MS
 
 SAID = "on these two, mesh at 0.5mm"
@@ -34,9 +33,3 @@ def test_a_brief_row_with_a_setting_the_model_does_not_take_is_not_applied_whole
                                          {"path": "options.no_such_knob", "value": 3}]}]
     (row,) = MS.brief_rows(raw)
     assert row["status"] == "next_best" and row["why"] == MS.PART_SET_WHY and len(row["set"]) == 1
-
-
-def test_a_shell_run_keeps_a_body_the_user_said_to_leave_out():
-    spec = {"bodies": {"Part_1": {"treatment": "solid"}, "Part_2": {"treatment": "leave_out"}}}
-    out = SPEC.for_shell_run(spec)
-    assert "treatment" not in out["bodies"]["Part_1"] and out["bodies"]["Part_2"]["treatment"] == "leave_out"

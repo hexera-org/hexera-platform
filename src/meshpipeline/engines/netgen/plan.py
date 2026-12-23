@@ -41,9 +41,10 @@ SPEC_FILE = "netgen_spec.json"
 SIZE_FILE = "netgen_size.txt"
 #: NG-1: the cells the plan puts across the local passage (the gate's floor is 12)
 CELLS_ACROSS = 16.0
-#: Netgen's surface edges come out this much longer than the size asked at a point (measured on the
-#: delivered walls of the lab cases: the carotid's 0.187 mm asked read 0.245 mm, 1.31x), so the size
-#: handed to Netgen is the planned edge over it
+#: Netgen's surface edges come out this much longer than the size asked at a point where it grades from point to point
+#: (measured on the delivered walls of the lab cases: the carotid's 0.187 mm asked read 0.245 mm, 1.31x), so the size
+#: handed to Netgen is the planned edge over it. One size everywhere is Netgen's own ceiling, and its edges come out at it
+#: (lab, 22 Dec: 2.29 mm asked was built 1.73 mm, 1.8 times the cells)
 EDGE_PER_H = 1.35
 #: Netgen's shortest edge (minedgelen): this share of the plan's smallest size (said in plan_words)
 MIN_EDGE_SHARE = 0.05
@@ -99,15 +100,14 @@ def estimate_cells(volume: float, wall_area: float, h_typ: float, layers: int) -
 
 def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.ndarray,
               port_diameters: list[float], volume: float, wall_area: float, walls: list[str],
-              layers: int, cell_limit: int, size_lo: float | None = None, size_hi: float | None = None,
-              soft_budget: int | None = None, user_budget: bool = False, target_cells: int | None = None,
+              layers: int, cell_limit: int, size: float | None = None, soft_budget: int | None = None, user_budget: bool = False, target_cells: int | None = None,
               first_layer: float | None = None, layer_stack: float | None = None,
               growth: float = GROWTH) -> dict:
     """The plan (NG-1..NG-5) from the measured field; pure, so tests pin every rule.
 
     The keywords after `cell_limit` carry the engineer's commands (engineer/routes/netgen_cfd); with none given the
     plan is exactly the rules' own:
-    `size_lo` / `size_hi` clamp every planned edge (metres, delivered), `soft_budget` replaces NG-4's
+    `size` is every edge's own (metres, as built), `soft_budget` replaces NG-4's
     budget (and with `user_budget` it is the user's count: it may coarsen below the floor, said),
     `target_cells` refines toward the user's count, `first_layer` / `layer_stack` / `growth` set the
     prism stack."""
@@ -120,12 +120,9 @@ def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.nda
     notes: list[str] = []
 
     def sizes(n_across: float, scale: float = 1.0) -> np.ndarray:
-        h = np.minimum(2.0 * r / (n_across * EDGE_PER_H), ceiling) * scale
-        if size_hi is not None:
-            h = np.minimum(h, float(size_hi) / EDGE_PER_H)
-        if size_lo is not None:
-            h = np.maximum(h, float(size_lo) / EDGE_PER_H)
-        return h
+        if size is not None:
+            return np.full(len(r), float(size))
+        return np.minimum(2.0 * r / (n_across * EDGE_PER_H), ceiling) * scale
 
     h = sizes(across)
     h_typ = _area_percentile(h, areas, 50.0)
@@ -134,8 +131,8 @@ def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.nda
     soft = min(cell_limit, SOFT_BUDGET if soft_budget is None else int(soft_budget))
     # the count the plan may not pass: the cell limit, or the commanded one (it wins over the floor)
     limit = min(cell_limit, soft) if user_budget else cell_limit
-    # the user's own size clamps can hold every size where it is: then no budget moves them (said by the caller)
-    clamped = size_lo is not None or size_hi is not None
+    # the user's own size holds every cell where it is: then no budget moves them (said by the caller)
+    clamped = size is not None
     held = False
     if est > soft:
         # NG-4: first toward the floor across the passage (to the soft budget), then - only past the
@@ -197,11 +194,7 @@ def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.nda
             stack = first * geo
     else:
         first = stack / geo if layers > 0 else 0.0
-    maxh = float(min(ceiling * scale, np.max(h)))
-    if size_lo is not None:
-        maxh = max(maxh, float(size_lo) / EDGE_PER_H)
-    if size_hi is not None:
-        maxh = min(maxh, float(size_hi) / EDGE_PER_H)
+    maxh = float(size if size is not None else min(ceiling * scale, np.max(h)))
     rungs = []
     if layers > 0:
         rungs.append({"name": "planned layers", "maxh": maxh, "layers": layers, "first_layer": first,
@@ -218,8 +211,8 @@ def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.nda
         "layers": layers, "first_layer_m": first, "growth": growth, "layer_stack_m": stack,
         "walls": walls, "estimated_cells": est, "cell_limit": cell_limit, "notes": notes,
         "volume_m3": volume, "wall_area_m2": wall_area, "rungs": rungs,
-        "sizes": h,
-        # the user's size clamps held every size against a budget or a count (the caller says so)
+        "sizes": h, "edge_per_h": 1.0 if clamped else EDGE_PER_H,
+        # the user's size held every cell against a budget or a count (the caller says so)
         **({"sizes_held": held} if clamped else {}),
     }
 
@@ -248,10 +241,13 @@ def plan_words(plan: dict) -> str:
     lay = (f"{n} prism layers, {plan['layer_stack_m'] * 1e3:.3g} mm thick" if n else "no prism layers")
     # cfd R9 (20 Dec): the sizes as built - each is handed to Netgen EDGE_PER_H times smaller, since its edges come
     # out that much longer than asked - and its shortest edge, said, so a commanded size reads as it is built
-    s = (f"Netgen: about {plan['cells_across']:g} cells across every passage (cells about "
-         f"{plan['h_narrow_m'] * EDGE_PER_H * 1e3:.3g}-{plan['maxh_m'] * EDGE_PER_H * 1e3:.3g} mm as built: each size "
-         f"is handed to Netgen {EDGE_PER_H:g} times smaller, as its edges come out that much longer than asked, and "
-         f"no edge under {MIN_EDGE_SHARE:g} of the smallest), {lay}, about {int(plan['estimated_cells']):,} cells")
+    k = float(plan["edge_per_h"])
+    cells = (f"every cell about {plan['maxh_m'] * k * 1e3:.3g} mm, as it was set (" if k == 1.0 else
+             f"about {plan['cells_across']:g} cells across every passage (cells about {plan['h_narrow_m'] * k * 1e3:.3g}-"
+             f"{plan['maxh_m'] * k * 1e3:.3g} mm as built: each size is handed to Netgen {k:g} times smaller, as its edges "
+             "come out that much longer than asked, and ")
+    s = (f"Netgen: {cells}no edge under {MIN_EDGE_SHARE:g} of the smallest), {lay}, about "
+         f"{int(plan['estimated_cells']):,} cells")
     if plan.get("notes"):
         s += "; " + "; ".join(plan["notes"])
     return s + "."
@@ -265,7 +261,7 @@ PAYLOAD = ("fluid_boundary.stl", SPEC_FILE, SIZE_FILE, "system", "port_declarati
 
 def plan_staged(ws: Path, intake_patches: list | None, *, layers: int, **inputs) -> dict | None:
     """Measure the staged boundary in `ws` and write its plan there (NG-1..NG-5): `layers` and `inputs` (make_plan's
-    keywords: size_lo / size_hi, soft_budget / user_budget / target_cells, first_layer / layer_stack / growth) are the
+    keywords: size, soft_budget / user_budget / target_cells, first_layer / layer_stack / growth) are the
     engineer's commands, carried out by the plan; what is not given is the rules' own. None when the boundary cannot
     be read."""
     import meshpipeline.settings.policy as polcfg

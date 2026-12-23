@@ -229,6 +229,17 @@ def job_live(job_label: str) -> bool | None:
     return str(row[0]) not in {s.name for s in TERMINAL_STATES}
 
 
+def session_running(session_id: str) -> bool:
+    """Whether a run of this conversation has not ended. Read-only and synchronous (RUN-20: its machine is asked for on
+    a worker's thread)."""
+    from meshpipeline.persistence.job_state import TERMINAL_STATES
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute("select 1 from simulation_jobs where dispatch_payload->>'session_id' = %(session)s "
+                    "and status::text <> all(%(ended)s) limit 1",
+                    {"session": str(session_id), "ended": sorted(s.name for s in TERMINAL_STATES)})
+        return cur.fetchone() is not None
+
+
 def cancelled_by_owner(*, job_id) -> bool:
     """Whether the job's owner cancelled it (its status is `cancelled`) - as opposed to the job being
     taken over or its lease lapsing, after which its remote run is still worth collecting."""

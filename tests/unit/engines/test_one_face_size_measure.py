@@ -27,8 +27,11 @@ def test_the_change_and_the_size_here_answer_measure_a_face_alike(monkeypatch):
     got = MM.size_at("ws", ["Face_31"])
     index = PI.build({"points": P.tolist(), "patches": [("Face_31", t.tolist())]}, units="m")
     assert index and abs(got - index["faces"]["Face_31"]["measured_size_mm"]) < 1e-3
-    lengths = PI.edge_lengths(P, t)
-    assert abs(got - float(np.median(lengths)) * 1000.0) < 1e-9
+    # (half the strip's area is of finer triangles: engines/cell_size)
+    size = np.linalg.norm(P[t] - P[np.roll(t, 1, axis=1)], axis=2).mean(axis=1) * 1000.0
+    a = np.array([1.0, 1, 1, 1, 2, 2, 4, 4, 1, 1, 1, 1])
+    k = np.argsort(size, kind="stable")
+    assert abs(got - size[k][np.searchsorted(np.cumsum(a[k]), 10.0)]) < 1e-9
     # the old measure (every triangle's edges, shared ones twice, averaged) is not what is said
     e = np.concatenate([np.linalg.norm(P[t[:, a]] - P[t[:, b]], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))])
     assert abs(got - float(e.mean()) * 1000.0) > 0.05

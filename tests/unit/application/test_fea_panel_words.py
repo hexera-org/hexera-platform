@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from meshpipeline.application import fea_check as F
 from meshpipeline.application import intake_cad_check as ICC
-from meshpipeline.application import shell_check as SC
 from meshpipeline.cad.fea_assembly import FACT_KEY as ASM_KEY
 from meshpipeline.cad.fea_measure import FACT_KEY
 
@@ -59,18 +58,3 @@ def test_an_assembly_is_titled_by_its_file_and_a_single_part_leaves_the_title_to
     assert single["title"] == ""                            # a single part keeps its own name
 
 
-def test_what_stays_solid_is_said_in_a_few_words():
-    why = ("no wall is thin against its size: its most plate-like wall is 4 mm thick and spans about 38.9 mm, only "
-           "9.7 times its thickness; a shell needs at least 10 times")
-    summary = {"bodies": [{"body": "Part_1", "verdict": "solid"}, {"body": "Part_2", "verdict": "shell"}],
-               "solid_regions": [{"body": "Part_1", "whole": True, "why": why},
-                                 {"body": "Part_2", "whole": False, "faces": ["Face_3"], "n_faces": 3, "thick_mm": 30.0}],
-               "open_edges": 1, "open_places": [{"at_mm": [0, 0, 0]}]}
-    rows = SC.not_shelled(summary)
-    assert rows[0]["short"] == "Part_1 · too thick (4 mm wall, 9.7× span) · not in the mesh"
-    assert rows[0]["words"].startswith("Part_1 is not in this shell mesh")      # the full sentence is kept
-    assert rows[1]["short"] == "Part_2 · 30 mm+ thick · not in the mesh"
-    assert [r["short"] for r in rows[2:]] == ["Plates don't meet at 1 place (red)", "plates don't meet"]
-    assert SC.solid_short("its most plate-like wall is 6 mm thick but only 12 mm wide, 2 times its thickness") \
-        == "too narrow (6 mm wall, 2× width)"
-    assert SC.solid_short("something else") == ""

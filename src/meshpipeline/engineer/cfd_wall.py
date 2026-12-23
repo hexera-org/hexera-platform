@@ -11,17 +11,20 @@ from __future__ import annotations
 import json
 import shutil
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from meshpipeline.contracts.fix_spot import Way
+from meshpipeline.engineer import script_fluid as SCRIPT_FLUID
 from meshpipeline.engines.bodyfit import wall_spot as WS
 
 OP = "fix_wall"
 #: this step's own commands (triangles: Opus's script on the triangles the wall is made from)
-HOWS = ("remesh", "script", "triangles", "wrap", "repair")
+#: (fluid: his script for the fluid itself, inside a part of which our steps made none, engineer/script_fluid)
+HOWS = ("remesh", "script", "triangles", "fluid", "wrap", "repair")
 STAGE = "wall surface"
 #: where a build stopped, beside it (engineer/spot.FILE: one file name on every route)
 FILE = "spot.json"
@@ -39,46 +42,56 @@ def wrap_choice(controls: list[dict[str, Any]]) -> dict[str, Any] | None:
     return next((c for c in reversed(of(controls)) if c.get("how") == "wrap"), None)
 
 
-def _faces_at(X: np.ndarray, T: np.ndarray, F: np.ndarray, pts: Any) -> tuple[list[str], float]:
-    """The part's faces under these points (mm), nearest first, and how far off the part the points lie at most. A point
-    farther from the triangle nearest it than that triangle is long is not on the part there: it names no face."""
-    from scipy.spatial import cKDTree
-    P = np.asarray(pts, float).reshape(-1, 3)
-    if not len(P) or not len(T):
-        return [], 0.0
-    tri = X[T]
-    longest = np.linalg.norm(tri - np.roll(tri, 1, axis=1), axis=2).max(axis=1)
-    away = 0.0
-    lo, hi = tri.min(axis=1), tri.max(axis=1)
-    near = cKDTree(tri.mean(axis=1)).query(P)[1]
-    out: list[str] = []
-    for p, k in zip(P, np.atleast_1d(near), strict=True):
-        # no farther than the triangle whose middle is nearest: only those whose own box comes that close are measured
-        most = float(_to_triangles(p, tri[[k]])[0])
-        cand = np.flatnonzero(np.linalg.norm(np.maximum(np.maximum(lo - p, p - hi), 0.0), axis=1) <= most + 1e-9)
-        d = _to_triangles(p, tri[cand])
-        away = max(away, float(d.min()))
-        if d.min() > longest[cand[int(d.argmin())]]:
-            continue
-        for c in cand[d <= float(d.min()) * 1.0001 + 1e-9]:
-            f = f"F{int(F[c])}"
-            if f not in out:
-                out.append(f)
-    return out, away
+class _Part:
+    """The part's triangles, read once and then asked for the faces at a place. (Read anew for each place, a part whose CAD
+    crosses itself at 1,983 places had spent 25 minutes here and Opus was still not asked: b001_012, 22 Dec.)"""
 
+    def __init__(self, X: np.ndarray, T: np.ndarray, F: np.ndarray) -> None:
+        from scipy.spatial import cKDTree
+        self.tri, self.face = X[T], F
+        self.longest = np.linalg.norm(self.tri - np.roll(self.tri, 1, axis=1), axis=2).max(axis=1)
+        middle = self.tri.mean(axis=1)
+        self.middles = cKDTree(middle) if len(T) else None
+        #: no point of a triangle is farther from its middle than this; the triangles in groups of about one size, so that a
+        #: few long ones do not make every place look at the whole part
+        out = np.linalg.norm(self.tri - middle[:, None], axis=2).max(axis=1)
+        group = np.frexp(out)[1]
+        self.sizes = [(ids, cKDTree(middle[ids]), float(out[ids].max()))
+                      for g in np.unique(group) for ids in [np.flatnonzero(group == g)]]
 
-def _once(X: np.ndarray, T: np.ndarray, lie: list[Any]) -> list[Any]:
-    """A key for each place: places of one point over the same few triangles of the part are read once (a wall that
-    crosses itself all over has as many places as triangles)."""
-    from scipy.spatial import cKDTree
-    keys: list[Any] = list(range(len(lie)))
-    one = [i for i, q in enumerate(lie) if len(q) == 1]
-    if one and len(T):
-        k = min(3, len(T))
-        got = cKDTree(X[T].mean(axis=1)).query(np.array([lie[i][0] for i in one], float), k=k)[1].reshape(len(one), k)
-        for i, row in zip(one, got.tolist(), strict=True):
-            keys[i] = tuple(sorted(row))
-    return keys
+    def faces_at(self, pts: Any) -> tuple[list[str], float]:
+        """The part's faces under these points (mm), nearest first, and how far off the part the points lie at most. A point
+        farther from the triangle nearest it than that triangle is long is not on the part there: it names no face."""
+        P = np.asarray(pts, float).reshape(-1, 3)
+        if not len(P) or self.middles is None:
+            return [], 0.0
+        away = 0.0
+        out: list[str] = []
+        for p, k in zip(P, self.middles.query(P)[1], strict=True):
+            # no farther than the triangle whose middle is nearest: only those that can come that close are measured
+            most = float(_to_triangles(p, self.tri[[k]])[0]) * (1.0 + 1e-6) + 1e-9
+            cand = np.sort(np.concatenate([ids[tree.query_ball_point(p, most + far)] for ids, tree, far in self.sizes]))
+            d = _to_triangles(p, self.tri[cand])
+            away = max(away, float(d.min()))
+            if d.min() > self.longest[cand[int(d.argmin())]]:
+                continue
+            for c in cand[d <= float(d.min()) * 1.0001 + 1e-9]:
+                f = f"F{int(self.face[c])}"
+                if f not in out:
+                    out.append(f)
+        return out, away
+
+    def once(self, lie: list[Any]) -> list[Any]:
+        """A key for each place: places of one point over the same few triangles of the part are read once (a wall that
+        crosses itself all over has as many places as triangles)."""
+        keys: list[Any] = list(range(len(lie)))
+        one = [i for i, q in enumerate(lie) if len(q) == 1]
+        if one and self.middles is not None:
+            k = min(3, len(self.tri))
+            got = self.middles.query(np.array([lie[i][0] for i in one], float), k=k)[1].reshape(len(one), k)
+            for i, row in zip(one, got.tolist(), strict=True):
+                keys[i] = tuple(sorted(row))
+        return keys
 
 
 def _to_triangles(p: np.ndarray, t: np.ndarray) -> np.ndarray:
@@ -120,23 +133,24 @@ def tell(run_dir: Path, out: Path, stop: dict[str, Any]) -> dict[str, Any]:
         places += _suspect_places(out / "case", stop["suspects"])
     faces: list[str] = []
     lie = [p.pop("on_mm", None) or [p["at_mm"]] for p in places]
-    under = _once(X, T, lie)
+    part = _Part(X, T, F)
+    under = part.once(lie)
     seen: dict[Any, tuple[list[str], float]] = {}
     for p, on_mm, key in zip(places, lie, under, strict=True):
         if key not in seen:
-            seen[key] = _faces_at(X, T, F, on_mm)
+            seen[key] = part.faces_at(on_mm)
         on, away = seen[key]
         p["faces"] = on
         if not on:
             p["off_the_part_mm"] = round(away, 4)
         faces += [f for f in on if f not in faces]
     parts = [str(p["id"]) for p in scene.get("parts") or [] if set(map(str, p.get("faces") or [])) & set(faces)]
-    more = {k: v for k, v in stop.items() if k not in ("places", "kind", "why", "ways", "suspects", "surface_kept")}
+    more = {k: v for k, v in stop.items() if k not in ("places", "kind", "why", "suspects", "surface_kept")}
     told = {"why": stop.get("why"), "stage": STAGE, "kind": stop.get("kind"), "faces": faces, "parts": parts,
             "at_mm": [p["at_mm"] for p in places[:TOLD]], "places": places[:TOLD], "places_in_all": len(places),
             "all_mm": [p["at_mm"] for p in places],
             "wall_faces": [p["wall_face"] for p in places if p.get("wall_face")], **more,
-            "surface_kept": bool(stop.get("surface_kept")), "ways": list(stop.get("ways") or []),
+            "surface_kept": bool(stop.get("surface_kept")),
             "if_wrapped": wrap_costs(diag)}
     if stop.get("suspects"):
         told["suspects_only"] = "the step died without saying where: these are the faces it was on last"
@@ -253,7 +267,7 @@ def carry_inside(job: dict[str, Any], plan: dict[str, Any], controls: list[dict[
         return
     plan[WS.FIXES] = []
     for c in of(controls):
-        if c.get("how") == "triangles":         # (made already, before this plan)
+        if c.get("how") in ("triangles", SCRIPT_FLUID.HOW):         # (made already, before this plan)
             continue
         if c.get("how") != "remesh":
             applied.append({"id": c.get("id"), "op": OP, "done": False, "note": "inside a part a script works on the "
@@ -281,32 +295,54 @@ def on_triangles(job: dict[str, Any], controls: list[dict[str, Any]], skin: Path
 # ------------------------------------------------------------------------------------------------- what Opus is offered here
 WRAP = Way("this part covered in a new closed skin, and that meshed. It closes anything, and rounds or seals small detail "
            "(if_wrapped): only when that detail does not matter to what the user asked; tell them it was wrapped, why, and what "
-           "was lost. size_mm: no finer than that")
+           "was lost. size_mm: no finer than that", takes=("size_mm",))
 
 
 def step(raw: dict[str, Any]) -> str:
     return "the wall surface"
 
 
+def _no_faces(raw: dict[str, Any]) -> str:
+    """Why no face of the wall can be meshed again by itself at this stop, as a fact ("" when it can)."""
+    kind = raw.get("kind")
+    if kind == WS.NO_FLUID:
+        return "no fluid could be made, so there is no wall yet: script makes the fluid, and its wall is meshed after it"
+    if kind == "triangles":
+        return "the part is triangles, with no CAD face to mesh again: script changes the triangles"
+    if raw.get(WS.IN_ONE_GO):
+        return "on a ground the wall and the floor are made in one go, no face alone: script changes the triangles they are made from"
+    if raw.get("coarser_wrap_mm") or raw.get("coarsest_wrap_tried_mm"):
+        return "the part is being wrapped, as you chose, so its CAD faces are not meshed: take that fix back first (remove_commands)"
+    if kind in ("join", "touching", "not_closed"):
+        return "the build stopped before any face was meshed, and would stop there again: what stands in the way is the body itself"
+    return ""
+
+
 def ways(raw: dict[str, Any]) -> dict[str, Way]:
-    """What can be done at this stop, by contracts/fix_spot's names: what the mesher's own stop says can mend it
-    (wall_spot.WAYS), and a script, always."""
-    can = raw.get("ways") or []
-    out: dict[str, Way] = {}
-    if "remesh" in can:
-        said = ("faces: its places' wall_face (W23, exact) or the part's own; left out, all of them. Every other face kept. "
-                "Faces still folded or crossing after it lie on each other in the CAD itself")
-        out["size"] = Way(said, needs=("size_mm",))
-        out["again"] = Way(said + ". meshadapt takes awkward faces", by=tuple(WS.MESHERS), needs=("by",))
-    out["repair"] = Way()
-    if "wrap" in can or not can:
-        out["wrap"] = WRAP
+    """Everything that can be done to the wall, by contracts/fix_spot's names, at every stop; what cannot run at this one with
+    the fact why. A script always can: at the faces, on the triangles the wall is made from, or, with no fluid, making it."""
     from meshpipeline.engineer.foam_spot import SCRIPT
-    out["script"] = Way(
-        ("with faces: gmsh is open with the wall's body (mm), those faces empty (FACES) and, with the CURVES only they bound, "
-         "alone visible, np is numpy; the nodes round them stay. Without faces: " if "script" in can and raw.get("surface_kept")
-         else "") + SCRIPT.says, needs=("code",))
-    return out
+    none, kept = _no_faces(raw), bool(raw.get("surface_kept"))
+    named = bool(raw.get("wall_faces") or raw.get("faces"))
+    said = ("faces: " + ("its places' wall_face (W23, exact) or the part's own; left out, all of the stop's. " if named else "the part's own (F12). ")
+            + ("Every other face kept. " if kept else "The rest of the wall is made again with it, as before. ")
+            + "Faces still folded or crossing after it lie on each other in the CAD itself")
+    if raw.get("kind") == WS.NO_FLUID:
+        script = Way(SCRIPT_FLUID.SAYS, needs=("code",))
+    else:
+        script = Way(("with faces: gmsh is open with the wall's body (mm), those faces empty (FACES) and, with the CURVES only they "
+                      "bound, alone visible, np is numpy; the nodes round them stay. Without faces: " if kept else "")
+                     + SCRIPT.says, needs=("code",), takes=(*(("faces",) if kept else ()), *SCRIPT.takes))
+    most = raw.get("coarsest_wrap_tried_mm")
+    which = () if named else ("faces",)
+    return {"size": Way(said, needs=("size_mm", *which), takes=("faces",), cannot=none),
+            "again": Way(said + ". meshadapt takes awkward faces", by=tuple(WS.MESHERS), needs=("by", *which), takes=("faces", "size_mm"),
+                         cannot=none),
+            "script": script,
+            "wrap": replace(WRAP, cannot="the wall inside is wrapped from a fluid, and none could be made: script makes one"
+                            if raw.get("kind") == WS.NO_FLUID else
+                            f"it was tried up to {float(most):.4g} mm, the coarsest a part of this size takes" if most else ""),
+            "repair": Way()}
 
 
 def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
@@ -315,9 +351,9 @@ def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     if how == "wrap":
         return {"op": OP, "how": "wrap", **({"size_mm": a["size_mm"]} if a.get("size_mm") else {})}
     if how == "script" and faces:
-        if "with faces" not in ways(raw)["script"].says:
-            raise ValueError("faces: no surface was kept to script them on; give the script with no faces")
         return {"op": OP, "how": "script", "faces": faces, "code": a["code"]}
+    if how == "script" and raw.get("kind") == WS.NO_FLUID:
+        return {"op": OP, "how": SCRIPT_FLUID.HOW, "code": a["code"]}
     if how == "script":
         return {"op": OP, "how": "triangles", "code": a["code"], **{k: a[k] for k in ("at_mm", "reach_mm") if a.get(k) is not None}}
     faces = faces or list(raw.get("wall_faces") or []) or list(raw.get("faces") or [])
@@ -325,6 +361,20 @@ def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("faces: the stop names none, so say which")
     return {"op": OP, "how": "remesh", "faces": faces, **({"size_mm": a["size_mm"]} if a.get("size_mm") else {}),
             **({"mesher": a["by"]} if a.get("by") else {})}
+
+
+def before(c: dict[str, Any], was: Path, scene_npz: Path) -> tuple[str, dict[str, Any]]:
+    """("", how much of the wall a fix makes again), known before a build."""
+    del scene_npz
+    how, faces = c.get("how"), ", ".join(map(str, c.get("faces") or []))
+    if how == SCRIPT_FLUID.HOW:
+        return "", {"reaches": "the fluid itself: all of it is what your script leaves"}
+    if how in ("wrap", "triangles"):
+        return "", {"reaches": "the whole part, in one new skin" if how == "wrap" else
+                    "the triangles the wall is made from, only round the places"}
+    if (was / "case" / WS.KEPT).exists():
+        return "", {"reaches": f"on {faces}; every other face kept triangle for triangle, but those across an edge that is cut again"}
+    return "", {"reaches": f"on {faces}, and the build kept no wall: all of it is made afresh, so every face gets new triangles"}
 
 
 def _points(scene_npz: Path, faces: list[str]) -> list[list[list[float]]]:
@@ -351,6 +401,30 @@ def _over(t: np.ndarray, most: int = 4000) -> list[list[float]]:
         out.append(np.hstack([p, np.repeat(n[on] / twice[on, None], len(w), axis=0)]))
     return np.round(np.vstack(out), 6).tolist()
 
+def done(out: Path, controls: list[dict[str, Any]], applied: list[dict[str, Any]], native: dict[str, Any]) -> None:
+    """What each fix_wall really did, from the wall stage's own record, on its row: the faces it found and what came out of
+    them, the size the wrap was made at."""
+    case = Path(out) / "case"
+    surf = next((got for f in ("bodyfit_surface.json", "bodyfit_isurface.json") if (got := WS.read(case, f))), {})
+    made = {r.get("id"): r for r in [*(surf.get("fixes_before") or []), *(surf.get("fixes") or [])]}
+    wrap = native.get("wrap") or {}
+    for c in of(controls):
+        row, r = next((x for x in applied if x.get("id") == c.get("id")), None), made.get(c.get("id"))
+        if row is None:
+            continue
+        if c.get("how") == "wrap" and (a := wrap.get("alpha_mm")):
+            asked = c.get("size_mm")
+            row["measured"] = {"wrap_size_mm": a, "asked_no_finer_than_mm": asked}
+            row["note"] += f". Measured: the skin was made at {float(a):.4g} mm" + (
+                f", you asked no finer than {float(asked):g}" if asked else "")
+        elif r is not None:
+            row["done"] = bool(r.get("done", r.get("found")))
+            if r.get("note"):
+                row["note"] = f"{', '.join(map(str, c.get('faces') or []))}: {r['note']}"
+            elif not row["done"]:
+                row["note"] = f"{', '.join(map(str, c.get('faces') or []))}: none of those faces was found on the wall, nothing changed"
+
+
 def resumed(out: Path) -> bool:
     """Whether this build went on from a kept wall."""
     try:
@@ -364,12 +438,12 @@ def fix_stopped(out: Path, controls: list[dict[str, Any]], error: str, *, how: s
     """A fix that did not run to its end - a script that failed on the worker, a remesh the mesh machine was stuck on or
     died in: the place it was for still stands, on the build it went on from, with what stopped it; its command goes
     when the next one is given (session._t_fix_wall)."""
-    same = ("script", "triangles") if how == "script" else (how,)      # (a script on faces, or on the wall's triangles)
+    same = ("script", "triangles", SCRIPT_FLUID.HOW) if how == "script" else (how,)      # (a script on faces, or on the wall's triangles)
     c = next((c for c in reversed(of(controls)) if c.get("how") in same), None)
     spot = read(out.parent / str(c.get("base") or "-")) if c else None
     if c is None or spot is None or read(out) is not None:
         return
-    spot.update(go_on_from=spot.get("go_on_from") or c.get("base"), **{f"your_{how}_stopped": str(error)[-1500:]},
+    spot.update(go_on_from=spot.get("go_on_from") or c.get("base"), your_last_fix_stopped=str(error)[-1500:],
                 drop=c.get("id"))
     (out / FILE).write_text(json.dumps(spot, default=float), encoding="utf-8")
 
@@ -391,7 +465,7 @@ def _script(ws: Path, c: dict[str, Any], scene_npz: Path, *, cores: int) -> str:
         faces = WS.named(gmsh, {"faces": c.get("faces"), "pts_mm": _points(scene_npz, c.get("faces") or [])})
         if not faces:
             raise RuntimeError(f"{', '.join(map(str, c.get('faces') or []))}: not found on the joined body")
-        said = SPOT._script(gmsh, faces, str(c.get("code") or ""), cores)
+        said = SPOT.scripted(gmsh, faces, str(c.get("code") or ""), cores)
         with open(ws / WS.KEPT, "wb") as fh:
             np.savez(fh, **WS.arrays(gmsh))
         return said

@@ -65,54 +65,11 @@ def test_the_owner_is_recorded_once_at_the_start_and_read_from_then_on():
     out = asyncio.run(G.node_engine_select_owned({"job_id": "j", "purpose": "external_cfd", "engine": "bodyfit",
                                              "engine_source": "system"}))
     assert out[OR.RUN_OWNER] == OR.OWNER_OPUS
-    shell = asyncio.run(G.node_engine_select_owned(_fea(fea_mesh_as="shell")))
-    assert shell[OR.RUN_OWNER] == OR.OWNER_KEPT
+    thermal = {"purpose": "conjugate_heat_transfer", "flow_topology": "multi-region", "engine": "snapgrid"}
+    assert asyncio.run(G.node_engine_select_owned(_cfd(**thermal)))[OR.RUN_OWNER] == OR.OWNER_KEPT
     # the record holds even when a later field would read otherwise (the run never flips between routes)
-    assert OR.owns({**_fea(fea_mesh_as="shell"), OR.RUN_OWNER: OR.OWNER_OPUS})
+    assert OR.owns({**_cfd(**thermal), OR.RUN_OWNER: OR.OWNER_OPUS})
     assert not OR.owns({**_cfd(), OR.RUN_OWNER: OR.OWNER_KEPT})
-
-
-def test_a_shell_run_handed_to_opus_as_a_solid_is_opus_s_and_never_reaches_the_ladder(tmp_path):
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    st = _fea(fea_mesh_as="shell", retry_count=0, openfoam_workspace=str(ws), **{OR.RUN_OWNER: OR.OWNER_KEPT})
-    assert not OR.owns(st) and G.route_after_executor(st) == "node_classifier"     # the shell route as it was
-    OR.note_handoff(ws, mesh_as="solid", by="fea_solid_instead", why="the walls could not be measured")
-    patch = OR.handoff_patch(st)
-    assert patch[OR.HANDOFF_KEY]["mesh_as"] == "solid" and patch["fea_mesh_as"] == "solid"
-    assert patch[OR.SOLID_INSTEAD_KEY] == "the walls could not be measured"    # never handed twice
-    moved = {**st, **patch}
-    assert OR.owns(moved)
-    assert G.route_after_executor(moved) != "node_classifier"                 # Opus's run: never the ladder
-    assert OR.handoff_patch(moved) == {}                                       # recorded once
-
-
-def test_a_solid_opus_handed_to_the_shell_route_is_the_shell_route_s(tmp_path):
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    st = _fea(openfoam_workspace=str(ws), **{OR.RUN_OWNER: OR.OWNER_OPUS})
-    assert OR.owns(st)
-    OR.note_handoff(ws, mesh_as="shell", by="engineer_handoff")
-    moved = {**st, **OR.handoff_patch(st)}
-    assert not OR.owns(moved) and moved["fea_mesh_as"] == "shell"
-    # the shell route's own retries are its own again: a failure with attempts left goes to its ladder
-    assert G.route_after_executor({**moved, "retry_count": 0}) == "node_classifier"
-
-
-def test_the_shell_route_s_hand_over_to_opus_is_recorded_in_the_workspace(tmp_path, monkeypatch):
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import fea_engineer as FE
-    seen = {}
-
-    async def _drive(ws, state, **kw):
-        seen["state"] = state
-        return True, "", None
-    monkeypatch.setattr(FD, "staged_solid", lambda ws: tmp_path / "part.step")
-    monkeypatch.setattr(FE, "drive", _drive)
-    asyncio.run(FD.solid_instead(tmp_path, {"fea_mesh_as": "shell"}, why="no mid-surface", job_id="j",
-                                 publish=None, run=None))
-    assert OR.handoff_of(tmp_path)["mesh_as"] == "solid"
-    assert seen["state"][FD.SOLID_INSTEAD] == "no mid-surface"
 
 
 # ---- nothing is shown as reviewed when it was not

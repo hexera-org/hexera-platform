@@ -285,3 +285,84 @@ def test_only_an_exact_repeat_of_a_fix_is_refused(case):
         assert s._t_fix_spot({**ask, "count": k}, None).get("next") == "build", k
         stop(k)
     assert "b14 did exactly this" in s._t_fix_spot({**ask, "count": 14}, None)["refused"]
+
+
+def _built(case):
+    """The case with its columns noted, as a stopped build leaves them: the wall's nodes, all at the full height."""
+    root, ws, scene = case
+    V, T, _tri = _box()
+    SF.note_columns(ws, PLAN, V, T, np.ones(len(V)), np.r_[0.0, 0.2 * (1.2 ** np.arange(1, 6) - 1) / 0.2])
+    (root / "scene").mkdir()
+    for f in ("scene.json", "scene.npz"):
+        (root / "scene" / f).write_bytes((scene.parent / f).read_bytes())
+    return root, ws, V
+
+
+def test_a_fix_is_made_where_opus_says_by_place_by_face_or_by_box(case):
+    root, ws, V = _built(case)
+    ways = SC.ways({"kind": "layers", "layers": 5, "at_mm": [[0, 0, 0]]})
+    assert {"where", "faces", "at_mm"} <= set(ways["layers"].uses())
+
+    def heights_after(**where):
+        a = {"how": "layers", "height": 0.5, "why": "the roots", **where}
+        assert FX.wrong(a, ways) == ""
+        c = {"id": "C1", "base": "b1", **SC.own(a, {})}
+        assert SC.problems(c) == [] and FX.lost(a, c) == ""
+        P.write_spec(ws, PLAN)
+        assert SC.arm(root, ws.parent, [c], resumed=True) == ""
+        stack = PL.build(V, _box()[1], first=0.2, growth=1.2, n=5)
+        SF.shape(ws, stack, P.read_spec(ws), {})
+        return stack.s
+    # a box round the lower half: every column in it, and none far above it
+    s = heights_after(where=[{"box": [-1, -1, -1, 49, 49, 20]}])
+    assert s[V[:, 2] <= 20].max() <= 0.5 and s[V[:, 2] > 40].max() == pytest.approx(1.0)
+    # a face by its name
+    s = heights_after(faces=["F1"])
+    assert s[V[:, 2] == 0].max() <= 0.5 and s[V[:, 2] > 20].max() == pytest.approx(1.0)
+    # nothing stands in the box: said before a build, not passed over
+    c = SC.own({"how": "layers", "height": 0.5, "why": "x", "where": [{"box": [900, 900, 900, 901, 901, 901]}]}, {})
+    assert "there is no wall in the box" in SC.before(c, ws.parent, root / "scene" / "scene.npz")[0]
+
+
+@pytest.mark.parametrize("a, said", [
+    ({"how": "layers", "height": 0.5, "more": {"where": {"box_mm": [[0, 0, 0], [1, 1, 1]]}}}, "does not use more.where"),
+    ({"how": "layers", "height": 0.5, "at_mm": [[0, 0, 0]], "more": {"radius_mm": 3}}, "does not use more.radius_mm"),
+    ({"how": "layers", "height": 0.5, "box_mm": [[0, 0, 0], [1, 1, 1]]}, "does not use box_mm"),
+    ({"how": "layers", "height": 0.5, "faces": ["F1"], "reach_mm": 3}, "reach_mm is how far round a place"),
+    ({"how": "layers", "height": 0.5, "where": [{"box": [1, 2, 3]}]}, "where"),
+    ({"how": "again", "by": "delaunay", "size_mm": 3}, "does not use size_mm")])
+def test_a_word_no_fix_uses_is_refused_by_name_never_dropped(a, said):
+    a = {"why": "x", **a}
+    got = FX.wrong(a, SC.ways({"kind": "layers", "layers": 5, "at_mm": [[0, 0, 0]]})) or "; ".join(SC.problems(SC.own(a, {})))
+    assert said in got
+
+
+def test_opus_is_told_how_many_of_the_places_it_fixed_are_cured(case):
+    root, _ws, scene = case
+    _spot(root, scene, at=((24, 24, 0), (30, 24, 0), (24, 24, 48)), kind="cells")
+    b2 = root / "builds" / "b2"
+    b2.mkdir()
+    (b2 / "plan.json").write_text(json.dumps(PLAN))
+    (b2 / "job.json").write_text(json.dumps({"controls": [
+        {"id": "C1", "op": "fix_spot", "how": "layers", "height": 0.5, "base": "b1"}]}))
+    stop = {"kind": "cells", "why": "open cells", "count": 2, "at_mm": [[24, 24, 0], [30, 24, 0]], "kept": ["wall", "cubes"]}
+    got = SC.say(b2, stop, scene)
+    assert got["of_the_places_fixed"] == {"build": "b1", "were": 3, "still": 2, "cured": 1}
+    assert "of the 3 places the last fix was made at, 1 are cured and 2 are still bad" in SC.words(got)
+
+
+def test_a_stop_for_broken_cells_names_them_and_not_every_leaning_face(tmp_path, monkeypatch):
+    from meshpipeline.engines.bodyfit import bad_cells as BC
+    sets = tmp_path / "constant" / "polyMesh" / "sets"
+    sets.mkdir(parents=True)
+    for name in ("wrongOrientedFaces", "nonOrthoFaces"):
+        (sets / name).write_text("x")
+    labels = {"wrongOrientedFaces": np.array([1]), "nonOrthoFaces": np.array([2, 3, 4])}
+    monkeypatch.setattr(BC, "_labels", lambda p: (labels[p.name], "faceSet"))
+    monkeypatch.setattr(BC, "_points", lambda _pm: None)
+    monkeypatch.setattr(BC, "_face_centres", lambda _pm, f, _pts: np.repeat(f[:, None], 3, axis=1).astype(float))
+    every, counts = BC.bad_places(tmp_path, most=None)
+    broken, same = BC.bad_places(tmp_path, most=None, broken=True)
+    assert len(every) == 4 and broken[:, 0].tolist() == [1.0] and counts == same == {"wrongOrientedFaces": 1, "nonOrthoFaces": 3}
+    (sets / "wrongOrientedFaces").unlink()                              # (nothing broken: the leaning ones are the places)
+    assert len(BC.bad_places(tmp_path, most=None, broken=True)[0]) == 3

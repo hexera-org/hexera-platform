@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import uuid
 
 import pytest
@@ -78,8 +79,10 @@ def world(monkeypatch):
 
 
 def _post(world, **body):
+    # (written here and not by the client's json=, which refuses inf and nan: a caller's own JSON writer may not)
     return world.client.post(f"/api/v1/admin/repair/jobs/{JOB}/standalone",
-                             headers=HEADERS, json={"actor": "ops-ann", **body})
+                             headers={**HEADERS, "content-type": "application/json"},
+                             content=json.dumps({"actor": "ops-ann", **body}))
 
 
 def test_the_credential_guards_it(world):

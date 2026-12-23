@@ -39,7 +39,9 @@ def loaded(tmp_path_factory):
         gmsh.write(str(ws / "mesh.msh"))
     finally:
         gmsh.finalize()
-    return RT.load_run(ws)
+    mesh, cad = RT.load_run(ws)
+    yield mesh, cad
+    cad.close()                          # (its gmsh with it)
 
 
 def _near_thin_end(mesh, x_max: float, z_max: float = 1.0):

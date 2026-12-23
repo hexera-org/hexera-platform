@@ -34,8 +34,8 @@ def _session(*, kept: bool = True, job_id=None):
     """The session after the confirm's turn: the typed words kept as note n1 and the plan made (`kept`) - a STEP upload
     whose stage settled a shell (the `queued` fixture settles it), the kept FEA shell route."""
     notes = UN.clean([UN.make(WORDS, source=UN.SOURCE_CHAT, turn=1)]) if kept else []
-    upload = SimpleNamespace(id=str(uuid.uuid4()), owner_id="u1", object_key="uploads/panel.step", sha256="0" * 64,
-                             size_bytes=1000, original_filename="panel.step", suffix_hint=".step")
+    upload = SimpleNamespace(id=str(uuid.uuid4()), owner_id="u1", object_key="uploads/panel.ecxml", sha256="0" * 64,
+                             size_bytes=1000, original_filename="panel.ecxml", suffix_hint=".ecxml")
     return SimpleNamespace(id=str(uuid.uuid4()), user_notes=notes, request_txt="FEA shell, static stress" if kept else None,
                            job_id=job_id, owner_id="u1", purpose="structural", dimensionality="3D", intake_patches=[],
                            geometry_source=upload, intake_gate={}, messages=[{"role": "user", "content": WORDS}])
@@ -63,8 +63,6 @@ def _key(s):
 @pytest.fixture()
 def queued(monkeypatch):
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")      # (the stage settled a shell)
     assert not EC.owns(_session())                                          # the kept route, by the real check
     got: list[dict] = []
     monkeypatch.setattr(CGC, "enqueue_part_words", lambda **kw: got.append(kw) or True)

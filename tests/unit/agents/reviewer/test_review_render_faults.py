@@ -10,6 +10,7 @@ import pytest
 from _render_fakes import FakeBackend
 from tests.execution_publisher_double import RecordingExecutionPublisher
 from tests.unit.agents.intake import kept_part as KP
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.contracts import model_inference as llm_router
@@ -23,8 +24,8 @@ from meshpipeline.sandbox.review_session import MAX_IMAGES_PER_SESSION
 PATCHES = ["inlet", "outlet", "wall"]
 # the run under review is a kept route's, by its kind and its upload - a 2D flow on cfMesh's native 2D workflow (the
 # older reviewer judges only a kept run; engines/cfd_engineer.applies is False on 2D), never kept by an empty purpose
-PURPOSE = "external_cfd"
-GEOMETRY = {"ref": KP.upload_ref("part.step")}
+PURPOSE = "conjugate_heat_transfer"
+GEOMETRY = {"ref": KP.upload_ref("part.ecxml")}
 
 
 class _SceneBackend(FakeBackend):
@@ -116,7 +117,7 @@ def state(monkeypatch, tmp_path):
         patch_entities={}, bbox=(0, 0, 0, 1, 1, 1),
         quality={"cells": 10_000, "max_non_ortho": 40.0, "fatal": []},
         body_bbox=None, volume_path=None, mesh_units="m", mesh_mode="cfmesh")
-    state = {"job_id": "job", "engine": "cfmesh", "purpose": PURPOSE, "dimensionality": "2D",
+    state = {"job_id": "job", "engine": "cfmesh", "purpose": PURPOSE, "dimensionality": "2D", **KEPT_UPLOAD,
              "openfoam_workspace": str(tmp_path), "mesh_manifest": manifest, "engine_params": {},
              "retry_count": 0, "review_rerun_count": 0, "geometry": GEOMETRY,
              "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",

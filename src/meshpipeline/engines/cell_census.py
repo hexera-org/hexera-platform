@@ -95,27 +95,19 @@ def engine_words(name: str, c: Mapping | None, *, layered: bool, volume: Mapping
     "wall-layer prisms and tetrahedra (no cube core in this mesh)". With no census the name stands."""
     if not layered or not c or has_cube_core(c, volume):
         return name
+    some = volume_cubes_pct(volume) if pct(c, "hexahedra") > 0 else None
+    if some:
+        # some, in the passages wide enough for them: how much, never "none"
+        return f"{NO_CORE_WORDS}, with hexahedra in {_pc(some)} of the volume"
     return f"{NO_CORE_WORDS} (no cube core in this mesh)"
 
 
 def plan_lead(cubes_planned: bool, *, inside: bool = False) -> str:
     """LAD-cfd-tmp3: the plan card's opening - "Hex core plan" only when the plan builds a cube core (external flow
-    with the cubes chosen by LAD-cfd-24); otherwise the plan says what it builds ("Plan (inside), wall-layer prisms and
+    with the cubes chosen by LAD-cfd-24; internal flow with layers, INT-tmp22); otherwise the plan says what it builds ("Plan (inside), wall-layer prisms and
     tetrahedra")."""
     where = " (inside)" if inside else ""
     return f"Hex core plan{where}" if cubes_planned else f"Plan{where}, {NO_CORE_WORDS}"
-
-
-#: LAD-cfd-tmp3: the flows the CAD-fitted mesher builds no cube core for (its internal routes fill with tetrahedra)
-NO_CORE_PURPOSES = ("internal_cfd",)
-
-
-def planned_engine_words(engine: str, purpose: str, label: str) -> str:
-    """LAD-cfd-tmp3: the engine's name on the plan card (`label`, its display name), except the CAD-fitted mesher on a
-    flow it builds no cube core for, which is named by what it builds ("wall-layer prisms and tetrahedra")."""
-    if str(engine) == "bodyfit" and str(purpose) in NO_CORE_PURPOSES:
-        return NO_CORE_WORDS
-    return label
 
 
 def _pc(v: float) -> str:
@@ -157,5 +149,4 @@ def no_core_reason(filler: Mapping) -> str:
 
 
 __all__ = ["CORE_VOLUME_MIN", "volume_cubes_pct", "no_core_reason", "FILL_CUBES_MIN", "KINDS", "NO_CORE_WORDS", "census", "engine_words",
-           "fill_cubes_pct", "has_cube_core", "line", "pct", "plan_lead", "planned_engine_words",
-           "NO_CORE_PURPOSES"]
+           "fill_cubes_pct", "has_cube_core", "line", "pct", "plan_lead"]

@@ -39,6 +39,7 @@ import json
 import math
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -68,6 +69,8 @@ PROBLEM_KIND = {"too_few_ports": "one_opening", "no_fluid": "leak", "leak": "lea
 JOB_FILE = "bodyfit_fluid_job.json"
 RECORD_FILE = "bodyfit_fluid.json"
 BREP_FILE = "bodyfit_fluid.brep"
+#: what the step is at, kept up as it goes (_Doing): a step that is stopped is told with it
+DOING_FILE = "bodyfit_fluid_doing.json"
 #: INT-tmp27: the solid built whose volume disagreed with the staged wall's, kept for the inside wrap to arbitrate
 HELD_BREP = "bodyfit_fluid_held.brep"
 #: INS-53: each separate space of a fluid of several, as its own solid (k from 1)
@@ -101,28 +104,40 @@ WORDS = {
     "too_big": ("your part has {faces} faces; closing the fluid inside that many would take too long "
                 "(hex core takes parts up to {limit})"),
     "timed_out": "closing the fluid inside your part took longer than {minutes:g} minutes",
-    "occ_failed": "the CAD kernel could not close the fluid inside your part's faces",
+    "occ_failed": "the CAD kernel could not close the fluid inside your part's faces{seen}",
     "no_fluid": ("no closed space lies behind the openings: the inside reaches the outside through a hole "
                  "that is not one of your openings, or the openings are not where the file's holes are"),
     "leak": ("the space filled from {inlet} gets out at about ({x:.1f}, {y:.1f}, {z:.1f}) mm through {through} "
              "that is not one of your openings{offer}"),
-    "port_off_fluid": ("the opening {names} could not be capped: its rim is not a closed loop a lid can span (a "
-                       "notched or threaded rim, or a slot that is not one clean loop)"),
+    "port_off_fluid": "{told}",
+    # what lies behind an opening whose lid is not on the fluid (_behind)
+    "no_lid": ("the opening {names} could not be capped: its rim is not a closed loop a lid can span (a notched or "
+               "threaded rim, or a slot that is not one clean loop)"),
+    "open_behind": ("the space behind {names} is open to the outside: it gets out at about ({x:.1f}, {y:.1f}, {z:.1f}) mm "
+                    "through {through}"),
+    "wide_behind": "the space behind {names} is open to the outside, by a way as wide as the opening itself",
+    "outside_behind": "the space behind {names} is open to the outside: its lid has outside air on both sides",
+    "lid_fails": "the CAD kernel fails on every lid tried for {names}",
+    "none_behind": "no closed space was found behind {names}",
+    "metal_behind": "{names} opens onto the part's own material, with no space behind it",
     "two_fluids": ("{inlet} does not reach {outlets}: the inside of your part is {n} separate spaces ({groups}), "
                    "so no flow can pass between them (a closed valve, or a wall across the passage)"),
     "overlap": ("{n} bodies of your part overlap each other (near ({x:.1f}, {y:.1f}, {z:.1f}) mm), so the space "
-                "between them is not one closed fluid; the overlap needs CAD repair"),
+                "between them is not one closed fluid; the overlap needs CAD repair. What was found: {found}"),
     "seed_outside": "the fluid built from your CAD is not the space the openings lead into",
     "volume_off": ("the fluid built from your CAD ({got:.3g} cm3) is not the size of the space the openings "
                    "enclose ({want:.3g} cm3)"),
     "invalid": "the fluid built from your CAD is not a valid solid",
+    "part_flawed": ("{n} face(s) of your part have an outline the CAD kernel cannot follow, the first near "
+                    "({x:.1f}, {y:.1f}, {z:.1f}) mm, so the fluid it closes is not a valid solid"),
 }
 
 
 def why_words(code: str, **kw) -> str:
     """The reason alone, as a sentence (INS-53's problem words)."""
     try:
-        why = WORDS[code].format(**kw)
+        why = WORDS[code].format(**{"seen": "", "told": "no closed space was found behind an opening",
+                                    "found": "no one closed fluid", **kw})
     except (KeyError, IndexError, ValueError):
         why = WORDS.get(code, code)
     return why
@@ -139,19 +154,25 @@ def aside_words(code: str, **kw) -> str:
 
 
 # ------------------------------------------------------------------------------------------- pure helpers ----
-def rim_of(lid_tris: np.ndarray) -> np.ndarray:
-    """The rim of a staged lid: the points of the edges only one of its triangles uses (metres, (n, 3))."""
+def rim_edges(lid_tris) -> tuple[np.ndarray, np.ndarray]:
+    """The rim of a staged lid as straight pieces: the two ends of each edge only one of its triangles uses (metres,
+    (n, 3) each)."""
     t = np.asarray(lid_tris, float).reshape(-1, 3, 3)
     if not len(t):
-        return np.zeros((0, 3))
+        return np.zeros((0, 3)), np.zeros((0, 3))
     V, inv = np.unique(np.round(t.reshape(-1, 3), 12), axis=0, return_inverse=True)
     F = inv.reshape(-1, 3)
     e = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
     u, c = np.unique(e, axis=0, return_counts=True)
     open_e = u[c == 1]
-    if not len(open_e):
-        return V
-    a, b = V[open_e[:, 0]], V[open_e[:, 1]]
+    return V[open_e[:, 0]], V[open_e[:, 1]]
+
+
+def rim_of(lid_tris: np.ndarray) -> np.ndarray:
+    """The rim of a staged lid: points along the edges only one of its triangles uses (metres, (n, 3))."""
+    a, b = rim_edges(lid_tris)
+    if not len(a):
+        return np.unique(np.round(np.asarray(lid_tris, float).reshape(-1, 3), 12), axis=0)
     # the rim sampled densely enough that a B-rep edge along it is near a sample everywhere
     k = np.linspace(0.0, 1.0, 5)[:, None, None]
     return (a[None] + k * (b - a)[None]).reshape(-1, 3)
@@ -167,7 +188,9 @@ def extent(points: np.ndarray) -> float:
 
 
 def port_size(port: dict) -> float:
-    """How big an opening is across: its rim's extent, else the diameter of its area."""
+    """How big an opening is across: its rim's extent, else the diameter of its area. `size` when a build read it once."""
+    if port.get("size"):
+        return float(port["size"])
     rim = np.asarray(port.get("rim") or [], float).reshape(-1, 3)
     s = extent(rim) if len(rim) else 0.0
     if s <= 0.0:
@@ -218,6 +241,57 @@ def volume_agrees(got: float, want: float | None) -> bool:
 
 
 # ------------------------------------------------------------------------------------------- the builder ----
+#: what each part of the step does, as said while it runs and in a stop
+DOING = {
+    "read": "reading your CAD file",
+    "lids": "putting a lid on each opening",
+    "holes": "closing the part's other holes",
+    "cut": "cutting the part's {parts} and its {lids} lids with each other",
+    "close": "closing the part's {parts} with its {lids} lids, all on its own edges",
+    "spaces": "telling which of the closed spaces hold fluid",
+    "lid_apart": "finding the lid the CAD kernel fails on",
+    "leak": "looking for the place where the fluid gets out",
+    "behind": "looking at what lies behind each opening the fluid does not reach",
+    "overlap": "looking for bodies that overlap",
+    "between": "measuring the wall between two separate spaces",
+    "write": "checking and writing the fluid's solid",
+}
+#: a line at most this often for one part of the step (seconds)
+SAID_EVERY_S = 1.0
+
+
+class _Doing:
+    """Where the step is: a counted line in its log for the watch over it, the same in DOING_FILE for a stop, and what
+    each part of it took."""
+
+    def __init__(self, out: Path) -> None:
+        self.out, self.step, self.took, self.found = out, "", {}, {}
+        self._since = self._said = time.monotonic()
+
+    def __call__(self, step: str, done: int = 0, of: int = 0, port: dict | None = None, **kw) -> None:
+        now = time.monotonic()
+        self.took[self.step] = self.took.get(self.step, 0.0) + now - self._since
+        self._since = now
+        if step == self.step and now - self._said < SAID_EVERY_S:
+            return
+        self.step, self._said = step, now
+        at = {"step": step, "words": DOING[step].format(**kw), **({"done": done, "of": of} if of else {}), **self.found}
+        if port is not None:
+            at.update(opening=port["name"], at_mm=[round(1000.0 * float(v), 3) for v in port["centroid"]])
+        self.out.mkdir(parents=True, exist_ok=True)
+        (self.out / DOING_FILE).write_text(json.dumps(at))
+        print(f"BODYFIT_FLUID {at['words']}" + (f": {done} of {of}" if of else ""), flush=True)
+
+    def know(self, stop: _Stop) -> None:
+        """What a try that failed has found, told with a stop of one after it."""
+        self.found = {"found": why_words(stop.code, **stop.kw), "places_mm": stop.problem.get("places_mm") or []}
+
+    def end(self) -> dict[str, float]:
+        self.took[self.step] = self.took.get(self.step, 0.0) + time.monotonic() - self._since
+        (self.out / DOING_FILE).unlink(missing_ok=True)
+        return {k: round(v, 1) for k, v in self.took.items() if k and v >= 0.05}
+
+
 class _Stop(Exception):
     def __init__(self, code: str, problem: dict | None = None, **kw):
         super().__init__(code)
@@ -259,6 +333,141 @@ def read_shape(cad_path: Path, scale: float):
         tr.SetScaleFactor(float(scale))
         shape = BRepBuilderAPI_Transform(shape, tr, True).Shape()
     return shape
+
+
+class _Within:
+    """Is a point inside a solid: asked of the CAD kernel's own classifier, made once per solid (making it reads every
+    face again) and only where the solid's box holds the point."""
+
+    def __init__(self, solids: list, tol: float) -> None:
+        from OCP.Bnd import Bnd_Box
+        from OCP.BRepBndLib import BRepBndLib
+        self.solids, self.tol = solids, tol
+        #: those that are the outside of the part, turned inside out (holds_fluid)
+        self.outside: set[int] = set()
+        self._made: dict = {}
+        self._boxes = []
+        for s in solids:
+            b = Bnd_Box()
+            BRepBndLib.Add_s(s, b)
+            self._boxes.append(b)
+        ends = [(0.0,) * 6 if b.IsVoid() else (*b.CornerMin().Coord(), *b.CornerMax().Coord()) for b in self._boxes]
+        self._ends = np.asarray(ends, float).reshape(-1, 6)
+
+    def __call__(self, i: int, pt) -> bool:
+        from OCP.BRepClass3d import BRepClass3d_SolidClassifier
+        from OCP.gp import gp_Pnt
+        from OCP.TopAbs import TopAbs_IN
+        p = gp_Pnt(*[float(v) for v in pt])
+        if self._boxes[i].IsOut(p):
+            return False
+        cl = self._made.get(i)
+        if cl is None:
+            cl = self._made[i] = BRepClass3d_SolidClassifier(self.solids[i])
+        cl.Perform(p, self.tol)
+        return cl.State() == TopAbs_IN
+
+    def any(self, pt) -> bool:
+        return self.first([pt], range(len(self.solids))) is not None
+
+    def first(self, pts, among) -> tuple[int, np.ndarray] | None:
+        """The first of the points, in their order, that is in one of the solids `among`, and which one."""
+        P, of = np.asarray(pts, float).reshape(-1, 3), np.asarray(list(among), dtype=np.int64)
+        if not len(P) or not len(of):
+            return None
+        lo, hi = self._ends[of, :3], self._ends[of, 3:]
+        near = ((P[:, None] >= lo) & (P[:, None] <= hi)).all(axis=2)
+        for k, j in zip(*np.nonzero(near), strict=True):
+            if self(int(of[j]), P[k]):
+                return int(of[j]), P[k]
+        return None
+
+    def point_in(self, i: int) -> np.ndarray | None:
+        """A point inside the solid: a short way in from one of its faces, the way in told by the solid itself."""
+        for f in _explore(self.solids[i], "face"):
+            for q, n in _face_points(f):
+                for step in INSIDE_STEPS:
+                    for way in (-1.0, 1.0):
+                        p = q + way * step * self._size(i) * n
+                        if self(i, p):
+                            return p
+        return None
+
+    def _size(self, i: int) -> float:
+        return math.sqrt(max(float(self._boxes[i].SquareExtent()), 0.0))
+
+
+class _Bounds:
+    """Which volumes each face bounds, told by the face itself: one look, however many volumes and faces there are."""
+
+    def __init__(self, vols: list) -> None:
+        from OCP.TopAbs import TopAbs_INTERNAL
+        from OCP.TopTools import TopTools_IndexedMapOfShape
+        self._map, self._of = TopTools_IndexedMapOfShape(), []
+        #: (face, volume) where the face stands inside the volume with fluid on both its sides
+        self._within: set[tuple[int, int]] = set()
+        for i, v in enumerate(vols):
+            for f in _explore(v, "face"):
+                k = self._map.Add(f)
+                if k > len(self._of):
+                    self._of.append([])
+                self._of[k - 1].append(i)
+                if f.Orientation() == TopAbs_INTERNAL:
+                    self._within.add((k, i))
+
+    def of(self, face) -> list[int]:
+        k = self._map.FindIndex(face)
+        return self._of[k - 1] if k else []
+
+    def within(self, face, vols) -> bool:
+        k = self._map.FindIndex(face)
+        return any((k, i) in self._within for i in vols)
+
+    def neighbours(self, vols) -> list[tuple[int, int]]:
+        """The pairs of `vols` with a face in common."""
+        among = set(vols)
+        return sorted({(a, b) for own in self._of for a in own for b in own if a < b and a in among and b in among})
+
+
+def _faces_of_no_solid(shape, faces: list) -> list:
+    """The part's faces that belong to no solid body of it (a baffle drawn as a sheet)."""
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+    held = TopTools_IndexedMapOfShape()
+    for s in _explore(shape, "solid"):
+        TopExp.MapShapes_s(s, TopAbs_FACE, held)
+    return [f for f in faces if not held.Contains(f)]
+
+
+#: how far in from a face a point of a solid is looked for, as shares of the solid's size: a wide body at once, a
+#: gap or a sheet at the last
+INSIDE_STEPS = (1e-2, 1e-3, 1e-4, 1e-5)
+
+
+def _face_points(face, across: int = 3) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Points inside a face with the surface's direction there, its middle first."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepTools import BRepTools
+    from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
+    from OCP.gp import gp_Pnt, gp_Pnt2d, gp_Vec
+    from OCP.TopAbs import TopAbs_IN
+    u0, u1, v0, v1 = BRepTools.UVBounds_s(face)
+    srf, fc = BRep_Tool.Surface_s(face), BRepTopAdaptor_FClass2d(face, 1e-9)
+    at = sorted((np.arange(across) + 0.5) / across, key=lambda x: abs(x - 0.5))
+    out = []
+    for a in at:
+        for b in at:
+            u, v = u0 + (u1 - u0) * a, v0 + (v1 - v0) * b
+            if fc.Perform(gp_Pnt2d(u, v)) != TopAbs_IN:
+                continue
+            q, du, dv = gp_Pnt(), gp_Vec(), gp_Vec()
+            srf.D1(u, v, q, du, dv)
+            n = np.cross([du.X(), du.Y(), du.Z()], [dv.X(), dv.Y(), dv.Z()])
+            size = float(np.linalg.norm(n))
+            if size > 0.0:
+                out.append((np.array([q.X(), q.Y(), q.Z()]), n / size))
+    return out
 
 
 def _explore(shape, kind):
@@ -336,7 +545,28 @@ def _ring_cap(port: dict):
     return BRepBuilderAPI_MakeFace(w, True).Face()
 
 
-def _rim_loop(edges: list, port: dict, boxed: list | None = None):
+def _once(edges: list, tol: float) -> list:
+    """Each edge of the rim once: where two bodies of the part meet at a mouth each brings its own copy, and a loop
+    joined from both goes out along one and back along the other - closed, round nothing."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    from OCP.gp import gp_Pnt
+
+    def on(p, kept) -> bool:
+        lo, hi = kept[1].min(0), kept[1].max(0)
+        room = float(np.linalg.norm(hi - lo)) + tol        # a curve leaves the box of its samples by less than its size
+        if (p < lo - room).any() or (p > hi + room).any():
+            return False
+        d = BRepExtrema_DistShapeShape(BRepBuilderAPI_MakeVertex(gp_Pnt(*[float(v) for v in p])).Vertex(), kept[0])
+        return bool(d.IsDone()) and float(d.Value()) <= tol
+    out: list = []
+    for ed, s in sorted(edges, key=lambda e: -float(np.linalg.norm(np.diff(e[1], axis=0), axis=1).sum())):
+        if not all(any(on(p, k) for k in out) for p in s):
+            out.append((ed, s))
+    return [ed for ed, _s in out]
+
+
+def _rim_loop(edges: list, port: dict, boxed: list | None = None, starts: np.ndarray | None = None):
     """The part's B-rep loop along a lid's rim: the closed wire, from edges whose samples all lie on the rim,
     whose extent and centre match the rim's, its cap sound by INS-52 when the part's faces are given (`boxed`).
     (face, how, why) or (None, "", why)."""
@@ -345,25 +575,34 @@ def _rim_loop(edges: list, port: dict, boxed: list | None = None):
     from OCP.TopExp import TopExp
     from OCP.TopoDS import TopoDS, TopoDS_Vertex
     from OCP.TopTools import TopTools_HSequenceOfShape
-    from scipy.spatial import cKDTree
     rim = np.asarray(port.get("rim") or [], float).reshape(-1, 3)
     if len(rim) < 3:
         return None, "", "no rim"
     T = extent(rim)
     centre = 0.5 * (rim.min(0) + rim.max(0))
-    tree = cKDTree(rim)
+    # a straight side of the rim has points only here and there: an edge is held against the rim's lines, not its points
+    a, b = rim_edges(port.get("lid") or [])
+    if not len(a):
+        a = b = rim
+    # (an edge along the rim starts on it: asked of all the edges at once, then of those few along their length)
+    at = np.array([s[0] for _ed, s in edges]).reshape(-1, 3) if starts is None else starts
+    near_by = np.nonzero(np.linalg.norm(at - centre, axis=1) < 1.2 * T)[0]
+    near_by = near_by[_to_polyline(at[near_by], a, b) < max(max(RIM_TOLS) * T, 1e-9)]
+    by = [(ed, s, float(_to_polyline(s, a, b).max())) for ed, s in (edges[i] for i in near_by)
+          if float(np.linalg.norm(s - centre, axis=1).max()) < 1.2 * T]
+    lid = float(port.get("area") or 0.0)
     why = "no edges along the rim"
     for tf in RIM_TOLS:
         tol = max(tf * T, 1e-9)
-        near = [ed for ed, s in edges if float(tree.query(s)[0].max()) < tol
-                and float(np.linalg.norm(s - centre, axis=1).max()) < 1.2 * T]
+        near = [(ed, s) for ed, s, d in by if d < tol]
         if not near:
             continue
+        join = max(1e-9, 1e-4 * T)
         seq = TopTools_HSequenceOfShape()
-        for ed in near:
+        for ed in _once(near, join):
             seq.Append(ed)
         wires = TopTools_HSequenceOfShape()
-        ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(seq, max(1e-9, 1e-4 * T), False, wires)
+        ShapeAnalysis_FreeBounds.ConnectEdgesToWires_s(seq, join, False, wires)
         found = []
         for i in range(1, wires.Length() + 1):
             w = TopoDS.Wire_s(wires.Value(i))
@@ -391,6 +630,11 @@ def _rim_loop(edges: list, port: dict, boxed: list | None = None):
             face, how = _face_from_wire(w)
             if face is None:
                 why = "the loop is neither flat nor fillable"
+                continue
+            closes = _area(face)
+            if closes <= LOOP_EXTENT_BAND[0] ** 2 * lid:
+                # as long as the opening and beside it, but round next to nothing: a strip along one side of the mouth
+                why = f"the nearest loop closes {closes / lid if lid > 0.0 else 0.0:.0%} of the opening"
                 continue
             fault = cap_fault(face, w, boxed, T) if boxed is not None else ""
             if not fault:
@@ -432,34 +676,34 @@ def build(job: dict, out_dir: Path) -> dict:
     """INS-50 on one job (see the module); returns the record, writes the brep when ok."""
     t0 = time.monotonic()
     rec: dict = {"rule": RULE_SOLID, "notes": [], "ok": False}
+    doing = _Doing(Path(out_dir))
     try:
-        _build(job, Path(out_dir), rec)
+        _build(job, Path(out_dir), rec, doing)
         rec["ok"] = True
     except _Stop as stop:
         why = why_words(stop.code, **stop.kw)
         rec.update(code=stop.code, words=aside_words(stop.code, **stop.kw), rule_aside=RULE_ASIDE,
                    problem=problem_of(stop.code, why[:1].upper() + why[1:] + ".", stop.problem))
     rec["seconds"] = round(time.monotonic() - t0, 1)
+    rec["took_s"] = doing.end()
     return rec
 
 
-def _build(job: dict, out: Path, rec: dict) -> None:
+def _build(job: dict, out: Path, rec: dict, doing: _Doing) -> None:
     from OCP.Bnd import Bnd_Box
     from OCP.BOPAlgo import BOPAlgo_MakerVolume
     from OCP.BRep import BRep_Builder
     from OCP.BRepBndLib import BRepBndLib
     from OCP.BRepCheck import BRepCheck_Analyzer
-    from OCP.BRepClass3d import BRepClass3d_SolidClassifier
     from OCP.BRepGProp import BRepGProp
     from OCP.BRepTools import BRepTools
-    from OCP.gp import gp_Pnt
     from OCP.GProp import GProp_GProps
-    from OCP.TopAbs import TopAbs_IN, TopAbs_INTERNAL
     from OCP.TopoDS import TopoDS_Compound
 
-    ports = [p for p in job.get("ports") or [] if p.get("role") in ("inlet", "outlet")]
+    ports = [{**p, "size": port_size(p)} for p in job.get("ports") or [] if p.get("role") in ("inlet", "outlet")]
     if len(ports) < 2:
         raise _Stop("too_few_ports")
+    doing("read")
     shape = read_shape(Path(job["cad"]), float(job.get("scale") or 1.0))
     solids = _explore(shape, "solid")
     faces = _explore(shape, "face")
@@ -487,32 +731,28 @@ def _build(job: dict, out: Path, rec: dict) -> None:
     hi = np.array(bb.CornerMax().Coord())
     diag = float(np.linalg.norm(hi - lo)) or 1.0
 
-    def state(sol, pt) -> bool:
-        cl = BRepClass3d_SolidClassifier(sol)
-        cl.Perform(gp_Pnt(*[float(v) for v in pt]), 1e-7 * diag)
-        return cl.State() == TopAbs_IN
-
-    def in_material(pt) -> bool:
-        return (not fluid_domain) and any(state(s, pt) for s in solids)
+    metal = _Within([] if fluid_domain else solids, 1e-7 * diag)
 
     edges = [(ed, s) for ed in _explore(shape, "edge") for s in [_edge_samples(ed)] if s is not None]
+    starts = np.array([s[0] for _ed, s in edges]).reshape(-1, 3)
     boxed = _boxed(faces)
     caps: list[dict] = []
     if not fluid_domain:
-        for p in ports:
+        for k, p in enumerate(ports):
+            doing("lids", k, len(ports), p)
             if p.get("centre_body"):
                 # INT-tmp47: a ring round a centre body - the cap is the flat disc on its outer rim, in the mouth's
                 # plane (a hub's struts split the bore's own loop, and the body's end lies in that plane)
                 caps.append({"name": p["name"], "role": p["role"], "face": _ring_cap(p), "how": "ring",
                              "declared": True, "port": p})
                 continue
-            face, how, why = _rim_loop(edges, p, boxed)
+            face, how, why = _rim_loop(edges, p, boxed, starts)
             if face is None:
                 rec["notes"].append(f"{p['name']}: {why} - a disc cap just inside the mouth")
                 face, how = _disc(p), "disc"
             caps.append({"name": p["name"], "role": p["role"], "face": face, "how": how, "declared": True,
                          "port": p})
-        caps += _seals(shape, faces, ports, diag, rec)
+        caps += _seals(shape, faces, ports, diag, rec, doing)
     seeds = [np.asarray(job["interior_point"], float)] if job.get("interior_point") else []
 
     def count_caps():
@@ -523,11 +763,17 @@ def _build(job: dict, out: Path, rec: dict) -> None:
 
     def problem(code: str, **kw):
         """A failure the user may settle: overlapping bodies come first (CAD repair's), else this one."""
+        doing("overlap")
         ov = _overlap(solids, diag) if len(solids) > 1 and not fluid_domain else None
+        found = kw.pop("_problem", None) or {}
         if ov is not None:
-            return _Stop("overlap", {"at_mm": [round(v * 1000.0, 1) for v in ov[1]], "bodies": ov[0]},
-                         n=ov[0], x=ov[1][0] * 1000.0, y=ov[1][1] * 1000.0, z=ov[1][2] * 1000.0)
-        return _Stop(code, kw.pop("_problem", None), **kw)
+            # (what was found is said with it: which opening, which gap)
+            at = found.get("at_mm") or []
+            more = {k: v for k, v in found.items() if k not in ("at_mm", "places_mm", "rule")}
+            return _Stop("overlap", {**more, "found": code, "at_mm": [round(v * 1000.0, 1) for v in ov[1]], "bodies": ov[0],
+                                     "places_mm": [*([at] if at and not isinstance(at[0], list) else at), *(found.get("places_mm") or [])]},
+                         n=ov[0], x=ov[1][0] * 1000.0, y=ov[1][1] * 1000.0, z=ov[1][2] * 1000.0, found=why_words(code, **kw))
+        return _Stop(code, found, **kw)
 
     def deep_discs(names: list[str]) -> None:
         """INT-tmp38: a disc cap set deeper than DISC_DEPTH_MAX below its lid is not the opening - the build stops on
@@ -541,61 +787,167 @@ def _build(job: dict, out: Path, rec: dict) -> None:
             f"{c['name']}: its rim dips so far that a disc inside all of it sits {disc_depth(c['port']):.0%} of the "
             "opening's size below the lid, short of the opening" for c in deep))
         missing = [c["name"] for c in deep]
-        raise problem("port_off_fluid", names=" and ".join(missing),
+        raise problem("port_off_fluid", told=why_words("no_lid", names=_names(missing)),
                       _problem={"openings": missing, "caps": dict.fromkeys(missing, "disc"), "rule": RULE_DISC_DEPTH,
                                 "at_mm": [[round(v * 1000.0, 1) for v in c["port"]["centroid"]] for c in deep]})
 
     deep_discs([c["name"] for c in caps if c["declared"]])
 
-    def run_maker():
+    # a body is one argument: the kernel then cuts bodies and caps with each other and leaves out every pair of faces
+    # that meet inside one body, most of the work (1,387 faces of 7 bodies: 30 s one by one, 4 s as bodies)
+    bodies = [*solids, *_faces_of_no_solid(shape, faces)] if solids else faces
+
+    def run_maker(args, with_=None, cut=True):
+        with_ = caps if with_ is None else with_
         mv = BOPAlgo_MakerVolume()
-        for f in faces:
-            mv.AddArgument(f)
-        for c in caps:
+        for a in args:
+            mv.AddArgument(a)
+        for c in with_:
             mv.AddArgument(c["face"])
-        mv.SetIntersect(True)
+        mv.SetIntersect(cut)
         mv.SetRunParallel(bool(job.get("parallel", True)))
-        mv.SetFuzzyValue(1e-6 * diag)
+        if cut:
+            mv.SetFuzzyValue(1e-6 * diag)
+        whole = args is not faces and len(solids)
+        doing("cut" if cut else "close", parts=(f"{len(solids)} bodies" if whole > 1 else f"body of {len(faces)} faces" if whole
+                                                else f"{len(faces)} faces"), lids=len(with_))
         mv.Perform()
         if mv.HasErrors():
-            raise _Stop("occ_failed")
+            at = _kernel_places(mv.GetReport(), args)
+            seen = (f": it found {len(at)} place{'' if len(at) == 1 else 's'} where faces of the part cross or do not meet, the "
+                    f"first at ({', '.join(f'{v:g}' for v in at[0])}) mm" if at else "")
+            raise _Stop("occ_failed", {"places_mm": at} if at else None, seen=seen)
         vols = _explore(mv.Shape(), "solid")
         images = []
-        for c in caps:
+        for c in with_:
             lst = mv.Modified(c["face"])
             images.append(list(lst) if lst.Size() else [c["face"]])
         return vols, images
 
+    def cut(args):
+        """The volumes the faces and caps close, each cap's own faces among them, and which volumes hold fluid. Every
+        face of the part bounds these volumes, so each is wholly metal or wholly fluid: told once per volume, by a point
+        of it - with none of fluid the openings and the faces close nothing, and no point is tried."""
+        nonlocal flawed
+        made = None
+        if args is not faces and not fluid_domain and len(solids) == 1 and lids_on_own_edges(solids[0], caps, boxed):
+            made = _without_cutting(partial(run_maker, faces), solids[0])
+        rec["closed_on_own_edges"] = made is not None
+        try:
+            vols, images, flawed = made or (*run_maker(args), [])
+        except _Stop as stop:
+            if args is faces:
+                raise next((s for s in (stop, *gave_up) if s.problem), stop) from None
+            gave_up.append(stop)
+            doing.know(stop)
+            return [], [], _Within([], 0.0), []
+        inside, held = _Within(vols, 1e-7 * diag), []
+        for i in range(len(vols)):
+            doing("spaces", i, len(vols))
+            if holds_fluid(inside, i, metal, diag):
+                held.append(i)
+        return vols, images, inside, held
+
+    def leak() -> tuple[str, dict]:
+        doing("leak")
+        inlet = next((p for p in ports if p["role"] == "inlet"), ports[0])
+        got = _gets_out(_Skin(faces, caps, diag, job), inlet, metal.any)
+        if "at_mm" not in got:
+            return "no_fluid", {}
+        user = float(job.get("close_leaks_m") or 0.0) * 1000.0
+        offer, seal = leak_offer(got["gap_mm"], user)
+        x, y, z = got["at_mm"]
+        return "leak", {"inlet": inlet["name"], "x": x, "y": y, "z": z, "through": _through(got["gap_mm"]), "offer": offer,
+                        "_problem": {"inlet": inlet["name"], **got, "close_leaks_up_to_mm": seal,
+                                     "user_close_leaks_mm": user or None}}
+
+    def wrong_lids() -> list[int]:
+        """The lids the kernel fails on (one bad lid among 413 fails the whole cut, with no word of which): the bodies cut
+        with ever smaller groups of them. None where it fails on the bodies alone."""
+        good: list[int] = []
+        wrong: list[int] = []
+
+        def cuts(ks: list[int]) -> bool:
+            doing("lid_apart", len(good) + len(wrong), len(caps))
+            try:
+                run_maker(bodies, [caps[k] for k in ks])
+            except _Stop:
+                return False
+            return True
+        todo = [list(range(len(caps)))] if cuts([]) else []
+        while todo:
+            ks = todo.pop()
+            if len(ks) < len(caps) and cuts([*good, *ks]):
+                good += ks
+            elif len(ks) == 1:
+                wrong += ks
+            else:
+                todo += [ks[len(ks) // 2:], ks[:len(ks) // 2]]
+        return wrong
+
+    def without(ks: list[int]) -> None:
+        """Those lids give way: an opening's own to the disc just inside its mouth, a disc or a sealed hole's to none."""
+        nonlocal caps
+        for k in ks:
+            c = caps[k]
+            if c["declared"]:
+                rec["notes"].append(f"{c['name']}: the CAD kernel fails on its {c['how']} cap"
+                                    + ("" if c["how"] == "disc" else " - a disc cap just inside the mouth"))
+                if c["how"] == "disc":
+                    lost.append(c["name"])
+                else:
+                    caps[k] = {**c, "face": _disc(c["port"]), "how": "disc"}
+                    continue
+            caps[k] = None
+        rec["lids_kernel_failed"] = rec.get("lids_kernel_failed", 0) + len(ks)
+        caps = [c for c in caps if c is not None]
+        count_caps()
+
+    gave_up: list[_Stop] = []
+    lost: list[str] = []
     rec["wrong_seals_dropped"] = 0
     chosen: dict[int, list[str]] = {}
-    point_of: dict[str, list[float]] = {}
     vols: list = []
     images: list = []
+    flawed: list = []
+    fluid: list[int] = []
+    inside = _Within([], 0.0)
+    bounds = _Bounds([])
     for _round in range(MAX_ROUNDS):
-        vols, images = run_maker()
+        tried = len(gave_up)
+        vols, images, inside, fluid = cut(bodies)
+        while len(gave_up) > tried and (ks := wrong_lids()):
+            tried = len(gave_up)
+            without(ks)
+            vols, images, inside, fluid = cut(bodies)
+        if not fluid and bodies is not faces and leak()[0] != "leak":
+            # nothing gets out, and nothing was closed: a body whose own faces cross is cut only face by face
+            bodies = faces
+            vols, images, inside, fluid = cut(bodies)
         rec["volumes"] = len(vols)
+        bounds = _Bounds(vols)
+        holding = set(fluid)
         chosen = {}
-        point_of.clear()
-        for name, pts in _seed_points(ports, caps, images, seeds):
-            for pt in pts:
-                if in_material(pt):
-                    continue
-                hit = [i for i, s in enumerate(vols) if state(s, pt)]
-                if hit:
-                    chosen.setdefault(hit[0], []).append(name)
-                    point_of[name] = [float(v) for v in pt]
+        for name, pts, k in _seed_points(ports, caps, seeds):
+            # the space behind an opening is the one its lid bounds; a point is asked only where a lid has fluid on both
+            # its sides, for the staging's own point, and for a face of a fluid drawn as a body
+            on = holding if k is None else holding.intersection(*[[i for x in images[k] for i in bounds.of(x)]])
+            hit = next(iter(on)) if k is not None and len(on) == 1 else (inside.first(pts(images), sorted(on)) or (None,))[0]
+            if hit is not None:
+                chosen.setdefault(hit, []).append(name)
+        if not any(n != "__interior__" for ns in chosen.values() for n in ns) and fluid:
+            # no lid bounds a space with fluid in it: one that lies just past an opening all the same is told as that
+            for name, pts, _k in _seed_points(ports, caps, []):
+                past = inside.first(pts([]), fluid)
+                if past is not None:
+                    chosen.setdefault(past[0], []).append(name)
                     break
         bad = set()
         for k, c in enumerate(caps):
             if c["declared"]:
                 continue
-            cnt, internal = 0, False
-            for i in chosen:
-                for f in _explore(vols[i], "face"):
-                    if any(f.IsSame(x) for x in images[k]):
-                        cnt += 1
-                        internal |= f.Orientation() == TopAbs_INTERNAL
-            if internal or cnt >= 2:
+            on = [i for x in images[k] for i in bounds.of(x) if i in chosen]
+            if len(on) >= 2 or any(bounds.within(x, chosen) for x in images[k]):
                 bad.add(k)
         # INS-52: a declared cap that does not close the fluid (the fluid's faces from it cover too little of it)
         # gives way to the disc just inside the whole rim
@@ -603,8 +955,7 @@ def _build(job: dict, out: Path, rec: dict) -> None:
         for k, c in enumerate(caps):
             if not c["declared"] or c["how"] == "disc":
                 continue
-            on = sum(_area(f) for i in chosen for f in _explore(vols[i], "face")
-                     if any(f.IsSame(x) for x in images[k]))
+            on = sum(_area(x) for x in images[k] for i in bounds.of(x) if i in chosen)
             whole = _area(c["face"])
             if c["port"].get("centre_body") and float(c["port"].get("area") or 0.0) > 0.0:
                 # INT-tmp47: a ring's cap spans the bore; the fluid crosses only the ring round the centre body (the
@@ -624,49 +975,42 @@ def _build(job: dict, out: Path, rec: dict) -> None:
         count_caps()
     if not chosen:
         # INS-53: the fill from the inlet escapes - found by the product's own flood on the CAD faces and caps
-        code, kw = _leak(faces, caps, ports, diag, in_material, job)
+        code, kw = leak()
         raise problem(code, **kw)
     # every declared port opens into the fluid: its cap (or, on a fluid domain, its face) is a face of a chosen volume
-    port_faces: dict[str, list] = {}
-    for p in ports:
-        got = []
-        for i in chosen:
-            for f in _explore(vols[i], "face"):
-                if fluid_domain:
-                    if _face_on_lid(f, p):
-                        got.append(f)
-                else:
-                    k = next(k for k, c in enumerate(caps) if c["declared"] and c["name"] == p["name"])
-                    if any(f.IsSame(x) for x in images[k]):
-                        got.append(f)
-        port_faces[p["name"]] = got
+    if fluid_domain:
+        port_faces = {p["name"]: [f for i in chosen for f in _explore(vols[i], "face") if _face_on_lid(f, p)] for p in ports}
+    else:
+        port_faces = {c["name"]: [x for x in images[k] for i in bounds.of(x) if i in chosen]
+                      for k, c in enumerate(caps) if c["declared"]}
     if fluid_domain:
         # INT-tmp34: a face two lids take (a ring and the disc it rims, confirmed as two openings on one end) is one
         # opening's only - else the mesh's surface step finds no face of its own for the other and the run ends
         port_faces = _one_claim_each(port_faces, ports)
-    missing = [n for n, fs in port_faces.items() if not fs]
+    missing = [*lost, *(n for n, fs in port_faces.items() if not fs)]
     if missing:
         how = {c["name"]: c["how"] for c in caps if c.get("declared")}
-        raise problem("port_off_fluid", names=" and ".join(missing),
-                      _problem={"openings": missing, "caps": {n: how.get(n) for n in missing},
-                                "at_mm": [[round(v * 1000.0, 1) for v in next(p["centroid"] for p in ports
-                                                                               if p["name"] == n)]
-                                          for n in missing]})
+        off = [p for p in ports if p["name"] in missing]
+        out = {c["name"] for k, c in enumerate(caps) if any(bounds.within(x, inside.outside) for x in images[k])}
+        behind, told = _behind(faces, caps, [p for p in off if p["name"] not in lost], diag, metal.any, job, doing, out)
+        if lost:
+            behind.insert(0, {"openings": lost, "lid_fails": True})
+            told = "; ".join(x for x in (why_words("lid_fails", names=_names(lost)), told) if x)
+        raise problem("port_off_fluid", told=told,
+                      _problem={"openings": missing, "caps": {n: how.get(n) for n in missing}, "behind": behind,
+                                "at_mm": [[round(v * 1000.0, 1) for v in p["centroid"]] for p in off]})
     # INS-53: the fluid is the space FILLED FROM THE INLET - the inlet's volume and every chosen volume joined to it
     # through a face; an opening on a space the fill does not reach is not reached
     idx = sorted(chosen)
-    pairs = [(a, b) for ai, a in enumerate(idx) for b in idx[ai + 1:]
-             if _share_face(vols[a], vols[b])]
-    groups = components(len(idx), [(idx.index(a), idx.index(b)) for a, b in pairs])
+    groups = components(len(idx), [(idx.index(a), idx.index(b)) for a, b in bounds.neighbours(idx)])
     if len(groups) > 1:
         # INS-53: a space with no opening of its own between two that have one is fluid too - the volumes the
         # boolean cut a connected passage into (a seal or a part's face across it); before it the fill read such a
         # passage as separate spaces
-        bridge = [i for i in range(len(vols)) if i not in chosen and _fluid_volume(vols[i], in_material, state, diag)]
+        bridge = [i for i in fluid if i not in chosen]
         if bridge:
             allv = idx + bridge
-            links = [(a, b) for ai, a in enumerate(allv) for b in allv[ai + 1:] if _share_face(vols[a], vols[b])]
-            comps = components(len(allv), [(allv.index(a), allv.index(b)) for a, b in links])
+            comps = components(len(allv), [(allv.index(a), allv.index(b)) for a, b in bounds.neighbours(allv)])
             joined = [[allv[j] for j in g] for g in comps if any(allv[j] in chosen for j in g)]
             if len(joined) < len(groups):
                 rec["bridging_volumes"] = sum(1 for g in joined for v in g if v not in chosen)
@@ -674,8 +1018,7 @@ def _build(job: dict, out: Path, rec: dict) -> None:
                     for v in g:
                         chosen.setdefault(v, ["__bridge__"])
                 idx = sorted(chosen)
-                pairs = [(a, b) for ai, a in enumerate(idx) for b in idx[ai + 1:] if _share_face(vols[a], vols[b])]
-                groups = components(len(idx), [(idx.index(a), idx.index(b)) for a, b in pairs])
+                groups = components(len(idx), [(idx.index(a), idx.index(b)) for a, b in bounds.neighbours(idx)])
     role_of = {p["name"]: p["role"] for p in ports}
     held = [{n for j in g for n in chosen[idx[j]] if n in role_of} for g in groups]
     spaces = len(groups) > 1 and all({"inlet", "outlet"} <= {role_of[n] for n in h} for h in held)
@@ -685,6 +1028,12 @@ def _build(job: dict, out: Path, rec: dict) -> None:
         # inlet, kept side by side in the solid; the mesher meshes each and puts them in one mesh (LAD-cfd-25)
         rec["notes"].append(f"the inside of the part is {len(groups)} separate spaces, each with its own inlet and "
                             "outlet: each is meshed as a flow of its own")
+
+    def point_of(name: str) -> list[float] | None:
+        """A point of the fluid just inside an opening (metres)."""
+        own = [i for i in chosen if name in chosen[i]]
+        got = next((inside.first(pts(images), own) for n, pts, _k in _seed_points(ports, caps, seeds) if n == name), None)
+        return None if got is None else [float(v) for v in got[1]]
     want_all = None
     if len(groups) > 1 and not spaces:
         # INT-tmp16: the spaces that hold an inlet AND an outlet are meshed; each other space is told and left out
@@ -709,8 +1058,8 @@ def _build(job: dict, out: Path, rec: dict) -> None:
             port_faces = {n: fs for n, fs in port_faces.items() if n not in gone}
             ports = [p for p in ports if p["name"] not in gone]
             first_in = next((p["name"] for p in ports if p["role"] == "inlet"), None)
-            if first_in and point_of.get(first_in):
-                rec["interior_point"] = point_of[first_in]       # a point in the space meshed (its inlet's seed)
+            if first_in and (at_ := point_of(first_in)):
+                rec["interior_point"] = at_       # a point in the space meshed (its inlet's seed)
     if len(groups) > 1 and not spaces:
         names = []
         for g in groups:
@@ -721,20 +1070,26 @@ def _build(job: dict, out: Path, rec: dict) -> None:
         filled = {n for j in fill for n in chosen[idx[j]]}
         cut_off = [p["name"] for p in ports if p["name"] not in filled]
         # where the spaces come nearest each other and how thick the part is between them there, for the stage
+        doing("between")
         where = _separation([vols[idx[j]] for j in fill], [vols[idx[j]] for g in groups if g is not fill for j in g])
         raise problem("two_fluids", n=len(groups), groups="; ".join(names), inlet=inlets[0],
                       outlets=" or ".join(cut_off) or "the other openings",
                       _problem={"inlet": inlets[0], "not_reached": cut_off, "spaces": names, **where})
-    if seeds and want_all is None and not any(state(vols[i], seeds[0]) for i in idx):
+    if seeds and want_all is None and not any(inside(i, seeds[0]) for i in idx):
         # (with spaces left out, INT-tmp16, the staging's one point may lie in one of them: each kept space has its
         # own point, its inlet's seed)
         raise _Stop("seed_outside")
+    doing("write")
     comp = TopoDS_Compound()
     bld = BRep_Builder()
     bld.MakeCompound(comp)
     for i in idx:
         bld.Add(comp, vols[i])
     if not BRepCheck_Analyzer(comp).IsValid():
+        if flawed:
+            at = [[round(v * 1000.0, 1) for v in _outline_middle(f)] for f in flawed[:MAX_FLAWS_TOLD]]
+            raise _Stop("part_flawed", {"at_mm": at, "faces": len(flawed)}, n=len(flawed),
+                        x=at[0][0], y=at[0][1], z=at[0][2])
         raise _Stop("invalid")
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(comp, g)
@@ -761,7 +1116,7 @@ def _build(job: dict, out: Path, rec: dict) -> None:
                     "face_boxes": [rim_box(face_rim(f)) for f in fs],
                     "area_m2": float(sum(_area(f) for f in fs))} for n, fs in port_faces.items()]
     rec["sealed_on_fluid"] = sum(1 for k, c in enumerate(caps) if not c["declared"]
-                                 and any(_share_any(vols[i], images[k]) for i in idx))
+                                 and any(i in chosen for x in images[k] for i in bounds.of(x)))
     rec["fluid_faces"] = sum(len(_explore(vols[i], "face")) for i in idx)
     rec["bbox_m"] = [*lo.tolist(), *hi.tolist()]
     if not agrees:
@@ -774,6 +1129,84 @@ def _build(job: dict, out: Path, rec: dict) -> None:
 #: both to the first and found "no CAD face for the opening" outlet_2 - the run ended at its first step. A face more
 #: than one lid takes goes to the opening whose own area it matches best (by ratio), and an opening left with no
 #: face takes back, from one holding several, the face that matches it best.
+
+
+#: a lid counts as lying on the part's own edges only while it meets the part's other faces nowhere farther from its rim
+#: than this share of its size (CAP_CUT_TOL lets a lid through that dips 3% into the part: the cutting build trims it)
+OWN_EDGE_TOL = 1e-4
+#: the part's own volume must come back this closely among the spaces made, or the part is cut as before
+OWN_VOLUME_TOL = 1e-6
+#: at most this many of the part's own flawed faces are given with their places
+MAX_FLAWS_TOLD = 10
+
+
+def lids_on_own_edges(solid, caps: list[dict], boxed) -> bool:
+    """Whether the file is this one solid alone and every lid a face on its OWN edges that meets it nowhere else. The faces of one solid
+    already share their edges, so with such lids the fluid is closed as it stands, and cutting every face against every
+    other only costs time (a nozzle block of 2,584 faces: 280 s of cutting, 6 s without)."""
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+    if not caps or any(c.get("how") != "loop" for c in caps):
+        return False
+    own = TopTools_IndexedMapOfShape()
+    TopExp.MapShapes_s(solid, TopAbs_FACE, own)
+    if not all(own.Contains(f) for f, _box in boxed):
+        return False                                        # loose faces beside the solid still need cutting
+    TopExp.MapShapes_s(solid, TopAbs_EDGE, own)
+    for c in caps:
+        edges = _explore(c["face"], "edge")
+        if not edges or not all(own.Contains(e) for e in edges):
+            return False
+        wires = _explore(c["face"], "wire")
+        if len(wires) != 1 or cap_fault(c["face"], wires[0], boxed, port_size(c["port"]), cut_tol=OWN_EDGE_TOL):
+            return False
+    return True
+
+
+def _flawed_faces(shapes) -> list:
+    """The faces the kernel's own check finds wrong in these shapes."""
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    out = []
+    for s in shapes:
+        an = BRepCheck_Analyzer(s)
+        if not an.IsValid():
+            out += [f for f in _explore(s, "face") if not an.IsValid(f)]
+    return out
+
+
+def _outline_middle(face) -> list[float]:
+    """The middle of a face's edges: a flawed face's own centre cannot be relied on."""
+    pts = [s for e in _explore(face, "edge") for s in [_edge_samples(e)] if s is not None]
+    if not pts:
+        return _centroid(face)
+    p = np.vstack(pts)
+    return (0.5 * (p.min(0) + p.max(0)) + 0.0).tolist()
+
+
+def _without_cutting(run_maker, solid):
+    """(spaces, lids' faces, the part's own flawed faces) from the faces as they stand, or None when they are not right:
+    the part itself must be among the spaces, a space beside it too, and nothing in them may be flawed that is not
+    flawed in the part already (cutting does not mend a face's own outline, it only takes minutes to say so)."""
+    from OCP.BRepCheck import BRepCheck_Analyzer
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+    try:
+        vols, images = run_maker(cut=False)
+    except _Stop:
+        return None
+    want = _volume_of([solid])
+    if len(vols) < 2 or not any(abs(_volume_of([v]) - want) <= OWN_VOLUME_TOL * want for v in vols):
+        return None
+    if all(BRepCheck_Analyzer(v).IsValid() for v in vols):
+        return vols, images, []
+    flawed = _flawed_faces([solid])
+    own = TopTools_IndexedMapOfShape()
+    for f in flawed:
+        own.Add(f)
+    in_spaces = _flawed_faces(vols)
+    if not flawed or not in_spaces or not all(own.Contains(f) for f in in_spaces):
+        return None
+    return vols, images, flawed
 
 
 def face_owners(face_areas: list[float], claims: list[list[str]], port_area: dict[str, float]) -> list[str]:
@@ -873,8 +1306,7 @@ def _centre_mm(vols: list) -> list[float] | None:
         return None
 
 
-def _write_spaces(out: Path, groups: list[list], held: list[set], ports: list[dict],
-                  point_of: dict[str, list[float]]) -> list[dict]:
+def _write_spaces(out: Path, groups: list[list], held: list[set], ports: list[dict], point_of) -> list[dict]:
     """INS-53's separate spaces, each its own solid (SPACE_BREP, k from 1): [{"brep", "openings" (in the declared
     order), "point" (a point inside it, metres: its first inlet's seed), "volume_m3"}]."""
     from OCP.BRep import BRep_Builder
@@ -895,7 +1327,7 @@ def _write_spaces(out: Path, groups: list[list], held: list[set], ports: list[di
         BRepTools.Write_s(comp, str(out / name))
         order = [p["name"] for p in ports if p["name"] in names]
         first = next((n for n in order if next(p["role"] for p in ports if p["name"] == n) == "inlet"), order[0])
-        spaces.append({"brep": name, "openings": order, "point": point_of.get(first),
+        spaces.append({"brep": name, "openings": order, "point": point_of(first),
                        "volume_m3": abs(float(g.Mass()))})
     return spaces
 
@@ -920,56 +1352,126 @@ def leak_offer(gap_mm: float | None, user_mm: float) -> tuple[str, float | None]
     return f"; set the leak size on the picture to {size:g} mm to seal it", size
 
 
-def _leak(faces, caps, ports, diag, in_material, job) -> tuple[str, dict]:
-    """INS-53: where the fill from the inlet gets out of the CAD faces and caps - the product's own flood (INS-5,
-    cad/inside_space.leak_test) from just inside the inlet's cap. ("leak", its words and problem) when found, else
-    ("no_fluid", {})."""
-    inlet = next((p for p in ports if p["role"] == "inlet"), ports[0])
-    try:
-        from OCP.BRep import BRep_Builder
-        from OCP.TopoDS import TopoDS_Compound
+class _Skin:
+    """The CAD faces and lids as triangles, once for all the floods asked of them (V None where there are none)."""
 
-        from meshpipeline.cad.cad_tessellate import _triangles_of
+    def __init__(self, faces, caps, diag, job) -> None:
+        self.V = self.F = None
+        self.cells = int(job.get("leak_cells") or LEAK_GRID_CELLS)
+        try:
+            from OCP.BRep import BRep_Builder
+            from OCP.TopoDS import TopoDS_Compound
+
+            from meshpipeline.cad.cad_tessellate import _triangles_of
+            from meshpipeline.cad.occ_box import incremental_mesh
+            comp = TopoDS_Compound()
+            bld = BRep_Builder()
+            bld.MakeCompound(comp)
+            for f in [*faces, *(c["face"] for c in caps)]:
+                bld.Add(comp, f)
+            incremental_mesh(comp, 2e-3 * diag, 0.5)
+            T = np.asarray(_triangles_of(comp), float).reshape(-1, 3, 3)
+        except Exception:  # noqa: BLE001 - no triangles: no place is told, the finding stands
+            return
+        if len(T):
+            self.V, inv = np.unique(T.reshape(-1, 3), axis=0, return_inverse=True)
+            self.F = inv.reshape(-1, 3)
+
+
+def _gets_out(skin: _Skin, port: dict, in_material) -> dict:
+    """INS-53: where the space just inside an opening gets out of the CAD faces and lids, by the product's own flood
+    (INS-5, cad/inside_space.leak_test): {"at_mm", "gap_mm" (None: a wide way)}; {"metal": True} with nothing but the
+    part's material behind it; {} where the flood stays in or cannot tell."""
+    if skin.V is None:
+        return {}
+    n = np.asarray(port["normal"], float)
+    n = n / (np.linalg.norm(n) or 1.0)
+    size = port_size(port)
+    rim = np.asarray(port.get("rim") or [], float).reshape(-1, 3)
+    c0 = np.asarray(port["centroid"], float)
+    # past the lid, whichever it is (below the whole rim), and deep enough that the flood's thickened wall (up to four
+    # cubes) does not swallow it: the deepest of the seed depths first
+    c0 = c0 + (min(0.0, float(((rim - c0) @ n).min())) if len(rim) else 0.0) * n
+    seed = next((c0 - fr * size * n for fr in sorted(SEED_DEPTHS, reverse=True) if fr > 2.0 * DISC_INSET
+                 and not in_material(c0 - fr * size * n)), None)
+    if seed is None:
+        return {"metal": True}
+    try:
         from meshpipeline.cad.inside_space import leak_test
-        comp = TopoDS_Compound()
-        bld = BRep_Builder()
-        bld.MakeCompound(comp)
-        for f in faces:
-            bld.Add(comp, f)
-        for c in caps:
-            bld.Add(comp, c["face"])
-        from meshpipeline.cad.occ_box import incremental_mesh
-        incremental_mesh(comp, 2e-3 * diag, 0.5)
-        T = np.asarray(_triangles_of(comp), float).reshape(-1, 3, 3)
-        if not len(T):
-            return "no_fluid", {}
-        V, inv = np.unique(T.reshape(-1, 3), axis=0, return_inverse=True)
-        F = inv.reshape(-1, 3)
-        n = np.asarray(inlet["normal"], float)
-        n = n / (np.linalg.norm(n) or 1.0)
-        size = port_size(inlet)
-        rim = np.asarray(inlet.get("rim") or [], float).reshape(-1, 3)
-        c0 = np.asarray(inlet["centroid"], float)
-        # past the cap, whichever it is (below the whole rim), and deep enough that the flood's thickened wall (up to
-        # four cubes) does not swallow it: the deepest of the seed depths first
-        c0 = c0 + (min(0.0, float(((rim - c0) @ n).min())) if len(rim) else 0.0) * n
-        seed = next((c0 - fr * size * n for fr in sorted(SEED_DEPTHS, reverse=True) if fr > 2.0 * DISC_INSET
-                     and not in_material(c0 - fr * size * n)), None)
-        if seed is None:
-            return "no_fluid", {}
-        leak, _facts = leak_test(V, F, seed, cells=int(job.get("leak_cells") or LEAK_GRID_CELLS))
-    except Exception:  # noqa: BLE001 - no place found: the plain sentence stands
-        return "no_fluid", {}
+        leak, _facts = leak_test(skin.V, skin.F, seed, cells=skin.cells)
+    except Exception:  # noqa: BLE001 - no place found: the plain finding stands
+        return {}
     if leak is None:
-        return "no_fluid", {}
-    at = [round(float(v) * 1000.0, 1) for v in leak.point]
-    gap = float(leak.width) * 1000.0 if math.isfinite(leak.width) else None
-    user = float(job.get("close_leaks_m") or 0.0) * 1000.0
-    offer, seal = leak_offer(gap, user)
-    through = f"a gap about {gap:.2g} mm wide" if gap is not None else "a wide way"
-    return "leak", {"inlet": inlet["name"], "x": at[0], "y": at[1], "z": at[2], "through": through, "offer": offer,
-                    "_problem": {"inlet": inlet["name"], "at_mm": at, "gap_mm": None if gap is None else round(gap, 3),
-                                 "close_leaks_up_to_mm": seal, "user_close_leaks_mm": user or None}}
+        return {}
+    return {"at_mm": [round(float(v) * 1000.0, 1) + 0.0 for v in leak.point],
+            "gap_mm": round(float(leak.width) * 1000.0, 3) if math.isfinite(leak.width) else None}
+
+
+def _through(gap_mm: float | None) -> str:
+    return "a wide way" if gap_mm is None else f"a gap about {gap_mm:.2g} mm wide"
+
+
+def _names(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+#: a way out at least this share of the opening's own width is a passage left open, not a gap in the part
+WIDE_WAY = 0.5
+
+
+def _behind(faces, caps, ports, diag, in_material, job, doing, outside=()) -> tuple[list[dict], str]:
+    """WHAT LIES BEHIND EACH OPENING THE FLUID DOES NOT REACH: ([{"openings", "at_mm" with "gap_mm" | "wide" |
+    "metal" | "outside"}], the sentence). Openings whose space gets out at the same place are told together. `outside`:
+    the openings the cut itself found the outside on both sides of; the flood only adds where it gets out."""
+    skin = _Skin(faces, caps, diag, job)
+    groups: list[tuple[dict, list[str]]] = []
+    for k, p in enumerate(ports):
+        doing("behind", k, len(ports), p)
+        got = _gets_out(skin, p, in_material)
+        across = min(port_size(p), 2.0 * math.sqrt(float(p.get("area") or 0.0) / math.pi) or math.inf)
+        if "at_mm" in got and (got["gap_mm"] is None or got["gap_mm"] >= WIDE_WAY * 1000.0 * across):
+            got = {"wide": True}            # (a passage, not a gap: the flood names no one place on it)
+        elif not got and p["name"] in outside:
+            got = {"outside": True}
+        same = next((g for g in groups if (g[0] == got if "at_mm" not in got or "at_mm" not in g[0] else float(np.linalg.norm(
+            np.subtract(g[0]["at_mm"], got["at_mm"]))) <= max(g[0]["gap_mm"] or 0.0, got["gap_mm"] or 0.0, 1e-3))), None)
+        if same is None:
+            groups.append((got, [p["name"]]))
+        else:
+            same[1].append(p["name"])
+    said = []
+    for got, names in groups:
+        if "at_mm" in got:
+            x, y, z = got["at_mm"]
+            said.append(why_words("open_behind", names=_names(names), x=x, y=y, z=z, through=_through(got["gap_mm"])))
+        else:
+            what = next((k for k in ("metal", "wide", "outside") if got.get(k)), "none")
+            said.append(why_words(f"{what}_behind", names=_names(names)))
+    return [{"openings": names, **got} for got, names in groups], "; ".join(said)
+
+
+def _kernel_places(report, args) -> list[list[float]]:
+    """Where the kernel's own report of a failed cut points (millimetres): the shapes it could not deal with, each place
+    once. A shape as large as a whole body says no place."""
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
+    from OCP.Message import Message_Gravity as G
+
+    def box(shape) -> tuple[np.ndarray, np.ndarray] | None:
+        b = Bnd_Box()
+        BRepBndLib.Add_s(shape, b)
+        return None if b.IsVoid() else (np.array(b.CornerMin().Coord()), np.array(b.CornerMax().Coord()))
+    sizes = [float(np.linalg.norm(b[1] - b[0])) for b in (box(a) for a in args) if b is not None]
+    out: list[list[float]] = []
+    for alert in [a for g in (G.Message_Fail, G.Message_Alarm, G.Message_Warning) for a in report.GetAlerts(g)]:
+        shape = alert.GetShape() if hasattr(alert, "GetShape") else None
+        b = None if shape is None or shape.IsNull() else box(shape)
+        if b is None or float(np.linalg.norm(b[1] - b[0])) >= max(sizes, default=math.inf):
+            continue
+        at = [round(1000.0 * float(v), 2) + 0.0 for v in 0.5 * (b[0] + b[1])]
+        if at not in out:
+            out.append(at)
+    return out
 
 
 def _overlap(solids, diag) -> tuple[int, list] | None:
@@ -1041,7 +1543,7 @@ def _to_polyline(P: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return out
 
 
-def cap_fault(face, wire, boxed, size: float) -> str:
+def cap_fault(face, wire, boxed, size: float, cut_tol: float = CAP_CUT_TOL) -> str:
     """INS-52: why a cap on the loop `wire` (an opening `size` across) is not kept - it meets the part away from its
     own loop (it cuts into the passage), or it bulges away from the rim's plane - or "" when it is sound."""
     from OCP.Bnd import Bnd_Box
@@ -1084,7 +1586,9 @@ def cap_fault(face, wire, boxed, size: float) -> str:
     if not n:
         return ""
     try:
-        sec = BRepAlgoAPI_Section(comp, face)
+        sec = BRepAlgoAPI_Section(comp, face, False)
+        sec.SetRunParallel(True)
+        sec.Build()
         if not sec.IsDone():
             return ""
         got = [s for ed in _explore(sec.Shape(), "edge") for s in [_edge_samples(ed, 9)] if s is not None]
@@ -1093,30 +1597,29 @@ def cap_fault(face, wire, boxed, size: float) -> str:
     if not got:
         return ""
     far = float(_to_polyline(np.vstack(got), A, B).max())
-    if far > CAP_CUT_TOL * size:
+    if far > cut_tol * size:
         return f"the cap meets the part {far / size:.2f} of the opening's size away from its rim (it cuts the passage)"
     return ""
 
 
-def _seed_points(ports, caps, images, seeds):
-    """(name, points to try in turn) per declared port - the centre, then points over its cap, each a little
-    inside - and the staging's interior point."""
-    out = []
-    for p in ports:
-        n = np.asarray(p["normal"], float)
-        n = n / (np.linalg.norm(n) or 1.0)
-        T = port_size(p)
-        bases = [np.asarray(p["centroid"], float)]
-        k = next((k for k, c in enumerate(caps) if c.get("declared") and c["name"] == p["name"]), None)
-        if k is not None:
-            bases += _cap_points(images[k])
-        # inside the cap first (the staged normal points out of the fluid); the other side second, as the lab did (a
-        # lid whose normal was read from its plane alone may point either way)
-        pts = [b - fr * T * n for b in bases for fr in SEED_DEPTHS] + [b + fr * T * n for b in bases
-                                                                       for fr in SEED_DEPTHS]
-        out.append((p["name"], pts))
+def _seed_points(ports, caps, seeds):
+    """(name, its points to try in turn as a call given the lids' own faces, its lid's number) per declared port - the
+    centre, then points over its lid, each a little inside - and the staging's interior point."""
+    lid = {c["name"]: k for k, c in enumerate(caps) if c.get("declared")}
+
+    def of(p: dict, k: int | None):
+        def pts(images) -> np.ndarray:
+            n = np.asarray(p["normal"], float)
+            n = n / (np.linalg.norm(n) or 1.0)
+            at = np.array([p["centroid"], *(_cap_points(images[k]) if k is not None and images else [])], float)
+            # inside the cap first (the staged normal points out of the fluid); the other side second, as the lab did (a
+            # lid whose normal was read from its plane alone may point either way)
+            deep = port_size(p) * np.asarray(SEED_DEPTHS)
+            return np.vstack([(at[:, None] - way * deep[None, :, None] * n).reshape(-1, 3) for way in (1.0, -1.0)])
+        return pts
+    out = [(p["name"], of(p, lid.get(p["name"])), lid.get(p["name"])) for p in ports]
     if seeds:
-        out.append(("__interior__", list(seeds)))
+        out.append(("__interior__", lambda _images: np.asarray(seeds, float), None))
     return out
 
 
@@ -1144,7 +1647,7 @@ def _cap_points(faces, nmax: int = 24) -> list:
     return out
 
 
-def _seals(shape, faces, ports, diag, rec) -> list[dict]:
+def _seals(shape, faces, ports, diag, rec, doing) -> list[dict]:
     """INS-50's sealing: every hole of the part that sees the outside, not a declared port's own bore, capped."""
     from OCP.BRepIntCurveSurface import BRepIntCurveSurface_Inter
     from OCP.BRepTools import BRepTools
@@ -1181,7 +1684,8 @@ def _seals(shape, faces, ports, diag, rec) -> list[dict]:
 
     out: list[dict] = []
     n_skip = n_fail = n_mouth = 0
-    for f in faces:
+    for k, f in enumerate(faces):
+        doing("holes", k, len(faces))
         wires = _explore(f, "wire")
         try:
             extra = seam_holes(f)
@@ -1216,28 +1720,19 @@ def _seals(shape, faces, ports, diag, rec) -> list[dict]:
     return out
 
 
-def _fluid_volume(sol, in_material, state, diag: float) -> bool:
-    """A volume of the boolean that holds fluid: a point inside it (its centre, else a 4 x 4 x 4 sample of its box) is
-    not in the part's material."""
-    from OCP.Bnd import Bnd_Box
-    from OCP.BRepBndLib import BRepBndLib
+def holds_fluid(inside: _Within, i: int, metal: _Within, diag: float) -> bool:
+    """A volume of the boolean that holds fluid: a point inside it is not in the part's material. The kernel may give
+    the outside of the part as one more solid, turned inside out: its volume is negative, and it is no space of the part."""
     from OCP.BRepGProp import BRepGProp
     from OCP.GProp import GProp_GProps
     g = GProp_GProps()
-    BRepGProp.VolumeProperties_s(sol, g)
-    if abs(float(g.Mass())) < (1e-6 * diag) ** 3:
+    BRepGProp.VolumeProperties_s(inside.solids[i], g)
+    if float(g.Mass()) < (1e-6 * diag) ** 3:
+        if float(g.Mass()) < -(1e-6 * diag) ** 3:
+            inside.outside.add(i)
         return False
-    c = g.CentreOfMass()
-    cands = [(c.X(), c.Y(), c.Z())]
-    bb = Bnd_Box()
-    BRepBndLib.Add_s(sol, bb)
-    lo, hi = np.array(bb.CornerMin().Coord()), np.array(bb.CornerMax().Coord())
-    t = (np.arange(4) + 0.5) / 4.0
-    cands += [tuple(lo + (hi - lo) * np.array([a, b, cc])) for a in t for b in t for cc in t]
-    for pt in cands:
-        if state(sol, pt):
-            return not in_material(pt)
-    return False
+    p = inside.point_in(i)
+    return p is not None and not metal.any(p)
 
 
 def _separation(a_vols, b_vols) -> dict:
@@ -1263,15 +1758,6 @@ def _separation(a_vols, b_vols) -> dict:
                 "wall_mm": round(float(d.Value()) * 1000.0, 3)}
     except Exception:  # noqa: BLE001 - the record without the place
         return {}
-
-
-def _share_face(a, b) -> bool:
-    fb = _explore(b, "face")
-    return any(any(fa.IsSame(x) for x in fb) for fa in _explore(a, "face"))
-
-
-def _share_any(vol, faces) -> bool:
-    return any(any(f.IsSame(x) for x in faces) for f in _explore(vol, "face"))
 
 
 def _centroid(face) -> list[float]:

@@ -104,13 +104,13 @@ def test_a_rectangle_takes_square_o_grid_corners(gm):
     assert len(drawn) == 1
     w, X, quads, rim = out[0]
     assert len(w.loop_corner) == 4
-    n_o = w.n + 8
-    assert len(quads) == w.n + 4 + (w.rows - 1) * n_o
+    # (the four sides' rows, and each corner a block of its own, as many quads each way as the ring has rows)
+    assert len(quads) == w.n * w.rows + 4 * w.rows ** 2
     corners = [(80, 40), (120, 40), (120, 70), (80, 70)]
     for cx, cy in corners:
         v = int(rim[np.argmin(np.linalg.norm(X[rim][:, :2] - np.array([cx, cy]), axis=1))])
         own = quads[(quads == v).any(axis=1)]
-        assert len(own) == 3                                    # (the corner's own quad and one each side)
+        assert len(own) == 3                                    # (the corner's own block and one each side)
         corner_q = [q for q in own if not any(int(u) in set(rim.tolist()) - {v} for u in q)]
         assert len(corner_q) == 1
         assert 80 < _angles(X, corner_q[0]).min() and _angles(X, corner_q[0]).max() < 100   # (near square)

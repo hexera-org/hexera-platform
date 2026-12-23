@@ -145,10 +145,10 @@ def test_the_staging_holds_no_clock():
     for gone in ("plan_staging_clock", "fluid_guard_s", "plan_clock_s", "FLUID_GUARD_S", "FLUID_GUARD_FOLLOWED_S",
                  "FLUID_BUDGET_SHARE", "STAGING_BUDGET_SHARE"):
         assert not hasattr(I, gone), gone
-    assert not hasattr(S, "clocked") and I.FLUID_KIND == "cad_surface"
+    assert not hasattr(S, "clocked") and I.FLUID_KIND == "fluid"
 
 
-def test_a_stalled_cad_kernel_build_gives_way_in_the_watchs_words(tmp_path, monkeypatch):
+def test_a_stalled_cad_kernel_build_says_what_it_was_at_and_where(tmp_path, monkeypatch):
     from meshpipeline.engines import progress_watch as PW
     from meshpipeline.engines import watched_step as WS
     from meshpipeline.engines.bodyfit import fluid_solid as FS
@@ -160,12 +160,39 @@ def test_a_stalled_cad_kernel_build_gives_way_in_the_watchs_words(tmp_path, monk
 
     def stopped(args, kind, **kw):
         assert kind == I.FLUID_KIND and "timeout" not in kw
+        (tmp_path / FS.DOING_FILE).write_text(json.dumps({"step": "lids", "words": FS.DOING["lids"], "done": 17, "of": 729,
+                                                          "opening": "outlet_18", "at_mm": [1.0, 2.0, 3.0]}))
         raise WS.StepStopped(args, w.record(stopped="process group"))
     monkeypatch.setattr(WS, "run_step", stopped)
     rec = I.build_fluid(tmp_path, {"cad": "x"})
     assert rec["ok"] is False and rec["code"] == "stalled" and rec["stopped"] == "stall"
-    assert "built another way" in rec["words"] and rec["watch"]["words"] == rec["words"]
+    assert rec["words"].endswith("so it was stopped while putting a lid on each opening (17 of 729 done).")
+    assert rec["words"].startswith(rec["watch"]["words"].rstrip(".")) and "another way" not in rec["words"]
+    assert rec["problem"]["at_mm"] == [1.0, 2.0, 3.0] and rec["problem"]["openings"] == ["outlet_18"]
+    assert rec["problem"]["kind"] == "ours"
     assert json.loads((tmp_path / FS.RECORD_FILE).read_text())["code"] == "stalled"
+
+
+def test_a_stall_tells_what_the_try_before_it_had_found(tmp_path, monkeypatch):
+    # the bodies could not be cut and the kernel named the places; the slower cut face by face then got stuck: both are told
+    from meshpipeline.engines import progress_watch as PW
+    from meshpipeline.engines import watched_step as WS
+    from meshpipeline.engines.bodyfit import fluid_solid as FS
+    from meshpipeline.engines.bodyfit import internal as I
+    t = [0.0]
+    w = PW.Watch(I.FLUID_KIND, clock=lambda: t[0], plain=I.FLUID_PLAIN)
+    t[0] = 2 * PW.STAGE_KINDS[I.FLUID_KIND].window_s
+    assert w.stuck() is not None
+
+    def stopped(args, kind, **kw):
+        doing = FS._Doing(tmp_path)
+        doing.know(FS._Stop("occ_failed", {"places_mm": [[4.0, 5.0, 6.0]]}, seen=": it found 1 place where faces cross"))
+        doing("cut", parts="1940 faces", lids=729)
+        raise WS.StepStopped(args, w.record(stopped="process group"))
+    monkeypatch.setattr(WS, "run_step", stopped)
+    rec = I.build_fluid(tmp_path, {"cad": "x"})
+    assert "while cutting the part's 1940 faces and its 729 lids with each other. A try before it failed: " in rec["words"]
+    assert rec["words"].endswith("it found 1 place where faces cross.") and rec["problem"]["places_mm"] == [[4.0, 5.0, 6.0]]
 
 
 def _big_plate_part(side_mm: float):
@@ -454,7 +481,6 @@ def test_a_space_that_gives_no_mesh_is_told_and_the_others_delivered(tmp_path, m
     monkeypatch.setattr(R, "_write_system", lambda ws: None)
     monkeypatch.setattr(R, "_check", lambda ws, **kw: {"mesh_ok": True, "cells": 10})
     monkeypatch.setattr(R, "_census", lambda *a, **kw: {})
-    monkeypatch.setattr(R, "export_volume_vtk", lambda *a, **kw: None)
     monkeypatch.setattr(PA, "passage_of_polymesh", lambda *a, **kw: {})
     out = IR.run_spaces(tmp_path, spec, spaces, bashrc="/dev/null")
     assert out["rc"] == 0

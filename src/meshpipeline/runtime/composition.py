@@ -85,6 +85,15 @@ def _enqueue_engineer_talk(**kwargs) -> None:
                               task_id=talk_task_id(session_id, key))
 
 
+#: a machine asked for this long ago is asked for no more: the user's next change asks again
+_KEEP_MACHINE_EXPIRES_S = 120
+
+
+def _ask_for_machine(session_id: str) -> None:
+    from meshpipeline.adapters.pipeline_execution.celery import keep_machine
+    keep_machine.apply_async(kwargs={"session_id": session_id}, expires=_KEEP_MACHINE_EXPIRES_S)
+
+
 def _enqueue_wall_measure(**kwargs) -> None:
     from meshpipeline.adapters.pipeline_execution.celery import measure_walls
     measure_walls.apply_async(kwargs=kwargs, task_id=f"measure-walls-{kwargs.get('session_id', '')}")
@@ -97,26 +106,15 @@ def _enqueue_engineer_preread(**kwargs) -> None:
                                                         f"{str(kwargs.get('sha') or '')[:12]}")
 
 
-def _enqueue_shell_check(**kwargs) -> None:
-    from meshpipeline.adapters.pipeline_execution.celery import shell_check_geometry
-    from meshpipeline.application.shell_check import SHELL_CHECK_LIMIT_S
-    # SHSTAGE-2: the extraction's own limit (a child process) plus room to store what it wrote
-    shell_check_geometry.apply_async(kwargs=kwargs, task_id=f"geometry-shell-{kwargs.get('session_id', '')}",
-                                     soft_time_limit=SHELL_CHECK_LIMIT_S + 120, time_limit=SHELL_CHECK_LIMIT_S + 180)
-
-
-def _enqueue_sizing_watch(**kwargs) -> None:
-    from meshpipeline.adapters.pipeline_execution.celery import watch_fea_sizing
-    # TIME-21: the next look at a sizing on a VM, `countdown` seconds from now (held by the worker that takes it, not
-    # by a pool slot, until then)
-    countdown = int(kwargs.pop("countdown", 0) or 0)
-    watch_fea_sizing.apply_async(kwargs=kwargs, countdown=countdown)
-
-
 def _enqueue_study_view(**kwargs) -> None:
     from meshpipeline.adapters.pipeline_execution.celery import ask_study_build_view
     # a family or study build's 3D view made from its kept mesh (application/build_mesh.ask_remake)
     ask_study_build_view(**kwargs)
+
+
+def _enqueue_build_inside(**kwargs) -> None:
+    from meshpipeline.adapters.pipeline_execution.celery import build_inside
+    build_inside.apply_async(kwargs=kwargs)
 
 
 def _route_model(step: str) -> str:
@@ -209,18 +207,15 @@ def install_adapters() -> None:
     geometry_check.set_scout_enqueuer(_enqueue_geometry_scout)
     geometry_check.set_naming_enqueuer(_enqueue_geometry_naming)
     geometry_check.set_part_words_enqueuer(_enqueue_part_words)
-    geometry_check.set_shell_check_enqueuer(_enqueue_shell_check)
     geometry_check.set_engineer_talk_enqueuer(_enqueue_engineer_talk)
     geometry_check.set_engineer_preread_enqueuer(_enqueue_engineer_preread)
     geometry_check.set_wall_measure_enqueuer(_enqueue_wall_measure)
-    # TIME-21: a big FEA sizing on a VM of its own (the big-machine route), and the watch that brings it back
-    from meshpipeline.adapters.mesh_execution.fea_sizing_vm import VmSizing
-    from meshpipeline.contracts import fea_sizing_remote
-    fea_sizing_remote.set_sizing_remote(VmSizing())
-    fea_sizing_remote.set_watch_enqueuer(_enqueue_sizing_watch)
     # a family or study build whose worker kept no 3D view has it made from its kept mesh on the first read
     from meshpipeline.application import build_mesh
     build_mesh.use_remaker(_enqueue_study_view)
+    # ... and a solid whose build kept no inside for Section has it made from its stored mesh the first time it is asked
+    from meshpipeline.application import build_inside
+    build_inside.use_maker(_enqueue_build_inside)
     # where a waiting check stands in its queue, for the console's line ("queued behind 2 other checks")
     from meshpipeline.adapters.pipeline_execution.geometry_running import queue_state as _geometry_queue_state
     geometry_check.set_queue_reader(_geometry_queue_state)
@@ -231,6 +226,7 @@ def install_adapters() -> None:
     from meshpipeline.application.face_pick import current as _face_map_of
     geometry_check.set_face_map_reader(_face_map_of)
     mesh_execution.set_mesh_executor(build_mesh_executor())
+    mesh_execution.set_machine_asker(_ask_for_machine)
     # BIG RESULTS STAY IN THE EXCHANGE BUCKET (RUN-7): delivery streams them from there. Only a
     # remote run keeps a file, so a local stack never calls these.
     from meshpipeline.adapters.mesh_execution.gcs_exchange import kept_deleter, kept_reader

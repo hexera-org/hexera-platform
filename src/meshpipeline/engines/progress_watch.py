@@ -113,6 +113,7 @@ def _window(longest_quiet_s: float, fine: bool = False) -> float:
 #: come (signs_of_life.py, heard.py): their silences are what the builds of 22 Dec showed.
 LONGEST_HEALTHY_QUIET_S: dict[str, tuple[float, bool]] = {
     "cad_surface": (4040.0, False),   # child 'surface' 4,040 s; parent tessellation 819 s, inside-space wrap 949 s
+    "fluid": (301.3, True),           # the CAD kernel's cut of 28 bodies and 104 lids on 4 cores (31 parts, 22 Dec)
     "wrap": (1861.5, False),          # child 'wrap' tail 1,862 s; steps: smallest gap 1,802, wrap 1,726, gate 1,289
     "plan": (15.0, True),              # children 'P', 'iP', 'iP1': 15 s at 6.4 M cells, 5 s from 0.1 to 1.3 M
     "fill": (5.0, True),               # children 'A', 'A2' at 1.3 M cells
@@ -128,6 +129,7 @@ LONGEST_HEALTHY_QUIET_S: dict[str, tuple[float, bool]] = {
 #: plain words and slowest healthy pace (cells a second, gaps.py "cells_per_s") per measured kind
 _MEASURED_WORDS: dict[str, tuple[str, float | None]] = {
     "cad_surface": ("surface preparation from your CAD", None),
+    "fluid": ("building of the fluid from your CAD", None),
     "wrap": ("wrapping of the part", None),
     "plan": ("growth of the wall layers and the cell fill", 1073.0),
     "cubes": ("cutting of the cubes", 2205.0),

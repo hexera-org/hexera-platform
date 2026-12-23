@@ -138,6 +138,95 @@ def test_a_lease_that_is_no_longer_ours_ends_the_keeper(tmp_path):
     assert marks["keeper_alive_after_busy"] is False
 
 
+# A WORKER TOLD TO SHUT DOWN (dev-areen, 22 Dec 2026, dev-areen-workers-vntn): the machine is gone 25 s later, and the
+# run on it was never handed back. Here the machine gives 8 s, so the run has 4 to stop by itself.
+
+_SHUT_DOWN = textwrap.dedent("""
+    import json, os, sys, threading, time, uuid
+    from pathlib import Path
+    from meshpipeline.application import lease_keeper as lk
+    from meshpipeline.contracts.worker_drain import set_drain_probe
+    from meshpipeline.persistence.lease import ExecutionOwnership
+    mark = Path(sys.argv[1])
+    set_drain_probe(mark.exists, lambda: (str(mark),))
+    own = ExecutionOwnership(job_id=uuid.uuid4(), execution_generation=4, worker_token=uuid.uuid4(),
+                             backend="test", pipeline_deadline_at=None)
+    k = lk.start(own, interval_s=60, hand_back="keeper_probe:hand_back")
+    if sys.argv[2] == "ended": k.stop()
+    threading.Timer(1.0, mark.touch).start()
+    t = time.monotonic()
+    while time.monotonic() - t < 1.0: time.sleep(0.05)
+    told = time.monotonic()
+    while sys.argv[2] == "sees" and not mark.exists(): time.sleep(0.05)
+    while sys.argv[2] != "sees" and time.monotonic() - told < 10.0: sum(range(1000000))    # one long step: it looks at nothing
+    if sys.argv[2] != "ended": k.stop()
+    print(json.dumps({"job": str(own.job_id), "told": told, "rc": k.proc.returncode}), flush=True)
+""")
+_HAND_BACK = textwrap.dedent("""
+    import json, os, time
+    def hand_back(cfg):
+        with open(os.environ["KEEPER_PROBE_OUT"], "a") as fh:
+            fh.write(json.dumps({"t": time.monotonic(), **cfg["ownership"]}) + "\\n")
+        if os.environ.get("KEEPER_PROBE_FAILS") and len(open(os.environ["KEEPER_PROBE_OUT"]).readlines()) < 2:
+            raise ConnectionError("the database is busy")
+        return {"status": "handed_back"}
+""")
+
+
+def _shut_down(tmp_path: Path, how: str = "running", fails: str = "") -> tuple[dict, list[dict]]:
+    (tmp_path / "keeper_probe.py").write_text(_HAND_BACK)
+    out = tmp_path / "handed.jsonl"
+    env = {**os.environ, "KEEPER_PROBE_OUT": str(out), "KEEPER_PROBE_FAILS": fails, "WORKER_STOP_SECONDS": "8",
+           "PYTHONPATH": os.pathsep.join([str(tmp_path), *[p for p in sys.path if p]])}
+    proc = subprocess.run([sys.executable, "-c", _SHUT_DOWN, str(tmp_path / "draining"), how], env=env,
+                          capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stderr
+    return (json.loads(proc.stdout.strip().splitlines()[-1]),
+            [json.loads(line) for line in out.read_text().splitlines()] if out.exists() else [])
+
+
+@_linux_only
+def test_a_worker_told_to_shut_down_hands_its_job_back_though_its_run_sees_nothing(tmp_path):
+    told, handed = _shut_down(tmp_path)
+    assert len(handed) == 1, handed
+    assert handed[0]["job_id"] == told["job"] and handed[0]["execution_generation"] == 4
+    after = handed[0]["t"] - told["told"]
+    assert 3.5 < after < 8.0, f"handed back after {after:.1f} s: the run has 4 s to stop by itself, the machine 8 in all"
+    assert told["rc"] == 0
+
+
+@_linux_only
+def test_a_run_that_stops_by_itself_hands_its_job_back_itself(tmp_path):
+    # its own hand-back first keeps what the run has made: the keeper's is only for a run that does not get there
+    _, handed = _shut_down(tmp_path, "sees")
+    assert handed == []
+
+
+@_linux_only
+def test_a_hand_back_that_fails_is_tried_again(tmp_path):
+    _, handed = _shut_down(tmp_path, fails="1")
+    assert len(handed) == 2
+
+
+@_linux_only
+def test_a_run_that_ended_before_the_shutdown_is_never_handed_back(tmp_path):
+    _, handed = _shut_down(tmp_path, "ended")
+    assert handed == []
+
+
+def test_the_keeper_looks_at_the_mark_the_worker_writes(monkeypatch, tmp_path):
+    # the main process writes it, the pool process running the job names it for the keeper
+    from meshpipeline.contracts import worker_drain as contract
+    from meshpipeline.runtime import worker_drain as wd
+    monkeypatch.setattr(wd.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(contract, "_probe", None)
+    monkeypatch.setattr(contract, "_marks", None)
+    assert contract.drain_marks() == ()
+    contract.set_drain_probe(wd.drain_requested, wd.drain_marks)
+    assert not contract.drain_requested()
+    assert str(wd.request_drain(pid=os.getppid())) in contract.drain_marks() and contract.drain_requested()
+
+
 def _gone(pid: int) -> bool:
     try:
         state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]

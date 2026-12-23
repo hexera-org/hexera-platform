@@ -169,13 +169,10 @@ def _fea_read(sid: str, mesh_as: str) -> dict:
 
 
 @pytest.mark.parametrize("sid,mesh_as,applied", [
-    ("std.shell", "solid", False), ("std.solid", "shell", False),
-    ("std.shell", "shell", True), ("std.solid", "solid", True),
-    ("std.any", "solid", True), ("std.any", "shell", True),
-    ("std.shell", "mixed", True), ("std.solid", "mixed", True),
+    ("std.shell", "solid", False), ("std.solid", "solid", True), ("std.any", "solid", True),
 ])
 def test_fea_standard_only_for_its_kind_of_mesh(stand_in, sid, mesh_as, applied):
-    """A shell team standard never sizes a solid run, nor a solid one a shell run; a mixed run takes both."""
+    """A shell team standard never sizes a solid run."""
     sec = _fea_read(sid, mesh_as)
     sizes = (MR.requirements_of(sec) or {}).get("sizes") or []
     said = " ".join([str(sec.get("standard_not_applied") or ""), *MR.words(sec)])
@@ -197,14 +194,12 @@ def _plan_lines(cid: str, mesh_as: str, mode: str = "typed") -> list[str]:
     else:
         s = MS.checked(case.arguments(), case.words, route="fea", key="k", source="model")
         read = MS.merge(s, MR.section("none"), route="fea", here=mesh_as)
-    state = {"fea_mesh_as": mesh_as} if mesh_as != "solid" else {}
-    return MR.live_words(FD.requirements_section(read, state))
+    return MR.live_words(FD.requirements_section(read, {}))
 
 
 @pytest.mark.parametrize("mode", ["typed", "saved"])
 @pytest.mark.parametrize("cid,mesh_as,why", [
     ("solid.skew", "solid", "not a measure of tetrahedra"),
-    ("shell.thickness", "shell", "measured from your CAD"),
 ])
 def test_never_built_here_is_said_before_meshing(cid, mesh_as, why, mode):
     lines = _plan_lines(cid, mesh_as, mode)
@@ -213,8 +208,7 @@ def test_never_built_here_is_said_before_meshing(cid, mesh_as, why, mode):
     assert not any(ln.startswith("From your") and T.BY_ID[cid].words[:12] in ln for ln in lines), lines
 
 
-@pytest.mark.parametrize("cid,mesh_as", [("solid.global", "solid"), ("solid.quadratic", "solid"),
-                                         ("shell.global", "shell"), ("shell.quads", "shell")])
+@pytest.mark.parametrize("cid,mesh_as", [("solid.global", "solid"), ("solid.quadratic", "solid")])
 def test_built_here_is_said_as_applied(cid, mesh_as):
     lines = _plan_lines(cid, mesh_as)
     assert lines and all(ln.startswith("From your notes: ") for ln in lines), lines
@@ -665,8 +659,9 @@ def test_shell_count_met_and_why():
     assert SP.count_met(5600, t) and not SP.count_met(5800, t) and not SP.count_met(4200, t)
     assert SP.count_met(5100, {**t, "mode": "at_most"}) is False and SP.count_met(4000, {**t, "mode": "at_most"})
     assert SP.count_why(t, 5300) == ""
-    assert "cannot go coarser" in SP.count_why(t, 9000)
-    assert SP.count_why({**t, "reaimed": True}, 3000) == "the sizes were aimed at it twice, and the mesher made fewer"
+    assert "even at the largest size" in SP.count_why({**t, "end": "coarsest"}, 9000)
+    assert SP.count_why(t, 9000) == "the sizes were aimed at it, and the mesher made more"
+    assert SP.count_why({**t, "reaimed": True}, 3000) == "the sizes were aimed at it 2 times, and the mesher made fewer"
 
 
 def test_fea_count_reached_and_why():
@@ -753,28 +748,28 @@ def test_hex_core_internal_plan_sizes_to_the_count(factor):
     base = IP.make_sizes(**kw)
     target = int(factor * base["estimated_cells"])
     got = IP.make_sizes(**kw, soft_budget=target, target=target)
-    if factor < 1:
-        # coarser stops at the 12 across the resolution gate holds - said, with the count it keeps
-        assert got["cells_across"] == IP.CELLS_ACROSS_MIN and got["estimated_cells"] < base["estimated_cells"]
-        assert "fewer cells would leave under the floor of 12 across" in got["count_why"], got.get("count_why")
-        return
     assert MR.count_met(got["estimated_cells"], target), (got["estimated_cells"], target)
     if factor > 1:
         assert got["cells_across"] > base["cells_across"] and "times finer than the sizing rule" in got["notes"][-1]
-        assert "count_why" not in got
+    else:       # (the count asked wins over our own 12 across, and what that leaves is said)
+        assert got["cells_across"] < IP.FLOOR_CELLS and "times coarser than the sizing rule" in got["notes"][-1]
+        assert "under the 12 the check of the narrowest passages asks" in got["notes"][-1]
+    # the factor an earlier build of the run settled is taken as it is
+    kept = IP.make_sizes(**kw, soft_budget=target, target=target, scale_set=got["scale"])
+    assert np.array_equal(kept["sizes"], got["sizes"])
     # nothing asked: the plan is the rules' own, byte for byte
     again = IP.make_sizes(**kw)
     assert np.array_equal(again["sizes"], base["sizes"]) and again["estimated_cells"] == base["estimated_cells"]
 
 
-def test_hex_core_internal_count_short_is_said():
+def test_hex_core_internal_count_never_moves_a_size_that_was_given():
     from meshpipeline.engines.bodyfit import internal_plan as IP
     kw = _pipe()
     base = IP.make_sizes(**kw)
     got = IP.make_sizes(**kw, target=int(base["estimated_cells"] * 3), min_m=float(base["h_min_m"]))
-    assert "your smallest cell" in got.get("count_why", ""), got.get("count_why")
+    assert got["h_min_m"] == pytest.approx(base["h_min_m"]) and got["estimated_cells"] < 2 * base["estimated_cells"]
     kept = IP.make_sizes(**kw, target=int(base["estimated_cells"] * 3), wall_m=0.004)
-    assert "your wall cell size" in kept.get("count_why", "")
+    assert np.all(kept["sizes"] == 0.004)
 
 
 def test_hex_core_external_cap_holds(stand_in, tmp_path):

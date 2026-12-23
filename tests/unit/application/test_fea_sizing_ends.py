@@ -76,10 +76,6 @@ def test_the_chat_answer_stops_waiting_on_a_sizing_whose_worker_is_gone(monkeypa
     assert got["known"] is False and got["why"] == FC.SIZES_AT_RUN            # never "in a moment" for ever
 
 
-def test_the_marker_deadline_covers_the_sizings_clock_and_its_margins():
-    assert gc.sizing_deadline_s() == PO.BUDGET_S + gc.SIZING_MARGIN_S + gc.STALE_MARGIN_S
-
-
 def test_the_childs_clock_is_told_and_it_stops_itself_past_it(monkeypatch, tmp_path):
     seen: dict = {}
 

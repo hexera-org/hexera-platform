@@ -1,23 +1,18 @@
 # Responsibility: The size rows after a build: each size command's words say the size measured where it was asked (a region, a part, the whole model, a face, an edge) against the size asked - "measured 4.98 mm against the 5 mm asked", or how much coarser or finer with the number - never only the size that was asked.
 # Boundaries: reads the built mesh's measures (the facts and their arrays); meshes nothing. The sizer (engineer/gmsh_sizes.py) writes each size row before any element exists; this rewrites the words it wrote for each place, in order.
-# Collaborates with: engineer/routes/gmsh_fea.py (calls it), engineer/mesh_facts.py (inside_region), engineer/gmsh_sizes.py (the words it replaces).
+# Collaborates with: engineer/routes/gmsh_fea.py (calls it), engineer/asked_places.py (the size where it was asked), engineer/gmsh_sizes.py (the words it replaces).
 from __future__ import annotations
 
 from typing import Any
 
-import numpy as np
+from meshpipeline.engineer import asked_places as AP
 
-from meshpipeline.engineer.mesh_facts import inside_region
-
-#: a place whose measured median is within this share of the asked size is said to have landed on it
-LAND_TOL = 0.05
+#: a place whose measured size is within this share of the asked size is said to have landed on it
+LAND_TOL = AP.SAME
 #: a place measured coarser than asked by more than this share leaves its command not done (sizes are approximate,
 #: +-10%: a near miss is said with its number, and is not a failed command)
 NOT_DONE_TOL = 0.10
 REGION_KINDS = ("box", "sphere", "point", "cylinder", "cone")
-MEASURE = "median element size"
-#: why a part or the whole model can measure finer than its own size: other commands and automatic refinement
-FINER_WHY = "finer sizes asked nearby or automatic refinement (thin walls, holes, curves) set much of it"
 
 
 def region_kind(ref: Any) -> str | None:
@@ -30,26 +25,20 @@ def label(ref: Any) -> str:
     return f"the {k} region" if k else ("every part" if str(ref) == "all" else str(ref))
 
 
-def words(name: str, got: float, asked: float, why_finer: str = "", why_off: str = "") -> tuple[str, bool]:
-    """(words, done): the measured size against the asked one - "measured X against Y" only within LAND_TOL, else
-    how much coarser or finer, with the number and why (`why_off`: the mesher's own spread, either way; `why_finer`:
-    what else sized the place finer). Done is False only past NOT_DONE_TOL coarser (finer still carries the command
-    out)."""
+def words(name: str, got: float, asked: float, why_off: str = "", *, by: str = "volume", where: str = "",
+          one_by_one: float | None = None) -> tuple[str, bool]:
+    """(words, done): the measured size against the asked one - "measured X against Y" only within LAND_TOL, else how much
+    coarser or finer, with the number and why (`why_off`: the mesher's own spread). `by`: what the middle size is taken
+    over; `where`: what was left out of it. Done is False only past NOT_DONE_TOL coarser (finer still carries the command
+    out), by that and by its elements counted `one_by_one`: on an even mesh the larger of its usual spread weigh more, which
+    alone puts the middle by volume some 3% over (measured on cubes and a plate, 22 Dec)."""
     off = got / asked - 1.0
+    how = f"the middle size by {by}"
     if abs(off) <= LAND_TOL:
-        return f"{name} measured {got:.3g} mm against the {asked:g} mm asked ({MEASURE})", True
-    why = [w for w in (why_off, why_finer if off < 0 else "") if w]
-    tail = "".join(f"; {w}" for w in why)
+        return (f"{name} measured {got:.3g} mm against the {asked:g} mm asked ({how}" + (f"; {where}" if where else "") + ")"), True
+    tail = "".join(f"; {w}" for w in (why_off, where) if w)
     return (f"{name} measured {got:.3g} mm, {abs(off) * 100:.0f}% {'coarser' if off > 0 else 'finer'} than the "
-            f"{asked:g} mm asked ({MEASURE}{tail})"), off <= NOT_DONE_TOL
-
-
-def median_in(ref: dict[str, Any], C, H) -> float | None:
-    """The median element size inside a region, None when no element lies in it."""
-    if not len(C):
-        return None
-    sel = inside_region(ref, np.asarray(C), nearest=False)
-    return float(np.median(np.asarray(H)[sel])) if sel.any() else None
+            f"{asked:g} mm asked ({how}{tail})"), min(got, one_by_one or got) <= (1.0 + NOT_DONE_TOL) * asked
 
 
 def rewrite(applied: list[dict[str, Any]], said: list[tuple[Any, Any, float, str, bool]]) -> None:
@@ -77,53 +66,25 @@ def rewrite(applied: list[dict[str, Any]], said: list[tuple[Any, Any, float, str
         row["done"] = bool(row.get("done")) and landed
 
 
-def solid_rows(controls: list[dict[str, Any]], applied: list[dict[str, Any]], facts: dict[str, Any], C, H, O,
-               scale: float = 1.0, automatic: bool = False, why_off: str = "") -> None:
-    """Every place of every size command on a solid mesh, measured. A part's or the whole model's size is measured
-    on its own elements outside every region asked finer and outside every part with a size of its own (those are
-    other commands' places); a face or an edge on its own surface or line elements. With every size scaled for an
-    element count asked, each is held to the scaled size and says so. `why_off`: why this mesher lands only near the
-    size (said on a place that misses it)."""
-    C, H, O = np.asarray(C), np.asarray(H), np.asarray(O)
+def solid_rows(controls: list[dict[str, Any]], applied: list[dict[str, Any]], mesh, scale: float = 1.0,
+               why_off: str = "") -> None:
+    """Every place of every size command on a built solid mesh, measured where it was asked (engineer/asked_places): a
+    part's or the whole model's size by volume, a face's by area, an edge's by length, without the places other commands or
+    the part's own curves and thin walls size finer. With every size scaled for an element count asked, each is held to the
+    scaled size and says so. `why_off`: why this mesher lands only near the size (said on a place that misses it)."""
     sizes = [c for c in controls if c.get("op") == "size" and isinstance(c.get("size_mm"), int | float)]
-    own_parts = {str(r): float(c["size_mm"]) for c in sizes for r in c.get("where") or [] if str(r) in facts.get("parts", {})}
-    finer_any = automatic or len(sizes) > 1
+    own_parts = [str(r) for c in sizes for r in c.get("where") or [] if str(r) in mesh.facts.get("parts", {})]
     scaled = f" (every size scaled by {scale:.3g} for the element count asked)" if abs(scale - 1.0) > 1e-6 else ""
     said = []
     for c in sizes:
         size = float(c["size_mm"])
-        asked = size * scale
         for r in c.get("where") or []:
-            got: float | None
-            if region_kind(r):
-                got = median_in(r, C, H)
-                if got is None:
+            got = mesh.size_where_asked([r], size * scale, but=own_parts)
+            if got is None:
+                if region_kind(r):
                     said.append((c.get("id"), r, size, f"{label(r)} holds no element of the part (it lies outside "
                                                        f"it), so its {size:g} mm sizes nothing", False))
-                    continue
-                why = ""
-            elif str(r) == "all" or str(r) in facts.get("parts", {}):
-                sel = np.ones(len(H), dtype=bool)
-                if str(r) != "all":
-                    sel &= O == int(str(r)[1:])
-                else:
-                    for p in own_parts:
-                        sel &= O != int(p[1:])
-                for c2 in sizes:
-                    if float(c2["size_mm"]) < size:
-                        for r2 in c2.get("where") or []:
-                            if region_kind(r2) and len(C):
-                                sel &= ~inside_region(r2, C, nearest=False)
-                if not sel.any():
-                    continue
-                got = float(np.median(H[sel]))
-                why = FINER_WHY if finer_any else ""
-            else:
-                key = "faces" if str(r).startswith("F") else "edges" if str(r).startswith("E") else ""
-                got = (facts.get(key) or {}).get(str(r), {}).get("median") if key else None
-                if got is None:
-                    continue
-                why = ""
-            w, landed = words(label(r), float(got), asked, why, why_off)
+                continue
+            w, landed = words(label(r), got["mm"], size * scale, why_off, by=got["by"], where=AP.words(got), one_by_one=got["one_by_one"])
             said.append((c.get("id"), r, size, w + scaled, landed or bool(scaled)))
     rewrite(applied, said)

@@ -31,7 +31,7 @@ BY_BODY = True
 #: the memory a body's child is planned to need, MB (its forked shell mesh and gmsh's model of one body)
 BODY_WORKER_MB = 1200.0
 #: SHMESH-21k: set in a body's own child (its mesh_shell meshes that body whole)
-_IN_BODY = [False]
+_IN_BODY = [0]
 #: SHMESH-21k: THE BODIES SHARE THE MESH'S TIME - the shell mesh's own limit (shell_adapter._deadline_s: 900 s, or
 #: less where the run must stop sooner) is the whole assembly's, not each body's: a body's limit is its share of the
 #: faces times the cores, never over the whole's nor under BODY_FLOOR_S. Its meshing is priced as any mesh's is
@@ -152,19 +152,6 @@ def bolted(brep: Path | str, record: dict) -> list:
         return []
 
 
-def _area(rec: dict) -> float:
-    return float(sum(float(m.get("area_mm2") or 0.0) for m in rec.get("mids") or []) or 1.0)
-
-
-def _targets(target: dict | None, recs: list[dict]) -> list[dict | None]:
-    """The user's element count shared out by the bodies' mid-surface areas (each body's own count, about)."""
-    if not target or not int(target.get("elements") or 0):
-        return [target] * len(recs)
-    areas = [_area(r) for r in recs]
-    tot = sum(areas)
-    return [{**target, "elements": max(1, round(int(target["elements"]) * a / tot))} for a in areas]
-
-
 def time_shares(faces: list[int], n_workers: int) -> list[float | None]:
     """SHMESH-21k: each body's limit, seconds (None: the shell mesh's own, when it has none): the whole's limit
     (shell_adapter._deadline_s) times the cores times the body's share of the faces, between BODY_FLOOR_S and the
@@ -260,18 +247,36 @@ def merge_meshes(meshes: list):
         notes=notes, part_names=names)
 
 
-def merge_applied(mesh, applied: list[dict], target: dict | None, requirements: dict | None) -> dict:
+def join_sizing(sizing: list[dict]) -> dict:
+    """The bodies' plans to the user's whole-mesh sizes put together (shell_requirements.size_plan): the sizes are the
+    same on every body; what any one of them had to do is told for the shell."""
+    out = {**sizing[0], **{k: sum(int(s.get(k) or 0) for s in sizing) for k in ("planned", "rules_planned")
+                           if k in sizing[0]},
+           **{k: any(bool(s.get(k)) for s in sizing) for k in ("held", "coarser", "finer") if any(k in s for s in sizing)}}
+    if out.get("held"):
+        out["scale"] = max(float(s.get("scale") or 1.0) for s in sizing)
+    return out
+
+
+def merge_applied(mesh, applied: list[dict], requirements: dict | None) -> dict:
     """The plan as applied, for the mesh put together: the bodies' own records joined (merge_values), what is measured
     on a whole mesh measured again on it."""
+    from meshpipeline.engines import shell_places as SP
     from meshpipeline.engines import shell_quality
     from meshpipeline.engines import shell_requirements as SR
 
     out = merge_values([{k: v for k, v in a.items() if k not in ("sizing", "places", "per_turn", "growth")}
                         for a in applied]) or {}
-    for k in ("sizing", "places", "per_turn", "growth"):
+    for k in ("per_turn", "growth"):
         got = next((a[k] for a in applied if a.get(k) is not None), None)
         if got is not None:
             out[k] = got
+    sized = [a["sizing"] for a in applied if a.get("sizing") is not None]
+    if sized:
+        out["sizing"] = join_sizing(sized)
+    placed = [a["places"] for a in applied if a.get("places") is not None]
+    if placed:
+        out["places"] = SP.joined(placed)
     q = out.setdefault("quality", {})
     aims = bool(requirements and (requirements.get("limits") or requirements.get("rows")))
     q.update(shell_quality.measure(mesh, aims=aims))
@@ -290,12 +295,6 @@ def merge_applied(mesh, applied: list[dict], target: dict | None, requirements: 
         if firsts:
             q[k] = firsts[0] if k == "clock" else max(firsts, key=lambda x: float((x or {}).get("limit_s") or 0)
                                                      if isinstance(x, dict) else 0)
-    t = out.get("target")
-    if isinstance(t, dict) and target:
-        t["asked"] = target.get("elements", t.get("asked"))
-        corr = [float((a.get("target") or {}).get("correction") or 1.0) for a in applied]
-        t["correction"] = float(np.mean(corr)) if corr else 1.0
-        t["built"] = int(mesh.n_elements)
     if requirements:
         asked = SR.report(mesh, requirements, out.get("sizing"), places=out.get("places"))
         if asked is not None:
@@ -304,7 +303,7 @@ def merge_applied(mesh, applied: list[dict], target: dict | None, requirements: 
 
 
 def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: float, log: list | None,
-                 target: dict | None, correction: float, requirements: dict | None):
+                 requirements: dict | None):
     """SHMESH-21k: the mid-surface's bodies meshed apart and side by side (`mesh_shell(brep, record, **kw)` on each, in
     a forked child of its own), put back together: (mesh, applied) - or None when it is meshed whole (one body,
     bodies that touch, BY_BODY off, inside a body's own child). A body that fails fails the mesh, in its words."""
@@ -324,10 +323,9 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
     t0 = time.monotonic()
     folder = Path(brep).parent
     bodies = write_bodies(brep, record, parts, folder)
-    aims = _targets(target, [r for _p, r in bodies])
     n_w = BP.workers(len(bodies), BP.MIN_ELEMENTS, worker_mb=BODY_WORKER_MB)
     shares = time_shares([len(ks) for _b, ks in parts], n_w)
-    jobs = [(p, r, a, s_) for (p, r), a, s_ in zip(bodies, aims, shares, strict=True)]
+    jobs = [(p, r, s_) for (p, r), s_ in zip(bodies, shares, strict=True)]
     through = bolted(brep, record)
     if PROG.active():
         PROG.step("shell_faces", f"Meshing the {len(jobs)} bodies side by side")
@@ -337,9 +335,9 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
         from meshpipeline.engines.gmsh import shell_adapter as SA
         from meshpipeline.engines.gmsh import shell_structured as ST
 
-        path, rec, aim, share = job
+        path, rec, share = job
         ST.THROUGH[:] = through
-        _IN_BODY[0] = True
+        _IN_BODY[0] = max(1, n_w)       # (as many bodies share the machine)
         if share is not None:
             SA.MESH_DEADLINE_S = share      # (this child's own: the body's share of the whole's limit)
         if n_w > 1:
@@ -347,15 +345,14 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
         got_log: list = []
         n0 = len(SPOT.STATE["tries"])
         try:
-            mesh, applied = mesh_shell(path, rec, mm_per_unit=mm_per_unit, log=got_log, target=aim,
-                                       correction=correction, requirements=requirements)
+            mesh, applied = mesh_shell(path, rec, mm_per_unit=mm_per_unit, log=got_log, requirements=requirements)
             return ("ok", mesh, applied, got_log, SPOT.STATE["tries"][n0:])
         except SPOT.Rejoin as exc:
             return ("rejoin", exc.how, None, got_log, SPOT.STATE["tries"][n0:])
         except (ValueError, EOFError) as exc:
             return ("error", f"{type(exc).__name__}: {exc}", None, got_log, SPOT.STATE["tries"][n0:])
         finally:
-            _IN_BODY[0] = False
+            _IN_BODY[0] = 0
             ST.THROUGH.clear()
 
     got = BP.fork_map(one, jobs, n_w)
@@ -371,7 +368,7 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
         for g in got:
             log.extend(g[3])
     mesh = merge_meshes(meshes)
-    applied = merge_applied(mesh, [g[2] for g in got], target, requirements)
+    applied = merge_applied(mesh, [g[2] for g in got], requirements)
     applied.setdefault("quality", {})["bodies"] = {
         "rule": "SHMESH-21k", "bodies": len(jobs), "cores": n_w, "limits_s": shares,
         "seconds": round(time.monotonic() - t0, 1), "elements": [int(m.n_elements) for m in meshes]}
@@ -379,4 +376,4 @@ def mesh_by_body(mesh_shell, brep: Path | str, record: dict, *, mm_per_unit: flo
 
 
 __all__ = ["BY_BODY", "BODY_WORKER_MB", "BODY_FLOOR_S", "time_shares", "groups", "write_bodies", "merge_values",
-           "merge_meshes", "merge_applied", "mesh_by_body"]
+           "merge_meshes", "join_sizing", "merge_applied", "mesh_by_body"]

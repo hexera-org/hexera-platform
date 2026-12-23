@@ -83,7 +83,7 @@ def test_the_whole_record_and_absent_sections():
     assert got["elements"] == {"kind": "tet", "order": 2, "count": 1213560, "nodes": 1781902}
     assert got["size"] == {"min_mm": 0.31, "median_mm": 0.74, "max_mm": 3.5}
     assert got["time"] == {"seconds": 4320, "steps": [{"name": "Filling the volume", "seconds": 3000}]}
-    assert got["mesher"] == {"engine": "gmsh", "volume_mesher": "HXT"}
+    assert got["mesher"] == {"engine": "Tetrahedral or shell mesh", "volume_mesher": "HXT"}      # (never its key)
     assert [d["key"] for d in got["differs"]] == ["base_size_mm"]
     assert got["files"] == [{"kind": "mesh", "label": "bracket_b3.inp", "bytes": 96_400_000, "url": "https://x/1"}]
     bare = details_of({"number": 5, "status": "passed", "facts": {}})

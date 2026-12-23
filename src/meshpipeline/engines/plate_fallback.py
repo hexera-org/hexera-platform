@@ -22,8 +22,11 @@ A body this cannot mesh is meshed with tetrahedra whole (mesh_tets), said - neve
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import wraps
 from pathlib import Path
+from typing import ParamSpec, TypeVar
 
 import numpy as np
 
@@ -71,6 +74,26 @@ def _gmsh_reset() -> None:
             gmsh.finalize()
     except Exception:  # noqa: BLE001 - nothing to close
         pass
+
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def closes_gmsh(make: Callable[_P, _R]) -> Callable[_P, _R]:
+    """A mesh made here closes the gmsh it opened, whatever way it ends: the next user of gmsh in this process never starts
+    inside it. A gmsh that was open before stays open for the one who opened it."""
+    @wraps(make)
+    def made(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+        import gmsh
+
+        was_open = bool(gmsh.isInitialized())
+        try:
+            return make(*args, **kwargs)
+        finally:
+            if not was_open:
+                _gmsh_reset()
+    return made
 
 
 def _import(gmsh, solid, work: Path) -> list[int]:
@@ -125,6 +148,7 @@ def _squeeze(xyz: np.ndarray, blocks: dict[str, np.ndarray]) -> tuple[np.ndarray
     return xyz[used], {k: new[c] for k, c in blocks.items()}
 
 
+@closes_gmsh
 def mesh_tets(solid, work: Path | str, *, size_mm: float, order: int = 1) -> Solid:
     """The body meshed whole with linear tetrahedra (CTETRA) at `size_mm`. Never an empty mesh (PLAN-hex4): made
     again once with gmsh opened afresh, then an error."""
@@ -293,6 +317,7 @@ class NoBricks(Exception):
     in its place (mesh_mixed `whole_tets` False)."""
 
 
+@closes_gmsh
 def mesh_mixed(solid, prism: pp.Prism | None, work: Path | str, *, size_mm: float, whole_tets: bool = True) -> Solid:
     """Bricks in the prism pieces, tetrahedra (and pyramids at their quads) in the rest; the whole body in
     tetrahedra when this cannot be done (said in the record) - or NoBricks raised, `whole_tets` False."""

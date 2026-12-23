@@ -24,7 +24,8 @@ def read_msh(workspace, *, by_face: bool = False, face_names: dict[int, str] | N
     the user's faces), instead of one per physical group. `face_names`: an assembly's surface tag
     -> its name (Part_k_Face_j); the surfaces of one name are one patch. `curved` (NOTE-51): a second-order
     boundary triangle is read as the four through its midside nodes, which lie on the CAD - the surface the curved
-    elements have, not their straight chords (a 16-segment circle's chords hold 2.5% less than the cylinder)."""
+    elements have, not their straight chords (a 16-segment circle's chords hold 2.5% less than the cylinder). A surface is
+    read once, however many groups name it, and of a joint's two sides the first (engines/fea_assembly_msh)."""
     msh = Path(workspace) / "mesh.msh"
     if not msh.exists() or msh.stat().st_size == 0:
         # A BIG FEA MESH STAYED IN THE BUCKET (engines/bucket_files, RUN-7): the mesher wrote its
@@ -64,8 +65,9 @@ def read_msh(workspace, *, by_face: bool = False, face_names: dict[int, str] | N
                 tets.append(index_of[rows[:, list(GMSH_TET10_TO_SOLVER)] if int(et) == 11 else rows])
 
         patches: list = []
+        from meshpipeline.engines.fea_assembly_msh import second_sides
+        seen: set = second_sides(gmsh)
         if by_face:
-            seen: set = set()
             named: dict[str, list] = {}
             for dim, ptag in gmsh.model.getPhysicalGroups(2):
                 for ent in gmsh.model.getEntitiesForPhysicalGroup(dim, ptag):
@@ -98,6 +100,9 @@ def read_msh(workspace, *, by_face: bool = False, face_names: dict[int, str] | N
             name = gmsh.model.getPhysicalName(dim, ptag) or f"group_{ptag}"
             polys: list = []
             for ent in gmsh.model.getEntitiesForPhysicalGroup(dim, ptag):
+                if int(ent) in seen:
+                    continue
+                seen.add(int(ent))
                 etypes, _etags, enodes = gmsh.model.mesh.getElements(dim, ent)
                 for et, nodes in zip(etypes, enodes):
                     if curved and int(et) == 9 and len(nodes):

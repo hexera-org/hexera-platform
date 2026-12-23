@@ -51,6 +51,42 @@ def test_a_wall_size_asked_holds_at_the_sharp_edges(tmp_path):
     assert own["triangles"] > 2 * rec["triangles"]
 
 
+@pytest.mark.parametrize("asked", [True, False])
+def test_the_walls_row_and_its_checklist_line_read_one_number_where_the_size_was_asked(tmp_path, asked):
+    """The external fan of 22 Dec: 6.25 mm on a wall whose edges and blades go finer by the stage's own rules read 1.57 mm in
+    the row and "not met" in the checklist. Both measure it by area, without the places a rule had to make finer; where those
+    are most of the wall and nobody asked for them, it is measured whole and both numbers are said."""
+    from meshpipeline.engineer import acceptance as ACC
+    from meshpipeline.engineer.mesh_facts import MeshFacts
+    from meshpipeline.engineer.routes import built_sizes as BS
+    _plate(tmp_path, **({"edge_scale": ES.AS_THE_WALL} if asked else {}))
+    got = _wall_arrays(tmp_path)
+    rows, facts = [{"id": "C1", "op": "size", "done": True, "note": "4 mm on the wall"}], {"parts": {}, "finer": []}
+    BS.onto(facts, rows, case=tmp_path, q={}, plan={}, controls=[{"id": "C1", "op": "size", "where": ["all"], "size_mm": 4}],
+            scene_npz=None, arrays=got)
+    line = {"id": "A1", "says": "about 4 mm cells on the wall", "target": 4.0, "tolerance_pct": 25,
+            "measure": {"what": "element_size", "where": ["all"], "stat": "median"}}
+    mesh = MeshFacts({**facts, "cfd": {}}, got)
+    v, built, note = ACC.measure(line, mesh, "bodyfit"), facts["wall_sizes"]["built_mm"], rows[0]["note"]
+    assert v == pytest.approx(built, rel=1e-3) and ACC.within(line, v) is asked and f"built {built:.3g} mm in the middle" in note
+    if asked:
+        assert float(np.median(got["H"])) < facts["wall_sizes"]["everywhere_mm"] < built and "its thin edges" in note
+        # (a wall built finer or coarser than asked away from those places is still said as it is)
+        for k in (0.5, 1.6):
+            assert ACC.within(line, ACC.measure(line, MeshFacts({**facts, "cfd": {}}, {**got, "H": got["H"] * k}), "bodyfit")) is False
+    else:
+        assert "which nobody asked for, made most of it finer" in note and "the finer cells at its sharp edges" in note
+        assert mesh.size_where_asked(["all"], 4.0)["mostly_finer"] == pytest.approx(4.0, rel=0.25)
+
+
+def _wall_arrays(ws):
+    """The wall as meshed, as a flow mesh's facts hold it: each triangle's place, size and area (mm)."""
+    raw = (ws / "bodyfit_surface.stl").read_bytes()
+    p = np.frombuffer(raw[84:], dtype=np.dtype([("n", "<f4", 3), ("p", "<f4", (3, 3)), ("a", "<u2")]))["p"].astype(float)
+    return {"C": p.mean(axis=1), "H": np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2).mean(axis=1), "O": np.ones(len(p), int),
+            "W": 0.5 * np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1)}
+
+
 def test_only_what_is_thin_is_thin():
     assert ES.edge_size(4.0, None, 0.1, ES.AS_THE_WALL) == 4.0
     assert ES.edge_size(4.0, 40.0, 0.1, ES.AS_THE_WALL) == 4.0
@@ -112,17 +148,25 @@ def test_the_built_first_layer_is_said_beside_the_asked_one():
     assert "asked" not in BS.layers(Q, {"first_m": 2.9e-5, "layer_groups": [{"id": "C1"}]}, None)["first_layer_mm"]
 
 
-def test_opus_is_told_why_the_stack_is_lower_than_asked(tmp_path):
+def test_opus_is_told_where_the_first_layer_is_thinner_than_asked_and_why(tmp_path):
     from meshpipeline.engineer.routes import built_sizes as BS
-    (tmp_path / "bodyfit_P.json").write_text(json.dumps({"nodes_on_the_wall": 1000, "flat_top": 0.45, "nodes_lowered_flat_top": 905,
-                                                         "nodes_lowered_cell_angle": 23, "nodes_cut_slot_core": 0}))
+    short = {"asked_mm": 0.029, "wall_share": 0.08, "by": [
+        {"why": "facing", "wall_share": 0.05, "first_mm": 0.012, "least_mm": 0.004, "at_mm": [1.0, 2.0, 3.0]},
+        {"why": "corner", "wall_share": 0.03, "first_mm": 0.02, "least_mm": 0.01, "at_mm": [4.0, 2.0, 3.0]}]}
+    (tmp_path / "bodyfit_P.json").write_text(json.dumps({"wall_share_lowered_flat_top": 0.905, "lowered_flat_top_to": 0.5, "first_short": short}))
     q, plan = {**Q, "bodyfit": {"route": "P"}}, {"first_m": 2.9e-5, "layers": 18, "layer_growth": 1.25}
     facts, rows = {}, [{"id": "C2", "op": "layers", "done": True, "note": "18 layers"}]
     BS.onto(facts, rows, case=tmp_path, q=q, plan=plan, controls=[{"id": "C2", "op": "layers"}], scene_npz=None)
-    low = facts["wall_layers"]["lowered_by"]
-    assert [r["wall_pct"] for r in low] == [90.5, 2.3]
-    assert "last layer (1.29 mm) would be taller than 0.45" in low[0]["why"] and "fewer layers" in low[0]["lets_it_stand"]
-    assert "0.01352 mm" in rows[0]["note"] and "lowered on 90.5% of the wall" in rows[0]["note"]
+    thin, slow = facts["wall_layers"]["thinner_first"], facts["wall_layers"]["slower_growth"]
+    assert thin["wall_pct"] == 8.0 and [r["wall_pct"] for r in thin["by"]] == [5.0, 3.0] and thin["by"][0]["at_mm"] == [1.0, 2.0, 3.0]
+    assert "facing it is too near" in thin["by"][0]["why"] and slow["wall_pct"] == 90.5 and "(1.29 mm)" in slow["why"]
+    note = rows[0]["note"]
+    # (live elbow, 22 Dec: built a second time only to set by hand the growth the mesher had taken itself)
+    assert slow["growth_asked"] == 1.25 and 1.15 < slow["growth_there"] < 1.2 and "no reason to build again" in slow["building_again"]
+    assert "grow more slowly on 90.5% of the wall (about 1.18" in note and "gains nothing" in note
+    assert "thinner than asked on 8% of the wall" in note and "0.004 at the thinnest" in note
+    from meshpipeline.engines.bodyfit import prism_layers as PL
+    assert set(BS.SHORT) == {w for w in PL.SHORT_WHY if w}                    # every reason the builder notes has its words
 
 
 def test_the_rule_that_set_a_size_is_named_and_no_other():
@@ -133,11 +177,14 @@ def test_the_rule_that_set_a_size_is_named_and_no_other():
     assert "0.71 mm there, finer than asked" in said and "sharp_edges" in said and "curv" not in said
     assert BS.size_words({"built_mm": 0.71, "target_mm": 3.0}).endswith("no rule was found for it")
     assert BS.size_words({"built_mm": 2.8, "target_mm": 3.0}) == " (built 2.8 mm)"
+    # within what holds, and still another number than the one asked: what holds it there is said (5 mm on a 6 mm hole)
+    assert "built 4 mm: its own edges take whole cells" in BS.size_words({"built_mm": 4.0, "target_mm": 5.0, "held_by": "whole_cells"})
+    assert BS.size_words({"built_mm": 4.95, "target_mm": 5.0, "held_by": "whole_cells"}) == " (built 4.95 mm)"
     assert "coarser than the 3 mm asked" in BS.size_words({"built_mm": 4.4, "target_mm": 3.0})
     assert "the size C7 asked beside it" in BS.size_words({**row, "finer_by": [{**row["finer_by"][0], "what": "asked:C7"}]})
 
 
-def test_the_engineers_wall_size_reaches_the_edges_unless_it_says_otherwise():
+def test_the_wall_size_said_reaches_the_edges_unless_opus_asks_finer_ones():
     from meshpipeline.engineer.routes.hexcore import plan_overrides, wall_triangles
     scene = {"parts": [{"id": "P1"}], "faces": [{"id": "F1", "parts": ["P1"]}], "edges": []}
     base = {"wall_m": 0.01, "far_m": 0.1, "min_m": 1e-4, "layers": 5, "first_m": 1e-4, "layer_growth": 1.2, "edge_m": 3.0,
@@ -150,5 +197,6 @@ def test_the_engineers_wall_size_reaches_the_edges_unless_it_says_otherwise():
     curved = plan_overrides(dict(base), [size, {"id": "C2", "op": "auto_refinement", "on": True, "what": ["curvature"],
                                                 "points_per_circle": 36}], scene, [])
     assert curved["edge_scale"] == ES.AS_THE_WALL and curved["curvature_points"] == 36
-    assert "edge_scale" not in plan_overrides(dict(base), [{"id": "C1", "op": "count_target", "elements": 5e5}], scene, [])
+    for other in ([], [{"id": "C1", "op": "count_target", "elements": 5e5}]):      # the mesher's own size, or a count's
+        assert plan_overrides(dict(base), other, scene, [])["edge_scale"] == ES.AS_THE_WALL
     assert wall_triangles(asked) < wall_triangles(fine)

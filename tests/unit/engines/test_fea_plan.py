@@ -121,13 +121,14 @@ def test_a_mesh_that_came_out_too_big_is_still_worded_and_retried():
 
 
 class _Mesh:
-    """Two faces meshed at known edge lengths: Face_3 (a 5 mm wall) and Face_7 (a 10 mm hole)."""
+    """Two faces meshed at known edge lengths (triangles of even sides): Face_3 (a 5 mm wall) and Face_7 (a 10 mm hole)."""
 
     def __init__(self, h3, h7):
         import numpy as np
 
         self.node_ids = np.arange(1, 7)
-        self.xyz = np.array([[0, 0, 0], [h3, 0, 0], [0, h3, 0], [1, 1, 1], [1 + h7, 1, 1], [1, 1 + h7, 1]], float)
+        even = np.array([[0, 0, 0], [1, 0, 0], [0.5, np.sqrt(0.75), 0]])
+        self.xyz = np.vstack([even * h3, even * h7 + 1.0])
         self.faces = {3: np.array([[1, 2, 3]]), 7: np.array([[4, 5, 6]])}
 
 

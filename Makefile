@@ -62,7 +62,7 @@ PRODUCT_VERSION := $(shell sed -n 's/^__version__[[:space:]]*=[[:space:]]*"\(.*\
         shell-api shell-worker test-integration test-container test-external-fixtures \
         test-ui test-all smoke wheel dependencies deps lint typecheck wait-postgres \
         gcloud-flags \
-        test-fast-shard test-container-integration-shard \
+        test-fast-shard test-ui-shard test-container-integration-shard \
         check-fast gym release-validate release-publish mesh-preflight validate \
         mesh-image mesh-toolchain \
         destroy-env seed-secrets \
@@ -535,6 +535,9 @@ test-external-fixtures: ##! Only tests needing licensed CAD (tests/fixtures/exte
 	$(PY) -m pytest tests/unit -m external_fixture -rs
 test-ui: ##! Drive the shipped UI in a REAL headless Chrome (tests/ui/). Needs Chrome/Chromium or CHROME_BIN; fails loudly without one.
 	$(PY) -m pytest tests/ui
+test-ui-shard: ##! One SHARD of SHARDS of the browser tier, as CI runs it (make test-ui-shard SHARD=1 SHARDS=3)
+	$(PY) devtools/quality/shard_tests.py tests/ui --shard $(SHARD) --of $(SHARDS) --null \
+	  | xargs -0 $(PY) -m pytest
 test-all: ##! Every tier as separate sessions (fast, ui, external-fixtures, integration)
 	$(MAKE) test-fast && $(MAKE) test-ui && $(MAKE) test-external-fixtures && $(MAKE) test-integration
 smoke: ##! Graph wiring + import sweep (no API calls, no Docker)

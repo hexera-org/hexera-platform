@@ -3,14 +3,14 @@
    moves aside and the chosen stage's stack and panel come forward. */
 /* Boundaries: only .wpl* rules (the window's frame, its header and the tree of builds are ws_tree.css's); every colour reads a theme token. Status colour only on the status word, a check's pass
    count and a done tick; the chosen step wears the crimson accent mark (selection), never a status. Motion is 300 ms
-   ease-out with no bounce, and none at all under prefers-reduced-motion. */
+   ease-out with no bounce, and none at all under prefers-reduced-motion. Nothing lies on anything else: a step is as
+   tall as what it holds, every text breaks where its column ends, and the chosen step's pictures, panel and hint each
+   have a room of their own, one under the other. */
 
 .wpl{--wpl-pic:206px;--wpl-t:300ms;font:400 13px/1.45 var(--sans)}
-.wpl-ss{color:var(--text-muted);font-size:14px}
 .wpl-sub{font-size:13px;color:var(--text-muted);white-space:nowrap}
 .wpl-status{font-size:13px;color:var(--text-muted);white-space:nowrap}
 .wpl-status[data-role="ok"]{color:var(--ok)}
-.wpl-status[data-role="warn"]{color:var(--warn)}
 .wpl-status[data-role="bad"]{color:var(--danger)}
 .wpl-status[data-role="busy"]{color:var(--text)}
 .wpl-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:1px}
@@ -22,7 +22,7 @@
 .wpl-empty p{margin:0;max-width:60ch}
 
 /* ---------------------------------------------------------------- the work area: the spine, and the stage over it */
-.wpl-work{position:relative;flex:1;min-height:0;overflow:hidden;user-select:none}
+.wpl-work{position:relative;flex:1;min-height:0;overflow:hidden;user-select:none;container-type:inline-size;overflow-wrap:anywhere}
 .wpl-work.is-loading .wpl-steps{opacity:.5}
 .wpl-pipe{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;padding:12px 0 18px;
   transition:transform var(--wpl-t) var(--wpl-ease);scrollbar-width:thin}
@@ -33,14 +33,14 @@
 .wpl-ah{fill:none;stroke:var(--text-muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 
 .wpl-steps{position:relative;list-style:none;margin:0;padding:0 26px 0 24px;display:flex;
-  flex-direction:column;min-height:100%}
+  flex-direction:column;min-height:min(100%,calc(var(--wpl-n,1)*128px))}
 .wpl-step{position:relative;display:grid;align-items:start;cursor:pointer;outline:none;
   grid-template-columns:var(--wpl-pic) 40px minmax(160px,250px) minmax(0,1fr);padding-top:4px;
-  flex:1 0 auto;min-height:84px;max-height:128px;padding-bottom:12px}
+  flex:1 0 auto;min-height:84px;padding-bottom:12px}
 .wpl-step:focus-visible .wpl-name{outline:2px solid var(--focus);outline-offset:3px;border-radius:3px}
 
 /* the picture of the part at this stage (stage_pictures.js); an empty slot is a quiet dashed frame, never a fake */
-.wpl-pic{box-sizing:border-box;width:calc(var(--wpl-pic) - 30px);height:86px;margin-top:-6px;display:grid;place-items:center;overflow:hidden;
+.wpl-pic{box-sizing:border-box;width:calc(var(--wpl-pic) - 30px);height:86px;margin-top:-6px;display:grid;grid-template:100%/100%;place-items:center;overflow:hidden;
   transition:opacity 220ms var(--wpl-ease) 110ms,transform var(--wpl-t) var(--wpl-ease)}
 .wpl-pic > *{max-width:100%;max-height:100%}
 /* a hairline edge, brighter under the pointer: the picture reads as a plate, not a hole in the page */
@@ -73,14 +73,14 @@
 
 /* the words */
 .wpl-tx{position:relative;min-width:0;padding-right:16px;transition:opacity var(--wpl-t) var(--wpl-ease)}
-.wpl-n{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.wpl-n{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
 .wpl-name{font:500 14px/1.25 var(--sans);letter-spacing:-.005em;color:var(--text)}
 .wpl-time{font-size:12.5px;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.wpl-tool{font-size:12px;color:var(--text-faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wpl-key{font-size:12.5px;color:var(--text-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+/* a sentence in the spine is two lines at most; the whole of it is its title, and in the step's panel */
+.wpl-tool,.wpl-key,.wpl-line,.wpl-said{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wpl-tool{font-size:12px;color:var(--text-faint);margin-top:3px}
+.wpl-key{font-size:12.5px;color:var(--text-muted);margin-top:2px}
 .wpl-key[data-role="ok"]{color:var(--ok)}
-.wpl-key[data-role="warn"]{color:var(--warn)}
 .wpl-nomesh{color:var(--text-faint)}
 .wpl-step.is-waiting .wpl-name{color:var(--text-faint);font-weight:400}
 .wpl-step.is-skipped .wpl-name{color:var(--text-muted);font-weight:400}
@@ -89,38 +89,53 @@
 /* beside the words: the time bar, the plain facts and the mesher's own sub-steps */
 .wpl-mid{min-width:0;max-width:300px;padding-top:2px;font-size:12px;line-height:1.6;color:var(--text-faint);
   transition:opacity 220ms var(--wpl-ease) 110ms,transform var(--wpl-t) var(--wpl-ease)}
-.wpl-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wpl-said{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .wpl-bar{position:relative;height:2px;width:220px;max-width:100%;border-radius:2px;background:rgba(175,174,162,.1);margin:5px 0 9px}
 .wpl-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:linear-gradient(90deg,rgba(226,224,212,.28),rgba(226,224,212,.72))}
 .wpl-sss{list-style:none;margin:2px 0 0;padding:0;width:260px;max-width:100%;font-size:12px;line-height:1.6}
-.wpl-ss{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
-.wpl-ss-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wpl-ss-t{white-space:nowrap}
+.wpl-ss{display:flex;flex-wrap:wrap;gap:0 10px;font-variant-numeric:tabular-nums}
+.wpl-ss-n{flex:1 1 55%;flex-basis:calc-size(max-content,min(size,55%));min-width:0}
+.wpl-ss-t{flex:none}
 .wpl-ss.is-done{color:var(--text-faint)}
 .wpl-ss.is-now{color:var(--text)}
 .wpl-work.is-live .wpl-ss.is-done{color:var(--text-muted)}
+
+/* no room for the facts beside the words: they go under them */
+@container (max-width:680px){.wpl-step{grid-template-columns:var(--wpl-pic) 40px minmax(0,1fr)} .wpl-pic,.wpl-mk{grid-row:1/span 2}
+  .wpl-mid{grid-column:3}}
+@container (max-width:480px){.wpl-pipe{--wpl-pic:112px}}
 
 /* ---------------------------------------------------------------- the slide: the spine aside, the stage forward */
 .wpl-work.is-sel .wpl-pipe{transform:translateX(calc(-1 * var(--wpl-pic)));scrollbar-width:none}
 .wpl-work.is-sel .wpl-pic,.wpl-work.is-sel .wpl-mid{opacity:0;
   transform:translateX(-24px);pointer-events:none;transition:opacity 140ms var(--wpl-ease),transform var(--wpl-t) var(--wpl-ease)}
 .wpl-work.is-sel .wpl-step:not(.is-on) .wpl-tx{opacity:.72}
-.wpl-pop{position:absolute;left:392px;top:14px;right:28px;bottom:16px;display:flex;flex-direction:column;min-width:0;
+.wpl-pop{--wpl-edge:28px;position:absolute;left:360px;top:14px;right:var(--wpl-edge);bottom:16px;display:flex;flex-direction:column;container-type:size;
   opacity:0;transform:translateX(36px);pointer-events:none;
   transition:opacity 150ms var(--wpl-ease),transform 250ms var(--wpl-ease)}
 .wpl-work.is-sel .wpl-pop{opacity:1;transform:none;pointer-events:auto;
   transition:opacity 280ms var(--wpl-ease) 50ms,transform var(--wpl-t) var(--wpl-ease) 50ms}
-.wpl-pop-hd{display:flex;align-items:baseline;gap:12px;flex:none;min-height:24px}
-.wpl-pop-name{font:600 16px/1.2 var(--sans);color:var(--text-bright);white-space:nowrap}
-.wpl-pop-meta{font-size:12.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wpl-x{all:unset;margin-left:auto;color:var(--text-faint);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}
+/* a narrow work area: the spine moves aside to its marks alone, and the stage has the rest */
+@container (max-width:760px){.wpl-pop{left:76px} .wpl-work.is-sel .wpl-tx{visibility:hidden}}
+.wpl-pop-hd{display:grid;grid-template-columns:fit-content(60%) minmax(0,1fr) auto;align-items:baseline;gap:12px;flex:none;min-height:24px}
+.wpl-pop-name{font:600 16px/1.2 var(--sans);color:var(--text-bright)}
+.wpl-pop-meta{font-size:12.5px;color:var(--text-muted)}
+.wpl-x{all:unset;grid-column:3;color:var(--text-faint);font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:4px}
 .wpl-x:hover{color:var(--text)}
 .wpl-x:focus-visible{outline:2px solid var(--focus)}
-.wpl-stagebox{position:relative;flex:1 1 52%;min-height:160px;margin-top:12px}
-.wpl-panel{flex:1 1 auto;min-height:0;overflow:auto;border-top:1px solid var(--divider);margin-top:6px;padding-top:12px}
-.wpl-panel:empty{border-top-color:transparent}
-.wpl-hint{flex:none;margin:8px 0 0;text-align:right;font-size:11.5px;color:var(--text-faint)}
+/* the pictures keep this height whatever the panel holds (and take what a short panel leaves); none to show, no room */
+.wpl-stagebox{position:relative;flex:1 0 clamp(190px,45cqh,640px);margin-top:12px}
+.wpl-stagebox[data-shows="row"]{flex:none}
+.wpl-stagebox[data-shows="none"]{display:none}
+.wpl-stagebox:is([data-shows="row"],[data-shows="none"]) + .wpl-panel{flex-grow:1}
+/* the panel is as wide as the pictures; its scroll bar runs beside it, in the pop's own margin. Its rows fade out at the
+   lower edge, never cut through the middle, and the last one ends above the fade */
+.wpl-panel{--wpl-fade:28px;flex:0 1 auto;min-height:0;overflow:hidden auto;margin:12px calc(-1*var(--wpl-edge)) 0 0;padding:14px 0 var(--wpl-fade);
+  background:linear-gradient(var(--divider),var(--divider)) 0 0/100cqw 1px no-repeat;
+  mask:linear-gradient(var(--text) calc(100% - var(--wpl-fade)),transparent) 0 0/100cqw 100% no-repeat,
+    linear-gradient(var(--text),var(--text)) 100% 0/var(--wpl-edge) 100% no-repeat}
+.wpl-panel > *{width:100cqw}
+.wpl-panel:empty{background:none}
+.wpl-hint{flex:none;margin:10px 0 0;text-align:right;font-size:11.5px;color:var(--text-faint)}
 
 @media (max-width:1500px){ .wpl{--wpl-pic:180px} }
 @media (prefers-reduced-motion:reduce){

@@ -5881,6 +5881,14 @@ def _split_self_seams(sewn, free: list, tol: float) -> list | None:
 SEW_VOIDS = True
 
 
+def outward_solids(solids: list) -> list:
+    """The solids, each with its skin turned out (a positive volume): a closed shell comes from the sewing either way."""
+    from OCP.BRepLib import BRepLib
+    for s in solids:
+        BRepLib.OrientClosedSolid_s(s)
+    return solids
+
+
 def _with_voids(made: list) -> list:
     """SHELL-15h: the solids sewn from loose faces, each one that lies inside another (a point of its skin inside it,
     its box inside its box) put into that one as a void - a closed box with a sealed cavity is one body with two
@@ -7777,6 +7785,13 @@ def _extract_and_write(shape, out_dir, *, mm_per_unit: float, budget_s: float | 
     finally:
         _at_clear(out_dir)
         _AT[0] = None
+    try:
+        from meshpipeline.cad.shell_aside import aside
+
+        if got := aside(shape, mm_per_unit=mm_per_unit):
+            record["aside"] = got
+    except Exception as exc:  # noqa: BLE001 - what is only told never costs the shell
+        logger.info("shell: what the file holds beside its bodies was not read (%s)", type(exc).__name__)
     _write(record, surface, out_dir)
     return record, made
 

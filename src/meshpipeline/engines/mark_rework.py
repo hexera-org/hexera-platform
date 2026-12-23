@@ -108,19 +108,6 @@ def read_asks(ws) -> list[dict]:
         return []
 
 
-def add_results(ws, rows: list[dict]) -> None:
-    """VER-mark12: the solid and shell routes' rows for the marks (mesh_requirements.mark_rows) kept beside the flow
-    route's, each mark's row replacing an earlier one of the same mark and kind. Never raises."""
-    if not ws or not rows:
-        return
-    try:
-        new = {(x.get("ordinal"), x.get("kind")) for x in rows}
-        keep = [r for r in read_results(ws) if (r.get("ordinal"), r.get("kind")) not in new]
-        (Path(ws) / RESULTS).write_text(json.dumps([*keep, *rows], indent=1, default=float))
-    except (OSError, TypeError, ValueError):
-        logger.warning("mark rows not kept", exc_info=True)
-
-
 def read_results(ws) -> list[dict]:
     try:
         got = json.loads((Path(ws) / RESULTS).read_text())

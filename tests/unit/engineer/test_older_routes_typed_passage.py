@@ -74,7 +74,7 @@ def test_netgen_carries_out_a_wall_size_layers_and_a_count_and_says_the_rest():
         {"id": "C5", "op": "count_target", "elements": 2_000_000},
         {"id": "C6", "op": "growth", "rate": 1.2},
         {"id": "C7", "op": "elements", "kind": "hexahedra"}], SCENE, applied, [])
-    assert kw["size_lo"] == kw["size_hi"] == pytest.approx(2e-3)
+    assert kw["size"] == pytest.approx(2e-3)
     assert (kw["layers"], kw["growth"], kw["first_layer"], kw["layer_stack"]) == (4, 1.15, pytest.approx(5e-5),
                                                                                   pytest.approx(4e-4))
     assert kw["soft_budget"] == kw["target_cells"] == 2_000_000 and kw["user_budget"] is True
@@ -99,7 +99,7 @@ def test_netgen_plans_from_the_case_with_opus_s_inputs_never_the_words(tmp_path,
     def _plan(ws, patches, *, layers, **kw):
         seen.update(ws=ws, patches=patches, layers=layers, **kw)
         return {"cells_across": 16.0, "h_narrow_m": 0.002, "maxh_m": 0.003, "layers": layers,
-                "layer_stack_m": 0.0004, "estimated_cells": 650_000}
+                "layer_stack_m": 0.0004, "estimated_cells": 650_000, "edge_per_h": P.EDGE_PER_H}
 
     monkeypatch.setattr(P, "plan_staged", _plan)
     (tmp_path / "request.txt").write_text("use 9 layers")                     # never read: commands only
@@ -322,8 +322,8 @@ def test_an_opus_run_on_a_typed_engine_with_no_opus_route_is_built_by_its_rules_
     # the same attempt on a kept route (2D structural) still has its builder model first
     seen.clear()
     out = asyncio.run(invoke.run_attempt(_attempt(tmp_path, "gmsh"), {"job_id": "b2k", "retry_count": 0,
-                                                                       "purpose": "structural",
-                                                                       "dimensionality": "2D"},
+                                                                       "purpose": "conjugate_heat_transfer",
+                                                                       "dimensionality": "3D"},
                                          job_id="b2k", publish=None, timeout_s=60))
     assert seen[-1] == "ai" and "rules" not in seen
 
@@ -359,13 +359,6 @@ def test_before_the_plan_step_opus_settles_a_mesher_through_a_part_and_the_run_r
     got = s._t_set_engine({"engine": engine, "as_asked": True}, {})
     assert "refused" not in got and s.s["engine"] == engine and s.s["engine_as_asked"] is True
     s.save()
-    # the run reads the chat's record as it starts (cfd_engineer.card_engine) and takes that mesher's job through a part
-    from meshpipeline.application import card_form as CF
-    from meshpipeline.engineer import record as REC
-    monkeypatch.setattr(CF, "_log", lambda sid: [])
-    monkeypatch.setattr(REC, "read_session",
-                        lambda sid, into, **_k: json.loads((tmp_path / "chat" / "session.json").read_text()))
-    assert CE.card_engine("sid", INT) == engine
     job = CE.job_for({**INT, "engine": engine})
     assert job.route_name == engine and (isinstance(job, PC.PassageCfdJob) == (engine in PASSAGE_ROUTES))
 
@@ -373,7 +366,7 @@ def test_before_the_plan_step_opus_settles_a_mesher_through_a_part_and_the_run_r
 @pytest.mark.parametrize("engine", ["vmtk", "netgen"])
 def test_the_run_builds_a_passage_mesher_on_the_card_on_its_own_job(engine, tmp_path, monkeypatch):
     import meshpipeline.engines.cfd_engineer as mod
-    got = CE.start_engine("internal_cfd", None, "bodyfit", "suggested_confirmed", card=engine)
+    got = CE.start_engine("internal_cfd", None, engine, "suggested_confirmed")
     assert got[0] == engine and "the mesher on your card" in got[1]
     seen: dict = {}
 
@@ -417,3 +410,22 @@ def test_a_typed_passage_mesher_through_a_part_starts_on_opus_with_that_mesher(e
     assert get_spec(engine).build_driver_for(st) is CE.drive
     # neither builds a far field: round a body it is no route of Opus's
     assert CE.route_name(engine, {"purpose": "external_cfd"}) is None
+
+
+@pytest.mark.parametrize("name", ["netgen", "vmtk"])
+def test_every_build_has_its_meshers_own_case_setup(tmp_path, name):
+    # (lab, 22 Dec: a Netgen build had the staged fluid but no system/controlDict, so its converter to OpenFOAM stopped on
+    # every part; a build's folder is new, and only the files of the run's own folder were copied into it)
+    from meshpipeline.engineer.routes.netgen_cfd import NetgenCfd
+    from meshpipeline.engineer.routes.vmtk_cfd import VmtkCfd
+    from meshpipeline.engines.registry import get_spec
+    base, case, own = tmp_path / "ws", tmp_path / "case", tmp_path / "own"
+    for d in (base, case, own):
+        d.mkdir()
+    route = object.__new__({"netgen": NetgenCfd, "vmtk": VmtkCfd}[name])
+    route.base = base
+    (base / route.staged_record).write_text("{}")
+    assert route._stage(case, {}) == ""
+    get_spec(name).scaffold_workspace(own)
+    assert {p.relative_to(own) for p in own.rglob("*")} <= {p.relative_to(case) for p in case.rglob("*")}
+    assert name != "netgen" or (case / "system" / "controlDict").exists()

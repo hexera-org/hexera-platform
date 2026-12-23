@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.contracts.decision_record import OUTCOME_CLEAN, OUTCOME_CONCERNS, OUTCOME_FAIL, verdict
+from meshpipeline.contracts.decision_record import OUTCOME_CLEAN, OUTCOME_CONCERNS, OUTCOME_FAIL, missed_limits, verdict
 from meshpipeline.engines import verdict_limits as VL
 
 FLOW = ("snappy", "cfmesh", "snappy_multiregion", "netgen", "vmtk", "bodyfit", "snapgrid", "gmsh")
@@ -28,7 +28,16 @@ def test_a_cad_fitted_mesh_past_85_is_not_a_pass_and_says_why():
     assert row["measured"] == 86.6 and row["limit"] == 70.0
     assert row["said"].startswith("Worst face non-orthogonality: measured 86.6, limit at most 70 (462 faces past it)")
     assert "past 85 degrees" in row["said"]
-    # LAD-cfd-11 (amended 19 Dec): past 85 a flow mesh is solver-unsafe - the verdict fails it, never "concerns"
+    # LAD-cfd-11 (amended 22 Dec): a solver reads it, so it is delivered with the number said, never refused
+    assert verdict(got)[0] == OUTCOME_CONCERNS
+
+
+@pytest.mark.parametrize("engine", FLOW)
+def test_a_few_faces_past_85_never_cost_the_user_the_mesh_and_broken_cells_do(engine):
+    """Live fan, 22 Dec: 1,248,369 cells as asked, two of them at 86.8 degrees, and nothing to download."""
+    got, _row_ = _row(engine, {"max_non_ortho": 86.8, "mesh_ok": True, "cells": 1_248_369, "min_quality": 0.05, "regions": 1})
+    assert verdict(got)[0] == OUTCOME_CONCERNS and "max_non_ortho" in [r["key"] for r in missed_limits(got)]
+    got, _row_ = _row(engine, {"max_non_ortho": 86.8, "fatal": ["negative volume cells"], "cells": 1_248_369})
     assert verdict(got)[0] == OUTCOME_FAIL
 
 

@@ -11,7 +11,7 @@
  *
  * These return DATA and throw on failure. They render nothing.
  */
-import { apiFetch, headers, formHeaders, loadMesh } from "./client.js";
+import { apiFetch, headers, formHeaders, loadMesh, pieceOf } from "./client.js";
 
 async function readError(r) {
   const body = await r.json().catch(() => ({ detail: r.statusText }));
@@ -167,6 +167,12 @@ export async function saveCard(sessionId, id, revision, ops) {
   if (d && typeof d === "object" && Array.isArray(d.rows)) err.rows = d.rows;
   err.status = r.status;
   throw err;
+}
+
+/** The user is changing the card and has not saved yet: the server keeps their mesh machine ready. Changes nothing. */
+export async function workingOnCard(sessionId) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/working`, { method: "POST", headers: headers() });
+  if (!r.ok) throw await readError(r);
 }
 
 /** A STARTED CARD'S CHANGE, once its run is over: the same plan waits again as a new card for the next run. Starts
@@ -428,14 +434,6 @@ export async function getPlanSizes(sessionId) {
   return r.json();
 }
 
-/** SHSTAGE-4: an FEA part's mid-surface, drawn over the part on the stage (triangles in mm, each with
- *  its wall, and the open edges). Fetched once the stage's "Mesh as" view says it is ready. */
-export async function getShellSurface(sessionId) {
-  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/shell-surface`, { headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return r.json();
-}
-
 /** THE BUILD GRAPH (the pipeline canvas): what build `n` of the part really did - {build, status, live, started_at,
  *  ended_at, now?, nodes: [{id, kind, label, status, build?, tool?, started_at?, ended_at?, seconds?, skipped?, inputs?,
  *  checks?, outputs?, steps?, log?, pictures?, review?, decision?, delivered?, kept?}], edges: [{from, out, to, in,
@@ -467,9 +465,10 @@ export async function getStudyGraph(sessionId, studyId) {
 }
 
 /** The delivered mesh surface - the structure the viewer renders. */
-export const getSurface = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/surface`);
-/** The elements inside an FEA solid, for Section (viewer/section_volume.js reads the bytes). */
-export const getSection = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/section.bin`, "bin");
+export const getSurface = (jobId, share) => loadMesh(`/api/v1/simulation/${jobId}/surface`, "json", share);
+/** What is inside, for Section: a solid's elements (viewer/section_volume.js reads the bytes), or a `piece` of a flow mesh's
+ *  cells (viewer/flow_section.js; without one, the head of its file). */
+export const getSection = (jobId, read, piece) => loadMesh(`/api/v1/simulation/${jobId}/section.bin${pieceOf(piece)}`, read);      // null while it is being made
 
 /** Build the stream URL. Only the ticket and the cursor go in the query string. */
 export function streamUrl(jobId, ticket, since) {

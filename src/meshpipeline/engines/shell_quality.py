@@ -745,6 +745,11 @@ def split_past_quads(xyz: np.ndarray, quads: np.ndarray, limits: InForce = IN_FO
         m = tria_measures(xyz, c.reshape(-1, 3))
         fails = _tria_past(m, limits).reshape(-1, 2).sum(axis=1)
         least = m["min_angle_tria"].reshape(-1, 2).min(axis=1)
+        # (a quad with a corner inside the other three: cut on the wrong diagonal, one triangle lies turned over on the
+        # other, and no triangle's own figures say so - worse than any limit)
+        p = xyz[c.reshape(-1, 3)]
+        up = _cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]).reshape(-1, 2, 3)
+        fails = fails + 3 * (np.einsum("ij,ij->i", up[:, 0], up[:, 1]) < 0.0)
         score.append((fails, least))
     second = (score[1][0] < score[0][0]) | ((score[1][0] == score[0][0]) & (score[1][1] > score[0][1]))
     tri = np.where(second[:, None, None], cuts[1], cuts[0]).reshape(-1, 3)
@@ -2726,7 +2731,19 @@ def measure(mesh: ShellMesh, *, aims: bool = False) -> dict:
     # valid either, as a deck reader counts them
     twin = twins(mesh.quads, mesh.trias) if VALID_TWINS else np.zeros(n, dtype=bool)
     flat = zero_area(mesh.xyz, mesh.quads, mesh.trias) if VALID_TWINS else np.zeros(n, dtype=bool)
-    bad = int((folded | twin | flat).sum())
+    # SHMESH-mh4: and one turned over onto the element beside it on one CAD face - its own figures cannot say so
+    # (shell_fold). Across an edge of the CAD the part itself may turn that sharply, so there it is told, never a fault
+    from meshpipeline.engines.shell_fold import turned_pairs
+    over = np.zeros(n, dtype=bool)
+    back = np.zeros((0, 2), dtype=np.int64)
+    if VALID_TWINS and n:
+        back = turned_pairs(mesh.xyz, mesh.quads, mesh.trias, np.unique(np.asarray(mesh.mid), return_inverse=True)[1])
+        on = getattr(mesh, "face_of", None)
+        one = (np.asarray(on)[back[:, 0]] == np.asarray(on)[back[:, 1]] if on is not None and len(on) == n
+               else np.zeros(len(back), dtype=bool))
+        over[np.unique(back[one])] = True
+        back = back[~one]
+    bad = int((folded | twin | flat | over).sum())
     out: dict = {"elements": n, "quads": int(len(mesh.quads)), "trias": int(len(mesh.trias)),
                  "tria_share": float(f"{len(mesh.trias) / n:.4g}") if n else 0.0,
                  "invalid": bad, "valid": bad == 0 and n > 0, "figures": {}, "past_limits": {}, "notes": []}
@@ -2734,6 +2751,15 @@ def measure(mesh: ShellMesh, *, aims: bool = False) -> dict:
         out["folded"] = int(folded.sum())
         out["duplicates"] = int(twin.sum())
         out["zero_area"] = int(flat.sum())
+        out["turned_over"] = int(over.sum())
+        if len(back):
+            out["doubled_back"] = int(len(np.unique(back)))
+            e = int(back[0, 0])
+            c = mesh.quads[e] if e < len(mesh.quads) else mesh.trias[e - len(mesh.quads)]
+            at = ", ".join(f"{v:.4g}" for v in mesh.xyz[c].mean(axis=0))
+            out["notes"].append(f"{out['doubled_back']} elements lie doubled back on the ones beside them across an edge of the "
+                                f"mid-surface (under 60 degrees between them), near ({at}) mm: the mid-surface itself turns "
+                                "back there. Right where the part has so sharp a bend; else two walls' mid-surfaces overlap.")
     for key, op, limit, source in LIMITS:
         vals = np.concatenate([d[key] for d in (q, t) if key in d]) if any(key in d for d in (q, t)) else np.zeros(0)
         if not len(vals):
@@ -2770,7 +2796,8 @@ def measure(mesh: ShellMesh, *, aims: bool = False) -> dict:
     elif bad:
         why = [f"{v} {k}" for k, v in (("folded or flat (a corner Jacobian not positive)", out["folded"]),
                                        ("written twice (the same corners as another)", out["duplicates"]),
-                                       ("with no area", out["zero_area"])) if v]
+                                       ("with no area", out["zero_area"]),
+                                       ("turned over onto the element beside them", out["turned_over"])) if v]
         out["notes"].insert(0, f"{bad} elements are not valid ({'; '.join(why)}): the mesh is not valid.")
     return out
 

@@ -100,6 +100,13 @@ if WORKER_HEARTBEAT_SECONDS >= WORKER_LEASE_SECONDS:
     raise _CE("WORKER_HEARTBEAT_SECONDS must be well under WORKER_LEASE_SECONDS "
               f"(got heartbeat={WORKER_HEARTBEAT_SECONDS}, lease={WORKER_LEASE_SECONDS})")
 
+# What this worker's machine gives it to stop before it is killed: the container's own stop budget, told by whoever starts
+# it (deploy/gcp/worker/startup.sh). Unsaid, the shortest any fleet gives (a reclaimed Spot VM).
+WORKER_STOP_SECONDS: float = float(optional_env("WORKER_STOP_SECONDS", "25"))
+if WORKER_STOP_SECONDS <= 0:
+    from meshpipeline.settings.env import ConfigurationError as _CE
+    raise _CE(f"WORKER_STOP_SECONDS must be a positive number of seconds, got {WORKER_STOP_SECONDS}")
+
 # transport / process limits
 # Crashed jobs are redelivered (acks_late) and re-run (idempotent); one that DETERMINISTICALLY
 # crashes the worker is dead-lettered after this many deliveries (the retry-storm guard).

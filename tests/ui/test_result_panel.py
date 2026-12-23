@@ -74,7 +74,7 @@ def test_an_fea_result_is_a_verdict_four_numbers_the_downloads_and_two_folded_li
                                  "createdAt": "2026-10-29T10:00:00Z", "endedAt": "2026-10-29T10:09:40Z"})
     got = _read(live, "rp-fea")
     # the run's figures past a limit are the chat's closing message (said once, S05-16), not listed again here
-    assert got["verdict"].startswith("Passed with notes.") and "notes" in got["verdictCls"], got
+    assert got["verdict"].startswith("Passed with notes.") and "pass" in got["verdictCls"], got
     # each figure names its measure (S02-12 / S03-13): never "Worst quality"; the count is the viewport's own line
     # (clean screen, 14 Dec: never said twice) and what the mesh is made of is the table's last row
     # an FEA mesh's Mesh rows start with its element count (the approved mock, 16 Dec)
@@ -214,7 +214,7 @@ def test_a_cfd_figure_past_its_limit_is_a_note_as_the_report_says(live, tmp_path
     surf["quality_fields"]["metrics"]["non_ortho"]["limit"] = 65
     _open(live, "rp-cfd-over", surf, {"metrics": {"pass": True}, "outcome": "passed", "files": FILES[1:], "notes": []})
     got = _read(live, "rp-cfd-over")
-    assert got["verdict"].startswith("Passed with notes.") and "notes" in got["verdictCls"], got
+    assert got["verdict"].startswith("Passed with notes.") and "pass" in got["verdictCls"], got
     assert got["noteGroups"] == ["Past a limit"] and "Worst non-orthogonality" in got["noteText"], got
     shown = live.evaluate("document.querySelector('#v-keys-rp-cfd-over').innerText")
     assert "65.01°" in shown, shown

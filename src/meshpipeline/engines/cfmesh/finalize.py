@@ -33,15 +33,18 @@ def census_quality(ws: Path, intake_patches: list) -> dict:
     gates and the reviewer; and a mesh too big for the old census (the 5.5M-cell Circle of
     Willis) shipped with no figure at all. When layers were asked and the mesh cannot be
     measured, the record says why instead of saying nothing."""
-    from meshpipeline.engines.ground_plane import is_ground
-    from meshpipeline.engines.layer_census import census, height_quality, planned_first_of, requested_layers_for
+    from meshpipeline.engines.layer_census import (
+        body_walls_of,
+        census,
+        height_quality,
+        planned_first_of,
+        requested_layers_for,
+    )
 
     target, stated, in_dict = requested_layers_for(ws)
     if target <= 0:
         return {}
-    walls = [str(p.get("name")) for p in (intake_patches or [])
-             if str(p.get("type") or "") == "wall" and p.get("name")
-             and not is_ground(str(p.get("name")), "wall")]
+    walls = body_walls_of(ws, intake_patches)
     out: dict = {"layers_requested": target, "layers_stated": stated or None,
                  "layers_in_meshdict": in_dict}
     from meshpipeline.engines.layer_census import plain_wall_cell_of
@@ -212,17 +215,18 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     if getattr(R, "review_surface_is_body_only", False):
         for _pn in boundary_patch_names(ws):
             patch_entities.setdefault(_pn, [])
-    # export the VOLUME mesh (foamToVTK) so the reviewer can slice it to see boundary
-    # layers / internal refinement; body bbox from the input STL for inspection regions.
-    volume_path = None
+    # The faces this run made, one file for each patch (engines/boundary_files): the surface, each patch's area and the
+    # wall's distance to the CAD are read off them. A mesh Opus built has no volume file: it looks at the mesh itself.
     try:
-        volume_path = R.export_volume_vtk(ws)
+        from meshpipeline.engines.boundary_files import write_boundary
+        write_boundary(ws)
     except Exception:
-        logger.exception("Executor: foamToVTK volume export failed (non-fatal)")
-    _lap("volume_vtk")
-    # The DELIVERABLE surface: the faces this run actually produced, converted from the VTK
-    # boundary the export above leaves beside the volume. Distinct from the review mesh built
-    # earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
+        logger.exception("Executor: the boundary files were not written (non-fatal)")
+    # (a 2-D mesh is judged by the reviewer, on the volume file the mesh machine wrote it: engines/cfmesh/native)
+    volume_path = next((str(p.relative_to(ws)) for p in sorted(ws.glob("VTK/**/internal.vtu"))), None)
+    _lap("boundary_files")
+    # The DELIVERABLE surface: the faces this run actually produced, converted from those files. Distinct from the
+    # review mesh built earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
     # navigate by, and the wrong thing to hand a user, who asked for the surface that was generated.
     try:
         from meshpipeline.engines.surface_deliverable import build_surface_msh
@@ -236,7 +240,7 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             q["wake_refinement"] = _w
     except (OSError, ValueError):
         pass
-    # each boundary's AREA, off the same VTK boundary: the shared port-area gate holds every
+    # each boundary's AREA, off the same files: the shared port-area gate holds every
     # inlet/outlet to the opening the user declared (engines/region_check.py)
     try:
         from meshpipeline.engines.region_check import patch_areas_from_vtk, recorded_port_openings

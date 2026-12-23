@@ -334,11 +334,17 @@ async def test_the_dispute_route_itself_owns_its_dispatch_connection(lifecycle, 
     from meshpipeline.api.schemas.job import DisputeIn
     from meshpipeline.api.v1 import simulation as route
     from meshpipeline.persistence.models import JobStatus
+    from meshpipeline.pipeline import opus_run
 
     async with h.scope() as db:
         parent = await REPO_JOBS.create(db, owner_id="route-owner")
         parent.status = JobStatus.succeeded          # terminal: disputable, and not "active"
         parent_id = parent.id
+        # (a run of the kept 2D route: a change to one of Opus's is a turn of Opus's and dispatches nothing here)
+        parent.dispatch_payload = {"job_id": str(parent_id), "owner_id": "route-owner", "dimensionality": "2D",
+                                   "purpose": "external_cfd", "request_txt": "a 2D flow over this section",
+                                   "mesh_engine": "cfmesh"}
+        assert opus_run.owner_of(parent.dispatch_payload) == opus_run.OWNER_KEPT
         await db.commit()
     h.held.append(db)
 

@@ -61,20 +61,19 @@ def test_the_2d_merge_is_skipped_when_the_case_declares_no_merge_dict(tmp_path, 
 
 def test_every_native_stage_reports_its_wall_time(tmp_path, spawns, monkeypatch):
     # a 13-second cartesianMesh inside an 18-minute execution was invisible until the stages
-    # after the mesher (checkMesh, the passage measure, foamToVTK) were timed (f5r99, 2026-09-12)
+    # after the mesher (checkMesh, the passage measure) were timed (f5r99, 2026-09-12)
     import json
 
     from tests.foam_fixtures import write_row_of_hexes
     write_row_of_hexes(tmp_path / "constant" / "polyMesh")
     (tmp_path / "flow_topology").write_text("internal\n")
     monkeypatch.setattr(N, "check_mesh", lambda ws, **kw: {"cells": 3})
-    monkeypatch.setattr(N, "export_volume_vtk", lambda ws, **kw: "VTK/x.vtu")
+    monkeypatch.setattr(N, "export_volume_vtk", lambda ws, **kw: pytest.fail("only a 2-D mesh has a volume file"))
     monkeypatch.setattr("meshpipeline.engines.passage.passage_of_polymesh",
                         lambda ws, **kw: {"passage_cells_across_local": {"p05": 14.0}})
     out = N._run_cartesian_mesh_local(tmp_path)
     t = out["timing"]
-    assert set(t) == {"cartesianMesh_s", "checkMesh_s", "passage_measure_s", "layer_census_s",
-                      "foamToVTK_s", "total_s"}
+    assert set(t) == {"cartesianMesh_s", "checkMesh_s", "passage_measure_s", "layer_census_s", "total_s"}
     assert all(v >= 0 for v in t.values()) and t["total_s"] >= t["cartesianMesh_s"]
     assert json.loads((tmp_path / N.TIMING_FILE).read_text()) == t
     assert out["quality"]["passage_cells_across_local"]["p05"] == 14.0
@@ -239,7 +238,6 @@ def test_a_finished_mesh_is_measured_beside_itself_and_the_figures_travel_home(t
     seen = []
     monkeypatch.setattr(N, "check_mesh", lambda ws, **kw: (seen.append(ws), {
         "mesh_ok": True, "max_non_ortho": 41.5, "max_skewness": 2.1, "cells": 1200})[1])
-    monkeypatch.setattr(N, "export_volume_vtk", lambda ws, **kw: "VTK/case_0/internal.vtu")
     out = N._run_cartesian_mesh_local(tmp_path)
     assert out["rc"] == 0 and seen == [tmp_path], "checkMesh did not run beside the mesh"
     assert out["quality"]["max_non_ortho"] == 41.5
@@ -248,13 +246,21 @@ def test_a_finished_mesh_is_measured_beside_itself_and_the_figures_travel_home(t
         "the measurement must be written next to the polyMesh so the worker can read it")
 
 
+def test_a_2d_mesh_keeps_the_volume_file_its_reviewer_cuts(tmp_path, spawns, monkeypatch):
+    _case(tmp_path, two_d=True)
+    _finished_mesh(tmp_path)
+    monkeypatch.setattr(N, "check_mesh", lambda ws, **kw: {"cells": 3})
+    wrote = []
+    monkeypatch.setattr(N, "export_volume_vtk", lambda ws, **kw: wrote.append(ws))
+    assert "foamToVTK_s" in N._run_cartesian_mesh_local(tmp_path)["timing"] and wrote == [tmp_path]
+
+
 def test_a_failed_measurement_never_loses_the_finished_mesh(tmp_path, spawns, monkeypatch):
     _finished_mesh(tmp_path)
 
     def _boom(ws, **kw):
         raise RuntimeError("checkMesh exploded")
     monkeypatch.setattr(N, "check_mesh", _boom)
-    monkeypatch.setattr(N, "export_volume_vtk", _boom)
     out = N._run_cartesian_mesh_local(tmp_path)
     assert out["rc"] == 0 and out["outcome"] == NativeOutcome.ok.value
     assert "quality" not in out and not (tmp_path / N.QUALITY_FILE).exists()
@@ -263,7 +269,41 @@ def test_a_failed_measurement_never_loses_the_finished_mesh(tmp_path, spawns, mo
 def test_nothing_is_measured_when_the_mesher_left_no_mesh(tmp_path, spawns, monkeypatch):
     called = []
     monkeypatch.setattr(N, "check_mesh", lambda ws, **kw: called.append("check") or {})
-    monkeypatch.setattr(N, "export_volume_vtk", lambda ws, **kw: called.append("vtk"))
     N._run_cartesian_mesh_local(tmp_path)
     assert called == [], "a measurement ran on a workspace with no polyMesh"
     assert len(spawns) == 1
+
+
+def test_a_run_we_stopped_ourselves_is_said_as_that_and_never_as_a_crash(tmp_path, monkeypatch):
+    from meshpipeline.sandbox.safe_exec import MemoryExpired, StoppedByWatch
+
+    def stop(exc):
+        def _fake(argv, **kw):
+            raise exc
+        monkeypatch.setattr(N, "run_guarded", _fake)
+        return N._run_cartesian_mesh_local(tmp_path)
+
+    out = stop(StoppedByWatch("cartesianMesh", "the mesh from the octree reads 4,600,000 cells"))
+    assert out["rc"] == -1 and out["signalled"] is False and not out["timed_out"]
+    assert "NATIVE SIGNAL" not in out["log_tail"] and "4,600,000 cells" in out["log_tail"]
+    full = stop(MemoryExpired("cartesianMesh", 10, used_gib=61.0, limit_gib=64.0))
+    assert full["out_of_memory"] is True and full["signalled"] is False and "61 GiB" in full["log_tail"]
+
+
+def test_an_engineers_build_goes_on_past_its_estimate_up_to_what_one_job_builds(tmp_path):
+    import json
+
+    from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
+    (tmp_path / "system").mkdir()
+    (tmp_path / RUN_PLAN_FILE).write_text(json.dumps({"estimated_cells": 1_000_000}))
+    log = tmp_path / "log"
+
+    def reads(cells: int):
+        log.write_text(f"{cells} cells\n")
+        brake = N._cfmesh_brake(tmp_path, log)
+        return brake(), brake
+    assert reads(2_000_000)[0], "stopped for a caller that plans the case again"
+    N.build_to_ceiling(tmp_path)
+    why, brake = reads(2_000_000)
+    assert why is None and brake.released["cells"] == 2_000_000
+    assert reads(N.release_ceiling() + 1)[0], "past what one job builds it still stops"

@@ -96,6 +96,34 @@ def test_the_gap_to_a_cylinder_b_rep_is_the_exact_gap_within_two_percent(tmp_pat
     assert np.max(np.abs(got - exact_mm) / exact_mm) < 0.02
 
 
+def test_a_faces_gap_is_its_largest_and_one_mesh_has_one_figure(tmp_path):
+    """Live, 22 Dec: one bracket's largest gap was told as 0.012, 0.014 and 0.010 mm. Exactly it is 0.0145, at an edge's
+    middle; the 0.010 came from the face centres and from a drawing as coarse as half the gap (most of the part is flat)."""
+    pytest.importorskip("OCP")
+    _write_cylinder_brep(tmp_path)
+    n = 48
+    th = 2 * np.pi * np.arange(n) / n
+    ring = np.column_stack([R_M * np.cos(th), R_M * np.sin(th)])
+    P = np.vstack([np.column_stack([ring, np.full(n, z)]) for z in (0.0, LEN_M)] + [[[0, 0, 0], [0, 0, LEN_M]]])
+    i = np.arange(n)
+    j = (i + 1) % n
+    side = np.vstack([np.column_stack([i, j, j + n]), np.column_stack([i, j + n, i + n])])
+    ends = np.repeat(np.column_stack([np.full(n, 2 * n), j, i]), 9, axis=0)         # (most of its faces are flat)
+    T = np.vstack([side, ends])
+    got, info = SX.gaps_of_faces(P, T.ravel(), np.arange(0, 3 * len(T) + 1, 3), np.arange(len(T)), P[T].mean(axis=1),
+                                 tmp_path, cell_m=2 * np.pi * R_M / n)
+    sag = 1000.0 * R_M * (1 - np.cos(np.pi / n))
+    # (the ends' outer edges are the cylinder's own chords, in the plane of the end: on the CAD)
+    assert np.allclose(got[:len(side)], sag, rtol=0.03) and got[len(side):].max() < 0.03 * sag
+    centres = 1000.0 * (R_M - np.hypot(*P[side].mean(axis=1)[:, :2].T))
+    assert centres.max() < 0.95 * sag
+
+    (tmp_path / "mesh_quality.json").write_text(json.dumps({"gap_to_cad": {"max_mm": 0.0214}}))
+    assert SX._gap_given(tmp_path) == 0.0214
+    from meshpipeline.application.build_ledger_record import measured_of
+    assert measured_of({"gap_to_cad": {"max_mm": 0.0214}})["cad_gap_max_mm"] == 0.0214
+
+
 def test_no_cad_on_disk_measures_no_gap(tmp_path):
     got, info = SX.cad_gaps(np.zeros((3, 3)), tmp_path, flow="", cell_m=0.001)
     assert np.isnan(got).all() and info == {}

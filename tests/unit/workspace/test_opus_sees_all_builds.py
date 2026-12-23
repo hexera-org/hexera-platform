@@ -126,15 +126,14 @@ def test_numbers_read_with_look_build_are_accepted_even_without_the_turn_facts(t
 # ------------------------------------------------------------------------------------------------- still a real check
 def test_a_number_in_no_data_is_still_refused_and_a_refusal_never_makes_it_allowed(tmp_path, family):
     eng = Recorded([reply(("reply", {"message": "#4 came to 91,000 cells.", "about_run": "question"})),
-                    reply(("reply", {"message": "#4 came to 91,000 cells, as I said.", "about_run": "question"})),
-                    reply(("reply", {"message": ANSWER, "about_run": "question"}))])
+                    reply(("reply", {"message": "#4 came to 91,000 cells, as I said.", "about_run": "question"}))])
     s = _session(tmp_path, eng)
     out = asyncio.run(s.talk(QUESTION))
     first = _results(s, "reply")[0]["refused"]
     assert first.startswith("91,000 is not in the record") and "nor in anything a tool or this turn's input gave you" in first
-    # said again, it is still in no data (the refusal that named it gave it to nobody): Opus is asked afresh from the facts
+    # said again, it is still in no data (the refusal that named it gave it to nobody), and Opus stands by it: it goes
     assert s.t["tries"]["reply"] == [["number 91,000"]] * 2 and s.t["unchecked_numbers"][-1]["wrong"] == ["number 91,000"]
-    assert out.messages[-1] == ANSWER
+    assert out.messages[-1] == "#4 came to 91,000 cells, as I said."
 
 
 def test_a_ratio_between_two_family_members_is_accepted(tmp_path, family):

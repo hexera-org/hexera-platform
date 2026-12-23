@@ -37,6 +37,8 @@ REPLAN_TEXT = ("[Nobody typed this. The user changed the part on the card and sa
 UNIT_ALONE = "Save the unit first: the lengths are read again in it."
 SET_OPENINGS = "Set {due} here or on the part. Proceed opens then."
 PLAN_OF_OTHER = "The plan on this card is for {had}, and the part is set for {now}. Ask Opus for the plan in the chat."
+#: a far field set so small that the part blocks much of the flow (tight)
+TIGHT = "The part can block {much} of the flow in this far field. Under {usual} is usual."
 SET_UNIT = "Choose the file's unit. Proceed opens then."
 
 
@@ -228,9 +230,9 @@ def default_rows(form: dict[str, Any], stage: dict[str, Any]) -> list[dict]:
     if size is None:
         return rows
     ruler, flat = _ruler(stage, size, axis)
-    margins = FF.margins_from(None, None, flat=flat)
     in_mm = any(have.get(key, {}).get("unit") == "mm" for _k, key in _MARGINS)
     ground = bool((have.get("ground") or {}).get("value", stage.get("grounded")))
+    margins = FF.own_margins([0.0] * 3, size, axis, ruler, flat=flat, up_axis=stage.get("up_axis"), floor=ground)
     lengths = {a: float(f"{_ruler(stage, size, '+' + a)[0]:.6g}") for a in "xyz"}
     for name, key in _MARGINS:
         unit = have[key].get("unit") if key in have else "mm" if in_mm else "body lengths"
@@ -242,6 +244,29 @@ def default_rows(form: dict[str, Any], stage: dict[str, Any]) -> list[dict]:
         value = float(f"{margins[name] * ruler:.4g}") if in_mm else margins[name]
         rows.append({**_setting(key, value, editable=True, unit=unit), **beside})
     return rows
+
+
+def tight(form: dict[str, Any] | None, stage: dict[str, Any]) -> str:
+    """WHAT A FAR FIELD SET THIS SMALL MEANS, on the card's rows as shown: the share of the flow the part (its bounding
+    box) can block, past the usual limit. It is said and nothing is changed or held back - the user's room is built.
+    "" within the limit, or with nothing to say it from."""
+    from meshpipeline.engines import far_field as FF
+    rows = {r.get("key"): r for r in (form or {}).get("settings") or [] if not r.get("where")}
+    size = _size(stage)
+    if stage.get("flow") != "external" or size is None or not all(key in rows for _k, key in _MARGINS):
+        return ""
+    axis = str((rows.get("flow.direction") or {}).get("value") or flow_direction(stage))
+    ruler = _ruler(stage, size, axis)[0]
+    room = {name: (_positive(rows[key].get("value")) or 0.0) / (ruler if rows[key].get("unit") == "mm" else 1.0)
+            for name, key in _MARGINS}
+    lo, hi = FF.far_field_box([0.0] * 3, size, room, flow_axis=axis, reference_length_m=ruler,
+                              up_axis=stage.get("up_axis"))
+    ax = FF.flow_axis_of(axis)[0]
+    side, vert = FF.side_and_vertical(ax, stage.get("up_axis"))
+    if (rows.get("ground") or {}).get("value"):
+        lo[vert] = 0.0
+    much = FF.blocked_words(FF.blocked_share(size[side] * size[vert], lo, hi, ax))
+    return TIGHT.format(much=much, usual=f"{FF.BLOCKAGE_MAX:.0%}") if much else ""
 
 
 def part_size(session_id: str, stage: dict[str, Any]) -> dict[str, Any]:
@@ -296,6 +321,23 @@ def lacks(form: dict[str, Any] | None, part: dict[str, Any] | None) -> tuple[str
     stage = (part or {}).get("stage") or {}
     due = openings_due({**stage, "flow": "internal"})
     return (SET_OPENINGS.format(due=due), OPENING if stage.get("openings") else "") if due else ("", "")
+
+
+def part_said(part: dict[str, Any] | None) -> list[list[str]]:
+    """What is set about the part, a [key, label, value] each: what a line about the plan may say of it."""
+    stage = (part or {}).get("stage") or {}
+    typed = bool(stage.get("reference_length_typed"))            # (else it is measured, and nobody set it)
+    return [[r["key"], str(r["label"]), str(r["value"] or "")] for r in part_rows(stage, str((part or {}).get("unit") or ""))
+            if r["key"] != REFERENCE or typed]
+
+
+def part_moved(was: list[list[str]] | None, now: list[list[str]]) -> list[str]:
+    """What is set otherwise about the part than it was, in words. Only what was known then can have changed: the check
+    measures more after a plan was made, and that makes no line old."""
+    knew, still = {k for k, _l, v in was or [] if v or k == OPENING}, {k for k, _l, _v in now}
+    old, new = ({(k, name): v for k, name, v in rows} for rows in (was or [], now))
+    return [*(f"{name}: {v.replace('_', ' ') or 'not set'}" for (k, name), v in new.items() if k in knew and old.get((k, name)) != v),
+            *(f"{name}: gone" for (k, name) in old if k in knew & still and (k, name) not in new)]
 
 
 # ------------------------------------------------------------------------------------------------------ the Save
@@ -412,27 +454,42 @@ def up_of(form: dict[str, Any] | None, stage: dict[str, Any]) -> str | None:
     return str(said[-1]) if said else stage.get("up_axis") or None
 
 
-def _no_ground(form: dict[str, Any]) -> str:
-    """Why the mesher on the card cannot stand the part on a ground, with the way on; "" when it can."""
+def mesher_of(form: dict[str, Any] | None, analysis: str) -> str:
+    """THE MESHER OF THE RUN MADE FROM THIS CARD (engines/registry's name): the one on its Mesher row, the hex core on a
+    flow card that names none. An FEA run starts on gmsh, whose own route the shell mesher is. Raises when the mesher on
+    the card cannot make this mesh: a run is never quietly made on another one than its card says."""
+    from meshpipeline.application import plan_record as PLAN
+    from meshpipeline.engines import cfd_engineer as CE
+    if analysis == PLAN.FEA:
+        return "gmsh"
+    row: dict[str, Any] = next((r for r in (form or {}).get("settings") or []
+                                if r.get("key") == "mesher" and not r.get("where")), {})
+    asked = str(row.get("value") or CE.ROUTE_ENGINE)
+    name = CE.route_name(asked, {"purpose": analysis})
+    if name is None:
+        from meshpipeline.engineer.catalog import ENGINES
+        said = str((ENGINES.get(asked) or {}).get("name_user_reads") or asked)
+        raise ValueError(f"{said} cannot mesh {PLAN.WHAT[analysis]}. Choose another mesher on the card")
+    return name
+
+
+def _no_ground(mesher: str) -> str:
+    """Why this mesher cannot stand the part on a ground, with the way on; "" when it can."""
     from meshpipeline.engineer.catalog import ENGINES
     from meshpipeline.engineer.settable import EXTERNAL, MESHERS
-    from meshpipeline.engines.cfd_engineer import ROUTE_ENGINE
     from meshpipeline.engines.registry import ENGINE_CATALOG
+    lays = [m for m, flow in MESHERS if flow == EXTERNAL and ENGINE_CATALOG[m].supports_ground_plane]
+    if mesher in lays:
+        return ""
 
     def says(name: str) -> str:
         return str((ENGINES.get(name) or {}).get("name_user_reads") or name)
-    row: dict[str, Any] = next((r for r in form.get("settings") or []
-                                if r.get("key") == "mesher" and not r.get("where")), {})
-    name = str(row.get("value") or ROUTE_ENGINE)
-    lays = [m for m, flow in MESHERS if flow == EXTERNAL and ENGINE_CATALOG[m].supports_ground_plane]
-    if name in lays or name not in ENGINE_CATALOG:
-        return ""
-    return (f"{says(name)} cannot stand the part on a ground. Set On the ground to No, or choose "
+    return (f"{says(mesher)} cannot stand the part on a ground. Set On the ground to No, or choose "
             f"{' or '.join(map(says, lays))} as the mesher")
 
 
 def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
-    """WHAT PROCEED GIVES THE RUN, from one revision of the card: {"analysis", "input_kind", "patches"} and, for a flow
+    """WHAT PROCEED GIVES THE RUN, from one revision of the card: {"analysis", "mesher", "input_kind", "patches"} and, for a flow
     around the part, "flow_axis", "reference_length_m" (a typed one: otherwise the mesher measures the body, as the card
     shows it) and "requested_extents" (in body lengths, each side as shown); with "record", what the run's staging reads
     of the part (which way is up, the holes and leaks to close). Pure."""
@@ -447,7 +504,8 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
     if to not in PLAN.RUN_PURPOSE:
         raise ValueError("the card does not say what the part is meshed for")
     if to == PLAN.FEA:
-        return {"analysis": to, "input_kind": "solid-body", "patches": [], "record": {"check_mode": STAGE_FEA}}
+        return {"analysis": to, "mesher": mesher_of(form, to), "input_kind": "solid-body", "patches": [],
+                "record": {"check_mode": STAGE_FEA}}
     stage = dict(part.get("stage") or {})
     now, was = _positive(part.get("scale_to_m")), _positive(stage.get("scale_to_m"))
     if now and was and abs(now / was - 1.0) > 1e-9:
@@ -461,7 +519,8 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
                               "size_mm": stage.get("size_mm"), "seed_point_mm": None, "openings": [],
                               "scale_to_m": now or was, "unit": part.get("unit") or None,
                               "up_axis": stage.get("up_axis") or None, "check_mode": ""}
-    out: dict[str, Any] = {"analysis": to, "input_kind": kind, "patches": patches_of(stage), "record": record}
+    out: dict[str, Any] = {"analysis": to, "mesher": mesher_of(form, to), "input_kind": kind, "patches": patches_of(stage),
+                           "record": record}
     if flow == "internal":
         leaks = stage.get("leaks")
         record.update(openings=[dict(vars(o)) for o in openings_of(stage)], seed_point_mm=stage.get("seed_point_mm"))
@@ -475,7 +534,7 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
         grounded = bool((rows.get("ground") or {}).get("value"))
         record["up_axis"] = up_of(form, stage)
         if grounded:
-            if why := _no_ground(shown):
+            if why := _no_ground(out["mesher"]):
                 raise ValueError(why)
             # (the ground's name beside the others: the part's wall and the far field are the mesher's own,
             # engines/declared_boundary.boundary_of)
@@ -502,5 +561,5 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
 
 
 __all__ = ["FLOW", "OPENING", "PLAN_OF_OTHER", "REPLAN_KIND", "REPLAN_TEXT", "SET_OPENINGS", "SET_UNIT", "UNIT", "around_of",
-           "UNIT_ALONE", "default_rows", "flow_direction", "is_part", "lacks", "live_rows", "openings_of", "part_of", "part_rows",
-           "part_size", "patches_of", "run_of", "set_on_record", "settle_record", "stage_edits", "stage_of"]
+           "UNIT_ALONE", "default_rows", "flow_direction", "is_part", "lacks", "live_rows", "mesher_of", "openings_of", "part_moved",
+           "part_of", "part_rows", "part_said", "part_size", "patches_of", "run_of", "set_on_record", "settle_record", "stage_edits", "stage_of"]

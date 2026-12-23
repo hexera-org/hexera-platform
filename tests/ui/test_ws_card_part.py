@@ -128,10 +128,10 @@ def test_a_mesher_shows_its_own_rows_and_says_what_it_does_not_use(chat):
     assert {"growth", "refinement@all", "size.local@F12"} <= set(chat.evaluate(READ)["rows"])
     snappy = _flow_card(AROUND, engine="snappy", controls=more)
     got = snappy["form"]
-    assert "does not use: Local size on F12, Growth, Automatic refinement, Elements round a circle" in got["left_out"]
+    assert "does not use: Growth, Automatic refinement, Elements round a circle" in got["left_out"]
     _server(chat, "(kind) => [500, {}]", {**snappy, "id": "c_other"})
     now = chat.evaluate(READ)
-    assert not {"growth", "refinement@all", "size.local@F12"} & set(now["rows"]) and "size.base" in now["rows"], now
+    assert not {"growth", "refinement@all"} & set(now["rows"]) and {"size.base", "size.local@F12"} <= set(now["rows"]), now
     assert chat.evaluate("document.querySelector('#live-card .lc-left').textContent") == got["left_out"]
     assert chat.evaluate(FITS)[0]
     _shot(chat, "card_mesher_left_out")

@@ -193,7 +193,7 @@ SETUP = """
 
 
 def _setup() -> str:
-    return (SETUP.replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps({**_check(None), "opus": False}))
+    return (SETUP.replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps({**_check(), "opus": False}))
             .replace("__FACES__", json.dumps(FACES)).replace("__MODEL__", json.dumps(_model()))
             .replace("__BRIEF__", json.dumps(BRIEF)).replace("__ORDER__", json.dumps(ORDER))
             .replace("__O__", json.dumps(list(ORIGIN))).replace("__L__", repr(LENGTH))

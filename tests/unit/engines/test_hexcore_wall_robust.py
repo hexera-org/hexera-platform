@@ -1045,6 +1045,8 @@ def test_a_laid_skin_that_still_crosses_itself_gives_way_to_the_wrapped_surface_
                                                                   {"rule": FE.RULE, "edge_points": 0}))
     monkeypatch.setattr(MD, "hold_crossings", lambda W, WF, *_a, **_k: (W, {"rule": MD.RULE, "crossing_after": 1}))
     monkeypatch.setattr(GR, "graft", lambda W, WF, *_a, **_k: (W, WF, {"rule": GR.RULE, "passes": False}))
+    # (where the re-mesher is installed, as in the product image, it mends this one crossing: it fails here too)
+    monkeypatch.setattr(RM, "run_mmgs", lambda *_a, **_k: 1)
     out = ST.run_wrap_wall(tmp_path / "input.stl", tmp_path / "wrap", hmax_mm=8.0, hmin_mm=0.5, timeout_s=600,
                            reason="stl", log=lambda _s: None)
     assert not out.get("refused") and out["wrapped_wall"]["rule"] == "WALL-tmp23"

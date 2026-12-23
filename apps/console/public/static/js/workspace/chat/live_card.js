@@ -267,7 +267,7 @@ export function createLiveCard(host, deps) {
     const now = raw !== null ? raw : ed.edits.has(l.id) ? ed.edits.get(l.id) : saved;
     return rowHtml(l.id || `limit:${l.metric}`, `<span class="lc-c1 lc-metric">${esc(l.label)}</span>`
       + `<span class="lc-op">${esc(OP_WORDS[l.op] || l.op)}</span>`
-      + `<span class="lc-c3"><span class="lc-was"></span>${numberField(l.id || `limit:${l.metric}`, now, l.unit, l.label, true)}</span>`
+      + `<span class="lc-c3"><span class="lc-was"></span>${numberField(l.id || `limit:${l.metric}`, now, l.unit, l.label, !many())}</span>`
       + (raw !== null || l.removable !== false ? removeBtn(l.id || `limit:${l.metric}`, l.label) : "<span></span>"),
     saved === undefined ? "" : valueWords(saved, l.unit));
   }
@@ -308,6 +308,7 @@ export function createLiveCard(host, deps) {
     }
     rows.push(...(f.settings || []).filter((r) => !ed.removed.has(r.id)).map((r, i, all) => settingRow(r, i, all)
       + (r.key === "mesher" && f.left_out ? `<p class="lc-hint lc-left">${esc(f.left_out)}</p>` : "")), ...(f.details || []).map(moreRows));
+    if (many() && f.left_out) rows.push(`<p class="lc-hint lc-left">${esc(f.left_out)}</p>`);
     out += section("Settings", `<div class="lc-r lc-colh"><span>Stage</span><span>Setting</span><span>Value</span><span></span></div>`,
       rows.join(""));
     // the limits, and + Add limit with the ones the card offers
@@ -429,10 +430,12 @@ export function createLiveCard(host, deps) {
   }
 
   /* -------- edits: on the page only, until Save */
+  const atWork = () => { if (deps.atWork) deps.atWork(); };     // (told on, so the mesh machine stays ready)
   function onInput(ev) {
     const t = ev.target;
     if (!card || !t || !t.dataset) return;
     if (t.hasAttribute("data-edit")) {
+      atWork();
       const id = t.dataset.edit, a = ed.added.find((x) => `limit:${x.metric}` === id);
       if (a) a.raw = t.value; else ed.edits.set(id, t.value);
       // (what the server said of this row was about the value before)
@@ -445,6 +448,7 @@ export function createLiveCard(host, deps) {
   function onChange(ev) {
     const t = ev.target;
     if (!card || !t || !t.dataset) return;
+    atWork();
     const f = card.form || {};
     if (t.hasAttribute("data-pick")) {
       const row = settingsOf(f).find((r) => r.id === t.dataset.pick);
@@ -502,6 +506,7 @@ export function createLiveCard(host, deps) {
       return;
     }
     if (b.dataset.remove) {
+      atWork();
       const id = b.dataset.remove, i = ed.added.findIndex((a) => `limit:${a.metric}` === id);
       if (i >= 0) ed.added.splice(i, 1); else { ed.removed.add(id); ed.edits.delete(id); }
       bad.delete(id); line = "";

@@ -34,7 +34,7 @@ def _lone(tmp_path, a) -> object:
     face = _face(tmp_path, 0, 50, 0, 30)
     spot = {**S.face_spot(RECORD, centre=(25.0, 15.0, 0.0), area=1500.0, mid="Mid_1", why="it stopped", mm=1.0),
             **S.edges_of(face, (25.0, 15.0, 0.0), 1500.0, 1.0)}
-    assert spot["only_face"] and {"fill", "script"} <= set(spot["can_use"])
+    assert spot["only_face"] and not S.ways(spot)["close"].cannot and not S.ways(spot)["script"].cannot
     assert S.wrong({"how": "leave_out"}, spot)
     return spot, face, W.alone(face, RECORD, spot, a)
 

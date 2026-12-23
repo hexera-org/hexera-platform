@@ -155,10 +155,10 @@ RESCUE_ORDER_RULE = "TIME-19"
 
 def faced_patches(polymesh: Path) -> set[str] | None:
     """INS-30: the patches a mesh holds faces of, or None when its boundary cannot be read (nothing judged)."""
-    from meshpipeline.engines.layer_census import NotMeasurable, _boundary
+    from meshpipeline.engines.layer_census import _boundary
     try:
         return {name for name, (_, n) in _boundary(polymesh / "boundary").items() if int(n) > 0}
-    except (OSError, NotMeasurable):
+    except OSError:
         return None
 
 
@@ -244,7 +244,7 @@ def remesh_first(cells: float | None) -> bool:
 
 
 #: TIME-15: the CAD check runs on the mesh as built before a rescue whose planned work (re-mesh + optimiser, at their
-#: slow rates) is at least this - a step's least guard; the check itself is one foamToVTK and one surface measure
+#: slow rates) is at least this - a step's least guard; the check itself is one surface measure
 FIDELITY_FIRST_MIN_S = STEP_FLOOR_S
 #: TIME-15: a mesh as built that misses more than this share of the CAD surface the flow reaches is beyond any rescue:
 #: LAD-cfd-8's "not the part" bar (pipeline/engine_fallback.NOT_THE_PART_SHARE), past which no refused mesh is ever

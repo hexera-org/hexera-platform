@@ -7,6 +7,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import tempfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
+from meshpipeline.engines import cell_size
 
 logger = logging.getLogger(__name__)
 
@@ -113,21 +115,36 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
 
 
 def close_faces(gmsh, reimport: Callable[[], None], name: str = "") -> int:
-    """A FILE OF FACES THAT CLOSE (MESH-1, as the run's staging reads it: engines/fea_driver.solids_from_shells): a
-    STEP or IGES of faces with no solid (most IGES writers write trimmed faces only) is sewn within the clean check's
-    own tight tolerance (cad/validity_brep.SEW_TOLERANCE of the part's size) and its closed shells made solids, so
-    the engineer's builds and the hex core fill the part the FEA run would fill. A file with solids, or whose faces do
-    not close, is read as it is: the model is emptied and `reimport` imports the file again unsewn. Returns how many
-    solids it made."""
+    """A FILE OF FACES THAT CLOSE (MESH-1, as the run's staging reads it: engines/fea_driver.solids_of_faces): a STEP or
+    IGES of faces with no solid (most IGES writers write trimmed faces only) is read as the solids its faces bound,
+    within the clean check's own tight tolerance (cad/validity_brep.SEW_TOLERANCE of the part's size), so the
+    engineer's builds and the hex core fill the part the FEA run would fill. gmsh's own healing made one solid of one
+    closed skin and nothing of two (22 Dec: six real IGES files whose every face closes read as no solid, among them a
+    25-body blade), and filled a sealed cavity. A file with solids, or whose faces do not close, is read as it is.
+    Returns how many solids it made."""
     if gmsh.model.getEntities(3) or not gmsh.model.getEntities(2):
         return 0
-    from meshpipeline.cad.validity_brep import SEW_TOLERANCE
+    import tempfile
 
-    x0, y0, z0, x1, y1, z1 = gmsh.model.getBoundingBox(-1, -1)
-    diag = float(np.linalg.norm([x1 - x0, y1 - y0, z1 - z0])) or 1.0
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepTools import BRepTools
+    from OCP.TopoDS import TopoDS_Shape
+
+    from meshpipeline.cad.validity_brep import SEW_TOLERANCE
+    from meshpipeline.engines.fea_driver import solids_of_faces
     try:
-        gmsh.model.occ.healShapes([], float(SEW_TOLERANCE) * diag, False, False, False, True, True)
-        gmsh.model.occ.synchronize()
+        with tempfile.TemporaryDirectory(prefix="gmsh_faces_") as d:
+            src, dst = Path(d) / "faces.brep", Path(d) / "solids.brep"
+            gmsh.write(str(src))
+            shape = TopoDS_Shape()
+            if not BRepTools.Read_s(shape, str(src), BRep_Builder()):
+                raise RuntimeError("the faces were not read back")
+            solids = solids_of_faces(shape, float(SEW_TOLERANCE))
+            if solids is None:
+                return 0
+            if not BRepTools.Write_s(solids, str(dst)):
+                raise RuntimeError("the solids were not written")
+            _replace_model(gmsh, dst)
         made = len(gmsh.model.getEntities(3))
     except Exception as exc:  # noqa: BLE001 - the faces as they are
         logger.warning("faces to solid: the faces of %s were not sewn (%s)", name, str(exc)[:200])
@@ -141,6 +158,23 @@ def close_faces(gmsh, reimport: Callable[[], None], name: str = "") -> int:
     reimport()
     gmsh.model.occ.synchronize()
     return 0
+
+
+def _replace_model(gmsh, brep: Path) -> None:
+    """The model in hand replaced by `brep`, in the units it is written in."""
+    model = gmsh.model.getCurrent()
+    was = {"Geometry.OCCScaling": gmsh.option.getNumber("Geometry.OCCScaling")}
+    unit = gmsh.option.getString("Geometry.OCCTargetUnit")
+    gmsh.model.remove()
+    gmsh.model.add(model)
+    try:
+        gmsh.option.setNumber("Geometry.OCCScaling", 1.0)
+        gmsh.option.setString("Geometry.OCCTargetUnit", "")          # a BREP reader takes no unit
+        gmsh.model.occ.importShapes(str(brep))
+    finally:
+        gmsh.option.setString("Geometry.OCCTargetUnit", unit)
+        gmsh.option.setNumber("Geometry.OCCScaling", was["Geometry.OCCScaling"])
+    gmsh.model.occ.synchronize()
 
 
 #: a triangle surface is split into faces where it folds sharper than this (engines/gmsh/surface_volume's angle)
@@ -170,15 +204,26 @@ def _write_stl(path: Path, tris: np.ndarray) -> None:
         fh.write(rec.tobytes())
 
 
-def closed_surface(tris: np.ndarray) -> bool:
-    """Whether a triangle surface closes on itself: every edge, its corners welded, is shared by exactly two
-    triangles."""
-    if not len(tris):
-        return False
+def _corners(tris: np.ndarray) -> np.ndarray:
+    """Which corner each triangle stands on, (n, 3): corners at exactly one place are one when the surface closes that
+    way (a weld at any distance merges the corners of real small triangles: a staged part that closed exactly read as
+    open, and got no volume), else corners a rounding apart."""
     pts = tris.reshape(-1, 3)
     span = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))) or 1.0
-    _u, inverse = np.unique(np.round(pts / (1e-7 * span)).astype(np.int64), axis=0, return_inverse=True)
-    f = inverse.reshape(-1, 3)
+    f = np.asarray(np.unique(pts, axis=0, return_inverse=True)[1]).reshape(-1, 3)
+    if _all_shared(f):
+        return f
+    at = np.round(pts / (1e-7 * span)).astype(np.int64)
+    return np.asarray(np.unique(at, axis=0, return_inverse=True)[1]).reshape(-1, 3)
+
+
+def closed_surface(tris: np.ndarray) -> bool:
+    """Whether a triangle surface closes on itself: every edge, its corners welded (_corners), is shared by exactly two
+    triangles."""
+    return bool(len(tris)) and _all_shared(_corners(tris))
+
+
+def _all_shared(f: np.ndarray) -> bool:
     f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
     e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
     _e, counts = np.unique(e, axis=0, return_counts=True)
@@ -200,10 +245,7 @@ def drop_back_to_back(tris: np.ndarray) -> tuple[np.ndarray, int]:
     same way are one triangle. Returns the triangles kept and how many were dropped."""
     if len(tris) < 2:
         return tris, 0
-    pts = tris.reshape(-1, 3)
-    span = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))) or 1.0
-    _u, inverse = np.unique(np.round(pts / (1e-7 * span)).astype(np.int64), axis=0, return_inverse=True)
-    f = inverse.reshape(-1, 3)
+    f = _corners(tris)
     _k, group, counts = np.unique(np.sort(f, axis=1), axis=0, return_inverse=True, return_counts=True)
     if counts.max() < 2:
         return tris, 0
@@ -230,8 +272,27 @@ def split_reason(stl: Path, limit_s: float) -> str | None:
     """None when gmsh splits this triangle surface into faces within the limit, else why not, in words: tried in a
     child process of its own, which is stopped at the limit (a C loop inside gmsh cannot be stopped from here). (21 Dec,
     tri: a split that RAISED was said as "did not split within 120 s"; it is now said with gmsh's own error.)"""
+    import hashlib
     import subprocess
     import sys
+
+    # (the same triangles are read by the scene and by every build: gmsh is asked once - 22 Dec, 120 s each time)
+    asked = Path(tempfile.gettempdir()) / f"engineer_split_{hashlib.sha256(Path(stl).read_bytes()).hexdigest()}_{limit_s:g}.txt"
+    try:
+        return asked.read_text(encoding="utf-8") or None
+    except OSError:
+        pass
+    why = _split_tried(stl, limit_s, subprocess, sys)
+    try:
+        part = asked.with_suffix(f".{os.getpid()}")
+        part.write_text(why or "", encoding="utf-8")
+        part.replace(asked)
+    except OSError:
+        pass
+    return why
+
+
+def _split_tried(stl: Path, limit_s: float, subprocess: Any, sys: Any) -> str | None:
     try:
         rc = subprocess.run([sys.executable, "-m", "meshpipeline.engineer.gmsh_facts", "split", str(stl)],
                             capture_output=True, timeout=limit_s, check=False)
@@ -280,6 +341,10 @@ def _split_only(stl: str) -> None:
         gmsh.finalize()
 
 
+#: on the model: the volume (mm3) the triangles read hold, for the mesh made on them to be held against
+HOLDS = "meshpipeline.triangles_hold"
+
+
 def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, Any]:
     """A triangle surface (STL) in millimetres: merged, split into faces where it folds sharper than SURFACE_FOLD_DEG
     and given geometry to mesh on - gmsh's own recipe for an STL (engines/gmsh/surface_volume) - and, when it closes,
@@ -296,6 +361,10 @@ def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0) -> dict[str, A
                            "bonded": False}
     if dropped:
         out["doubled_triangles_dropped"] = dropped
+    if closed:
+        t = tris - tris.reshape(-1, 3).mean(axis=0)
+        holds = float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6.0)
+        gmsh.model.setAttribute(HOLDS, [repr(holds)])
     limit = max(SPLIT_LIMIT_S, SPLIT_S_PER_TRIANGLE * len(tris))
     with tempfile.TemporaryDirectory(prefix="engineer_surface_") as tmp:
         mm = Path(tmp) / "surface_mm.stl"
@@ -454,7 +523,7 @@ def tessellate(gmsh, diag: float, *, keep: bool = False) -> tuple[np.ndarray, np
         # NO FALL-BACK TO MESHADAPT (21 Dec, ASM9, a 9-body assembly): where Frontal-Delaunay fails on a face gmsh
         # switches to MeshAdapt, which looped on two of its cylinders for 30+ min ("Impossible case in triangle
         # search") while the plan card waited on this reading; without the switch the whole part took ~20 s. A face
-        # left unmeshed only loses its triangles here (pictures, rays, picks), never the reading.
+        # left unmeshed is filled below (_faces_left_empty), never the end of the reading.
         gmsh.option.setNumber("Mesh.AlgorithmSwitchOnFailure", 0)
         try:
             gmsh.model.mesh.generate(2)
@@ -473,9 +542,112 @@ def tessellate(gmsh, diag: float, *, keep: bool = False) -> tuple[np.ndarray, np
             T = index[np.asarray(n, dtype=np.int64).reshape(-1, 3)]
             tris.append(T)
             owner.append(np.full(len(T), s, dtype=np.int64))
+    if not keep:
+        for s, P, t in _faces_left_empty(gmsh, {int(o[0]) for o in owner if len(o)}, diag):
+            tris.append(t + len(X))
+            owner.append(np.full(len(t), s, dtype=np.int64))
+            X = np.vstack([X, P])
     T = np.vstack(tris) if tris else np.zeros((0, 3), dtype=np.int64)
     F = np.concatenate(owner) if owner else np.zeros(0, dtype=np.int64)
     return X, T, F
+
+
+def _faces_left_empty(gmsh, done: set[int], diag: float, fine: tuple[float, float] = (1e-3, 0.3)) -> list[tuple[int, np.ndarray, np.ndarray]]:
+    """The faces gmsh gave no triangles, in the CAD kernel's own triangles: (face tag, nodes, triangles).
+
+    ONE BAD FACE EMPTIES EVERY FACE AFTER IT: gmsh stops at the first face it cannot mesh (22 Dec, a tube with a
+    damaged tip: 4 of 9 faces had triangles, the 400 mm tube none, and the wrap called the file open surfaces). Trying
+    the rest again in gmsh can hang; the CAD kernel triangulates each face on its own, in no time. A face is known
+    again by its middle and area. Faces without area stay empty. Never raises: what cannot be filled is left out."""
+    try:
+        empty = {int(s): (np.array(gmsh.model.occ.getCenterOfMass(2, s)), float(gmsh.model.occ.getMass(2, s)))
+                 for _d, s in gmsh.model.getEntities(2) if int(s) not in done}
+        empty = {s: v for s, v in empty.items() if v[1] > (1e-6 * diag) ** 2}
+        if not empty:
+            return []
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "model.brep"
+            gmsh.write(str(path))
+            faces = _kernel_faces(path, diag, fine)
+    except Exception as exc:  # noqa: BLE001 - the faces that did mesh stand
+        logger.warning("tessellation: the faces left empty could not be filled (%s)", exc)
+        return []
+    out = []
+    for s, (mid, area) in empty.items():
+        near = [f for f in faces if abs(f[1] - area) <= 1e-3 * area
+                and float(np.linalg.norm(f[0] - mid)) <= 1e-3 * math.sqrt(area) + 1e-6 * diag]
+        if near:
+            _m, _a, P, t = min(near, key=lambda f: float(np.linalg.norm(f[0] - mid)))
+            out.append((s, P, t))
+    logger.warning("tessellation: %d of %d faces gmsh left empty were filled by the CAD kernel", len(out), len(empty))
+    return out
+
+
+#: how far the kernel's triangles may stand off the faces (share of the part's diagonal) and turn from one to the next
+#: (radians), tried in turn while a face comes without any: a curved strip 1.3% of an assembly across had none at every
+#: finer setting and came at the last (mesh hunt, 22 Dec)
+KERNEL_FINE = ((1e-3, 0.3), (2e-3, 0.3), (5e-3, 0.6))
+
+
+def kernel_triangles(gmsh, diag: float, off: float | None = None
+                     ) -> tuple[dict[int, tuple[np.ndarray, np.ndarray]], float]:
+    """{face: (nodes, triangles)} of every face of the model with area, by the CAD kernel; faces it cannot are left out.
+    And how far the triangles may stand off the faces: `off` (mm) when it is closer than the kernel's usual share of the
+    part, on which a small hole of a large part would come out a triangle."""
+    closer = min(1.0, off / (KERNEL_FINE[0][0] * diag)) if off else 1.0
+    least = (1e-6 * diag) ** 2
+    every = sum(float(gmsh.model.occ.getMass(2, s)) > least for _d, s in gmsh.model.getEntities(2))
+    best: tuple[dict[int, tuple[np.ndarray, np.ndarray]], float] = ({}, 0.0)
+    for share, turn in KERNEL_FINE:
+        fine = (closer * share, turn)
+        got = {s: (P, t) for s, P, t in _faces_left_empty(gmsh, set(), diag, fine)}
+        if len(got) > len(best[0]):
+            best = (got, fine[0] * diag)
+        if len(got) >= every:
+            break
+    return best
+
+
+def _kernel_faces(path: Path, diag: float, fine: tuple[float, float]
+                  ) -> list[tuple[np.ndarray, float, np.ndarray, np.ndarray]]:
+    """Every face of a BREP file as the CAD kernel triangulates it this `fine` (KERNEL_FINE): (middle, area, nodes,
+    triangles)."""
+    from OCP.BRep import BRep_Builder, BRep_Tool
+    from OCP.BRepGProp import BRepGProp
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.BRepTools import BRepTools
+    from OCP.GProp import GProp_GProps
+    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+    from OCP.TopExp import TopExp
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS, TopoDS_Shape
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+
+    shape = TopoDS_Shape()
+    if not BRepTools.Read_s(shape, str(path), BRep_Builder()):
+        raise RuntimeError("the CAD kernel could not read the model back")
+    BRepMesh_IncrementalMesh(shape, fine[0] * diag, False, fine[1], False)
+    found = TopTools_IndexedMapOfShape()
+    TopExp.MapShapes_s(shape, TopAbs_FACE, found)
+    out = []
+    for i in range(1, found.Extent() + 1):
+        face = TopoDS.Face_s(found.FindKey(i))
+        at = TopLoc_Location()
+        tri = BRep_Tool.Triangulation_s(face, at)
+        if tri is None or tri.NbTriangles() == 0:
+            continue
+        props = GProp_GProps()
+        BRepGProp.SurfaceProperties_s(face, props)
+        c = props.CentreOfMass()
+        move = at.Transformation()
+        P = np.array([[p.X(), p.Y(), p.Z()] for p in
+                      (tri.Node(k).Transformed(move) for k in range(1, tri.NbNodes() + 1))])
+        t = np.array([tri.Triangle(k).Get() for k in range(1, tri.NbTriangles() + 1)], dtype=np.int64) - 1
+        out.append((np.array([c.X(), c.Y(), c.Z()]), float(props.Mass()), P,
+                    t[:, ::-1] if face.Orientation() == TopAbs_REVERSED else t))
+    return out
 
 
 def ray_hits(origins: np.ndarray, dirs: np.ndarray, A: np.ndarray, B: np.ndarray, C: np.ndarray,
@@ -789,29 +961,6 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False) -> tupl
     return facts, arrays
 
 
-def _edge_lengths(X: np.ndarray, conn: np.ndarray | None = None) -> np.ndarray:
-    """Mean edge length of each element from its corner nodes (rows of `conn`, corners first); without `conn`, X is
-    tetrahedra's own coordinates (E, 4 or more, 3)."""
-    if conn is None:
-        return sum(np.linalg.norm(X[:, a] - X[:, b], axis=1) for a, b in _EDGES[4]) / len(_EDGES[4])
-    corners = conn.shape[1]
-    pairs = _EDGES.get(corners)
-    if pairs is None:            # a triangle (3) or a quad (4 in 2D is handled by the caller)
-        pairs = [(i, (i + 1) % corners) for i in range(corners)]
-    total = np.zeros(len(conn))
-    for a, b in pairs:
-        total += np.linalg.norm(X[conn[:, a]] - X[conn[:, b]], axis=1)
-    return total / len(pairs)
-
-
-def _stats(v: np.ndarray) -> dict[str, float | int]:
-    if not len(v):
-        return {"count": 0}
-    return {"count": int(len(v)), "median": _r(float(np.median(v))), "mean": _r(float(v.mean())),
-            "min": _r(float(v.min())), "max": _r(float(v.max())),
-            "p10": _r(float(np.percentile(v, 10))), "p90": _r(float(np.percentile(v, 90)))}
-
-
 #: gmsh element types: corners of the linear shape each one starts with
 _CORNERS = {1: 2, 8: 2, 2: 3, 9: 3, 3: 4, 10: 4, 16: 4, 4: 4, 11: 4, 5: 8, 12: 8, 17: 8, 6: 6, 13: 6, 18: 6,
             7: 5, 14: 5, 19: 5}
@@ -819,6 +968,8 @@ _KIND = {4: "tetrahedra", 11: "tetrahedra", 5: "hexahedra", 12: "hexahedra", 17:
          13: "prisms", 18: "prisms", 7: "pyramids", 14: "pyramids", 19: "pyramids"}
 #: the most element centroids kept for "what size is it here?" lookups after the build
 SAMPLE_CAP = 300_000
+#: a face or part of no more elements than this keeps them all
+LEAST_KEPT = 200
 
 
 #: THE FEA SHAPE LIMIT (#1130, 16 Dec): the scaled Jacobian of each tetrahedron's corners, the same number for 4- and
@@ -839,6 +990,32 @@ _FACES = {4: [(0, 1, 2, -1), (0, 1, 3, -1), (0, 2, 3, -1), (1, 2, 3, -1)],
           8: [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)],
           6: [(0, 1, 2, -1), (3, 4, 5, -1), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)],
           5: [(0, 1, 2, 3), (0, 1, 4, -1), (1, 2, 4, -1), (2, 3, 4, -1), (3, 0, 4, -1)]}
+
+
+#: an element's volume as tetrahedra, by its corner count
+_AS_TETS = {4: ((0, 1, 2, 3),), 5: ((0, 1, 2, 4), (0, 2, 3, 4)), 6: ((0, 1, 2, 5), (0, 1, 5, 4), (0, 4, 5, 3)),
+            8: ((0, 1, 2, 6), (0, 2, 3, 6), (0, 3, 7, 6), (0, 7, 4, 6), (0, 4, 5, 6), (0, 5, 1, 6))}
+
+
+def _amounts(X: np.ndarray, conn: np.ndarray, dim: int) -> np.ndarray:
+    """How much of the mesh each element is: its volume (dim 3) or its area (a triangle, or a quadrangle as two)."""
+    if dim == 2:
+        halves = ((0, 1, 2), (0, 2, 3)) if conn.shape[1] == 4 else ((0, 1, 2),)
+        return sum(0.5 * np.linalg.norm(np.cross(X[conn[:, b]] - X[conn[:, a]], X[conn[:, c]] - X[conn[:, a]]), axis=1)
+                   for a, b, c in halves)
+    return sum(np.abs(np.einsum("ij,ij->i", X[conn[:, b]] - X[conn[:, a]],
+                                np.cross(X[conn[:, c]] - X[conn[:, a]], X[conn[:, d]] - X[conn[:, a]]))) / 6.0
+               for a, b, c, d in _AS_TETS[conn.shape[1]])
+
+
+def _sample(owner: np.ndarray, cap: int = SAMPLE_CAP) -> np.ndarray | slice:
+    """The rows kept of a mesh too big to keep whole: an even draw, and a small place's own elements all the same."""
+    if len(owner) <= cap:
+        return slice(None)
+    keep = np.zeros(len(owner), dtype=bool)
+    keep[np.random.default_rng(0).choice(len(owner), cap, replace=False)] = True
+    _t, inverse, count = np.unique(owner, return_inverse=True, return_counts=True)
+    return keep | (count[inverse] <= LEAST_KEPT)
 
 
 def _least(v: np.ndarray, n: int) -> np.ndarray:
@@ -1038,7 +1215,7 @@ def tet_measures(X: np.ndarray) -> dict[str, np.ndarray]:
     def one(at: int) -> list[np.ndarray]:
         m = element_measures(X[at:at + _TET_CHUNK])
         return [*(np.asarray(m[key], dtype=float) for key in _TET_KEYS), past_bits(m, 2 if X.shape[1] == 10 else 1),
-                np.asarray(m["scaled_jacobian_curved"], dtype=float), _edge_lengths(X[at:at + _TET_CHUNK])]
+                np.asarray(m["scaled_jacobian_curved"], dtype=float), cell_size.of_corners(X[at:at + _TET_CHUNK, :4])]
     starts = range(0, len(X), _TET_CHUNK)
     if len(starts) < 2:
         got = [one(at) for at in starts]
@@ -1109,8 +1286,8 @@ def through_wall(scene: dict[str, Any], faces: dict[str, Any]) -> dict[str, floa
 
 def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None = None
                ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
-    """The measured element size of the built mesh on every part, face and edge (mean edge length of each element,
-    then its spread), the element kinds and counts, and the shape figure; plus element centroids and sizes for
+    """The measured element size of the built mesh on every part, face and edge (engines/cell_size: each element's,
+    then the place's by volume, area or length), the element kinds and counts, and the shape figure; plus element centroids and sizes for
     lookups anywhere. The shape figure (an FEA solid mesh, the one route that builds with gmsh here): the corner
     scaled Jacobian of every tetrahedron (#1130, held to SHAPE_FLOOR; a 10-node tet invalid when curved reads below 0)
     and Verdict's corner scaled Jacobian on its hexahedra, prisms and pyramids (engines/solid_shape); gmsh minSICN for
@@ -1123,7 +1300,9 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
     index[tags.astype(np.int64)] = np.arange(len(tags))
     X = xyz.reshape(-1, 3) * k
     out: dict[str, Any] = {"parts": {}, "faces": {}, "edges": {}, "kinds": {}, "elements": 0, "nodes": int(len(tags))}
-    cents, sizes, owner = [], [], []
+    cents, sizes, owner, amount = [], [], [], []
+    surf: list[tuple[np.ndarray, ...]] = []         # each face's elements: centres, sizes, areas, the face
+    lines: list[tuple[np.ndarray, ...]] = []        # each edge's: middles, lengths, the edge
     worst = []
     by_kind: dict[str, float] = {}
     # every element's shape, place, size and corners, for the worst-element list and the growth rate
@@ -1148,10 +1327,11 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
             used[index[np.asarray(n, dtype=np.int64)]] = True
             conn = index[np.asarray(n, dtype=np.int64).reshape(-1, nn)[:, :c]]
             tets = int(t) in (4, 11)
-            h = known["size"][at:at + len(conn)] if tets and known is not None else _edge_lengths(X, conn)
+            h = known["size"][at:at + len(conn)] if tets and known is not None else cell_size.of_solids(X, conn)
             per.append(h)
             cents.append(X[conn].mean(axis=1))
             sizes.append(h)
+            amount.append(_amounts(X, conn, 3))
             owner.append(np.full(len(h), v, dtype=np.int64))
             kind = _KIND.get(int(t), str(t))
             out["kinds"][kind] = out["kinds"].get(kind, 0) + int(len(h))
@@ -1194,7 +1374,7 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
             blocks.append({"q": q if len(q) == len(h) else np.ones(len(h)), "c": cents[-1], "h": h, "v": v,
                            "kind": kind, "conn": conn})
         allh = np.concatenate(per) if per else np.zeros(0)
-        out["parts"][f"P{v}"] = _stats(allh)
+        out["parts"][f"P{v}"] = cell_size.spread(allh, np.concatenate(amount[len(amount) - len(per):]) if per else None)
         if q_here is not None:
             out["parts"][f"P{v}"]["min_quality"] = q_here
     if tet_x:
@@ -1243,8 +1423,10 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
                 continue
             nn = gmsh.model.mesh.getElementProperties(int(t))[3]
             conn = index[np.asarray(n, dtype=np.int64).reshape(-1, nn)[:, :c]]
-            per.append(_edge_lengths(X, conn))
-        out["faces"][f"F{s}"] = _stats(np.concatenate(per) if per else np.zeros(0))
+            per.append(cell_size.of_plane(X, conn))
+            surf.append((X[conn].mean(axis=1), per[-1], _amounts(X, conn, 2), np.full(len(conn), s, dtype=np.int64)))
+        out["faces"][f"F{s}"] = (cell_size.spread(np.concatenate(per), np.concatenate([a for _c, _h, a, _s in surf[len(surf) - len(per):]]))
+                                 if per else {"count": 0})
     for _d, c in gmsh.model.getEntities(1):
         types, _et, nodes = gmsh.model.mesh.getElements(1, c)
         per = []
@@ -1254,13 +1436,15 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
             nn = gmsh.model.mesh.getElementProperties(int(t))[3]
             conn = index[np.asarray(n, dtype=np.int64).reshape(-1, nn)[:, :2]]
             per.append(np.linalg.norm(X[conn[:, 0]] - X[conn[:, 1]], axis=1))
-        out["edges"][f"E{c}"] = _stats(np.concatenate(per) if per else np.zeros(0))
+            lines.append((X[conn].mean(axis=1), per[-1], np.full(len(conn), c, dtype=np.int64)))
+        its = np.concatenate(per) if per else np.zeros(0)
+        out["edges"][f"E{c}"] = cell_size.spread(its, its)
     C = np.vstack(cents) if cents else np.zeros((0, 3))
     H = np.concatenate(sizes) if sizes else np.zeros(0)
     O = np.concatenate(owner) if owner else np.zeros(0, dtype=np.int64)
-    if len(H) > SAMPLE_CAP:
-        keep = np.random.default_rng(0).choice(len(H), SAMPLE_CAP, replace=False)
-        C, H, O = C[keep], H[keep], O[keep]
+    W = np.concatenate(amount) if amount else np.zeros(0)
+    rows_kept = _sample(O)
+    C, H, O, W = C[rows_kept], H[rows_kept], O[rows_kept], W[rows_kept]
     # the surface mesh for pictures of the mesh
     tris, towner = [], []
     for _d, s in gmsh.model.getEntities(2):
@@ -1278,7 +1462,15 @@ def mesh_facts(gmsh, unit_to_mm: float = 1.0, each: dict[str, np.ndarray] | None
     # (only the surface's own nodes go with it: the solid's are most of them and nothing draws those)
     T = np.vstack(tris) if tris else np.zeros((0, 3), dtype=np.int64)
     on = np.unique(T)
-    arrays = {"C": C, "H": H, "O": O, "MX": X[on], "MT": np.searchsorted(on, T),
+    held: dict[str, np.ndarray] = {}
+    for names, rows in ((("SC", "SH", "SW", "SO"), surf), (("LC", "LH", "LO"), lines)):
+        if rows:
+            cols = [np.concatenate(col) for col in zip(*rows, strict=True)]
+            some = _sample(cols[-1])
+            held.update({n: col[some] if n.endswith("O") else col[some].astype(np.float32) for n, col in zip(names, cols, strict=True)})
+    out["part_faces"] = {f"P{v}": [f"F{abs(t)}" for _d, t in gmsh.model.getBoundary([(3, v)], combined=False, oriented=False)]
+                         for _d, v in gmsh.model.getEntities(3)}
+    arrays = {"C": C, "H": H, "O": O, "W": W, **held, "MX": X[on], "MT": np.searchsorted(on, T),
               "MF": np.concatenate(towner) if towner else np.zeros(0, dtype=np.int64)}
     return out, arrays
 

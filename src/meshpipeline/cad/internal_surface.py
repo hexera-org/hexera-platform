@@ -69,6 +69,11 @@ class InternalSurfaceError(RuntimeError):
     said in words the user can act on."""
 
 
+class OpeningsApart(InternalSurfaceError):
+    """Openings that do not lead into one another: said with their names and never wrapped here, as a wrap leaves the ones it
+    cannot reach out by itself. Opus looks at them and corrects them, or takes another way."""
+
+
 @dataclass
 class _Opening:
     kind: str                         # "rim" (open end) | "bore" (thick wall's mouth) | "cap" (face region)
@@ -225,6 +230,8 @@ def stage_internal(source_path, workspace, *, prepared, intake_patches: list | N
                 **(cad_kwargs or {}))
         except BindError:
             raise                                 # the user's to settle: not staged a second way
+        except OpeningsApart:
+            raise                                 # which openings go together is Opus's to settle
         except InternalSurfaceError as exc:
             # INS-54: the fluid could not be closed from the B-rep - the inside wrap builds it from the part's own
             # surface and the confirmed openings before the stop is said (its own refusal, when the user's to settle)
@@ -255,12 +262,37 @@ def stage_internal_surface(surface_path, out_dir, *, intake_patches: list | None
         return _stage_internal_surface(surface_path, out_dir, intake_patches=intake_patches, input_kind=input_kind,
                                        close_leaks=close_leaks)
     except InternalSurfaceError as exc:
-        if not inside_wrap:
+        if not inside_wrap or isinstance(exc, OpeningsApart):
             raise
         rec = inside_wrap_instead(out_dir, intake_patches, input_kind, exc)
         if rec is not None:
             return rec
         raise
+
+
+def stage_wall_around_fluid(source_path, workspace, *, prepared, intake_patches: list | None, input_kind: str = "",
+                            out_name: str = "_internal_stls") -> dict:
+    """The staging of a part (or an assembly) that is the wall round the fluid, for a mesher that fills whatever its
+    surface closes in. A CAD file's fluid is cut from its solids (cad/fluid_volume), as the other inside routes have it:
+    one closed boundary from the CAD's own faces. The triangle reading is the way left when the openings are not that
+    fluid's. Read from the triangles first, touching parts came out as walls through one another (a five-way valve:
+    754 crossing pairs, a duct: 191 edges on three faces) and no mesher could fill them."""
+    ws = Path(workspace)
+    if is_cad(source_path):
+        from meshpipeline.cad.fluid_volume import stage_bounded
+        from meshpipeline.engines.port_binding import declaration_targets
+        try:
+            from meshpipeline.cad.cad_tessellate import _occ_to_metres
+            rec = stage_bounded(source_path, ws / out_name, kind="cad", scale=_occ_to_metres(prepared).ScaleFactor(),
+                                declared=declaration_targets(bound_patches(ws, intake_patches)))
+        except Exception as exc:  # noqa: BLE001 - the triangle reading is the way left
+            logger.warning("internal staging: the fluid was not cut from the solids (%s: %s)", type(exc).__name__,
+                           str(exc)[:200])
+            rec = None
+        if rec is not None:
+            return rec
+    return stage_internal_surface(ws / "input.stl", ws / out_name, intake_patches=intake_patches,
+                                  input_kind=input_kind)
 
 
 def inside_wrap_instead(out_dir, intake_patches, input_kind: str, exc: BaseException) -> dict | None:
@@ -322,7 +354,33 @@ def _stage_internal_surface(surface_path, out_dir, *, intake_patches: list | Non
                 return staged_fv
     staged = stage_triangles(tris, intake_patches=intake_patches, input_kind=input_kind,
                              surface_path=Path(surface_path), close_leaks=close_leaks or None)
+    loose = floating_lids(staged)
+    if loose:
+        raise OpeningsApart(floating_words(loose, [n for n in staged.ports if n not in loose]))
     return write_staged(staged, Path(out_dir))
+
+
+def floating_lids(staged: StagedInternal) -> list[str]:
+    """The openings whose lid meets no wall anywhere along its rim. The fluid this wall holds does not reach them (the
+    holes are separate passages, or the wall between them is not in the file), and a mesher can only fail on a lid that
+    hangs in space."""
+    F, L = np.asarray(staged.faces), np.asarray(staged.labels)
+    _uniq, eid, cnt = _edges(F)
+    eid = eid.reshape(-1, 3)
+    out = []
+    for name in staged.ports:
+        mine = np.bincount(eid[L == name].reshape(-1), minlength=len(cnt))
+        rim = mine == 1
+        if rim.any() and bool(np.all(cnt[rim] == 1)):
+            out.append(str(name))
+    return out
+
+
+def floating_words(loose: list[str], held: list[str]) -> str:
+    one = len(loose) == 1
+    return (f"{', '.join(loose)} {'does' if one else 'do'} not open into the same space as "
+            f"{', '.join(held) if held else 'any wall of the part'}: no wall was found that meets "
+            f"{'its' if one else 'their'} rim. Pick openings that lead into one another, or mesh each passage on its own")
 
 
 #: the turned copy of a wrongly wound triangle file, beside it (cad/triangle_solid.outward)
@@ -1880,11 +1938,14 @@ def _lid_crossings(V, F, is_lid: np.ndarray) -> int:
     T = V[F]
     cen = T.mean(axis=1)
     rad = np.max(np.linalg.norm(T - cen[:, None, :], axis=2), axis=1)
-    tree = cKDTree(cen)
+    # faces of like size are searched together: one tree reaching as far as the largest face anywhere made every lid
+    # triangle look at much of the part
+    size = np.floor(np.log2(np.maximum(rad, 1e-300))).astype(int)
+    groups = [(ids, cKDTree(cen[ids]), float(rad[ids].max())) for ids in (np.flatnonzero(size == s) for s in np.unique(size))]
     bad = 0
-    rmax = float(rad.max())
     for i in lid_ids.tolist():
-        near = np.asarray(tree.query_ball_point(cen[i], rad[i] + rmax), dtype=np.int64)
+        near = np.concatenate([ids[np.asarray(tree.query_ball_point(cen[i], rad[i] + reach), dtype=np.int64)]
+                               for ids, tree, reach in groups])
         near = near[near != i]
         if len(near) == 0:
             continue
@@ -1896,13 +1957,17 @@ def _lid_crossings(V, F, is_lid: np.ndarray) -> int:
 
 
 def _tri_tri_any(t: np.ndarray, others: np.ndarray) -> bool:
-    """Whether triangle t crosses any of `others`: an edge of one passing through the other."""
+    """Whether triangle t crosses any of `others`: an edge of one passing through the other. An edge in the other's own plane
+    to rounding (a share of 1e-9, whatever the unit) passes through nothing, and nothing through a triangle no wider than that:
+    two triangles of one flat face are none."""
     def seg_hits(p0, p1, tri):
         d = p1 - p0
         v0, e1, e2 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
         pv = np.cross(np.broadcast_to(d, e2.shape), e2)
         det = np.einsum("ij,ij->i", e1, pv)
-        ok = np.abs(det) > 1e-30
+        n = np.linalg.norm(np.cross(e1, e2), axis=1)
+        wide = n > 1e-9 * np.maximum(np.einsum("ij,ij->i", e1, e1), np.einsum("ij,ij->i", e2, e2))
+        ok = wide & (np.abs(det) > 1e-9 * np.linalg.norm(d) * n)
         inv = np.divide(1.0, det, out=np.zeros_like(det), where=ok)
         s = p0 - v0
         u = np.einsum("ij,ij->i", s, pv) * inv
@@ -1920,7 +1985,8 @@ def _tri_tri_any(t: np.ndarray, others: np.ndarray) -> bool:
         v0, e1, e2 = t[0], t[1] - t[0], t[2] - t[0]
         pv = np.cross(d, e2)
         det = pv @ e1
-        ok = np.abs(det) > 1e-30
+        n = np.linalg.norm(np.cross(e1, e2))
+        ok = (np.abs(det) > 1e-9 * np.linalg.norm(d, axis=1) * n) & (n > 1e-9 * max(e1 @ e1, e2 @ e2))
         inv = np.divide(1.0, det, out=np.zeros_like(det), where=ok)
         s = p0 - v0
         u = np.einsum("ij,ij->i", s, pv) * inv
@@ -1992,10 +2058,12 @@ def _seed(V, F, L, ports: dict[str, _Opening], deep=None) -> tuple[np.ndarray, d
                     cand_list.append(c - n * depth * r)
                     owners.append((name, r))
     cands = np.round(np.asarray(cand_list), 7)
-    wn = _winding(T, cands)
-    inside = np.flatnonzero(np.abs(wn - 1.0) < 0.1)
     best: tuple[int, float, float] | None = None
-    for i in inside.tolist():
+    for i in range(len(cands)):
+        # (one at a time, in order: the first with room enough ends the search, and each costs a pass over every face -
+        # a nozzle block of 2.2 million triangles spent 5 minutes proving 1,000 points it never looked at)
+        if abs(float(_winding(T, cands[i][None, :])[0]) - 1.0) >= 0.1:
+            continue
         clear = float(_point_face_distance(V, F, cands[i]).min())
         r = owners[i][1]
         if clear < SEED_CLEARANCE * r:

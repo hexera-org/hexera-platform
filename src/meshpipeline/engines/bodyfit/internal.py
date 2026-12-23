@@ -14,6 +14,8 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engines import region_size as RS
+
 logger = logging.getLogger(__name__)
 
 STAGED_DIR = "_internal_stls"
@@ -652,15 +654,15 @@ def closed_volume(tris: np.ndarray) -> float:
     return float(abs(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6.0)
 
 
-#: INT-tmp48: the CAD kernel's fluid build is watched as a CAD surface step (progress_watch "cad_surface": the longest
-#: healthy quiet of a CAD join was measured at 4,040 s); its tokens are its log's lines and its record appearing
-FLUID_KIND = "cad_surface"
+#: INT-tmp48: the CAD kernel's fluid build is watched as its own kind: it says each opening, face and closed space it
+#: gets through, so only the kernel's cut is quiet (progress_watch "fluid": the longest one measured)
+FLUID_KIND = "fluid"
 FLUID_PLAIN = "building of the fluid from your CAD"
 
 
 def build_fluid(ws: Path, job: dict) -> dict:
-    """INS-50 in its own process under its progress watch (INT-tmp48: stopped only on a stall or a crawl, then the
-    staging's next way runs and the user is told); the record (bodyfit_fluid.json)."""
+    """INS-50 in its own process under its progress watch (INT-tmp48: stopped only on a stall or a crawl, and then told
+    with what it was at: fluid_solid.DOING_FILE); the record (bodyfit_fluid.json)."""
     from meshpipeline.engines.bodyfit import fluid_solid as FS
     from meshpipeline.engines.watched_step import run_step, stop_words, stopped_kind
     from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
@@ -671,9 +673,23 @@ def build_fluid(ws: Path, job: dict) -> dict:
                  cwd=ws, env=scrubbed_subprocess_env({}), log_path=ws / "log.bodyfit_fluid", log_mode="w",
                  outputs=[ws / FS.RECORD_FILE], plain=FLUID_PLAIN)
     except subprocess.TimeoutExpired as exc:
-        then = "so the fluid is built another way"
-        rec = {"ok": False, "code": "stalled" if not getattr(exc, "out_of_memory", False) else "memory",
-               "words": stop_words(exc, then=then), "stopped": stopped_kind(exc) or "stall",
+        try:
+            at = json.loads((ws / FS.DOING_FILE).read_text())
+        except (OSError, ValueError):
+            at = {}
+        then = "so it was stopped"
+        words = stop_words(exc, then=then)
+        if at.get("words"):
+            many = f" ({at['done']} of {at['of']} done)" if at.get("of") else ""
+            words = f"{words.rstrip('.')} while {at['words']}{many}."
+        if at.get("found"):
+            words = f"{words} A try before it failed: {at['found']}."
+        code = "memory" if getattr(exc, "out_of_memory", False) else "stalled"
+        rec = {"ok": False, "code": code, "words": words, "stopped": stopped_kind(exc) or "stall",
+               "problem": FS.problem_of(code, words, {k: v for k, v in (("at_mm", at.get("at_mm")), ("doing", at.get("step")),
+                                                                         ("places_mm", at.get("places_mm")),
+                                                                         ("openings", [at["opening"]] if at.get("opening") else None))
+                                                      if v}),
                "rule_aside": FS.RULE_ASIDE, "rule_stop": "INT-tmp48"}
         facts = getattr(getattr(exc, "record", None), "facts", lambda **_k: None)(then=then)
         if facts:
@@ -804,7 +820,8 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
     wall_m = float(cmd["wall_m"]) if cmd.get("wall_m") else None
     min_m = float(cmd["min_m"]) if cmd.get("min_m") else None
     max_m = float(cmd["max_m"]) if cmd.get("max_m") else None
-    aim = int(cmd["target"]) if cmd.get("target") else None
+    aim = int(cmd["target"]) if cmd.get("target") and wall_m is None else None      # (a wall size given wins over a count)
+    scale_set = float(cmd["count_scale"]) if cmd.get("count_scale") else None
     # INT-tmp26: the part decides, up to the cells built without asking (the external plan's aim), or the engineer's
     # count; INT-tmp42: never a clock
     from meshpipeline.contracts import mesh_machine as MM
@@ -830,7 +847,7 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
         return IP.make_sizes(points=pts, faces=faces, radius=radius, port_diameters=diam, volume_m3=vol,
                              wall_area_m2=wall_area, layers=layers, cell_limit=int(limit), soft_budget=int(limit),
                              wall_m=wall_m, min_m=min_m, max_m=max_m, cells_across=across, sharp=edges, extra=extra,
-                             target=aim, sealed_m=sealed_m)
+                             target=aim, scale_set=scale_set, sealed_m=sealed_m)
 
     def stack(h: float) -> dict:
         if lay_cmd is None:
@@ -863,28 +880,18 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
         R_all = np.concatenate([radius, extra[1]])
     else:
         P_all, H_all, R_all = np.asarray(pts, float), np.asarray(s["sizes"], float), np.asarray(radius, float)
-    # THE ENGINEER'S PLACES (engineer/routes/hexcore_internal): sizes held on chosen faces and edges of the wall, and
-    # cells of a size in regions of the fluid - points of the size file, the law grows them back at its own rate
+    # THE ENGINEER'S PLACES (engineer/routes/hexcore_internal): sizes on chosen faces and edges and in regions of the
+    # fluid, each its own place in the size law (engines/region_size), so its cells follow it and grow back evenly
+    # with the distance from it, on the wall and in the fluid alike. 22 Dec, manifold: as points of the size file they
+    # stood in rows, so 0.67 mm round an 8 mm tap was a square patch, and it ended where the wall's own points came
+    # nearer than its last row: 2.5 mm cells stood right beside it
+    RS.write(ws, cmd.get("spots") or [])
     for spot in cmd.get("spots") or []:
-        at = np.asarray(spot.get("points") or [], float).reshape(-1, 3)
-        if not len(at):
-            continue
-        h = float(spot["m"])
-        if spot.get("on_wall"):
+        at, hold = np.asarray(spot.get("points", ()), float).reshape(-1, 3), float(spot.get("hold_m") or 0.0)
+        if spot.get("on_wall") and len(at) and hold > 0.0:
+            # (a face sized by name is that size, coarser than its passage's cells too: the law only goes finer)
             from scipy.spatial import cKDTree
-            near = np.unique(cKDTree(P_all).query(at)[1])
-            H_all[near] = np.minimum(H_all[near], h)
-        else:
-            hold = float(spot.get("hold_m") or 0.0)
-            if hold > 0.0 and len(P_all):
-                # 19 Dec, lab: a region's size reached only the cells inside the fluid, so the wall in the same
-                # region kept its own size and wide layer prisms met fine cells there - the wall inside it too
-                from scipy.spatial import cKDTree
-                inside = np.isfinite(cKDTree(at).query(P_all, distance_upper_bound=hold)[0])
-                H_all[inside] = np.minimum(H_all[inside], h)
-            P_all = np.vstack([P_all, at])
-            H_all = np.concatenate([H_all, np.full(len(at), h)])
-            R_all = np.concatenate([R_all, np.full(len(at), hold)])
+            H_all[cKDTree(at).query(P_all)[0] <= 2.0 * hold] = float(spot["m"])
     n_files = IP.write_sizes(ws / IP.SIZE_FILE, P_all, H_all, R_all)
     est = int(s["estimated_cells"])
     need = int(s.get("needed_cells") or est)
@@ -902,9 +909,10 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
     plan = {"flow": "internal", "rule_size": IP.RULE_SIZE, "rule_layers": IP.RULE_LAYERS, "rule_routes": "LAD-cfd-25",
             "wall_name": rec.get("wall_name") or "wall", "ports": [{"name": n, "role": roles.get(n, "outlet")}
                                                                   for n in openings],
-            "interior_point": rec.get("interior_point"), "size_file": IP.SIZE_FILE, "size_points": n_files,
+            "interior_point": rec.get("interior_point"), "size_file": IP.SIZE_FILE,
+            **({"regions": list(cmd["regions"])} if cmd.get("regions") else {}), "size_points": n_files,
             "cells_across": s["cells_across"], "wall_m": float(s["h_typ_m"]), "h_narrow_m": float(s["h_narrow_m"]),
-            "h_max_m": float(s["h_max_m"]), "min_m": float(s["floor_m"]), "max_m": float(s["ceiling_m"]),
+            "h_max_m": float(s["h_max_m"]), "min_m": min(float(s["floor_m"]), float(cmd.get("finest_m") or s["floor_m"])), "max_m": float(s["ceiling_m"]),
             "ruler_m": ruler, "volume_m3": vol, "wall_area_m2": wall_area, "layers": int(lay["layers"]),
             "first_m": float(lay["first_m"]), "layer_growth": float(lay["growth"]),
             "layer_treatment": lay["treatment"], "layer_words": lay["words"], "estimated_cells": est,
@@ -915,6 +923,7 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
             "bore_m": d_in, "cells_across_aim": across, "wall_triangles": int(s.get("wall_triangles") or 0),
             # CFDREQ-61's growth law the mesher sizes the fill by, and the tetrahedra it makes under it
             "size_growth": float(cmd.get("size_growth") or s.get("size_growth") or IP.SIZE_GROWTH),
+            "count_scale": float(s["scale"]),
             "volume_cells": int(s.get("volume_cells") or 0),
             # the fluid wall's box (the measures' "near the wall" and the pictures' frame)
             "body_min": box.min(axis=0).tolist(), "body_max": box.max(axis=0).tolist(),
@@ -935,9 +944,6 @@ def plan_case(ws: Path, state, rec: dict, fluid: dict, commands: dict | None = N
         plan["sharp_edges"] = False
     if cmd.get("edge_scale"):
         plan["edge_scale"] = float(cmd["edge_scale"])
-    if cmd.get("cubes") is not None:
-        # INT-tmp22, THE ENGINEER'S CHOICE: hexahedra in the passages with room for them (internal_run.cubes_inside), or none
-        plan["internal_cubes"] = bool(cmd["cubes"])
     if fluid.get("spaces"):
         # INS-53 / LAD-cfd-25: separate spaces, each with its own inlet and outlet - meshed one by one, side by side
         plan["spaces"] = fluid["spaces"]
@@ -1133,6 +1139,7 @@ def staged_facts(ws: Path) -> dict:
             row["centre_mm"] = [round(float(v) * 1e3, 4) for v in o["centroid"]]
         openings.append(row)
     built = ("the wall wrapped from the part's inside" if rec.get("source") == "inside_wrap" else
+             "the space Opus's own script made" if rec.get("source") == "script" else
              "the staged wall of a triangle file" if fluid.get("triangle_wall") else
              "one closed solid built from the CAD's own faces")
     out: dict[str, Any] = {"flow": "internal: the fluid inside the part, between its openings",
@@ -1202,6 +1209,14 @@ async def stage_fluid(workspace, state, *, job_id: str, publish, source_path: st
         for line in lines:
             await _tell(publish, line, "bodyfit:passages")
 
+    async def doing(what: str) -> None:
+        """What the run is doing until the next line (the elbow of 22 Dec: 107 s of the CAD kernel, nothing said)."""
+        from meshpipeline.contracts import narration as N
+        try:
+            await N.astep(publish, "read", what, op_id=f"bodyfit:fluid:{what}")
+        except Exception:  # noqa: BLE001 - a line said is a courtesy; the staging goes on without it
+            logger.debug("bodyfit internal: line not said", exc_info=True)
+
     geometry_path = source_path or ""
     # INT-tmp1: a triangle file (no CAD record, the staged metre surface input.stl) is staged the shared way and its
     # staged wall meshed; with neither there is nothing to mesh
@@ -1210,6 +1225,7 @@ async def stage_fluid(workspace, state, *, job_id: str, publish, source_path: st
         return await aside("not_cad", FS.aside_words("not_cad"))
     from meshpipeline.engines.bodyfit import leak_close as LC
     fallback: dict | None = None        # INT-tmp15: the triangle wall meshed instead, when it is
+    await doing("Finding the space the fluid fills")
     try:
         # INT-tmp13: a leak by a hole no wider than its wall cell is closed and staged again once; a wider one asks
         rec = await LC.staged(ws, state, publish, lambda: stage(ws, state, geometry_path or str(ws / "input.stl")))
@@ -1247,6 +1263,7 @@ async def stage_fluid(workspace, state, *, job_id: str, publish, source_path: st
         from meshpipeline.engines.bodyfit import triangle_wall as TW
         fluid = TW.staged_fluid(ws)         # INT-tmp1: a triangle file's staged wall (no CAD fluid solid)
     else:
+        await doing("Building the fluid from your CAD's faces")
         job = await asyncio.to_thread(fluid_job, ws, rec)
         # INT-tmp21 / INT-tmp48: the CAD kernel's try runs while it progresses; on a stall the ways after it take over
         fluid = await asyncio.to_thread(build_fluid, ws, job)

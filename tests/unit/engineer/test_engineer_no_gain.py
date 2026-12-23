@@ -34,7 +34,7 @@ def test_two_rebuilds_that_do_not_beat_the_best_stop_the_restarts(tmp_path):
         reply(("look_views", {"show": ["iso"]}), decide("rebuild", "try 9 mm"), size(9.0), ("build", {})),            # a third restart: refused
         reply(("look_views", {"show": ["iso"]}), decide("deliver")),
     ], when_empty=reply(("report", {"message": "Delivered b1."})))
-    s = session(tmp_path, cad, eng, checker_passes(), rebuilds=8, checker_sendbacks=8)
+    s = session(tmp_path, cad, eng, checker_passes())
     out = asyncio.run(s.turn("blocks about 6 mm"))
     t = s.s["turns"][-1]
     assert t["builds"] == ["b1", "b2", "b3"], __import__("re").findall(r"refused[^}]{0,200}", _said(eng))
@@ -43,19 +43,19 @@ def test_two_rebuilds_that_do_not_beat_the_best_stop_the_restarts(tmp_path):
     assert out.delivered == "b1"
 
 
-def test_a_rework_on_the_best_build_is_let_through(tmp_path):
-    # the guard reads the commands: a rework of the best build that the last build did not have passes it
+@pytest.mark.parametrize("fix", [{"op": "rework", "base": "b2", "tool": "improve_quality", "where": {"faces": ["F44"]}},
+                                 {"op": "fix_spot", "base": "b3", "how": "size", "faces": ["F44"], "size_mm": 1}])
+def test_a_fix_at_a_place_is_let_through_on_whatever_build_it_goes_on_from(fix):
     s = S.EngineerSession.__new__(S.EngineerSession)
     s.s = {"builds": {"b1": {"controls": []}, "b3": {"controls": [{"op": "size", "size_mm": 8}]}},
            "controls": [{"op": "size", "size_mm": 8}]}
     s.t = {"builds": ["b1", "b2", "b3"]}
-    assert not s._reworks_best("b1")
-    s.s["controls"].append({"op": "rework", "base": "b1", "tool": "improve_quality", "where": {"faces": ["F44"]}})
-    assert s._reworks_best("b1")
-    assert not s._reworks_best("b2")
-    # the same rework already built is not a new local fix
+    assert not s._mends_a_place()
+    s.s["controls"].append(fix)
+    assert s._mends_a_place()
+    # the same fix already built is not a new local fix
     s.s["builds"]["b3"]["controls"] = list(s.s["controls"])
-    assert not s._reworks_best("b1")
+    assert not s._mends_a_place()
 
 
 def test_the_tool_texts_point_at_the_local_fix_and_the_width():
@@ -113,6 +113,8 @@ def test_merges_that_crash_the_mesher_are_built_again_as_drawn(tmp_path, monkeyp
     route = gmsh_fea.GmshFea("part.step")
     calls = []
 
+    monkeypatch.setattr(route, "_kernel_again", lambda _dir, _id, _c, r, _s: r)     # (the last way: its own tests)
+
     def once(run_dir, build_id, controls, *, stall_s):
         calls.append([dict(c) for c in controls])
         if len(calls) == 1:
@@ -138,17 +140,6 @@ def test_merges_that_crash_the_mesher_are_built_again_as_drawn(tmp_path, monkeyp
     assert not route.build(tmp_path, "b2", controls).ok and calls == [1, 1]
     calls.clear()
     assert not route.build(tmp_path, "b3", controls[:1]).ok and calls == [1]
-
-
-def test_on_the_shell_route_set_commands_are_refused_and_earlier_ones_named(tmp_path):
-    # clean-out E11: a shell build dropped every set_* command and Opus was not told
-    from meshpipeline.engineer import session as S
-    s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={}, engineer=None, checker=None)
-    s.s["controls"] = [{"id": "C1", "op": "size", "size_mm": 2.0}, {"id": "C2", "op": "engine", "engine": "gmsh"}]
-    assert S._not_for_shell(s.s["controls"]) == ["C1 size"]
-    s.s["engine"] = "shell"
-    got = s._add({"op": "size", "where": ["all"], "size_mm": 3.0})
-    assert "refused" in got and "shell route" in got["refused"] and len(s.s["controls"]) == 2
 
 
 def test_a_rework_whose_base_no_longer_matches_is_refused_before_a_rebuild_is_spent(tmp_path):

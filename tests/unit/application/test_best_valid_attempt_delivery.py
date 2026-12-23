@@ -11,10 +11,11 @@ import json
 import logging
 from pathlib import Path
 
+from tests.unit.agents.intake import kept_part as KP
+
 from meshpipeline.application import final_result as fr
 from meshpipeline.application.review_delivery import candidates, rank_key, select
 from meshpipeline.pipeline import engine_fallback as lad
-from meshpipeline.pipeline import opus_run
 
 jlog = logging.getLogger(__name__)
 
@@ -27,9 +28,7 @@ PATCHES = [{"name": "car", "type": "wall"}, {"name": "farfield", "type": "farfie
 
 
 def _kept(s: dict) -> dict:
-    owner = opus_run.owner_of(s)
-    assert owner == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
-    return {**s, opus_run.RUN_OWNER: owner}
+    return KP.older_run(s)
 
 
 def _workspace(root: Path, n: int, *, engine: str, cells: int, quality: dict) -> str:

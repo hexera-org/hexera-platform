@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from meshpipeline.api.v1 import projects as route
 from meshpipeline.api.v1.simulation import mesh_kind_of
 from meshpipeline.application import projects as P
-from meshpipeline.persistence.models import ChatSession, SimulationJob
+from meshpipeline.persistence.models import ChatSession, JobStatus, SimulationJob
 
 pytestmark = pytest.mark.asyncio
 
@@ -56,11 +56,47 @@ async def test_a_redo_in_the_same_chat_is_a_run_of_the_project_not_a_row():
 
 
 async def test_the_marks_read_as_the_run_list_reads_them():
-    assert P.mark("succeeded", "passed_with_notes") == {"tone": "warn", "status_words": "Ready",
+    assert P.mark("succeeded", "passed_with_notes") == {"tone": "ok", "status_words": "Ready",
                                                           "verdict": "Passed, with notes"}
     assert P.mark("failed", "wrong_problem")["verdict"] == "Failed: the mesh did not fit the request"
     assert P.mark("running", None)["tone"] == "live"
     assert P.mark("some_new_state", None)["status_words"] == "Some new state"
+
+
+#: The runs of a project, newest first, as (job status, final record), and how the project is marked: its tone, its
+#: word, and what its title says.
+CONCERNS = {**PASSED, "reviewer_verdict": "failed"}
+ENDED = [
+    ([("succeeded", PASSED)], ("ok", "Ready", "Passed")),
+    ([("succeeded", CONCERNS)], ("ok", "Ready", "Delivered with concerns")),
+    ([("succeeded", {**PASSED, "reviewer_verdict": None})], ("ok", "Ready", "Delivered, not reviewed")),
+    ([("failed", {"status": "failed"})], ("bad", "Failed", "Failed")),
+    ([("cancelled", {"status": "cancelled"})], ("", "Cancelled", "Cancelled")),
+    ([("running", None)], ("live", "Running", "Running")),
+    ([("running", None), ("succeeded", PASSED)], ("live", "Running", "Running")),
+    ([("cancelled", None), ("succeeded", CONCERNS)], ("ok", "Ready", "Cancelled; an earlier mesh is ready")),
+    ([("failed", None), ("cancelled", None), ("succeeded", PASSED)], ("ok", "Ready", "Failed; an earlier mesh is ready")),
+    ([("cancelled", None), ("failed", None)], ("", "Cancelled", "Cancelled")),
+    ([], ("", "No run yet", "No run yet")),
+]
+
+
+@pytest.mark.parametrize("runs, says", ENDED)
+async def test_a_project_that_ended_is_green_with_a_mesh_and_red_without_one(runs, says):
+    a = uuid.uuid4()
+    rows = [run(a, at=T0 - timedelta(hours=k), status=status, final=final) for k, (status, final) in enumerate(runs)]
+    got = grouped([part(a, at=T0 - timedelta(days=1))], rows)[0]
+    assert (got["tone"], got["status_words"], got["verdict"]) == says
+    # each run in the menu keeps its own mark: a failed one stays red over an earlier mesh
+    own = {"succeeded": "ok", "failed": "bad", "cancelled": "", "running": "live"}
+    assert [r["tone"] for r in got["runs"]] == [own[status] for status, _final in runs]
+
+
+@pytest.mark.parametrize("status", [s.value for s in JobStatus])
+async def test_no_run_is_ever_marked_yellow(status):
+    for outcome in ("passed", "passed_with_notes", "delivered_with_concerns", "review_inconclusive", "asks_not_met",
+                    "delivered_not_reviewed", "wrong_problem", None):
+        assert P.mark(status, outcome)["tone"] in ("ok", "bad", "live", ""), (status, outcome)
 
 
 async def test_a_part_with_no_run_yet_is_a_project_and_a_run_with_no_chat_is_its_own():

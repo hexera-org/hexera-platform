@@ -121,14 +121,20 @@ function sec(title, aside, ...body) {
   s.dataset.sec = title;
   return s;
 }
-/** A row: its words on the left, its value on the right (and a quiet note after the value); nothing with no value. */
+/** A row: its words on the left, its value on the right (and a quiet note after the value) - under the words when both
+ *  do not fit on one line (css .sp-row, whatever the value is). A note of several words has the line under them, in every
+ *  row alike, so the values of a list stay one under the other. Nothing with no value. */
 function row(label, value, note, mark) {
   if (!has(value) && value !== 0) return null;
-  const r = h("div", "sp-row", h("span", "sp-k", label),
-    h("span", "sp-v", h("span", mark || String(value).length <= 18 ? "sp-n" : "", mark ? dot(mark) : null, String(value)),
-      note ? h("span", "sp-note", ` ${note}`) : null));
+  const r = h("div", `sp-row${note && note.length > 22 ? " is-noted" : ""}`, h("span", "sp-k", label),
+    h("span", "sp-v", h("span", "", mark ? dot(mark) : null, String(value)), note ? h("span", "sp-note", ` ${note}`) : null));
   r.dataset.k = label;
   return r;
+}
+/** A value that changed, "0.8 mm \u2192 0.6 mm": each of the two whole, the new one on its own line when both do not fit. */
+function changedValue(was, now) {
+  return h("span", "sp-v sp-ch", h("span", "sp-was", was), " ",
+    now === null ? null : h("span", "sp-to", h("span", "sp-arrow", "\u2192"), " ", h("span", "sp-now", now)));
 }
 /** A KEY NUMBER of the step: the row at the panel's top, the value large over its few words. */
 function fact(label, value, note, mark) {
@@ -504,8 +510,7 @@ function beforeAfter(r) {
   const rows = ROUND_ROWS.map(([label, say]) => {
     const x = say(b), y = a ? say(a) : "";
     if (!x && !y) return null;
-    const el = h("div", "sp-row sp-ba", h("span", "sp-k", label), h("span", "sp-v sp-was", x),
-      a ? h("span", "sp-arrow", "\u2192") : null, a ? h("span", "sp-v sp-now", y) : null);
+    const el = h("div", "sp-row sp-ba", h("span", "sp-k", label), changedValue(x, a ? y : null));
     el.dataset.k = label;
     return el;
   });
@@ -517,8 +522,7 @@ function changedRows(changed) {
     const was = c.was ? commandValue(c.was) : "";
     const w = where(obj(c.value).where) || (isNum(c.faces) ? `on ${plural(c.faces, "face")}` : "");
     const el = h("div", "sp-item", h("div", "sp-row", h("span", "sp-k", [words(c.key), w].filter(Boolean).join(" ")),
-      h("span", "sp-v", was ? [h("span", "sp-was sp-n", was), h("span", "sp-arrow", " \u2192 "),
-                               h("span", "sp-n", now)] : now)),
+      was ? changedValue(was, now) : h("span", "sp-v", now)),
       quote(c.note, c.sources));
     el.dataset.change = c.key || "";
     return el;
@@ -566,7 +570,7 @@ function exportKind(n, graph, opts) {
   const rows = files.map((f) => {
     const name = has(f.label) ? f.label : f.name;
     const label = h("span", "sp-k", h("span", "", name), has(f.name) && f.name !== name ? h("span", "sp-sub", f.name) : null);
-    const size = h("span", "sp-v sp-n", bytes(f.bytes));
+    const size = h("span", "sp-v", bytes(f.bytes));
     if (!f.url) return h("div", "sp-row sp-file", label, size);
     const a = h("a", "sp-row sp-file", label, size, h("span", "sp-dl", "Download"));
     a.href = f.url;

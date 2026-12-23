@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import base64
 import logging
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -15,15 +14,19 @@ from meshpipeline.contracts import quality_limits as _QL
 
 logger = logging.getLogger(__name__)
 
-#: A mesh above this many faces is not measured for the viewer. Every pass over the mesh runs a
-#: block of faces at a time (_CHUNK_FACES) and the labels are 32-bit, so what remains resident is
-#: the mesh itself plus one block: measured on a delivered 7.4M-cell bundle (22,967,336 faces,
-#: HEX-14) at 107 s and a 3.77 GB peak - about 165 bytes per face - against 565 s and 7.42 GB
-#: before the passes were blocked. The cap is where that rate meets the worker's 8 GiB with room
-#: for the worker itself: 40M faces is ~6.6 GB, about 13M hex-dominant cells. Past the cap the
-#: user keeps the mesh and the summary figures; only the per-face colouring is absent, and the log
-#: says so. Raising the worker's memory raises the cap in proportion.
-MAX_FACES_FOR_FIELDS = 40_000_000
+#: WHICH MESHES ARE MEASURED FOR THE VIEWER is the memory's to say: what the mesh and the figures hold for each face
+#: (measured on a delivered 7.4M-cell bundle, 22,967,336 faces, HEX-14: a 3.77 GB peak) against the share of this
+#: process's memory they may take (the 16 GB worker: about 41 M faces). Past it the user keeps the mesh and the summary
+#: figures; only the per-face colouring is absent, and the log says so.
+FIELD_BYTES_PER_FACE = 165
+FIELDS_MEMORY_SHARE = 0.4
+
+
+def most_faces() -> int:
+    """The most faces measured for the viewer in this process."""
+    from meshpipeline.engines.cfd_cell_measures import _limit_bytes
+    return int(FIELDS_MEMORY_SHARE * _limit_bytes() / FIELD_BYTES_PER_FACE)
+
 
 #: How many worst spots ship per metric. Bad faces are rare on a mesh worth delivering (single
 #: digits to a few hundred), so the list is small by nature; the cap only bounds a bad mesh.
@@ -44,20 +47,29 @@ BOUNDARY_SKEW_LIMIT = 20.0
 ASPECT_RATIO_LIMIT = 1000.0
 
 _ROOTVSMALL = 1.0e-18
+#: the faces whose sums are added to the cells at a time
 _CHUNK_FACES = 1_500_000
-_COMMENT_BLOCK = re.compile(rb"/\*.*?\*/", re.S)
-_COMMENT_LINE = re.compile(rb"//[^\n]*")
-_PAREN_TABLE = bytes.maketrans(b"()", b"  ")
-_PATCH_RE = re.compile(rb"(\w[\w.\-:]*)\s*\{([^{}]*)\}", re.S)
+#: the faces measured at a time on one core, and what they hold meanwhile
+_BLOCK_FACES, _BLOCK_BYTES = 1 << 16, 1000 << 16
+
+
+def _each(fn, pieces, piece_bytes: float = _BLOCK_BYTES) -> None:
+    """fn(piece) for every piece on this process's cores: each writes its own part of a result."""
+    from meshpipeline.engines.cfd_cell_measures import _limit_bytes
+    from meshpipeline.engines.in_order import in_order
+    for _ in in_order(fn, pieces, piece_bytes=piece_bytes, room_bytes=FIELDS_MEMORY_SHARE * _limit_bytes()):
+        pass
+
+
+def _spans(a: int, b: int, step: int = _BLOCK_FACES) -> list[tuple[int, int]]:
+    return [(i, min(b, i + step)) for i in range(a, b, step)]
 
 
 class UnreadableMesh(ValueError):
     """The polyMesh on disk cannot be measured (absent, binary, or inconsistent)."""
 
 
-# ---------------------------------------------------------------- polyMesh reader ----
-# ASCII only, like the surface reader the viewer already uses: a binary polyMesh is refused loudly
-# rather than mis-parsed. Whole files are tokenised with numpy - a 2M-cell mesh reads in seconds.
+# ---------------------------------------------------------------- the mesh ----
 
 @dataclass
 class _Patch:
@@ -82,6 +94,8 @@ class _Mesh:
     owner: np.ndarray         # (F,)
     neighbour: np.ndarray     # (Fi,) - the first Fi faces are internal
     patches: list[_Patch]
+    #: the same mesh as engines/cfd_cell_measures reads it, when it was read from a polyMesh
+    read: dict | None = None
 
     @property
     def n_faces(self) -> int:
@@ -95,150 +109,30 @@ class _Mesh:
         return n
 
 
-def _strip(data: bytes) -> bytes:
-    return _COMMENT_LINE.sub(b" ", _COMMENT_BLOCK.sub(b" ", data))
-
-
-def _body(path: Path) -> tuple[int, bytes]:
-    data = path.read_bytes()
-    m = re.search(rb"format\s+(\w+)\s*;", data[:4096])
-    if not m:
-        raise UnreadableMesh(f"{path.name}: no FoamFile format entry")
-    if m.group(1) != b"ascii":
-        raise UnreadableMesh(f"{path.name}: format {m.group(1).decode()!r} - only ascii is read")
-    if len(data) < 50 * 1024 * 1024:
-        data = _strip(data)
-    hdr_end = data.index(b"}") + 1
-    m = re.search(rb"(\d+)\s*\(", data[hdr_end:hdr_end + 65536])
-    if not m:
-        raise UnreadableMesh(f"{path.name}: no list count after the header")
-    return int(m.group(1)), data[hdr_end + m.end():data.rindex(b")")]
-
-
 def declared_count(path: Path) -> int | None:
-    """The list count a polyMesh file declares, read from its first 64 KiB only - so a mesh past
-    the field cap is refused without loading it. A 22 M-face `faces` file is about a gigabyte of
-    arrays once parsed; on shell_tube_bundle_009 (7.3 M cells) that load, in a worker already
-    holding the mesh for its other checks, was part of what the kernel killed at 8 GiB.
-    None when the header cannot be read or carries no count (the full reader then decides)."""
+    """The list count a polyMesh file declares, read from its head only - so a mesh past what may be measured is
+    refused without loading it. None when the head cannot be read or carries no count (the reader then decides)."""
+    from meshpipeline.engines import cfd_cell_measures as CM
     try:
-        with open(path, "rb") as fh:
-            head = fh.read(65536)
+        return CM._list_count(Path(path))
     except OSError:
         return None
-    head = _strip(head)
-    hdr_end = head.find(b"}")
-    if hdr_end < 0:
-        return None
-    m = re.search(rb"(\d+)\s*\(", head[hdr_end + 1:])
-    return int(m.group(1)) if m else None
-
-
-def _tokens(buf: bytes, dtype) -> np.ndarray:
-    if not buf.strip():
-        return np.empty(0, dtype=dtype)
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        return np.fromstring(buf, dtype=dtype, sep=" ")  # noqa: NPY201 - fastest stdlib-free path
-
-
-def _translated_body(path: Path) -> bytes:
-    """The list body with the parentheses blanked - parsed once, so the raw body is not kept
-    beside its translated copy (each is the size of the file: ~0.7 GB for 23 M faces)."""
-    _, body = _body(path)
-    return body.translate(_PAREN_TABLE)
-
-
-def _read_points(path: Path) -> np.ndarray:
-    count, body = _body(path)
-    arr = _tokens(body.translate(_PAREN_TABLE), np.float64)
-    if arr.size != count * 3:
-        raise UnreadableMesh(f"{path.name}: expected {count * 3} coordinates, parsed {arr.size}")
-    return arr.reshape(count, 3)
-
-
-def _read_labels(path: Path) -> np.ndarray:
-    count, body = _body(path)
-    arr = _tokens(body, np.int32)          # cell ids fit 32 bits; half the bytes of int64
-    if arr.size != count:
-        raise UnreadableMesh(f"{path.name}: expected {count} labels, parsed {arr.size}")
-    return arr
-
-
-def _read_faces(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    count, body = _body(path)
-    del body                                # the translated copy is the one that lives on
-    # point ids fit 32 bits: the token array is half the size the int64 parse made
-    arr = _tokens(_translated_body(path), np.int32)
-    sizes = np.empty(count, dtype=np.int64)
-    idx = 0
-    for i in range(count):
-        if idx >= arr.size:
-            raise UnreadableMesh(f"{path.name}: face stream ended at record {i} of {count}")
-        sizes[i] = arr[idx]
-        idx += int(arr[idx]) + 1
-    if idx != arr.size:
-        raise UnreadableMesh(f"{path.name}: face stream inconsistent ({idx} of {arr.size} used)")
-    face_off = np.zeros(count + 1, dtype=np.int64)
-    np.cumsum(sizes, out=face_off[1:])
-    keep = np.ones(arr.size, dtype=bool)
-    size_pos = np.zeros(count, dtype=np.int64)
-    size_pos[1:] = np.cumsum(sizes[:-1] + 1)
-    keep[size_pos] = False
-    return arr[keep], face_off
-
-
-def _read_boundary(path: Path) -> list[_Patch]:
-    data = _strip(path.read_bytes())
-    m = re.search(rb"format\s+(\w+)\s*;", data[:4096])
-    if m and m.group(1) != b"ascii":
-        raise UnreadableMesh(f"{path.name}: binary boundary file")
-    body = data[data.index(b"}") + 1:]
-    out = []
-    for pm in _PATCH_RE.finditer(body):
-        entries = dict(re.findall(rb"(\w+)\s+([^;]+);", pm.group(2)))
-        if b"nFaces" not in entries or b"startFace" not in entries:
-            continue
-        out.append(_Patch(pm.group(1).decode(), int(entries[b"startFace"]),
-                          int(entries[b"nFaces"])))
-    return out
-
-
-def _internal_neighbours(neighbour: np.ndarray, n_faces: int, d: Path) -> np.ndarray:
-    """The neighbour labels of the INTERNAL faces, whichever way the mesher wrote the file.
-
-    OpenFOAM writes `neighbour` for the internal faces only. cfMesh writes one entry per face
-    and marks every boundary face with -1 - a form OpenFOAM's own reader accepts. The metrics
-    index cells by these labels, so the boundary tail is trimmed here. Read as internal-only,
-    the -1s reached np.bincount and raised; the measurement was swallowed as designed, and
-    every cfMesh delivery shipped without a heatmap (2026-09-19, dev, bend_elbow_010 twice)."""
-    if neighbour.size == 0 or int(neighbour.min()) >= 0:
-        return neighbour
-    if neighbour.size != n_faces:
-        raise UnreadableMesh(f"{d}: neighbour carries -1 entries but is not one per face")
-    n_internal = int(np.argmax(neighbour < 0))            # the first boundary face
-    if (neighbour[:n_internal] < 0).any() or (neighbour[n_internal:] >= 0).any():
-        raise UnreadableMesh(f"{d}: boundary faces are not the tail of the neighbour list")
-    return neighbour[:n_internal]
 
 
 def read_polymesh(polymesh_dir: Path) -> _Mesh:
+    from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.polymesh_surface import read_boundary_patches
     d = Path(polymesh_dir)
     for name in ("points", "faces", "owner", "neighbour", "boundary"):
         if not (d / name).exists():
             raise UnreadableMesh(f"{d}: no {name} file")
-    points = _read_points(d / "points")
-    face_flat, face_off = _read_faces(d / "faces")
-    owner = _read_labels(d / "owner")
-    neighbour = _read_labels(d / "neighbour")
-    nf = len(face_off) - 1
-    if len(owner) != nf or len(neighbour) > nf:
-        raise UnreadableMesh(f"{d}: owner/neighbour do not match {nf} faces")
-    neighbour = _internal_neighbours(neighbour, nf, d)
-    if face_flat.size and int(face_flat.max()) >= len(points):
+    m = CM.read_polymesh(d)
+    if m is None:
+        raise UnreadableMesh(f"{d}: its files are not one polyMesh")
+    if len(m["verts"]) and int(m["verts"].max()) >= len(m["points"]):
         raise UnreadableMesh(f"{d}: a face names a point that does not exist")
-    return _Mesh(points, face_flat, face_off, owner, neighbour, _read_boundary(d / "boundary"))
+    return _Mesh(m["points"], m["verts"], np.append(m["start"], len(m["verts"])), m["owner"], m["neighbour"],
+                 [_Patch(p["name"], p["start_face"], p["n_faces"]) for p in read_boundary_patches(d)], read=m)
 
 
 # --------------------------------------------------------------- metrics (OpenFOAM) ----
@@ -278,51 +172,50 @@ def _face_geometry_block(points, face_flat, face_off):
 
 def _face_geometry(points, face_flat, face_off):
     nf = len(face_off) - 1
-    if nf <= _CHUNK_FACES:
-        return _face_geometry_block(points, face_flat, face_off)
-    fCtrs = np.empty((nf, 3))
-    fAreas = np.empty((nf, 3))
-    for f0 in range(0, nf, _CHUNK_FACES):
-        f1 = min(f0 + _CHUNK_FACES, nf)
+    fCtrs, fAreas = np.empty((nf, 3)), np.empty((nf, 3))
+
+    def of(b):
+        f0, f1 = b
         e0, e1 = face_off[f0], face_off[f1]
-        fCtrs[f0:f1], fAreas[f0:f1] = _face_geometry_block(
-            points, face_flat[e0:e1], face_off[f0:f1 + 1] - e0)
+        fCtrs[f0:f1], fAreas[f0:f1] = _face_geometry_block(points, face_flat[e0:e1], face_off[f0:f1 + 1] - e0)
+    _each(of, _spans(0, nf))
     return fCtrs, fAreas
 
 
 def _cell_geometry(fCtrs, fAreas, owner, neighbour, n_cells):
-    ni = len(neighbour)
+    ni, nf = len(neighbour), len(owner)
     nfc = np.bincount(owner, minlength=n_cells) + np.bincount(neighbour, minlength=n_cells)
     cEst = np.zeros((n_cells, 3))
-    for k in range(3):
+
+    def mean(k):
         cEst[:, k] = (np.bincount(owner, weights=fCtrs[:, k], minlength=n_cells)
                       + np.bincount(neighbour, weights=fCtrs[:ni, k], minlength=n_cells))
+    _each(mean, range(3), 16 * n_cells + 8 * nf)
     cEst /= np.maximum(nfc, 1)[:, None]
-    # The pyramid sums, a block of faces at a time: the per-face vectors (centre offsets, pyramid
-    # volumes, pyramid centroids) exist only for the block, and the accumulators are per cell.
-    nf = len(owner)
+    # The pyramid sums, a chunk of faces at a time: the per-face vectors (centre offsets, pyramid volumes, pyramid
+    # centroids) exist only for the chunk, and the accumulators are per cell.
     cVols3 = np.zeros(n_cells)
     cCtrs = np.zeros((n_cells, 3))
-    for f0 in range(0, nf, _CHUNK_FACES):
-        f1 = min(f0 + _CHUNK_FACES, nf)
-        own = owner[f0:f1]
-        fc = fCtrs[f0:f1]
-        fa = fAreas[f0:f1]
-        ce = cEst[own]
-        pyr3 = np.einsum("ij,ij->i", fa, fc - ce)
-        pc = 0.75 * fc + 0.25 * ce
-        cVols3 += np.bincount(own, weights=pyr3, minlength=n_cells)
-        for k in range(3):
-            cCtrs[:, k] += np.bincount(own, weights=pyr3 * pc[:, k], minlength=n_cells)
-        m = min(f1, ni) - f0                       # the block's internal faces, if any
-        if m > 0:
-            nei = neighbour[f0:f0 + m]
-            ce = cEst[nei]
-            pyr3 = -np.einsum("ij,ij->i", fa[:m], fc[:m] - ce)
-            pc = 0.75 * fc[:m] + 0.25 * ce
-            cVols3 += np.bincount(nei, weights=pyr3, minlength=n_cells)
-            for k in range(3):
-                cCtrs[:, k] += np.bincount(nei, weights=pyr3 * pc[:, k], minlength=n_cells)
+    for f0, f1 in _spans(0, nf, _CHUNK_FACES):
+        m = max(0, min(f1, ni) - f0)               # the chunk's internal faces, if any
+        sides = [(owner[f0:f1], 1.0, np.empty((f1 - f0, 4)))]
+        if m:
+            sides.append((neighbour[f0:f0 + m], -1.0, np.empty((m, 4))))
+
+        def pyramids(piece, f0=f0):
+            cells, sign, out, a, b = piece
+            fc, fa = fCtrs[f0 + a:f0 + b], fAreas[f0 + a:f0 + b]
+            ce = cEst[cells[a:b]]
+            pyr3 = sign * np.einsum("ij,ij->i", fa, fc - ce)
+            out[a:b, 0] = pyr3
+            out[a:b, 1:] = pyr3[:, None] * (0.75 * fc + 0.25 * ce)
+        _each(pyramids, [(c, s, out, a, b) for c, s, out in sides for a, b in _spans(0, len(c))])
+
+        def add(k, sides=sides):
+            to = cVols3 if k == 0 else cCtrs[:, k - 1]
+            for cells, _s, out in sides:
+                to += np.bincount(cells, weights=out[:, k], minlength=n_cells)
+        _each(add, range(4), 16 * n_cells)
     with np.errstate(invalid="ignore", divide="ignore"):
         cCtrs /= cVols3[:, None]
     tiny = np.abs(cVols3) <= _ROOTVSMALL
@@ -339,15 +232,15 @@ def _aspect_ratio(fAreas, owner, neighbour, cVols, n_cells):
     ni = len(neighbour)
     nf = len(owner)
     sumMag = np.zeros((n_cells, 3))
-    for f0 in range(0, nf, _CHUNK_FACES):
-        f1 = min(f0 + _CHUNK_FACES, nf)
-        mag = np.abs(fAreas[f0:f1])
-        m = min(f1, ni) - f0
-        for k in range(3):
-            sumMag[:, k] += np.bincount(owner[f0:f1], weights=mag[:, k], minlength=n_cells)
+
+    def add(k):
+        for f0, f1 in _spans(0, nf, _CHUNK_FACES):
+            mag = np.abs(fAreas[f0:f1, k])
+            m = min(f1, ni) - f0
+            sumMag[:, k] += np.bincount(owner[f0:f1], weights=mag, minlength=n_cells)
             if m > 0:
-                sumMag[:, k] += np.bincount(neighbour[f0:f0 + m], weights=mag[:m, k],
-                                            minlength=n_cells)
+                sumMag[:, k] += np.bincount(neighbour[f0:f0 + m], weights=mag[:m], minlength=n_cells)
+    _each(add, range(3), 16 * n_cells + 8 * _CHUNK_FACES)
     ratio = sumMag.max(axis=1) / (sumMag.min(axis=1) + _ROOTVSMALL)
     v = np.maximum(np.abs(cVols), _ROOTVSMALL)
     return np.maximum(ratio, sumMag.sum(axis=1) / (6.0 * np.power(v, 2.0 / 3.0)))
@@ -356,12 +249,14 @@ def _aspect_ratio(fAreas, owner, neighbour, cVols, n_cells):
 def _non_orthogonality(cCtrs, fAreas, owner, neighbour):
     ni = len(neighbour)
     out = np.empty(ni)
-    for f0 in range(0, ni, _CHUNK_FACES):
-        f1 = min(f0 + _CHUNK_FACES, ni)
+
+    def of(b):
+        f0, f1 = b
         d = cCtrs[neighbour[f0:f1]] - cCtrs[owner[f0:f1]]
         s = fAreas[f0:f1]
         den = np.linalg.norm(d, axis=1) * np.linalg.norm(s, axis=1) + _ROOTVSMALL
         out[f0:f1] = np.degrees(np.arccos(np.clip(np.einsum("ij,ij->i", d, s) / den, -1.0, 1.0)))
+    _each(of, _spans(0, ni))
     return out
 
 
@@ -369,11 +264,10 @@ def _skewness(points, face_flat, face_off, fCtrs, fAreas, cCtrs, owner, neighbou
     nf = len(face_off) - 1
     ni = len(neighbour)
     out = np.empty(nf)
-    # One block of faces at a time, the internal/boundary split handled inside the block: the
-    # full-length temporaries of the old pass (five face-vectors and six face-scalars, ~170 bytes
-    # per face) were what set the 20 M-face cap.
-    for f0 in range(0, nf, _CHUNK_FACES):
-        f1 = min(f0 + _CHUNK_FACES, nf)
+
+    # a block of faces at a time, the internal/boundary split handled inside the block
+    def of(b):
+        f0, f1 = b
         fc = fCtrs[f0:f1]
         fa = fAreas[f0:f1]
         Cpf = fc - cCtrs[owner[f0:f1]]
@@ -402,6 +296,7 @@ def _skewness(points, face_flat, face_off, fCtrs, fAreas, cCtrs, owner, neighbou
         floor[:m] = 0.2 * dmag[:m]
         floor[m:] = 0.4 * dmag[m:]
         out[f0:f1] = svmag / np.maximum(fd, floor + _ROOTVSMALL)
+    _each(of, _spans(0, nf))
     return out
 
 
@@ -427,7 +322,8 @@ def _patch_faces(mesh: _Mesh, patch: _Patch) -> tuple[np.ndarray, np.ndarray]:
         raise UnreadableMesh(f"patch {patch.name!r}: {len(cells)} cells named for "
                              f"{len(ids)} faces")
     keep = (ids >= 0) & (ids < mesh.n_faces)
-    keep[keep] = np.diff(mesh.face_off)[ids[keep]] >= 3
+    at = ids[keep]
+    keep[keep] = mesh.face_off[at + 1] - mesh.face_off[at] >= 3
     ids = ids[keep]
     return ids, (mesh.owner[ids] if cells is None else cells[keep])
 
@@ -525,10 +421,9 @@ def quality_fields(polymesh_dir, *, non_ortho_limit: float,
     `extras`, a dict, gets what this pass read and worked out (the mesh, its face centres and cell volumes) for the
     workspace's measures (render/surface_extras) - so they never read the mesh again. The fields are the same either way.
     """
-    declared = declared_count(Path(polymesh_dir) / "faces")
-    if declared is not None and declared > MAX_FACES_FOR_FIELDS:
-        logger.info("viewer quality fields skipped: %d faces exceeds the %d cap (not loaded)",
-                    declared, MAX_FACES_FOR_FIELDS)
+    declared, most = declared_count(Path(polymesh_dir) / "faces"), most_faces()
+    if declared is not None and declared > most:
+        logger.info("viewer quality fields skipped: %d faces, this machine measures %d (not loaded)", declared, most)
         return None
     try:
         mesh = read_polymesh(Path(polymesh_dir))
@@ -557,24 +452,10 @@ def _more_step(out: dict, step: np.ndarray, owners: dict) -> None:
         logger.warning("growth between neighbours not packed for the view", exc_info=True)
 
 
-def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
-                      skew_limit: float = INTERNAL_SKEW_LIMIT,
-                      aspect_limit: float = ASPECT_RATIO_LIMIT, patch_names=None, asks=None,
-                      extras: dict | None = None, unit_mm: float = 1000.0) -> dict | None:
-    """The per-face quality fields of a mesh already in memory - read from a polyMesh above, or
-    built from a volume mesh's cells by render/volume_quality. One measurement for every engine,
-    so a gmsh or VMTK delivery is coloured by exactly the numbers an OpenFOAM one is."""
-    if mesh.n_faces == 0 or mesh.n_cells == 0:
-        return None
-    if mesh.n_faces > MAX_FACES_FOR_FIELDS:
-        logger.info("viewer quality fields skipped: %d faces exceeds the %d cap",
-                    mesh.n_faces, MAX_FACES_FOR_FIELDS)
-        return None
-
-    import time as _time
-    _t0 = _time.monotonic()
-    ni = len(mesh.neighbour)
-    nc = mesh.n_cells
+def _measured(mesh: _Mesh) -> tuple[np.ndarray, ...]:
+    """(face centres, face areas, cell centres, faces of each cell, cell volumes, each inner face's non-orthogonality,
+    each face's skewness, each cell's aspect ratio, each cell's non-orthogonality, each cell's skewness)."""
+    ni, nc = len(mesh.neighbour), mesh.n_cells
     fCtrs, fAreas = _face_geometry(mesh.points, mesh.face_flat, mesh.face_off)
     cCtrs, nfc, cVols = _cell_geometry(fCtrs, fAreas, mesh.owner, mesh.neighbour, nc)
     no = _non_orthogonality(cCtrs, fAreas, mesh.owner, mesh.neighbour)   # (Fi,)
@@ -589,13 +470,49 @@ def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
     # metrics are judged against one bar in the viewer, and only internal faces share a bar: a
     # boundary face's own skewness is a half-cell measurement checkMesh allows up to 20, so
     # folding it in would paint a face red against the internal limit of 4 while the summary
-    # said nothing was over. Boundary faces past THEIR bar still surface as hotspots below.
+    # said nothing was over. Boundary faces past THEIR bar still surface as hotspots.
     cell_no = np.zeros(nc)
     np.maximum.at(cell_no, mesh.owner[:ni], no)
     np.maximum.at(cell_no, mesh.neighbour, no)
     cell_sk = np.zeros(nc)
     np.maximum.at(cell_sk, mesh.owner[:ni], sk[:ni])
     np.maximum.at(cell_sk, mesh.neighbour, sk[:ni])
+    return fCtrs, fAreas, cCtrs, nfc, cVols, no, sk, ar, cell_no, cell_sk
+
+
+def cells_of(m: dict) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """(every cell's centre, {measure: its figure for every cell}) of a mesh as engines/cfd_cell_measures reads it: the
+    figures the walls are coloured by, for the cells inside (engines/flow_section). A mesh past most_faces has no
+    colours, its cells' centres alone."""
+    from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.render.plot_spreads import step_between
+    nf = len(m["size"])
+    if nf > most_faces():
+        return CM.volumes_and_centres(m)[1], {}
+    mesh = _Mesh(m["points"], m["verts"], np.append(m["start"], len(m["verts"])), m["owner"], m["neighbour"], [], read=m)
+    _c, _a, centres, _n, volumes, _no, _sk, aspect, non_ortho, skewness = _measured(mesh)
+    step = step_between(np.cbrt(np.abs(volumes)), m["owner"][:len(m["neighbour"])], m["neighbour"])
+    return centres, {"non_ortho": non_ortho, "skewness": skewness, "aspect_ratio": aspect, "size_step": step}
+
+
+def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
+                      skew_limit: float = INTERNAL_SKEW_LIMIT,
+                      aspect_limit: float = ASPECT_RATIO_LIMIT, patch_names=None, asks=None,
+                      extras: dict | None = None, unit_mm: float = 1000.0) -> dict | None:
+    """The per-face quality fields of a mesh already in memory - read from a polyMesh above, or
+    built from a volume mesh's cells by render/volume_quality. One measurement for every engine,
+    so a gmsh or VMTK delivery is coloured by exactly the numbers an OpenFOAM one is."""
+    if mesh.n_faces == 0 or mesh.n_cells == 0:
+        return None
+    if mesh.n_faces > (most := most_faces()):
+        logger.info("viewer quality fields skipped: %d faces, this machine measures %d", mesh.n_faces, most)
+        return None
+
+    import time as _time
+    _t0 = _time.monotonic()
+    ni = len(mesh.neighbour)
+    nc = mesh.n_cells
+    fCtrs, _fAreas, cCtrs, nfc, cVols, no, sk, ar, cell_no, cell_sk = _measured(mesh)
 
     wanted = set(patch_names) if patch_names else None
     patches = [p for p in mesh.patches if wanted is None or p.name in wanted]
@@ -672,16 +589,17 @@ def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
         "hotspots": hot,
     }
     # THE PLOT VIEW'S SPREADS (render/plot_spreads), from the same arrays: what each measure lives on, the cells' sizes
-    # (the cube root of the volume, in the mesh's unit: `unit_mm` makes it mm) and each cell's step to its neighbours
+    # (plot_spreads.cell_sizes, in the mesh's unit: `unit_mm` makes it mm) and each cell's step to its neighbours (by volume: a
+    # layer's thin cell beside a thick one is a step, whatever their spacing along the wall)
     from meshpipeline.render import plot_spreads as PS
     seen = PS.on_surface(nc, *(_patch_faces(mesh, p)[1] for p in patches))
     PS.add(out, "non_ortho", no, noun="face", limit=non_ortho_limit)
     PS.add(out, "skewness", sk, noun="face", limit=skew_limit, past=sk > sk_limits)
     PS.add(out, "aspect_ratio", ar, noun="cell", limit=aspect_limit, seen=seen)
-    size = np.cbrt(np.abs(cVols))
+    size = PS.cell_sizes(mesh, cVols)
     PS.add(out, "size", size, noun="cell", scale=unit_mm, seen=seen)
     if ni:
-        step = PS.step_between(size, mesh.owner[:ni], mesh.neighbour)
+        step = PS.step_between(np.cbrt(np.abs(cVols)), mesh.owner[:ni], mesh.neighbour)
         PS.add(out, "size_step", step, noun="cell", seen=seen)
         _more_step(out, step, {p.name: _patch_faces(mesh, p)[1] for p in patches if p.name in per_patch})
     # RESULT-4: each limit the user typed on the cells, counted and placed cell by cell as the report counts it
@@ -706,5 +624,5 @@ def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
     except Exception:  # noqa: BLE001 - the choice is a convenience; the heatmap stands without it
         logger.exception("solver checks unavailable - the result offers only its own limits")
     if extras is not None:
-        extras.update(mesh=mesh, face_centres=fCtrs, cell_volumes=cVols)
+        extras.update(mesh=mesh, face_centres=fCtrs, cell_volumes=cVols, cell_sizes=size)
     return out

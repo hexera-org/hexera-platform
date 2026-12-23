@@ -22,10 +22,9 @@ from meshpipeline.contracts.mesh_execution import (
 
 logger = logging.getLogger(__name__)
 
-#: How often a run waiting on its remote mesh asks the database whether the job is still its own.
-#: A cancel is noticed within this plus one 10-second poll; one primary-key read per half minute
-#: per running mesh is nothing beside the execution it can stop.
-OWNERSHIP_RECHECK_SECONDS = 30.0
+#: How often a run asks the database whether the job is still its own: at every look at its mesh (cloud_run_client.POLL_S,
+#: routes/base.run_watched), one primary-key read each. At 30 s a mesh ran on for 29 s after its Stop (job 21bb8c28, 22 Dec).
+OWNERSHIP_RECHECK_SECONDS = 1.5
 
 
 
@@ -274,6 +273,29 @@ class ClaimingMeshExecutor:
         renew = getattr(self._inner, "renew_job", None)
         if renew is not None:
             renew(job_id)
+
+    def warm_session(self, session_id: str) -> str:
+        """A machine ready before Proceed (RUN-20): no run is submitted by it, so it needs no claim. None is made ready
+        while a run of the conversation goes on: that run has its machine, or goes without one."""
+        from meshpipeline.persistence.repositories.native_submission_repository import session_running
+        if session_running(session_id):
+            return "running"
+        fn = getattr(self._inner, "warm_session", None)
+        return str(fn(session_id)) if fn is not None else "none"
+
+    def adopt_session(self, job_id: str, session_id: str) -> str:
+        fn = getattr(self._inner, "adopt_session", None)
+        return str(fn(job_id, session_id)) if fn is not None else ""
+
+    def ready_machine(self, job_id: str) -> str:
+        fn = getattr(self._inner, "ready_machine", None)
+        return str(fn(job_id)) if fn is not None else ""
+
+    def machine_up_now(self) -> str:
+        """The machine this run's own job holds, when it is up now."""
+        from meshpipeline.application import execution_fence as fence
+        own, fn = fence.current_ownership(), getattr(self._inner, "machine_up_now", None)
+        return str(fn(own.job_id)) if fn is not None and own is not None else ""
 
     def release_job(self, job_id: str) -> None:
         """The job has ended: the machines held for it (RUN-4) are released (contracts/mesh_execution)."""

@@ -18,8 +18,8 @@ def st(**over):
     owned run to node_reviewer or _opus_after_failure first)."""
     from meshpipeline.pipeline import opus_run
     base = {"executor_success": True, "retry_count": 1, "solvability_failed": False,
-            "requirement_caveats": [], "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd",
-            "dimensionality": "2D"}
+            "requirement_caveats": [], "job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer",
+            "dimensionality": "3D"}
     base.update(over)
     assert not opus_run.owns(base)
     return base

@@ -147,6 +147,14 @@ def _key(tri: np.ndarray) -> tuple[int, int, int]:
     return a, b, c
 
 
+#: a middle size is measured on this many cells of an area, taken evenly
+SIZE_SAMPLE = 5000
+
+
+def sampled(cells: np.ndarray) -> np.ndarray:
+    return cells[np.linspace(0, len(cells) - 1, SIZE_SAMPLE).astype(np.int64)] if len(cells) > SIZE_SAMPLE else cells
+
+
 def edge_size(m: dict, cells: np.ndarray) -> np.ndarray:
     """Each given cell's mean face-edge length (metres), the size it has."""
     own, nei, size, start, verts, P = m["owner"], m["neighbour"], m["size"], m["start"], m["verts"], m["points"]
@@ -309,18 +317,50 @@ def pinched_points(T: np.ndarray) -> np.ndarray:
     return np.array(sorted(bad), np.int64)
 
 
+#: a kept cell is the same cell when its volume is, to this share (a sum of its faces in another order moves its last
+#: figures)
+SAME_VOLUME = 1e-9
 #: the area is made regular in at most this many rounds
 REGULAR_ROUNDS = 12
 
 
-def regular_area(m: dict, area: np.ndarray, frozen: np.ndarray, patches: list[dict]) -> tuple[np.ndarray, dict]:
+def on_bent_faces(m: dict, area: np.ndarray, vol: np.ndarray) -> np.ndarray:
+    """The area's cells on a face of a kept cell that is not flat: cut into the triangles a fill needs (split), such a
+    face goes by other middles and the kept cell has another volume, past what outside_same takes for the same cell."""
+    own, nei = m["owner"], m["neighbour"]
+    ni = len(nei)
+    f = np.flatnonzero((area[own[:ni]] ^ area[nei]) & (m["size"][:ni] > 3))
+    out = np.zeros(len(area), bool)
+    P = m["points"]
+    for i in f.tolist():
+        v = _face(m, i)
+        o = P[v].mean(axis=0)
+        x = P[v] - o                                              # (from the face's own middle: small numbers)
+        n = 0.5 * np.cross(x, np.roll(x, -1, axis=0))             # checkMesh's face: triangles round that middle
+        a = np.linalg.norm(n, axis=1)
+        c = (a[:, None] * (x + np.roll(x, -1, axis=0)) / 3.0).sum(axis=0) / max(float(a.sum()), 1e-300)
+        whole = float(np.dot(c, n.sum(axis=0)))
+        parts = sum(float(np.dot((P[t] - o).mean(axis=0), 0.5 * np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]])))
+                    for t in split(v, P))
+        kept, mine = (own[i], nei[i]) if area[nei[i]] else (nei[i], own[i])
+        out[mine] |= abs(whole - parts) / 3.0 > SAME_VOLUME * abs(float(vol[kept]))
+    return out
+
+
+def regular_area(m: dict, area: np.ndarray, frozen: np.ndarray, patches: list[dict], *, vol: np.ndarray | None = None,
+                 ) -> tuple[np.ndarray, dict]:
     """The area with its pinches taken out: the free cells (not `frozen`, the layers) round a pinched point join it;
-    where only frozen cells are there, the area's own cells round it leave it. Returns (area, record)."""
+    where only frozen cells are there, the area's own cells round it leave it. With the cells' volumes `vol`, the area's
+    cells on a bent face of a kept cell leave it first (on_bent_faces). Returns (area, record)."""
     from meshpipeline.engines.bodyfit.hexcore_block import point_cells
     cells, ptr = point_cells(m)
     area = area.copy()
     added = dropped = 0
     for rnd in range(REGULAR_ROUNDS):
+        while vol is not None and area.any() and (bent := on_bent_faces(m, area, vol)).any():
+            area &= ~bent
+            frozen = frozen | bent
+            dropped += int(bent.sum())
         H = hole(m, area, patches)
         bad = pinched_points(H["tris"])
         if not len(bad):
@@ -334,9 +374,18 @@ def regular_area(m: dict, area: np.ndarray, frozen: np.ndarray, patches: list[di
             mine = round_cells[area[round_cells]]
             area[mine] = False
             dropped += len(mine)
+    if vol is not None:
+        area &= ~on_bent_faces(m, area, vol)
     H = hole(m, area, patches)
     return area, {"rounds": REGULAR_ROUNDS, "cells_added": added, "cells_dropped": dropped,
                   "pinched_left": int(len(pinched_points(H["tris"])))}
+
+
+def _at_the_cut(m: dict, area: np.ndarray, patches: list[dict]) -> bool:
+    """Whether the area holds a cell at the cut faces of a small mesh (spot_mesh.take); never on a whole one."""
+    from meshpipeline.engines.bodyfit.spot_mesh import EDGE
+    return any(bool(area[m["owner"][int(p["startFace"]):int(p["startFace"]) + int(p["nFaces"])]].any())
+               for p in patches if p["name"] == EDGE)
 
 
 def closed(T: np.ndarray) -> bool:
@@ -697,7 +746,7 @@ def outside_same(before: dict, area: np.ndarray, after: dict, vol_before: np.nda
     s0, v0 = cell_signatures(before, kept, vol_before)
     s1, v1 = cell_signatures(after, np.arange(len(kept)))
     same_pts = np.isclose(s0, s1, rtol=0, atol=1e-9 * np.maximum(1.0, np.abs(s0)))
-    same_vol = np.isclose(v0, v1, rtol=1e-9, atol=1e-30)
+    same_vol = np.isclose(v0, v1, rtol=SAME_VOLUME, atol=1e-30)
     # the kept points are the same numbers
     pts_same = True
     if "point_of_old" in after:
@@ -709,11 +758,15 @@ def outside_same(before: dict, area: np.ndarray, after: dict, vol_before: np.nda
 
 
 # ------------------------------------------------------------------------------------------------- the rework
+#: "improve_quality" fills again the cells within this many rings of a face its point moves left past the limit
+FILL_RINGS = 3
+
+
 def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_points_mm: np.ndarray | None = None,
-           reach_mm: float | None = None, limit_deg: float = 65.0, threads: int = 1) -> dict:
+            reach_mm: float | None = None, limit_deg: float = 65.0, threads: int = 1) -> dict:
     """LAD-cfd-tmp96 on case_dir/constant/polyMesh. tool: "remesh_size" (args size_mm, or factor x the size it has)
-    or "improve_quality" (the size it has, better shapes: the area's inner points moved first, then the fill redone
-    where faces stay past limit_deg). Never raises; the mesh is written only when the rework finished. Returns the
+    or "improve_quality" (the size it has, better shapes: the area's inner points moved, and only when that squares no
+    face the fill redone round the faces past limit_deg). Never raises; the mesh is written only when the rework finished. Returns the
     record: rule, tool, ok, why, area (cells, layer cells kept, box_mm), before/after (cells, worst non-orthogonality
     in the area and overall), outside (the identity check), seconds."""
     from meshpipeline.engines import cfd_cell_measures as CM
@@ -726,7 +779,7 @@ def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_p
     try:
         m = CM.read(case_dir)
         if m is None:
-            rec["why"] = "the mesh could not be read"
+            rec.update(crashed=True, why="the mesh could not be read")
             return rec
         patches = read_boundary(pm)
         points0 = m["points"].copy()
@@ -741,36 +794,40 @@ def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_p
             rec["why"] = ("the area holds no cell to redo" if not picked.any()
                           else "the area holds only layer cells (the layers tool redoes those)")
             return rec
-        area, reg = regular_area(m, area, layers, patches)
-        rec["area"]["regular"] = reg
-        rec["area"]["cells_redone"] = int(area.sum())
-        if reg.get("pinched_left") or not area.any():
-            rec["why"] = "the area touches itself at points no cell round them could take out"
-            return rec
-        no0 = BM.face_non_ortho(m, m["points"], cc)
-        touch = _faces_of(m, area)
+        pinched = "the area touches itself at points no cell round them could take out"
+        if tool != "improve_quality":           # (points are moved in an area of any shape; what it fills is made regular then)
+            area, reg = regular_area(m, area, layers, patches)
+            rec["_edge"] = _at_the_cut(m, area, patches)
+            rec["area"]["regular"] = reg
+            rec["area"]["cells_redone"] = int(area.sum())
+            if reg.get("pinched_left") or not area.any():
+                rec["why"] = pinched
+                return rec
+        no0 = no1 = BM.face_non_ortho(m, m["points"], cc)
+        touch, rest = _faces_of(m, area), np.zeros(0, np.int64)
         rec["before"] = {"cells": int(m["n_cells"]), "area_worst_non_ortho": round(float(no0[touch].max()), 3),
+                         "area_faces_past_limit": int((no0[touch] > float(limit_deg)).sum()),
                          "worst_non_ortho": round(float(no0.max()), 3), "area_size_mm": round(float(
-                             np.median(edge_size(m, np.flatnonzero(area)))) * 1000.0, 4)}
+                             np.median(edge_size(m, sampled(np.flatnonzero(area))))) * 1000.0, 4)}
         lo = cc[picked].min(axis=0) * 1000.0
         hi = cc[picked].max(axis=0) * 1000.0
         rec["area"]["box_mm"] = [round(float(x), 3) for x in (*lo, *hi)]
         if tool == "improve_quality":
-            # 1. the area's inner points moved (every cell outside the area pinned: marked as a cube)
+            # 1. the area's inner points moved, and the top of its layers where those cannot (every cell outside the
+            # area pinned: marked as a cube)
             k2 = kind.copy()
-            k2[~area] = HEX
+            k2[~(area | picked & layers)] = HEX
             only = np.zeros(len(m["neighbour"]), bool)
             only[touch] = True
             t1 = time.monotonic()
-            if int((no0[touch] > float(limit_deg)).sum()) <= MEND_FACES_MAX:
-                X, r = BM.mend_points(m, float(limit_deg), kind=k2, faces=only, local=True)
-            else:
-                X, r = m["points"], {"changed": False, "points_moved": 0,
-                                     "why": f"more than {MEND_FACES_MAX} faces past the limit: the area is filled again"}
+            X, r = BM.mend_points(m, float(limit_deg), kind=k2, faces=only, local=True)
             rec["moves"] = {k: r.get(k) for k in ("faces_over_before", "faces_over_after", "max_before", "max_after",
-                                                  "points_moved", "why") if r.get(k) is not None}
+                                                  "points_moved", "layer_top_moved", "layer_top_moved_max_mm", "why")
+                            if r.get(k) is not None}
+            held = [str(x.get("why") or "") for x in r.get("left") or []]
+            if held:
+                rec["moves"]["held_by"] = max(set(held), key=held.count)[:300]
             rec["moves"]["seconds"] = round(time.monotonic() - t1, 2)
-            no1 = no0
             if r.get("changed"):
                 m = {**m, "points": X}
                 ct = BM._cells_touching(m, np.flatnonzero(np.any(X != points0, axis=1)))
@@ -781,29 +838,51 @@ def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_p
                 ft = ft[ft < len(m["neighbour"])]
                 no1 = no0.copy()
                 no1[ft] = BM.non_ortho_faces(m, X, cc, ft)
+
+            def moved_only() -> dict:
+                """The moves alone kept: the area as it is with its points moved."""
+                assert m is not None                        # (measured above)
+                BM.write_points(pm, X, np.any(X != points0, axis=1))
+                rec.pop("why", None)
+                rec.update(ok=True, changed=True, how="points moved")
+                rec["after"] = {"cells": int(m["n_cells"]), "area_worst_non_ortho": round(float(no1[touch].max()), 3),
+                                "area_faces_past_limit": int((no1[touch] > float(limit_deg)).sum()),
+                                "worst_non_ortho": round(float(no1.max()), 3)}
+                made = np.zeros(int(m["n_cells"]), dtype=np.bool_)
+                made[ct] = True
+                rec["outside"] = {"cells_changed_outside": 0, "kept_points_identical": True,
+                                  "kept_cells_before": int((~made).sum()), "kept_cells_after": int((~made).sum())}
+                rec["views"] = area_views(m, made, no1, cc)
+                rec["_made"] = (None, made)          # which cells it changed (no cell renumbered)
+                return rec
+            over = [int((n[touch] > float(limit_deg)).sum()) for n in (no0, no1)]
+            if r.get("changed") and (over[1] < over[0] or no1[touch].max() < no0[touch].max()):
+                rec["area"]["cells_redone"] = int(len(ct))
+                return moved_only()
+            if r.get("changed"):        # (moved for no face: as it was)
+                m, no1 = {**m, "points": points0}, no0
+                vol, cc = CM.volumes_and_centres(m)
             if float(no1[touch].max()) <= float(limit_deg):
-                if r.get("changed"):
-                    BM.write_points(pm, X, np.any(X != points0, axis=1))
-                else:
+                if not r.get("changed"):
                     # nothing past the limit among the faces this tool may touch: why, in words
                     pw = float(no0[_faces_of(m, picked)].max())
                     rec["why"] = (f"its worst face ({pw:.1f} degrees) is inside the wall layers, which this tool keeps "
                                   "as they are; the layers tool redoes them" if pw > float(limit_deg) else
                                   f"its worst face is {float(no0[touch].max()):.1f} degrees, already under the "
                                   f"{float(limit_deg):g} degree limit")
-                rec.update(ok=True, changed=bool(r.get("changed")), how="points moved")
-                rec["after"] = {"cells": int(m["n_cells"]), "area_worst_non_ortho": round(float(no1[touch].max()), 3),
-                                "worst_non_ortho": round(float(no1.max()), 3)}
-                rec["outside"] = {"cells_changed_outside": 0, "kept_points_identical": True,
-                                  "kept_cells_before": int((~area).sum()), "kept_cells_after": int((~area).sum())}
-                rec["views"] = area_views(m, area, no1, cc)
-                rec["_made"] = (None, area.copy())          # which cells it changed (no cell renumbered)
+                    rec.update(ok=True, changed=False, how="points moved", after=dict(rec["before"]))
                 return rec
             # part 6: the fill redoes the cells that are not cubes (the band, the join) and any cube on a face past
-            # the limit; the cubes it does not need stay as they are
-            area = _shape_area(m, area, layers, no0, limit_deg, patches, rec)
-            if not area.any():
+            # the limit; the cubes it does not need stay as they are. Only round the faces still past it (22 Dec, a
+            # propeller: 3 faces were left of 81, and 274,618 cells filled again for them in three minutes)
+            past = touch[no1[touch] > float(limit_deg)]
+            near = np.zeros(int(m["n_cells"]), bool)
+            near[BM.grow_cells(m, np.r_[m["owner"][past], m["neighbour"][past]], FILL_RINGS)] = True
+            area = _shape_area(m, area & near, layers, no1, limit_deg, patches, rec, vol)
+            if not area.any() or (rec["area"].get("regular_fill") or {}).get("pinched_left"):
+                rec.setdefault("why", pinched)
                 return rec
+            rest = touch[~(area[m["owner"][touch]] | area[m["neighbour"][touch]])]
             target = None
         elif tool == "remesh_size":
             have = float(np.median(edge_size(m, np.flatnonzero(area)))) * 1000.0
@@ -826,6 +905,11 @@ def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_p
                 # LAD-cfd-tmp96 part 6: finer is the hex core made finer there, not a blob of tetrahedra
                 return _refine(m, patches, pm, picked, area, layers, vol, cc, no0, rec, scale, target, limit_deg,
                                threads)
+            area, reg = regular_area(m, area, layers, patches, vol=vol)
+            rec["area"].update(regular_fill=reg, cells_redone=int(area.sum()))
+            if reg.get("pinched_left") or not area.any():
+                rec["why"] = "every cell there is on a bent face of a cell outside, which a fill would change"
+                return rec
         else:
             rec["why"] = f"{tool!r} is not a hex core rework tool here (remesh_size, improve_quality)"
             return rec
@@ -845,17 +929,26 @@ def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_p
         new_cells = np.zeros(mm["n_cells"], bool)
         new_cells[M["kept_cells"]:] = True
         touch1 = _faces_of(mm, new_cells)
-        no1 = np.zeros(len(mm["neighbour"]))
+        was, no1 = no1, np.zeros(len(mm["neighbour"]))
         no1[touch1] = BM.non_ortho_faces(mm, mm["points"], cc1, touch1)
         rec["after"] = {"cells": int(mm["n_cells"]), "area_cells": int(new_cells.sum()),
                         "area_worst_non_ortho": round(float(no1[touch1].max()), 3),
+                        "area_faces_past_limit": int((no1[touch1] > float(limit_deg)).sum()),
                         "worst_non_ortho": round(max(float(no1[touch1].max()), _worst_kept(m, area, no0)), 3),
                         "area_size_mm": round(float(np.median(edge_size(mm, np.flatnonzero(new_cells)))) * 1000.0, 4)}
         rec["outside"] = outside_same(m, area, {**mm, "point_of_old": M["point_of_old"]}, vol)
         if rec["outside"]["cells_changed_outside"] or not rec["outside"]["kept_points_identical"]:
             rec["why"] = "a cell outside the area changed: not written"
             return rec
+        if len(rest):               # (the faces of the asked area that the fill left alone)
+            rec["after"]["area_worst_non_ortho"] = round(max(float(no1[touch1].max()), float(was[rest].max())), 3)
+            rec["after"]["area_faces_past_limit"] += int((was[rest] > float(limit_deg)).sum())
         if _worse(rec, limit_deg):
+            return rec
+        if tool == "improve_quality" and rec["after"]["area_faces_past_limit"] >= rec["before"]["area_faces_past_limit"] \
+                and rec["after"]["area_worst_non_ortho"] >= rec["before"]["area_worst_non_ortho"]:
+            rec["why"] = (f"filled again, its worst face is {rec['after']['area_worst_non_ortho']:.1f} degrees with "
+                          f"{rec['after']['area_faces_past_limit']:,} past the limit, no better than it was")
             return rec
         rec["views"] = area_views(mm, new_cells, no1, cc1)
         write(pm, M)
@@ -864,7 +957,7 @@ def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_p
         return rec
     except Exception as exc:  # noqa: BLE001 - local fix, never fatal: the mesh stays exactly as it was
         logger.warning("local rework: not applied", exc_info=True)
-        rec.update(ok=False, changed=False, why=f"{type(exc).__name__}: {str(exc)[:300]}")
+        rec.update(ok=False, changed=False, crashed=True, why=f"{type(exc).__name__}: {str(exc)[:300]}")
         return rec
     finally:
         rec["seconds"] = round(time.monotonic() - t0, 2)
@@ -973,9 +1066,9 @@ def edge_measures(m: dict, inside: np.ndarray, size_m: np.ndarray, no: np.ndarra
 
 
 def _shape_area(m: dict, area: np.ndarray, layers: np.ndarray, no0: np.ndarray, limit_deg: float,
-                patches: list[dict], rec: dict) -> np.ndarray:
+                patches: list[dict], rec: dict, vol: np.ndarray) -> np.ndarray:
     """improve_quality's fill area (part 6): the area's cells that are not cubes, and the cubes on a face past the
-    limit; the cubes it does not need are kept."""
+    limit; the cubes it does not need are kept, and the cells on a bent face of a kept one."""
     from meshpipeline.engines.bodyfit import cube_split as CS
     loose = CS.triangle_cells(m)
     cand = np.flatnonzero(area & ~loose)
@@ -990,9 +1083,11 @@ def _shape_area(m: dict, area: np.ndarray, layers: np.ndarray, no0: np.ndarray, 
     out = area & (~cube | hot)
     rec["area"]["cubes_kept"] = int((area & ~out).sum())
     if out.any():
-        out, reg = regular_area(m, out, layers | ~area, patches)
+        out, reg = regular_area(m, out, layers | ~area, patches, vol=vol)
         rec["area"]["regular_fill"] = reg
-    if not out.any():
+        if not out.any():
+            rec["why"] = "every cell there is on a bent face of a cell outside, which a fill would change"
+    else:
         rec["why"] = "every cell past the limit there is a cube the fill keeps"
     rec["area"]["cells_redone"] = int(out.sum())
     return out
@@ -1289,7 +1384,7 @@ def _refine(m: dict, patches: list[dict], pm: Path, picked: np.ndarray, area: np
     s0, v0 = cell_signatures(m, kept, vol)
     s1, v1 = cell_signatures(mm, o2n[kept], vol_f, points=had)
     same = (np.isclose(s0, s1, rtol=0, atol=1e-9 * np.maximum(1.0, np.abs(s0)))
-            & np.isclose(v0, v1, rtol=1e-9, atol=1e-30) & (o2n[kept] >= 0))
+            & np.isclose(v0, v1, rtol=SAME_VOLUME, atol=1e-30) & (o2n[kept] >= 0))
     s2, _v = cell_signatures(mm, o2n[kept], vol_f)
     rec["outside"] = {"kept_cells_before": int(len(kept)), "kept_cells_after": int(len(kept)),
                       "cells_changed_outside": int((~same).sum()),
@@ -1309,6 +1404,7 @@ def _refine(m: dict, patches: list[dict], pm: Path, picked: np.ndarray, area: np
     touch = _faces_of(mm, redone)
     rec["after"] = {"cells": int(mm["n_cells"]), "area_cells": int(made.sum()),
                     "area_worst_non_ortho": round(float(no_f[touch].max()), 3),
+                    "area_faces_past_limit": int((no_f[touch] > float(limit_deg)).sum()),
                     "worst_non_ortho": round(float(no_f.max()), 3),
                     "area_size_mm": round(float(np.median(np.cbrt(np.abs(vol_f[made])))) * 1000.0, 4)}
     rec["edge"] = {"before": edge0, "after": edge_measures(mm, made, np.cbrt(np.abs(vol_f)), no_f, limit_deg)}
@@ -2018,7 +2114,7 @@ def rework_layers(case_dir, where: dict, args: dict, *, wall_points_mm: np.ndarr
     try:
         m = CM.read(case_dir)
         if m is None:
-            rec["why"] = "the mesh could not be read"
+            rec.update(crashed=True, why="the mesh could not be read")
             return rec
         patches = read_boundary(pm)
         kind = CM.kind_of_cells(m)
@@ -2057,6 +2153,7 @@ def rework_layers(case_dir, where: dict, args: dict, *, wall_points_mm: np.ndarr
             for _spot_round in range(SPOT_ROUNDS + 1):
                 area, reg = regular_area(m, la["area"] | grown,
                                          (kind == PRISM) & ~np.isin(np.arange(m["n_cells"]), la["col_cells"]), patches)
+                rec["_edge"] = rec.get("_edge", False) or _at_the_cut(m, area, patches)
                 if reg.get("pinched_left"):
                     rec["why"] = "the area touches itself at points no cell round them could take out"
                     break
@@ -2069,6 +2166,7 @@ def rework_layers(case_dir, where: dict, args: dict, *, wall_points_mm: np.ndarr
                 no0 = BM.face_non_ortho(m, P, cc)
                 touch = _faces_of(m, area)
                 rec["before"] = {"cells": int(m["n_cells"]), "area_worst_non_ortho": round(float(no0[touch].max()), 3),
+                         "area_faces_past_limit": int((no0[touch] > float(limit_deg)).sum()),
                                  "worst_non_ortho": round(float(no0.max()), 3)}
                 lo, hi = cc[area].min(axis=0) * 1000.0, cc[area].max(axis=0) * 1000.0
                 rec["area"]["box_mm"] = [round(float(x), 3) for x in (*lo, *hi)]
@@ -2209,7 +2307,7 @@ def rework_layers(case_dir, where: dict, args: dict, *, wall_points_mm: np.ndarr
         return rec
     except Exception as exc:  # noqa: BLE001 - local fix, never fatal: the mesh stays exactly as it was
         logger.warning("local rework (layers): not applied", exc_info=True)
-        rec.update(ok=False, changed=False, why=f"{type(exc).__name__}: {str(exc)[:300]}")
+        rec.update(ok=False, changed=False, crashed=True, why=f"{type(exc).__name__}: {str(exc)[:300]}")
         return rec
     finally:
         rec["seconds"] = round(time.monotonic() - t0, 2)
@@ -2309,7 +2407,7 @@ def area_views(mm: dict, new_cells: np.ndarray, no: np.ndarray, cc: np.ndarray) 
     sums = np.zeros((len(own), 3))
     np.add.at(sums, fid[sel], mm["points"][mm["verts"][sel]])
     fc = sums[border] / mm["size"][border][:, None] * 1000.0
-    size = float(np.median(edge_size(mm, np.flatnonzero(new_cells)))) * 1000.0
+    size = float(np.median(edge_size(mm, sampled(np.flatnonzero(new_cells))))) * 1000.0
     w = int(np.argmax(no[border]))
     far = int(np.argmax(np.linalg.norm(fc - fc[w], axis=1)))
     for i, what in ((w, f"the area's edge at its worst face ({float(no[border[w]]):.1f} degrees)"),
@@ -2358,8 +2456,8 @@ NEXT_STEPS = {
               "first height, or the whole part built again with this stack (a layers command)",
     "remesh_size": "what could get there instead: a gentler size change, a larger area so the size can grade into "
                    "the cells round it, or the whole part built again with this size there (a size command)",
-    "improve_quality": "what could get there instead: a larger area, the cells there made smaller first "
-                       "(remesh_size), or the whole part built again",
+    "improve_quality": "what could get there instead: a larger area, so more points can move, or the wall layers there "
+                       "grown again lower (layers)",
 }
 
 
@@ -2367,16 +2465,22 @@ def rework_words(c: dict, rec: dict, base: str) -> str:
     """A rework's row, in plain words with its numbers."""
     tw, ww = _tool_words(str(c.get("tool")), rec, c.get("args") or {}), _where_words(c.get("where") or {})
     if not rec.get("changed"):
-        said = f"{tw} in {ww} not done: {rec.get('why') or 'nothing to change'}; that area is as it was in {base}"
+        held = (rec.get("moves") or {}).get("held_by")
+        said = (f"{tw} in {ww} not done: {rec.get('why') or 'nothing to change'}" + (f"; its points cannot move: {held}" if held else "")
+                + f"; that area is as it was in {base}")
         if rec.get("why") and not rec.get("ok"):
             said += "; " + NEXT_STEPS.get(str(c.get("tool")), NEXT_STEPS["remesh_size"])
         return said
-    b, a = rec.get("before") or {}, rec.get("after") or {}
+    b, a, mv = rec.get("before") or {}, rec.get("after") or {}, rec.get("moves") or {}
     o = rec.get("outside") or {}
     redone = (rec.get("area") or {}).get("cells_redone") or (rec.get("area") or {}).get("cells_picked") or 0
     words = (f"{tw} in {ww}: {int(redone):,} cells of {base} redone; worst non-orthogonality there "
              f"{float(b.get('area_worst_non_ortho') or 0):.1f} -> {float(a.get('area_worst_non_ortho') or 0):.1f} "
-             f"degrees; the {int(o.get('kept_cells_after') or 0):,} cells outside are exactly as they were "
+             + (f"degrees, faces past the limit {int(b['area_faces_past_limit']):,} -> {int(a['area_faces_past_limit']):,}"
+                if "area_faces_past_limit" in b and "area_faces_past_limit" in a else "degrees")
+             + (f", {int(mv['points_moved'])} points moved" + (f", the top of the wall layers by up to "
+                f"{float(mv['layer_top_moved_max_mm']):.2g} mm (the wall and the layers under it as they were)"
+                if mv.get("layer_top_moved") else "") if rec.get("how") == "points moved" else "") + f"; the {int(o.get('kept_cells_after') or 0):,} cells outside are exactly as they were "
              f"({float(rec.get('seconds') or 0):.0f} s)")
     cubes = rec.get("cubes") or {}
     if int(cubes.get("cut") or 0):
@@ -2411,6 +2515,8 @@ def _new_errors(before: dict, after: dict) -> str:
     return "; ".join(said)
 
 
+#: checkMesh's worst aspect ratio: in its log alone, so REWORK_FILE brings the base's (its log stays with the base)
+ASPECT = "max_aspect_ratio"
 NO_CHECK = "checkMesh could not run where the mesh is, so the rework could not be checked"
 
 
@@ -2444,10 +2550,74 @@ def _start_check(ws: Path, bashrc: str, check_mesh):
     return wait
 
 
+def run_one(ws, c: dict, *, limit_deg: float) -> dict:
+    """One rework of REWORK_FILE run on the mesh in `ws`: its record. Never raises."""
+    tool, where, args = str(c.get("tool") or ""), dict(c.get("where") or {}), dict(c.get("args") or {})
+    how: dict[str, Any] = {"wall_points_mm": np.asarray(c["wall_points_mm"], float) if c.get("wall_points_mm") else None,
+           "reach_mm": c.get("reach_mm"), "limit_deg": limit_deg}
+    try:
+        return rework_layers(ws, where, args, **how) if tool == "layers" else rework(ws, where, tool, args, **how)
+    except Exception as exc:  # noqa: BLE001 - local fix, never fatal (rework itself never raises; belt and braces)
+        return {"ok": False, "changed": False, "crashed": True, "why": f"{type(exc).__name__}: {str(exc)[:200]}"}
+
+
+#: a rework already run on this very mesh before the build was asked for (keep_tried), beside the case
+TRIED_DIR = "_rework_tried"
+#: in a tried rework's record: the room round its area on the small mesh it was made on (spot_rework), 0 on the whole one
+ROOM = "_room"
+
+
+def keep_tried(ws, base_pm, out, rec: dict, room: float = 0.0) -> None:
+    """What a tried rework (run_one in `ws`) made of the mesh in `base_pm`, kept in `out`: the mesh files it changed, its
+    record, and which cells are new. use_tried puts it on the same mesh again, so a build never works it out twice."""
+    import filecmp
+    import json
+    import shutil
+    pm, out = Path(ws) / "constant" / "polyMesh", Path(out)
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    for f in pm.iterdir():
+        if f.is_file() and not ((Path(base_pm) / f.name).is_file() and filecmp.cmp(f, Path(base_pm) / f.name, shallow=False)):
+            shutil.copy2(f, out / f.name)
+    old, new = rec.get("_made") or (None, None)
+    np.savez(out / "made.npz", **{k: v for k, v in (("old", old), ("new", new)) if v is not None})
+    (out / "record.json").write_text(json.dumps({**{k: v for k, v in rec.items() if k != "_made"}, ROOM: room}, default=float))
+
+
+def tried_room(tried) -> float | None:
+    """The room the rework kept in `tried` was made in (ROOM); None when none is kept there."""
+    import json
+    try:
+        return float(json.loads((Path(tried) / "record.json").read_text())[ROOM]) if tried is not None else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def use_tried(ws, tried) -> dict:
+    """keep_tried's rework put on the mesh in `ws`: its record, as run_one gives it."""
+    import json
+    import shutil
+    pm, tried = Path(ws) / "constant" / "polyMesh", Path(tried)
+    rec = json.loads((tried / "record.json").read_text())
+    rec.pop(ROOM, None)
+    with np.load(tried / "made.npz") as z:
+        rec["_made"] = tuple(z[k] if k in z.files else None for k in ("old", "new"))
+    for f in tried.iterdir():
+        if f.name not in ("record.json", "made.npz"):
+            shutil.copyfile(f, pm / f.name)
+    return rec
+
+
 def run_reworks(workspace, *, bashrc: str) -> dict:
     """The reworks in workspace/REWORK_FILE run on the case's mesh one after another, each checked with checkMesh
     and undone when the check finds an error it did not find before; then the mesh's quality record written as a
     build writes it. A rework that cannot finish never ends the run: its area stays as it was and its row says why."""
+    from meshpipeline.engines.cfd_cell_measures import read_once
+    with read_once():
+        return _run_reworks(Path(workspace), bashrc=bashrc)
+
+
+def _run_reworks(ws: Path, *, bashrc: str) -> dict:
     import json
     import shutil
 
@@ -2455,9 +2625,9 @@ def run_reworks(workspace, *, bashrc: str) -> dict:
     from meshpipeline.engines.bodyfit import plan as PL
     from meshpipeline.engines.bodyfit import runner as R
     from meshpipeline.engines.bodyfit.foam_exec import check_mesh
+    from meshpipeline.engines.bodyfit.spot_rework import on_spot
     from meshpipeline.engines.cfd_cell_measures import kind_volume_shares
     from meshpipeline.sandbox.safe_exec import describe_native_result
-    ws = Path(workspace)
     t0 = time.monotonic()
     spec = json.loads((ws / REWORK_FILE).read_text())
     base = str(spec.get("base") or "the base build")
@@ -2467,10 +2637,9 @@ def run_reworks(workspace, *, bashrc: str) -> dict:
         q0 = json.loads((ws / R.QUALITY_FILE).read_text())
     except (OSError, ValueError):
         q0 = {}
-    # the base checked again here, by the same checkMesh that checks each rework (the record that came with the
-    # case may be another machine's) - on a copy, while the first rework is worked out
     (ws / R.QUALITY_FILE).unlink(missing_ok=True)
-    base_check = _start_check(ws, bashrc, check_mesh)
+    # `said`: the record of the mesh as it stands, `now`: the same, when checkMesh read that whole mesh here
+    said: dict = {**q0, **({ASPECT: spec[ASPECT]} if spec.get(ASPECT) is not None else {})}
     now: dict | None = None
     rows: list[dict] = []
     views: list[dict] = []
@@ -2480,18 +2649,31 @@ def run_reworks(workspace, *, bashrc: str) -> dict:
     (ws / MADE_FILE).unlink(missing_ok=True)
     made: np.ndarray | None = None
     for k, c in enumerate(todo, start=1):
-        tool, where, args = str(c.get("tool") or ""), dict(c.get("where") or {}), dict(c.get("args") or {})
-        wp = np.asarray(c["wall_points_mm"], float) if c.get("wall_points_mm") else None
-        shutil.rmtree(keep, ignore_errors=True)
-        shutil.copytree(pm, keep)
-        try:
-            if tool == "layers":
-                rec = rework_layers(ws, where, args, wall_points_mm=wp, reach_mm=c.get("reach_mm"), limit_deg=limit)
-            else:
-                rec = rework(ws, where, tool, args, wall_points_mm=wp, reach_mm=c.get("reach_mm"), limit_deg=limit)
-        except Exception as exc:  # noqa: BLE001 - local fix, never fatal (rework itself never raises; belt and braces)
-            rec = {"ok": False, "changed": False, "why": f"{type(exc).__name__}: {str(exc)[:200]}"}
-        if now is None:
+        tool = str(c.get("tool") or "")
+        tried = ws / TRIED_DIR if k == 1 and c.get("tried") else None
+        spot = on_spot(ws, c, said, limit_deg=limit, bashrc=bashrc, tried=tried)
+        base_check = None
+        if spot is not None:
+            rec, q1 = spot
+        else:
+            if now is None:
+                # the mesh checked again here, by the same checkMesh that checks the rework (its record may be another
+                # machine's) - on a copy, while the rework is worked out
+                base_check = _start_check(ws, bashrc, check_mesh)
+            shutil.rmtree(keep, ignore_errors=True)
+            shutil.copytree(pm, keep)
+            rec, q1 = {}, None
+            if tried_room(tried) == 0:
+                try:
+                    rec = use_tried(ws, tried)
+                except (OSError, ValueError, KeyError):     # (it is worked out here then, on the base's mesh)
+                    logger.warning("rework: the tried mesh could not be used", exc_info=True)
+                    shutil.rmtree(pm, ignore_errors=True)
+                    shutil.copytree(keep, pm)
+            rec = rec or run_one(ws, c, limit_deg=limit)
+        shutil.rmtree(ws / TRIED_DIR, ignore_errors=True)
+        rec.pop("_edge", None)
+        if base_check is not None:
             now = base_check()
             if not now.get("cells"):
                 # no checkMesh here: no rework can be checked, so none stays and the mesh is the base's
@@ -2503,17 +2685,23 @@ def run_reworks(workspace, *, bashrc: str) -> dict:
                                  "note": rework_words(c2, {"why": NO_CHECK, "ok": True}, base)})
                 now, made = q0, None
                 break
+            said = {**said, **now}
         if rec.get("changed"):
-            (ws / R.QUALITY_FILE).unlink(missing_ok=True)
-            q1 = check_mesh(ws, bashrc=bashrc)
-            new = _new_errors(now, q1)
+            new = ""
+            if q1 is None:
+                (ws / R.QUALITY_FILE).unlink(missing_ok=True)
+                q1 = now = check_mesh(ws, bashrc=bashrc)
+                new = _new_errors(said, q1)
+            else:
+                now = None
             if new:
                 shutil.rmtree(pm, ignore_errors=True)
                 shutil.copytree(keep, pm)
+                now = said
                 rec.update(ok=False, changed=False, why=f"checkMesh found what it did not before ({new}), so it was "
                                                        "undone")
             else:
-                now = q1
+                said = {**said, ASPECT: None, **q1}         # (a check of the whole mesh has it in its log alone)
                 rec["checkmesh"] = {k: q1.get(k) for k in ("mesh_ok", "max_non_ortho", "max_skewness",
                                                             "failed_checks")}
                 views += [{**v, "rework": c.get("id"), "rework_index": k, "tool": tool}
@@ -2532,10 +2720,10 @@ def run_reworks(workspace, *, bashrc: str) -> dict:
                                                         "checkmesh", "seconds", "why") if rec.get(k) is not None}})
     # the mesh's record, as a build writes it: the check, the layer census, the kinds
     (ws / R.QUALITY_FILE).unlink(missing_ok=True)
-    if now is None:
-        now = base_check()
-    # `now` is the check of the mesh as it stands (the last rework kept, or the base)
-    q = {**q0, **now}
+    # `said` is the check of the mesh as it stands (the last rework kept, or the base)
+    q = {**q0, **(said if said.get("cells") else check_mesh(ws, bashrc=bashrc))}
+    if ASPECT not in q0:
+        q.pop(ASPECT, None)                              # (spot_rework's, from the check's log: readers take it there)
     pspec = PL.read_spec(ws) or {}
     try:
         q.update(R._census(ws, [str(pspec.get("wall_name") or "wall")], int(pspec.get("layers") or 0),
@@ -2548,10 +2736,6 @@ def run_reworks(workspace, *, bashrc: str) -> dict:
         q["cell_census_volume_pct"] = vshare
     q.setdefault("bodyfit", {})
     q["bodyfit"] = {**(q.get("bodyfit") or {}), "reworked": {"base": base, "rows": [r["note"] for r in rows]}}
-    try:
-        R.export_volume_vtk(ws, bashrc=bashrc)
-    except Exception:  # noqa: BLE001 - an export never loses a mesh
-        logger.warning("rework: foamToVTK failed", exc_info=True)
     (ws / R.QUALITY_FILE).write_text(json.dumps(q, default=str))
     (ws / RESULTS_FILE).write_text(json.dumps({"base": base, "rows": rows, "views": views}, default=str))
     if made is not None:

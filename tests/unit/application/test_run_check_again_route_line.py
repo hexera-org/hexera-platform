@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import pytest
 from tests.unit.agents.intake import kept_part
+from tests.unit.said_route import said_route
 
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application import purpose_map as pm
-from meshpipeline.application import shell_check
 
 FEA_LINE = pm.SET_ANALYSES["fea"][2]
 
@@ -25,15 +25,15 @@ def queued(monkeypatch):
 
 
 def _talk(opus: bool) -> list:
-    said = pm.with_route_set([{"role": "user", "content": "stress analysis of this bracket"}], "fea", opus=opus)
+    said = said_route([{"role": "user", "content": "stress analysis of this bracket"}], "fea")
     return [*said, {"role": "assistant", "content": "Noted."},
             {"role": "user", "content": "actually it is CFD, air flowing through it"}]
 
 
 @pytest.mark.asyncio
 async def test_on_opus_s_part_the_rerun_keeps_the_route_opus_set(monkeypatch, queued):
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
-    session = kept_part.session(messages=_talk(opus=True), geometry_interpretation_id=None)
+    session = kept_part.session(messages=_talk(opus=True), geometry_interpretation_id=None,
+                                geometry_source=kept_part.step_upload("part.step"))
     assert EC.owns(session)
     assert await gh.run_check_again(None, session, str(session.id), "alice", "", gc.RETRY_NAMING, auto=False)
     assert queued and queued[0].endswith(FEA_LINE)
@@ -41,7 +41,6 @@ async def test_on_opus_s_part_the_rerun_keeps_the_route_opus_set(monkeypatch, qu
 
 @pytest.mark.asyncio
 async def test_on_the_kept_route_the_rerun_still_reads_its_words(monkeypatch, queued):
-    kept_part.settle_a_shell(monkeypatch)
     said = kept_part.opus_off([{"role": "user", "content": "FEA of this sheet bracket as a shell"}])
     session = kept_part.session(messages=[*said, {"role": "assistant", "content": "Noted."},
                                           {"role": "user", "content": "thickness 2 mm"}],
