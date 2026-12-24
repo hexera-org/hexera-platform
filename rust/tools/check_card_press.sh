@@ -17,7 +17,9 @@
 #   - presses that start the plan's run (about half the Proceeds): a plan card that lacks nothing, holding the part
 #     as `card_part.part_of` reads it and a form that fits it, on an upload of the owner's with a unit (now and then
 #     one of another file, or purged), Opus idle, the organisation on a plan or on credits, with a meshing standard or
-#     none, the owner's runs going or over (quotas), notes and intake events on the session;
+#     none, the owner's runs going or over (quotas), notes and intake events on the session (MARKED, 0.3, of the plans
+#     with intake events holding values serde cannot: ints past 64 bits, dicts that read like the store's markers,
+#     texts and lists saferepr cuts, deep nesting; the tally says how many of those runs Rust started);
 #   - presses of a version card (VERSION of those, 0.3): a proposal as `version_service.propose` writes it on a
 #     finished run of the part (its build in the ledger with facts and pictures, its files in the store: every class a
 #     version carries, a solver export, one it never carries, now and then one whose object is gone or two of one
@@ -504,6 +506,36 @@ def part_now(sid):
     return part, fits_it
 
 
+#: MARKED (0.3) of the started plans carry, in the session's intake events (the payload's `intake_events`), values a
+#: stored document holds and serde cannot (rust/app/src/stored_json.rs reads them into markers queue.rs writes as Celery
+#: does): ints past 64 bits (one spelled 1e400), dicts that read like the store's markers, texts and lists past
+#: saferepr's 1024 characters, nesting past its three levels.
+PLAN_MARKED = [False]
+MARKER_LIKE = [{"$int": "1"}, {"$int": {"k": "v"}}, {"$utf16": [104, 105]}, {"$num": "NaN"}, {"$num": "x"},
+               {"$object": {"a": 1}}, {"$codepoints": [104]}, {"$tuple": [1, 2]}, {"$set": [1]}, {"$float": "1.0"},
+               {"$dict": [[1, 2]]}, {"$bytes": [1]}, {"$repr": "X", "text": "X()"}, {"$object": "Foo", "attrs": {}}]
+
+
+def marked_value(d=0):
+    p = r.random()
+    if p < 0.22:
+        return r.choice([12345678901234567890123, -98765432109876543210, 2**63, 2**64 + 7, -2**63 - 1, 10**40,
+                         int("9" * r.randint(19, 200))])
+    if p < 0.44:
+        return r.choice(MARKER_LIKE)
+    if p < 0.52:
+        return " ".join(r.choice(["tail", "it's", "é ü", "x" * 30]) for _ in range(r.randint(150, 400)))
+    if p < 0.6:
+        return list(range(r.randint(100, 400)))
+    if p < 0.62:
+        return "__1e400__"
+    if d < 6 and p < 0.82:
+        return {r.choice(["n", "$int", "it's", "deep"]) + str(i): marked_value(d + 1) for i in range(r.randint(1, 3))}
+    if d < 6:
+        return [marked_value(d + 1) for _ in range(r.randint(1, 3))]
+    return 12345678901234567890123
+
+
 async def ready_plan(db, sid, now):
     """A plan card whose Proceed starts its run: it lacks nothing, Opus is idle, the part is read as the card holds it,
     the upload and its unit the owner's (now and then another file's unit, or the upload purged), the organisation on a
@@ -526,6 +558,11 @@ async def ready_plan(db, sid, now):
                      {"selection": {"id": "x", "state": "confirmed"}}, {"unit_question": {"proposed": "mm"}}])
     events = r.choice([[], [{"type": "intake_agent_run", "payload": {"turn": 1}}],
                        [{"type": "public_trace", "payload": {"text": "read the part"}}, {"type": "x", "payload": {}}]])
+    PLAN_MARKED[0] = r.random() < float(os.environ.get("MARKED", "0.3"))
+    if PLAN_MARKED[0]:
+        events = events + [r.choice([{"type": "intake_agent_run", "payload": {f"m{i}": marked_value()
+                                                                              for i in range(r.randint(1, 4))}},
+                                     r.choice(MARKER_LIKE), [marked_value(), marked_value()]])]
     said = r.choice(["mesh it for FEA", "air flows over it", "water runs through it"])
     messages = [{"role": "assistant", "content": "Part received."}, {"role": "user", "content": said},
                 {"role": "assistant", "content": "Here is the plan.", "reply_key": "k0", "by": "mesh_engineer"}]
@@ -534,7 +571,8 @@ async def ready_plan(db, sid, now):
                      "dimensionality = NULL, input_kind = NULL, intake_patches = NULL, messages = $8::jsonb "
                      "WHERE id = $1", uuid.UUID(sid),
                      uuid.UUID(source), uuid.UUID(unit), job, None if gate is None else json.dumps(gate),
-                     json.dumps(events), r.choice([None, "", "mesh it"]), json.dumps(messages))
+                     json.dumps(events).replace('"__1e400__"', "1e400"), r.choice([None, "", "mesh it"]),
+                     json.dumps(messages))
     await db.execute("UPDATE geometry_sources SET purged_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1",
                      uuid.UUID(SOURCES[0]), r.random() < 0.05)
     await db.execute("UPDATE organizations SET plan = $2, subscription_status = $3 WHERE id = $1", uuid.UUID(ORG),
@@ -1277,6 +1315,7 @@ async def main():
     await seed_rows(db)
     finals = {str(rw["id"]): rw["fr"] for rw in await db.fetch("SELECT id, final_result::text AS fr FROM simulation_jobs")}
     bad, tally, seen, timed, started, versions, rounds_made, families = 0, {}, {}, 0, {}, {}, {}, {}
+    marked_started, marked_plan = {}, False
     asked_opus = {}
     await warm_hooks(db)
     fb = os.environ["FALLBACKS"]
@@ -1292,6 +1331,7 @@ async def main():
                     await seed(db, sid)
                     ready = await ready_plan(db, sid, time.time()) \
                         if what == "approve" and r.random() < float(os.environ.get("READY", "0.5")) else None
+                    marked_plan = ready is not None and PLAN_MARKED[0]
                 pid = None
                 stid = None
                 fid = None
@@ -1381,6 +1421,8 @@ async def main():
                 by = "Rust" if lines() == had else "Python"
                 if rsraw:
                     started[by] = started.get(by, 0) + 1
+                    if marked_plan:
+                        marked_started[by] = marked_started.get(by, 0) + 1
                 rsfiles = [plain(get(k), known) for k in kept[3:]]
                 rseng = await asyncio.to_thread(eng_seen, canon, eng0, known)
                 rstalk = talks_taken(canon, known)
@@ -1464,6 +1506,8 @@ async def main():
           f"by Python {rounds_made.get('Python', 0)} (of them a family's: by Rust {families.get('Rust', 0)}, by Python "
           f"{families.get('Python', 0)}); asks that asked Opus: by Rust {asked_opus.get('Rust', 0)}, by Python "
           f"{asked_opus.get('Python', 0)}")
+    print(f"asks that made a job of a payload holding a stored marker's value: by Rust {marked_started.get('Rust', 0)}, "
+          f"by Python {marked_started.get('Python', 0)}")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
     for k in sorted(seen):

@@ -127,10 +127,12 @@ step at a time through `rust/capped.sh`).
 ## Shared Rust helpers (use these; do not copy them)
 
 `units/run_dispatch.rs` is the one `pipeline_run.dispatch` on Celery (validate, keep payload, kombu message, mark_launched)
-plus `kept_payload` (a stored dispatch payload as `dict(x or {})` reads it) and `celery_writes`: queue.rs's `saferepr`
-writes store markers (`$int`, `$object`, `$utf16`) as plain dicts, so the `kwargsrepr` header differs from Celery's for
-such payloads. review_run and standalone hand those to Python; press_start does not yet. The lasting fix is to teach
-`saferepr` the markers.
+plus `kept_payload` (a stored dispatch payload as `dict(x or {})` reads it) and `celery_writes` = `queue::writes_exactly`.
+queue.rs takes values in the store's marker form (`$int`, `$num`, `$utf16`/`$codepoints`, `$object`) and writes them as
+Celery 5.4 / kombu 5.4 write the Python value, in `saferepr` (counted in code points) and in the body; any other marker is
+refused before anything is written. Callers decide with it before counting. Its `saferepr` returns a Value: a `$utf16`
+when the repr holds half of a surrogate pair, which `stored_json::dumps` escapes as kombu does. Do not re-parse a queue.rs
+envelope with serde_json (opus_turn.rs `enqueue_talk` does, with its own old saferepr copy: fold it onto `queue::message`).
 
 `turn-rs` holds Python's values: `py_str`, `py_int` (complete), `number` (`float()`), `equal` (`==`), `at` / `at_or` / `text_at` /
 `either` (`v.get(key)` and its `or` forms, with Python's errors), `items` / `mappings` (`for x in v or ()`), `general` (`:g`), `commas`

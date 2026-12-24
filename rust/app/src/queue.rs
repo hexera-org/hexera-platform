@@ -8,6 +8,11 @@
 //! and the publish tried again as Celery's `task_publish_retry_policy` tries it, each try bounded by the
 //! broker's connect and socket timeouts. The process's own marks differ from Python's: `origin` (pid and
 //! host), `reply_to` (Celery's per-thread id) and `delivery_tag`.
+//!
+//! The arguments are values as a stored document is read (`stored_json::loads_for_ports`): an int past 64 bits, NaN
+//! and the infinities, a text holding half of a surrogate pair and a dict of the document's own that reads like a
+//! marker are written as Celery writes the Python value each stands for (`writes_exactly`); a value holding any other
+//! marker is refused before anything is written.
 
 use std::time::Duration as StdDuration;
 
@@ -83,6 +88,12 @@ pub fn message_with(
     extra: &[(&str, Value)],
 ) -> Result<(&'static str, String, String), String> {
     let queue = queue_for(send.task).ok_or_else(|| format!("no route for task {}", send.task))?;
+    if !send.args.iter().all(writes_exactly) || !send.kwargs.values().all(writes_exactly) {
+        return Err(format!(
+            "a value queue.rs does not write as Celery does in task {}",
+            send.task
+        ));
+    }
     let id = send
         .task_id
         .clone()
@@ -94,7 +105,12 @@ pub fn message_with(
         .map(|s| Value::String(iso(Utc::now() + Duration::seconds(s))));
     let timelimit = json!([send.time_limit, send.soft_time_limit]);
     let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-    let body = json!([send.args, send.kwargs, {"callbacks": null, "errbacks": null, "chain": null, "chord": null}]);
+    // the kwargs dict as the dict it is, never read as a marker (`{"$int": ...}` as a keyword is a dict of one key)
+    let kwargs = match Value::Object(send.kwargs.clone()) {
+        k if py_compat::marker(&k).is_some() => json!({ "$object": k }),
+        k => k,
+    };
+    let body = json!([send.args, kwargs, {"callbacks": null, "errbacks": null, "chain": null, "chord": null}]);
     let mut headers = json!({
         "lang": "py",
         "task": send.task,
@@ -108,8 +124,8 @@ pub fn message_with(
         "timelimit": timelimit,
         "root_id": id,
         "parent_id": null,
-        "argsrepr": saferepr_args(&send.args, REPR_MAXSIZE),
-        "kwargsrepr": saferepr(&Value::Object(send.kwargs.clone()), REPR_MAXSIZE),
+        "argsrepr": saferepr_args(&send.args, REPR_MAXSIZE)?,
+        "kwargsrepr": saferepr(&kwargs, REPR_MAXSIZE)?,
         "origin": format!("gen{}@{}", std::process::id(), host.trim()),
         "ignore_result": false,
         "replaced_task_nesting": 0,
@@ -120,7 +136,8 @@ pub fn message_with(
         headers[*name] = value.clone();
     }
     let envelope = json!({
-        "body": base64(stored_json::dumps(&body).as_bytes()),
+        // (a port's `$codepoints` text as the store's `$utf16`: the same units, which `dumps` writes as kombu does)
+        "body": base64(stored_json::dumps(&stored_json::from_port(body)).as_bytes()),
         "content-encoding": "utf-8",
         "content-type": "application/json",
         "headers": headers,
@@ -191,10 +208,159 @@ async fn publish(queue: &str, payload: &str) -> Result<(), (bool, String)> {
 
 // ------------------------------------------------------------------------------------------------------ saferepr
 
-/// One of celery's `reprstream` tokens.
+/// Whether `message_with` writes these values as Celery writes the Python values they stand for, in the body (kombu's
+/// `json.dumps`) and in `argsrepr`/`kwargsrepr` (`saferepr`): plain JSON, and of the markers a stored document is read
+/// with (`stored_json`) an int past 64 bits (`$int`), NaN and the infinities (`$num`), a text holding half of a surrogate
+/// pair (`$utf16`, or a port's `$codepoints`), and a dict of the document's own that reads like a marker (`$object`).
+/// Any other marker (a port's `$tuple`, `$set`, `$bytes`, ...) is not: a caller hands such a value to Python before
+/// anything is counted, and `message_with` refuses it.
+pub fn writes_exactly(v: &Value) -> bool {
+    match (py_compat::marker(v), v) {
+        (Some(("$int", Value::String(digits))), _) => {
+            // (as `str(int)` writes it: no leading zero, no `-0`)
+            let digits = digits.strip_prefix('-').unwrap_or(digits);
+            !digits.is_empty()
+                && digits.bytes().all(|b| b.is_ascii_digit())
+                && !digits.starts_with('0')
+        }
+        (Some(("$num", Value::String(s))), _) => {
+            matches!(s.as_str(), "NaN" | "Infinity" | "-Infinity")
+        }
+        (Some(("$utf16" | "$codepoints", _)), _) => str_points(v).is_some(),
+        (Some(("$object", Value::Object(m))), _) => m.values().all(writes_exactly),
+        (Some(_), _) => false,
+        (None, Value::Array(items)) => items.iter().all(writes_exactly),
+        (None, Value::Object(m)) => m.values().all(writes_exactly),
+        (None, _) => true,
+    }
+}
+
+/// A text as Python's `str` holds it: its code points (a half of a surrogate pair is one of them). `saferepr` counts its
+/// limit in code points and quotes a text without escaping anything but `'`, so its result may hold such a half.
+type Text = Vec<u32>;
+
+fn text(s: &str) -> Text {
+    s.chars().map(u32::from).collect()
+}
+
+/// The code points of a str value: a plain string, a stored `$utf16` (its units read as `json.loads` reads `\u`
+/// escapes: a high half then a low half is one character) or a port's `$codepoints`; None for any other value.
+fn str_points(v: &Value) -> Option<Text> {
+    let numbers = |items: &[Value]| -> Option<Vec<u32>> {
+        items
+            .iter()
+            .map(|u| u.as_u64().and_then(|u| u32::try_from(u).ok()))
+            .collect()
+    };
+    match (py_compat::marker(v), v) {
+        (None, Value::String(s)) => Some(text(s)),
+        (Some(("$utf16", Value::Array(units))), _) => {
+            let units = numbers(units)?;
+            let mut out = Vec::with_capacity(units.len());
+            let mut i = 0;
+            while let Some(&u) = units.get(i) {
+                match units.get(i + 1) {
+                    Some(&low)
+                        if (0xD800..0xDC00).contains(&u) && (0xDC00..0xE000).contains(&low) =>
+                    {
+                        out.push(0x1_0000 + ((u - 0xD800) << 10) + (low - 0xDC00));
+                        i += 2;
+                    }
+                    _ if u > 0xFFFF => return None,
+                    _ => {
+                        out.push(u);
+                        i += 1;
+                    }
+                }
+            }
+            Some(out)
+        }
+        (Some(("$codepoints", Value::Array(points))), _) => {
+            numbers(points).filter(|p| p.iter().all(|&c| c <= 0x10_FFFF))
+        }
+        _ => None,
+    }
+}
+
+/// A header text as the envelope holds it: a string, or (holding half of a surrogate pair) its UTF-16 units as the store's
+/// `$utf16`, which `stored_json::dumps` writes as kombu's `json.dumps` writes the `str`: each unit past ASCII escaped.
+fn header_text(points: &[u32]) -> Value {
+    if let Some(s) = points
+        .iter()
+        .map(|&c| char::from_u32(c))
+        .collect::<Option<String>>()
+    {
+        return Value::String(s);
+    }
+    let mut units: Vec<u32> = Vec::with_capacity(points.len());
+    for &c in points {
+        if c > 0xFFFF {
+            let c = c - 0x1_0000;
+            units.extend([0xD800 + (c >> 10), 0xDC00 + (c & 0x3FF)]);
+        } else {
+            units.push(c);
+        }
+    }
+    json!({ "$utf16": units })
+}
+
+/// `celery.utils.text.truncate(s, maxlen)`: `s[:maxlen].rsplit(' ', 1)[0] + '...'` once `len(s) >= maxlen` (a limit of 0
+/// cuts nothing).
+fn truncate(s: &[u32], maxlen: i64) -> Text {
+    let n = usize::try_from(maxlen).unwrap_or(0);
+    if n == 0 || s.len() < n {
+        return s.to_vec();
+    }
+    let head = &s[..n];
+    let mut kept = match head.iter().rposition(|&c| c == u32::from(' ')) {
+        Some(at) => head[..at].to_vec(),
+        None => head.to_vec(),
+    };
+    kept.extend(text("..."));
+    kept
+}
+
+/// `_format_chars` of a str: truncated, quoted, each `'` escaped (nothing else is).
+fn quoted(s: &[u32], maxlen: i64) -> Text {
+    let mut out = text("'");
+    for c in truncate(s, maxlen) {
+        if c == u32::from('\'') {
+            out.extend(text("\\'"));
+        } else {
+            out.push(c);
+        }
+    }
+    out.push(u32::from('\''));
+    out
+}
+
+/// `str(val)` of a `numbers.Number` (a bool, an int of any length, a float: NaN and the infinities as `nan`, `inf`,
+/// `-inf`) and `repr(None)`; None for any other value.
+fn scalar(v: &Value) -> Option<String> {
+    Some(match (py_compat::marker(v), v) {
+        (_, Value::Null) => "None".into(),
+        (_, Value::Bool(b)) => (if *b { "True" } else { "False" }).into(),
+        (_, Value::Number(n)) => match (n.as_i64(), n.as_u64()) {
+            (Some(i), _) => i.to_string(),
+            (None, Some(u)) => u.to_string(),
+            _ => py_compat::repr_float(n.as_f64().unwrap_or(f64::NAN)),
+        },
+        (Some(("$int", Value::String(digits))), _) => digits.clone(),
+        (Some(("$num", Value::String(s))), _) => match s.as_str() {
+            "NaN" => "nan".into(),
+            "Infinity" => "inf".into(),
+            "-Infinity" => "-inf".into(),
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+/// One of celery's `reprstream` tokens, the stream held as a stack (next token last).
 enum Tok<'a> {
     /// a literal: its text, whether a cut-off repr drops it (`truncate`), and the depth it changes (`direction`)
-    Lit(&'static str, bool, i32),
+    Lit(&'static str, bool, i64),
+    /// `_key`: a dict's (str) key, written by a `saferepr` of its own: quoted
     Key(&'a str),
     Val(&'a Value),
     /// a tuple (the positional arguments)
@@ -203,41 +369,25 @@ enum Tok<'a> {
     Dirty,
 }
 
-/// `celery.utils.text.truncate`.
-fn truncate(s: &str, maxlen: Option<i64>) -> String {
-    match maxlen {
-        Some(n) if n != 0 && i64::try_from(s.chars().count()).unwrap_or(i64::MAX) >= n => {
-            let head: String = s.chars().take(usize::try_from(n).unwrap_or(0)).collect();
-            let kept = head.rsplit_once(' ').map_or(head.as_str(), |(a, _)| a);
-            format!("{kept}...")
-        }
-        _ => s.to_owned(),
-    }
-}
-
-/// `_format_chars`: a str quoted as celery's saferepr quotes it (only `'` escaped).
-fn quoted(s: &str, maxlen: Option<i64>) -> String {
-    format!("'{}'", truncate(s, maxlen).replace('\'', "\\'"))
-}
-
-/// `celery.utils.saferepr.saferepr(o, maxlen)` (maxlevels 3) of a JSON value as Python holds it: the streaming repr
-/// celery writes as a task's `kwargsrepr`.
-pub fn saferepr(o: &Value, maxlen: i64) -> String {
-    reprstream(Tok::Val(o), maxlen)
+/// `celery.utils.saferepr.saferepr(o, maxlen)` (maxlevels 3) of a JSON value as Python holds it (`writes_exactly`):
+/// the streaming repr celery writes as a task's `kwargsrepr`, as the envelope holds it (`header_text`).
+pub fn saferepr(o: &Value, maxlen: i64) -> Result<Value, String> {
+    reprstream(Tok::Val(o), maxlen).map(|t| header_text(&t))
 }
 
 /// `saferepr(args, maxlen)` of the positional arguments, a tuple: `()`, `(a,)`, `(a, b)`.
-pub fn saferepr_args(args: &[Value], maxlen: i64) -> String {
-    reprstream(Tok::Tuple(args), maxlen)
+pub fn saferepr_args(args: &[Value], maxlen: i64) -> Result<Value, String> {
+    reprstream(Tok::Tuple(args), maxlen).map(|t| header_text(&t))
 }
 
-/// `_saferepr` over `reprstream`, the stream held as a stack (next token last).
-fn reprstream(first: Tok<'_>, maxlen: i64) -> String {
-    const MAXLEVELS: i32 = 3;
-    let mut maxlen = Some(maxlen);
+/// `_saferepr` over `reprstream`: each token written and counted off the limit; once the limit is used up, `, ...` and
+/// the closing literals still in the stream (the token met then is dropped).
+fn reprstream(first: Tok<'_>, maxlen: i64) -> Result<Text, String> {
+    const MAXLEVELS: i64 = 3;
+    let mut maxlen = maxlen;
     let mut stream: Vec<Tok> = vec![first];
     let mut level = 0;
-    let mut out = String::new();
+    let mut out: Text = Vec::new();
     // a container opened into its tokens: its start, each item with the separators, `_dirty`, its end
     fn open<'a>(
         stream: &mut Vec<Tok<'a>>,
@@ -256,78 +406,87 @@ fn reprstream(first: Tok<'_>, maxlen: i64) -> String {
         }
         stream.push(Tok::Lit(start, false, 1));
     }
+    fn listed(items: &[Value]) -> Vec<Vec<Tok<'_>>> {
+        items.iter().map(|x| vec![Tok::Val(x)]).collect()
+    }
     while let Some(tok) = stream.pop() {
-        // `reprstream`: a container is opened into its tokens (or `{...}` past the levels); the rest are yielded
-        let text = match tok {
+        // `reprstream`: a container is opened into its tokens (or `{...}` past the levels); the rest are yielded. A
+        // token met once the limit is used up is dropped: what it would write is not made.
+        let spent = maxlen <= 0;
+        let val: Text = match tok {
             Tok::Dirty => continue,
-            Tok::Lit(text, _, direction) => {
+            Tok::Lit(lit, _, direction) => {
                 level += direction;
-                text.to_owned()
+                text(lit)
             }
-            // (`saferepr(key, maxlen)`: a str key, quoted)
-            Tok::Key(k) => quoted(k, maxlen),
+            _ if spent
+                && !matches!(
+                    tok,
+                    Tok::Tuple(_) | Tok::Val(Value::Array(_) | Value::Object(_))
+                ) =>
+            {
+                Vec::new()
+            }
+            Tok::Key(k) => quoted(&text(k), maxlen),
             Tok::Tuple(items) => {
                 let end = if items.len() == 1 { ",)" } else { ")" };
                 if level >= MAXLEVELS {
-                    truncate(&format!("(...{end}"), maxlen)
+                    truncate(&text(&format!("(...{end}")), maxlen.max(0))
                 } else {
-                    open(
-                        &mut stream,
-                        "(",
-                        end,
-                        items.iter().map(|x| vec![Tok::Val(x)]).collect(),
-                    );
+                    open(&mut stream, "(", end, listed(items));
                     continue;
                 }
             }
-            Tok::Val(v) => match v {
-                Value::String(s) => quoted(s, maxlen),
-                Value::Array(items) => {
+            Tok::Val(v) => {
+                if let Some(points) = str_points(v) {
+                    quoted(&points, maxlen)
+                } else if let Some(plain) = scalar(v) {
+                    truncate(&text(&plain), maxlen)
+                } else {
+                    let dict = match (py_compat::marker(v), v) {
+                        (Some(("$object", Value::Object(inner))), _)
+                        | (None, Value::Object(inner)) => Some(inner),
+                        _ => None,
+                    };
+                    let (start, end, items) = match (dict, v) {
+                        (Some(m), _) => {
+                            let items = m
+                                .iter()
+                                .map(|(k, x)| {
+                                    vec![Tok::Key(k), Tok::Lit(": ", true, 0), Tok::Val(x)]
+                                })
+                                .collect();
+                            ("{", "}", items)
+                        }
+                        (None, Value::Array(items)) => ("[", "]", listed(items)),
+                        _ => {
+                            return Err(format!(
+                                "a value queue.rs does not write as Celery does: {v}"
+                            ));
+                        }
+                    };
                     if level >= MAXLEVELS {
-                        truncate("[...]", maxlen)
+                        truncate(&text(&format!("{start}...{end}")), maxlen.max(0))
                     } else {
-                        open(
-                            &mut stream,
-                            "[",
-                            "]",
-                            items.iter().map(|x| vec![Tok::Val(x)]).collect(),
-                        );
+                        open(&mut stream, start, end, items);
                         continue;
                     }
                 }
-                Value::Object(m) => {
-                    if level >= MAXLEVELS {
-                        truncate("{...}", maxlen)
-                    } else {
-                        let items = m
-                            .iter()
-                            .map(|(k, x)| vec![Tok::Key(k), Tok::Lit(": ", true, 0), Tok::Val(x)])
-                            .collect();
-                        open(&mut stream, "{", "}", items);
-                        continue;
-                    }
-                }
-                // numbers, bools and None: `str(val)` / `repr(val)`, then `truncate`
-                other => truncate(&py_compat::repr(other), maxlen),
-            },
+            }
         };
-        // `_saferepr`: past the length, ", ..." and the closing literals still in the stream (the token met here
-        // is dropped)
-        if maxlen.is_some_and(|n| n <= 0) {
-            out.push_str(", ...");
+        if spent {
+            out.extend(text(", ..."));
             for rest in stream.iter().rev() {
-                if let Tok::Lit(text, false, _) = rest {
-                    out.push_str(text);
+                if let Tok::Lit(lit, false, _) = rest {
+                    out.extend(text(lit));
                 }
             }
             break;
         }
-        out.push_str(&text);
-        if let Some(n) = maxlen.as_mut() {
-            *n -= i64::try_from(text.chars().count()).unwrap_or(i64::MAX);
-        }
+        maxlen -= i64::try_from(val.len()).unwrap_or(i64::MAX);
+        out.extend(val);
     }
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -452,8 +611,15 @@ mod tests {
             .expect("the sends");
         let mut out = String::new();
         for line in sends.lines() {
-            let c: Value = serde_json::from_str(line).expect("a send");
-            let Value::Object(kwargs) = c["kwargs"].clone() else {
+            // (as a stored document is read: an int past 64 bits, NaN, half of a surrogate pair, a dict that reads
+            // like a marker reach `message_with` as the app holds them)
+            let c: Value = stored_json::loads_for_ports(line.as_bytes()).expect("a send");
+            // (a kwargs dict the reading wrapped, as reading like a marker, is the dict it wraps)
+            let kwargs = match py_compat::marker(&c["kwargs"]) {
+                Some(("$object", inner)) => inner.clone(),
+                _ => c["kwargs"].clone(),
+            };
+            let Value::Object(kwargs) = kwargs else {
                 panic!("kwargs: no dict");
             };
             let send = Send {
@@ -492,15 +658,16 @@ mod tests {
         let mut bad = 0;
         let mut n = 0;
         for line in std::fs::read_to_string(path).expect("the cases").lines() {
-            let c: Value = serde_json::from_str(line).expect("a case");
+            let c: Value = stored_json::loads_for_ports(line.as_bytes()).expect("a case");
             let maxlen = c["maxlen"].as_i64().expect("maxlen");
             let got = if c["tuple"] == json!(true) {
                 saferepr_args(c["v"].as_array().expect("a tuple"), maxlen)
             } else {
                 saferepr(&c["v"], maxlen)
             };
+            let got = stored_json::dumps(&got.expect("written"));
             n += 1;
-            if got != c["want"].as_str().expect("want") {
+            if got != stored_json::dumps(&c["want"]) {
                 bad += 1;
                 if bad < 10 {
                     eprintln!("{line}\n  rust {got}");
@@ -515,7 +682,194 @@ mod tests {
     fn saferepr_as_celery_writes_it() {
         for (doc, maxlen, want) in CASES {
             let v: Value = serde_json::from_str(doc).expect("a case");
-            assert_eq!(saferepr(&v, *maxlen), *want, "{doc} at {maxlen}");
+            assert_eq!(saferepr(&v, *maxlen), Ok(json!(want)), "{doc} at {maxlen}");
         }
+    }
+
+    /// `saferepr` of what a stored document holds (read as the app reads it, `stored_json::loads_for_ports`), against
+    /// `celery.utils.saferepr.saferepr(json.loads(doc), maxlen)` (celery 5.4 in the repo venv) as kombu's `json.dumps`
+    /// writes it in the envelope.
+    const MARKED: &[(&str, i64, &str)] = &[
+        (
+            r#"{"n": 12345678901234567890123, "neg": -98765432109876543210, "ok": 9223372036854775808}"#,
+            1024,
+            r#""{'n': 12345678901234567890123, 'neg': -98765432109876543210, 'ok': 9223372036854775808}""#,
+        ),
+        (
+            r#"{"s": "a\udc80b", "t": "\ud83d", "pair": "\ud83d\ude00", "it's": "x'y\udcff"}"#,
+            1024,
+            r#""{'s': 'a\udc80b', 't': '\ud83d', 'pair': '\ud83d\ude00', 'it\\'s': 'x\\'y\udcff'}""#,
+        ),
+        (
+            r#"{"m": {"$int": {"k": "v"}}, "u": {"$utf16": [104]}, "o": {"$object": {"a": 1}}, "n": {"$num": "NaN"}}"#,
+            1024,
+            r#""{'m': {'$int': {'k': 'v'}}, 'u': {'$utf16': [104]}, 'o': {'$object': {'a': 1}}, 'n': {'$num': 'NaN'}}""#,
+        ),
+        (
+            r#"{"x": NaN, "y": Infinity, "z": -Infinity, "l": [NaN, 1e400]}"#,
+            1024,
+            r#""{'x': nan, 'y': inf, 'z': -inf, 'l': [nan, inf]}""#,
+        ),
+        (
+            r#"{"deep": [[[[1]]]], "d": {"a": {"b": {"c": {"d": 1}}}}, "big": {"x": [1000000000000000000000000000000]}}"#,
+            1024,
+            r#""{'deep': [[[...]]], 'd': {'a': {'b': {...}}}, 'big': {'x': [1000000000000000000000000000000]}}""#,
+        ),
+        (
+            r#"{"a": [1, 2, {"b": "\udc80\udc80\udc80\udc80\udc80\udc80\udc80\udc80\udc80\udc80"}]}"#,
+            20,
+            r#""{'a': [1, 2, {'b': '\udc80...', ...]}""#,
+        ),
+    ];
+
+    #[test]
+    fn saferepr_of_stored_values_as_celery_writes_it() {
+        for (doc, maxlen, want) in MARKED {
+            let v = stored_json::loads_for_ports(doc.as_bytes()).expect("a case");
+            let got = saferepr(&v, *maxlen).expect("written");
+            assert_eq!(stored_json::dumps(&got), *want, "{doc} at {maxlen}");
+        }
+        let args = stored_json::loads_for_ports(
+            br#"[12345678901234567890123, "\udc80", {"$tuple": [1]}]"#,
+        )
+        .expect("args");
+        let got = saferepr_args(args.as_array().expect("a list"), 1024).expect("written");
+        assert_eq!(
+            stored_json::dumps(&got),
+            r#""(12345678901234567890123, '\udc80', {'$tuple': [1]})""#
+        );
+    }
+
+    /// Texts and lists cut at the limit, counted in code points as Python counts a `str` (each expectation checked
+    /// against celery's own `saferepr(value, 1024)`).
+    #[test]
+    fn saferepr_cuts_where_celery_cuts() {
+        let of = |doc: &str| {
+            let v = stored_json::loads_for_ports(doc.as_bytes()).expect("a case");
+            stored_json::dumps(&saferepr(&v, 1024).expect("written"))
+        };
+        let quoted = |s: String| stored_json::dumps(&json!(s));
+        assert_eq!(
+            of(&format!(r#"{{"long": "{}"}}"#, "word ".repeat(300))),
+            quoted(format!(
+                "{{'long': '{}...', ...",
+                "word ".repeat(203).trim_end()
+            ))
+        );
+        let ints: Vec<String> = (0..400).map(|i| i.to_string()).collect();
+        assert_eq!(
+            of(&format!(r#"{{"many": [{}]}}"#, ints.join(", "))),
+            quoted(format!("{{'many': [{}, , ...]}}", ints[..225].join(", ")))
+        );
+        assert_eq!(
+            of(&format!(
+                r#"{{"pad": "{}", "n": 123456789012345678901234567890}}"#,
+                "p".repeat(1000)
+            )),
+            quoted(format!(
+                "{{'pad': '{}', 'n': 1234567..., ...",
+                "p".repeat(1000)
+            ))
+        );
+        // a half of a surrogate pair is one code point, a character past the BMP one too
+        for pad in ["p", r"\ud83d\ude00"] {
+            let got = of(&format!(
+                r#"{{"pad": "{}", "s": "ab\udc80cd efgh"}}"#,
+                pad.repeat(1004)
+            ));
+            let shown = pad.repeat(1004);
+            assert_eq!(
+                got,
+                format!(r#""{{'pad': '{shown}', 's': 'ab\udc80...', ...""#)
+            );
+        }
+        assert_eq!(
+            of(&format!(
+                r#"{{"pad": "{}", "s": "a \ud83dxxxxxxxxx"}}"#,
+                "p".repeat(1004)
+            )),
+            quoted(format!("{{'pad': '{}', 's': 'a...', ...", "p".repeat(1004)))
+        );
+    }
+
+    /// The message of a send holding stored values: the body as kombu's `json.dumps` writes it (`kombu.utils.json.dumps`
+    /// in the repo venv), `kwargsrepr` as celery's `saferepr` writes it and kombu escapes it.
+    #[test]
+    fn message_of_stored_values_as_kombu_writes_it() {
+        let kwargs = stored_json::loads_for_ports(
+            br#"{"n": 12345678901234567890123, "s": "a\udc80", "m": {"$int": {"k": "v"}}, "x": NaN, "y": -Infinity}"#,
+        )
+        .expect("kwargs");
+        let Value::Object(kwargs) = kwargs else {
+            panic!("no dict")
+        };
+        let send = Send {
+            task: "worker.tasks.run_simulation",
+            args: vec![],
+            kwargs,
+            task_id: Some("0a10b000-0000-4000-8000-000000000001".into()),
+            soft_time_limit: Some(86400),
+            time_limit: Some(90000),
+            countdown: None,
+        };
+        let (_, _, payload) = message(&send).expect("a message");
+        assert!(payload.contains(
+            r#""kwargsrepr": "{'n': 12345678901234567890123, 's': 'a\udc80', 'm': {'$int': {'k': 'v'}}, 'x': nan, 'y': -inf}""#
+        ));
+        let at = payload.find("\"body\": \"").expect("a body") + 9;
+        let body = &payload[at..at + payload[at..].find('"').expect("its end")];
+        use base64::Engine as _;
+        let body = base64::engine::general_purpose::STANDARD
+            .decode(body)
+            .expect("base64");
+        assert_eq!(
+            String::from_utf8(body).expect("ascii"),
+            r#"[[], {"n": 12345678901234567890123, "s": "a\udc80", "m": {"$int": {"k": "v"}}, "x": NaN, "y": -Infinity}, {"callbacks": null, "errbacks": null, "chain": null, "chord": null}]"#
+        );
+    }
+
+    #[test]
+    fn values_it_does_not_write_are_refused() {
+        for odd in [
+            json!({"$tuple": [1]}),
+            json!([{"$set": []}]),
+            json!({"a": {"$bytes": [1]}}),
+            json!({"$num": "-0"}),
+            json!({"$int": "007"}),
+            json!({"$int": "-0"}),
+        ] {
+            assert!(!writes_exactly(&odd), "{odd}");
+            let mut kwargs = Map::new();
+            kwargs.insert("v".into(), odd.clone());
+            let send = Send {
+                task: "worker.tasks.run_simulation",
+                args: vec![],
+                kwargs,
+                task_id: None,
+                soft_time_limit: None,
+                time_limit: None,
+                countdown: None,
+            };
+            assert!(message(&send).is_err(), "{odd}");
+        }
+        let stored = stored_json::loads_for_ports(
+            br#"{"a": {"$tuple": [1]}, "b": 123456789012345678901234567890, "c": "\ud800", "d": NaN}"#,
+        )
+        .expect("stored");
+        assert!(writes_exactly(&stored));
+        // a keyword named like a marker: the kwargs stay the dict they are
+        let mut kwargs = Map::new();
+        kwargs.insert("$int".into(), json!("5"));
+        let send = Send {
+            task: "worker.tasks.measure_walls",
+            args: vec![],
+            kwargs,
+            task_id: None,
+            soft_time_limit: None,
+            time_limit: None,
+            countdown: None,
+        };
+        let (_, _, payload) = message(&send).expect("a message");
+        assert!(payload.contains(r#""kwargsrepr": "{'$int': '5'}""#));
     }
 }

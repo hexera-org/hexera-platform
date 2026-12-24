@@ -68,17 +68,12 @@ pub(super) fn kept_payload(raw: Option<&str>) -> R<Option<Map<String, Value>>> {
     }
 }
 
-/// Whether queue.rs writes the run's `kwargsrepr` for this payload as Celery does: its `saferepr` reads a stored
-/// document's markers (an int past 64 bits, a dict of the document's own that reads like a marker, half of a surrogate
-/// pair) as plain dicts, so a payload holding one is Python's, decided before anything is written.
+/// Whether queue.rs writes the run's message for this payload as Celery does (`queue::writes_exactly`): plain JSON and
+/// the markers a stored document is read with (an int past 64 bits, NaN and the infinities, half of a surrogate pair, a
+/// dict of the document's own that reads like a marker) are; a payload holding any other marker is Python's, decided
+/// before anything is written.
 pub(super) fn celery_writes(v: &Value) -> bool {
-    match v {
-        Value::Object(m) => {
-            turn_rs::port::dicts::marker(v).is_none() && m.values().all(celery_writes)
-        }
-        Value::Array(items) => items.iter().all(celery_writes),
-        _ => true,
-    }
+    crate::queue::writes_exactly(v)
 }
 
 fn keys(names: &[&str]) -> Value {
@@ -97,6 +92,14 @@ pub(super) async fn dispatch(job_id: uuid::Uuid, payload: &Value) -> R<()> {
         accepted.clone(),
         required.clone(),
     )?;
+    // (no stored document holds a marker queue.rs refuses - review_run.rs and repair_job_state.rs hand such a payload to
+    // Python before counting - so only a port's own could reach here: refused before the payload is kept, never
+    // launched with a message Celery would not write)
+    if !celery_writes(payload) {
+        return Err(format!(
+            "dispatch job {job_text}: a payload value the Celery writer does not write as kombu does"
+        ));
+    }
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     sqlx::query(
         "UPDATE simulation_jobs SET dispatch_payload = $2::text::jsonb, updated_at = now() WHERE simulation_jobs.id = $1",

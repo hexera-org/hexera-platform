@@ -10,6 +10,8 @@
 # the job (as written, in capitals, without hyphens, in braces, as a urn, an unknown id, not an id at all, escaped), its
 # body a goal (standalone, meshing, off, padded, misspelt, too long, absent, not a text), a threshold (none, 0, ints,
 # small and large floats, -0.0, negative, over the bound, a text) and an actor, and the admin key (right, wrong, none).
+# MARKED (0.3) of the valid payloads hold values serde cannot (ints past 64 bits, dicts that read like the store's
+# markers, texts and lists saferepr cuts, deep nesting): the tally says how many of those Rust dispatched.
 # Now and then the Celery queue `simulation_jobs` is made a Redis string, so the launch fails after the commit (Python's
 # 500, the job left pending with its goal).
 #
@@ -70,7 +72,55 @@ QUEUES = ["simulation_jobs", "geometry_checks", "engineer_talk", "celery", "stud
 RUNS = f"{PREFIX}simulation_jobs"
 
 
+#: MARKED (0.3) of the payloads that reach the dispatch carry, in their engine parameters, values a stored document holds
+#: and serde cannot (rust/app/src/stored_json.rs reads them into markers queue.rs writes as Celery does): ints past 64
+#: bits (one spelled 1e400 in the JSON), dicts of the document's own that read like a marker (the engine parameters
+#: themselves now and then), texts and lists past saferepr's 1024 characters, nesting past its three levels.
+MARKED = float(e.get("MARKED", "0.3"))
+MARKER_LIKE = [{"$int": "1"}, {"$int": {"k": "v"}}, {"$utf16": [104, 105]}, {"$num": "NaN"}, {"$num": "x"},
+               {"$object": {"a": 1}}, {"$codepoints": [104]}, {"$tuple": [1, 2]}, {"$set": [1]}, {"$float": "1.0"},
+               {"$dict": [[1, 2]]}, {"$bytes": [1]}, {"$repr": "X", "text": "X()"}, {"$object": "Foo", "attrs": {}}]
+BIGNUM = "__1e400__"  # written as 1e400 in the stored JSON (`stored`)
+LAST_MARKED = [False]
+
+
+def marked_value(d=0):
+    p = r.random()
+    if p < 0.22:
+        return r.choice([12345678901234567890123, -98765432109876543210, 2**63, 2**64 + 7, -2**63 - 1, 10**40,
+                         int("9" * r.randint(19, 200))])
+    if p < 0.44:
+        return r.choice(MARKER_LIKE)
+    if p < 0.52:
+        return " ".join(r.choice(["tail", "it's", "é ü", "x" * 30]) for _ in range(r.randint(150, 400)))
+    if p < 0.6:
+        return list(range(r.randint(100, 400)))
+    if p < 0.62:
+        return BIGNUM
+    if d < 6 and p < 0.82:
+        return {r.choice(["n", "$int", "it's", "deep"]) + str(i): marked_value(d + 1) for i in range(r.randint(1, 3))}
+    if d < 6:
+        return [marked_value(d + 1) for _ in range(r.randint(1, 3))]
+    return 12345678901234567890123
+
+
+def marked(base):
+    """`base` with values only a stored document holds in its engine parameters (LAST_MARKED says so)."""
+    LAST_MARKED[0] = True
+    if r.random() < 0.1:
+        base["engine_params"] = dict(r.choice(MARKER_LIKE))
+    else:
+        base["engine_params"] = {**base["engine_params"], **{f"m{i}": marked_value() for i in range(r.randint(1, 4))}}
+    return base
+
+
+def stored(payload):
+    """The payload as the column is written: JSON, BIGNUM spelled 1e400."""
+    return None if payload is None else json.dumps(payload).replace(json.dumps(BIGNUM), "1e400")
+
+
 def a_payload():
+    LAST_MARKED[0] = False
     base = {"schema_version": 2, "job_id": JOB, "owner_id": "recorder-user", "session_id": SESSION,
             "domain": "bracket", "purpose": "fea", "user_notes": "keep the bore", "request_txt": "mesh it ✓",
             "engine_params": {"element_order": 2, "size_mm": 1.5, "flags": [True, None]}}
@@ -98,7 +148,7 @@ def a_payload():
     elif roll < 0.5:
         base["engine_params"] = {"tol": 1e-05, "big": 123456789012345678901234567890, "looks": {"$num": "x"},
                                  "neg": -0.0}
-    return base
+    return marked(base) if r.random() < MARKED else base
 
 
 def a_path():
@@ -136,7 +186,8 @@ def a_body():
 def a_case():
     return {"status": r.choice(["running"] * 6 + ["pending_review"] * 6 + ["pending", "succeeded", "failed", "cancelled",
                                                                         "queued"]),
-            "org": r.choice([ORG_A, ORG_B]), "payload": a_payload(), "submitted": r.random() < 0.5,
+            "org": r.choice([ORG_A, ORG_B]), "payload": a_payload(), "marked": LAST_MARKED[0],
+            "submitted": r.random() < 0.5,
             "path": a_path(), "body": a_body(),
             "key": r.choice([ADMIN] * 18 + ["wrong-key", None]), "broken_queue": r.random() < 0.06,
             "ctype": r.choice(["application/json"] * 30 + ["text/plain", "application/json; charset=utf-8"])}
@@ -152,7 +203,7 @@ async def apply(db, case):
         "'0a90e000-0000-4000-8000-000000000001', 'local', $4::jsonb, $5::text, "
         "CASE WHEN $5::text IS NULL THEN NULL ELSE '2026-03-05 10:00:30+00'::timestamptz END)",
         uuid.UUID(JOB), uuid.UUID(case["org"]), case["status"],
-        None if case["payload"] is None else json.dumps(case["payload"]), "submitted" if case["submitted"] else None)
+        stored(case["payload"]), "submitted" if case["submitted"] else None)
     Q.delete(RUNS)
     if case["broken_queue"]:
         Q.set(RUNS, "not a list")
@@ -230,7 +281,7 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/standalone" in l]
-    bad, by, tally = 0, {}, {}
+    bad, by, tally, marks = 0, {}, {}, {}
     for rnd in range(int(e.get("ROUNDS", "300"))):
         case = a_case()
         got = []
@@ -248,6 +299,8 @@ async def main():
         (pa, prow, pmsg, pq, pk, _), (ra, rrow, rmsg, rq, rk, by_rust) = got
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         by[k] = by.get(k, 0) + 1
+        if case["marked"]:
+            marks[k] = marks.get(k, 0) + 1
         what = (json.loads(pa[2]).get("detail", "") or "")[:30] if pa[0] != 200 and pa[2].startswith(b"{") else "-"
         tally[f"{pa[0]} {what}"] = tally.get(f"{pa[0]} {what}", 0) + 1
         if not (pa == ra and prow == rrow and pmsg == rmsg and pq == rq and pk == rk):
@@ -270,6 +323,7 @@ async def main():
     await db.close()
     rust_runs = by.get("Rust answered 200", 0)
     print(f"asked {sum(by.values())}, differ {bad}; {dict(sorted(by.items()))}; {dict(sorted(tally.items()))}")
+    print(f"payloads holding a stored marker's value: {dict(sorted(marks.items()))}")
     if not rust_runs:
         print("NOTHING CHECKED: none of Rust's answers was a re-run dispatched")
         return 1

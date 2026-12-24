@@ -74,7 +74,12 @@ URLs as minio-py does (SigV4 query, public endpoint). `audit.rs` writes
 Redis queues (envelope captured from a real `apply_async`; round trip proven by `rust/tools/check_celery_message.py`,
 which decodes a Rust-written message with Celery's own consumer; since 2026-12-23 the bytes are kombu's exactly: json.dumps
 defaults, celery's saferepr for argsrepr/kwargsrepr, no eta for countdown 0; rust/tools/check_queue.sh compares Python's own
-apply_async with queue::message_with, 12,000 sends and 20,000 saferepr cases, 0 differ). Also `db.rs` (Postgres pool from the
+apply_async with queue::message_with, 12,000 sends and 20,000 saferepr cases, 0 differ; since 2026-12-24 it writes the
+store's markers as Celery writes the Python value - ints past 64 bits, NaN/±Infinity, texts holding half of a surrogate pair,
+marker-like dicts - and refuses any other marker (`queue::writes_exactly`): check_queue.sh 2000 sends, 1603 with such values,
+0 differ; review_run and standalone dispatch such payloads in Rust and press_start writes them right: check_review_run 300/0
+differ (28 marker re-runs by Rust), check_standalone 300/0 (10), check_card_press focused run 495/0 (39 of 48 Rust jobs held
+markers), check_cancel 400/0, replay 1182/1182). Also `db.rs` (Postgres pool from the
 same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys are resolved in
 `auth.rs` too (`resolve`; `peek` for pre-count reads: authenticate, the last-used stamp, the plan rate); a unit serves key
 callers once it gates on `auth::left_to_python` (`needs_python` still hands every bearer credential over); a unit that

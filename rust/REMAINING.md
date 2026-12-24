@@ -184,6 +184,17 @@ cad 143k) stays Python by ADR-001.
   non-Celery launcher, unreadable stored JSON, a non-dict payload and a held-repair check the store failed.) `/review/decision` is in Rust with review on and off
   (units/review_decision.rs, the redirect's interpreter on rust/model-inference).
 
+## Known Rust defects to fix (found 2026-12-24)
+
+- `py_compat::repr_float`: the last digit is wrong for some powers of two (2**-44, 2**89, 2**-24, ...; 46 exponents between
+  2**-1017 and 2**976). It re-rounds with `{x:.n$e}` instead of keeping `{:e}`'s shortest digits. It reaches every port
+  that writes a float's repr, plus queue.rs's headers and stored_json's body.
+- opus_turn.rs `enqueue_talk`: drop its saferepr copy and the serde re-parse; publish `queue::message`'s envelope as is
+  (with talk kwargs holding half of a surrogate pair the re-parse fails).
+- A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and
+  generated inputs placed in its inputs.jsonl, which auto mode refused an agent; queue.rs is proven by check_queue.sh and
+  unit tests against Celery's own output instead.
+
 ## Left for the lift itself
 
 - `GET /readyz`: it describes the serving process, including its in-process circuit breakers, which the front

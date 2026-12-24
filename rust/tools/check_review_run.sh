@@ -6,7 +6,9 @@
 # Before each ask a run is written at random: its status (mostly parked) and tenant, its started/ended times, its lease
 # and execution columns, whether a submission was recorded, and a dispatch payload (a valid one, now and then carrying
 # an earlier re-run's directives, a repair goal, or one the run contract refuses: an unknown key, a missing job id, an
-# old schema version, a refused repair goal, none at all, a list, one nested deep); an open park or a closed one or
+# old schema version, a refused repair goal, none at all, a list, one nested deep; MARKED (0.3) of them holding values
+# serde cannot: ints past 64 bits, dicts that read like the store's markers, texts and lists saferepr cuts, deep
+# nesting - the tally says how many of those Rust dispatched); an open park or a closed one or
 # none, with kept operations (named or by op, approved by the engineer with their item, no targets, odd values); and
 # its review items: open, accepted, redirected (one item or a group, fills over several holes, members a group
 # redirect covered), left or unreviewed, triage or change-review items (their held repair's reference complete or not),
@@ -111,11 +113,61 @@ KEPT = [{"name": "sew_faces", "targets": ["fp-001", "fp-002"], "defect_code": "o
         {"name": "sew_faces", "targets": []}, {"name": "", "op": "", "targets": ["fp-005"]}, "sew_faces", None,
         {"name": "fix_small_faces", "targets": "fp6", "source": "engineer", "item_id": ""},
         {"name": "heal_self_intersections", "targets": ["fp-007"], "source": "engineer", "item_id": 7, "x": {"y": [1.5]}},
-        {"name": "sew_faces", "targets": ["é-fp-✓"], "defect_code": "défaut"}]
+        {"name": "sew_faces", "targets": ["é-fp-✓"], "defect_code": "défaut"},
+        {"name": "sew_faces", "targets": ["fp-008"], "source": "engineer", "item_id": "",
+         "x": {"$int": {"k": "v"}}, "n": 12345678901234567890123, "o": {"$object": {"a": [1, 2**70]}}}]
 OPS = ["sew_faces", "fill_planar_hole", "fill_nonplanar_hole", "fix_small_edges", "rebuild_face"]
 
 
+#: MARKED (0.3) of the payloads that reach the dispatch carry, in their engine parameters, values a stored document holds
+#: and serde cannot (rust/app/src/stored_json.rs reads them into markers queue.rs writes as Celery does): ints past 64
+#: bits (one spelled 1e400 in the JSON), dicts of the document's own that read like a marker (the engine parameters
+#: themselves now and then), texts and lists past saferepr's 1024 characters, nesting past its three levels.
+MARKED = float(e.get("MARKED", "0.3"))
+MARKER_LIKE = [{"$int": "1"}, {"$int": {"k": "v"}}, {"$utf16": [104, 105]}, {"$num": "NaN"}, {"$num": "x"},
+               {"$object": {"a": 1}}, {"$codepoints": [104]}, {"$tuple": [1, 2]}, {"$set": [1]}, {"$float": "1.0"},
+               {"$dict": [[1, 2]]}, {"$bytes": [1]}, {"$repr": "X", "text": "X()"}, {"$object": "Foo", "attrs": {}}]
+BIGNUM = "__1e400__"  # written as 1e400 in the stored JSON (`stored`)
+LAST_MARKED = [False]
+
+
+def marked_value(d=0):
+    p = r.random()
+    if p < 0.22:
+        return r.choice([12345678901234567890123, -98765432109876543210, 2**63, 2**64 + 7, -2**63 - 1, 10**40,
+                         int("9" * r.randint(19, 200))])
+    if p < 0.44:
+        return r.choice(MARKER_LIKE)
+    if p < 0.52:
+        return " ".join(r.choice(["tail", "it's", "é ü", "x" * 30]) for _ in range(r.randint(150, 400)))
+    if p < 0.6:
+        return list(range(r.randint(100, 400)))
+    if p < 0.62:
+        return BIGNUM
+    if d < 6 and p < 0.82:
+        return {r.choice(["n", "$int", "it's", "deep"]) + str(i): marked_value(d + 1) for i in range(r.randint(1, 3))}
+    if d < 6:
+        return [marked_value(d + 1) for _ in range(r.randint(1, 3))]
+    return 12345678901234567890123
+
+
+def marked(base):
+    """`base` with values only a stored document holds in its engine parameters (LAST_MARKED says so)."""
+    LAST_MARKED[0] = True
+    if r.random() < 0.1:
+        base["engine_params"] = dict(r.choice(MARKER_LIKE))
+    else:
+        base["engine_params"] = {**base["engine_params"], **{f"m{i}": marked_value() for i in range(r.randint(1, 4))}}
+    return base
+
+
+def stored(payload):
+    """The payload as the column is written: JSON, BIGNUM spelled 1e400."""
+    return None if payload is None else json.dumps(payload).replace(json.dumps(BIGNUM), "1e400")
+
+
 def a_payload():
+    LAST_MARKED[0] = False
     base = {"schema_version": 2, "job_id": JOB, "owner_id": "recorder-user", "session_id": SESSION,
             "domain": "bracket", "purpose": "fea", "user_notes": "keep the bore", "request_txt": "mesh it ✓",
             "engine_params": {"element_order": 2, "size_mm": 1.5, "flags": [True, None]}}
@@ -141,7 +193,7 @@ def a_payload():
         return [["schema_version", 2], ["job_id", JOB]]
     elif roll < 0.42:
         base["engine_params"] = {"deep": json.loads("[" * 230 + "]" * 230)}
-    return base
+    return marked(base) if r.random() < MARKED else base
 
 
 def a_decision(k, items_so_far):
@@ -200,7 +252,7 @@ def a_case():
     return {"status": r.choice(["pending_review"] * 12 + ["running", "succeeded", "pending", "cancelled", "failed"]),
             "org": r.choice([ORG_A] * 12 + [ORG_B]), "park": r.choice(["open"] * 10 + ["closed", None]),
             "kept": r.choice([[], [], r.sample(KEPT, r.randint(1, 4)), None, {"odd": 1}]),
-            "items": items + [other], "payload": a_payload(), "times": times,
+            "items": items + [other], "payload": a_payload(), "marked": LAST_MARKED[0], "times": times,
             "lease": r.choice([None, (uuid.UUID("0de2f000-0000-4000-8000-000000000001"), "exec-1")]), "submitted": r.random() < 0.6,
             "objects": r.choice(["both"] * 6 + ["record", "step", "none"]), "broken_queue": r.random() < 0.08,
             "apply_all": json.dumps({"action": "apply_all", "group_key": r.choice(
@@ -229,7 +281,7 @@ async def apply(db, case):
         "CASE WHEN $8::text IS NULL THEN NULL ELSE '2026-03-05 12:00:00+00'::timestamptz END, $9::text, "
         "CASE WHEN $9::text IS NULL THEN NULL ELSE '2026-03-05 10:00:30+00'::timestamptz END)",
         uuid.UUID(JOB), uuid.UUID(case["org"]), case["status"], started, ended,
-        None if case["payload"] is None else json.dumps(case["payload"]), lease and lease[0], lease and lease[1],
+        stored(case["payload"]), lease and lease[0], lease and lease[1],
         "submitted" if case["submitted"] else None)
     for pid, status, at in ((OLD_PARK, "closed", "2026-03-05 10:05:00+00"),
                             (OPEN_PARK, case["park"], "2026-03-05 10:10:00+00")):
@@ -371,7 +423,7 @@ async def main():
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/review/run" in l]
     decisions = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/review/decision" in l]
-    bad, by, tally, model_asked, applied = 0, {}, {}, 0, {}
+    bad, by, tally, model_asked, applied, marks = 0, {}, {}, 0, {}, {}
     for rnd in range(int(e.get("ROUNDS", "300"))):
         case = a_case()
         got = []
@@ -405,6 +457,8 @@ async def main():
         ra = ra[0] + ((ra[1][0] if ra[1] else None),)
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         by[k] = by.get(k, 0) + 1
+        if case["marked"]:
+            marks[k] = marks.get(k, 0) + 1
         model_asked += bool(pask) + bool(rask)
         what = (json.loads(pa[2]).get("detail", "") or "")[:28] if pa[0] != 202 and pa[2].startswith(b"{") else "-"
         tally[f"{pa[0]} {what}"] = tally.get(f"{pa[0]} {what}", 0) + 1
@@ -427,6 +481,7 @@ async def main():
     rust_runs = by.get("Rust answered 202", 0)
     print(f"asked {sum(by.values())}, differ {bad}, provider requests {model_asked}; {dict(sorted(by.items()))}; "
           f"{dict(sorted(tally.items()))}; apply_all first: {applied}")
+    print(f"payloads holding a stored marker's value: {dict(sorted(marks.items()))}")
     if not rust or not rust_runs:
         print("NOTHING CHECKED: Rust answered no ask, or none of its answers was a re-run dispatched")
         return 1

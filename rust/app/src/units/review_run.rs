@@ -14,8 +14,8 @@
 //! Python's, foreseen from reads before anything is counted: a launcher other than Celery, a run whose stored JSON
 //! (items, the park's kept operations, the dispatch payload) this model does not read exactly or nests past 200 levels,
 //! a dispatch payload that is neither a dict nor empty (`dict(...)` of it is Python's), and directives the port refuses
-//! (where Python raises), and a payload holding a value queue.rs's `saferepr` does not write as Celery does (an int
-//! past 64 bits, a dict that reads like a marker, half of a surrogate pair: `run_dispatch::celery_writes`). Under the lock, a run that reads so otherwise than foreseen is handed back, the count given
+//! (where Python raises), and a payload holding a value queue.rs's `saferepr` does not write as Celery does (a marker
+//! no stored document produces, such as `$tuple` or `$bytes`: `queue::writes_exactly` through `run_dispatch::celery_writes`). Under the lock, a run that reads so otherwise than foreseen is handed back, the count given
 //! back and nothing written, and so is an approval whose held repair the store could not be asked about (minio-py
 //! tries a failing store again; this asks once): Python asks it. The whole route runs in its own task, the hand-back
 //! included, so a client that goes away does not cut it short; the park's lock is let go (rolled back) before an
