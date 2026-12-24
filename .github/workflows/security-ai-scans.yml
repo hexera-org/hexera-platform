@@ -147,7 +147,6 @@ jobs:
           retention-days: 90
   artex:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.run_artex
-    needs: [shannon]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
@@ -285,7 +284,6 @@ jobs:
 
   nuclei:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.run_nuclei
-    needs: [artex]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
