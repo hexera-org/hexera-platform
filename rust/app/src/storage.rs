@@ -158,7 +158,7 @@ pub fn normalize_key(object_key: &str) -> Result<String, String> {
 pub async fn stat_size(object_key: &str) -> Result<i64, String> {
     let key = normalize_key(object_key)?;
     let res = internal("HEAD", &key, None).await?;
-    if !res.status().is_success() {
+    if !minio_ok(res.status()) {
         return Err(format!("minio stat failed for {key}: {}", res.status()));
     }
     Ok(res
@@ -213,20 +213,33 @@ async fn internal_with(
         .map_err(|e| format!("minio {method} failed for {key}: {e}"))
 }
 
+/// Whether minio-py takes an answer as a success (`Minio._url_open`: `response.status in [200, 204, 206]`). Any other
+/// status, another 2xx included, is an error there: an S3 error the status names (a HEAD's 404 is `NoSuchKey`), else
+/// `ServerError` or `InvalidResponseError`, which the store raises as its `StorageError`.
+fn minio_ok(status: reqwest::StatusCode) -> bool {
+    matches!(status.as_u16(), 200 | 204 | 206)
+}
+
 /// `MinioStore.exists`: whether an object is stored at the key.
 pub async fn exists(key: &str) -> Result<bool, String> {
     let res = internal("HEAD", key, None).await?;
-    match res.status().as_u16() {
-        200..=299 => Ok(true),
-        404 => Ok(false),
-        other => Err(format!("minio exists failed for {key}: {other}")),
+    present(res.status()).ok_or_else(|| format!("minio exists failed for {key}: {}", res.status()))
+}
+
+/// What `MinioStore.exists` makes of its HEAD's status: stored (200, 204, 206), not stored (404: minio-py's
+/// `NoSuchKey`), else None (its `StorageError`: another 2xx too, which minio-py takes for no success).
+fn present(status: reqwest::StatusCode) -> Option<bool> {
+    match status.as_u16() {
+        404 => Some(false),
+        _ if minio_ok(status) => Some(true),
+        _ => None,
     }
 }
 
 /// `MinioStore.get_bytes`.
 pub async fn get_bytes(key: &str) -> Result<Vec<u8>, String> {
     let res = internal("GET", key, None).await?;
-    if !res.status().is_success() {
+    if !minio_ok(res.status()) {
         return Err(format!("minio download failed for {key}: {}", res.status()));
     }
     res.bytes()
@@ -238,7 +251,7 @@ pub async fn get_bytes(key: &str) -> Result<Vec<u8>, String> {
 /// `MinioStore.upload_file` of a small payload.
 pub async fn put_bytes(key: &str, data: Vec<u8>, content_type: &str) -> Result<(), String> {
     let res = internal("PUT", key, Some((data, content_type))).await?;
-    if !res.status().is_success() {
+    if !minio_ok(res.status()) {
         return Err(format!("minio upload failed for {key}: {}", res.status()));
     }
     Ok(())
@@ -270,7 +283,7 @@ pub async fn read_object(key: &str) -> Result<Vec<u8>, ReadError> {
     let res = internal("GET", key, None)
         .await
         .map_err(|_| ReadError::Storage)?;
-    if res.status().is_success() {
+    if minio_ok(res.status()) {
         return res
             .bytes()
             .await
@@ -306,7 +319,7 @@ pub async fn stat_object(key: &str) -> Result<i64, ReadError> {
         .await
         .map_err(|_| ReadError::Storage)?;
     match res.status().as_u16() {
-        200..=299 => Ok(res
+        200 | 204 | 206 => Ok(res
             .headers()
             .get(reqwest::header::CONTENT_LENGTH)
             .and_then(|v| v.to_str().ok())
@@ -321,7 +334,7 @@ pub async fn stat_object(key: &str) -> Result<i64, ReadError> {
 /// S3's DELETE answers 204 for it); `Err` is the `StorageError` it raises.
 pub async fn delete_object(key: &str) -> Result<(), String> {
     let res = internal("DELETE", key, None).await?;
-    if !res.status().is_success() {
+    if !minio_ok(res.status()) {
         return Err(format!("minio delete failed for {key}: {}", res.status()));
     }
     Ok(())
@@ -377,7 +390,7 @@ pub async fn upload_range(
     let status = res.status();
     let text = res.text().await.map_err(|e| e.to_string())?;
     let upload_id = match xml_text(&text, "UploadId") {
-        Some(id) if status.is_success() => id,
+        Some(id) if minio_ok(status) => id,
         _ => {
             return Err(format!(
                 "minio upload failed for {key}: initiate answered {status}"
@@ -404,7 +417,7 @@ pub async fn upload_range(
                 .and_then(|v| v.to_str().ok())
                 .map(str::to_owned);
             match etag {
-                Some(etag) if res.status().is_success() => etags.push(etag),
+                Some(etag) if minio_ok(res.status()) => etags.push(etag),
                 _ => return Err(format!("minio upload failed for {key}: part {number} answered {}", res.status())),
             }
             offset += size;
@@ -427,7 +440,7 @@ pub async fn upload_range(
         .await?;
         let status = res.status();
         let text = res.text().await.map_err(|e| e.to_string())?;
-        if !status.is_success() || text.contains("<Error>") {
+        if !minio_ok(status) || text.contains("<Error>") {
             return Err(format!("minio upload failed for {key}: complete answered {status}"));
         }
         Ok(())
@@ -556,7 +569,8 @@ pub async fn create_if_absent(
             }
         };
         let status = res.status().as_u16();
-        if matches!(status, 200 | 201) || (!google && (200..300).contains(&status)) {
+        // GCS: `_goog4_create`'s `resp.status in (200, 201)`; S3/MinIO: `client._execute`, minio-py's successes alone
+        if (google && matches!(status, 200 | 201)) || (!google && minio_ok(res.status())) {
             return Ok(true);
         }
         if matches!(status, 409 | 412) {
@@ -596,7 +610,22 @@ pub async fn create_if_absent(
 
 #[cfg(test)]
 mod tests {
-    use super::error_code;
+    use super::{error_code, minio_ok, present};
+
+    #[test]
+    fn only_minio_pys_successes_count_as_stored() {
+        let at = |n: u16| reqwest::StatusCode::from_u16(n).expect("a status");
+        for n in [200, 204, 206] {
+            assert!(minio_ok(at(n)));
+            assert_eq!(present(at(n)), Some(true));
+        }
+        assert_eq!(present(at(404)), Some(false));
+        // other 2xx are minio-py's ServerError (a HEAD has no body to read an error from): the store's StorageError
+        for n in [201, 202, 203, 205, 207, 299, 301, 304, 403, 409, 500, 503] {
+            assert!(!minio_ok(at(n)), "{n}");
+            assert_eq!(present(at(n)), None, "{n}");
+        }
+    }
 
     #[test]
     fn error_code_reads_the_s3_error_code() {

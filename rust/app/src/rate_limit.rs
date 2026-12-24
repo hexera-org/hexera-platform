@@ -4,7 +4,7 @@
 //! `<REDIS_KEY_PREFIX>rl:<identity>:<minute>` (`adapters/rate_limit/redis.py`), expiring after 90 s.
 
 use std::net::SocketAddr;
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::{ConnectInfo, Request};
@@ -151,10 +151,15 @@ fn caller_identity(req: &Request, s: &Settings) -> (String, bool) {
     (format!("addr:{}", client_address(req, s)), false)
 }
 
-/// What one request is counted against: `(Redis key, ceiling)` per bucket, in the original's order.
+/// What one request is counted against: `(Redis key, ceiling)` per bucket, in the original's order. A clone shares
+/// what `enforce` counted (`counted`), so a unit that keeps a clone gives back exactly those counts (`refund`).
+#[derive(Clone)]
 pub struct Plan {
     buckets: Vec<(String, i64)>,
     now: f64,
+    /// The keys `enforce` incremented, once it ran: none when Redis failed before (fail-open), part when it failed
+    /// part way. `None` until then.
+    counted: Arc<Mutex<Option<Vec<String>>>>,
 }
 
 /// Decide the buckets from the request alone (no I/O), so the request is not held across awaits.
@@ -196,13 +201,24 @@ pub fn plan(req: &Request) -> Option<Plan> {
         .into_iter()
         .map(|(bucket, ceiling)| (format!("{}rl:{bucket}:{window}", s.key_prefix), ceiling))
         .collect();
-    Some(Plan { buckets, now })
+    Some(Plan {
+        buckets,
+        now,
+        counted: Arc::default(),
+    })
 }
 
 /// Count the request: `Some(429 response)` when it is over a limit, `None` to go on. Fails open, as
 /// the original does, when Redis cannot be reached.
 pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
-    let Plan { buckets, now } = plan?;
+    let Plan {
+        buckets,
+        now,
+        counted,
+    } = plan?;
+    if let Ok(mut c) = counted.lock() {
+        *c = Some(Vec::new());
+    }
     let s = settings().ok()?;
     let mut conn = s
         .redis
@@ -219,6 +235,11 @@ pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
             .query_async(&mut conn)
             .await
             .ok()?;
+        if let Ok(mut c) = counted.lock()
+            && let Some(keys) = c.as_mut()
+        {
+            keys.push(key.clone());
+        }
         if n == 1 {
             let _: () = redis::cmd("EXPIRE")
                 .arg(&key)
@@ -241,22 +262,135 @@ pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
 }
 
 /// Give back the count `enforce` made for a request a unit hands to the original only after counting it (the original's
-/// middleware counts every request it receives: one request, one count). The request's buckets as `plan` names them
-/// now; every one with a ceiling was counted when `enforce` let the request through.
+/// middleware counts every request it receives: one request, one count; it never gives one back). A clone of the plan
+/// `enforce` counted with gives back exactly the keys it incremented: none when it failed open, and in the minute it
+/// counted in. A plan made again (`plan` called a second time) names the request's buckets as of now, every one with a
+/// ceiling, which can miss: a count made in the minute before, or never made (Redis down when counting). Either way a
+/// key is only decremented while it holds a count (`GIVE_BACK`): a window that expired meanwhile, or one never
+/// counted in, is not made again as a negative key with no expiry, which the original's counters never hold.
 pub async fn refund(plan: Option<Plan>) {
-    let Some(Plan { buckets, .. }) = plan else {
+    let Some(Plan {
+        buckets, counted, ..
+    }) = plan
+    else {
         return;
     };
-    let Some(s) = settings().ok() else { return };
-    let Some(client) = s.redis.as_ref() else {
+    give_back(given_back(&buckets, &counted)).await;
+}
+
+/// Give a count back, in advance, for a request about to go to the original that is already counted here (a unit's
+/// own read of Python's answer after its request was counted): the plan's buckets with a ceiling that hold a count.
+/// The keys given back, for `refund_except` once the original has counted, or `put_back` if it never got the request.
+pub async fn take_back(plan: Option<Plan>) -> Vec<String> {
+    let Some(Plan {
+        buckets, counted, ..
+    }) = plan
+    else {
+        return Vec::new();
+    };
+    give_back(given_back(&buckets, &counted)).await
+}
+
+/// `refund` of the plan's buckets except those already given back (`take_back`).
+pub async fn refund_except(plan: Option<Plan>, taken: &[String]) {
+    let Some(Plan {
+        buckets, counted, ..
+    }) = plan
+    else {
         return;
     };
-    let Ok(mut conn) = client.get_multiplexed_async_connection().await else {
+    let keys = given_back(&buckets, &counted)
+        .into_iter()
+        .filter(|k| !taken.contains(k))
+        .collect();
+    give_back(keys).await;
+}
+
+/// The counts `take_back` gave back, made again (the original never received the request).
+pub async fn put_back(taken: &[String]) {
+    let Some(mut conn) = connection().await else {
         return;
     };
-    for (key, ceiling) in buckets {
-        if ceiling > 0 {
-            let _: Result<i64, _> = redis::cmd("DECR").arg(&key).query_async(&mut conn).await;
+    for key in taken {
+        let _: Result<i64, _> = redis::cmd("INCR").arg(key).query_async(&mut conn).await;
+    }
+}
+
+async fn connection() -> Option<redis::aio::MultiplexedConnection> {
+    settings()
+        .ok()?
+        .redis
+        .as_ref()?
+        .get_multiplexed_async_connection()
+        .await
+        .ok()
+}
+
+/// One count given back to each key that holds one (`GIVE_BACK`); the keys it was given back to.
+async fn give_back(keys: Vec<String>) -> Vec<String> {
+    if keys.is_empty() {
+        return keys;
+    }
+    let Some(mut conn) = connection().await else {
+        return Vec::new();
+    };
+    let mut done = Vec::new();
+    for key in keys {
+        let left: Result<Option<i64>, _> = redis::cmd("EVAL")
+            .arg(GIVE_BACK)
+            .arg(1)
+            .arg(&key)
+            .query_async(&mut conn)
+            .await;
+        if matches!(left, Ok(Some(_))) {
+            done.push(key);
         }
+    }
+    done
+}
+
+/// The keys `refund` gives a count back to: those `enforce` incremented when it ran on this plan (or a clone), else
+/// every bucket with a ceiling.
+fn given_back(buckets: &[(String, i64)], counted: &Mutex<Option<Vec<String>>>) -> Vec<String> {
+    match counted.lock().ok().and_then(|c| c.clone()) {
+        Some(keys) => keys,
+        None => buckets
+            .iter()
+            .filter(|(_, ceiling)| *ceiling > 0)
+            .map(|(key, _)| key.clone())
+            .collect(),
+    }
+}
+
+/// `DECR` of a key that holds a positive count, else nothing (one step, so no other request's count comes between).
+const GIVE_BACK: &str = "local n = tonumber(redis.call('GET', KEYS[1])) \
+if n and n > 0 then return redis.call('DECR', KEYS[1]) end return nil";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_clone_gives_back_what_was_counted_and_a_plan_made_again_its_buckets() {
+        let plan = Plan {
+            buckets: vec![
+                ("rl:global:7".into(), 10),
+                ("rl:addr:a:7".into(), 0),
+                ("rl:user:u:7".into(), 5),
+            ],
+            now: 420.0,
+            counted: Arc::default(),
+        };
+        let kept = plan.clone();
+        assert_eq!(
+            given_back(&kept.buckets, &kept.counted),
+            ["rl:global:7", "rl:user:u:7"],
+            "never counted: the buckets with a ceiling"
+        );
+        // what `enforce` does when Redis fails after the first count, and when it fails before any
+        *plan.counted.lock().expect("lock") = Some(vec!["rl:global:7".into()]);
+        assert_eq!(given_back(&kept.buckets, &kept.counted), ["rl:global:7"]);
+        *plan.counted.lock().expect("lock") = Some(Vec::new());
+        assert!(given_back(&kept.buckets, &kept.counted).is_empty());
     }
 }

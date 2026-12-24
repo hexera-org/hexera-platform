@@ -14,9 +14,10 @@
 //!
 //! Not the same, beyond the chat socket's transport list:
 //! - hyper writes a `date` header on the 500 that uvicorn's does not;
-//! - Python reads the whole job row through its model (a column its types cannot hold, such as a year past 9999,
-//!   raises there: the 500, or no terminal close later) where this reads the status and the stored result; the stored
-//!   result is read as `json.loads` reads it, at a direct call's recursion limit (the model's own stack may differ);
+//! - Python reads the whole job row through its model (with its artifacts and its geometry source), this the columns
+//!   whose read can raise there (a date past year 9999 or before year 1, the JSONB columns: the 500, or no terminal
+//!   close later); the JSONB columns are read as `json.loads` reads them, at a direct call's recursion limit (the
+//!   model's own stack may differ);
 //! - a trace event, or a stored result, holding a character in U+10F800..U+10FFFF: the projection and closing ports
 //!   carry half a surrogate pair in that range and refuse a real one, so the socket ends (1000) where Python sends;
 //! - `str()` of a trace event's id, agent or name nested within a level or two of the recursion limit raises in
@@ -41,7 +42,7 @@ use sqlx::Row;
 use tokio::time::Instant;
 
 use super::chat_push_frame::{
-    Client, Heard, MAX_SIZE, close, consume, deep, linger, on_big_stack, plain_handshake,
+    Client, Heard, MAX_SIZE, close, consume, deep, escaped, linger, on_big_stack, plain_handshake,
     recursion_error, refused, refused_unscanned, session_deadline,
 };
 use super::projects::to_python;
@@ -74,30 +75,85 @@ fn prefixed(name: &str) -> String {
     format!("{}{name}", optional_env("REDIS_KEY_PREFIX", ""))
 }
 
-/// The job's status and stored result when it is the owner's (`JobRepository.get_for_owner`, no organisation).
+/// SQL true when asyncpg cannot hand the timestamptz `col` to Python: outside `datetime`'s years 1 to 9999 in UTC
+/// (`OverflowError: date value out of range`; the infinities are read as `datetime.max` and `datetime.min`).
+pub(super) fn date_out(col: &str) -> String {
+    format!(
+        "({col} IS NOT NULL AND isfinite({col}) AND ({col} < '0001-01-01 00:00:00+00' OR {col} >= '10000-01-01 00:00:00+00'))"
+    )
+}
+
+/// SQL true when a date of the geometry source `table`'s row names (loaded with the row: `lazy="selectin"`) is one
+/// Python's read raises on.
+pub(super) fn source_dates_out(table: &str) -> String {
+    let dates = ["created_at", "purged_at", "purge_claimed_at"]
+        .map(|c| date_out(&format!("geometry_sources.{c}")))
+        .join(" OR ");
+    format!(
+        "EXISTS (SELECT 1 FROM geometry_sources WHERE geometry_sources.id = {table}.geometry_source_id AND ({dates}))"
+    )
+}
+
+/// SQL true when Python's model read of a `simulation_jobs` row (`JobRepository.get_for_owner`: the row with its
+/// artifacts and its geometry source) raises on a date.
+pub(super) fn job_dates_out() -> String {
+    let own = [
+        "created_at",
+        "updated_at",
+        "started_at",
+        "ended_at",
+        "pipeline_submitted_at",
+        "lease_acquired_at",
+        "lease_heartbeat_at",
+        "lease_expires_at",
+        "pipeline_deadline_at",
+    ]
+    .map(|c| date_out(&format!("simulation_jobs.{c}")))
+    .join(" OR ");
+    let artifacts = ["created_at", "updated_at"]
+        .map(|c| date_out(&format!("artifacts.{c}")))
+        .join(" OR ");
+    format!(
+        "({own} OR EXISTS (SELECT 1 FROM artifacts WHERE artifacts.job_id = simulation_jobs.id AND ({artifacts})) \
+         OR {})",
+        source_dates_out("simulation_jobs")
+    )
+}
+
+/// The job's status and stored result when it is the owner's (`JobRepository.get_for_owner`, no organisation). Err
+/// where Python's model read of the row raises: a date it cannot hold, or a JSONB column `json.loads` raises on
+/// (`dispatch_payload` here, the stored result by its callers, which read it).
 async fn job_of(job: uuid::Uuid, owner: &str) -> Result<Option<(String, Option<String>)>, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
-    let row = sqlx::query(
-        "SELECT simulation_jobs.status::text AS status, simulation_jobs.final_result::text AS final_result \
+    let row = sqlx::query(&format!(
+        "SELECT simulation_jobs.status::text AS status, simulation_jobs.final_result::text AS final_result, \
+         simulation_jobs.dispatch_payload::text AS dispatch_payload, {} AS dates_out \
          FROM simulation_jobs \
          WHERE simulation_jobs.id = $1 AND simulation_jobs.owner_id = $2",
-    )
+        job_dates_out()
+    ))
     .bind(job)
     .bind(owner)
     .fetch_optional(pool)
     .await
     .map_err(|e| e.to_string())?;
-    row.map(|r| {
-        let col = |e: sqlx::Error| e.to_string();
-        Ok((
-            r.try_get("status").map_err(col)?,
-            r.try_get("final_result").map_err(col)?,
-        ))
-    })
-    .transpose()
+    let Some(r) = row else {
+        return Ok(None);
+    };
+    let col = |e: sqlx::Error| e.to_string();
+    if r.try_get::<bool, _>("dates_out").map_err(col)? {
+        return Err("OverflowError: date value out of range".into());
+    }
+    let payload: Option<String> = r.try_get("dispatch_payload").map_err(col)?;
+    let deep = payload.as_deref().is_some_and(deep);
+    on_big_stack(deep, move || final_result(payload).map(|_| ())).await??;
+    Ok(Some((
+        r.try_get("status").map_err(col)?,
+        r.try_get("final_result").map_err(col)?,
+    )))
 }
 
-/// The job's stored result as the model reads it (`json.loads` of the JSONB's text): Err where that raises (an int
+/// A JSONB column of the job as the model reads it (`json.loads` of the JSONB's text): Err where that raises (an int
 /// past the digit limit, nesting past the recursion limit; the model's read raises with it).
 fn final_result(text: Option<String>) -> Result<Value, String> {
     let Some(text) = text else {
@@ -133,6 +189,11 @@ pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request)
     // an absolute-form target is no path Starlette routes (websockets hands it on whole): its 403, nothing read
     if req.uri().scheme().is_some() || req.uri().authority().is_some() {
         return refused();
+    }
+    // Starlette routes the percent-decoded path (`scope["path"]`), the router here the path as sent: an escaped one
+    // may be another route's in Python (`/ws/chat%2F<sid>/stream` is the chat socket's) or none, so it is Python's
+    if escaped(&req) {
+        return to_python(req).await;
     }
     // a credential whose compare raises in Python is Python's; so is a path a regex reads with a final newline, and a
     // handshake uvicorn or websockets answers otherwise

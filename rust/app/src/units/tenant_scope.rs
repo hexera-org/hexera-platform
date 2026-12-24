@@ -302,6 +302,14 @@ async fn ws_ticket(req: Request, kind: Ticket, job_id: String) -> Response {
     if job_id.ends_with('\n') {
         return to_python(req).await;
     }
+    // the model's read of the row raising is Python's 500 after counting: a row whose read raises or may (or that the
+    // peek cannot read) is Python's, decided before counting
+    if v4_uuid(&job_id)
+        && let Credential::Resolved(p) = auth::resolve(req.headers()).await
+        && !matches!(read_may_raise(kind, &p, &job_id).await, Ok(false))
+    {
+        return to_python(req).await;
+    }
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);
@@ -324,13 +332,7 @@ async fn ws_ticket(req: Request, kind: Ticket, job_id: String) -> Response {
     let Some(pool) = crate::db::pool() else {
         return python_api::server_error("tenant_scope", "database settings unreadable");
     };
-    let (where_, arg) = match uuid::Uuid::parse_str(&p.organization_id) {
-        Ok(org) => (
-            format!("{table}.organization_id = $1::uuid"),
-            org.to_string(),
-        ),
-        Err(_) => (format!("{table}.owner_id = $1"), p.owner_id.clone()),
-    };
+    let (where_, arg) = scope_of(table, &p);
     let found: Result<Option<(uuid::Uuid,)>, _> = sqlx::query_as(&format!(
         "SELECT {table}.id FROM {table} WHERE {table}.id = $2::uuid AND {where_}"
     ))
@@ -361,6 +363,104 @@ async fn ws_ticket(req: Request, kind: Ticket, job_id: String) -> Response {
             &json!({ "detail": unavailable }),
         ),
     }
+}
+
+/// `tenant_scope.scope(Model, owner_id, organization_id)`: the row's organisation when the caller names one, else its
+/// owner; the condition (its argument is `$1`) and the argument.
+fn scope_of(table: &str, p: &Principal) -> (String, String) {
+    match uuid::Uuid::parse_str(&p.organization_id) {
+        Ok(org) => (
+            format!("{table}.organization_id = $1::uuid"),
+            org.to_string(),
+        ),
+        Err(_) => (format!("{table}.owner_id = $1"), p.owner_id.clone()),
+    }
+}
+
+/// How deep a stored JSONB document may nest for the ticket routes to answer here: `json.loads` in the model's read
+/// raises near its recursion limit (thousands of levels, moving with the stack), so a deeper one is Python's.
+const TICKET_DEPTH: usize = 1000;
+
+/// Whether `json.loads` may raise on a stored JSONB text (Postgres writes every number in full, so `1e5000` is an
+/// int of 5001 digits): a run of more than 4300 digits (`int`'s digit limit; strings and fractions counted too) or
+/// nesting past `TICKET_DEPTH`. Loose on purpose: a row it names is handed to Python, which is always its answer.
+fn may_raise(text: &str) -> bool {
+    text.as_bytes()
+        .split(|b| !b.is_ascii_digit())
+        .any(|run| run.len() > 4300)
+        || standard_reading::depth(text) > TICKET_DEPTH
+}
+
+/// SQL: the JSONB column `col`'s text when `may_raise` could hold for it (a run of 250 digits, or more than
+/// `TICKET_DEPTH` brackets), else null.
+fn risky(col: &str) -> String {
+    format!(
+        "CASE WHEN {col}::text ~ '[0-9]{{250}}' \
+         OR octet_length({col}::text) - octet_length(translate({col}::text, '[{{', '')) > {TICKET_DEPTH} \
+         THEN {col}::text END"
+    )
+}
+
+/// Whether the model's read of the row a ticket is asked for (`JobRepository.get_for_owner`: the job with its
+/// artifacts and geometry source; `SessionRepository.get_for_owner`: the session with its geometry source) raises
+/// or may: a date it cannot hold, or a JSONB column `may_raise` names. False when the caller has no such row.
+async fn read_may_raise(kind: Ticket, p: &Principal, id: &str) -> Result<bool, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (table, columns, dates) = match kind {
+        Ticket::Job => (
+            "simulation_jobs",
+            vec!["final_result", "dispatch_payload"],
+            super::trace_policy::job_dates_out(),
+        ),
+        Ticket::Chat => (
+            "chat_sessions",
+            vec![
+                "messages",
+                "intake_patches",
+                "engine_params",
+                "intake_gate",
+                "user_notes",
+                "attachments",
+                "llm_metadata",
+            ],
+            format!(
+                "({} OR {} OR {})",
+                super::trace_policy::date_out("chat_sessions.created_at"),
+                super::trace_policy::date_out("chat_sessions.updated_at"),
+                super::trace_policy::source_dates_out("chat_sessions")
+            ),
+        ),
+    };
+    let (where_, arg) = scope_of(table, p);
+    let texts: Vec<String> = columns
+        .iter()
+        .map(|c| risky(&format!("{table}.{c}")))
+        .collect();
+    let row = sqlx::query(&format!(
+        "SELECT {dates} AS dates_out, {} FROM {table} WHERE {table}.id = $2::uuid AND {where_}",
+        texts.join(", ")
+    ))
+    .bind(arg)
+    .bind(id.to_lowercase())
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(r) = row else {
+        return Ok(false);
+    };
+    let col = |e: sqlx::Error| e.to_string();
+    if r.try_get::<bool, _>("dates_out").map_err(col)? {
+        return Ok(true);
+    }
+    for i in 1..=columns.len() {
+        if r.try_get::<Option<String>, _>(i)
+            .map_err(col)?
+            .is_some_and(|t| may_raise(&t))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// `RedisWsTicketStore.issue`: `secrets.token_urlsafe(32)` under `<prefix>wsticket:<ticket>`, value
@@ -472,10 +572,10 @@ fn pick_of(value: &str) -> &'static str {
 }
 
 /// `GET /api/v1/organization/meshing-standard` (`meshing_standard_service.view`). A standard that
-/// was read and has words shows the reader's own understanding (`MS.understood`), drawn before counting: in Rust
-/// when the model layer is installed (units/standard_reading.rs), else by the geometry service. Lines Rust does not
-/// draw exactly, and lines Python's response cannot encode (a lone surrogate), are Python's, as is a read standard
-/// with words and neither the model layer nor the service; decided before counting.
+/// was read and has words shows the reader's own understanding (`MS.understood`), drawn before counting
+/// (`page_lines`: in Rust when the model layer is installed, else, and for lines Rust does not draw exactly, by the
+/// geometry service). Lines neither draws (no service, or it failed), lines whose drawing raises in Python, and lines
+/// Python's response cannot encode (a lone surrogate) are Python's, decided before counting.
 async fn meshing_standard(req: Request) -> Response {
     let mut drawn = None;
     let peeked = match auth::resolve(req.headers()).await {
@@ -484,21 +584,11 @@ async fn meshing_standard(req: Request) -> Response {
                 Ok(Some(row))
                     if was_read(row.1.as_ref()) && !py_compat::strip(&row.0).is_empty() =>
                 {
-                    if crate::models::ready() {
-                        match row
-                            .1
-                            .as_ref()
-                            .map(|r| standard_reading::understood(&row.0, r))
-                        {
-                            Some(Ok(standard_reading::Drawn::Lines(lines)))
-                                if !standard_reading::held_in(&lines.to_string()) =>
-                            {
-                                drawn = Some(lines);
-                            }
-                            _ => return to_python(req).await,
+                    match page_lines(&row.0, row.1.as_ref()).await {
+                        Ok(Some(lines)) if !standard_reading::held_in(&lines.to_string()) => {
+                            drawn = Some(lines);
                         }
-                    } else if !crate::geometry::configured() {
-                        return to_python(req).await;
+                        _ => return to_python(req).await,
                     }
                     Some(Some(row))
                 }
@@ -555,13 +645,16 @@ async fn meshing_standard(req: Request) -> Response {
     )
     .await
     {
-        Ok(view) => respond(StatusCode::OK, &view),
+        Ok(Some(view)) => respond(StatusCode::OK, &view),
+        // lines no longer drawn here: the organisation was joined after the read before counting
+        Ok(None) => python_api::server_error("tenant_scope", "lines not drawn here"),
         Err(e) => python_api::server_error("tenant_scope", e),
     }
 }
 
 /// `meshing_standard_service.view_of` for a stored row: a read standard with words has the reader's own
-/// understanding (`MS.understood`): `drawn` when the caller drew it, else drawn now (`page_lines`).
+/// understanding (`MS.understood`): `drawn` when the caller drew it, else drawn now (`page_lines`). None when the
+/// lines are not drawn here (Python's to draw).
 async fn standard_view(
     text: &str,
     reading: Option<&Value>,
@@ -570,7 +663,7 @@ async fn standard_view(
     shell: &str,
     shell_set: bool,
     drawn: Option<Value>,
-) -> Result<Value, String> {
+) -> Result<Option<Value>, String> {
     let read = was_read(reading);
     let words = !py_compat::strip(text).is_empty();
     let status = if !words {
@@ -582,11 +675,14 @@ async fn standard_view(
     };
     let lines = match (read && words, drawn) {
         (true, Some(lines)) => lines,
-        (true, None) => page_lines(text, reading).await?,
+        (true, None) => match page_lines(text, reading).await? {
+            Some(lines) => lines,
+            None => return Ok(None),
+        },
         (false, _) => json!([]),
     };
     let pick = pick_of(shell);
-    Ok(json!({
+    Ok(Some(json!({
         "text": text,
         "lines": lines,
         "status": status,
@@ -594,29 +690,36 @@ async fn standard_view(
         "shell_elements_set": shell_set || pick == "triangles",
         "updated_by": if updated_by.is_empty() { Value::Null } else { json!(updated_by) },
         "updated_at": iso_utc(updated_at),
-    }))
+    })))
 }
 
-/// `MS.understood(text, reading)`: in Rust when the model layer is installed (units/standard_reading.rs), else, and
-/// for lines Rust does not draw exactly, by the geometry service (an error without one: only a save reaches here
-/// then, its reading made in Rust, and Python would have drawn them). Lines holding a lone surrogate's stand-in
-/// are returned as they are: the save answers Python's 500 for them.
-async fn page_lines(text: &str, reading: Option<&Value>) -> Result<Value, String> {
-    if crate::models::ready() {
-        if let Some(r) = reading
-            && let standard_reading::Drawn::Lines(lines) = standard_reading::understood(text, r)?
-        {
-            return Ok(lines);
-        }
-        if !crate::geometry::configured() {
-            return Err(
-                "meshing standard: lines Rust does not draw exactly, and no geometry service"
-                    .into(),
-            );
-        }
+/// `MS.understood(text, reading)`: in Rust when the model layer is installed (units/standard_reading.rs), else by the
+/// geometry service. None when they are not drawn here: lines only Python draws exactly (`drawn_by_python`: arguments
+/// nested past what Rust draws, where Python's own drawing raises at a depth that moves with its stack, so not the
+/// service's either; or holding U+10F800..U+10FFFF), no service, or a call of it that failed (Python draws them in
+/// process, so a failure of the service is no answer of Python's). Err where the port says Python's drawing raises.
+/// Lines holding a lone surrogate's stand-in are returned as they are: Python's response cannot encode them (its 500).
+async fn page_lines(text: &str, reading: Option<&Value>) -> Result<Option<Value>, String> {
+    if reading.is_some_and(standard_reading::drawn_by_python) {
+        return Ok(None);
+    }
+    if crate::models::ready()
+        && let Some(r) = reading
+        && let standard_reading::Drawn::Lines(lines) = standard_reading::understood(text, r)?
+    {
+        return Ok(Some(lines));
+    }
+    if !crate::geometry::configured() {
+        return Ok(None);
     }
     let args = json!({ "text": text, "reading": reading });
-    Ok(crate::geometry::call("standard_lines", &args).await?)
+    match crate::geometry::call("standard_lines", &args).await {
+        Ok(lines) => Ok(Some(lines)),
+        Err(e) => {
+            eprintln!("meshing standard: the geometry service drew no lines ({e})");
+            Ok(None)
+        }
+    }
 }
 
 /// `datetime.isoformat()` of a UTC timestamp as Postgres hands it back (microseconds only when there are any).
@@ -671,33 +774,79 @@ fn standard_body(
     Some((text, kind, set))
 }
 
+/// The most of a meshing-standard body read here; a longer one goes to Python whole (pydantic reads any length:
+/// extra keys are ignored, a text past 24,000 characters is its 422).
+const STANDARD_BODY_MOST: usize = 1024 * 1024;
+
+/// The body, read whole, when it is at most `most` bytes; else the request as it came, for Python: the bytes read so
+/// far, then the rest as it arrives (never held whole here).
+async fn body_within(
+    parts: axum::http::request::Parts,
+    body: axum::body::Body,
+    most: usize,
+) -> Result<(axum::http::request::Parts, axum::body::Bytes), Box<Request>> {
+    use futures_util::StreamExt;
+    let mut stream = body.into_data_stream();
+    let mut read = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        match chunk {
+            Ok(chunk) => {
+                read.extend_from_slice(&chunk);
+                if read.len() > most {
+                    let head = futures_util::stream::iter([Ok::<_, axum::Error>(
+                        axum::body::Bytes::from(read),
+                    )]);
+                    let whole = axum::body::Body::from_stream(head.chain(stream));
+                    return Err(Box::new(Request::from_parts(parts, whole)));
+                }
+            }
+            // the client broke off: Python reads what came, and so meets the same end
+            Err(e) => {
+                let head = futures_util::stream::iter([
+                    Ok(axum::body::Bytes::from(read)),
+                    Err::<axum::body::Bytes, _>(e),
+                ]);
+                return Err(Box::new(Request::from_parts(
+                    parts,
+                    axum::body::Body::from_stream(head),
+                )));
+            }
+        }
+    }
+    Ok((parts, axum::body::Bytes::from(read)))
+}
+
 /// `PUT /api/v1/organization/meshing-standard` (`meshing_standard_service.save`). No words: Quads clears the
 /// standard, Triangles keeps the switch with no words and no reading (audited as cleared). Words: the reading kept
-/// with the same words, else read now by the builder model (units/standard_reading.rs on rust/model-inference; the
-/// geometry service's own reading when the model layer is not installed); the model is asked outside any
-/// transaction and its answer never decides whether the words are saved. The page's lines for a read standard
-/// (`MS.understood`) are drawn in Rust too when the model layer is installed (standard-lines-rs), else by the
-/// geometry service: with neither, words are Python's, and so are words holding U+10F800..U+10FFFF (the notes ports
-/// carry lone surrogates there). Lines holding a lone surrogate from the model's answer are Python's 500 after the
-/// row and the audit line are written (its response cannot encode them). The save runs to its end in a task of its
-/// own, as uvicorn runs Python's handler to its end when the client goes.
+/// with the same words, else read now by the builder model (units/standard_reading.rs on rust/model-inference); the
+/// model is asked outside any transaction and its answer never decides whether the words are saved. Words are
+/// Python's, decided before counting, when the model layer is not installed (Python reads them in process: a reading
+/// asked of the geometry service could fail where Python's does not), and when they hold U+10F800..U+10FFFF (the
+/// notes ports carry lone surrogates there); so is a body past `STANDARD_BODY_MOST` bytes, streamed to it. The page's
+/// lines for a read standard (`MS.understood`) are drawn in Rust (standard-lines-rs), else by the geometry service;
+/// when neither draws them (a reading nested past what Rust draws, or holding those characters, and no service or a
+/// failed call) they are Python's: once the row is written, Python's own view of it (`python_view`). Lines holding a
+/// lone surrogate from the model's answer are Python's 500 after the row and the audit line are written (its response
+/// cannot encode them). The save runs to its end in a task of its own, as uvicorn runs Python's handler to its end
+/// when the client goes.
 async fn save_standard(req: Request) -> Response {
     let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-        return respond(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            &json!({ "detail": "body too large" }),
-        );
+    let (parts, bytes) = match body_within(parts, body, STANDARD_BODY_MOST).await {
+        Ok(read) => read,
+        Err(whole) => return to_python(*whole).await,
     };
     let Some((words, kind, set)) = standard_body(&parts.headers, &bytes) else {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     };
     if !words.is_empty()
-        && ((!crate::models::ready() && !crate::geometry::configured())
-            || words.chars().any(|c| u32::from(c) >= 0x10_F800))
+        && (!crate::models::ready() || words.chars().any(|c| u32::from(c) >= 0x10_F800))
     {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     }
+    let client = parts
+        .extensions
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .map_or_else(|| "unknown".to_owned(), |c| c.0.ip().to_string());
     let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
@@ -735,12 +884,18 @@ async fn save_standard(req: Request) -> Response {
             .execute(pool)
             .await
             .map_err(|e| e.to_string())
-            .map(|_| json!({ "text": "", "lines": [], "status": "empty", "shell_elements": "quads",
-                             "shell_elements_set": false, "updated_by": null, "updated_at": null }))
+            .map(|_| (json!({ "text": "", "lines": [], "status": "empty", "shell_elements": "quads",
+                             "shell_elements_set": false, "updated_by": null, "updated_at": null }), false))
         } else {
-            save_words(pool, org, &owner_id, &words, kind, chosen).await
+            // (a view from Python is its own answer, already encoded: no stand-in for a lone surrogate is in it, and a
+            // character in U+10F800..U+10FFFF there is that character)
+            match save_words(pool, org, &owner_id, &words, kind, chosen).await {
+                Ok(Some(view)) => Ok((view, false)),
+                Ok(None) => python_view(&headers, &client).await.map(|v| (v, true)),
+                Err(e) => Err(e),
+            }
         };
-        if let Ok(view) = &got {
+        if let Ok((view, _)) = &got {
             let saved = view["status"] != "empty";
             crate::audit::record_with(
                 if saved {
@@ -758,18 +913,78 @@ async fn save_standard(req: Request) -> Response {
         got
     });
     match task.await {
-        // a lone surrogate in the lines: Python's response cannot encode it
-        Ok(Ok(view)) if standard_reading::held_in(&view.to_string()) => {
+        // a lone surrogate in the lines drawn here: Python's response cannot encode it
+        Ok(Ok((view, false))) if standard_reading::held_in(&view.to_string()) => {
             python_api::server_error("tenant_scope", "lines holding a lone surrogate")
         }
-        Ok(Ok(view)) => respond(StatusCode::OK, &view),
+        Ok(Ok((view, _))) => respond(StatusCode::OK, &view),
         Ok(Err(e)) => python_api::server_error("tenant_scope", e),
         Err(e) => python_api::server_error("tenant_scope", e.to_string()),
     }
 }
 
-/// The words saved with their reading (`standard_repo.put`), and the page's view of the row as saved. No words
-/// (Triangles set): no reading.
+/// The settings page's view of the standard just saved, from Python (`read_meshing_standard`: `view_of` of the same
+/// row, which is what `save` answers with), for lines not drawn here. Python's middleware counts the read: that
+/// count is given back in the buckets it is counted in (before Python counts it, see below), so the save stays counted
+/// once. Python is sent the save's headers (none about the body or its encoding; one X-Forwarded-For: the save's, else
+/// the caller's address `client`), so its `client_address` and `rate_limit::plan` name the save's buckets. Err for any
+/// answer but 200 (Python's drawing raised: its 500 with no audit line).
+async fn python_view(headers: &axum::http::HeaderMap, client: &str) -> Result<Value, String> {
+    use axum::http::{HeaderValue, header};
+    let original = python_api::original().ok_or("the original is not running")?;
+    let mut get = Request::new(axum::body::Body::empty());
+    *get.uri_mut() = axum::http::Uri::from_static("/api/v1/organization/meshing-standard");
+    let sent = get.headers_mut();
+    for (name, value) in headers {
+        if ![
+            header::CONTENT_TYPE,
+            header::CONTENT_LENGTH,
+            header::CONTENT_ENCODING,
+            header::TRANSFER_ENCODING,
+            header::ACCEPT_ENCODING,
+            header::EXPECT,
+        ]
+        .contains(name)
+            && name.as_str() != "x-forwarded-for"
+        {
+            sent.append(name.clone(), value.clone());
+        }
+    }
+    // the save's own forwarded hops when it had them, else its socket's address: Python's `client_address` then names
+    // the address the save was counted under
+    let hops = headers
+        .get("x-forwarded-for")
+        .map_or_else(|| client.as_bytes().to_vec(), |v| v.as_bytes().to_vec());
+    sent.insert(
+        "x-forwarded-for",
+        HeaderValue::from_bytes(&hops).map_err(|e| e.to_string())?,
+    );
+    // the read's count is given back before Python makes it, where the save's own count holds it (the save was just
+    // counted in these buckets), so a save at its ceiling is not refused its view; a bucket with nothing to give back
+    // (a minute that turned during the model's reading) is given back once Python has counted it
+    let lent = crate::rate_limit::plan(&get);
+    let taken = crate::rate_limit::take_back(lent.clone()).await;
+    let answer = original::proxy(State(original), get).await;
+    let status = answer.status();
+    if status == StatusCode::BAD_GATEWAY {
+        // the front door's own answer: Python counted nothing, so what was taken back is put back
+        crate::rate_limit::put_back(&taken).await;
+    } else {
+        crate::rate_limit::refund_except(lent, &taken).await;
+    }
+    let body = axum::body::to_bytes(answer.into_body(), 64 * 1024 * 1024)
+        .await
+        .map_err(|e| e.to_string())?;
+    if status != StatusCode::OK {
+        return Err(format!("meshing standard: Python's view answered {status}"));
+    }
+    crate::stored_json::loads(&body)
+        .ok_or_else(|| "meshing standard: Python's view unreadable".into())
+}
+
+/// The words saved with their reading (`standard_repo.put`), and the page's view of the row as saved (None when its
+/// lines are not drawn here). No words (Triangles set): no reading. Words reach here only with the model layer
+/// installed (`save_standard`).
 async fn save_words(
     pool: &sqlx::PgPool,
     org: uuid::Uuid,
@@ -777,21 +992,14 @@ async fn save_words(
     words: &str,
     kind: &str,
     chosen: bool,
-) -> Result<Value, String> {
+) -> Result<Option<Value>, String> {
     let reading = if words.is_empty() {
         Value::Null
     } else {
+        // read here on rust/model-inference (units/standard_reading.rs)
         let row = standard_row(org).await?;
-        if crate::models::ready() {
-            // read here on rust/model-inference (units/standard_reading.rs)
-            let kept = row.as_ref().map(|r| (r.0.as_str(), r.1.as_ref()));
-            standard_reading::reading(words, owner_id, kept).await?
-        } else {
-            let args = json!({ "text": words, "user_id": owner_id,
-                               "row_text": row.as_ref().map(|r| r.0.clone()),
-                               "row_reading": row.and_then(|r| r.1) });
-            crate::geometry::call("standard_reading", &args).await?
-        }
+        let kept = row.as_ref().map(|r| (r.0.as_str(), r.1.as_ref()));
+        standard_reading::reading(words, owner_id, kept).await?
     };
     let updated_by: String = owner_id.chars().take(320).collect();
     let (text, saved, by, at, shell, shell_set) = sqlx::query_as::<

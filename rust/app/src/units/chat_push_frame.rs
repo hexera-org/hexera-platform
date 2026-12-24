@@ -74,6 +74,11 @@ pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request)
     if req.uri().scheme().is_some() || req.uri().authority().is_some() {
         return refused();
     }
+    // Starlette routes the percent-decoded path (`scope["path"]`), the router here the path as sent: an escaped one
+    // (`/ws/chat/<a>%2F<b>/stream` is no route in Python) is Python's
+    if escaped(&req) {
+        return to_python(req).await;
+    }
     if sid.contains('\n') || !plain_handshake(&req) {
         return to_python(req).await;
     }
@@ -101,6 +106,12 @@ pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request)
             let _ = socket.send(close(1000, "")).await;
             linger(&mut socket).await;
         })
+}
+
+/// Whether the request's path holds a percent escape: Starlette matches routes against the decoded path, which may
+/// name another route than the one the path as sent reached here (or none).
+pub(super) fn escaped(req: &Request) -> bool {
+    req.uri().path().contains('%')
 }
 
 /// Starlette's refusal of a socket closed before it was accepted, as websockets writes it: 403, no body, plain text,

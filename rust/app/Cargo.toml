@@ -16,7 +16,7 @@ tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal
 futures-util = { version = "0.3", default-features = false }
 intake-formats-rs = { path = "../intake-formats-rs", default-features = false }
 serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtrip"] }
-redis = { version = "0.32", features = ["tokio-comp", "aio"] }
+redis = { version = "0.32", features = ["tokio-comp", "aio", "tokio-rustls-comp"] }
 sha2 = "0.10"
 hmac = "0.12"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "json", "uuid"] }

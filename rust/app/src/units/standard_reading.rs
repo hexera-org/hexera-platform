@@ -159,7 +159,7 @@ pub fn held_in(text: &str) -> bool {
 }
 
 /// The deepest `[`/`{` nesting of a JSON text, strings aside.
-fn depth(text: &str) -> usize {
+pub fn depth(text: &str) -> usize {
     let (mut d, mut most, mut in_str, mut esc) = (0usize, 0usize, false, false);
     for c in text.chars() {
         match (in_str, esc, c) {
@@ -185,13 +185,19 @@ fn escapes_held(text: &str) -> bool {
     low.contains("\\udbfe") || low.contains("\\udbff")
 }
 
-/// `MS.understood(text, reading)` for a stored or new reading with words (`view_of`'s `read`).
-pub fn understood(text: &str, reading: &Value) -> Result<Drawn, String> {
+/// Whether a reading's lines are Python's alone to draw: arguments nested past `DEPTH` (where Python's drawing raises
+/// moves with the stack it runs on: the geometry service's is not the API's) or holding U+10F800..U+10FFFF.
+pub fn drawn_by_python(reading: &Value) -> bool {
     let args = reading
         .get("arguments")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    if depth(args) > DEPTH || held(args) || escapes_held(args) {
+    depth(args) > DEPTH || held(args) || escapes_held(args)
+}
+
+/// `MS.understood(text, reading)` for a stored or new reading with words (`view_of`'s `read`).
+pub fn understood(text: &str, reading: &Value) -> Result<Drawn, String> {
+    if drawn_by_python(reading) {
         return Ok(Drawn::Python);
     }
     // on a thread of its own with a stack of `STACK` (a tokio worker's 2 MiB is near its end for arguments a
