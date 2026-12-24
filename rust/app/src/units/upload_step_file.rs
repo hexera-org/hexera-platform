@@ -114,7 +114,7 @@ pub(super) fn kind_of(value: Option<&str>) -> Kind {
 }
 
 /// `kind_of` on the request's headers: a repeated or unreadable `Content-Type` is Python's.
-fn content_kind(headers: &HeaderMap) -> Kind {
+pub(super) fn content_kind(headers: &HeaderMap) -> Kind {
     let mut all = headers.get_all(header::CONTENT_TYPE).iter();
     let first = all.next();
     if all.next().is_some() {
@@ -161,7 +161,7 @@ impl Source for [u8] {
     }
 }
 
-struct FileSource(std::fs::File, u64);
+pub(super) struct FileSource(pub(super) std::fs::File, pub(super) u64);
 
 impl Source for FileSource {
     fn size(&self) -> u64 {
@@ -172,18 +172,18 @@ impl Source for FileSource {
     }
 }
 
-fn read<S: Source + ?Sized>(src: &S, offset: u64, len: u64) -> std::io::Result<Vec<u8>> {
+pub(super) fn read<S: Source + ?Sized>(src: &S, offset: u64, len: u64) -> std::io::Result<Vec<u8>> {
     let mut buf = vec![0u8; usize::try_from(len).map_err(std::io::Error::other)?];
     src.read_exact_at(&mut buf, offset)?;
     Ok(buf)
 }
 
-fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+pub(super) fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     hay.windows(needle.len()).position(|w| w == needle)
 }
 
 /// The first `needle` at or after `from`, read a megabyte at a time.
-fn find_from<S: Source + ?Sized>(
+pub(super) fn find_from<S: Source + ?Sized>(
     src: &S,
     from: u64,
     needle: &[u8],
@@ -203,7 +203,7 @@ fn find_from<S: Source + ?Sized>(
 }
 
 /// Starlette's `_user_safe_decode` with the default charset: UTF-8, else latin-1.
-fn user_safe_decode(raw: &[u8]) -> String {
+pub(super) fn user_safe_decode(raw: &[u8]) -> String {
     match std::str::from_utf8(raw) {
         Ok(s) => s.to_owned(),
         Err(_) => raw.iter().map(|&b| char::from(b)).collect(),
@@ -212,7 +212,7 @@ fn user_safe_decode(raw: &[u8]) -> String {
 
 /// `Content-Disposition: form-data; name="N"; filename="F"` as `parse_options_header` reads it: (N, F); `None` for
 /// any other spelling (a text field among them).
-fn disposition(value: &[u8]) -> Option<(String, String)> {
+pub(super) fn disposition(value: &[u8]) -> Option<(String, String)> {
     let rest = value.strip_prefix(b"form-data; name=\"")?;
     let q = rest.iter().position(|&b| b == b'"')?;
     let (name, rest) = (&rest[..q], &rest[q + 1..]);
@@ -300,9 +300,9 @@ pub(super) fn parse<S: Source + ?Sized>(boundary: &[u8], src: &S) -> std::io::Re
 }
 
 /// The request body on this process's disk, removed when dropped.
-struct Spool {
-    path: PathBuf,
-    len: u64,
+pub(super) struct Spool {
+    pub(super) path: PathBuf,
+    pub(super) len: u64,
 }
 
 impl Drop for Spool {
@@ -312,7 +312,7 @@ impl Drop for Spool {
 }
 
 impl Spool {
-    async fn write(body: axum::body::Body) -> Result<Self, String> {
+    pub(super) async fn write(body: axum::body::Body) -> Result<Self, String> {
         let path = std::env::temp_dir().join(format!("hexera-step-file-{}", uuid::Uuid::new_v4()));
         let mut file = tokio::fs::File::create(&path)
             .await
@@ -329,7 +329,7 @@ impl Spool {
     }
 
     /// The body again, for Python: streamed from the spool, which goes when it has been read.
-    fn into_body(self) -> Result<axum::body::Body, String> {
+    pub(super) fn into_body(self) -> Result<axum::body::Body, String> {
         let file = std::fs::File::open(&self.path).map_err(|e| e.to_string())?;
         let file = tokio::fs::File::from_std(file);
         let left = self.len;

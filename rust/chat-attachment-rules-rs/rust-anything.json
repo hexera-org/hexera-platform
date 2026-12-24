@@ -1,0 +1,81 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/chat_attachment_rules.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "chat-attachment-rules-rs",
+  "exports": [
+    {
+      "name": "clean_name",
+      "file": "src/meshpipeline/application/chat_attachment_rules.py",
+      "line": 63,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fallback",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"pasted.png\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "public",
+      "file": "src/meshpipeline/application/chat_attachment_rules.py",
+      "line": 74,
+      "params": [
+        {
+          "name": "attachment_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "entry",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sniffed",
+      "file": "src/meshpipeline/application/chat_attachment_rules.py",
+      "line": 78,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/application/chat_attachment_rules.py",
+  "files": 3,
+  "fingerprint": "518bd9d95084a704",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/chat_attachment_rules.py": "66082a7a7b8e08fc693bb259cc880c2cd06e07d7d0e867c5215c61028522f7a0"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 865,
+  "cases_hash": "5cb7d64cbc67c768",
+  "coverage": {
+    "lines": 49,
+    "reached": 43,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/chat_attachment_rules.py",
+        "lines": 49,
+        "reached": 43,
+        "missed": "31-35, 41"
+      }
+    ]
+  },
+  "generated": 865,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/chat-attachment-rules-rs",
+      "--messages",
+      "--inputs",
+      "rust/chat-attachment-rules-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

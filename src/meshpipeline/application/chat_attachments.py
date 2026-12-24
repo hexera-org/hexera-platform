@@ -30,6 +30,19 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from meshpipeline.application.chat_attachment_rules import (  # noqa: F401 - moved there; every caller reads them here
+    _CONTROL,
+    _MARKUP,
+    DOCX_BODY,
+    DOCX_MIME,
+    DOCX_XML_MAX_BYTES,
+    PUBLIC_KEYS,
+    _is_docx,
+    clean_name,
+    public,
+    sniff,
+)
+
 logger = logging.getLogger(__name__)
 
 KIND_IMAGE = "image"
@@ -57,10 +70,6 @@ TOO_BIG_IMAGE = "That picture is too large: 10 MB is the most."
 TOO_BIG_FILE = "That file is too large: 20 MB is the most."
 NOT_ACCEPTED = "That kind of file cannot be attached. Pictures, PDF, Word, email and text files can."
 BAD_DOCX = "That Word file could not be read."
-#: A Word file: where its text is, how large that part may be, and its type.
-DOCX_BODY = "word/document.xml"
-DOCX_XML_MAX_BYTES = 30 * 1024 * 1024
-DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 EMPTY = "That file is empty."
 TOO_MANY_PIXELS = "That picture is too large to read. Attach a smaller screenshot."
 BAD_IMAGE = "That picture could not be read. Attach it again as a PNG or JPG."
@@ -121,56 +130,6 @@ class Read:
     cut: bool = False
     width: int | None = None
     height: int | None = None
-
-
-# #
-# checking by bytes
-# #
-
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
-_MARKUP = re.compile(rb"^\s*<(?:!doctype|html|svg|\?xml|script|head|body|iframe)", re.IGNORECASE)
-
-
-def _is_docx(data: bytes) -> bool:
-    if not data.startswith(b"PK\x03\x04"):
-        return False
-    try:
-        with zipfile.ZipFile(io.BytesIO(data)) as z:
-            return DOCX_BODY in z.namelist()
-    except (zipfile.BadZipFile, OSError, ValueError):
-        return False
-
-
-def sniff(data: bytes) -> str | None:
-    """What the bytes are - "png" / "jpeg" / "webp" / "pdf" / "docx" / "text" - or None. Never the name."""
-    if _is_docx(data):
-        return "docx"
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "jpeg"
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "webp"
-    if data[:1024].lstrip().startswith(b"%PDF-"):
-        return "pdf"
-    if b"\x00" in data or _MARKUP.match(data[:2048].lstrip(b"\xef\xbb\xbf")):
-        return None
-    try:
-        text = data.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
-    # text is words: a control character other than a tab, a line end or a page break means binary (an archive's
-    # "PK" and two control bytes, an executable's header) whatever it decodes to
-    if _CONTROL.search(text):
-        return None
-    return "text"
-
-
-def clean_name(name: Any, fallback: str = "pasted.png") -> str:
-    """The name the user sees: the last part of what the browser sent, no control characters, at most 120 long."""
-    base = re.split(r"[\\/]", str(name or ""))[-1]
-    base = "".join(ch for ch in base if ch.isprintable()).strip()
-    return base[:120] or fallback
 
 
 # #
@@ -351,8 +310,6 @@ def new_id() -> str:
 
 _ID = re.compile(r"^[0-9a-f]{16}$")
 
-#: The row a message or note carries and the browser is sent: never an object key, a hash or the bytes.
-PUBLIC_KEYS = ("id", "kind", "name", "mime", "bytes", "pages", "chars", "cut", "width", "height")
 
 
 def entry_for(attachment_id: str, name: str, got: Read, *, session_id: Any) -> dict:
@@ -369,10 +326,6 @@ def entry_for(attachment_id: str, name: str, got: Read, *, session_id: Any) -> d
     else:
         entry.update(width=got.width, height=got.height)
     return entry
-
-
-def public(attachment_id: str, entry: Mapping) -> dict:
-    return {"id": attachment_id, **{k: entry[k] for k in PUBLIC_KEYS[1:] if entry.get(k) is not None}}
 
 
 def index_of(session: Any) -> dict:

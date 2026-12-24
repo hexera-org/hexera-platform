@@ -195,6 +195,7 @@ pub fn router() -> Router<Original> {
         .route("/api/v1/billing/plan", any(path_28))
         .route("/api/v1/billing/plans", any(path_29))
         .route("/api/v1/billing/portal", any(path_30))
+        .route("/api/v1/chat/attachments", any(path_112))
         .route(
             "/api/v1/chat/attachments/{session_id}/{attachment_id}",
             any(path_31),
@@ -561,6 +562,14 @@ async fn path_29(State(original): State<Original>, req: Request) -> Response {
 async fn path_30(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "POST" => route_67(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/chat/attachments` a unit answers; every other method goes on as it came.
+async fn path_112(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "POST" => route_118(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -1759,6 +1768,13 @@ async fn route_47(State(original): State<Original>, req: Request) -> Response {
         req,
     )
     .await
+}
+
+async fn route_118(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("UPLOAD") {
+        return original::proxy(State(original), req).await;
+    }
+    upload::handle("POST /api/v1/chat/attachments", HashMap::new(), req).await
 }
 
 async fn route_48(State(original): State<Original>, req: Request) -> Response {

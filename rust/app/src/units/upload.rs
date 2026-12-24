@@ -16,6 +16,8 @@ use crate::auth::{self, Credential, Principal};
 use crate::original;
 use crate::python_api::{self, int_env, json as respond};
 
+#[path = "chat_attachments.rs"]
+mod chat_attachments;
 #[path = "upload_finalize.rs"]
 mod upload_finalize;
 #[path = "upload_step_file.rs"]
@@ -36,6 +38,10 @@ async fn to_python(req: Request) -> Response {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    // (the chat's attachments take `owner_dep`, not `plan_dep`; they share the step-file form's reader)
+    if route == "POST /api/v1/chat/attachments" {
+        return chat_attachments::handle(req).await;
+    }
     // all three routes take `plan_dep`, and this glue holds every caller to the deployment's own limits
     // (`plan == ""`): a key that names a plan is Python's
     if auth::plan_needs_python(req.headers()).await {

@@ -102,7 +102,8 @@
       "routes": [
         "POST /api/v1/upload/direct",
         "POST /api/v1/upload/direct/{upload_id}/finalize",
-        "POST /api/v1/upload/step-file"
+        "POST /api/v1/upload/step-file",
+        "POST /api/v1/chat/attachments"
       ],
       "switch": "RUST_ANYTHING_UNIT_UPLOAD"
     },
