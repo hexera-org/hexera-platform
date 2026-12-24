@@ -157,10 +157,21 @@ def _restore_protected(workspace: Path, snap: dict) -> set:
     return reverted
 
 
-def _write_inside(workspace: Path, rel: str, data: bytes) -> None:
-    # Rewrite `rel` under `workspace` without following any symlink the jailed child planted - on the
-    # file itself OR on a parent directory (e.g. `system` -> /elsewhere). A planted link is removed
-    # and replaced by a real directory/file, so the unjailed parent can never write outside.
+def _plain_file_inside(root: Path, rel: str) -> Path | None:
+    # `rel` under `root` as a regular file reached WITHOUT any symlink (on the file or a parent), else
+    # None. For the unjailed parent reading what a jailed child could have rearranged.
+    cur = root
+    for part in Path(rel).parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return None
+    return cur if cur.is_file() else None
+
+
+def _open_inside(workspace: Path, rel: str):
+    # Open `rel` under `workspace` for writing without following any symlink the jailed child planted -
+    # on the file itself OR on a parent directory (e.g. `system` -> /elsewhere). A planted link is
+    # removed and replaced by a real directory/file, so the unjailed parent never writes outside.
     import os as _os
     cur = workspace
     for part in Path(rel).parent.parts:
@@ -173,5 +184,17 @@ def _write_inside(workspace: Path, rel: str, data: bytes) -> None:
     if target.is_symlink():
         target.unlink()
     fd = _os.open(str(target), _os.O_WRONLY | _os.O_CREAT | _os.O_TRUNC | _os.O_NOFOLLOW, 0o644)
-    with _os.fdopen(fd, "wb") as fh:
+    return _os.fdopen(fd, "wb")
+
+
+def _write_inside(workspace: Path, rel: str, data: bytes) -> None:
+    with _open_inside(workspace, rel) as fh:
         fh.write(data)
+
+
+def _copy_inside(source: Path, workspace: Path, rel: str) -> None:
+    import os as _os
+    import shutil as _shutil
+    src_fd = _os.open(str(source), _os.O_RDONLY | _os.O_NOFOLLOW)
+    with _os.fdopen(src_fd, "rb") as src, _open_inside(workspace, rel) as dst:
+        _shutil.copyfileobj(src, dst, 1024 * 1024)

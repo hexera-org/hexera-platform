@@ -93,3 +93,29 @@ def test_restore_rewrites_a_deleted_file(tmp_path):
     assert _restore_protected(ws, {"system/fvSchemes": b"s"}) == {"system/fvSchemes"}
     assert (ws / "system" / "fvSchemes").read_bytes() == b"s"
 
+
+
+def test_retry_carry_forward_skips_links_and_writes_inside(tmp_path, monkeypatch):
+    from meshpipeline.agents.builder import attempt
+    from meshpipeline.agents.builder import tools as builder_tools
+
+    monkeypatch.setattr(builder_tools, "get_spec_run_files", lambda engine: ["system/meshDict"])
+    secret = tmp_path / "secret.env"
+    secret.write_text("TOKEN=shh")
+    prev, new = tmp_path / "prev", tmp_path / "new"
+    (prev / "system").mkdir(parents=True)
+    new.mkdir()
+    (prev / "system" / "meshDict").write_text("real dict")
+    os.symlink(secret, prev / "attempt_log.txt")          # a link must not pull an outside file in
+    (prev / "geom.stl").write_text("solid x")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    os.symlink(outside, new / "system")                    # nor push a file out of the new workspace
+
+    attempt._carry_forward(prev, new, "cfmesh", "job-1")
+
+    assert not (new / "attempt_log.txt").exists()
+    assert (new / "geom.stl").read_text() == "solid x"
+    assert not (new / "system").is_symlink()
+    assert (new / "system" / "meshDict").read_text() == "real dict"
+    assert list(outside.iterdir()) == []
