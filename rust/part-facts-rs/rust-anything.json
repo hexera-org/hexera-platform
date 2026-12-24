@@ -1,0 +1,92 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/part_facts.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "part-facts-rs",
+  "exports": [
+    {
+      "name": "fact_bodies",
+      "file": "src/meshpipeline/agents/intake/part_facts.py",
+      "line": 18,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "part_facts_from",
+      "file": "src/meshpipeline/agents/intake/part_facts.py",
+      "line": 48,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bodies",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "extra",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "seen",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "measured_facts",
+      "file": "src/meshpipeline/agents/intake/part_facts.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "check",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "seen",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -39,6 +39,12 @@ from contextvars import ContextVar
 from types import SimpleNamespace
 from typing import Any
 
+from meshpipeline.agents.intake.check_facts import file_facts, raisers_of
+from meshpipeline.agents.intake.part_facts import (  # noqa: F401 - part of this module's names
+    fact_bodies,
+    measured_facts,
+    part_facts_from,
+)
 from meshpipeline.agents.intake.reply_did import (  # noqa: F401 - part of this module's names
     CARD_READING,
     CARD_STALE,
@@ -254,43 +260,9 @@ def part_facts(session_id: str) -> dict:
         seen = part_seen_of(str(session_id))
         return {"seen": seen} if seen else {}
     extra = _check_facts(str(session_id))
-    bodies = []
-    for b in list(got.get("bodies") or ())[:6]:
-        if not isinstance(b, Mapping):
-            continue
-        row: dict[str, Any] = {"name": str(b.get("name") or b.get("id") or "")}
-        if b.get("size_mm"):
-            row["size_mm"] = [round(float(v), 2) for v in b["size_mm"] if isinstance(v, (int, float))]
-        if b.get("thickness_mm"):
-            try:
-                wall = round(float(b["thickness_mm"]), 3)
-                # (with no wall measured the check gives the box's smallest side: that is no wall)
-                if not row.get("size_mm") or wall < 0.999 * min(row["size_mm"]):
-                    row["typical_wall_mm"] = wall
-            except (TypeError, ValueError):
-                pass
-        if b.get("thin_axis"):
-            row["thin_along"] = b["thin_axis"]
-        holes = [{"diameter_mm": h.get("diameter_mm"), "count": h.get("count")}
-                 for h in b.get("holes") or () if isinstance(h, Mapping) and h.get("diameter_mm")]
-        if holes:
-            row["holes"] = holes[:8]
-        if b.get("bore_diameters_mm"):
-            row["bores_mm"] = list(b["bore_diameters_mm"])[:8]
-        bodies.append(row)
+    bodies = fact_bodies(got)
     seen = part_seen_of(str(session_id))
-    if not bodies:
-        # a file of surfaces has no body: what the check read of the file still reaches the chat (SURF-20)
-        bare = {k: extra[k] for k in ("the_file", "mostly_loose_surfaces", "edges_and_loose_faces") if extra.get(k)}
-        return {**({"seen": seen} if seen else {}), **bare}
-    out: dict[str, Any] = {"bodies": bodies, "body_count": len(got.get("bodies") or ())}
-    if any("typical_wall_mm" in b for b in bodies):
-        # CHAT-llm12: a body's typical wall is the middle of its walls, not its thinnest (the thinnest is
-        # `thinnest_wall`, measured face by face)
-        out["typical_wall_is"] = "the body's typical (middle) wall thickness - not its thinnest"
-    if seen:
-        out["seen"] = seen
-    return {**out, **extra}
+    return part_facts_from(got, bodies, extra, seen)
 
 
 def part_seen_of(session_id: str) -> dict | None:
@@ -334,33 +306,7 @@ def _check_facts(session_id: str) -> dict:
         from meshpipeline.application.geometry_check import read_check
         from meshpipeline.application.part_matches import parts_seen
         check = read_check(session_id) or {}
-        out: dict[str, Any] = {}
-        kinds: dict[str, int] = {}
-        names: list[str] = []
-        for r in (parts_seen(check) or {}).get("table") or ():
-            if isinstance(r, Mapping) and r.get("feature"):
-                k = str(r.get("kind") or "feature")
-                kinds[k] = kinds.get(k, 0) + int(r.get("count") or 1)
-                if r.get("name") and len(names) < 12:
-                    names.append(str(r["name"]))
-        if kinds:
-            out["features_by_kind"] = kinds
-            out["feature_names"] = names
-        # CHAT-llm12: THE THINNEST WALL, AS THE PART PANEL SHOWS IT (cad/fea_measure: rays along the inward normal
-        # from every face) - its value and its face; the bodies' typical walls are labelled typical, never smallest
-        from meshpipeline.cad.fea_measure import FACT_KEY
-        rec = (check.get("facts") or {}).get(FACT_KEY)
-        if isinstance(rec, Mapping):
-            got_t = rec.get("thickness")
-            thick: Mapping = got_t if isinstance(got_t, Mapping) else {}
-            if thick.get("min_mm") is not None:
-                out["thinnest_wall"] = {"mm": round(float(thick["min_mm"]), 2),
-                                        **({"where": face_words(str(thick["face"]))} if thick.get("face") else {}),
-                                        "measured": "the part check's wall measurement, as the part panel shows it"}
-            counts = {str(k): int(v) for k, v in (rec.get("counts") or {}).items() if v}
-            if counts:
-                from meshpipeline.application.fea_check import hot_spot_words
-                out["stress_raisers_found"] = hot_spot_words(counts)
+        out = raisers_of(check, measured_facts(check, parts_seen(check)))
         # CHAT-F3: THE PLAN'S OWN THINNEST WALL - a thin spot the panel's wall rays miss (exercise_jion: 1.68 mm on
         # Face_7 under a panel's 2 mm) is the thinnest wall said, with its face, its point and the planned count there
         from meshpipeline.application import mesh_lookup
@@ -371,39 +317,7 @@ def _check_facts(session_id: str) -> dict:
             # CHAT-N8: the notes are being read or costed (or wait for the part's sizing): where the wall is and how
             # thick, never the earlier plan's size or count on it
             planned = mesh_lookup.wall_while_pending(planned)
-        rays = out.get("thinnest_wall") or {}
-        if planned.get("mm") and (not rays.get("mm") or float(planned["mm"]) < float(rays["mm"]) - 0.005):
-            if rays:
-                out["wall_rays_thinnest"] = rays
-            out["thinnest_wall"] = planned
-        # SURF-20: A FILE WITH NO CLOSED SOLID - the check's own reading (the part panel's "No closed solid" line):
-        # its FEA mesh can only be a shell, and that is still an FEA mesh (dev, 11 Dec, sample_hard_top.3dm)
-        from meshpipeline.application import surface_check
-        from meshpipeline.application.fea_check import check_live
-        file_fact = surface_check.chat_fact(check.get("facts") or {}, live=check_live(check))
-        if file_fact:
-            out["the_file"] = file_fact
-        # LOOSE-1: solids with surfaces in no solid beside them - what a solid mesh leaves out, by share of the area
-        from meshpipeline.application import loose_surface
-        loose = loose_surface.chat_fact(check.get("facts") or {})
-        if loose:
-            out["surfaces_in_no_solid"] = loose
-        # LOOSE-3: a model that is mostly loose surfaces - what it is and how it is meshed, the plan card's words
-        mostly = loose_surface.chat_count_fact(check.get("facts") or {})
-        if mostly:
-            out["mostly_loose_surfaces"] = mostly
-        # VIEW-1: the part's edges and loose faces, counted as the stage's Health view shows them
-        from meshpipeline.cad import edge_health
-        edges = edge_health.words((check.get("facts") or {}).get(edge_health.FACT_KEY))
-        if edges:
-            out["edges_and_loose_faces"] = edges
-        prop = check.get("proposal") or {}
-        if "defect_code" in prop:
-            out["cad_clean"] = not prop.get("defect_code")
-        said = prop.get("understanding")
-        if isinstance(said, str) and 0 < len(said) <= 300:
-            out["check_reads_it_as"] = said
-        return out
+        return file_facts(check, out, planned)
     except Exception as exc:  # noqa: BLE001 - the bodies alone
         logger.info("chat reply: no extra check facts (%s)", type(exc).__name__)
         return {}

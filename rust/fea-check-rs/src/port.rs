@@ -15,7 +15,7 @@ use vocabulary_rs::port::truthy;
 
 mod assembly;
 mod plan;
-mod py;
+pub mod py;
 pub mod surface;
 
 use py::{
@@ -56,7 +56,7 @@ fn errors(validity: &Value) -> R<BTreeSet<String>> {
 }
 
 /// `has_solid`: whether a closed solid can be read from the file.
-fn solid(facts: &Value) -> R<bool> {
+pub fn solid(facts: &Value) -> R<bool> {
     let f = or_empty(facts);
     let v = or_empty(&at(&f, "validity")?);
     let n = bodies(&f)?;
@@ -73,6 +73,15 @@ fn solid(facts: &Value) -> R<bool> {
         .iter()
         .any(|c| found.contains(*c));
     Ok(!(open || !brep && found.contains("non_manifold_edges")))
+}
+
+/// Port of `check_live`: whether the stored check is still running (pending or scouted) - its FEA measurement may
+/// still come.
+pub fn check_live(stored: Option<Value>) -> Result<Value, String> {
+    go(|| {
+        let status = str_or_empty(&at(&or_empty(&un_o(stored)?), "status")?)?;
+        Ok(status == "pending" || status == "scouted")
+    })
 }
 
 /// Port of `has_solid`.

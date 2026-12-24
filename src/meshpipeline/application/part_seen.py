@@ -42,6 +42,8 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.application.part_seen_chat import for_chat, loaded  # noqa: F401 - part of this module's names
+
 logger = logging.getLogger(__name__)
 
 RULE = "CHAT-llm9"
@@ -306,19 +308,7 @@ def load(session_id: str) -> dict | None:
     """The stored understanding of the session's part, or None. Never raises."""
     if not session_id:
         return None
-    got = _read_json(_check_key(session_id))
-    return got if got and got.get("summary") else None
-
-
-def for_chat(understanding: Mapping | None) -> dict | None:
-    """What the chat is told: the understanding, marked as read from pictures (so it may say "looks like"). Pure."""
-    if not understanding or not understanding.get("summary"):
-        return None
-    out = {k: understanding[k] for k in ("summary", "features", "likely_use", "confidence") if k in understanding}
-    out["how_it_was_got"] = ("looked at from renders of the uploaded part (views: "
-                             + ", ".join(understanding.get("views_used") or ()) + ") with its measured sizes - "
-                             "an impression from pictures, not read from the CAD")
-    return out
+    return loaded(_read_json(_check_key(session_id)))
 
 
 def view_urls(session_id: str, limit: int = MAX_VIEWS) -> list[str]:

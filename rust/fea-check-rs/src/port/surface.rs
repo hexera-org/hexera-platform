@@ -39,7 +39,7 @@ const LOOSE_WAY_OUT: &str = "To mesh the whole model, close those surfaces into 
                              surfaces as a file of their own: a file of surfaces only is meshed as a shell.";
 
 /// `reading_of`: the surface reading kept on the FEA measurement, when there is one.
-fn reading_of(facts: &Value) -> R<Option<Value>> {
+pub fn reading_of(facts: &Value) -> R<Option<Value>> {
     let rec = get(facts, MEASURE)?;
     let got = if is_mapping(&rec) {
         at(&rec, "surface_model")?
@@ -50,7 +50,7 @@ fn reading_of(facts: &Value) -> R<Option<Value>> {
 }
 
 /// `cad_without_solid`: a B-rep file in which the scout found no solid.
-fn cad_without_solid(facts: &Value) -> R<bool> {
+pub fn cad_without_solid(facts: &Value) -> R<bool> {
     let f = or_empty(facts);
     let v = or_empty(&at(&f, "validity")?);
     let solids = at(&f, "solids")?;
@@ -88,7 +88,7 @@ pub fn unread_why(facts: &Value, live: bool) -> R<String> {
 }
 
 /// `_user_texts`: the content of each of the user's messages.
-fn user_texts(messages: &Value) -> R<Vec<String>> {
+pub fn user_texts(messages: &Value) -> R<Vec<String>> {
     let mut out = Vec::new();
     for m in items(messages)?.iter().filter(|m| is_mapping(m)) {
         if at(m, "role")? == "user" {
@@ -100,7 +100,7 @@ fn user_texts(messages: &Value) -> R<Vec<String>> {
 
 /// `said_shell`: whether the user's words asked for a shell - the latest shell or solid word (shell_check.said_of,
 /// then the naming's stored reading), or a wall thickness.
-fn said_shell(facts: &Value, messages: &Value) -> R<bool> {
+pub fn said_shell(facts: &Value, messages: &Value) -> R<bool> {
     let texts = user_texts(messages)?;
     let latest = texts
         .iter()

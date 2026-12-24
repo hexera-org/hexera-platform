@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/application/part_seen_chat.py",
+  "files": 3,
+  "fingerprint": "dc71b26527893eaa",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/part_seen_chat.py": "8df647f9c016dbebb0ac6e9450239a00d2dcda0be6563487dfff9771c514a90f"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 744,
+  "cases_hash": "4d4c847e32a27f67",
+  "coverage": {
+    "lines": 12,
+    "reached": 12,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/part_seen_chat.py",
+        "lines": 12,
+        "reached": 12,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 744,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/part-seen-chat-rs",
+      "--messages",
+      "--inputs",
+      "rust/part-seen-chat-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

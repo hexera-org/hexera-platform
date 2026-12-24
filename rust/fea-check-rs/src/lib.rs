@@ -572,6 +572,24 @@ fn body_count_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<Py
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn check_live_inner(stored: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
+    let stored: Option<serde_json::Value> = match &stored {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let out = port::check_live(stored)?;
+    Ok(out)
+}
+
+/// `check_live`.
+#[pyfunction]
+#[pyo3(name = "check_live", signature = (stored))]
+fn check_live_py(py: Python<'_>, stored: Option<Bound<'_, PyAny>>) -> PyResult<Py<PyAny>> {
+    check_live_inner(stored)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn has_solid_inner(facts: Option<Bound<'_, PyAny>>) -> Result<serde_json::Value, String> {
     let facts: Option<serde_json::Value> = match &facts {
         None => None,
@@ -1143,6 +1161,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::body_count_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::check_live_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::has_solid_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::assembly_codes_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::problem_codes_py, m)?)?;

@@ -973,5 +973,5 @@ __all__ = ["TRY_ANYWAY", "assembly_codes", "problem_codes", "declared_clean", "h
            "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
            "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
            "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "WAY_OUT_SOLID_OPUS", "UNREAD_WAY_OUT_OPUS", "assembly_view",
-           "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "fea_view",
+           "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "check_live", "sewn_body_count", "clean_details", "clean_line", "clean_words", "fea_view",
            "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "opus_stage", "stage_route"]

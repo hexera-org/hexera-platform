@@ -1,0 +1,724 @@
+{"fn": "loaded", "args": [{"summary": "  ", "likely_use": ["mounting a motor"], "confidence": 0, "features": [], "at": 1766500000.25, "views_used": {"iso": 1}, "version": 1}]}
+{"fn": "for_chat", "args": [{"version": 1, "from": "pictures", "likely_use": ["mounting a motor"], "features": ["fillets"], "confidence": 0, "summary": ["x"], "views_used": {"iso": 1}}]}
+{"fn": "loaded", "args": [{"views_used": [], "confidence": 0, "at": 1766500000.25, "summary": "  "}]}
+{"fn": "loaded", "args": [{"from": "pictures", "confidence": 0.85, "views_used": [], "likely_use": [], "summary": ""}]}
+{"fn": "for_chat", "args": [{"views_used": [], "confidence": "high", "summary": null, "at": 1766500000.25, "likely_use": ["mounting a motor"], "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"summary": 0, "from": "pictures", "views_used": ["iso", "front", "side", "top"], "features": [], "confidence": 1.0}]}
+{"fn": "loaded", "args": [{"features": null, "summary": "Looks like a gear housing \u2014 cast", "from": "pictures", "likely_use": []}]}
+{"fn": "for_chat", "args": [{"summary": "", "views_used": null, "confidence": "high", "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "features": ["fillets"], "summary": 0, "confidence": 1.0, "views_used": ["iso", null], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"summary": 0, "likely_use": [], "version": 1, "views_used": ["iso", null], "features": null}]}
+{"fn": "loaded", "args": [{"summary": "  ", "features": null}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "from": "pictures", "features": ["fillets"], "likely_use": null, "confidence": 0.85, "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "likely_use": null, "confidence": 0.4, "features": []}]}
+{"fn": "loaded", "args": [{"confidence": 0.85, "features": "holes", "views_used": {"$tuple": ["iso", "top"]}, "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"views_used": null, "likely_use": ["mounting a motor"], "from": "pictures", "features": [], "confidence": 0.85, "summary": 0}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "likely_use": [], "views_used": ["iso", null], "features": ["four through holes", "a central slot"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"likely_use": [], "features": [1, 2], "confidence": 0.85, "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "confidence": 0.4, "from": "pictures", "views_used": 5, "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"views_used": "iso", "features": [], "version": 1, "likely_use": ["mounting a motor"], "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "confidence": 0.85, "likely_use": [], "views_used": "iso", "features": null}]}
+{"fn": "loaded", "args": [{"views_used": [], "from": "pictures", "summary": "A pipe elbow, 90 degrees", "confidence": 0.85, "features": ["fillets"], "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "version": 1, "summary": "Looks like a gear housing \u2014 cast", "confidence": null, "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"features": [], "confidence": 0, "views_used": null, "summary": "", "at": 1766500000.25, "version": 1}]}
+{"fn": "loaded", "args": [{"features": ["fillets"], "version": 1, "views_used": null, "likely_use": null, "summary": "Looks like a gear housing \u2014 cast", "confidence": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": "A pipe elbow, 90 degrees", "views_used": ["overview"], "likely_use": ["mounting a motor"], "at": 1766500000.25, "version": 1, "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "views_used": [], "summary": null, "from": "pictures", "likely_use": null, "features": "holes"}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "version": 1, "summary": "Looks like a gear housing \u2014 cast", "features": [1, 2], "views_used": ["iso", null], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front"], "confidence": "high", "features": null, "likely_use": [], "from": "pictures", "summary": ""}]}
+{"fn": "loaded", "args": [{"features": [], "summary": 0, "version": 1, "likely_use": ["mounting a motor"], "views_used": null}]}
+{"fn": "for_chat", "args": [{"summary": "", "confidence": 1.0, "from": "pictures", "views_used": ["iso", null], "features": "holes", "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"features": [], "version": 1, "views_used": {"iso": 1}, "summary": "", "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "summary": null, "likely_use": []}]}
+{"fn": "for_chat", "args": [{"features": [], "at": 1766500000.25, "version": 1, "views_used": ["iso", "front", "side", "top"], "confidence": 1.0, "summary": "  "}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "confidence": 1.0, "likely_use": ["mounting a motor"], "summary": "Looks like a gear housing \u2014 cast", "features": ["four through holes", "a central slot"], "views_used": []}]}
+{"fn": "loaded", "args": [{"summary": "  ", "confidence": 1.0, "likely_use": ["structural bracket", "test fixture"], "from": "pictures", "features": null, "views_used": 5, "at": 1766500000.25, "version": 1}]}
+{"fn": "loaded", "args": [{"confidence": null, "features": ["fillets"], "summary": null, "from": "pictures", "likely_use": null, "views_used": [], "version": 1}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "confidence": 1.0, "likely_use": ["mounting a motor"], "from": "pictures", "version": 1, "at": 1766500000.25, "views_used": ["iso", null]}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "version": 1, "likely_use": ["mounting a motor"], "confidence": 0.85, "from": "pictures", "summary": "  "}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "views_used": null, "features": [1, 2], "summary": null, "at": 1766500000.25, "version": 1, "confidence": null}]}
+{"fn": "for_chat", "args": [{"features": null, "from": "pictures", "confidence": 0.85, "summary": "", "likely_use": ["mounting a motor"]}]}
+{"fn": "loaded", "args": [{"likely_use": ["structural bracket", "test fixture"], "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", "front"], "confidence": "high", "from": "pictures", "features": [1, 2]}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": ["structural bracket", "test fixture"], "from": "pictures", "summary": "A pipe elbow, 90 degrees", "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "from": "pictures", "confidence": 0.85, "summary": "Looks like a gear housing \u2014 cast", "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "views_used": null, "summary": "  ", "version": 1, "confidence": 0.85, "features": [1, 2]}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front"], "summary": ["x"], "likely_use": [], "features": "holes", "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "views_used": ["iso", null], "summary": 0, "confidence": 0.85, "features": ["fillets"]}]}
+{"fn": "loaded", "args": [{"views_used": [], "summary": "A flat mounting bracket with four bolt holes", "features": "holes", "likely_use": null, "confidence": null}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "features": [1, 2], "version": 1}]}
+{"fn": "loaded", "args": [{"likely_use": ["structural bracket", "test fixture"], "confidence": 1.0, "summary": ["x"], "views_used": [1], "features": "holes", "version": 1}]}
+{"fn": "loaded", "args": [{"version": 1, "confidence": 0.4, "views_used": "iso", "at": 1766500000.25, "features": ["fillets"], "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "from": "pictures", "views_used": ["overview"], "features": ["four through holes", "a central slot"], "version": 1, "likely_use": null}]}
+{"fn": "loaded", "args": [{"confidence": "high", "version": 1, "features": [1, 2], "views_used": {"$tuple": ["iso", "top"]}, "from": "pictures", "likely_use": null, "summary": 0}]}
+{"fn": "loaded", "args": [{"summary": "A flat mounting bracket with four bolt holes", "confidence": 1.0, "likely_use": null, "at": 1766500000.25, "features": null}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "at": 1766500000.25, "summary": ["x"], "confidence": 1.0, "from": "pictures", "likely_use": ["mounting a motor"]}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "version": 1, "from": "pictures", "summary": "Looks like a gear housing \u2014 cast", "features": [1, 2], "views_used": ["iso", null], "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "confidence": 0.85, "views_used": ["iso", "front", "side", "top"], "likely_use": null, "features": [], "from": "pictures"}]}
+{"fn": "loaded", "args": [{"features": "holes", "summary": "  ", "at": 1766500000.25, "confidence": 0}]}
+{"fn": "for_chat", "args": [{"confidence": null, "views_used": ["iso", "front"], "at": 1766500000.25, "summary": 0, "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "summary": "", "views_used": [], "version": 1, "features": ["four through holes", "a central slot"], "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"features": null, "summary": "A pipe elbow, 90 degrees", "from": "pictures", "confidence": 0.85, "views_used": ["overview"], "likely_use": []}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "summary": ["x"], "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"from": "pictures", "summary": "A flat mounting bracket with four bolt holes", "features": "holes", "likely_use": ["structural bracket", "test fixture"], "views_used": "iso", "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"summary": "", "likely_use": ["mounting a motor"], "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "features": ["fillets"], "summary": null, "confidence": "high", "views_used": []}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "views_used": [], "summary": "  ", "likely_use": ["mounting a motor"], "version": 1, "features": null}]}
+{"fn": "for_chat", "args": [{"version": 1, "views_used": [], "summary": 0, "confidence": 1.0, "features": "holes"}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "confidence": null, "summary": "", "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "at": 1766500000.25, "summary": 0, "confidence": 0.85, "views_used": null, "features": null}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "version": 1, "summary": ["x"], "confidence": 0.4, "from": "pictures"}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "confidence": 0.4, "summary": "", "from": "pictures", "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"views_used": ["overview"], "from": "pictures", "likely_use": [], "confidence": 0, "features": "holes", "summary": 0}]}
+{"fn": "loaded", "args": [{"summary": "Looks like a gear housing \u2014 cast", "likely_use": ["mounting a motor"], "from": "pictures", "views_used": ["iso", "front"], "version": 1, "features": [1, 2], "confidence": "high"}]}
+{"fn": "loaded", "args": [{"confidence": 0.85, "views_used": [1], "summary": 0, "features": ["fillets"]}]}
+{"fn": "loaded", "args": [{"confidence": 0, "features": [], "likely_use": ["structural bracket", "test fixture"], "from": "pictures", "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"features": [1, 2], "likely_use": [], "summary": ["x"], "from": "pictures", "confidence": 1.0, "version": 1}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "likely_use": ["structural bracket", "test fixture"], "summary": ["x"], "features": [], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"features": [1, 2], "version": 1, "likely_use": [], "confidence": 1.0, "views_used": null, "summary": "  "}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "summary": null, "version": 1, "features": ["four through holes", "a central slot"], "confidence": null}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": null, "at": 1766500000.25, "features": [], "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "features": ["four through holes", "a central slot"], "confidence": 1.0, "version": 1, "summary": "A pipe elbow, 90 degrees", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"from": "pictures", "version": 1, "views_used": ["iso", null], "likely_use": null, "features": null, "summary": ["x"]}]}
+{"fn": "loaded", "args": [{"summary": "Looks like a gear housing \u2014 cast", "version": 1, "confidence": 0, "features": [], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "features": ["four through holes", "a central slot"], "views_used": [1], "likely_use": null, "summary": null, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"features": [], "views_used": ["iso", null], "confidence": null, "version": 1, "summary": 0}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "likely_use": [], "confidence": null, "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"summary": "  ", "confidence": null, "views_used": null, "features": "holes", "likely_use": null}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "from": "pictures", "features": null, "views_used": ["iso", "front", "side", "top"], "likely_use": null, "version": 1}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "confidence": "high", "version": 1, "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "views_used": null, "features": []}]}
+{"fn": "for_chat", "args": [{"features": "holes", "views_used": ["iso", null], "confidence": 0.4, "likely_use": ["mounting a motor"], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "from": "pictures", "version": 1, "likely_use": [], "summary": "A flat mounting bracket with four bolt holes", "confidence": "high", "views_used": ["iso", null], "features": null}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "summary": "", "version": 1, "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": ["structural bracket", "test fixture"], "features": null, "views_used": "iso", "confidence": 0.85, "summary": null}]}
+{"fn": "loaded", "args": [{"likely_use": [], "version": 1, "from": "pictures", "features": ["four through holes", "a central slot"], "views_used": {"$tuple": ["iso", "top"]}, "summary": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": "  ", "views_used": "iso", "likely_use": null, "features": []}]}
+{"fn": "for_chat", "args": [{"version": 1, "features": ["four through holes", "a central slot"], "views_used": {"$tuple": ["iso", "top"]}, "summary": null, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": ["four through holes", "a central slot"], "views_used": {"iso": 1}, "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "views_used": null, "likely_use": ["structural bracket", "test fixture"], "features": [], "summary": 0}]}
+{"fn": "for_chat", "args": [{"version": 1, "likely_use": [], "confidence": 0, "features": ["fillets"], "summary": 0, "views_used": ["iso", "front", "side", "top"]}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "confidence": 0, "summary": "  ", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"likely_use": [], "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", "front"], "confidence": 0.4, "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", null], "confidence": "high", "likely_use": [], "features": [], "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "version": 1, "features": [1, 2], "summary": "  ", "views_used": []}]}
+{"fn": "for_chat", "args": [{"features": [], "version": 1, "confidence": 0, "from": "pictures", "views_used": ["iso", null], "likely_use": ["mounting a motor"], "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "version": 1, "features": null, "likely_use": null, "at": 1766500000.25, "summary": null}]}
+{"fn": "for_chat", "args": [{"views_used": null, "likely_use": null, "summary": ["x"], "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"summary": 0, "likely_use": null, "confidence": 0.85, "views_used": "iso", "features": "holes"}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "version": 1, "summary": ["x"], "views_used": [], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": "", "version": 1, "features": null, "views_used": 5}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "confidence": 0, "views_used": [], "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "views_used": 5, "version": 1, "summary": null}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "likely_use": [], "from": "pictures", "views_used": ["overview"], "at": 1766500000.25, "features": [1, 2]}]}
+{"fn": "loaded", "args": [{"summary": "  ", "likely_use": ["mounting a motor"], "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "confidence": 0.4, "features": [1, 2], "summary": "A flat mounting bracket with four bolt holes", "likely_use": null, "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "confidence": 0.85, "likely_use": ["mounting a motor"], "summary": 0, "views_used": 5, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"summary": ["x"], "views_used": ["iso", null], "confidence": 0, "likely_use": null, "features": null}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "confidence": 0, "likely_use": [], "version": 1, "views_used": ["iso", null]}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "summary": null}]}
+{"fn": "loaded", "args": [{"likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees", "confidence": "high", "features": ["four through holes", "a central slot"], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "for_chat", "args": [{"summary": null, "confidence": "high", "features": null}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "version": 1, "from": "pictures", "likely_use": ["mounting a motor"], "confidence": 0, "views_used": []}]}
+{"fn": "loaded", "args": [{"summary": 0, "version": 1, "views_used": ["iso", "front", "side", "top"], "likely_use": [], "confidence": 0.85, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"version": 1, "views_used": ["iso", "front", "side", "top"], "summary": "Looks like a gear housing \u2014 cast", "likely_use": [], "features": "holes", "confidence": null}]}
+{"fn": "loaded", "args": [{"likely_use": ["structural bracket", "test fixture"], "summary": "A flat mounting bracket with four bolt holes", "at": 1766500000.25, "confidence": "high", "version": 1, "from": "pictures", "views_used": []}]}
+{"fn": "for_chat", "args": [{"views_used": 5, "summary": "", "likely_use": [], "version": 1, "at": 1766500000.25, "features": [], "confidence": "high"}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "likely_use": ["mounting a motor"], "summary": "", "views_used": {"iso": 1}, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "summary": "A flat mounting bracket with four bolt holes", "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"features": ["fillets"], "version": 1, "from": "pictures", "summary": "", "likely_use": null, "views_used": ["overview"]}]}
+{"fn": "loaded", "args": [{"confidence": null, "features": ["four through holes", "a central slot"], "views_used": null, "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "loaded", "args": [{"summary": 0, "likely_use": ["mounting a motor"], "confidence": 0.4, "views_used": [], "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "confidence": 0.85, "summary": "A pipe elbow, 90 degrees", "version": 1, "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "features": "holes", "summary": "", "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "at": 1766500000.25, "views_used": [1], "summary": 0, "version": 1}]}
+{"fn": "loaded", "args": [{"likely_use": null, "views_used": ["iso", null], "version": 1, "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"confidence": null, "views_used": [1], "summary": "A flat mounting bracket with four bolt holes", "features": ["four through holes", "a central slot"], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"summary": null, "features": "holes", "views_used": ["overview"]}]}
+{"fn": "loaded", "args": [{"version": 1, "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", "front", "side", "top"], "features": null, "confidence": 1.0, "from": "pictures"}]}
+{"fn": "loaded", "args": [{"features": [1, 2], "likely_use": ["structural bracket", "test fixture"], "version": 1, "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "likely_use": null, "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"confidence": 1.0, "features": [], "from": "pictures", "at": 1766500000.25, "summary": "A flat mounting bracket with four bolt holes", "views_used": [1]}]}
+{"fn": "loaded", "args": [{"views_used": null, "likely_use": ["mounting a motor"], "summary": 0, "from": "pictures", "version": 1, "confidence": 0, "features": "holes"}]}
+{"fn": "loaded", "args": [{"likely_use": ["mounting a motor"], "views_used": ["iso", "front"], "features": ["fillets"], "confidence": 0}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": [1, 2], "summary": "Looks like a gear housing \u2014 cast", "views_used": ["overview"], "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "features": [1, 2], "version": 1, "summary": "  "}]}
+{"fn": "loaded", "args": [{"views_used": [1], "version": 1, "summary": 0, "features": [1, 2], "from": "pictures", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "features": [], "views_used": {"iso": 1}, "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"summary": 0, "at": 1766500000.25, "views_used": ["iso", "front", "side", "top"], "likely_use": ["structural bracket", "test fixture"], "version": 1}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": "", "likely_use": [], "views_used": ["overview"]}]}
+{"fn": "for_chat", "args": [{"summary": 0, "likely_use": ["structural bracket", "test fixture"], "at": 1766500000.25, "confidence": 0, "views_used": ["overview"]}]}
+{"fn": "for_chat", "args": [{"views_used": null, "from": "pictures", "confidence": null, "summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "features": "holes"}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "summary": ["x"], "likely_use": [], "views_used": [], "features": "holes", "confidence": 0}]}
+{"fn": "loaded", "args": [{"likely_use": ["mounting a motor"], "summary": "A pipe elbow, 90 degrees", "features": "holes", "views_used": 5}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "confidence": 0, "summary": "Looks like a gear housing \u2014 cast", "from": "pictures", "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "confidence": 0, "likely_use": ["structural bracket", "test fixture"], "features": null, "summary": ""}]}
+{"fn": "loaded", "args": [{"features": ["four through holes", "a central slot"], "from": "pictures", "views_used": ["iso", "front"], "confidence": 0.4, "version": 1, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "confidence": 0.85, "likely_use": ["mounting a motor"], "features": ["four through holes", "a central slot"], "views_used": [1], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"summary": null, "version": 1, "confidence": 0.85, "views_used": "iso", "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"version": 1, "views_used": ["overview"], "summary": ["x"], "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "likely_use": null, "views_used": ["iso", null], "confidence": 0.4, "features": []}]}
+{"fn": "for_chat", "args": [{"views_used": 5, "version": 1, "confidence": "high", "summary": "  ", "features": ["fillets"], "from": "pictures"}]}
+{"fn": "loaded", "args": [{"summary": "A flat mounting bracket with four bolt holes", "confidence": 0.85, "features": [1, 2], "views_used": [1], "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "from": "pictures", "views_used": {"$tuple": ["iso", "top"]}, "version": 1, "features": [], "confidence": null}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": "holes", "summary": 0, "views_used": "iso", "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": null, "likely_use": [], "summary": ["x"], "confidence": 1.0, "features": null}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "summary": "  ", "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"version": 1, "at": 1766500000.25, "confidence": 1.0, "likely_use": null, "summary": ["x"], "features": [], "from": "pictures", "views_used": null}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "from": "pictures", "views_used": {"iso": 1}, "confidence": 0.85, "likely_use": ["mounting a motor"], "summary": ["x"], "features": null}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "likely_use": ["mounting a motor"], "features": "holes", "summary": "", "version": 1, "views_used": null}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "summary": "A flat mounting bracket with four bolt holes", "likely_use": ["structural bracket", "test fixture"], "version": 1, "confidence": null, "views_used": ["iso", "front", "side", "top"]}]}
+{"fn": "loaded", "args": [{"likely_use": null, "summary": null, "features": "holes", "from": "pictures", "version": 1, "views_used": {"iso": 1}}]}
+{"fn": "loaded", "args": [{"summary": null, "at": 1766500000.25, "from": "pictures", "confidence": 0, "views_used": null}]}
+{"fn": "for_chat", "args": [{"views_used": null, "version": 1, "confidence": 0.85, "summary": "", "from": "pictures", "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"features": [], "from": "pictures", "summary": "A pipe elbow, 90 degrees", "likely_use": null}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "features": ["fillets"], "views_used": ["iso", "front", "side", "top"], "version": 1, "from": "pictures", "likely_use": null}]}
+{"fn": "for_chat", "args": [{"views_used": null, "features": [1, 2], "summary": "A pipe elbow, 90 degrees", "at": 1766500000.25, "confidence": 1.0}]}
+{"fn": "loaded", "args": [{"likely_use": [], "from": "pictures", "features": null, "confidence": 1.0, "views_used": ["iso", "front"], "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"confidence": "high", "features": null, "views_used": ["iso", "front"], "from": "pictures", "summary": null}]}
+{"fn": "loaded", "args": [{"from": "pictures", "views_used": {"$tuple": ["iso", "top"]}, "features": "holes", "summary": ["x"]}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": ["structural bracket", "test fixture"], "views_used": ["overview"], "summary": ["x"], "features": [], "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"views_used": "iso", "confidence": null, "summary": ""}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "summary": null, "from": "pictures", "confidence": "high", "features": [1, 2], "views_used": "iso"}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "from": "pictures", "summary": "  ", "version": 1, "confidence": 1.0, "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"summary": "  ", "features": null, "confidence": null, "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"summary": "A pipe elbow, 90 degrees", "confidence": 0, "likely_use": [], "features": ["fillets"], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "confidence": 0.4, "summary": "A flat mounting bracket with four bolt holes", "likely_use": ["structural bracket", "test fixture"], "features": []}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "features": [], "confidence": 1.0, "from": "pictures", "views_used": ["iso", "front"], "likely_use": []}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front", "side", "top"], "confidence": 0.85, "summary": null}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "version": 1, "views_used": "iso", "at": 1766500000.25, "confidence": 0.85, "likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "features": ["four through holes", "a central slot"], "summary": "  ", "from": "pictures", "confidence": 0.85}]}
+{"fn": "loaded", "args": [{"summary": "  ", "features": "holes", "from": "pictures", "views_used": null}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "summary": ["x"], "features": "holes", "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "features": [1, 2], "likely_use": ["mounting a motor"], "from": "pictures", "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"confidence": "high", "views_used": 5, "summary": "  ", "likely_use": ["mounting a motor"], "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "summary": "  ", "features": null, "version": 1, "views_used": "iso", "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "likely_use": ["structural bracket", "test fixture"], "confidence": 0, "views_used": ["overview"], "summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "features": []}]}
+{"fn": "loaded", "args": [{"views_used": [], "likely_use": [], "summary": "  ", "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "views_used": null, "from": "pictures", "confidence": 1.0, "likely_use": null, "summary": ["x"]}]}
+{"fn": "loaded", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "from": "pictures", "summary": "Looks like a gear housing \u2014 cast", "likely_use": ["structural bracket", "test fixture"], "at": 1766500000.25, "features": "holes"}]}
+{"fn": "for_chat", "args": [{"version": 1, "views_used": 5, "confidence": null, "summary": "  ", "likely_use": null}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "likely_use": ["structural bracket", "test fixture"], "features": "holes", "confidence": 1.0, "views_used": ["overview"]}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "likely_use": ["mounting a motor"], "summary": "Looks like a gear housing \u2014 cast", "features": ["four through holes", "a central slot"], "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"views_used": [], "features": null, "summary": "A flat mounting bracket with four bolt holes", "from": "pictures", "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"summary": 0, "likely_use": [], "features": null, "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "views_used": [], "summary": 0, "version": 1, "confidence": 0, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"views_used": null, "likely_use": ["structural bracket", "test fixture"], "features": ["four through holes", "a central slot"], "version": 1, "confidence": 0.85, "at": 1766500000.25, "summary": "", "from": "pictures"}]}
+{"fn": "loaded", "args": [{"version": 1, "features": "holes", "confidence": 0.85, "views_used": "iso", "summary": ""}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": ["x"], "views_used": 5, "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "features": ["four through holes", "a central slot"], "at": 1766500000.25, "likely_use": [], "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "version": 1, "likely_use": null, "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "version": 1, "features": [1, 2], "views_used": {"$tuple": ["iso", "top"]}, "summary": "  "}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": 0, "views_used": null, "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "features": [], "at": 1766500000.25, "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "confidence": "high", "features": [1, 2], "views_used": 5, "version": 1, "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"version": 1, "features": "holes", "at": 1766500000.25, "views_used": {"$tuple": ["iso", "top"]}, "confidence": "high", "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"views_used": "iso", "version": 1, "features": [], "likely_use": [], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "version": 1, "confidence": 1.0, "views_used": ["iso", "front"], "summary": "Looks like a gear housing \u2014 cast", "likely_use": null}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "summary": "A flat mounting bracket with four bolt holes", "features": ["fillets"], "views_used": null, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": [1, 2], "views_used": {"$tuple": ["iso", "top"]}, "likely_use": ["mounting a motor"], "summary": 0}]}
+{"fn": "loaded", "args": [{"confidence": 0, "version": 1, "summary": "", "from": "pictures", "likely_use": []}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "confidence": null, "summary": null, "features": [], "from": "pictures"}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": ["structural bracket", "test fixture"], "confidence": 1.0, "summary": "  ", "views_used": ["iso", null]}]}
+{"fn": "for_chat", "args": [{"version": 1, "likely_use": [], "summary": "  ", "features": "holes", "confidence": null}]}
+{"fn": "loaded", "args": [{"summary": "A pipe elbow, 90 degrees", "confidence": 0.85, "version": 1, "likely_use": ["structural bracket", "test fixture"], "views_used": ["iso", "front", "side", "top"], "from": "pictures"}]}
+{"fn": "loaded", "args": [{"views_used": {"iso": 1}, "version": 1, "likely_use": null, "summary": null, "confidence": 0}]}
+{"fn": "for_chat", "args": [{"summary": "  ", "features": [], "views_used": [1], "from": "pictures", "likely_use": null}]}
+{"fn": "loaded", "args": [{"version": 1, "summary": "  ", "features": ["fillets"], "views_used": {"$tuple": ["iso", "top"]}, "confidence": 0.4, "likely_use": null}]}
+{"fn": "loaded", "args": [{"version": 1, "confidence": 0.4, "features": ["fillets"], "summary": "A pipe elbow, 90 degrees", "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "from": "pictures", "confidence": 0.85, "summary": "", "likely_use": ["structural bracket", "test fixture"], "features": []}]}
+{"fn": "loaded", "args": [{"confidence": 1.0, "features": "holes", "summary": "A pipe elbow, 90 degrees", "views_used": ["iso", null]}]}
+{"fn": "loaded", "args": [{"views_used": [], "likely_use": [], "version": 1, "from": "pictures", "summary": "", "confidence": 0.4, "features": "holes"}]}
+{"fn": "loaded", "args": [{"confidence": "high", "at": 1766500000.25, "views_used": null, "features": ["four through holes", "a central slot"], "likely_use": null, "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front"], "at": 1766500000.25, "summary": "A pipe elbow, 90 degrees", "likely_use": [], "confidence": null}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "confidence": 0, "summary": "", "views_used": [], "version": 1, "features": "holes", "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "version": 1, "confidence": 1.0, "summary": 0, "views_used": null, "likely_use": ["mounting a motor"]}]}
+{"fn": "loaded", "args": [{"from": "pictures", "features": "holes", "likely_use": null, "summary": "  ", "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"views_used": 5, "at": 1766500000.25, "confidence": null, "features": [1, 2], "likely_use": null, "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "features": null, "likely_use": ["structural bracket", "test fixture"], "views_used": [], "summary": 0}]}
+{"fn": "loaded", "args": [{"likely_use": [], "confidence": 0.4, "at": 1766500000.25, "summary": "  ", "views_used": "iso"}]}
+{"fn": "loaded", "args": [{"confidence": 1.0, "from": "pictures", "summary": "  ", "at": 1766500000.25, "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": null, "summary": "A pipe elbow, 90 degrees", "features": [], "likely_use": ["structural bracket", "test fixture"], "confidence": 0.85, "version": 1}]}
+{"fn": "for_chat", "args": [{"features": [], "confidence": 0.4, "from": "pictures", "summary": "A flat mounting bracket with four bolt holes", "version": 1, "likely_use": null, "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"summary": 0, "likely_use": ["mounting a motor"], "version": 1, "confidence": 1.0, "features": "holes"}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "from": "pictures", "summary": "  ", "views_used": ["iso", null], "version": 1, "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"features": null, "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "features": "holes", "summary": "Looks like a gear housing \u2014 cast", "confidence": "high", "from": "pictures"}]}
+{"fn": "loaded", "args": [{"confidence": 1.0, "features": [], "views_used": 5, "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "views_used": ["iso", "front", "side", "top"], "version": 1, "at": 1766500000.25, "features": ["fillets"], "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "version": 1, "summary": "A flat mounting bracket with four bolt holes", "likely_use": null, "confidence": 0.4, "features": ["four through holes", "a central slot"], "views_used": ["iso", null]}]}
+{"fn": "loaded", "args": [{"confidence": null, "summary": "A pipe elbow, 90 degrees", "views_used": ["iso", null], "features": [1, 2], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "version": 1, "views_used": ["overview"], "likely_use": null, "confidence": null, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "from": "pictures", "confidence": 0, "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"features": null, "summary": null, "version": 1, "likely_use": ["structural bracket", "test fixture"], "views_used": ["iso", null]}]}
+{"fn": "for_chat", "args": [{"views_used": "iso", "summary": "", "features": []}]}
+{"fn": "for_chat", "args": [{"summary": 0, "features": [1, 2], "views_used": ["overview"], "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": 5, "at": 1766500000.25, "confidence": 0.4, "features": "holes", "version": 1, "likely_use": []}]}
+{"fn": "loaded", "args": [{"features": "holes", "version": 1, "likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees", "views_used": {"iso": 1}, "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "summary": ["x"], "confidence": 0, "likely_use": ["mounting a motor"], "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"summary": "  ", "from": "pictures", "confidence": 0, "version": 1, "features": [1, 2], "views_used": [], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "confidence": null, "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "version": 1, "confidence": 0.4, "likely_use": ["mounting a motor"], "views_used": ["iso", "front"], "features": ["four through holes", "a central slot"], "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "loaded", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "at": 1766500000.25, "summary": ["x"], "confidence": "high", "likely_use": ["structural bracket", "test fixture"], "features": null}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "views_used": {"iso": 1}, "summary": "A pipe elbow, 90 degrees", "confidence": 0.85, "from": "pictures", "features": null, "version": 1}]}
+{"fn": "for_chat", "args": [{"version": 1, "confidence": "high", "summary": "Looks like a gear housing \u2014 cast", "features": null, "likely_use": null, "views_used": [1]}]}
+{"fn": "loaded", "args": [{"summary": "Looks like a gear housing \u2014 cast", "features": [], "version": 1, "views_used": 5, "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "summary": ["x"], "confidence": "high", "features": [], "views_used": ["iso", "front", "side", "top"]}]}
+{"fn": "for_chat", "args": [{"summary": 0, "views_used": {"$tuple": ["iso", "top"]}, "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "features": ["four through holes", "a central slot"], "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "from": "pictures", "summary": null, "features": ["fillets"], "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "summary": "A pipe elbow, 90 degrees", "features": [], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "summary": "A flat mounting bracket with four bolt holes", "version": 1, "views_used": "iso"}]}
+{"fn": "for_chat", "args": [{"views_used": 5, "confidence": 0.4, "likely_use": ["structural bracket", "test fixture"], "summary": "", "at": 1766500000.25, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"features": null, "summary": null, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"features": "holes", "confidence": 0.4, "views_used": "iso", "likely_use": ["mounting a motor"], "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"views_used": [], "summary": ["x"], "likely_use": null, "features": []}]}
+{"fn": "for_chat", "args": [{"version": 1, "likely_use": null, "features": [], "from": "pictures", "at": 1766500000.25, "views_used": 5, "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "confidence": 0.4, "summary": "  ", "features": []}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front"], "likely_use": null, "features": [1, 2], "version": 1, "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"features": [], "summary": "A pipe elbow, 90 degrees", "from": "pictures", "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"summary": 0, "at": 1766500000.25, "likely_use": ["mounting a motor"], "features": [1, 2], "confidence": 1.0, "from": "pictures", "views_used": {"iso": 1}}]}
+{"fn": "loaded", "args": [{"version": 1, "summary": ["x"], "confidence": 0, "views_used": {"$tuple": ["iso", "top"]}, "likely_use": null, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "summary": "  ", "confidence": "high", "at": 1766500000.25, "features": ["four through holes", "a central slot"], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"summary": null, "confidence": 0, "likely_use": ["structural bracket", "test fixture"], "features": "holes"}]}
+{"fn": "for_chat", "args": [{"confidence": null, "views_used": [1], "features": ["four through holes", "a central slot"], "version": 1, "from": "pictures", "summary": ""}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "features": [1, 2], "summary": ["x"], "confidence": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "confidence": 0, "views_used": ["iso", "front"], "summary": null, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "summary": "  ", "likely_use": null, "features": "holes", "confidence": "high"}]}
+{"fn": "loaded", "args": [{"confidence": "high", "views_used": ["iso", "front", "side", "top"], "from": "pictures", "summary": "", "features": []}]}
+{"fn": "loaded", "args": [{"version": 1, "features": null, "views_used": 5, "likely_use": [], "summary": "A pipe elbow, 90 degrees", "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "views_used": [1], "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "confidence": 0, "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": null, "likely_use": null, "features": [1, 2], "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "likely_use": ["mounting a motor"], "views_used": "iso", "summary": "A pipe elbow, 90 degrees", "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": null, "views_used": ["iso", null], "from": "pictures", "summary": "Looks like a gear housing \u2014 cast", "features": [1, 2], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": ["fillets"], "from": "pictures", "views_used": {"iso": 1}, "summary": "A pipe elbow, 90 degrees", "version": 1, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"likely_use": [], "confidence": "high", "summary": ["x"], "from": "pictures", "views_used": ["iso", null], "features": "holes"}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "at": 1766500000.25, "summary": "  ", "views_used": null, "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"confidence": "high", "features": ["four through holes", "a central slot"], "from": "pictures", "views_used": ["overview"], "summary": null}]}
+{"fn": "for_chat", "args": [{"features": [], "summary": "", "from": "pictures", "views_used": {"iso": 1}, "confidence": 1.0, "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": 0, "features": [1, 2], "views_used": null, "from": "pictures", "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"summary": "", "views_used": [1], "features": ["fillets"], "confidence": 0, "likely_use": ["mounting a motor"]}]}
+{"fn": "loaded", "args": [{"likely_use": [], "views_used": {"iso": 1}, "confidence": 1.0, "summary": "Looks like a gear housing \u2014 cast", "version": 1, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "version": 1, "features": ["four through holes", "a central slot"], "summary": "A flat mounting bracket with four bolt holes", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"summary": null, "confidence": 1.0, "likely_use": [], "from": "pictures", "views_used": ["iso", null]}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "likely_use": ["mounting a motor"], "views_used": {"iso": 1}, "confidence": null, "summary": "A flat mounting bracket with four bolt holes", "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "likely_use": null, "features": null, "summary": null, "confidence": null}]}
+{"fn": "for_chat", "args": [{"version": 1, "confidence": 0, "from": "pictures", "views_used": {"$tuple": ["iso", "top"]}, "summary": null}]}
+{"fn": "for_chat", "args": [{"summary": 0, "views_used": ["overview"], "likely_use": ["structural bracket", "test fixture"], "version": 1, "confidence": null}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "views_used": ["overview"], "features": []}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "confidence": 1.0, "features": ["four through holes", "a central slot"], "likely_use": ["structural bracket", "test fixture"], "from": "pictures", "at": 1766500000.25, "views_used": "iso", "version": 1}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "version": 1, "likely_use": [], "summary": null}]}
+{"fn": "for_chat", "args": [{"views_used": ["overview"], "features": "holes", "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "from": "pictures", "views_used": "iso", "features": ["fillets"], "likely_use": null, "summary": "A flat mounting bracket with four bolt holes", "version": 1, "confidence": 1.0}]}
+{"fn": "loaded", "args": [{"features": null, "confidence": 1.0, "version": 1, "views_used": {"$tuple": ["iso", "top"]}, "likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"confidence": 0, "likely_use": [], "views_used": 5, "summary": null}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "views_used": ["overview"], "likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "confidence": 0.85, "views_used": [], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "summary": "A flat mounting bracket with four bolt holes", "version": 1, "confidence": "high", "features": ["four through holes", "a central slot"], "views_used": 5}]}
+{"fn": "loaded", "args": [{"version": 1, "features": "holes", "summary": null}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "summary": ["x"], "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "confidence": null, "at": 1766500000.25, "summary": "  ", "version": 1, "likely_use": ["structural bracket", "test fixture"], "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"version": 1, "features": null, "summary": "Looks like a gear housing \u2014 cast", "confidence": "high", "views_used": ["iso", "front"]}]}
+{"fn": "for_chat", "args": [{"features": null, "version": 1, "likely_use": ["structural bracket", "test fixture"], "confidence": 0.4, "summary": ""}]}
+{"fn": "for_chat", "args": [{"features": null, "summary": "A pipe elbow, 90 degrees", "confidence": 0, "views_used": [], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "features": [], "from": "pictures", "version": 1, "summary": "A pipe elbow, 90 degrees", "likely_use": ["structural bracket", "test fixture"], "views_used": 5, "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "likely_use": null, "confidence": null, "views_used": ["overview"], "summary": ["x"], "version": 1, "features": "holes"}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "features": ["fillets"], "summary": "", "at": 1766500000.25, "views_used": [1]}]}
+{"fn": "loaded", "args": [{"features": ["fillets"], "summary": null, "confidence": 0, "version": 1, "views_used": ["overview"], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "from": "pictures", "summary": "Looks like a gear housing \u2014 cast", "confidence": "high", "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"features": [], "from": "pictures", "confidence": 1.0, "summary": "A pipe elbow, 90 degrees", "views_used": ["iso", null], "likely_use": []}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "features": ["fillets"], "summary": null, "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"features": "holes", "likely_use": [], "views_used": [1], "summary": "Looks like a gear housing \u2014 cast", "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "version": 1, "likely_use": null, "from": "pictures", "features": ["four through holes", "a central slot"], "views_used": null}]}
+{"fn": "for_chat", "args": [{"views_used": 5, "summary": ["x"], "features": "holes", "confidence": null, "likely_use": []}]}
+{"fn": "for_chat", "args": [{"confidence": null, "summary": "", "views_used": ["iso", "front"], "version": 1, "likely_use": ["mounting a motor"], "features": null}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"views_used": [], "summary": "A flat mounting bracket with four bolt holes", "from": "pictures", "features": ["fillets"], "confidence": 0.4, "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"likely_use": [], "views_used": 5, "from": "pictures", "confidence": 0.85, "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"views_used": [], "confidence": 1.0, "summary": "  ", "version": 1, "at": 1766500000.25, "from": "pictures", "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "version": 1, "at": 1766500000.25, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"features": "holes", "confidence": 0.85, "likely_use": null, "summary": ["x"], "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"views_used": null, "confidence": 0.85, "summary": "A flat mounting bracket with four bolt holes", "version": 1, "features": [1, 2], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"from": "pictures", "views_used": [1], "features": ["fillets"], "summary": "A flat mounting bracket with four bolt holes", "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "likely_use": ["mounting a motor"], "views_used": {"iso": 1}, "from": "pictures", "at": 1766500000.25, "summary": ["x"]}]}
+{"fn": "loaded", "args": [{"summary": "  ", "views_used": null, "version": 1, "confidence": 0, "features": []}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "from": "pictures", "features": [1, 2], "summary": ""}]}
+{"fn": "for_chat", "args": [{"views_used": null, "version": 1, "summary": 0, "likely_use": ["structural bracket", "test fixture"], "confidence": 0}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "likely_use": ["mounting a motor"], "from": "pictures", "at": 1766500000.25, "views_used": null, "summary": 0}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": [], "at": 1766500000.25, "features": "holes", "summary": null}]}
+{"fn": "for_chat", "args": [{"summary": "", "at": 1766500000.25, "views_used": ["iso", "front", "side", "top"], "version": 1, "from": "pictures", "likely_use": [], "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"views_used": [1], "confidence": 0, "version": 1, "features": ["four through holes", "a central slot"], "likely_use": ["mounting a motor"], "summary": "  "}]}
+{"fn": "loaded", "args": [{"version": 1, "at": 1766500000.25, "features": [1, 2], "likely_use": []}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "summary": "  ", "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"views_used": ["overview"], "features": [1, 2], "likely_use": ["mounting a motor"], "from": "pictures", "summary": ""}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "summary": "", "features": [1, 2], "from": "pictures", "confidence": 0}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "confidence": null, "features": null, "views_used": "iso"}]}
+{"fn": "for_chat", "args": [{"features": [], "likely_use": null, "version": 1, "summary": null, "confidence": 0.85, "from": "pictures"}]}
+{"fn": "loaded", "args": [{"likely_use": ["structural bracket", "test fixture"], "views_used": [], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"features": [], "from": "pictures", "views_used": ["overview"], "summary": "", "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"version": 1, "at": 1766500000.25, "confidence": null, "summary": ["x"], "views_used": 5, "features": [], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "summary": 0}]}
+{"fn": "for_chat", "args": [{"summary": "", "likely_use": [], "from": "pictures", "features": [1, 2], "confidence": 0, "version": 1, "views_used": []}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "version": 1, "likely_use": null, "confidence": 0, "at": 1766500000.25, "summary": null}]}
+{"fn": "for_chat", "args": [{"views_used": [], "likely_use": null, "from": "pictures", "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "loaded", "args": [{"summary": "Looks like a gear housing \u2014 cast", "features": ["fillets"], "at": 1766500000.25, "confidence": 1.0}]}
+{"fn": "loaded", "args": [{"features": [], "confidence": 0.4, "version": 1, "likely_use": [], "summary": "A flat mounting bracket with four bolt holes", "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "views_used": [1], "likely_use": ["structural bracket", "test fixture"], "confidence": 1.0, "summary": 0}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "summary": "A pipe elbow, 90 degrees", "features": ["four through holes", "a central slot"], "confidence": null, "views_used": []}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": "  ", "views_used": ["overview"], "features": [1, 2], "version": 1, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"version": 1, "views_used": {"$tuple": ["iso", "top"]}, "features": [], "likely_use": null, "summary": null}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front", "side", "top"], "features": null, "likely_use": [], "from": "pictures", "confidence": 0.85, "version": 1}]}
+{"fn": "for_chat", "args": [{"summary": "  ", "confidence": 0.4, "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "summary": ["x"], "features": [1, 2], "confidence": null}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "summary": null, "features": ["fillets"], "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"summary": null, "features": ["four through holes", "a central slot"], "views_used": {"$tuple": ["iso", "top"]}, "likely_use": null, "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "confidence": 0.4, "likely_use": [], "at": 1766500000.25, "version": 1}]}
+{"fn": "loaded", "args": [{"summary": "A pipe elbow, 90 degrees", "features": "holes", "at": 1766500000.25, "views_used": {"iso": 1}, "likely_use": null, "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"summary": "Looks like a gear housing \u2014 cast", "from": "pictures", "version": 1, "likely_use": ["mounting a motor"], "confidence": null, "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "confidence": null, "likely_use": [], "features": ["four through holes", "a central slot"], "views_used": null, "summary": "A flat mounting bracket with four bolt holes", "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "summary": "Looks like a gear housing \u2014 cast", "features": ["four through holes", "a central slot"], "confidence": 0.4, "at": 1766500000.25, "views_used": ["overview"]}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", null], "confidence": 1.0, "likely_use": [], "summary": "  ", "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"confidence": 0.85, "views_used": {"iso": 1}, "summary": null, "features": ["four through holes", "a central slot"], "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"features": "holes", "summary": 0, "at": 1766500000.25, "confidence": 0.4, "likely_use": null, "views_used": 5}]}
+{"fn": "for_chat", "args": [{"features": "holes", "at": 1766500000.25, "summary": ["x"], "likely_use": ["mounting a motor"], "views_used": [1], "confidence": 0.4, "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front"], "likely_use": [], "features": null, "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"version": 1, "likely_use": ["mounting a motor"], "views_used": "iso", "confidence": 0.4, "from": "pictures", "summary": ["x"], "at": 1766500000.25, "features": []}]}
+{"fn": "for_chat", "args": [{"views_used": null, "features": ["fillets"], "summary": "A pipe elbow, 90 degrees", "from": "pictures", "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "version": 1, "confidence": 1.0, "features": "holes", "summary": "  "}]}
+{"fn": "loaded", "args": [{"summary": "A flat mounting bracket with four bolt holes", "from": "pictures", "features": null, "version": 1, "views_used": null}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": null, "confidence": 0.4, "summary": "A flat mounting bracket with four bolt holes", "views_used": null, "at": 1766500000.25, "features": null}]}
+{"fn": "loaded", "args": [{"likely_use": null, "version": 1, "views_used": ["iso", "front"], "summary": 0, "confidence": null, "features": null}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "features": [1, 2], "summary": "Looks like a gear housing \u2014 cast", "confidence": 0}]}
+{"fn": "loaded", "args": [{"likely_use": null, "version": 1, "at": 1766500000.25, "views_used": ["iso", null], "summary": 0, "confidence": null, "features": "holes"}]}
+{"fn": "for_chat", "args": [{"views_used": [], "summary": "A pipe elbow, 90 degrees", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"summary": 0, "likely_use": ["mounting a motor"], "views_used": {"$tuple": ["iso", "top"]}, "features": ["fillets"], "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"version": 1, "at": 1766500000.25, "views_used": ["iso", null], "features": [1, 2], "summary": "", "confidence": null}]}
+{"fn": "loaded", "args": [{"summary": "", "confidence": 0.4, "features": [], "likely_use": ["structural bracket", "test fixture"], "views_used": "iso"}]}
+{"fn": "for_chat", "args": [{"views_used": [], "features": [1, 2], "confidence": null, "at": 1766500000.25, "summary": "  "}]}
+{"fn": "loaded", "args": [{"views_used": ["overview"], "summary": "", "version": 1, "likely_use": ["structural bracket", "test fixture"], "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "likely_use": ["mounting a motor"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"views_used": ["overview"], "likely_use": null, "summary": ["x"], "features": ["four through holes", "a central slot"], "from": "pictures", "confidence": 1.0}]}
+{"fn": "loaded", "args": [{"version": 1, "features": "holes", "views_used": {"iso": 1}, "likely_use": ["mounting a motor"], "summary": null, "from": "pictures", "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "views_used": null, "summary": 0, "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"summary": 0, "views_used": ["overview"], "likely_use": ["mounting a motor"], "features": ["four through holes", "a central slot"], "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"likely_use": [], "confidence": "high", "views_used": [], "version": 1, "summary": "  ", "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"summary": 0, "features": [], "likely_use": null, "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"summary": 0, "views_used": ["overview"], "likely_use": []}]}
+{"fn": "for_chat", "args": [{"version": 1, "features": ["fillets"], "summary": "A flat mounting bracket with four bolt holes", "views_used": null, "confidence": 0, "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "views_used": {"$tuple": ["iso", "top"]}, "likely_use": ["mounting a motor"], "summary": null, "confidence": 0.4, "version": 1}]}
+{"fn": "loaded", "args": [{"version": 1, "views_used": "iso", "features": [], "likely_use": [], "at": 1766500000.25, "summary": ""}]}
+{"fn": "for_chat", "args": [{"views_used": ["overview"], "confidence": 0.4, "from": "pictures", "likely_use": [], "features": ["fillets"], "summary": "", "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "features": [1, 2], "version": 1, "summary": "", "views_used": 5, "from": "pictures", "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"features": null, "confidence": "high", "summary": "  ", "from": "pictures", "views_used": [], "version": 1}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front"], "from": "pictures", "confidence": 0.85, "version": 1, "summary": 0, "features": [1, 2], "likely_use": ["mounting a motor"]}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front"], "version": 1, "summary": 0, "confidence": 0, "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "features": ["fillets"], "summary": "A pipe elbow, 90 degrees", "likely_use": null, "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "confidence": 0.85, "views_used": {"$tuple": ["iso", "top"]}, "likely_use": ["structural bracket", "test fixture"], "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "loaded", "args": [{"summary": 0, "likely_use": ["mounting a motor"], "views_used": {"$tuple": ["iso", "top"]}, "features": ["fillets"], "version": 1, "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "likely_use": ["mounting a motor"], "confidence": 0.4, "version": 1, "at": 1766500000.25, "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front"], "likely_use": ["structural bracket", "test fixture"], "features": ["fillets"], "confidence": 0, "version": 1, "summary": "A flat mounting bracket with four bolt holes", "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "summary": ["x"], "views_used": []}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "views_used": ["iso", "front"], "summary": ["x"]}]}
+{"fn": "loaded", "args": [{"from": "pictures", "views_used": null, "version": 1, "likely_use": ["mounting a motor"], "summary": ["x"], "features": []}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "features": ["four through holes", "a central slot"], "views_used": null, "from": "pictures", "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "loaded", "args": [{"confidence": 0.85, "summary": "", "from": "pictures", "version": 1, "features": null, "views_used": ["iso", "front", "side", "top"], "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"likely_use": null, "confidence": 0.4, "from": "pictures", "version": 1, "summary": "A pipe elbow, 90 degrees", "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"features": "holes", "views_used": null, "summary": null}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "from": "pictures", "confidence": 0.4, "features": null, "summary": "  "}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "from": "pictures", "confidence": 0, "features": [], "summary": ""}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "features": ["fillets"], "summary": "Looks like a gear housing \u2014 cast", "confidence": 0.85, "version": 1}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "version": 1, "from": "pictures", "summary": "A pipe elbow, 90 degrees", "views_used": 5}]}
+{"fn": "for_chat", "args": [{"summary": null, "likely_use": ["structural bracket", "test fixture"], "confidence": 0, "features": []}]}
+{"fn": "loaded", "args": [{"version": 1, "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "features": ["fillets"], "summary": "Looks like a gear housing \u2014 cast", "views_used": null}]}
+{"fn": "for_chat", "args": [{"features": null, "from": "pictures", "summary": "", "likely_use": null, "confidence": 1.0}]}
+{"fn": "loaded", "args": [{"confidence": "high", "at": 1766500000.25, "features": ["fillets"], "version": 1, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "confidence": null, "version": 1, "views_used": {"$tuple": ["iso", "top"]}, "summary": 0}]}
+{"fn": "for_chat", "args": [{"views_used": ["overview"], "summary": "", "version": 1, "confidence": null, "features": [1, 2], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "views_used": ["iso", "front"], "version": 1, "likely_use": ["mounting a motor"], "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"features": null, "summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "views_used": ["iso", null], "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"summary": "A pipe elbow, 90 degrees", "likely_use": [], "views_used": "iso", "at": 1766500000.25, "features": "holes", "confidence": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "views_used": [], "confidence": 0.4, "summary": "  ", "likely_use": []}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "views_used": ["iso", "front"], "likely_use": ["structural bracket", "test fixture"], "features": [], "summary": 0}]}
+{"fn": "loaded", "args": [{"summary": "A flat mounting bracket with four bolt holes", "views_used": ["overview"], "from": "pictures", "version": 1, "confidence": null}]}
+{"fn": "loaded", "args": [{"likely_use": [], "version": 1, "confidence": 0, "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", null], "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "summary": ["x"], "confidence": 1.0, "at": 1766500000.25, "version": 1, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"summary": null, "likely_use": ["mounting a motor"], "confidence": 0.4, "views_used": {"iso": 1}, "features": [], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "views_used": ["overview"], "confidence": 0.4, "summary": 0, "version": 1}]}
+{"fn": "loaded", "args": [{"confidence": 1.0, "summary": 0, "views_used": ["iso", null], "likely_use": null, "features": null}]}
+{"fn": "loaded", "args": [{"likely_use": [], "summary": "", "at": 1766500000.25, "features": ["fillets"], "confidence": null, "version": 1}]}
+{"fn": "loaded", "args": [{"summary": 0, "views_used": ["overview"], "confidence": "high", "version": 1, "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", null], "from": "pictures", "version": 1, "features": ["fillets"], "likely_use": ["structural bracket", "test fixture"], "summary": "A flat mounting bracket with four bolt holes", "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "views_used": {"iso": 1}, "likely_use": ["structural bracket", "test fixture"], "features": null, "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": 0, "views_used": [1], "likely_use": [], "at": 1766500000.25, "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"features": "holes", "confidence": null, "from": "pictures", "version": 1, "summary": ["x"], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "features": ["fillets"], "from": "pictures", "views_used": {"iso": 1}, "version": 1, "confidence": 0}]}
+{"fn": "loaded", "args": [{"version": 1, "confidence": "high", "views_used": ["iso", null], "likely_use": [], "features": ["fillets"], "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "from": "pictures", "confidence": 0.4, "features": ["four through holes", "a central slot"], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"features": ["four through holes", "a central slot"], "summary": "A pipe elbow, 90 degrees", "confidence": 0.85, "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "confidence": "high", "likely_use": null, "summary": null, "at": 1766500000.25, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "likely_use": ["structural bracket", "test fixture"], "views_used": ["iso", null], "at": 1766500000.25, "version": 1, "from": "pictures", "summary": ["x"]}]}
+{"fn": "loaded", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "version": 1, "features": ["four through holes", "a central slot"], "confidence": 0, "at": 1766500000.25, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "views_used": ["iso", null], "version": 1, "summary": "Looks like a gear housing \u2014 cast", "from": "pictures", "features": ["four through holes", "a central slot"], "at": 1766500000.25, "confidence": 1.0}]}
+{"fn": "loaded", "args": [{"summary": null, "features": ["fillets"], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "features": null, "likely_use": null, "confidence": null, "version": 1}]}
+{"fn": "for_chat", "args": [{"version": 1, "confidence": 0.85, "features": ["fillets"], "summary": null, "likely_use": [], "views_used": ["iso", "front"]}]}
+{"fn": "loaded", "args": [{"summary": "A flat mounting bracket with four bolt holes", "confidence": "high", "at": 1766500000.25, "features": "holes", "views_used": {"$tuple": ["iso", "top"]}, "likely_use": []}]}
+{"fn": "for_chat", "args": [{"views_used": ["overview"], "likely_use": [], "confidence": 0, "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": ["four through holes", "a central slot"], "from": "pictures", "views_used": null, "likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "features": "holes", "confidence": "high", "version": 1, "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "views_used": ["overview"], "version": 1}]}
+{"fn": "loaded", "args": [{"version": 1, "features": [], "views_used": null, "likely_use": null, "from": "pictures", "summary": null}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", "front", "side", "top"], "confidence": 0, "version": 1, "features": []}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "from": "pictures", "views_used": [], "confidence": "high", "features": null, "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "confidence": 0.4, "from": "pictures", "views_used": [1], "summary": "", "likely_use": null}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "features": ["four through holes", "a central slot"], "version": 1, "likely_use": ["structural bracket", "test fixture"], "summary": "  "}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "features": [], "from": "pictures", "summary": 0, "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "from": "pictures", "features": null, "summary": ["x"], "version": 1}]}
+{"fn": "loaded", "args": [{"from": "pictures", "at": 1766500000.25, "views_used": [], "confidence": "high", "summary": "  ", "features": []}]}
+{"fn": "for_chat", "args": [{"summary": null, "confidence": null, "views_used": ["iso", "front"]}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front"], "from": "pictures", "confidence": 0, "summary": 0, "features": ["four through holes", "a central slot"], "likely_use": []}]}
+{"fn": "for_chat", "args": [{"features": "holes", "views_used": 5, "summary": "  ", "version": 1, "at": 1766500000.25, "confidence": 1.0, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "summary": null, "at": 1766500000.25, "features": [1, 2], "from": "pictures", "confidence": "high", "version": 1}]}
+{"fn": "for_chat", "args": [{"features": null, "at": 1766500000.25, "summary": 0, "confidence": 1.0, "from": "pictures", "views_used": ["overview"], "version": 1}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": 0, "from": "pictures", "likely_use": ["mounting a motor"], "views_used": ["overview"], "features": ["fillets"]}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "features": "holes", "summary": ["x"], "views_used": ["overview"], "at": 1766500000.25, "likely_use": ["mounting a motor"]}]}
+{"fn": "loaded", "args": [{"summary": "  ", "confidence": null, "version": 1, "likely_use": [], "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"views_used": "iso", "from": "pictures", "features": ["fillets"], "summary": "A pipe elbow, 90 degrees", "confidence": 0, "version": 1, "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "confidence": 0.4, "summary": "A flat mounting bracket with four bolt holes", "version": 1, "features": [1, 2], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "views_used": "iso", "version": 1, "summary": 0, "likely_use": null, "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "summary": null, "confidence": 0, "views_used": ["iso", "front"]}]}
+{"fn": "loaded", "args": [{"likely_use": null, "features": [], "views_used": null, "summary": "  ", "confidence": "high", "version": 1}]}
+{"fn": "loaded", "args": [{"confidence": 1.0, "summary": null, "likely_use": ["structural bracket", "test fixture"], "views_used": {"iso": 1}, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "at": 1766500000.25, "features": [], "from": "pictures", "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", "front"]}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "features": "holes", "from": "pictures", "summary": null, "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "likely_use": null, "views_used": {"iso": 1}, "confidence": 0.85, "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "features": "holes", "summary": "", "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "features": [1, 2], "summary": "", "at": 1766500000.25, "confidence": 0.4, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "likely_use": ["structural bracket", "test fixture"], "features": [], "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "for_chat", "args": [{"confidence": null, "likely_use": null, "from": "pictures", "views_used": null, "summary": 0, "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"confidence": null, "likely_use": ["structural bracket", "test fixture"], "features": "holes", "summary": 0, "views_used": "iso"}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": "  ", "confidence": 0, "from": "pictures", "features": "holes", "views_used": {"iso": 1}}]}
+{"fn": "loaded", "args": [{"features": null, "likely_use": ["structural bracket", "test fixture"], "views_used": ["overview"], "summary": ["x"], "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"likely_use": [], "views_used": 5, "version": 1, "confidence": 0, "features": null}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "likely_use": ["mounting a motor"], "views_used": ["overview"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"features": null, "confidence": "high", "from": "pictures", "version": 1, "likely_use": [], "summary": "A pipe elbow, 90 degrees", "views_used": null}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", "front"], "summary": null, "features": [1, 2], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "features": ["fillets"]}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "features": "holes", "confidence": 0, "views_used": [], "from": "pictures", "likely_use": []}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "views_used": [], "confidence": 1.0, "version": 1, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "summary": "  ", "confidence": null, "likely_use": null, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"summary": null, "confidence": 0, "views_used": {"iso": 1}, "version": 1, "features": "holes", "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"views_used": null, "features": ["fillets"], "from": "pictures", "likely_use": [], "confidence": 0.4}]}
+{"fn": "for_chat", "args": [{"features": [], "summary": "A pipe elbow, 90 degrees", "confidence": null, "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "features": [1, 2], "summary": "  ", "from": "pictures", "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "confidence": 0, "summary": "A pipe elbow, 90 degrees", "features": "holes"}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "at": 1766500000.25, "confidence": 1.0, "summary": ["x"], "views_used": ["overview"], "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "features": [], "summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "confidence": 0}]}
+{"fn": "for_chat", "args": [{"version": 1, "features": null, "confidence": 0.4, "views_used": ["iso", null], "summary": null, "at": 1766500000.25, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "likely_use": null, "summary": "A pipe elbow, 90 degrees", "views_used": ["overview"], "version": 1, "confidence": 0.4, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"views_used": [], "likely_use": [], "at": 1766500000.25, "features": null, "summary": "Looks like a gear housing \u2014 cast", "version": 1}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", null], "version": 1, "features": [], "likely_use": null, "at": 1766500000.25, "confidence": 0.4, "summary": ""}]}
+{"fn": "loaded", "args": [{"confidence": 1.0, "summary": "", "version": 1, "views_used": ["overview"], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "loaded", "args": [{"from": "pictures", "confidence": 0, "summary": "Looks like a gear housing \u2014 cast", "version": 1, "views_used": 5, "likely_use": [], "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "summary": ["x"], "confidence": 0.4, "views_used": ["overview"], "features": []}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "confidence": 1.0, "views_used": 5, "summary": ["x"], "likely_use": ["structural bracket", "test fixture"], "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"summary": "", "features": ["four through holes", "a central slot"], "from": "pictures", "views_used": ["iso", "front"]}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "version": 1}]}
+{"fn": "for_chat", "args": [{"version": 1, "confidence": 0.85, "summary": "", "features": ["fillets"], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"summary": ["x"], "version": 1, "views_used": [1], "likely_use": null}]}
+{"fn": "loaded", "args": [{"confidence": 0, "features": [1, 2], "version": 1, "likely_use": ["mounting a motor"], "summary": "A flat mounting bracket with four bolt holes", "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"confidence": null, "summary": "", "features": "holes", "likely_use": ["structural bracket", "test fixture"], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "views_used": ["iso", "front"], "confidence": "high", "at": 1766500000.25, "features": [], "version": 1, "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "from": "pictures", "at": 1766500000.25, "views_used": {"iso": 1}, "confidence": 0}]}
+{"fn": "loaded", "args": [{"confidence": 0, "likely_use": ["mounting a motor"], "features": null, "version": 1, "summary": "  ", "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"from": "pictures", "summary": ["x"], "likely_use": ["mounting a motor"], "views_used": ["iso", "front"], "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": [], "features": ["four through holes", "a central slot"], "summary": 0}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "version": 1, "summary": null, "confidence": 0.4, "at": 1766500000.25, "features": ["fillets"], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "summary": "Looks like a gear housing \u2014 cast", "views_used": ["overview"], "version": 1, "confidence": 1.0}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "views_used": ["iso", null], "likely_use": [], "summary": "A flat mounting bracket with four bolt holes", "at": 1766500000.25, "confidence": 0, "from": "pictures"}]}
+{"fn": "loaded", "args": [{"views_used": ["overview"], "features": ["four through holes", "a central slot"], "likely_use": [], "version": 1, "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "summary": ["x"], "features": "holes"}]}
+{"fn": "for_chat", "args": [{"confidence": "high", "version": 1, "features": null, "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "loaded", "args": [{"summary": null, "features": [1, 2]}]}
+{"fn": "loaded", "args": [{"version": 1, "views_used": {"$tuple": ["iso", "top"]}, "features": null, "confidence": "high"}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "summary": 0, "features": "holes", "likely_use": null, "confidence": 0.4, "views_used": ["overview"]}]}
+{"fn": "loaded", "args": [{"features": "holes", "summary": "", "likely_use": ["structural bracket", "test fixture"], "views_used": {"$tuple": ["iso", "top"]}, "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": 0, "confidence": 0, "views_used": ["overview"], "features": ["fillets"], "likely_use": [], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"version": 1, "features": [], "confidence": 0.85, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "version": 1, "views_used": null, "likely_use": ["structural bracket", "test fixture"], "confidence": "high", "features": null}]}
+{"fn": "loaded", "args": [{"likely_use": null, "views_used": ["iso", "front", "side", "top"], "features": "holes", "version": 1, "summary": "Looks like a gear housing \u2014 cast", "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"summary": null, "confidence": 1.0, "features": [], "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "features": ["fillets"], "confidence": null, "views_used": []}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "views_used": {"iso": 1}, "features": "holes", "summary": "  "}]}
+{"fn": "for_chat", "args": [{"views_used": {"iso": 1}, "summary": "A flat mounting bracket with four bolt holes", "likely_use": ["structural bracket", "test fixture"], "at": 1766500000.25, "confidence": 1.0, "version": 1, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "from": "pictures", "version": 1, "views_used": ["iso", "front", "side", "top"], "likely_use": [], "features": [1, 2]}]}
+{"fn": "loaded", "args": [{"confidence": 0.4, "summary": null, "features": "holes", "views_used": ["overview"]}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "summary": "  ", "confidence": null, "likely_use": null, "version": 1, "views_used": [], "from": "pictures"}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "version": 1, "views_used": 5, "at": 1766500000.25}]}
+{"fn": "loaded", "args": [{"summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", "front"], "confidence": 0, "likely_use": ["mounting a motor"], "features": []}]}
+{"fn": "loaded", "args": [{"summary": "Looks like a gear housing \u2014 cast", "from": "pictures", "views_used": {"$tuple": ["iso", "top"]}, "confidence": 0, "version": 1, "at": 1766500000.25, "features": "holes"}]}
+{"fn": "loaded", "args": [{"from": "pictures", "summary": "A flat mounting bracket with four bolt holes", "version": 1, "features": ["four through holes", "a central slot"], "views_used": ["iso", "front", "side", "top"]}]}
+{"fn": "loaded", "args": [{"confidence": null, "likely_use": ["structural bracket", "test fixture"], "features": [1, 2], "summary": "  ", "views_used": "iso"}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "summary": "  ", "views_used": {"iso": 1}, "confidence": "high", "at": 1766500000.25, "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": "A flat mounting bracket with four bolt holes", "views_used": "iso", "features": "holes", "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "confidence": 0, "views_used": {"$tuple": ["iso", "top"]}, "summary": 0, "from": "pictures"}]}
+{"fn": "loaded", "args": [{"likely_use": ["structural bracket", "test fixture"], "from": "pictures", "summary": 0, "views_used": [], "version": 1}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": null, "features": [], "likely_use": null, "views_used": ["iso", "front", "side", "top"]}]}
+{"fn": "loaded", "args": [{"summary": "A pipe elbow, 90 degrees", "likely_use": ["mounting a motor"], "version": 1, "features": ["fillets"], "views_used": null}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "at": 1766500000.25, "features": [1, 2], "likely_use": ["structural bracket", "test fixture"], "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"summary": null, "from": "pictures", "confidence": 0.4, "views_used": [1], "features": [], "version": 1}]}
+{"fn": "for_chat", "args": [{"summary": ["x"], "views_used": ["iso", "front"], "features": ["fillets"], "likely_use": null, "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "views_used": ["iso", "front"], "summary": "Looks like a gear housing \u2014 cast", "features": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "features": [1, 2], "likely_use": [], "confidence": null, "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"confidence": "high", "likely_use": null, "summary": null, "features": [], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"views_used": "iso", "summary": null, "confidence": 0.4, "likely_use": ["mounting a motor"], "features": ["four through holes", "a central slot"], "from": "pictures", "version": 1}]}
+{"fn": "for_chat", "args": [{"features": "holes", "views_used": {"iso": 1}, "likely_use": ["mounting a motor"], "summary": null}]}
+{"fn": "loaded", "args": [{"likely_use": [], "summary": "A pipe elbow, 90 degrees", "features": ["four through holes", "a central slot"], "views_used": null, "confidence": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "likely_use": [], "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "views_used": [1], "summary": "Looks like a gear housing \u2014 cast", "confidence": 1.0, "from": "pictures"}]}
+{"fn": "loaded", "args": [{"version": 1, "views_used": "iso", "confidence": 0.85, "features": null, "summary": "  ", "likely_use": [], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "confidence": 0.4, "features": null, "at": 1766500000.25, "summary": ["x"], "likely_use": ["mounting a motor"]}]}
+{"fn": "for_chat", "args": [{"summary": "  ", "confidence": "high", "version": 1, "views_used": 5}]}
+{"fn": "for_chat", "args": [{"views_used": null, "version": 1, "at": 1766500000.25, "features": null, "confidence": "high", "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"confidence": "high", "summary": "", "likely_use": ["structural bracket", "test fixture"], "views_used": null, "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "views_used": null, "at": 1766500000.25, "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "features": ["fillets"], "views_used": ["overview"], "at": 1766500000.25, "version": 1, "likely_use": null, "summary": "A flat mounting bracket with four bolt holes", "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "version": 1, "views_used": 5, "confidence": null, "likely_use": ["structural bracket", "test fixture"], "features": []}]}
+{"fn": "loaded", "args": [{"summary": "A flat mounting bracket with four bolt holes", "version": 1, "features": [1, 2], "views_used": ["iso", "front", "side", "top"], "likely_use": []}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "from": "pictures", "confidence": 1.0, "summary": null}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": "holes", "views_used": ["iso", "front"], "summary": null}]}
+{"fn": "loaded", "args": [{"from": "pictures", "likely_use": ["mounting a motor"], "views_used": 5, "features": ["four through holes", "a central slot"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "loaded", "args": [{"from": "pictures", "summary": "Looks like a gear housing \u2014 cast", "likely_use": [], "confidence": "high", "views_used": ["iso", null], "version": 1, "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "confidence": 0, "views_used": ["iso", null], "likely_use": null, "features": [1, 2]}]}
+{"fn": "loaded", "args": [{"likely_use": null, "summary": ["x"], "views_used": {"iso": 1}, "features": "holes"}]}
+{"fn": "for_chat", "args": [{"confidence": 1.0, "from": "pictures", "features": [1, 2], "version": 1, "views_used": [], "likely_use": null, "summary": ["x"]}]}
+{"fn": "loaded", "args": [{"features": ["fillets"], "summary": "A pipe elbow, 90 degrees", "views_used": ["iso", null], "at": 1766500000.25, "likely_use": null, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "features": null, "views_used": [], "summary": "A pipe elbow, 90 degrees", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"features": "holes", "at": 1766500000.25, "views_used": ["overview"], "version": 1, "summary": 0, "likely_use": [], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "from": "pictures", "summary": "  ", "likely_use": [], "confidence": 1.0, "features": [], "views_used": ["iso", "front", "side", "top"]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "at": 1766500000.25, "views_used": "iso", "version": 1, "summary": "Looks like a gear housing \u2014 cast", "likely_use": null}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "from": "pictures", "summary": null, "at": 1766500000.25, "version": 1}]}
+{"fn": "loaded", "args": [{"from": "pictures", "views_used": null, "summary": "  ", "likely_use": ["mounting a motor"], "features": ["fillets"], "confidence": 0.4}]}
+{"fn": "loaded", "args": [{"views_used": [1], "confidence": 0.85, "summary": "A pipe elbow, 90 degrees", "features": [], "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"summary": ["x"], "confidence": 0.85, "at": 1766500000.25, "likely_use": [], "views_used": {"iso": 1}, "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": "Looks like a gear housing \u2014 cast", "version": 1, "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": "A flat mounting bracket with four bolt holes", "features": ["fillets"], "confidence": "high", "views_used": 5, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"summary": null, "version": 1, "confidence": 0.85, "views_used": ["iso", null], "from": "pictures", "features": []}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "version": 1, "likely_use": ["structural bracket", "test fixture"], "features": []}]}
+{"fn": "loaded", "args": [{"from": "pictures", "confidence": 0.85, "summary": "A flat mounting bracket with four bolt holes", "likely_use": ["mounting a motor"], "views_used": 5}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "summary": 0, "views_used": [], "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"summary": "", "version": 1, "from": "pictures", "views_used": null, "features": [1, 2], "likely_use": []}]}
+{"fn": "loaded", "args": [{"features": ["four through holes", "a central slot"], "summary": null, "views_used": ["iso", null], "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"version": 1, "views_used": {"iso": 1}, "confidence": "high", "likely_use": null, "features": ["fillets"], "from": "pictures", "summary": 0}]}
+{"fn": "for_chat", "args": [{"confidence": "high", "version": 1, "features": [], "likely_use": ["mounting a motor"], "summary": ""}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "confidence": 1.0, "views_used": ["iso", "front"], "features": "holes"}]}
+{"fn": "loaded", "args": [{"summary": "  ", "views_used": ["iso", "front"], "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "at": 1766500000.25, "features": null, "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", null]}]}
+{"fn": "loaded", "args": [{"version": 1, "features": "holes", "summary": 0, "views_used": 5, "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "confidence": 0, "likely_use": ["mounting a motor"], "features": ["fillets"], "views_used": ["iso", "front", "side", "top"], "from": "pictures"}]}
+{"fn": "loaded", "args": [{"views_used": {"iso": 1}, "from": "pictures", "summary": "  ", "version": 1}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": null, "confidence": 1.0, "summary": "A flat mounting bracket with four bolt holes", "at": 1766500000.25, "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "from": "pictures", "at": 1766500000.25, "confidence": 0.4, "summary": "A pipe elbow, 90 degrees", "views_used": ["iso", "front"], "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": ["structural bracket", "test fixture"], "features": "holes", "summary": 0, "version": 1, "views_used": []}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "confidence": null, "features": [], "views_used": {"iso": 1}, "version": 1, "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "views_used": null, "summary": "", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "summary": "A flat mounting bracket with four bolt holes", "features": [], "confidence": 0.85, "version": 1}]}
+{"fn": "for_chat", "args": [{"features": null, "confidence": 1.0, "likely_use": ["mounting a motor"], "summary": "A flat mounting bracket with four bolt holes", "from": "pictures"}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "confidence": 1.0, "version": 1, "from": "pictures", "views_used": ["overview"]}]}
+{"fn": "for_chat", "args": [{"confidence": null, "summary": "A flat mounting bracket with four bolt holes", "version": 1, "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "confidence": 0.85, "features": []}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "from": "pictures", "confidence": null, "features": [1, 2], "summary": "Looks like a gear housing \u2014 cast", "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": [], "likely_use": ["structural bracket", "test fixture"], "features": ["fillets"], "summary": "  ", "confidence": 0.85}]}
+{"fn": "loaded", "args": [{"summary": 0, "views_used": null, "likely_use": null, "confidence": 0}]}
+{"fn": "for_chat", "args": [{"summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "views_used": {"iso": 1}, "features": null, "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "summary": 0, "likely_use": ["mounting a motor"], "confidence": null, "features": ["four through holes", "a central slot"]}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "likely_use": ["structural bracket", "test fixture"], "version": 1, "features": [1, 2], "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"summary": "  ", "confidence": 1.0, "features": ["fillets"], "at": 1766500000.25, "views_used": 5, "version": 1}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "confidence": 0.85, "views_used": {"iso": 1}, "likely_use": ["mounting a motor"], "version": 1}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "features": "holes", "views_used": "iso", "at": 1766500000.25, "confidence": "high", "summary": "", "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "features": ["fillets"], "summary": ["x"], "confidence": 0.85, "views_used": {"iso": 1}}]}
+{"fn": "for_chat", "args": [{"version": 1, "views_used": 5, "features": [], "confidence": "high", "likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "features": "holes", "views_used": {"iso": 1}, "summary": "Looks like a gear housing \u2014 cast", "likely_use": ["mounting a motor"], "confidence": null}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", null], "at": 1766500000.25, "features": [], "from": "pictures", "summary": "A pipe elbow, 90 degrees", "likely_use": []}]}
+{"fn": "for_chat", "args": [{"views_used": [1], "confidence": "high", "summary": "A pipe elbow, 90 degrees", "likely_use": ["structural bracket", "test fixture"], "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"confidence": "high", "from": "pictures", "likely_use": ["structural bracket", "test fixture"], "views_used": ["overview"], "version": 1, "summary": "A pipe elbow, 90 degrees", "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "summary": "  ", "views_used": [], "features": null}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "confidence": 0, "views_used": [], "from": "pictures", "likely_use": null}]}
+{"fn": "loaded", "args": [{"views_used": ["overview"], "likely_use": ["structural bracket", "test fixture"], "confidence": "high", "features": [], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "views_used": null, "features": [1, 2], "summary": 0}]}
+{"fn": "for_chat", "args": [{"features": "holes", "confidence": 0.4, "from": "pictures", "summary": "  ", "at": 1766500000.25, "views_used": ["iso", null], "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": null, "features": [], "confidence": 1.0, "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "views_used": ["iso", null], "features": "holes", "summary": ["x"], "version": 1}]}
+{"fn": "loaded", "args": [{"summary": "Looks like a gear housing \u2014 cast", "views_used": null, "confidence": 0.85}]}
+{"fn": "loaded", "args": [{"summary": 0, "confidence": "high", "likely_use": ["structural bracket", "test fixture"], "features": "holes", "from": "pictures"}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", null], "summary": "A pipe elbow, 90 degrees", "likely_use": ["mounting a motor"], "features": ["four through holes", "a central slot"]}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "features": ["four through holes", "a central slot"], "views_used": {"$tuple": ["iso", "top"]}, "likely_use": [], "version": 1}]}
+{"fn": "for_chat", "args": [{"views_used": null, "features": ["four through holes", "a central slot"], "summary": "A flat mounting bracket with four bolt holes", "confidence": 0.85, "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "at": 1766500000.25, "confidence": "high", "summary": ["x"], "from": "pictures", "views_used": 5}]}
+{"fn": "for_chat", "args": [{"summary": "A flat mounting bracket with four bolt holes", "likely_use": ["mounting a motor"], "from": "pictures", "confidence": "high"}]}
+{"fn": "for_chat", "args": [{"features": ["fillets"], "summary": null, "confidence": 0.85, "at": 1766500000.25, "views_used": {"$tuple": ["iso", "top"]}, "likely_use": [], "version": 1}]}
+{"fn": "loaded", "args": [{"summary": ["x"], "views_used": 5, "from": "pictures", "version": 1, "confidence": 0}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": ["structural bracket", "test fixture"], "confidence": 0.4, "views_used": 5, "summary": null, "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"features": "holes", "summary": "Looks like a gear housing \u2014 cast", "confidence": "high", "views_used": ["iso", "front"], "likely_use": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "features": null, "likely_use": null, "views_used": ["iso", null], "summary": "A flat mounting bracket with four bolt holes", "version": 1, "confidence": 0}]}
+{"fn": "for_chat", "args": [{"views_used": ["iso", "front", "side", "top"], "summary": "Looks like a gear housing \u2014 cast", "at": 1766500000.25, "version": 1, "features": [], "confidence": null}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "version": 1, "views_used": [1], "from": "pictures", "likely_use": ["mounting a motor"], "features": [], "summary": "A pipe elbow, 90 degrees"}]}
+{"fn": "for_chat", "args": [{"summary": null, "version": 1, "features": ["fillets"], "likely_use": null, "from": "pictures", "views_used": "iso", "confidence": 0}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "summary": "", "at": 1766500000.25, "confidence": 0, "features": ["fillets"], "views_used": {"iso": 1}, "version": 1}]}
+{"fn": "for_chat", "args": [{"likely_use": null, "summary": 0, "views_used": {"iso": 1}}]}
+{"fn": "loaded", "args": [{"features": [1, 2], "summary": ["x"], "likely_use": ["structural bracket", "test fixture"], "confidence": null, "views_used": ["iso", "front", "side", "top"]}]}
+{"fn": "loaded", "args": [{"features": ["four through holes", "a central slot"], "confidence": "high", "summary": "A pipe elbow, 90 degrees", "views_used": [], "likely_use": ["structural bracket", "test fixture"]}]}
+{"fn": "for_chat", "args": [{"summary": "A pipe elbow, 90 degrees", "views_used": ["iso", null], "from": "pictures", "confidence": 0, "features": [1, 2]}]}
+{"fn": "for_chat", "args": [{"views_used": [], "likely_use": null, "confidence": 1.0, "from": "pictures", "summary": ["x"]}]}
+{"fn": "for_chat", "args": [{"features": [1, 2], "version": 1, "views_used": {"iso": 1}, "summary": "", "likely_use": null}]}
+{"fn": "loaded", "args": [{"summary": "  ", "from": "pictures", "confidence": 1.0, "version": 1, "likely_use": [], "views_used": ["iso", "front"]}]}
+{"fn": "for_chat", "args": [{"confidence": 0.85, "from": "pictures", "views_used": {"iso": 1}, "summary": "A flat mounting bracket with four bolt holes", "likely_use": [], "features": []}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "features": "holes", "likely_use": ["structural bracket", "test fixture"], "summary": ["x"], "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "for_chat", "args": [{"confidence": null, "features": [], "views_used": ["iso", "front"]}]}
+{"fn": "for_chat", "args": [{"confidence": 0.4, "summary": ["x"], "views_used": [1], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"likely_use": ["mounting a motor"], "version": 1, "at": 1766500000.25, "summary": "Looks like a gear housing \u2014 cast", "views_used": {"$tuple": ["iso", "top"]}, "features": "holes"}]}
+{"fn": "loaded", "args": [{"features": [], "summary": "A flat mounting bracket with four bolt holes", "views_used": ["iso", null], "confidence": "high"}]}
+{"fn": "loaded", "args": [{"likely_use": ["structural bracket", "test fixture"], "summary": "A pipe elbow, 90 degrees", "features": null, "views_used": ["overview"], "confidence": null, "version": 1}]}
+{"fn": "for_chat", "args": [{"version": 1, "confidence": null, "summary": ["x"], "likely_use": [], "features": null}]}
+{"fn": "for_chat", "args": [{"from": "pictures", "likely_use": ["structural bracket", "test fixture"], "features": ["fillets"], "confidence": 0, "views_used": ["iso", "front", "side", "top"], "summary": ""}]}
+{"fn": "loaded", "args": [{"features": [], "from": "pictures", "summary": ["x"], "views_used": {"$tuple": ["iso", "top"]}, "confidence": 0}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "from": "pictures", "summary": "  ", "views_used": {"$tuple": ["iso", "top"]}}]}
+{"fn": "loaded", "args": [{"version": 1, "likely_use": ["mounting a motor"], "confidence": 0, "features": null, "views_used": "iso"}]}
+{"fn": "loaded", "args": [{"likely_use": [], "confidence": 0.4, "summary": "Looks like a gear housing \u2014 cast", "features": [], "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "version": 1, "features": [1, 2], "likely_use": [], "summary": "A flat mounting bracket with four bolt holes"}]}
+{"fn": "loaded", "args": [{"at": 1766500000.25, "confidence": 0.85, "likely_use": ["mounting a motor"], "views_used": [1], "summary": "", "features": ["fillets"]}]}
+{"fn": "for_chat", "args": [{"features": null, "views_used": [], "summary": "A flat mounting bracket with four bolt holes", "version": 1, "at": 1766500000.25, "confidence": 0.85}]}
+{"fn": "for_chat", "args": [{"views_used": {"$tuple": ["iso", "top"]}, "summary": 0, "from": "pictures", "features": [1, 2], "confidence": "high", "at": 1766500000.25, "likely_use": null}]}
+{"fn": "for_chat", "args": [{"likely_use": [], "views_used": [1], "from": "pictures", "version": 1, "confidence": 0.85, "summary": null}]}
+{"fn": "loaded", "args": [{"views_used": [], "likely_use": [], "summary": ["x"], "at": 1766500000.25}]}
+{"fn": "for_chat", "args": [{"views_used": "iso", "summary": "  ", "likely_use": ["structural bracket", "test fixture"], "version": 1, "confidence": null}]}
+{"fn": "loaded", "args": [{"views_used": [], "confidence": null, "summary": "Looks like a gear housing \u2014 cast", "features": ["four through holes", "a central slot"], "likely_use": []}]}
+{"fn": "for_chat", "args": [{"features": "holes", "views_used": null, "summary": null}]}
+{"fn": "for_chat", "args": [{"summary": "  ", "confidence": null, "views_used": {"$tuple": ["iso", "top"]}, "at": 1766500000.25, "likely_use": []}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": "  ", "at": 1766500000.25, "features": "holes", "likely_use": ["mounting a motor"], "views_used": 5}]}
+{"fn": "for_chat", "args": [{"version": 1, "summary": null, "features": null, "views_used": [1]}]}
+{"fn": "for_chat", "args": [{"confidence": 0, "features": ["fillets"], "version": 1, "views_used": ["iso", "front", "side", "top"], "summary": "Looks like a gear housing \u2014 cast"}]}
+{"fn": "for_chat", "args": [{"features": ["four through holes", "a central slot"], "version": 1, "likely_use": ["structural bracket", "test fixture"], "at": 1766500000.25, "views_used": {"$tuple": ["iso", "top"]}, "summary": "A pipe elbow, 90 degrees", "confidence": null}]}
+{"fn": "loaded", "args": [{"views_used": ["iso", null], "from": "pictures", "confidence": 0.4, "features": [], "summary": null, "version": 1}]}
+{"fn": "loaded", "args": [{"features": "holes", "summary": ["x"], "confidence": 0.4, "likely_use": null, "from": "pictures"}]}
+{"fn": "for_chat", "args": [{"at": 1766500000.25, "summary": "A pipe elbow, 90 degrees", "features": "holes", "from": "pictures", "views_used": {"$tuple": ["iso", "top"]}, "confidence": "high"}]}
+{"fn": "for_chat", "args": [null]}
+{"fn": "loaded", "args": [null]}
+{"fn": "for_chat", "args": [{}]}
+{"fn": "loaded", "args": [{}]}
+{"fn": "for_chat", "args": [[]]}
+{"fn": "loaded", "args": [[]]}
+{"fn": "for_chat", "args": ["summary"]}
+{"fn": "loaded", "args": ["summary"]}
+{"fn": "for_chat", "args": [0]}
+{"fn": "loaded", "args": [0]}
+{"fn": "for_chat", "args": [1]}
+{"fn": "loaded", "args": [1]}
+{"fn": "for_chat", "args": [[1]]}
+{"fn": "loaded", "args": [[1]]}
+{"fn": "for_chat", "args": [{"summary": "x"}]}
+{"fn": "loaded", "args": [{"summary": "x"}]}
+{"fn": "for_chat", "args": [{"$tuple": ["a"]}]}
+{"fn": "loaded", "args": [{"$tuple": ["a"]}]}
+{"fn": "for_chat", "args": [{"summary": "x", "views_used": "abc"}]}
+{"fn": "loaded", "args": [{"summary": "x", "views_used": "abc"}]}
+{"fn": "for_chat", "args": [{"summary": "a 90-degree pipe elbow with a bolted flange at each end", "features": ["two flanges, 4 bolt holes each", "walls about 3 mm"], "likely_use": ["internal flow", "static stress on the flanges"], "confidence": 0.8, "views_used": ["iso", "front", "side", "top"], "from": "pictures", "version": 1}]}
+{"fn": "for_chat", "args": [{"summary": "a 90-degree pipe elbow with a bolted flange at each end", "features": ["two flanges, 4 bolt holes each", "one bore through the bend", "walls about 3 mm", "one body"], "likely_use": ["internal flow (pressure drop through the bend)", "static stress on the flanges"], "confidence": 0.8, "views_used": ["iso", "front"], "from": "pictures"}]}
+{"fn": "loaded", "args": [{"summary": "a 90-degree pipe elbow with a bolted flange at each end", "features": ["two flanges, 4 bolt holes each", "one bore through the bend", "walls about 3 mm", "one body"], "likely_use": ["internal flow (pressure drop through the bend)", "static stress on the flanges"], "confidence": 0.8, "views_used": ["iso", "front", "side", "top"], "from": "pictures", "version": 1, "seconds": 0.0}]}
+{"fn": "loaded", "args": [{"summary": "a 90-degree pipe elbow with a bolted flange at each end", "features": ["two flanges, 4 bolt holes each", "one bore through the bend", "walls about 3 mm", "one body"], "likely_use": ["internal flow (pressure drop through the bend)", "static stress on the flanges"], "confidence": 0.8, "views_used": ["iso", "front", "side", "top"], "from": "pictures", "version": 1, "seconds": 0.0, "reused": true}]}

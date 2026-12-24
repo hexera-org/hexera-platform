@@ -224,6 +224,24 @@
       "uses_instanceof": false
     },
     {
+      "name": "check_live",
+      "file": "src/meshpipeline/application/fea_check.py",
+      "line": 299,
+      "params": [
+        {
+          "name": "stored",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "blocker",
       "file": "src/meshpipeline/application/fea_check.py",
       "line": 306,

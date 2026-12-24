@@ -1,0 +1,50 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/part_seen_chat.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "part-seen-chat-rs",
+  "exports": [
+    {
+      "name": "loaded",
+      "file": "src/meshpipeline/application/part_seen_chat.py",
+      "line": 13,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "for_chat",
+      "file": "src/meshpipeline/application/part_seen_chat.py",
+      "line": 19,
+      "params": [
+        {
+          "name": "understanding",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

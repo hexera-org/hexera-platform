@@ -155,6 +155,7 @@ def _method(name, positions, names, json_result):
     return call
 
 body_count = _native.body_count
+check_live = _native.check_live
 has_solid = _native.has_solid
 assembly_codes = _native.assembly_codes
 problem_codes = _native.problem_codes
@@ -231,4 +232,4 @@ measure_view = _native.measure_view
 hot_spot_words = _native.hot_spot_words
 in_unit = _native.in_unit
 
-__all__ = ['body_count', 'has_solid', 'assembly_codes', 'problem_codes', 'stage_route', 'sewn_body_count', 'clean_words', 'declared_clean', 'not_solid_message', 'warnings', 'blocker', 'clean_line', 'clean_details', 'fea_view', 'assembly_view', 'pair_rows', 'gap_words', 'without_flow_openings', 'joint_counts', 'joint_phrases', 'joints_words', 'parts_words', 'measure_view', 'hot_spot_words', 'in_unit']
+__all__ = ['body_count', 'check_live', 'has_solid', 'assembly_codes', 'problem_codes', 'stage_route', 'sewn_body_count', 'clean_words', 'declared_clean', 'not_solid_message', 'warnings', 'blocker', 'clean_line', 'clean_details', 'fea_view', 'assembly_view', 'pair_rows', 'gap_words', 'without_flow_openings', 'joint_counts', 'joint_phrases', 'joints_words', 'parts_words', 'measure_view', 'hot_spot_words', 'in_unit']

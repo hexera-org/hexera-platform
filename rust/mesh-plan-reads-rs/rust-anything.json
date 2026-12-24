@@ -1,0 +1,135 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/mesh_plan_reads.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "mesh-plan-reads-rs",
+  "exports": [
+    {
+      "name": "wall_while_pending",
+      "file": "src/meshpipeline/application/mesh_plan_reads.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "wall",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "planned_thinnest_wall",
+      "file": "src/meshpipeline/application/mesh_plan_reads.py",
+      "line": 91,
+      "params": [
+        {
+          "name": "plan",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "held",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "notes_plan_of",
+      "file": "src/meshpipeline/application/mesh_plan_reads.py",
+      "line": 136,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "reading",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "full_plan_of",
+      "file": "src/meshpipeline/application/mesh_plan_reads.py",
+      "line": 146,
+      "params": [
+        {
+          "name": "got",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reading_state",
+      "file": "src/meshpipeline/application/mesh_plan_reads.py",
+      "line": 156,
+      "params": [
+        {
+          "name": "stored",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "held_of",
+      "file": "src/meshpipeline/application/mesh_plan_reads.py",
+      "line": 171,
+      "params": [
+        {
+          "name": "reading",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

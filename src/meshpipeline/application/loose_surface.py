@@ -18,11 +18,25 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.application.loose_chat import (  # noqa: F401 - part of this module's names
+    COUNT_KEY,
+    HEX_CORE,
+    KEY,
+    MOSTLY_LOOSE,
+    RULE,
+    RULE_CARD,
+    WAY_OUT,
+    _pct,
+    chat_count_fact,
+    chat_fact,
+    input_words,
+    meshed_words,
+    mostly_loose,
+    of_facts,
+)
+
 logger = logging.getLogger(__name__)
 
-RULE = "LOOSE-1"
-#: where the fact sits on the FEA measurement record (cad/fea_measure FACT_KEY)
-KEY = "loose_surface"
 #: THE SHARE OF THE MODEL'S SURFACE AREA A DELIVERED SOLID MESH MAY LEAVE OUT AND STILL PASS. Above it the result is
 #: "delivered with concerns", never "passed"; at or under it the left-out faces are a note beside the mesh. Measured
 #: 11 Dec on 406 files (the IGES and assembly corpora, 246 of ABC and the messy CAD share): 6 held solids and faces in
@@ -31,14 +45,6 @@ KEY = "loose_surface"
 #: 43% and 73%; the yacht 98.8%. 8% sits between them, and is the product's own bar for CAD area a mesh misses
 #: (engines/cad_fidelity CAD_MISSED_REBUILD: past it a mesh "is not the part")
 LEFT_OUT_SHARE = 0.08
-#: what the user can do, in plain words (the shell lane, which would mesh the surfaces beside the solids, is not built)
-WAY_OUT = ("To mesh the whole model, close those surfaces into solids in your CAD, or send the surfaces as a file of "
-           "their own: a file of surfaces only is meshed as a shell.")
-
-
-def _pct(share: float) -> str:
-    v = 100.0 * float(share)
-    return f"{v:.1f}%" if v < 99.95 else "100%"
 
 
 def measure(shape: Any, record: dict, surface: Any) -> dict | None:
@@ -113,15 +119,6 @@ def _solid_measures(record: dict, loose_names: set[str], fact: dict) -> None:
             fact["hot_spots_left_out"] = len(out)
 
 
-def of_facts(facts: Mapping | None) -> dict | None:
-    """The fact as the check stored it, or None."""
-    from meshpipeline.cad.fea_measure import FACT_KEY
-
-    rec = (facts or {}).get(FACT_KEY) if isinstance(facts, Mapping) else None
-    got = rec.get(KEY) if isinstance(rec, Mapping) else None
-    return dict(got) if isinstance(got, Mapping) and got.get("loose_faces") else None
-
-
 def words(fact: Mapping) -> str:
     """'20,437 of the 20,641 faces (98.8% of the model's surface area) belong to no solid: a solid mesh fills only the
     28 solids and leaves those surfaces out.'"""
@@ -139,25 +136,6 @@ def stage_warning(facts: Mapping | None) -> str:
         return ""
     w = words(fact)
     return f"{w} {WAY_OUT}" if float(fact.get("area_share") or 0.0) > LEFT_OUT_SHARE else w
-
-
-def chat_fact(facts: Mapping | None) -> dict | None:
-    """LOOSE-1 for the chat's writers: the numbers and what they mean, from the check's own measure. None for a file
-    with no loose face."""
-    fact = of_facts(facts)
-    if not fact:
-        return None
-    out = {"rule": RULE, "solids": fact.get("solids"), "faces": fact.get("faces"),
-           "faces_in_no_solid": fact.get("loose_faces"), "share_of_surface_area": _pct(fact.get("area_share") or 0),
-           "what_that_means": ("a solid mesh fills only the solids; the faces in no solid are loose surfaces a solid "
-                               "mesh cannot fill, so they are left out of it - say so plainly and never promise to "
-                               "mesh, refine or keep anything on them"),
-           "way_out": WAY_OUT}
-    if fact.get("thinnest_left_out"):
-        out["thinnest_wall_on_a_loose_surface"] = fact["thinnest_left_out"]
-    if fact.get("hot_spots_left_out"):
-        out["hot_spots_on_loose_surfaces"] = fact["hot_spots_left_out"]
-    return out
 
 
 #: the result's caveat kind for a delivery that left loose surfaces out (pipeline/engine_fallback GATE_CONCERN reads
@@ -218,34 +196,6 @@ __all__ = ["GATE", "KEY", "LEFT_OUT_SHARE", "RULE", "WAY_OUT", "chat_fact", "for
            "most_missing", "of_facts", "size_words", "stage_warning", "words"]
 
 
-# ------------------------------------------------- LOOSE-3: the plan card and the chat say it on every route ----
-#: LOOSE-3 (dev, 11 Dec, the yacht as external CFD, 20,437 of 20,641 faces in no solid): the plan card said "Input:
-#: Solid body" and "Hex core can mesh this part for External CFD". A wrapped mesh is never silent: on a model that is
-#: mostly loose surfaces (the check's LOOSE-2 count) the card's Input row says so, and for flow around it the Checked
-#: line says how it will be meshed - the same words in the chat's facts.
-RULE_CARD = "LOOSE-3"
-#: the share of faces in no solid past which the model is "loose surfaces" (geometry_check.MOSTLY_LOOSE, the File row)
-MOSTLY_LOOSE = 0.5
-#: the check's LOOSE-2 count on its facts (geometry_check.LOOSE_FACES_KEY)
-COUNT_KEY = "loose_faces"
-HEX_CORE = "bodyfit"
-
-
-def mostly_loose(facts: Mapping | None) -> dict | None:
-    """The check's LOOSE-2 count ({"faces", "loose", "solids"}) when most of the model's faces are in no solid, else
-    None. Pure."""
-    got = (facts or {}).get(COUNT_KEY) if isinstance(facts, Mapping) else None
-    if not isinstance(got, Mapping):
-        return None
-    try:
-        faces, loose = int(got.get("faces") or 0), int(got.get("loose") or 0)
-    except (TypeError, ValueError):
-        return None
-    if faces <= 0 or loose / faces <= MOSTLY_LOOSE:
-        return None
-    return {"faces": faces, "loose": loose, "solids": int(got.get("solids") or 0)}
-
-
 def of_session(session_id: str) -> dict | None:
     """mostly_loose of the session's stored part check. Never raises."""
     try:
@@ -256,30 +206,3 @@ def of_session(session_id: str) -> dict | None:
         return None
 
 
-def input_words(count: Mapping) -> str:
-    """The card's Input row: 'Loose surfaces (20,437 of 20,641 faces are in no solid)'."""
-    return f"Loose surfaces ({int(count['loose']):,} of {int(count['faces']):,} faces are in no solid)"
-
-
-def meshed_words(engine: str) -> str:
-    """How a model of loose surfaces is meshed for flow around it, in plain words, by the engine the plan names
-    (engines/bodyfit: the CAD wall stops "not closed" and the wrap runs, engines/bodyfit/wrapped_run.wanted; the other
-    flow engines mesh the surfaces as drawn). Pure."""
-    from meshpipeline.engines.registry import engine_label
-    name = engine_label(str(engine or ""), start=True) if engine else "The mesher"
-    if str(engine) == HEX_CORE:
-        return (f"{name} wraps the loose surfaces into one closed wall first, then meshes the flow around that "
-                "wall")
-    return f"{name} meshes the flow around the loose surfaces as drawn; gaps between them can stop it"
-
-
-def chat_count_fact(facts: Mapping | None) -> dict | None:
-    """LOOSE-3 for the chat's writers: what the model is, and how it is meshed for flow around it with hex core or
-    with another flow engine - the card's own words. None unless most of the model is loose surfaces."""
-    count = mostly_loose(facts)
-    if not count:
-        return None
-    return {"rule": RULE_CARD, "the_model_is": input_words(count),
-            "how_it_is_meshed_for_flow_around_it": {"with hex core": meshed_words(HEX_CORE),
-                                                    "with snappyHexMesh or cfMesh": meshed_words("snappy")},
-            "say": "a wrapped mesh is never silent: say the surfaces are wrapped when the engine wraps them"}

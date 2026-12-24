@@ -1,0 +1,122 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/loose_chat.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "loose-chat-rs",
+  "exports": [
+    {
+      "name": "of_facts",
+      "file": "src/meshpipeline/application/loose_chat.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "chat_fact",
+      "file": "src/meshpipeline/application/loose_chat.py",
+      "line": 37,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mostly_loose",
+      "file": "src/meshpipeline/application/loose_chat.py",
+      "line": 69,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "input_words",
+      "file": "src/meshpipeline/application/loose_chat.py",
+      "line": 84,
+      "params": [
+        {
+          "name": "count",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "meshed_words",
+      "file": "src/meshpipeline/application/loose_chat.py",
+      "line": 89,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "chat_count_fact",
+      "file": "src/meshpipeline/application/loose_chat.py",
+      "line": 101,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
