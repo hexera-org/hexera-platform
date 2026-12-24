@@ -150,6 +150,31 @@ if TOKEN="$(gcloud auth print-access-token 2>/dev/null)" && command -v curl >/de
       2>/dev/null | grep -q "${_api}" || _APIS_MISSING="yes"
   done
 
+  # actAs PER RUNTIME IDENTITY (pen test B-02). The deployer no longer holds
+  # roles/iam.serviceAccountUser on the project - only on each identity this deployment runs a
+  # workload as - so the project-level answer above is "no" by design. Each identity that exists is
+  # asked instead; one that does not exist yet is the stage's to create and is not judged here.
+  _ACTAS_MISSING=""
+  _actas_per_identity() {
+    local _d="${DEPLOYMENT_ID:-}" _sa _email _ans _checked=0
+    local _list="${API_SERVICE_ACCOUNT:-${_d}-api} ${CONSOLE_SERVICE_ACCOUNT:-${_d}-console}
+                 ${MIGRATE_SERVICE_ACCOUNT:-${_d}-migrate} ${QUEUE_DEPTH_SERVICE_ACCOUNT:-${_d}-queue-depth}
+                 ${MESH_SA_EMAIL:-}"
+    [ -z "${CLOUDRUN_ADMIN_SERVICE:-}" ] || _list="${_list} ${ADMIN_SERVICE_ACCOUNT:-${_d}-admin}"
+    [ -z "${WORKER_MIG:-}" ] || _list="${_list} ${WORKER_SERVICE_ACCOUNT:-${GCP_PROJECT_NUMBER:+${GCP_PROJECT_NUMBER}-compute@developer.gserviceaccount.com}}"
+    for _sa in ${_list}; do
+      case "${_sa}" in -*|"") continue ;; *@*) _email="${_sa}" ;; *) _email="${_sa}@${GCP_PROJECT_ID}.iam.gserviceaccount.com" ;; esac
+      sa_exists "${_email}" || continue
+      _checked=1
+      _ans="$(curl -sS -X POST \
+        "https://iam.googleapis.com/v1/projects/${GCP_PROJECT_ID}/serviceAccounts/${_email}:testIamPermissions" \
+        -H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json" \
+        -d '{"permissions":["iam.serviceAccounts.actAs"]}' 2>/dev/null || true)"
+      printf '%s' "${_ans}" | grep -q '"iam.serviceAccounts.actAs"' || _ACTAS_MISSING="${_ACTAS_MISSING} ${_email}"
+    done
+    [ "${_checked}" = 1 ] && [ -z "${_ACTAS_MISSING}" ]
+  }
+
   # EVERY permission PERM_LIST asks about is reported. Five were queried and then discarded -
   # run.services.update, run.jobs.run, iam.serviceAccounts.actAs, secretmanager.secrets.create and
   # secretmanager.versions.add - so testIamPermissions answered for them and nothing read the answer.
@@ -179,6 +204,13 @@ if TOKEN="$(gcloud auth print-access-token 2>/dev/null)" && command -v curl >/de
       pend "permission not required for this run: ${perm}"
     elif printf '%s' "${GRANTED}" | grep -q "\"${perm}\""; then
       ok "permission: ${perm}"
+    elif [ "${perm}" = "iam.serviceAccounts.actAs" ] && _actas_per_identity; then
+      ok "permission: ${perm} (granted per runtime identity, not project-wide)"
+    elif [ "${perm}" = "iam.serviceAccounts.actAs" ] && [ -n "${_ACTAS_MISSING}" ]; then
+      bad "permission MISSING: ${perm} on${_ACTAS_MISSING}. Grant it per identity, never project-wide
+       (deploy/gcp/runbooks/deployer-least-privilege.md):
+         gcloud iam service-accounts add-iam-policy-binding <identity> --project ${GCP_PROJECT_ID} \\
+           --member serviceAccount:${ACCOUNT} --role roles/iam.serviceAccountUser"
     elif [ "${perm}" = "run.services.setIamPolicy" ]; then
       bad "permission MISSING: ${perm} - without it the API service cannot be made public. Grant roles/run.admin to ${ACCOUNT} (roles/editor does NOT include setIamPolicy)."
     elif [ "${perm}" = "resourcemanager.projects.setIamPolicy" ]; then
