@@ -63,6 +63,10 @@ _PROBE = textwrap.dedent("""
         with open(os.environ["KEEPER_PROBE_OUT"], "a") as fh:
             fh.write(json.dumps({"t": time.monotonic(), "job": cfg["ownership"]["job_id"]}) + "\\n")
         return os.environ.get("KEEPER_PROBE_OWNED", "1") == "1"
+    def hold(cfg):
+        with open(os.environ["KEEPER_PROBE_OUT"] + ".held", "a") as fh:
+            fh.write(cfg["ownership"]["job_id"] + "\\n")
+        raise RuntimeError("a hold that fails costs the job nothing")
     def recover(cfg):
         with open(os.environ["KEEPER_PROBE_OUT"] + ".recover", "a") as fh:
             fh.write(json.dumps({"t": time.monotonic(), "job": cfg["ownership"]["job_id"],
@@ -77,7 +81,7 @@ _WORKER = textwrap.dedent("""
     own = ExecutionOwnership(job_id=uuid.uuid4(), execution_generation=1, worker_token=uuid.uuid4(),
                              backend="test", pipeline_deadline_at=None)
     k = lk.start(own, interval_s=0.2, stall_s=2.0, fresh_s=1.5, renew="keeper_probe:renew",
-                 recover="keeper_probe:recover")
+                 recover="keeper_probe:recover", hold="keeper_probe:hold")
     marks = {"keeper_pid": k.proc.pid, "job": str(own.job_id)}
     # 1. THE BEAT RUNS: the in-process beat marks the keeper every tick
     t = marks["beating"] = time.monotonic()
@@ -128,10 +132,21 @@ def test_a_worker_busy_in_one_long_step_keeps_its_lease_and_a_stuck_one_does_not
     assert beating == [], f"the keeper renewed while the in-process beat was running: {marks} {renewals}"
     assert len(busy) >= 2, f"the keeper did not hold the lease through the busy step: {marks} {renewals}"
     assert stuck_late == [], f"the keeper kept renewing for a worker with no sign of life: {marks} {renewals}"
+    # the job's mesh machines are held with its lease: that step stops the thread that holds them too
+    assert (tmp_path / "renewals.jsonl.held").read_text().split() == [marks["job"]] * len(renewals)
     assert marks["keeper_alive_after_busy"] and marks["keeper_rc"] == 0
 
 
 @_linux_only
+def test_the_keeper_holds_the_job_s_machines_as_the_job_does(monkeypatch):
+    from meshpipeline.adapters.mesh_execution import gce_vm
+    held: list[str] = []
+    monkeypatch.setattr(gce_vm, "renew_job_hold", held.append)
+    monkeypatch.setattr(gce_vm.provcfg, "GCP_PROJECT_ID", "p")
+    monkeypatch.setattr(gce_vm.provcfg, "GCP_MESH_BUCKET", "b")
+    assert lk._resolve(lk.DEFAULT_HOLD)({"ownership": {"job_id": "job-1"}}) and held == ["job-1"]
+
+
 def test_a_lease_that_is_no_longer_ours_ends_the_keeper(tmp_path):
     marks, renewals = _run_worker(tmp_path, stuck_s=0.2, owned=False)
     assert len(renewals) == 1                    # one renewal answered "not yours", then it stopped

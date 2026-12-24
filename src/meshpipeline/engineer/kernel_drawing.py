@@ -14,9 +14,13 @@ import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+
+from meshpipeline.cad.fork_map import shared
+from meshpipeline.engines.true_drawing import cross
 
 logger = logging.getLogger(__name__)
 
@@ -25,8 +29,22 @@ logger = logging.getLogger(__name__)
 SAG, TURN, LONG = 1e-3, 2.0 * math.pi / 16.0, 1.0 / 30.0
 #: a face is known again by places on it and its edges, all read off the same surface twice: within this share of the diagonal
 SAME = 1e-5
+#: the faces one core draws at a time: some hundredths of a second
+FACES = 16
 #: a face of less area than this share of the diagonal, squared, is a line: it is not drawn
 NO_AREA = 1e-6
+
+
+@functools.cache
+def _kernel() -> SimpleNamespace:
+    """The kernel's own classes that are asked for at every place measured: an import inside each question took more of the time than
+    the question. (Not at the top: a triangle file has no use for them.)"""
+    from OCP import gp
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
+    from OCP.IntCurvesFace import IntCurvesFace_Intersector
+    from OCP.TopAbs import TopAbs_OUT
+    return SimpleNamespace(gp=gp, Surface=BRepAdaptor_Surface, Border=BRepTopAdaptor_FClass2d, Rays=IntCurvesFace_Intersector, OUT=TopAbs_OUT)
 
 
 @dataclass
@@ -70,7 +88,7 @@ class Drawing:
             if s in self.cad and math.isfinite(u) and math.isfinite(v):
                 self.surface(s).D1(u, v, p, d1, d2)
                 place[i], du[i], dv[i] = p.Coord(), d1.Coord(), d2.Coord()
-        out = np.cross(du, dv)
+        out = cross(du, dv)
         long = np.linalg.norm(out, axis=1, keepdims=True)
         out = out / np.where(long > 0, long, np.nan)
         return np.where(np.isnan(out), np.nan, place), out
@@ -78,30 +96,28 @@ class Drawing:
     def crossed(self, t: int, at: np.ndarray, way: np.ndarray) -> bool:
         """Whether a line that meets triangle `t` at `at` crosses the CAD's face there: beside a curved edge a triangle reaches past
         its face, and a line that runs along a face (less steep than 30 degrees) may meet its triangles and never the face."""
-        from OCP.gp import gp_Pnt, gp_Vec
+        gp_Pnt, gp_Vec = _kernel().gp.gp_Pnt, _kernel().gp.gp_Vec
         s, uv = int(self.F[t]), self._places(np.array([t]), at[None])
         if not np.isfinite(uv).all() or self._outside(s, uv)[0]:
             return False
         p, du, dv = gp_Pnt(), gp_Vec(), gp_Vec()
         self.surface(s).D1(float(uv[0, 0]), float(uv[0, 1]), p, du, dv)
-        n = np.cross(du.Coord(), dv.Coord())
+        n = cross(du.Coord(), dv.Coord())
         return abs(float(n @ way)) >= 0.5 * float(np.linalg.norm(n)) > 0.0
 
     def _places(self, rows: np.ndarray, at: np.ndarray) -> np.ndarray:
         """Where on their faces the places `at` on the triangles `rows` are, by the corners' own."""
         a, b, c = np.moveaxis(self.X[self.corners[self.of[rows]]], 1, 0)
-        n = np.cross(b - a, c - a)
-        w = np.stack([np.einsum("ij,ij->i", np.cross(q - p, at - p), n) for p, q in ((b, c), (c, a), (a, b))], axis=1).clip(0.0)
+        n = cross(b - a, c - a)
+        w = np.stack([np.einsum("ij,ij->i", cross(q - p, at - p), n) for p, q in ((b, c), (c, a), (a, b))], axis=1).clip(0.0)
         total = w.sum(axis=1, keepdims=True)
         return np.einsum("ij,ijk->ik", np.where(total > 0, w, 1.0) / np.where(total > 0, total, 3.0), self.places[self.of[rows]])
 
     def _outside(self, face: int, uv: np.ndarray) -> np.ndarray:
-        from OCP.BRepTopAdaptor import BRepTopAdaptor_FClass2d
-        from OCP.gp import gp_Pnt2d
-        from OCP.TopAbs import TopAbs_OUT
+        k = _kernel()
         if face not in self._borders:
-            self._borders[face] = BRepTopAdaptor_FClass2d(self.cad[face], 1e-7)
-        return np.array([self._borders[face].Perform(gp_Pnt2d(u, v), True) == TopAbs_OUT for u, v in uv.tolist()])
+            self._borders[face] = k.Border(self.cad[face], 1e-7)
+        return np.array([self._borders[face].Perform(k.gp.gp_Pnt2d(u, v), True) == k.OUT for u, v in uv.tolist()])
 
     def _on_the_face(self, F: np.ndarray, uv: np.ndarray) -> np.ndarray:
         """`uv` with those outside their face moved to the next on it, or to a place inside it when none is."""
@@ -125,19 +141,23 @@ class Drawing:
 
     def surface(self, face: int) -> Any:
         """The kernel's surface of a face, where the face stands."""
-        from OCP.BRepAdaptor import BRepAdaptor_Surface
         if face not in self._faces:
-            self._faces[face] = BRepAdaptor_Surface(self.cad[face])
+            self._faces[face] = _kernel().Surface(self.cad[face])
         return self._faces[face]
 
     def meets(self, face: int, at: np.ndarray, way: np.ndarray, near: float, far: float) -> float | None:
-        """How far from `at` along `way` the CAD's own face is first met, between `near` and `far`; None where it is not."""
-        from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
-        from OCP.IntCurvesFace import IntCurvesFace_Intersector
+        """How far from `at` along `way` the CAD's own face is first met, between `near` and `far`; None where it is not, and where the
+        kernel cannot follow a line to this face: the drawing's own word stands there (one such face among 2,584 ended the whole
+        measuring of its part)."""
+        k = _kernel()
         if face not in self._lines:
-            self._lines[face] = IntCurvesFace_Intersector(self.cad[face], 1e-7)
+            self._lines[face] = k.Rays(self.cad[face], 1e-7)
         look = self._lines[face]
-        look.Perform(gp_Lin(gp_Pnt(*map(float, at)), gp_Dir(*map(float, way))), near, far)
+        line = k.gp.gp_Lin(k.gp.gp_Pnt(*map(float, at)), k.gp.gp_Dir(*map(float, way)))
+        try:
+            look.Perform(line, near, far)
+        except Exception:  # noqa: BLE001 - one face, one line
+            return None
         met = [look.WParameter(i) for i in range(1, look.NbPnt() + 1)] if look.IsDone() else []
         return min(met) if met else None
 
@@ -365,6 +385,56 @@ def boxes(found: Known) -> dict[int, list[float]]:
     return out
 
 
+def size_of(shape: Any, dim: int) -> tuple[float, list[float]]:
+    """The area of a face (`dim` 2) or the volume of a body (3) and its middle, by one integral over its surfaces: gmsh, asked for the
+    one and for the other, makes the same integral twice, and on a free-form part it is most of what the basics take."""
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    got = GProp_GProps()
+    (BRepGProp.SurfaceProperties_s if dim == 2 else BRepGProp.VolumeProperties_s)(shape, got)
+    return float(got.Mass()), list(got.CentreOfMass().Coord())
+
+
+def volumes(bodies: dict[int, Any]) -> dict[int, tuple[float, list[float]]]:
+    """Each body's volume and middle, as `size_of` gives them: the kernel's integral over each face, about the mean of the body's
+    corners as the kernel takes it, and their sum. Face by face it is made on every core there is, one large body as well as many."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepGProp import BRepGProp_Domain, BRepGProp_Face, BRepGProp_Vinert
+    from OCP.gp import gp_Pnt
+    from OCP.TopAbs import TopAbs_EXTERNAL, TopAbs_FACE, TopAbs_INTERNAL, TopAbs_VERTEX
+    from OCP.TopExp import TopExp_Explorer
+    from OCP.TopoDS import TopoDS
+
+    from meshpipeline.cad.fork_map import shared
+
+    def inside(shape: Any, kind: Any) -> list[Any]:
+        out, at = [], TopExp_Explorer(shape, kind)
+        while at.More():
+            out.append(at.Current())
+            at.Next()
+        return out
+
+    def one(piece: tuple[Any, gp_Pnt]) -> tuple[float, tuple[float, float, float]]:
+        face, about = BRepGProp_Face(), piece[1]
+        face.Load(piece[0])
+        got = BRepGProp_Vinert(face, BRepGProp_Domain(piece[0]), about)
+        return float(got.Mass()), got.CentreOfMass().Coord()
+    pieces, of = [], []
+    for v, body in bodies.items():
+        corners = [BRep_Tool.Pnt_s(TopoDS.Vertex_s(c)).Coord() for c in inside(body, TopAbs_VERTEX)]
+        about = gp_Pnt(*np.mean(corners, axis=0).tolist()) if corners else gp_Pnt()
+        for f in inside(body, TopAbs_FACE):
+            if f.Orientation() not in (TopAbs_INTERNAL, TopAbs_EXTERNAL):
+                pieces.append((TopoDS.Face_s(f), about))
+                of.append(v)
+    mass = dict.fromkeys(bodies, 0.0)
+    moment = {v: np.zeros(3) for v in bodies}
+    for v, (m, centre) in zip(of, shared(one, pieces, "volumes", FACES), strict=True):
+        mass[v] += m
+        moment[v] += m * np.asarray(centre)
+    return {v: (m, (moment[v] / m).tolist()) if m else size_of(bodies[v], 3) for v, m in mass.items()}
+
+
 def picture(found: Known) -> dict[str, np.ndarray]:
     """The part as the kernel drew it, to look at and to point at (a scene's X, T and F): two faces share no nodes yet, and nothing
     is measured on it."""
@@ -388,34 +458,31 @@ def draw(gmsh, diag: float, found: Known | None = None) -> Drawing:
     than SAG (true_drawing), two faces sharing the nodes of the edge they share, no side much longer than LONG. What lies nearer
     together than that is told by the faces themselves (`Drawing.meets`), not by a finer drawing. A face the kernel cannot draw at
     all is left out, and logged. `found`: what `begin` gave, when it was asked before."""
-    from OCP.BRep import BRep_Tool
     from OCP.TopAbs import TopAbs_EDGE, TopAbs_REVERSED
 
     from meshpipeline.engines import true_drawing as TD
 
     found = begin(gmsh, diag) if found is None else found
     every = _index(found.shape, TopAbs_EDGE)
+    rows = list(found.faces.items())
     P, tris, owner, where, flats, n = [], [], [], [], [], 0
-    lines: list[tuple[int, Any, np.ndarray]] = []       # (gmsh's face, the kernel's edge, the nodes along it)
+    lines: list[tuple[int, np.ndarray, Any, np.ndarray]] = []       # (gmsh's face, places on the edge, its rim there, the nodes along it)
     joined: list[np.ndarray] = []
     first: dict[int, np.ndarray] = {}
-    for s, face in found.faces.items():
-        got = TD.on_face(face, SAG * diag)
+    for (s, face), got in zip(rows, shared(lambda row: _one_face(row[1], diag, every), rows, "drawn faces", FACES), strict=True):
         if got is None:
             continue
-        p, uv, t, _stands = got
-        if 0.5 * np.linalg.norm(np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1).sum() <= (NO_AREA * diag) ** 2:
-            continue
-        for edge, *sides in _border(face):
-            lines.append((s, edge, sides[0] + n))
+        p, uv, t, flat, border = got
+        for edge, sides, places, rim in border:
+            lines.append((s, places, rim, sides[0] + n))
             for nodes in sides:                         # (two at a seam, where the face meets itself)
-                other = first.setdefault(every.FindIndex(edge), nodes + n)
+                other = first.setdefault(edge, nodes + n)
                 if len(other) == len(nodes):
                     joined.append(np.stack([other, nodes + n], axis=1))
         P.append(p)
         t = t[:, ::-1] if face.Orientation() == TopAbs_REVERSED else t
         tris.append(t + n)
-        flats.append(TD.evaluator(BRep_Tool.Surface_s(face)) is None and all(_straight(e) for e in _edges_of(face)))
+        flats.append(flat)
         where.append(np.full((len(t), 3, 2), np.nan) if uv is None else uv[t])
         owner.append(np.full(len(t), s, dtype=np.int64))
         n += len(p)
@@ -430,10 +497,26 @@ def draw(gmsh, diag: float, found: Known | None = None) -> Drawing:
     X, T = X[np.unique(one, return_index=True)[1]], one[T]
     whole = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])
     corners = T[whole]
-    X, T, rows, halves = TD.evened(X, corners, math.sqrt(2.0) * LONG * diag)     # (halved where that brings it nearer to LONG)
-    F = F[whole][rows]
-    return Drawing(X, T, F, *_at_edges(gmsh, found.faces, lines, one, T, F, halves, diag), _outward(found, X, T, F, SAG * diag),
-                   drawn, found.faces, corners, np.concatenate(where)[whole], rows)
+    X, T, of, halves = TD.evened(X, corners, math.sqrt(2.0) * LONG * diag)     # (halved where that brings it nearer to LONG)
+    F = F[whole][of]
+    return Drawing(X, T, F, *_at_edges(gmsh, lines, one, T, F, halves, diag), _outward(found, X, T, F, SAG * diag),
+                   drawn, found.faces, corners, np.concatenate(where)[whole], of)
+
+
+def _one_face(face: Any, diag: float, every: Any) -> tuple[Any, ...] | None:
+    """One face as `draw` takes it: (its nodes, their places on it, its triangles, whether it is flat with straight edges, its edges:
+    (the number in `every`, the nodes along each of its sides, _on_edge, _on_rim)); None for one with no triangles, or no area."""
+    from OCP.BRep import BRep_Tool
+
+    from meshpipeline.engines import true_drawing as TD
+    got = TD.on_face(face, SAG * diag)
+    if got is None:
+        return None
+    p, uv, t, _stands = got
+    if 0.5 * np.linalg.norm(cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1).sum() <= (NO_AREA * diag) ** 2:
+        return None
+    flat = TD.evaluator(BRep_Tool.Surface_s(face)) is None and all(_straight(e) for e in _edges_of(face))
+    return p, uv, t, flat, [(every.FindIndex(e), sides, _on_edge(e), _on_rim(e, face)) for e, *sides in _border(face)]
 
 
 def _border(face: Any) -> list[tuple[Any, ...]]:
@@ -478,7 +561,7 @@ def _outward(found: Known, X: np.ndarray, T: np.ndarray, F: np.ndarray, sag: flo
     if not len(T):
         return {}
     at = X - X.mean(axis=0)
-    across = np.cross(at[T[:, 1]] - at[T[:, 0]], at[T[:, 2]] - at[T[:, 0]])
+    across = cross(at[T[:, 1]] - at[T[:, 0]], at[T[:, 2]] - at[T[:, 0]])
     held = dict(zip(*(a.tolist() for a in _summed(F, np.einsum("ij,ij->i", at[T[:, 0]], across) / 6.0)), strict=True))
     skin = dict(zip(*(a.tolist() for a in _summed(F, 0.5 * np.linalg.norm(across, axis=1))), strict=True))
     out = {}
@@ -502,20 +585,20 @@ def _code(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return (np.minimum(a, b) << 32) | np.maximum(a, b)
 
 
-def _at_edges(gmsh, faces: dict[int, Any], lines: list, one: np.ndarray, T: np.ndarray, F: np.ndarray, halves: list, diag: float
+def _at_edges(gmsh, lines: list, one: np.ndarray, T: np.ndarray, F: np.ndarray, halves: list, diag: float
               ) -> tuple[dict[tuple[int, int], tuple[int, int, int]], dict[tuple[int, int], tuple[int, int]],
                          dict[tuple[int, int], tuple[np.ndarray, np.ndarray]]]:
     """(the triangle of each face at the middle of each of its edges with its side there, the edge's nodes at its ends, the face's
     normal at the middle and the way it leaves the edge), by gmsh's numbers."""
-    place = {s: 10.0 * diag * k for k, s in enumerate(dict.fromkeys(s for s, _e, _n in lines))}
+    place = {s: 10.0 * diag * k for k, s in enumerate(dict.fromkeys(row[0] for row in lines))}
     asked = [(int(c), s) for s in place for c in gmsh.model.getAdjacencies(2, s)[1]]
     if not asked:
         return {}, {}, {}
     curves = {c: _on_curve(gmsh, c) for c in dict.fromkeys(c for c, _s in asked)}
     got = _pairs(np.array([[*curves[c], place[s]] for c, s in asked]),
-                 np.array([[*_on_edge(edge), place[s]] for s, edge, _nodes in lines]), SAME * diag)
-    pairs = [(pair, one[lines[int(r)][2]]) for pair, r in zip(asked, got, strict=True) if r >= 0]
-    rim = {pair: _on_rim(lines[int(r)][1], faces[pair[1]]) for pair, r in zip(asked, got, strict=True) if r >= 0}
+                 np.array([[*places, place[s]] for s, places, _rim, _nodes in lines]), SAME * diag)
+    pairs = [(pair, one[lines[int(r)][3]]) for pair, r in zip(asked, got, strict=True) if r >= 0]
+    rim = {pair: lines[int(r)][2] for pair, r in zip(asked, got, strict=True) if r >= 0}
     return (beside_of(pairs, T, F, halves), {pair: (int(nodes[0]), int(nodes[-1])) for pair, nodes in pairs},
             {pair: at for pair, at in rim.items() if at is not None})
 
@@ -532,8 +615,8 @@ def _on_rim(edge: Any, face: Any) -> tuple[np.ndarray, np.ndarray] | None:
     line.D1(0.5 * (line.FirstParameter() + line.LastParameter()), uv, step)
     p, du, dv = gp_Pnt(), gp_Vec(), gp_Vec()
     BRepAdaptor_Surface(face, False).D1(uv.X(), uv.Y(), p, du, dv)
-    n = np.cross(du.Coord(), dv.Coord())
-    into = np.cross(n, step.X() * np.array(du.Coord()) + step.Y() * np.array(dv.Coord()))
+    n = cross(du.Coord(), dv.Coord())
+    into = cross(n, step.X() * np.array(du.Coord()) + step.Y() * np.array(dv.Coord()))
     if (edge.Orientation() == TopAbs_REVERSED) != (face.Orientation() == TopAbs_REVERSED):
         into = -into
     long, wide = float(np.linalg.norm(n)), float(np.linalg.norm(into))

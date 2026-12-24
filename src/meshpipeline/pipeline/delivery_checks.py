@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import importlib
+import importlib.util
 import json
 import logging
 import shutil
@@ -85,6 +86,12 @@ def kept_solves(workspace: Any) -> Path | None:
     return here if workspace and here.is_dir() else None
 
 
+def has_trial_solve(engine: str) -> bool:
+    """Whether this mesher's meshes are tried in a solve of the flow's pressure at all. An FEA solid is not: every element
+    valid and above the floor is what its solve needs, and that is measured on its own."""
+    return bool(engine) and importlib.util.find_spec(f"meshpipeline.engines.{engine}.solvability") is not None
+
+
 def solved_on(workspace: Any, engine: str, over_limit: bool = False) -> str:
     """WHAT A TRIAL SOLVE IS MADE ON, by content: the mesh's own files, the case's settings, how many passages it was meshed
     as, and the solve's own numbers (its tolerance, its most steps). "" when it cannot be read: the solve is then made."""
@@ -124,7 +131,7 @@ def trial_solve(workspace: Any, stage: Callable[..., Any], *, over_limit: bool =
     """THE TRIAL SOLVE, made once on one mesh (it takes minutes on a large one): `kept_in` is where its answer is kept, with
     what it was made on (solved_on). The same mesh with the same settings takes that answer; anything else is solved. Only an
     answer the solver itself gave is kept, never a solve that could not run."""
-    on = solved_on(workspace, engine, over_limit) if kept_in is not None else ""
+    on = solved_on(workspace, engine, over_limit) if kept_in is not None and has_trial_solve(engine) else ""
     path = Path(kept_in or "") / f"trial_solve_{on}.json"
     if on and (was := _solve_kept(path, on)) is not None:
         logger.info("the trial solve of this very mesh is kept (%s) - not made again", path.name)

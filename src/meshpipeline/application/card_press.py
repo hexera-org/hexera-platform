@@ -295,15 +295,9 @@ _READING_STATE = {"queued": "running", "reading": "running", "waits_check": "run
 
 def _reading_marker(session_id: str) -> dict[str, Any] | None:
     """The marker the part's one reading keeps beside it (application/engineer_part: preread.json), as stored."""
-    import json
-
-    from meshpipeline.artifact_keys import engineer_chat_key
     from meshpipeline.contracts.object_storage import get_object_store
-    store, key = get_object_store(), engineer_chat_key(str(session_id), "preread.json")
-    if not store.exists(object_key=key):
-        return None
-    got = json.loads(store.get_bytes(object_key=key))
-    return got if isinstance(got, dict) else None
+    from meshpipeline.engineer import kept_reading as KEPT
+    return KEPT.marker(get_object_store(), session_id)
 
 
 #: how long after the reading ended the page waits for the turn it woke before it is told there is none

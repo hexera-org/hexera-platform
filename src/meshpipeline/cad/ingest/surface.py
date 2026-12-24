@@ -11,6 +11,8 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.cad.same_rows import unique_rows
+
 #: The solid name triangles that belong to no named group are written under, when others are named.
 UNNAMED_SOLID = "surface"
 _NAME_UNSAFE = re.compile(r"[^A-Za-z0-9_.\-]+")
@@ -133,7 +135,7 @@ def tidy(mesh: SurfaceMesh) -> tuple[SurfaceMesh, TidyReport]:
        was consistent is left exactly as it was.
     Nothing is filled, smoothed, cut or moved."""
     corners = mesh.points[mesh.triangles]
-    pts, inv = np.unique(corners.reshape(-1, 3), axis=0, return_inverse=True)
+    pts, inv = unique_rows(corners.reshape(-1, 3), return_inverse=True)
     t = inv.reshape(-1, 3).astype(np.int64)
     merged = int(len(np.unique(mesh.triangles)) - len(pts))
     group = np.asarray(mesh.group, dtype=np.int64)
@@ -174,7 +176,7 @@ def _edge_use(t: np.ndarray) -> tuple[int, int]:
     if not len(t):
         return 0, 0
     e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
-    _, counts = np.unique(e, axis=0, return_counts=True)
+    _, counts = unique_rows(e, return_counts=True)
     return int((counts == 1).sum()), int((counts > 2).sum())
 
 
@@ -270,19 +272,17 @@ def _doubled_to_drop(t: np.ndarray, group: np.ndarray, *, copies_once: bool = Tr
     m = len(t)
     drop = np.zeros(m, dtype=bool)
     key = np.c_[np.sort(t, axis=1), group]
-    _, first, set_of, copies = np.unique(key, axis=0, return_index=True, return_inverse=True,
-                                         return_counts=True)
-    k = copies[np.asarray(set_of).ravel()]
+    _, first, set_ids, copies = unique_rows(key, return_index=True, return_inverse=True, return_counts=True)
+    k = copies[set_ids]
     if not (k > 1).any():
         return drop
     e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
-    _, einv = np.unique(e, axis=0, return_inverse=True)
-    einv = np.asarray(einv).ravel()
+    _, einv = unique_rows(e, return_inverse=True)
     edge_of = einv.reshape(3, -1).T                               # (m, 3) edge ids
     # uses by any OTHER triangle, counting copies of one triangle once: a part written whole two or three times over
     # (a real file, 21 Dec: every triangle three times) has every neighbour copied too, and is a face written over,
     # not a wall two regions share
-    used_by = np.unique(np.c_[einv, np.tile(np.asarray(set_of).ravel(), 3)], axis=0)
+    used_by = unique_rows(np.c_[einv, np.tile(set_ids, 3)])
     sets_on_edge = np.bincount(used_by[:, 0], minlength=int(einv.max()) + 1)
     others = sets_on_edge[edge_of] - 1
     if not copies_once:
@@ -293,9 +293,8 @@ def _doubled_to_drop(t: np.ndarray, group: np.ndarray, *, copies_once: bool = Tr
     rot = np.argmin(t, axis=1)
     oriented = np.stack([t[np.arange(m), rot], t[np.arange(m), (rot + 1) % 3],
                          t[np.arange(m), (rot + 2) % 3], group], axis=1)
-    _, oriented_id = np.unique(oriented, axis=0, return_inverse=True)
-    set_ids = np.asarray(set_of).ravel()
-    pairs = np.unique(np.c_[set_ids, np.asarray(oriented_id).ravel()], axis=0)
+    _, oriented_id = unique_rows(oriented, return_inverse=True)
+    pairs = unique_rows(np.c_[set_ids, oriented_id])
     ways = np.bincount(pairs[:, 0], minlength=len(copies))
     same_way = ways[set_ids] == 1
     sliver = doubled & same_way & ((others == 0).sum(axis=1) >= 2)
@@ -310,50 +309,54 @@ def _doubled_to_drop(t: np.ndarray, group: np.ndarray, *, copies_once: bool = Tr
 def _consistent_flips(t: np.ndarray) -> np.ndarray:
     """Which triangles to turn so that neighbours agree, across edges exactly two triangles share.
     Per connected piece the smaller set is turned. Edges shared by three or more (a junction of
-    regions) are not walked: there is no single right answer across them."""
+    regions) are not walked: there is no single right answer across them.
+
+    All pieces at once, whatever their number: every triangle stands here twice, as it is and turned, and is joined to its
+    neighbour the way that agrees with it. A piece then falls into two halves, and the half with its first triangle as it is
+    says who faces like that one. Where the two halves are one (a Moebius band: no way of turning makes it agree) the
+    triangles are followed from the first, neighbour by neighbour."""
     from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import breadth_first_order
+    from scipy.sparse.csgraph import connected_components
 
     m = len(t)
     he = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
-    face = np.tile(np.arange(m), 3)
-    key = np.sort(he, axis=1)
-    order = np.lexsort((key[:, 1], key[:, 0]))
-    ks = key[order]
-    new_group = np.r_[True, np.any(ks[1:] != ks[:-1], axis=1)]
-    starts = np.flatnonzero(new_group)
-    sizes = np.diff(np.r_[starts, len(ks)])
-    pair = starts[sizes == 2]
-    a, b = order[pair], order[pair + 1]
-    fa, fb = face[a], face[b]
+    _, edge, uses = unique_rows(np.sort(he, axis=1), return_inverse=True, return_counts=True)
+    two = np.flatnonzero(uses[edge] == 2)
+    a, b = two[np.argsort(edge[two], kind="stable")].reshape(-1, 2).T
+    fa, fb = a % m, b % m
     # walked the same way along the shared edge -> the two triangles disagree
     disagree = np.all(he[a] == he[b], axis=1)
     if not disagree.any():
         return np.zeros(m, dtype=bool)
-    # weight 2 = the pair disagrees, 1 = it agrees (0 would vanish from a sparse matrix)
-    graph = coo_matrix((np.r_[disagree, disagree].astype(np.int8) + 1,
-                        (np.r_[fa, fb], np.r_[fb, fa])), shape=(m, m)).tocsr()
-    flip = np.zeros(m, dtype=bool)
-    seen = np.zeros(m, dtype=bool)
-    for root in np.flatnonzero(np.diff(graph.indptr) > 0):
-        if seen[root]:
-            continue
-        order_c, pred = breadth_first_order(graph, int(root), directed=False,
-                                            return_predecessors=True)
-        seen[order_c] = True
-        nodes = order_c[1:]
-        if len(nodes) == 0:
-            continue
-        parents = pred[nodes]
-        parity = (np.asarray(graph[nodes, parents]).ravel() == 2).tolist()
-        state = {int(root): False}
-        for node, parent, odd in zip(nodes.tolist(), parents.tolist(), parity):
-            state[node] = state[parent] ^ odd
-        piece = np.fromiter(state.keys(), dtype=np.int64, count=len(state))
-        turn = np.fromiter(state.values(), dtype=bool, count=len(state))
-        # the majority of the piece keeps its facing
-        flip[piece] = ~turn if turn.sum() * 2 > len(turn) else turn
-    return flip
+    one = np.ones(2 * len(fa), dtype=np.int8)
+    _, piece = connected_components(coo_matrix((one[:len(fa)], (fa, fb)), shape=(m, m)), directed=False)
+    _, half = connected_components(coo_matrix((one, (np.r_[fa, fa + m], np.r_[fb + m * disagree, fb + m * ~disagree])),
+                                              shape=(2 * m, 2 * m)), directed=False)
+    _, first, size = np.unique(piece, return_index=True, return_counts=True)
+    turn = half[:m] != half[first[piece]]
+    no_way = np.unique(piece[half[:m] == half[m:]])
+    if len(no_way):
+        # weight 2 = the pair disagrees, 1 = it agrees (0 would vanish from a sparse matrix), each pair once: a matrix adds
+        # up what is given twice, and two triangles with two sides in common would be told to disagree
+        _, once = unique_rows(np.c_[np.minimum(fa, fb), np.maximum(fa, fb)], return_index=True)
+        x, y = fa[once], fb[once]
+        graph = coo_matrix((np.tile(disagree[once].astype(np.int8) + 1, 2), (np.r_[x, y], np.r_[y, x])), shape=(m, m)).tocsr()
+        for k in no_way.tolist():
+            _follow(graph, int(first[k]), turn)
+    # the majority of the piece keeps its facing
+    return turn ^ (np.bincount(piece, weights=turn) * 2 > size)[piece]
+
+
+def _follow(graph, root: int, turn: np.ndarray) -> None:
+    """The triangles of `root`'s piece turned to face as it does, each as the neighbour it is reached from says."""
+    from scipy.sparse.csgraph import breadth_first_order
+
+    order, pred = breadth_first_order(graph, root, directed=False, return_predecessors=True)
+    nodes, parents = order[1:], pred[order[1:]]
+    odd = np.asarray(graph[nodes, parents]).ravel() == 2
+    turn[root] = False
+    for node, parent, other in zip(nodes.tolist(), parents.tolist(), odd.tolist(), strict=True):
+        turn[node] = turn[parent] ^ other
 
 
 def safe_solid_name(name: str) -> str:
@@ -517,10 +520,10 @@ def stats(mesh: SurfaceMesh) -> dict:
     area = float(0.5 * np.linalg.norm(cross, axis=1).sum())
     # Watertightness is a property of the geometry, not of how the file shared its vertices:
     # coincident corners are one point however many times the file repeats them.
-    _, inv = np.unique(c.reshape(-1, 3), axis=0, return_inverse=True)
+    _, inv = unique_rows(c.reshape(-1, 3), return_inverse=True)
     t = inv.reshape(-1, 3)
     e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
-    _, counts = np.unique(e, axis=0, return_counts=True)
+    _, counts = unique_rows(e, return_counts=True)
     open_edges = int((counts == 1).sum())
     nonmanifold = int((counts > 2).sum())
     watertight = open_edges == 0 and nonmanifold == 0

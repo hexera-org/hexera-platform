@@ -240,6 +240,16 @@ def takes_driver(attempt: BuilderAttempt, state) -> bool:
         return False
 
 
+def reads_the_part_first(attempt: BuilderAttempt, state) -> bool:
+    """Whether this attempt's driver has the part read before it begins to design (engines/fea_engineer.drive_with), and
+    so says itself when the attempt begins (contracts/attempt_start)."""
+    from meshpipeline.engines import cfd_engineer, fea_engineer
+    try:
+        return _driver_for(get_spec(attempt.engine), state) in (fea_engineer.drive, cfd_engineer.drive)
+    except Exception:  # noqa: BLE001 - said to begin at once, as for any other driver
+        return False
+
+
 async def _read_flow_requirements(attempt: BuilderAttempt, state, *, job_id: str, publish) -> None:
     """The kept flow routes' reading of the notes (engines/cfd_requirements.read_for_attempt: a 2D flow case). Never
     on a run Opus owns, whichever engine builds it: Opus reads every word the user says there. Never fails an attempt

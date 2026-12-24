@@ -31,12 +31,18 @@ REPAIRED = [E.stage("repair"), E.repair_progress("repair", {"stage": "checking",
             E.repair_progress("repair", {"stage": "repairing", "text": "Repairing a thin gap", "problem_index": 1, "problem_total": 2}),
             E.stage("engine_select"), E.attempt("builder", 1), E.note("builder", "Designing the mesh"),
             E.narrate("builder", "machine", "Starting a machine for the mesh"), E.meshing("builder", "gmsh", 600)]
+#: the part read by the run, or waited for, before the attempt begins (contracts/attempt_start), whenever the engine is named
+READING = [E.narrate("geometry_admission", "read", f"Reading your part{step}")
+           for step in ("", " · opening the file", " · measuring wall thickness")]
+READ_FIRST = {"named at the first build": [E.stage("geometry_admission"), *READING, *PINNED[3:6], ENGINE, *PINNED[6:8]],
+              "named as the run starts": [*PINNED[:3], *READING, *PINNED[3:8]]}
 REFUSED = [E.check("executor", "Every element is valid", ok=False, detail="3 elements are inside out"), E.attempt("builder", 2),
            E.note("builder", "Designing the mesh"), E.meshing("builder", "gmsh", 600)]
 LOGS = {"moved in the review, and again in the next build": [*PINNED, MOVED, *PINNED[:8], MOVED, *PINNED],
         "moved in its second attempt": [*PINNED, *REFUSED, MOVED, *PINNED],
         "moved after a repair, with Opus's own engine": [*REPAIRED, MOVED, *REPAIRED],
-        "waiting before any machine had it": [MOVED, *PINNED]}
+        "waiting before any machine had it": [MOVED, *PINNED],
+        **{f"the part read first, {who}": log for who, log in READ_FIRST.items()}}
 
 READ = """(async () => {
   const { Stage } = await import('/static/js/render/stage.js');
@@ -97,3 +103,16 @@ def test_a_run_lost_for_good_ends_in_no_step(live):
                states: Object.values(Stage.rows).map((r) => r.state) };
     })()""".replace("__LOG__", json.dumps(log)), timeout=60)
     assert got["title"] == "Run failed" and not got["live"] and "active" not in got["states"], got
+
+
+@pytest.mark.parametrize("who", READ_FIRST)
+def test_while_the_part_is_read_the_box_says_so_and_no_later_step_runs(live, who):
+    """The page named a later step for as long as the run read the part (23 Dec)."""
+    log = READ_FIRST[who]
+    page = live.evaluate(READ.replace("__LOG__", json.dumps(_wire(log))), timeout=60)
+    last = log.index(READING[-1])
+    for i in range(last - len(READING) + 1, last + 1):
+        assert page[i]["on"] == ["repair"] and log[i].wire()["text"].lower() in page[i]["live"][0].lower(), (who, i, page[i])
+    # what was done there stays under its row: it is no step that was skipped
+    assert "measuring wall thickness" in page[-1]["said"] and "No CAD check was run" not in page[-1]["said"]
+    assert_clean(live, "the run box while the part is read")

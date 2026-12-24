@@ -66,6 +66,15 @@ def held_to(at: Callable[[np.ndarray], np.ndarray], P: np.ndarray, UV: np.ndarra
         T, bow, mid = _middled(T, bow, mid, far, new)
 
 
+def cross(a: Any, b: Any) -> np.ndarray:
+    """np.cross of rows of three, to the last digit; asked for one face at a time, np.cross spends its time on moving axes."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    out = np.empty(np.broadcast_shapes(a.shape, b.shape))
+    for i, j, k in ((0, 1, 2), (1, 2, 0), (2, 0, 1)):
+        out[..., i] = a[..., j] * b[..., k] - a[..., k] * b[..., j]
+    return out
+
+
 def _edges(T: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Each edge once, by its two nodes (k, 2); which one each triangle's three are; how many triangles have it."""
     e = np.sort(T[:, _EDGES].reshape(-1, 2), axis=1)
@@ -169,7 +178,7 @@ def _middled(T, bow, mid, far, new):
 
 
 def _off_plane(tri: np.ndarray, p: np.ndarray) -> np.ndarray:
-    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n = cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     size = np.linalg.norm(n, axis=1)
     return np.where(size > 0.0, np.abs(np.einsum("ij,ij->i", n, p - tri[:, 0])) / np.maximum(size, 1e-300), 0.0)
 
@@ -181,6 +190,42 @@ def _off_plane(tri: np.ndarray, p: np.ndarray) -> np.ndarray:
 FINER = (0.9, 0.8, 0.65, 0.5)
 #: ...and a face left out by all of them is asked for alone, at these many times the sag
 ALONE = (1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 0.25)
+
+
+#: a flat face with this many edges or more is drawn by the kernel's other method: the usual one takes about the square of what
+#: bounds a face (two faces of 657 edges: 14 s, by the other about one). One of fewer is done within a second either way
+MANY_EDGES = 200
+
+
+def _full_planes(faces: list[Any], sag: float, angle: float) -> None:
+    """The flat faces of many holes, drawn first by the kernel's quick method: the same nodes on the same edges, and any triangles
+    between them lie in the plane. One it leaves out is drawn with the rest."""
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRepMesh import BRepMesh_IncrementalMesh
+    from OCP.GeomAbs import GeomAbs_Plane
+    from OCP.IMeshTools import IMeshTools_MeshAlgoType, IMeshTools_Parameters
+    from OCP.Message import Message_ProgressRange
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp
+    from OCP.TopoDS import TopoDS_Compound
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+
+    def edges(face: Any) -> int:
+        found = TopTools_IndexedMapOfShape()
+        TopExp.MapShapes_s(face, TopAbs_EDGE, found)
+        return found.Extent()
+    full = [f for f in faces if edges(f) >= MANY_EDGES and BRepAdaptor_Surface(f, False).GetType() == GeomAbs_Plane]
+    if not full:
+        return
+    build, planes = BRep_Builder(), TopoDS_Compound()
+    build.MakeCompound(planes)
+    for f in full:
+        build.Add(planes, f)
+    how = IMeshTools_Parameters()
+    how.Deflection, how.Angle, how.Relative, how.InParallel = sag, angle, False, True
+    how.MeshAlgo = IMeshTools_MeshAlgoType.IMeshTools_MeshAlgoType_Delabella
+    BRepMesh_IncrementalMesh(planes, how, Message_ProgressRange())
 
 
 def draw(shape: Any, sag: float, angle: float) -> None:
@@ -204,6 +249,7 @@ def draw(shape: Any, sag: float, angle: float) -> None:
     def without() -> list[Any]:
         got = [(f, BRep_Tool.Triangulation_s(f, TopLoc_Location())) for f in faces]
         return [f for f, t in got if t is None or not t.NbTriangles()]
+    _full_planes(faces, sag, angle)
     incremental_mesh(shape, sag, angle)
     left, best, last = without(), 1.0, 1.0
     for share in FINER if left else ():

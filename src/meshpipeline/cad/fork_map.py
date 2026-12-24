@@ -22,13 +22,14 @@ worker thread's locks; numpy's BLAS pools run on one thread in the extraction's 
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import pickle
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 from meshpipeline.settings.env import optional_env
@@ -485,6 +486,71 @@ def _stop(p) -> None:
     p.join(5)
 
 
+@contextlib.contextmanager
+def beside(fn: Callable[[], Any], what: str) -> Iterator[None]:
+    """`fn` in a forked child while the caller goes on with work of its own: it finds the parent's memory as it is now, writes what
+    it makes itself, and ends with the caller's work. One that fails, or a system that cannot fork, is a line in the log: the
+    caller's work is never held up by it."""
+    import multiprocessing as mp
+
+    if "fork" not in mp.get_all_start_methods() or pool_off():
+        logger.info("the %s are not made beside: no fork here", what)
+        yield
+        return
+
+    # (SHELL-61: OpenCASCADE's worker threads do not come along in a fork, and one that waits for them waits for ever: there are
+    # none while it forks, and each side has its own after)
+    pool = sys.modules["OCP"].OSD.OSD_ThreadPool.DefaultPool_s() if "OCP" in sys.modules else None
+    threads = pool.NbThreads() if pool is not None else 0
+
+    def own_threads() -> None:
+        if pool is not None and threads > 1:
+            pool.Init(threads)
+
+    def run(room: str) -> None:
+        os.setpgid(0, 0)
+        tempfile.tempdir = os.environ["TMPDIR"] = room          # (stopped half way, it leaves nothing)
+        try:
+            own_threads()
+            fn()
+        except BaseException:
+            logger.warning("the %s were not made", what, exc_info=True)
+        finally:
+            os._exit(0)
+    with tempfile.TemporaryDirectory(prefix="beside_", ignore_cleanup_errors=True) as room:
+        p = mp.get_context("fork").Process(target=run, args=(room,), daemon=False)
+        if pool is not None and threads > 1:
+            pool.Init(1)
+        p.start()
+        own_threads()
+        try:
+            yield
+        finally:
+            _stop(p)
+
+
+#: how long `shared` works alone before it starts others: about what it costs to start them and to read back what they made
+#: (0.1 to 0.4 s from a program that holds a big model)
+ALONE_S = 0.5
+
+
+def shared(fn: Callable[[Any], Any], items: Iterable, what: str = "pieces", many: int = 1) -> list:
+    """[fn(x) for x in items], plain values: the first ones made here, and what is not made after ALONE_S shared among as many
+    workers as this machine has room for (`workers`), `many` at a time. What a worker could not make, or stood still on, is made
+    here."""
+    items = list(items)
+    out: list = []
+    began = time.monotonic()
+    while len(out) < len(items) and time.monotonic() - began < ALONE_S:
+        out.append(fn(items[len(out)]))
+    rest = [items[at:at + many] for at in range(len(out), len(items), many)]
+    late: list = []
+    got = fork_map(lambda xs: [fn(x) for x in xs], rest, what=what, min_items=2, failed=late, still_s=STILL_S) if len(rest) > 1 else [FAILED] * len(rest)
+    for xs, made in zip(rest, got, strict=True):
+        out += [fn(x) for x in xs] if made is FAILED else made
+    return out
+
+
 def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = None, what: str = "pieces",
              min_items: int = MIN_ITEMS, worker_mb: float = WORKER_MB, deadline: float | None = None,
              failed: list | None = None, still_s: float | None = None) -> list:
@@ -519,7 +585,7 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
                 failed.append((x, exc))
         return plain
     if w <= 1 and not (deadline is not None and forkable and items):
-        here: list = [None] * len(items)
+        here: list = [_FAILED] * len(items)
         with tempfile.TemporaryDirectory(prefix="shell_here_") as tmp:
             _here(fn, items, list(range(len(items))), here, tmp, failed)
         return here

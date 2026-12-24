@@ -62,20 +62,31 @@ READING_SAID = {
                 "with no message from them, and post it in one message - so never ask them to send anything, wait, "
                 "or press anything to get it. Never say \"I'll read this\", never speak of messages, notes or "
                 "instructions they cannot see, and never mention the reading's internals (basis, markers, workers)."),
-    "basics": ("\nTHE PART'S BASICS ARE READ, straight from the file: its size, bodies, faces, areas, volumes, radii and what "
+    "basics": ("\nTHE PART'S BASICS ARE READ, as its file gives them: its size, bodies, faces, areas, volumes, radii and what "
                "touches what. The part: {known}.\nNOT MEASURED YET, still going on in the background: {waiting}. Those facts are "
                "none now, which says nothing about the part: never read one as \"there is none\", never guess one, and say so "
                "in a few words where the plan would rest on it. A part's own `wall_mm` and `times_wider` (from its volume "
                "and area) already tell a thin one from a solid one. Make the plan now, with its card, from what is known: "
                "they can press Proceed on it, and nothing waits for the rest. What is measured later is given to you by "
                "itself, and to whoever builds the mesh."),
+    "basics_bodies": ("\nTHE PART'S BASICS ARE READ, straight from the CAD, as its bodies are drawn: their names, sizes, places and "
+                      "volumes. The part: {known}.\nNOT KNOWN YET, still going on in the background: {waiting}. The bodies are being "
+                      "joined where they touch, which takes long here. Until then a body is called by the id the part list gives it "
+                      "(body7): a size, a layer or a material for whole bodies can be set on it now, and {{\"called\": its name}} "
+                      "stands for all bodies of one name. No face or edge can be named yet, and which bodies touch is not known: never "
+                      "guess it. The join can cut bodies that overlap into pieces; what you set on a body goes to all of its pieces by "
+                      "itself. Make the plan now, with its card, from what is known: they can press Proceed on it, and nothing waits "
+                      "for the rest. What of their wish rests on a face, or on what touches what, is no part of it yet: say in a few "
+                      "words that it is added as soon as the parts are joined. In what they read a body has its own name; without one, "
+                      "or where others share it, its size and place: never an id. What is found later is given to you by itself, and to "
+                      "whoever builds the mesh."),
     "basics_size": ("\nTHE PART'S BASICS ARE READ from its triangles: its size, its area, its volume when it closes. The part: "
                     "{known}.\nNOT KNOWN YET, still going on in the background: {waiting}. No face can be named yet: never say that "
                     "it has none, never guess one. Make the plan now, with its card, from what is known: they can press Proceed on "
                     "it, and nothing waits for the rest. What of their wish rests on a face is no part of it yet: say in a few "
                     "words that it is added as soon as the faces are found. What is found later is given to you by itself, and "
                     "to whoever builds the mesh."),
-    "basics_only": ("\nTHE PART'S BASICS ARE READ, straight from the file, and that is all there is of it: {waiting} could not be "
+    "basics_only": ("\nTHE PART'S BASICS ARE READ, as its file gives them, and that is all there is of it: {waiting} could not be "
                     "measured. Those facts are none, which says nothing about the part: never read one as \"there is none\" and "
                     "never guess one. Tell them once, in one plain sentence, what is not known; the plan and its card go on "
                     "without it. The part: {known}."),
@@ -83,6 +94,8 @@ READING_SAID = {
                  "replaces what you were told of it. The part: {known}.\nThe plan you gave stands: give no new one for this "
                  "alone. Say something only where a measured fact makes a point of it impossible or false. If they asked "
                  "for something that had to wait for one of these facts, add it to the plan now, with its card."),
+    "bodies_now": ("\nThe bodies you named are joined, and what you set on them has gone with them: {now}. From here on a place is a "
+                   "part, a face or an edge of the joined part."),
     "failed": ("\nTHE PART COULD NOT BE READ ({why}). Say so once, in plain words with no error text, and go on from "
                "what is known: {known}."),
     "landed": ("\nTHE PART HAS BEEN READ since you last spoke; this replaces what you were told of it. The part: "

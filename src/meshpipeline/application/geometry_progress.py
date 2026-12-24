@@ -15,6 +15,8 @@ import threading
 import time
 from pathlib import Path
 
+from meshpipeline.engineer.reading_steps import Steps
+
 logger = logging.getLogger(__name__)
 
 #: The steps, in order. The scout runs the first five the moment the upload lands; the naming
@@ -140,6 +142,8 @@ class Tracker:
         self._failures = 0
         self._lock = threading.RLock()
         self._stop: threading.Event | None = None
+        #: how long each of its steps took, finer than the page says them, for the log
+        self._steps = Steps(time.time(), "starting")
         # the first write of a scout starts the record afresh; every other write keeps the other
         # phase as the store holds it NOW - the scout and the naming run side by side, and a writer
         # that put back its own old copy of the other's part would make a live step look dead
@@ -187,6 +191,8 @@ class Tracker:
             # the beat is how a live worker is told from a dead one: it is tried whatever earlier
             # writes did, and a store that answers again brings the live line back with it
             self._write(force=True)
+            for line in self._steps.look():
+                logger.info("geometry check: the %s is %s - session=%s", self.phase, line, self.session_id)
 
     def work(self, **fields) -> None:
         """How big the job is, as soon as it is known: the file's size, the skin's triangles."""
@@ -211,6 +217,12 @@ class Tracker:
             part["current"] = key
             part["beat_at"] = now
             self._write()
+            self._steps.begins(_DOING.get(key, key), now)
+
+    def doing(self, name: str) -> None:
+        """What the step now is at, for the log only."""
+        with self._lock:
+            self._steps.begins(name, time.time())
 
     def finish(self, ok: bool) -> None:
         """The task ended. A failure keeps the step it failed in as `current`."""
@@ -225,6 +237,7 @@ class Tracker:
             if ok and was and was in part["steps"]:
                 part["steps"][was].setdefault("end", now)
             self._write()
+            logger.info("geometry check: the %s's steps: %s - session=%s", self.phase, self._steps.all(now), self.session_id)
 
     def _write(self, force: bool = False) -> None:
         if self._failures >= self._MAX_FAILURES and not force:
@@ -270,6 +283,13 @@ def mark(key: str, **work) -> None:
     tracker = _ACTIVE.get()
     if tracker is not None:
         tracker.step(key, **work)
+
+
+def doing(name: str) -> None:
+    """What the task running here is at within its step, for the log (`mark` says the step itself, to the page too)."""
+    tracker = _ACTIVE.get()
+    if tracker is not None:
+        tracker.doing(name)
 
 
 def note_work(**work) -> None:

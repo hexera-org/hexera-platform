@@ -190,6 +190,40 @@ def _state(tmp_path, engine):
             "review_brief_txt": "", "intake_patches": [], "openfoam_workspace": str(tmp_path)}
 
 
+@pytest.mark.parametrize("retry", [False, True])
+@pytest.mark.parametrize("opens", [True, False])
+def test_the_first_attempt_begins_when_its_driver_has_the_part_read(retry, opens, tmp_path, monkeypatch):
+    """The page named a later step for as long as the run read the part (23 Dec): what is said until the part is read is the
+    part being made ready, and an attempt whose driver never says it has begun is said to have, all the same."""
+    import types
+
+    from tests.execution_publisher_double import install
+
+    import meshpipeline.agents.builder.attempt_capture as attempt_capture
+    import meshpipeline.agents.builder.invoke as invoke
+    from meshpipeline.contracts import attempt_start as START
+    made = install(monkeypatch, agent)
+    said = lambda: [c["n"] for p in made for c in p.calls if c["method"] == "aattempt"]  # noqa: E731
+    seen: list = []
+
+    async def _driver(workspace, st, *, job_id, publish, source_path, run):
+        seen.append((said(), START.speaker(publish).agent))
+        if opens:
+            await START.open_now()
+            seen.append((said(), START.speaker(publish).agent))
+        return True, "authored", run.outcome(produced_deliverable=True)
+    monkeypatch.setattr(attempt_capture, "TrainingLogger",
+                        lambda *a, **k: types.SimpleNamespace(log=lambda *a, **k: None))
+    monkeypatch.setattr(invoke, "get_spec", lambda *_a, **_k: types.SimpleNamespace(build_driver=_driver), raising=False)
+    monkeypatch.setattr(invoke, "reads_the_part_first", lambda *_a: True)
+    state = {**_state(tmp_path, "snappy"), **({"retry_count": 1, "builder_mode": "retry"} if retry else {})}
+    asyncio.run(agent.node_builder(state))
+    n = 2 if retry else 1
+    begun = ([n], "builder")
+    assert seen == ([begun] if retry else [([], "geometry_admission")]) + ([begun] if opens else [])
+    assert said() == [n], "said once, whoever says it"
+
+
 @pytest.mark.parametrize("engine,drives", [("snappy", True), ("cfmesh", False),
                                            ("gmsh", False), ("snappy_multiregion", False),
                                            ("vmtk", False)])
@@ -223,6 +257,9 @@ def test_the_one_publisher_reaches_whichever_branch_the_engine_takes(engine, dri
 
     asyncio.run(agent.node_builder(_state(tmp_path, engine)))
 
-    assert len(made) == 1, f"{engine} built {len(made)} publishers, not one"
-    assert reached and all(r is made[0] for r in reached), (
+    # (what goes on before a run's first attempt is said on the page's first row, by a voice of its own that no branch is given)
+    before, *own = sorted(made, key=lambda p: p.agent == "builder")
+    assert before.agent == "geometry_admission"
+    assert len(own) == 1, f"{engine} built {len(own)} publishers, not one"
+    assert reached and all(r is own[0] for r in reached), (
         f"{engine} did not carry the node's publisher into its branch: {reached}")
