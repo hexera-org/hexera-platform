@@ -154,6 +154,8 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
+retry_decision = _native.retry_decision
 naming_purpose = _native.naming_purpose
+again_purpose = _native.again_purpose
 
-__all__ = ['naming_purpose']
+__all__ = ['retry_decision', 'naming_purpose', 'again_purpose']

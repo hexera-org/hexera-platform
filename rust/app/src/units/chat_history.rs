@@ -25,6 +25,7 @@ use serde_json::{Map, Value, json};
 use sqlx::Row;
 
 use super::card_view::{self, Card, Owner, Session};
+use super::check_bookkeeping;
 use super::message_runs::{self, opus_turn};
 use super::projects::{to_python, unreachable_proxy};
 use crate::auth::{self, Credential};
@@ -139,7 +140,8 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
 /// Whether turn `key`'s reply, once collected, has something for `_after_reply` to do that is Python's: the part check
 /// to open again (`again_due` "open"), or a route Opus set that is not applied here (`route_plan`).
 async fn sets_going(sid: uuid::Uuid, sid_text: &str, key: &Value) -> R<bool> {
-    if again_opens(sid_text, key).await? {
+    // (with a geometry service the reopen is run here: `part_again_open`)
+    if !crate::geometry::configured() && again_opens(sid_text, key).await? {
         return Ok(true);
     }
     Ok(matches!(
@@ -173,6 +175,9 @@ enum RoutePlan {
         row: Value,
         follow: Option<String>,
         answer: Value,
+        /// the part check's bookkeeping `keep_route_set` makes under the lock (with a geometry service:
+        /// units/check_bookkeeping.rs)
+        keeping: Box<check_bookkeeping::Keeping>,
     },
     /// Python's: the keep writes the conversation or the part's dimensionality (a part Opus hands over, a 2D case), the
     /// bookkeeping queues the naming or runs the check again, the turn nobody typed would be asked on a flow through the
@@ -212,20 +217,34 @@ async fn route_plan(sid: uuid::Uuid, sid_text: &str, turn: &Value) -> RoutePlan 
         if !kept["messages"].is_null() || !kept["dimensionality"].is_null() {
             return Ok(RoutePlan::Python);
         }
-        if vocabulary_rs::port::truthy(&kept["bookkeeping"])
-            && !message_runs::opus_early::quiet(sid_text, &session).await?
-        {
-            return Ok(RoutePlan::Python);
+        // the bookkeeping: with a geometry service made here (the scope `keep_route_set` reads in: the session's own),
+        // else only when it writes nothing
+        let mut keeping = check_bookkeeping::Keeping::Nothing;
+        if vocabulary_rs::port::truthy(&kept["bookkeeping"]) {
+            if crate::geometry::configured() {
+                let Some(scope) = check_bookkeeping::session_scope(sid).await? else {
+                    return Ok(RoutePlan::Python);
+                };
+                keeping = check_bookkeeping::plan(sid_text, &session, &scope, false).await;
+                if let check_bookkeeping::Keeping::Python(why) = &keeping {
+                    eprintln!(
+                        "chat: the part check's bookkeeping is Python's - session={sid_text}: {why}"
+                    );
+                    return Ok(RoutePlan::Python);
+                }
+            } else if !message_runs::opus_early::quiet(sid_text, &session).await? {
+                return Ok(RoutePlan::Python);
+            }
         }
         let answer = route_set_rules_rs::port::route_answer(row.clone())?;
         let words = route_set_rules_rs::port::follow_text(row.clone())?;
-        let nothing_more = |row, answer| RoutePlan::Here {
-            row,
-            follow: None,
-            answer,
-        };
         if words.is_empty() {
-            return Ok(nothing_more(row, answer));
+            return Ok(RoutePlan::Here {
+                row,
+                follow: None,
+                answer,
+                keeping: Box::new(keeping),
+            });
         }
         // `_follow_due`: the turn's slot (`EC.slot`) and whether it ended on a question (`CX.turn_record`)
         let slot = if k.is_empty() {
@@ -242,7 +261,12 @@ async fn route_plan(sid: uuid::Uuid, sid_text: &str, turn: &Value) -> RoutePlan 
             .and_then(|r| r.get("asked").cloned())
             .is_some_and(|a| vocabulary_rs::port::truthy(&a));
         if !route_set_rules_rs::port::follow_due(row.clone(), slot, asked)? {
-            return Ok(nothing_more(row, answer));
+            return Ok(RoutePlan::Here {
+                row,
+                follow: None,
+                answer,
+                keeping: Box::new(keeping),
+            });
         }
         // (`EC.busy` and `EC.ask` read the latest view: one only Python reads is Python's)
         let latest = opus_turn::owed(sid_text).await?;
@@ -251,7 +275,12 @@ async fn route_plan(sid: uuid::Uuid, sid_text: &str, turn: &Value) -> RoutePlan 
             .map_err(|e| e.to_string())?
             .as_secs_f64();
         if engineer_state_rs::port::going_at((!latest.is_null()).then_some(latest), now)? {
-            return Ok(nothing_more(row, answer));
+            return Ok(RoutePlan::Here {
+                row,
+                follow: None,
+                answer,
+                keeping: Box::new(keeping),
+            });
         }
         // the turn is asked on the session read again when Opus owns it (`EC.owns`): what `EC.ask` reads reads here
         // (`EC.owns` never raises: an owner Rust cannot read is Python's to decide)
@@ -272,6 +301,7 @@ async fn route_plan(sid: uuid::Uuid, sid_text: &str, turn: &Value) -> RoutePlan 
             row,
             follow: Some(words),
             answer,
+            keeping: Box::new(keeping),
         })
     }
     .await;
@@ -306,7 +336,10 @@ async fn route_set(
             None => RoutePlan::Python,
             Some(_) => route_plan(sid, sid_text, key).await,
         };
-        if matches!(plan, RoutePlan::Here { .. }) {
+        if let RoutePlan::Here { keeping, .. } = &plan {
+            // `keep_route_set`'s bookkeeping, under the lock before the commit (a write that fails is its `try`: nothing
+            // set, the note left waiting)
+            check_bookkeeping::keep(keeping).await?;
             tx.commit().await.map_err(col)?;
         } else {
             tx.rollback().await.map_err(col)?;
@@ -321,6 +354,7 @@ async fn route_set(
             row,
             follow,
             answer,
+            ..
         }) => (row, follow, answer),
         Err(e) => {
             eprintln!("chat: the route Opus set was not applied - session={sid_text}: {e}");
@@ -403,6 +437,18 @@ async fn after_reply(
     let due = chat_history_rs::port::again_due(row.clone())?;
     let again = match due.as_str() {
         "" => None,
+        // Opus's reopen_part_check: with a geometry service run here (`part_again_open`), else Python's
+        "open" if crate::geometry::configured() => {
+            // (a route set the plan leaves to Python hands the poll over: decided before the reopen writes anything,
+            // so Python's own `_part_again` answers it whole)
+            if matches!(route_plan(sid, sid_text, key).await, RoutePlan::Python) {
+                return Ok(None);
+            }
+            match part_again_open(p, sid, sid_text, key, row.unwrap_or(Value::Null)).await? {
+                Some(again) => again,
+                None => return Ok(None),
+            }
+        }
         "open" => return Ok(None),
         _ => Some(chat_history_rs::port::again_answer(
             row.unwrap_or(Value::Null),
@@ -412,6 +458,142 @@ async fn after_reply(
         return Ok(None);
     };
     chat_history_rs::port::after_reply_of(route, again).map(Some)
+}
+
+/// `message.CHECK_NOT_RERUN`: said when Opus asked to run a part check that did not finish again and its step could not
+/// be queued.
+const CHECK_NOT_RERUN: &str = concat!(
+    "The part check could not be run again just now. The upload box is below the chat: uploading the ",
+    "part again starts a new part check."
+);
+
+/// `chat._part_again` for a row due "open" (Opus asked to run a part check that did not finish again): dropped when a
+/// newer message was answered since (`EC.superseded`: None); else `message.reopen_part_check` - not done (said in the
+/// chat with the way on, the row settled failed: `{"then": ...}`) or done or open already (the row settled done:
+/// `again_answer`). Ok(None) (Python's, nothing written) where a read is one only Python's `json.loads` reads or the
+/// write's inputs are not read here as Python reads them.
+async fn part_again_open(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    key: &Value,
+    row: Value,
+) -> R<Option<Option<Value>>> {
+    // `EC.superseded`: never raises (unknown: applied)
+    let latest = super::engineer_state::owed(sid_text)
+        .await
+        .unwrap_or(Value::Null);
+    let now = if latest.is_null() { json!({}) } else { latest };
+    if engineer_state_rs::port::superseded_of(now, key.clone()).unwrap_or(false) {
+        eprintln!(
+            "chat: the part check is not opened again - a newer message has been answered since - session={sid_text}"
+        );
+        return Ok(Some(None));
+    }
+    // `reopen_part_check`; anything it raises is said as not done (`_part_again`'s `try`)
+    let (done, line) = match reopen_part_check(p, sid, sid_text).await {
+        Ok(Some(got)) => got,
+        Ok(None) => return Ok(None),
+        Err(e) => {
+            eprintln!("chat: the part check could not be opened again - session={sid_text}: {e}");
+            (false, CHECK_NOT_RERUN.to_owned())
+        }
+    };
+    if !done {
+        part_again_settled(sid_text, &row, "failed", &line).await;
+        opus_turn::append_assistant(sid, &line).await?;
+        return Ok(Some(Some(
+            json!({ "then": { "reply": line, "choices": [] } }),
+        )));
+    }
+    let mut row = row;
+    if let Value::Object(m) = &mut row {
+        m.insert("reply".into(), json!(line));
+    }
+    part_again_settled(sid_text, &row, "done", &line).await;
+    Ok(Some(Some(chat_history_rs::port::again_answer(row)?)))
+}
+
+/// `card_rule.part_again_settled(sid, row, state, reply)`: the row kept with its state, reply and when (`_write`:
+/// `json.dumps(default=str)`, as JSON). Never fails (`_write` logs).
+async fn part_again_settled(sid: &str, row: &Value, state: &str, reply: &str) {
+    let mut row = stored_json::from_port(row.clone());
+    if let Value::Object(m) = &mut row {
+        m.insert("state".into(), json!(state));
+        m.insert("reply".into(), json!(reply));
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64());
+        m.insert("settled_at".into(), json!(now));
+    }
+    let body = stored_json::dumps(&row);
+    if let Err(e) = crate::storage::put_bytes(
+        &key(sid, "part_again.json"),
+        body.into_bytes(),
+        "application/json",
+    )
+    .await
+    {
+        eprintln!("card rule: the part check's reopen was not kept - session={sid}: {e}");
+    }
+}
+
+/// `message.reopen_part_check(sid, p.owner_id, organization_id=p.organization_id)` under the session's row lock:
+/// (true, "") when the step ran again or the check had not failed; (false, the line with the way on) when nothing ran.
+/// Err where Python raises; Ok(None) where only Python reads what decides it (nothing written).
+async fn reopen_part_check(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+) -> R<Option<(bool, String)>> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut tx = pool.begin().await.map_err(col)?;
+    let locked: Option<(String, Option<uuid::Uuid>, Option<uuid::Uuid>)> = sqlx::query_as(
+        "SELECT owner_id, job_id, organization_id FROM chat_sessions WHERE chat_sessions.id = $1 FOR UPDATE",
+    )
+    .bind(sid)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(col)?;
+    let Some((owner, job, org)) = locked.filter(|(owner, _, _)| *owner == p.owner_id) else {
+        return Ok(Some((false, CHECK_NOT_RERUN.to_owned())));
+    };
+    let _ = owner;
+    if job.is_some() {
+        return Ok(Some((false, message_runs_rs::port::while_running_line()?)));
+    }
+    let step = match check_bookkeeping::failed_step(sid_text).await {
+        Ok(None) => return Ok(Some((true, String::new()))),
+        Ok(Some(None)) => return Ok(Some((false, CHECK_NOT_RERUN.to_owned()))),
+        Ok(Some(Some(step))) => step,
+        Err(true) => return Err("the part check was not read (Python raises)".into()),
+        Err(false) => return Ok(None),
+    };
+    // `organization_id or str(locked.organization_id or "")`
+    let scope = auth::Principal {
+        owner_id: p.owner_id.clone(),
+        organization_id: if p.organization_id.is_empty() {
+            org.map(|o| o.hyphenated().to_string()).unwrap_or_default()
+        } else {
+            p.organization_id.clone()
+        },
+    };
+    // (the locked row as Python holds it: one this side does not read is Python's)
+    let Ok(Some(session)) = card_view::session_of(sid).await else {
+        return Ok(None);
+    };
+    let Ok(args) = check_bookkeeping::again_args(sid_text, &session, &scope, &step, false).await
+    else {
+        return Ok(None);
+    };
+    let ran = crate::geometry::call("run_again", &args).await? == json!(true);
+    if !ran {
+        return Ok(Some((false, CHECK_NOT_RERUN.to_owned())));
+    }
+    tx.commit().await.map_err(col)?;
+    eprintln!("intake message: Opus ran the part check again ({step}) - session={sid_text}");
+    Ok(Some((true, String::new())))
 }
 
 fn messages_of(session: &Session) -> Value {
@@ -598,7 +780,7 @@ pub(in crate::units) async fn keep_unasked(
 /// null, whether a finished reply was kept now).
 /// Each turn collected as done has what it set going done (`_after_reply`).
 /// None when a turn's reply, ended since the check before counting, has a reopen or a route set waiting that is
-/// Python's (nothing written for it: the replies kept before are kept once).
+/// Python's (nothing of it written; the replies kept before are kept once, so Python keeps none of them again).
 async fn keep_owed(
     p: &auth::Principal,
     sid: uuid::Uuid,

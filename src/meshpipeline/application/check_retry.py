@@ -1,11 +1,12 @@
 # Responsibility: WHAT A RETRY OF THE PART CHECK RUNS, decided from what was read (api/v1/geometry.retry_check): the
 #   check through its time box, the step a retry runs or the 409 that refuses it (retry_decision), and the words a
-#   naming run again is handed (naming_purpose).
-# Boundaries: pure (the clock read only where a caller gives none). Text moved out of api/v1/geometry.retry_check,
-#   which imports these names back and raises the refusal as its 409; the reads (the session, the check, the naming's
-#   marker, the worker's record, whether Opus owns the part) and every write stay there. rust/check-retry-rs ports
-#   naming_purpose for the Rust app; retry_decision is asked of the geometry service (runtime/geometry_service.py)
-#   until check-hold-rs exposes its time box (`time_boxed`, `retry_step`), which a port of its own would carry whole.
+#   naming run again is handed (naming_purpose; again_purpose for the part check's bookkeeping,
+#   geometry_hold.run_check_again).
+# Boundaries: pure (the clock read only where a caller gives none). Text moved out of api/v1/geometry.retry_check
+#   (which raises the refusal as its 409) and geometry_hold.run_check_again, which import these names back; the reads
+#   (the session, the check, the naming's marker, the worker's record, whether Opus owns the part) and every write stay
+#   there. rust/check-retry-rs ports all three for the Rust app (the time box through check-hold-rs), which reads the
+#   same objects and asks the geometry service for the writes.
 from __future__ import annotations
 
 STILL_RUNNING = ("This geometry check is still running. It can be run again once it reports failed - "
@@ -46,4 +47,14 @@ def naming_purpose(messages, requested, opus: bool) -> str:
     return str((requested or {}).get("purpose_text") or gh.purpose_from(messages))
 
 
-__all__ = ["naming_purpose"]
+def again_purpose(messages, requested, opus: bool) -> str:
+    """The words a step of the check run again is handed by the part check's bookkeeping
+    (geometry_hold.run_check_again): the words the earlier naming was handed (`requested`, the naming's marker), else
+    everything the user has said with the analysis line last (geometry_hold.purpose_from; `opus`: the route Opus set,
+    read with no word pattern). With no marker, the words the naming is queued with on Opus's part
+    (message._part_check_bookkeeping: purpose_from(messages, opus=True))."""
+    from meshpipeline.application import geometry_hold as gh
+    return str((requested or {}).get("purpose_text") or gh.purpose_from(messages, opus=opus))
+
+
+__all__ = ["again_purpose", "naming_purpose", "retry_decision"]

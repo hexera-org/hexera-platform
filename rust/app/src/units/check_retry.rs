@@ -4,11 +4,11 @@
 //! as FastAPI judges `RetryIn | None`). In Python's order:
 //!
 //! - the session must be the caller's (`_owned_session`'s 404) and not dispatched (409), read here;
-//! - the stored check, its naming's marker and the worker's record, and the step the check reports for a retry or the
-//!   409 that refuses one (`check_retry.retry_decision`: the check through its time box, `check_hold.time_boxed` and
-//!   `retry_step`), asked of the geometry service (`retry_decision`): check-hold-rs ports that time box but keeps it
-//!   private, and a copy of it would carry the whole box past check-retry-rs's size limit (ADR-014). The service reads
-//!   the three documents as Python reads them, so a document only Python's `json.loads` reads is no hand-over here;
+//! - the stored check, its naming's marker and the worker's record, read here as Python reads them, and the step the
+//!   check reports for a retry or the 409 that refuses one (check-retry-rs `retry_decision`: the check through its time
+//!   box, check-hold-rs `retry_reported`); when one of the three is a document only Python's `json.loads` reads (or holds
+//!   a text check-retry-rs does not read), the decision is the geometry service's (`retry_decision`: Python's own reads
+//!   and decision), so such a document is no hand-over;
 //! - the unit bound to the session and its upload (`geometry_hold.interpretation_payload`, `_source_payload`), read here
 //!   in the caller's scope, refused as `GeometryInterpretationRef` / `GeometrySourceRef` refuse them (Python's 500);
 //! - the scout: the upload's 409, then the geometry service's `retry_scout` (`clear_naming_request`, then
@@ -23,8 +23,8 @@
 //!
 //! Python's, decided after counting and before any write, with the count given back: a session row whose `messages`
 //! this side does not read as Python does, a part whose ownership is not read as data here (a stage choice only Python
-//! reads), a naming marker only Python's `json.loads` reads (on a part no Opus path owns, where its words are read),
-//! and words holding half of a surrogate pair, or a text check-retry-rs does not read (U+10F800 and past). `_kept_wire`
+//! reads), a naming marker only Python's `json.loads` reads (on a part no Opus path owns, where its words are read, when
+//! the service made the decision), and words holding half of a surrogate pair, or a text check-retry-rs does not read (U+10F800 and past). `_kept_wire`
 //! (the older route's tripwire, reached only when the ownership read just said "not Opus's") only logs in a deployed
 //! process; it is not repeated here.
 
@@ -189,11 +189,18 @@ async fn retry(p: &auth::Principal, sid: uuid::Uuid, asked: Option<String>) -> R
         return refused(StatusCode::CONFLICT, DISPATCHED);
     }
     let sid_text = sid.hyphenated().to_string();
-    let decided = crate::geometry::call(
-        "retry_decision",
-        &json!({ "session_id": sid_text, "asked": asked }),
-    )
-    .await?;
+    let (decided, requested) = match decided_here(&sid_text, asked.clone()).await? {
+        Some(here) => here,
+        // a document only Python's json.loads reads: the decision as Python makes it, by the geometry service
+        None => (
+            crate::geometry::call(
+                "retry_decision",
+                &json!({ "session_id": sid_text, "asked": asked }),
+            )
+            .await?,
+            None,
+        ),
+    };
     if decided.get("missing").is_some_and(|m| m == &json!(true)) {
         return refused(StatusCode::NOT_FOUND, NOT_STARTED);
     }
@@ -222,7 +229,7 @@ async fn retry(p: &auth::Principal, sid: uuid::Uuid, asked: Option<String>) -> R
         )
         .await?;
     } else {
-        let purpose = words(sid, &sid_text).await?;
+        let purpose = words(sid, &sid_text, requested).await?;
         let queued = crate::geometry::call(
             "restart_naming",
             &json!({ "session_id": sid_text, "owner_id": p.owner_id, "purpose_text": purpose,
@@ -239,7 +246,8 @@ async fn retry(p: &auth::Principal, sid: uuid::Uuid, asked: Option<String>) -> R
 }
 
 /// The words the naming run again is handed (`_opus_reads`, `check_retry.naming_purpose`).
-async fn words(sid: uuid::Uuid, sid_text: &str) -> Result<String, Fail> {
+/// `requested`: the naming's marker as the decision read it (None when the service decided: read here then).
+async fn words(sid: uuid::Uuid, sid_text: &str, requested: Option<Value>) -> Result<String, Fail> {
     let session = match card_view::session_of(sid).await {
         Ok(Some(session)) => session,
         // (gone since it was read: a race, answered by Python - its 404)
@@ -254,11 +262,11 @@ async fn words(sid: uuid::Uuid, sid_text: &str) -> Result<String, Fail> {
             "whether Opus owns the part was not read".into(),
         ));
     };
-    // (`requested`, read again: on Opus's part its words are never read)
-    let requested = if opus {
-        Value::Null
-    } else {
-        naming_marker(sid_text).await?
+    // (on Opus's part its words are never read)
+    let requested = match requested {
+        _ if opus => Value::Null,
+        Some(read) => read,
+        None => naming_marker(sid_text).await?,
     };
     let messages = session.fields["messages"].clone();
     match check_retry_rs::port::naming_purpose(messages, requested, opus) {
@@ -268,6 +276,65 @@ async fn words(sid: uuid::Uuid, sid_text: &str) -> Result<String, Fail> {
             "words holding half of a surrogate pair".into(),
         )),
         Err(e) if NOT_READ.iter().any(|why| e.contains(why)) => Err(Fail::Python(e)),
+        Err(e) => Err(Fail::Raised(e)),
+    }
+}
+
+/// A stored document of the check as `json.loads(get_bytes(...))` meets it.
+enum Doc {
+    /// `ObjectNotFound`
+    Missing,
+    Value(Value),
+    /// the store's failure, or bytes `json.loads` refuses
+    Raises,
+    /// a document only Python's `json.loads` reads
+    Python,
+}
+
+async fn doc(sid: &str, name: &str) -> Doc {
+    let raw = match storage::read_object(&format!("sessions/{sid}/geometry_check/{name}")).await {
+        Err(ReadError::NotFound) => return Doc::Missing,
+        Err(ReadError::Storage) => return Doc::Raises,
+        Ok(raw) => raw,
+    };
+    match stored_json::loads_for_ports(&raw) {
+        Some(v) => Doc::Value(v),
+        None => match py_json::loads(&raw) {
+            Loaded::Invalid { .. } => Doc::Raises,
+            _ => Doc::Python,
+        },
+    }
+}
+
+/// The route's reads and decision (`read_check`, `naming_requested` in its `try`, `geometry_progress.read_progress`,
+/// then check-retry-rs `retry_decision`), with the marker as read; None when a document is one only Python's
+/// `json.loads` reads, or holds a text check-retry-rs does not read (the service decides then).
+async fn decided_here(
+    sid: &str,
+    asked: Option<String>,
+) -> Result<Option<(Value, Option<Value>)>, Fail> {
+    let stored = match doc(sid, "scout.json").await {
+        // (`json.loads("null")` is None too: no check)
+        Doc::Missing | Doc::Value(Value::Null) => {
+            return Ok(Some((json!({ "missing": true }), None)));
+        }
+        Doc::Value(v) => v,
+        Doc::Raises => return Err(Fail::Raised("the stored check could not be read".into())),
+        Doc::Python => return Ok(None),
+    };
+    // (any failure of either read is None: the marker in the route's `try`, the record in read_progress's)
+    let mut read = Vec::new();
+    for name in ["naming.json", "progress.json"] {
+        read.push(match doc(sid, name).await {
+            Doc::Missing | Doc::Raises => Value::Null,
+            Doc::Value(v) => v,
+            Doc::Python => return Ok(None),
+        });
+    }
+    let (requested, progress) = (read[0].clone(), read[1].clone());
+    match check_retry_rs::port::retry_decision(stored, requested.clone(), progress, asked, None) {
+        Ok(decided) => Ok(Some((decided, Some(requested)))),
+        Err(e) if NOT_READ.iter().any(|why| e.contains(why)) => Ok(None),
         Err(e) => Err(Fail::Raised(e)),
     }
 }
@@ -293,7 +360,7 @@ async fn naming_marker(sid: &str) -> Result<Value, Fail> {
 
 /// `geometry_hold.interpretation_payload`: the unit bound to the session (in the caller's scope) as the worker reads
 /// it, None when none is; Err where Python raises (`LengthUnit`, `ResolutionBasis`, the factor the unit defines).
-async fn interpretation_payload(
+pub(in crate::units) async fn interpretation_payload(
     p: &auth::Principal,
     id: Option<uuid::Uuid>,
 ) -> Result<Option<Value>, String> {
@@ -342,7 +409,7 @@ fn py_strip(s: &str) -> &str {
 
 /// `_source_payload`: the upload as the scout reads it (`GeometrySourceRef.from_row(row).to_payload()`), from the
 /// session's source row in the caller's scope; None when there is none. Err where `__post_init__` refuses the row.
-async fn source_payload(
+pub(in crate::units) async fn source_payload(
     p: &auth::Principal,
     id: Option<uuid::Uuid>,
 ) -> Result<Option<Value>, String> {

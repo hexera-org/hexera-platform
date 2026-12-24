@@ -24,7 +24,12 @@
 # with or without a preview, ready with a sizing, failed for each reason, with and without its one rerun; the naming's
 # marker asked, withdrawn or late; the workers' heartbeats fresh, stale, ended or from an earlier attempt; the
 # confirmation; values of the wrong type; times a few seconds to a day old), each round tallied by what
-# application/check_hold.bookkeeping_due decides over what was seeded.
+# application/check_hold.bookkeeping_due decides over what was seeded. With a geometry service (GS=1, the default) the
+# front door makes that bookkeeping itself (units/check_bookkeeping.rs: the naming queued, a step whose worker went
+# away run again by itself, through the service's queue_naming / run_again), so the unit bound to the session is seeded
+# too (none, millimetres confirmed, a row the refs refuse) and every other Celery queue is compared (the part check's
+# naming and scout, the engineer's reading: each message decoded, origin, reply_to, delivery tag and fresh uuids
+# blanked); GS=0 leaves that bookkeeping to Python, as before.
 # A share of the rounds (FACES, default 0.2) carries faces picked on the model (on the session's face map, not on it,
 # twice; rust/tools/seed_face_map.py): the session's face map seeded as the product keeps it (the check's token and
 # faces.npz, the scout's early map by the upload's digest, a map named whose object is gone, none, bytes cut off, a map of
@@ -43,21 +48,26 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
-FAKE="${MODELS_FAKE_PORT:-18353}" PY_PORT="${PY_PORT:-18321}" RS_PORT="${RS_PORT:-18421}"
+FAKE="${MODELS_FAKE_PORT:-18353}" PY_PORT="${PY_PORT:-18321}" RS_PORT="${RS_PORT:-18421}" GS_PORT="${GS_PORT:-18431}"
+# GS=1 (the default): a geometry service (runtime/geometry_service.py, ADR-012) beside the front door, which then makes
+# the part check's bookkeeping before the plan step itself (units/check_bookkeeping.rs); GS=0: none (Python's)
+GS="${GS:-1}"
 OM_ENV="$(mktemp -p "$LOGS" opus-message-env.XXXX)"
 # a made-up key, every provider and the web search at the fake one; one short attempt, so a turn left to Python ends soon
-{ grep -v '^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|WEB_SEARCH\)_BASE_URL=\|^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|TAVILY\)_API_KEY=\|^MESH_API_KEY=\|^INTAKE_\|^CHAT_\|^CIRCUIT_\|^LANGFUSE_' "$ENV_FILE"
+{ grep -v '^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|WEB_SEARCH\)_BASE_URL=\|^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|TAVILY\)_API_KEY=\|^MESH_API_KEY=\|^INTAKE_\|^CHAT_\|^CIRCUIT_\|^LANGFUSE_\|^GEOMETRY_SERVICE_' "$ENV_FILE"
   for p in OPENAI ANTHROPIC DEEPINFRA; do
     case $p in ANTHROPIC) echo "ANTHROPIC_BASE_URL=http://127.0.0.1:$FAKE/anthropic";;
       *) echo "${p}_BASE_URL=http://127.0.0.1:$FAKE/$(echo $p | tr A-Z a-z)/v1";; esac
     echo "${p}_API_KEY=test-key"
   done
   echo "WEB_SEARCH_BASE_URL=http://127.0.0.1:$FAKE/search"; echo 'TAVILY_API_KEY='
-  echo 'INTAKE_MAX_ATTEMPTS=1'; echo 'INTAKE_TIMEOUT=1.0'; echo 'CIRCUIT_FAILURE_THRESHOLD=100000'; } > "$OM_ENV"
+  echo 'INTAKE_MAX_ATTEMPTS=1'; echo 'INTAKE_TIMEOUT=1.0'; echo 'CIRCUIT_FAILURE_THRESHOLD=100000'
+  if [ "$GS" = 1 ]; then echo "GEOMETRY_SERVICE_URL=http://127.0.0.1:$GS_PORT"; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'
+  else echo 'GEOMETRY_SERVICE_URL='; fi; } > "$OM_ENV"
 set -a; . "$OM_ENV"; . "$ROOT/rust/tools/record.env"; set +a
 export HEXERA_RECORD_ENV="$OM_ENV" FALLBACKS="$LOGS/opus-message-fallbacks.log" ROOT FAKE PY_PORT RS_PORT
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in $PY_PORT $RS_PORT $FAKE; do
+for port in $PY_PORT $RS_PORT $FAKE $GS_PORT; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -69,9 +79,14 @@ cd "$ROOT"
 setsid "$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/om-fake.log" 2>&1 & FK=$!
 setsid "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/om-python.log" 2>&1 & PY=$!
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" setsid "$ROOT/rust/app/target/debug/run_api" >"$LOGS/om-rust.log" 2>&1 & RS=$!
+GSP=$FK
+if [ "$GS" = 1 ]; then
+  GEOMETRY_SERVICE_PORT="$GS_PORT" setsid "$ROOT/.venv/bin/python" -m meshpipeline.runtime.geometry_service >"$LOGS/om-service.log" 2>&1 & GSP=$!
+fi
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill -TERM -- -$FK -$PY -$RS 2>/dev/null || true; sleep 1; kill -KILL -- -$FK -$PY -$RS 2>/dev/null || true; rm -f "$OM_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'kill -TERM -- -$FK -$PY -$RS -$GSP 2>/dev/null || true; sleep 1; kill -KILL -- -$FK -$PY -$RS -$GSP 2>/dev/null || true; rm -f "$OM_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
+if [ "$GS" = 1 ]; then for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/"$GS_PORT") 2>/dev/null && break; sleep 1; done; fi
 for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE") 2>/dev/null && break; sleep 0.1; done
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
@@ -102,6 +117,7 @@ ENDED_JOBS = ["0a10b000-0000-4000-8000-000000000001", "0a10b000-0000-4000-8000-0
               "0a10b000-0000-4000-8000-000000000006", "0a10b000-0000-4000-8000-000000000007",
               "0a10b000-0000-4000-8000-000000000011"]
 NO_RUN = "0a10b000-0000-4000-8000-0000000000aa"   # an id no run has
+UNIT_MM, UNIT_BAD = "0a61e000-0000-4000-8000-0000000000b1", "0a61e000-0000-4000-8000-000000000002"
 r = random.Random(int(e.get("SEED", "41")))
 SEEDED_AT = "2026-03-05 09:00:00+00"
 
@@ -470,7 +486,7 @@ def blank(text, keys):
     """The turn's keys (the ones each side made) as <key>, its times as <t>."""
     for k in keys:
         text = text.replace(k, "<key>")
-    text = re.sub(r'("(?:since|at|ended)": )[0-9.e+-]+', r"\1<t>", text)
+    text = re.sub(r'("(?:since|at|ended|requested_at|written_at|auto_rerun|withdrawn_at)": )[0-9.e+-]+', r"\1<t>", text)
     return text
 
 
@@ -500,6 +516,41 @@ def queued():
     return out
 
 
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def other_queues():
+    """Every other Celery queue (the part check's naming and scout, the engineer's reading): each message decoded, its
+    origin, reply_to (the publishing thread's own id), delivery tag and fresh uuids blanked, seeded ids kept."""
+    out = {}
+    for k in sorted(x.decode() for x in Q.scan_iter("*")):
+        if k.startswith(("_kombu", "job:")) or k in (f"{PREFIX}engineer_talk",) or ":turns:" in k \
+                or Q.type(k) != b"list":
+            continue
+        msgs = []
+        for raw in Q.lrange(k, 0, -1):
+            try:
+                m = json.loads(raw)
+                m["body"] = json.loads(base64.b64decode(m["body"]))
+                m.get("headers", {}).pop("origin", None)
+                for f in ("reply_to", "delivery_tag"):
+                    if f in m.get("properties", {}):
+                        m["properties"][f] = "<random>"
+                msgs.append(m)
+            except (ValueError, KeyError, TypeError):
+                msgs.append({"raw": raw.decode("utf-8", "replace")})
+        text = json.dumps(msgs, sort_keys=True)
+        text = UUID.sub(lambda m: m[0] if m[0][8:24] == "-0000-4000-8000-" else "<uuid>", text)
+        out[k] = re.sub(r'("(?:requested_at|written_at|auto_rerun|since)": )[0-9.e+-]+', r"\1<t>", text)
+    return out
+
+
+def clear_queues():
+    for k in [x.decode() for x in Q.scan_iter("*")]:
+        if not k.startswith(("_kombu", "job:")) and Q.type(k) == b"list":
+            Q.delete(k)
+
+
 def ask(port, sid, body):
     sub = Q.pubsub()
     sub.subscribe(f"chat:{sid}:live")
@@ -525,14 +576,16 @@ async def apply(db, sid, row, objs):
     await db.execute(
         "UPDATE chat_sessions SET purpose = $2, dimensionality = $3, input_kind = $4, messages = $5::jsonb, "
         "intake_gate = $6::jsonb, intake_patches = $7::jsonb, geometry_source_id = $8, job_id = $9, "
-        "geometry_interpretation_id = NULL, updated_at = $10 WHERE id = $1", uuid.UUID(sid), row["purpose"],
+        "geometry_interpretation_id = $11, updated_at = $10 WHERE id = $1", uuid.UUID(sid), row["purpose"],
         row["dimensionality"], row["input_kind"], json.dumps(row["messages"]), j(row["intake_gate"]),
         j(row["intake_patches"]), uuid.UUID(row["geometry_source_id"]) if row["geometry_source_id"] else None,
-        uuid.UUID(row["job_id"]) if row["job_id"] else None, __import__("datetime").datetime.fromisoformat(SEEDED_AT))
+        uuid.UUID(row["job_id"]) if row["job_id"] else None, __import__("datetime").datetime.fromisoformat(SEEDED_AT),
+        uuid.UUID(row["unit"]) if row.get("unit") else None)
     wipe(sid)
     for name, raw in objs.items():
         store.put_object(BUCKET, f"sessions/{sid}/{name}", io.BytesIO(raw), len(raw))
     Q.delete(f"{PREFIX}engineer_talk", f"{PREFIX}chat:turns:{sid}")
+    clear_queues()
     # (the table's trigger stamps updated_at on every UPDATE: the stamp as written now tells whether the turn wrote)
     return await db.fetchval("SELECT updated_at FROM chat_sessions WHERE id = $1", uuid.UUID(sid))
 
@@ -543,7 +596,7 @@ async def left(db, sid, keys, stamped):
     objs = {blank(k, keys): blank(v.decode("utf-8", "replace"), keys) for k, v in objects(sid).items()}
     line = [blank(x.decode(), keys) for x in Q.lrange(f"{PREFIX}chat:turns:{sid}", 0, -1)]
     talks = [(blank(t, keys), blank(b, keys)) for t, b in queued()]
-    return (blank(row["m"], keys), row["j"], row["g"], row["touched"]), objs, line, talks
+    return (blank(row["m"], keys), row["j"], row["g"], row["touched"]), objs, line, talks, other_queues()
 
 
 def keys_made(sid, before):
@@ -561,17 +614,27 @@ async def main():
                      "sha256, size_bytes, created_at) VALUES ($1, 'recorder-user', $2, 'Board.ecxml', '.ecxml', "
                      "'sources/x/Board.ecxml', repeat('e', 64), 1024, now())", uuid.UUID(list(SOURCES)[3]),
                      uuid.UUID("0a000000-0000-4000-8000-000000000001"))
+    await db.execute("INSERT INTO geometry_interpretations (id, owner_id, organization_id, geometry_source_id, unit, "
+                     "scale_to_metres, basis, evidence) VALUES ($1, 'recorder-user', $2, $3, 'mm', 0.001, "
+                     "'user_confirmed', 'told in the chat')", uuid.UUID(UNIT_MM),
+                     uuid.UUID("0a000000-0000-4000-8000-000000000001"), uuid.UUID(list(SOURCES)[0]))
     fb = e["FALLBACKS"]
     pylog = os.path.join(os.path.dirname(fb), "om-python.log")
     kept_books = lambda: [l for l in (open(pylog, errors="replace").read().splitlines() if os.path.exists(pylog) else [])
                           if "Opus's part before the plan step - bookkeeping only" in l]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/chat/message" in l]
+    reruns = lambda: [l for l in (open(pylog, errors="replace").read().splitlines() if os.path.exists(pylog) else [])
+                      if "runs again by itself" in l]
     bad, asked, by, statuses, tally = 0, 0, {}, {}, {}
     for rnd in range(int(e.get("ROUNDS", "300"))):
         sid = r.choice(OWN)
         early = r.random() < float(e.get("EARLY", "0.4"))
         plan_step = not early and r.random() < 0.8
         row = session_row(plan_step, early)
+        # the unit bound to the session (before the plan step: the bookkeeping reads it): none, millimetres confirmed,
+        # or a row the refs refuse (the seed's micrometres)
+        row["unit"] = r.choice([None, None, UNIT_MM, UNIT_MM, UNIT_BAD]) if early and row["geometry_source_id"] == \
+            list(SOURCES)[0] else None
         ran = with_run(row)
         objs, fm_what = store_seed(sid, plan_step, early, row["purpose"]), None
         if r.random() < float(e.get("FACES", "0.2")):
@@ -595,7 +658,7 @@ async def main():
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             stamped = await apply(db, sid, row, objs)
-            had, booked = len(lines()), kept_books()
+            had, booked, reran = len(lines()), kept_books(), len(reruns())
             counted = counts()
             answer, pushed = await asyncio.to_thread(ask, port, sid, body)
             counted = counted_since(counted)
@@ -603,6 +666,7 @@ async def main():
                 # whether Python took Opus's part before the plan step (its log line), and whether it queued the naming
                 books = kept_books()[len(booked):]
                 path = "" if not books else " - its bookkeeping queued the naming" if "(naming queued)" in books[-1] \
+                    else " - its bookkeeping ran the check again" if len(reruns()) > reran \
                     else " - its bookkeeping queued nothing"
             keys = keys_made(sid, seeded)
             status, ctype, raw = answer
@@ -656,7 +720,7 @@ async def main():
             if bad < 12:
                 print("DIFF", rnd, sid, body[:200])
                 for what, x, y in (("answer", pa, ra), ("pushed", pp, rp), ("row", pl[0], rl[0]), ("store", pl[1], rl[1]),
-                                   ("line", pl[2], rl[2]), ("talks", pl[3], rl[3])):
+                                   ("line", pl[2], rl[2]), ("talks", pl[3], rl[3]), ("queues", pl[4], rl[4])):
                     if x != y:
                         print(f"  {what}:\n    python {x}\n    rust   {y}")
     await db.close()

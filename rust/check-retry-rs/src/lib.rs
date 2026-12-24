@@ -530,6 +530,81 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
         .unbind()
 }
 
+mod py_str {
+    use pyo3::prelude::*;
+    use pyo3::types::PyString;
+
+    fn lone(obj: &Bound<'_, PyAny>) -> bool {
+        obj.is_instance_of::<PyString>() && obj.extract::<String>().is_err()
+    }
+
+    fn refused(name: &str) -> PyErr {
+        pyo3::exceptions::PyTypeError::new_err(format!(
+            "argument '{name}': str holds a lone surrogate, which a Rust String cannot hold"
+        ))
+    }
+
+    #[allow(dead_code)]
+    fn one(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<String> {
+        obj.extract::<String>()
+            .map_err(|e| if lone(obj) { refused(name) } else { e })
+    }
+
+    #[allow(dead_code)]
+    fn optional(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Option<String>> {
+        if obj.is_none() {
+            Ok(None)
+        } else {
+            one(obj, name).map(Some)
+        }
+    }
+
+    #[allow(dead_code)]
+    fn list(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Vec<String>> {
+        obj.extract::<Vec<String>>().map_err(|e| {
+            let holds_lone = !obj.is_instance_of::<PyString>()
+                && obj
+                    .try_iter()
+                    .is_ok_and(|items| items.flatten().any(|x| lone(&x)));
+            if holds_lone { refused(name) } else { e }
+        })
+    }
+
+    pub fn optional_asked(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
+        optional(obj, "asked")
+    }
+}
+
+fn retry_decision_inner(
+    stored: Bound<'_, PyAny>,
+    requested: Bound<'_, PyAny>,
+    progress: Bound<'_, PyAny>,
+    asked: Option<String>,
+    now: Option<f64>,
+) -> Result<serde_json::Value, String> {
+    let stored: serde_json::Value = crate::pyconv::FromPy::from_py(&stored)?;
+    let requested: serde_json::Value = crate::pyconv::FromPy::from_py(&requested)?;
+    let progress: serde_json::Value = crate::pyconv::FromPy::from_py(&progress)?;
+    let out = port::retry_decision(stored, requested, progress, asked, now)?;
+    Ok(out)
+}
+
+/// `retry_decision`.
+#[pyfunction]
+#[pyo3(name = "retry_decision", signature = (stored, requested, progress, asked, now=None))]
+fn retry_decision_py(
+    py: Python<'_>,
+    stored: Bound<'_, PyAny>,
+    requested: Bound<'_, PyAny>,
+    progress: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::py_str::optional_asked)] asked: Option<String>,
+    now: Option<f64>,
+) -> PyResult<Py<PyAny>> {
+    retry_decision_inner(stored, requested, progress, asked, now)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn naming_purpose_inner(
     messages: Bound<'_, PyAny>,
     requested: Bound<'_, PyAny>,
@@ -555,6 +630,31 @@ fn naming_purpose_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn again_purpose_inner(
+    messages: Bound<'_, PyAny>,
+    requested: Bound<'_, PyAny>,
+    opus: bool,
+) -> Result<serde_json::Value, String> {
+    let messages: serde_json::Value = crate::pyconv::FromPy::from_py(&messages)?;
+    let requested: serde_json::Value = crate::pyconv::FromPy::from_py(&requested)?;
+    let out = port::again_purpose(messages, requested, opus)?;
+    Ok(out)
+}
+
+/// `again_purpose`.
+#[pyfunction]
+#[pyo3(name = "again_purpose", signature = (messages, requested, opus))]
+fn again_purpose_py(
+    py: Python<'_>,
+    messages: Bound<'_, PyAny>,
+    requested: Bound<'_, PyAny>,
+    opus: bool,
+) -> PyResult<Py<PyAny>> {
+    again_purpose_inner(messages, requested, opus)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -562,6 +662,8 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::retry_decision_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::naming_purpose_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::again_purpose_py, m)?)?;
     Ok(())
 }

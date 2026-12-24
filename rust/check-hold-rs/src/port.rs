@@ -478,6 +478,23 @@ fn rerun_due(reported: &Reported, stored: &Value) -> R<Option<String>> {
     retry_step(reported).map(Some)
 }
 
+/// `time_boxed(stored, requested, now=now, progress=progress) or stored` as a retry of the check reads it
+/// (api/v1/geometry.retry_check, through check-retry-rs `retry_decision`): the reported record's status, and for a failed
+/// one the step a retry runs (`retry_step(reported)`). (null, None) for no stored check.
+pub fn retry_reported(
+    stored: &Value,
+    requested: &Value,
+    progress: &Value,
+    now: f64,
+) -> Result<(Value, Option<String>), String> {
+    let reported = time_boxed(stored, requested, now, progress)?;
+    let status = status_of(&reported)?;
+    if !is(&status, STATUS_FAILED) {
+        return Ok((status, None));
+    }
+    Ok((status, Some(retry_step(&reported)?)))
+}
+
 /// Port of `hold_now` (`src/meshpipeline/application/check_hold.py:281`).
 pub fn hold_now(
     stored: serde_json::Value,

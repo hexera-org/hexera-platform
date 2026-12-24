@@ -18,8 +18,8 @@ Never answered by Rust:
 
 Rust only under GS: `GET .../check`, plan-sizes, thickness, `builds/{n}/grid-surface`,
 `upload/direct/{id}/finalize`, `upload/step-file` (single file part; assembly `parts` stays Python), `POST .../check/retry`
-(the decision, the writes and the check served through the service: retry_decision, retry_scout, restart_naming,
-stage_check).
+(decided in Rust; the writes and the check served through the service: retry_scout, restart_naming, stage_check),
+the part check's bookkeeping and Opus's reopen (chat message before the plan step, history, engineer poll).
 
 Partly in Rust (the main cases still handed to Python):
 - `PUT`/`GET /api/v1/organization/meshing-standard`: words under ML, else GS, else Python.
@@ -28,12 +28,14 @@ Partly in Rust (the main cases still handed to Python):
 - `GET .../studies/{id}` and `/graph`, `POST .../stop`: Rust bar a hook that would act (the lead's wake -> Opus turn; a
   started family's set save, versions.finish_family), a read a hook would reap again, odd worker or pool shapes, a
   non-Celery launcher.
-- `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own, except a typed message while its run goes (units/message_runs/intake_turn.rs; Python's when the
-  note would carry the model spec, a parts table or model, or part views, or the card sync writes); the bookkeeping's run_check_again and queue_naming (geometry_check.run_again, the naming enqueue); a card or
-  plan record that writes first.
-- `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_after_reply`'s
-  `_part_again` reopen (reopen_part_check -> run_check_again), and a route set that hands the part over, takes a 2D case
-  back, or whose bookkeeping queues the naming or reruns the check.
+- `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own, except a typed message
+  while its run goes (units/message_runs/intake_turn.rs; Python's when the note would carry the model spec, a parts table
+  or model, or part views, or the card sync writes); the part check's bookkeeping without a geometry service (under GS it
+  is in Rust: units/check_bookkeeping.rs); a card or plan record that writes first.
+- `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_route_set`'s apply
+  where its keep writes the conversation or dimensionality (a hand-over, a 2D case taken back); without a geometry
+  service also the `_part_again` reopen and a route set whose bookkeeping queues the naming or reruns the check (under GS
+  both are in Rust: units/check_bookkeeping.rs).
 - `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own whose older-route card sync writes (put up / taken back),
   card_part.settle_record, stage_inputs._stage restage, a Save of `part.*` rows.
 - `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks on a Mid_ patch or a map Rust does not read, odd map, a kept
@@ -113,8 +115,8 @@ Python geometry workers through (an open design item in HANDOFF.md).
 - (both face picks, the stage's `.../check/faces/at` and a finished run's `/simulation/{job_id}/faces/at`, are in Rust
   (face-map-read, face-hits-rs, pinned to OpenBLAS Haswell); the service, or Python without one, only for Mid_ patches,
   maps Rust does not read and answers holding NaN, +-inf or -0)
-- `POST .../check/retry` is in Rust through the geometry service when it is configured (units/check_retry.rs); its time box
-  stays on the service until check-hold-rs exposes time_boxed/retry_step. `.../check/parts` and `.../check/confirm`: partly
+- `POST .../check/retry` is in Rust under GEOMETRY_SERVICE_URL (units/check_retry.rs): decided in Rust, the writes and the
+  check served by the service. `.../check/parts` and `.../check/confirm`: partly
   in Rust (see the list above).
 
 ### Stored geometry data read with numpy (face maps, plan sizes)

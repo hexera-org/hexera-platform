@@ -43,9 +43,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "check-hold-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "check-retry-rs"
 version = "0.1.0"
 dependencies = [
+ "check-hold-rs",
  "ground-plane-rs",
  "mimalloc",
  "purpose-map-rs",

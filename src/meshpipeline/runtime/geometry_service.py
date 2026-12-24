@@ -5,7 +5,8 @@
 #             it reads no tenant data the caller did not name and decides nothing about ownership (the backend has
 #             checked the session belongs to the caller before it asks).
 # Collaborates with: rust/app/src/geometry.rs (the client); application/face_pick.py, application/wall_map.py,
-#                    api/v1/upload_direct.py (the direct upload's read-back and checks), application/geometry_check.py.
+#                    api/v1/upload_direct.py (the direct upload's read-back and checks), application/geometry_check.py,
+#                    application/chat_attachments.py (an attached file's read: PIL, pypdf, zipfile, email).
 #
 # Run: python -m meshpipeline.runtime.geometry_service   (binds GEOMETRY_SERVICE_HOST:GEOMETRY_SERVICE_PORT,
 #      default 127.0.0.1:8090; refuses to start without GEOMETRY_SERVICE_TOKEN).
@@ -260,6 +261,31 @@ def _restart_naming(args: dict) -> bool:
                                   purpose_text=str(args["purpose_text"]), interpretation=args.get("interpretation")))
 
 
+def _run_again(args: dict) -> bool:
+    """`geometry_hold.run_check_again`'s run, for the part check's bookkeeping the backend decided (a check whose worker
+    went away run again by itself, `auto`; or Opus's reopen_part_check) with the upload, the unit and the words it read
+    and chose (`check_retry.again_purpose`): `geometry_check.run_again`'s answer (False: it could not be queued)."""
+    from meshpipeline.application import geometry_check as gc
+
+    ran = gc.run_again(str(args["session_id"]), str(args["owner_id"]), str(args["step"]), source=args.get("source"),
+                       interpretation=args.get("interpretation"), purpose_text=str(args["purpose_text"]),
+                       auto=bool(args.get("auto")))
+    logger.info("geometry check: the %s %s %s - session_id=%s", args["step"],
+                "runs again by itself (its worker went away)" if args.get("auto") else "runs again",
+                "" if ran else "could NOT be queued", args["session_id"])
+    return bool(ran)
+
+
+def _queue_naming(args: dict) -> bool:
+    """`geometry_hold.queue_naming` for the part check's bookkeeping on Opus's part the backend decided (the route set,
+    the unit known or the stage settling it), with the words it chose (`check_retry.again_purpose`) and the unit it
+    read: the naming's words, the queued naming and its marker (False: nothing is configured to run it)."""
+    from meshpipeline.application import geometry_hold as gh
+
+    return bool(gh.queue_naming(str(args["session_id"]), str(args["owner_id"]), str(args["purpose_text"]),
+                                args.get("interpretation")))
+
+
 async def _upload_check(args: dict, body: Path):
     """`api/v1/upload.upload_step_file`'s checks of the uploaded file, for a form the backend read and a session it
     opened: the bytes (the request's body, staged here under the format's staged name, as the route stages them)
@@ -291,10 +317,39 @@ async def _upload_check(args: dict, body: Path):
                 "detail": evidence.detail}}
 
 
+async def _attachment_read(args: dict, body: Path):
+    """`api/v1/chat.chat_attachment`'s read of an attached file (`chat_attachments.read`: the bytes checked, a picture
+    decoded and re-encoded with PIL, a PDF's text with pypdf, a Word file's from its archive, a saved email's with the
+    email parser, a text file's), for a form, a caller and a session the backend read and checked: the body is what the
+    route reads of the file (`file.read(TEXT_MAX_BYTES + 1)`). Nothing is stored here.
+
+    Answers the refusal as {"refused": {"status", "line"}}, else the Read: {"kind", "mime", "pages", "cut", "width",
+    "height", "chars": len(text), "text": its UTF-8 as base64 (what the route stores as text.txt), "data": the kept
+    bytes as base64 when they are not the bytes sent (a picture's re-encoding), else None}. {"python": why} when the
+    text cannot be stored as UTF-8 (the route then fails after storing the file): the backend leaves that file to the
+    Python API."""
+    import base64
+
+    from meshpipeline.application import chat_attachments as ca
+
+    data = body.read_bytes()
+    try:
+        got = await asyncio.to_thread(ca.read, data)
+    except ca.Refused as refused:
+        return {"refused": {"status": refused.status, "line": refused.line}}
+    try:
+        text = got.text.encode("utf-8")
+    except UnicodeEncodeError:
+        return {"python": "the read text holds a lone surrogate"}
+    return {"kind": got.kind, "mime": got.mime, "pages": got.pages, "cut": got.cut, "width": got.width,
+            "height": got.height, "chars": len(got.text), "text": base64.b64encode(text).decode("ascii"),
+            "data": None if got.data is data else base64.b64encode(got.data).decode("ascii")}
+
+
 #: The functions that read bytes the request carries: POST /v1/<function> with an `application/octet-stream` body
 #: (streamed to this process's staging, removed after the call) and the arguments as percent-encoded JSON in the
 #: `X-Geometry-Args` header. Each takes (args, the staged body's path).
-RAW_FUNCTIONS = {"upload_check": _upload_check}
+RAW_FUNCTIONS = {"upload_check": _upload_check, "attachment_read": _attachment_read}
 
 
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
@@ -303,7 +358,8 @@ FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_m
              "finished_face": _finished_face, "view_grid": _view_grid,
              "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines,
              "upload_evidence": _upload_evidence, "start_scout": _start_scout,
-             "retry_decision": _retry_decision, "retry_scout": _retry_scout, "restart_naming": _restart_naming}
+             "retry_decision": _retry_decision, "retry_scout": _retry_scout, "restart_naming": _restart_naming,
+             "run_again": _run_again, "queue_naming": _queue_naming}
 
 
 def _token() -> str:

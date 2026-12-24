@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Run a step of the part check again through the front door: `POST /api/v1/geometry/{session_id}/check/retry`
-# (api/v1/geometry.retry_check; rust/app/src/units/check_retry.rs, which asks the geometry service - runtime/
-# geometry_service.py, ADR-012 - for the decision `retry_decision`, the writes `retry_scout` / `restart_naming` and the
-# check as served, `stage_check`). Before each ask the part is written at random: the session's run (none, or one
+# (api/v1/geometry.retry_check; rust/app/src/units/check_retry.rs, which decides in Rust and asks the geometry service -
+# runtime/geometry_service.py, ADR-012 - for the writes `retry_scout` / `restart_naming`, the check as served
+# `stage_check`, and the decision `retry_decision` only over a document only Python's json.loads reads). Before each ask the part is written at random: the session's run (none, or one
 # dispatched), its upload (a STEP, an STL, another tenant's, none), the unit bound to it (none, a valid one, a row
 # `GeometryInterpretationRef` refuses), its words (Opus's route set for a flow or FEA, the kept 2D route, plain words,
 # none) and dimensionality, the stage's stored choice (`confirmed.json`) and what Opus set (`opus_stage.json`), the stored
@@ -380,6 +380,9 @@ async def main():
             w = line.rsplit(": ", 1)[-1].strip()[:60]
             why[w] = why.get(w, 0) + 1
     print(f"handed to Python after counting: {why}")
+    service = open(os.path.join(e.get("CHECK_TMP", "/tmp"), "cr-service.log"), errors="replace").read()
+    print(f"decisions left to the geometry service (a document only Python's json.loads reads): "
+          f"{service.count('/v1/retry_decision')}")
     print("answered by Rust, by outcome:")
     for k in sorted(kinds, key=lambda x: -kinds[x]):
         print(f"  {kinds[k]:4d}  {k}")

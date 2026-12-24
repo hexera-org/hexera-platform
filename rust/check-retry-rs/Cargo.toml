@@ -18,6 +18,7 @@ turn-rs = { path = "../turn-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 purpose-map-rs = { path = "../purpose-map-rs", default-features = false }
+check-hold-rs = { path = "../check-hold-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

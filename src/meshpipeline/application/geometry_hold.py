@@ -354,8 +354,8 @@ async def run_check_again(db, session, session_id: str, owner_id: str, organizat
         opus = await asyncio.to_thread(EC.owns, session)
     except Exception:  # noqa: BLE001 - unknown counts as Opus's (no word pattern reads the user's words)
         opus = True
-    purpose = str((requested or {}).get("purpose_text")
-                  or purpose_from(getattr(session, "messages", None), opus=opus))
+    from meshpipeline.application.check_retry import again_purpose
+    purpose = again_purpose(getattr(session, "messages", None), requested, opus)
     ran = await asyncio.to_thread(gc.run_again, sid, owner_id, step, source=source, interpretation=interpretation,
                                   purpose_text=purpose, auto=auto)
     logger.info("geometry check: the %s %s %s - session_id=%s", step,

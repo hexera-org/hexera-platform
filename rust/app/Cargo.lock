@@ -748,6 +748,7 @@ dependencies = [
 name = "check-retry-rs"
 version = "0.1.0"
 dependencies = [
+ "check-hold-rs",
  "ground-plane-rs",
  "mimalloc",
  "purpose-map-rs",

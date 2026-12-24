@@ -4,10 +4,8 @@ Rust port of `src/meshpipeline/application/check_retry.py`, bridged with PyO3. G
 
 ## Functions
 
+- `retry_decision` (`src/meshpipeline/application/check_retry.py:15`), its time box through check-hold-rs `retry_reported`
 - `naming_purpose` (`src/meshpipeline/application/check_retry.py:37`)
-
-`retry_decision` is not ported here: it is the check's time box (`check_hold.time_boxed`, `retry_step`), whose gated
-port in check-hold-rs is private; the Rust app asks the geometry service for it (see src/port.rs).
 
 ## Loop
 

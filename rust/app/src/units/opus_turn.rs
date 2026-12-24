@@ -264,6 +264,9 @@ struct Fit {
     session: Session,
     run: Option<Run>,
     release: bool,
+    /// before the plan step with a geometry service: the part check's bookkeeping, read again and made under the row
+    /// lock before the commit (units/check_bookkeeping.rs; None at the plan step, with a run going, or without one)
+    keeping: Option<super::super::check_bookkeeping::Keeping>,
 }
 
 impl Fit {
@@ -355,9 +358,22 @@ async fn fit(
     // with a run going the message is taken alone (no word rule, no bookkeeping); else at the plan step (`applies`)
     // Opus reads the message at once; before it (`OPUS_EARLY`) the part check's bookkeeping runs first, and only a turn
     // whose bookkeeping writes nothing is answered here (`opus_early.rs`)
+    // (with a geometry service the bookkeeping's writes are made here too: units/check_bookkeeping.rs)
+    let mut keeping = None;
     if !running {
         match engineer_owner_rs::port::applies_data(f.clone(), s.clone(), c.clone(), t.clone()) {
             Ok(true) => {}
+            Ok(false) if crate::geometry::configured() => {
+                let planned =
+                    super::super::check_bookkeeping::plan(sid_text, &session, p, false).await;
+                if let super::super::check_bookkeeping::Keeping::Python(why) = &planned {
+                    eprintln!(
+                        "chat: the part check's bookkeeping is Python's - session={sid_text}: {why}"
+                    );
+                    return Ok(None);
+                }
+                keeping = Some(planned);
+            }
             Ok(false) if super::opus_early::quiet(sid_text, &session).await? => {}
             _ => return Ok(None),
         }
@@ -403,6 +419,7 @@ async fn fit(
         session,
         run,
         release,
+        keeping,
     }))
 }
 
@@ -619,6 +636,14 @@ async fn accept(
     {
         return Ok(None); // (the run ended, or began again, since: rolled back as it is dropped)
     }
+    // the bookkeeping read again while the row is held (as Python reads it under the lock: a reopen or a route set's
+    // bookkeeping committed meanwhile holds the same lock); one that differs from the foresight is Python's
+    if let Some(foreseen) = &fit.keeping
+        && super::super::check_bookkeeping::plan(sid_text, &fit.session, p, false).await
+            != *foreseen
+    {
+        return Ok(None); // (rolled back as it is dropped)
+    }
     let written = stored_json::dumps(&stored_json::from_port(
         fit.session.fields["messages"].clone(),
     ));
@@ -631,7 +656,18 @@ async fn accept(
     .execute(&mut *tx)
     .await
     .map_err(col)?;
-    tx.commit().await.map_err(col)?;
+    // `_opus_early`: the part check's bookkeeping, under the lock before the commit (a write that fails is the turn's
+    // 500, nothing committed); a naming queued for a turn whose commit then fails is withdrawn (`withdraw_naming`)
+    let queued = match &fit.keeping {
+        Some(keeping) => super::super::check_bookkeeping::keep(keeping).await?,
+        None => false,
+    };
+    if let Err(e) = tx.commit().await {
+        if queued {
+            super::super::check_bookkeeping::withdraw_naming(sid_text).await;
+        }
+        return Err(e.to_string());
+    }
     Ok(Some(fit))
 }
 
@@ -710,7 +746,7 @@ async fn engineer_reply(
 }
 
 /// `SessionRepository.append_message(db, sid, "assistant", text)` and the commit: the words with no tool's name.
-pub(super) async fn append_assistant(sid: uuid::Uuid, text: &str) -> R<()> {
+pub(in crate::units) async fn append_assistant(sid: uuid::Uuid, text: &str) -> R<()> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let col = |e: sqlx::Error| e.to_string();
     let mut tx = pool.begin().await.map_err(col)?;

@@ -4,8 +4,8 @@
 # rust/engineer-owner-rs/inputs.jsonl, with a conversation's turns from rust/chat-history-rs/inputs.jsonl after them),
 # the engineer's state (the newest message's pointer, the worker's turns line, each turn's reply slot in every state,
 # the plan), the turns nobody typed and their slots, each reply's turn record and answer, the contexts and loose cards
-# (drawn from rust/chat-extras-view-rs/inputs.jsonl), now and then a part check opened again or a route Opus set (those
-# are Python's), and the card's own records with main #650-#652's state beside them (the plan's record in each
+# (drawn from rust/chat-extras-view-rs/inputs.jsonl), now and then a part check Opus asked to open again (AGAIN) or a
+# route Opus set (ROUTES) with the part check they read, and the card's own records with main #650-#652's state beside them (the plan's record in each
 # analysis or from before it kept one, the part check's proposal drawn for it or for another record, plan cards holding
 # a form, a part and an "at", drawn from rust/card-part-rows-rs/inputs.jsonl); times around now, with missing, cut-off
 # and non-dict records among them.
@@ -29,10 +29,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
-set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/chat-history-fallbacks.log" ROOT
+# GS=1 (the default): a geometry service (runtime/geometry_service.py, ADR-012) beside the front door, which then makes
+# the part check's bookkeeping a route set waits for and Opus's reopen of the part check itself
+# (units/check_bookkeeping.rs); GS=0: none (both Python's)
+GS="${GS:-1}"
+CH_ENV="$(mktemp -p "$LOGS" chat-history-env.XXXX)"
+{ grep -v '^GEOMETRY_SERVICE_' "$ENV_FILE"
+  if [ "$GS" = 1 ]; then echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'
+  else echo 'GEOMETRY_SERVICE_URL='; fi; } > "$CH_ENV"
+set -a; . "$CH_ENV"; . "$ROOT/rust/tools/record.env"; set +a
+export HEXERA_RECORD_ENV="$CH_ENV" FALLBACKS="$LOGS/chat-history-fallbacks.log" ROOT
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in 18100 18200; do
+for port in 18100 18200 18300; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -43,9 +51,14 @@ cd "$ROOT"
 # each server in a process group of its own (run_api.sh starts Python as a child): the trap ends the whole group
 setsid "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/ch-python.log" 2>&1 & PY=$!
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 setsid "$ROOT/rust/app/target/debug/run_api" >"$LOGS/ch-rust.log" 2>&1 & RS=$!
+GSP=$RS
+if [ "$GS" = 1 ]; then
+  GEOMETRY_SERVICE_PORT=18300 setsid "$ROOT/.venv/bin/python" -m meshpipeline.runtime.geometry_service >"$LOGS/ch-service.log" 2>&1 & GSP=$!
+fi
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill -TERM -- -$PY -$RS 2>/dev/null || true; sleep 1; kill -KILL -- -$PY -$RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'kill -TERM -- -$PY -$RS -$GSP 2>/dev/null || true; sleep 1; kill -KILL -- -$PY -$RS -$GSP 2>/dev/null || true; rm -f "$CH_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
+if [ "$GS" = 1 ]; then for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/18300) 2>/dev/null && break; sleep 1; done; fi
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
 import asyncio, io, json, os, random, sys, time, urllib.error, urllib.request, uuid
@@ -99,6 +112,7 @@ RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under lo
            {"analysis": "internal_cfd", "flow": "internal", "said": "water through it", "why": "flow through"},
            {"analysis": "cfd", "flow": "", "said": "a CFD mesh", "why": "not said"}, {"flow": "external"}]
 KEYS = ["t-5d1c2e", "t-9a07bf", "t-c3e441", "t-0f0f0f", "k1", "k2"]
+UNIT_MM, UNIT_BAD = "0a61e000-0000-4000-8000-0000000000b1", "0a61e000-0000-4000-8000-000000000002"
 print(f"drawing from {len(SESSIONS)} sessions, {len(CONVERSATIONS)} conversations, {len(SLOTS)} slots, "
       f"{len(UNASKED)} unasked slots, {len(TURNS)} turn records")
 
@@ -167,7 +181,8 @@ def put_back(sid, records):
 def blank(text):
     """New turn keys (uuid4 hex) as <key>, times written as <t>."""
     text = re.sub(r"[0-9a-f]{32}", "<key>", text)
-    return re.sub(r'("(?:at|settled_at|since|ended|began|requested_at)": )-?[0-9][0-9.e+-]*', r"\1<t>", text)
+    return re.sub(r'("(?:at|settled_at|since|ended|began|requested_at|written_at|auto_rerun|withdrawn_at)": )'
+                  r'-?[0-9][0-9.e+-]*', r"\1<t>", text)
 
 
 def counts():
@@ -188,11 +203,45 @@ def talks(sid):
     return out, [blank(x.decode()) for x in Q.lrange(f"{PREFIX}chat:turns:{sid}", 0, -1)]
 
 
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def other_queues():
+    """Every other Celery queue (the part check's naming and scout, the engineer's reading): each message decoded, its
+    origin, reply_to (the publishing thread's own id), delivery tag and fresh uuids blanked, seeded ids kept."""
+    out = {}
+    for k in sorted(x.decode() for x in Q.scan_iter("*")):
+        if k.startswith(("_kombu", "job:")) or k == f"{PREFIX}engineer_talk" or ":turns:" in k or Q.type(k) != b"list":
+            continue
+        msgs = []
+        for raw in Q.lrange(k, 0, -1):
+            try:
+                m = json.loads(raw)
+                m["body"] = json.loads(base64.b64decode(m["body"]))
+                m.get("headers", {}).pop("origin", None)
+                for f in ("reply_to", "delivery_tag"):
+                    if f in m.get("properties", {}):
+                        m["properties"][f] = "<random>"
+                msgs.append(m)
+            except (ValueError, KeyError, TypeError):
+                msgs.append({"raw": raw.decode("utf-8", "replace")})
+        text = UUID.sub(lambda m: m[0] if m[0][8:24] == "-0000-4000-8000-" else "<uuid>", json.dumps(msgs, sort_keys=True))
+        out[k] = blank(text)
+    return out
+
+
+def clear_queues():
+    for k in [x.decode() for x in Q.scan_iter("*")]:
+        if not k.startswith(("_kombu", "job:")) and Q.type(k) == b"list":
+            Q.delete(k)
+
+
 async def side(db, port, sid, canon, path):
     """One ask and all it left: the answer, the conversation, the card kept, every object under the prefix, the
     dimensionality, the talk messages and the line, and the rate-limit counts' change (the minute's digits aside)."""
     if canon:
         Q.delete(f"{PREFIX}engineer_talk", f"{PREFIX}chat:turns:{canon}")
+    clear_queues()
     before = counts()
     got = await asyncio.to_thread(ask, port, sid, path)
     after = counts()
@@ -207,7 +256,7 @@ async def side(db, port, sid, canon, path):
     row = await db.fetchrow("SELECT messages::text AS m, dimensionality AS d FROM chat_sessions WHERE id = $1",
                             uuid.UUID(canon))
     objs = {blank(k): blank((v or b"").decode("utf-8", "replace")) for k, v in records_of(canon).items()}
-    return got, row["m"], card_kept(canon), objs, row["d"], talks(canon), changed
+    return got, row["m"], card_kept(canon), objs, row["d"], (talks(canon), other_queues()), changed
 
 
 def card_kept(sid):
@@ -234,16 +283,20 @@ async def seed(db, sid):
     own = s.get("messages") if isinstance(s.get("messages"), list) else []
     msgs = own + [m for m in talk if r.random() < 0.85]
     j = lambda v: None if v is None else json.dumps(v)
+    source = r.choice(SOURCES) if r.random() < 0.9 else None
+    # the unit bound to it (the bookkeeping reads it): none, millimetres confirmed, a row the refs refuse
+    unit = r.choice([None, None, UNIT_MM, UNIT_BAD]) if source == SOURCES[0] else None
     await db.execute(
         "UPDATE chat_sessions SET purpose = $2, dimensionality = $3, input_kind = $4, messages = $5::jsonb, "
         "intake_gate = $6::jsonb, intake_patches = $7::jsonb, geometry_source_id = $8, job_id = $9, "
-        "geometry_interpretation_id = NULL WHERE id = $1", uuid.UUID(sid),
+        "geometry_interpretation_id = $10 WHERE id = $1", uuid.UUID(sid),
         s.get("purpose") if isinstance(s.get("purpose"), str) else None,
         s.get("dimensionality") if isinstance(s.get("dimensionality"), str) else None,
         s.get("input_kind") if isinstance(s.get("input_kind"), str) else None,
         json.dumps(msgs), j(s.get("intake_gate")), j(s.get("intake_patches")),
-        uuid.UUID(r.choice(SOURCES)) if r.random() < 0.9 else None,
-        uuid.UUID(r.choice(JOBS)) if r.random() < 0.3 else None)
+        uuid.UUID(source) if source else None,
+        uuid.UUID(r.choice(JOBS)) if r.random() < 0.3 else None,
+        uuid.UUID(unit) if unit else None)
     keys = r.sample(KEYS, r.randint(0, 4))
     ago = lambda: now - r.choice([1, 20, 90, 299, 301, 600, 1799, 1801, 3600, 86400])
     turns = [{"key": k, "began": ago(), **({"ended": ago(), "status": r.choice(["done", "failed", "stopped"])}
@@ -299,12 +352,23 @@ async def seed(db, sid):
                                    "at": ago()} if r.random() < 0.4 else None)
     keep(key(sid, "extras/contexts.json"), r.choice(CONTEXTS) if r.random() < 0.5 else None)
     keep(key(sid, "extras/loose.json"), r.choice(LOOSE) if r.random() < 0.5 else None)
-    # a part check opened again, or a route Opus set, by one of the turns: Python's (now and then)
-    keep(key(sid, "part_again.json"), {"key": r.choice(keys or ["k9"]), "state": r.choice(["asked", "done", "failed"]),
-                                        "said": "it is CFD", "analysis": "internal_cfd", "at": ago(),
-                                        **({"reply": "Opening the part check again."} if r.random() < 0.5 else {})}
-         if r.random() < 0.15 else None)
+    # a part check Opus asked to open again by one of the turns (AGAIN, default 0.25): run here with a geometry service
+    again = None
+    if r.random() < float(os.environ.get("AGAIN", "0.25")):
+        again = {"key": r.choice(keys or ["k9"]), "state": r.choice(["asked"] * 4 + ["done", "failed"]),
+                 "said": "run the check again", "at": ago(),
+                 **({"reply": "Opening the part check again."} if r.random() < 0.3 else {})}
+    keep(key(sid, "part_again.json"), again)
+    if again and r.random() < 0.75:
+        # the turn that asked has ended, and is the newest message (else a newer one answered since drops it)
+        k = again["key"]
+        keep(key(sid, f"reply/{k}.json"), {"key": k, "status": "done", "since": ago(), "ended": ago(),
+                                           "reply": "I will run the part check again."})
+        keep(key(sid, "owed.json"), {"key": k, "since": ago(), "asked": keys + [k]} if r.random() < 0.85 else
+             {"key": "k-newer", "since": ago(), "asked": keys + [k, "k-newer"]})
     note = route_note(keys, ago) if r.random() < float(os.environ.get("ROUTES", "0.3")) else None
+    if note and again and r.random() < 0.5:
+        note["key"] = again["key"]   # one turn asked both: the reopen, then the route (`_after_reply`'s order)
     keep(key(sid, "route_set.json"), note)
     if note and r.random() < 0.7:
         # the turn that set it has ended (its reply left a plan or a question, or nothing), and it is the newest message
@@ -314,16 +378,31 @@ async def seed(db, sid):
         keep(key(sid, f"reply/{k}.json"), slot)
         keep(key(sid, f"extras/turn-{k}.json"), r.choice([None, {"asked": {"q": "Through or around?"}}, {"steps": []}]))
         keep(key(sid, "owed.json"), {"key": k, "since": ago(), "asked": keys + [k]})
-    if note and r.random() < 0.35:
-        # a part check still under way, whose naming keep_route_set's bookkeeping queues once the route is set
-        # (Python's), or one the stage confirmed, or a naming already asked (nothing queued)
+    if (note and r.random() < 0.5) or (again and r.random() < 0.8):
+        # the part check the bookkeeping and the reopen read: still under way (its naming queued once the route is set),
+        # stopped or timed out (a step run again, by itself once when its worker went away), ready, confirmed, a naming
+        # already asked; the worker's heartbeats now and then
         gc = f"sessions/{sid}/geometry_check/"
-        keep(gc + "scout.json", {"status": r.choice(["scouted", "pending", "failed"]), "session_id": sid,
-                                 "written_at": now - r.choice([5, 60, 900])})
-        keep(gc + "confirmed.json", {"fea_mesh_as": "solid"} if r.random() < 0.3 else None)
+        status = r.choice(["scouted", "scouted", "pending", "failed", "failed", "ready"])
+        check = {"status": status, "session_id": sid, "written_at": now - r.choice([5, 60, 900, 5000])}
+        if status in ("scouted", "ready") or r.random() < 0.4:
+            check["facts"] = {"size_mm": [120.5, 40.0, 3.25], "bodies": 1}
+        if status == "failed":
+            check.update(reason=r.choice(["the worker drawing your part stopped", "the worker naming your part stopped",
+                                          "the drawing took too long", "the naming step did not answer",
+                                          "the geometry check could not be started: no worker"]),
+                         retry=r.choice(["scout", "naming", None]), named=False)
+            if r.random() < 0.3:
+                check["auto_rerun"] = now - 100
+        keep(gc + "scout.json", check if r.random() < 0.95 else r.choice([[1], "x"]))
+        keep(gc + "confirmed.json", {"fea_mesh_as": "solid"} if r.random() < 0.2 else None)
         keep(gc + "naming.json", {"session_id": sid, "purpose_text": "Structural FEA of the solid.",
-                                  "requested_at": now - 30} if r.random() < 0.3 else None)
-    return note["key"] if note else None
+                                  "requested_at": now - r.choice([30, 3000])} if r.random() < 0.35 else None)
+        keep(gc + "progress.json", r.choice([{"scout": {"marker": check["written_at"], "ended_at": now - 2}},
+                                             {"naming": {"picked_at": now - 20, "beat_at": now - 1}},
+                                             {"naming": {"picked_at": now - 20, "ended_at": now - 1}}])
+             if r.random() < 0.3 else None)
+    return note["key"] if note else (again["key"] if again and again["state"] == "asked" else None)
 
 
 def route_note(keys, ago):
@@ -346,6 +425,10 @@ async def main():
     db = await asyncpg.connect(host=e.get("POSTGRES_HOST", "localhost"), port=int(e.get("POSTGRES_PORT", "5432")),
                                user=e.get("POSTGRES_USER", "meshpipeline"), password=e.get("POSTGRES_PASSWORD", ""),
                                database=e.get("POSTGRES_DB", "meshpipeline"))
+    await db.execute("INSERT INTO geometry_interpretations (id, owner_id, organization_id, geometry_source_id, unit, "
+                     "scale_to_metres, basis, evidence) VALUES ($1, 'recorder-user', $2, $3, 'mm', 0.001, "
+                     "'user_confirmed', 'told in the chat')", uuid.UUID(UNIT_MM),
+                     uuid.UUID("0a000000-0000-4000-8000-000000000001"), uuid.UUID(SOURCES[0]))
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
     bad, asked, seen, tally, polled, ptally = 0, 0, {}, {}, 0, {}
@@ -375,6 +458,22 @@ async def main():
                 t[f"{who}: a route applied, the turn nobody typed asked"] = \
                     t.get(f"{who}: a route applied, the turn nobody typed asked", 0) + 1
 
+    def kept_tally(t, who, py, records):
+        """A reopen asked before the ask and settled by it (done or failed), and the part check's tasks queued."""
+        if py[3] is None:
+            return
+        was = (records.get(key(py_sid[0], "part_again.json")) or b"").decode("utf-8", "replace")
+        now = next((v for name, v in py[3].items() if name.endswith("/engineer/part_again.json")), "")
+        for state in ("done", "failed"):
+            if '"state": "asked"' in was and f'"state": "{state}"' in now:
+                t[f"{who}: a reopen settled {state}"] = t.get(f"{who}: a reopen settled {state}", 0) + 1
+        for q, v in (py[5][1] if py[5] else {}).items():
+            for task in ("name_geometry", "scout_geometry", "engineer_preread"):
+                if task in v:
+                    t[f"{who}: {task} queued"] = t.get(f"{who}: {task} queued", 0) + 1
+
+    py_sid = [None]
+
     def differs(what, rnd, sid, py, rs):
         names = ("answer", "messages", "card", "store", "dimensionality", "talks and line", "counted")
         for n, x, y in zip(names, py, rs):
@@ -393,8 +492,11 @@ async def main():
             if sid in OWN:
                 await seed(db, sid)
                 canon = sid
+            seeded = records_of(canon) if canon else {}
+            py_sid[0] = canon
             py, rs, by_rust, before, note = await both(sid, canon, "history/{sid}")
             asked += 1
+            kept_tally(tally, "Rust" if by_rust else "Python", py, seeded)
             seen[py[0][0]] = seen.get(py[0][0], 0) + 1
             who = "Rust" if by_rust else "Python"
             k = f"{who} answered {py[0][0]}"
@@ -423,9 +525,11 @@ async def main():
                 continue
             noted = await seed(db, canon)
             k = noted if noted and r.random() < 0.7 else r.choice(KEYS + ["u1", "u2", "u3", "t-none"])
+            seeded = records_of(canon)
             py, rs, by_rust, _, note = await both(sid, canon, "engineer/{sid}/" + k)
             polled += 1
             who = "Rust" if by_rust else "Python"
+            kept_tally(ptally, "poll: " + who, py, seeded)
             body = json.loads(py[0][2]) if py[0][0] == 200 else {}
             k2 = f"poll: {who} answered {py[0][0]} {body.get('status', '')}"
             ptally[k2] = ptally.get(k2, 0) + 1
