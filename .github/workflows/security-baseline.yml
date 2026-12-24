@@ -1,0 +1,317 @@
+# Responsibility: Static security baseline - SAST, secret scanning over full history, dependency and IaC audits.
+# Owns: one job per scanner, each uploading its raw report as an artifact.
+# Boundaries: reads the repository only; it never fails on findings (reports are triaged by hand),
+# never uploads to code scanning, and never prints or stores a secret value (gitleaks --redact,
+# trufflehog Raw fields stripped before upload).
+#
+# Started as the SOC 2 pen test lane A (2026-12-24). Kept generic so it can become a permanent
+# nightly lane: findings never turn the run red; only a scanner that could not produce its report does.
+name: Security baseline
+
+run-name: Security baseline (${{ github.head_ref || github.ref_name }})
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * *"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  TRUFFLEHOG_VERSION: "3.101.0"
+  OSV_SCANNER_VERSION: "2.8.1"
+  TRIVY_VERSION: "0.77.0"
+  REPORT_DIR: reports
+
+jobs:
+  semgrep:
+    name: Semgrep (python, owasp-top-ten, secrets, javascript)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install semgrep
+        run: python -m pip install --quiet semgrep
+      - name: Scan
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          semgrep --version | tee "$REPORT_DIR/semgrep.version"
+          semgrep scan --metrics=off \
+            --config p/python --config p/owasp-top-ten --config p/secrets --config p/javascript \
+            --sarif-output="$REPORT_DIR/semgrep.sarif" --json-output="$REPORT_DIR/semgrep.json" \
+            --exclude node_modules --exclude .claude . ; rc=$?
+          echo "exit=$rc" | tee "$REPORT_DIR/semgrep.exit"
+          test -s "$REPORT_DIR/semgrep.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: semgrep
+          path: reports/
+          if-no-files-found: error
+
+  bandit:
+    name: Bandit (src)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install bandit
+        run: python -m pip install --quiet bandit
+      - name: Scan
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          bandit --version | tee "$REPORT_DIR/bandit.version"
+          bandit -r src -f json -o "$REPORT_DIR/bandit.json"; rc=$?
+          echo "exit=$rc" | tee "$REPORT_DIR/bandit.exit"
+          test -s "$REPORT_DIR/bandit.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bandit
+          path: reports/
+          if-no-files-found: error
+
+  gitleaks:
+    name: Gitleaks (full history)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (checksum verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tgz="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "$base/$tgz"
+          curl -fsSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " ${tgz}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tgz" gitleaks
+          install -m 0755 gitleaks /usr/local/bin/gitleaks
+      - name: Scan
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          gitleaks version | tee "$REPORT_DIR/gitleaks.version"
+          git rev-list --all --count | tee "$REPORT_DIR/gitleaks.commits-scanned"
+          # --redact: the report holds the location of each secret, never its value.
+          gitleaks git --redact --no-banner --exit-code 0 \
+            --report-format json --report-path "$REPORT_DIR/gitleaks.json" .; rc=$?
+          echo "exit=$rc" | tee "$REPORT_DIR/gitleaks.exit"
+          test -s "$REPORT_DIR/gitleaks.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: gitleaks
+          path: reports/
+          if-no-files-found: error
+
+  trufflehog:
+    name: TruffleHog (full history, verified only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install trufflehog (checksum verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}"
+          tgz="trufflehog_${TRUFFLEHOG_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "$base/$tgz"
+          curl -fsSLO "$base/trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt"
+          grep " ${tgz}\$" "trufflehog_${TRUFFLEHOG_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tgz" trufflehog
+          install -m 0755 trufflehog /usr/local/bin/trufflehog
+      - name: Scan
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          trufflehog --version 2>&1 | tee "$REPORT_DIR/trufflehog.version"
+          trufflehog git "file://$GITHUB_WORKSPACE" --only-verified --json --no-update \
+            > "$RUNNER_TEMP/trufflehog.raw.jsonl"; rc=$?
+          echo "exit=$rc" | tee "$REPORT_DIR/trufflehog.exit"
+          # Strip every field that can carry the secret value before anything is uploaded.
+          jq -c 'select(.SourceMetadata != null) | del(.Raw, .RawV2) | .Redacted = "<redacted>"' \
+            "$RUNNER_TEMP/trufflehog.raw.jsonl" > "$REPORT_DIR/trufflehog.json"
+          rm -f "$RUNNER_TEMP/trufflehog.raw.jsonl"
+          wc -l < "$REPORT_DIR/trufflehog.json" | tee "$REPORT_DIR/trufflehog.verified-count"
+          test "$rc" -eq 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trufflehog
+          path: reports/
+          if-no-files-found: error
+
+  osv-scanner:
+    name: OSV-Scanner (recursive)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osv-scanner (checksum verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}"
+          curl -fsSLO "$base/osv-scanner_linux_amd64"
+          curl -fsSLO "$base/osv-scanner_SHA256SUMS"
+          grep " osv-scanner_linux_amd64\$" osv-scanner_SHA256SUMS | sha256sum -c -
+          install -m 0755 osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
+      - name: Scan
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          osv-scanner --version | tee "$REPORT_DIR/osv-scanner.version"
+          # requirements/*.txt are not named requirements.txt, so name them explicitly as well.
+          osv-scanner scan source --recursive --format json --output-file "$REPORT_DIR/osv-scanner.json" \
+            -L "requirements.txt:requirements/constraints.txt" \
+            -L "requirements.txt:requirements/runtime.txt" \
+            -L "requirements.txt:requirements/dev.txt" \
+            . ; rc=$?
+          echo "exit=$rc" | tee "$REPORT_DIR/osv-scanner.exit"
+          # 0 = clean, 1 = vulnerabilities found; anything else means the scan itself failed.
+          test "$rc" -le 1 && test -s "$REPORT_DIR/osv-scanner.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: osv-scanner
+          path: reports/
+          if-no-files-found: error
+
+  pip-audit:
+    name: pip-audit (pinned requirements)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install pip-audit
+        run: python -m pip install --quiet pip-audit
+      - name: Audit
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          pip-audit --version | tee "$REPORT_DIR/pip-audit.version"
+          fail=0
+          # constraints.txt is the fully resolved closure (every transitive pin); runtime/dev are the direct pins.
+          for f in constraints runtime dev; do
+            pip-audit --disable-pip --no-deps -r "requirements/$f.txt" \
+              -f json -o "$REPORT_DIR/pip-audit-$f.json" --progress-spinner off; rc=$?
+            echo "$f exit=$rc" | tee -a "$REPORT_DIR/pip-audit.exit"
+            test -s "$REPORT_DIR/pip-audit-$f.json" || fail=1
+          done
+          exit "$fail"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pip-audit
+          path: reports/
+          if-no-files-found: error
+
+  js-audit:
+    name: pnpm audit (workspace lockfile)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+      - name: Audit every JS lockfile
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          corepack enable
+          node --version | tee "$REPORT_DIR/js-audit.version"
+          fail=0
+          # The repo is a pnpm workspace (one root pnpm-lock.yaml); any package-lock.json is audited with npm.
+          while IFS= read -r lock; do
+            dir=$(dirname "$lock"); slug=$(echo "$dir" | sed 's#^\./##; s#[/.]#_#g'); [ -z "$slug" ] && slug=root
+            case "$lock" in
+              *pnpm-lock.yaml)
+                (cd "$dir" && pnpm --version && pnpm audit --json) > "$REPORT_DIR/pnpm-audit-$slug.json"; rc=$? ;;
+              *package-lock.json)
+                (cd "$dir" && npm audit --json) > "$REPORT_DIR/npm-audit-$slug.json"; rc=$? ;;
+            esac
+            echo "$lock exit=$rc" | tee -a "$REPORT_DIR/js-audit.exit"
+          done < <(find . \( -name pnpm-lock.yaml -o -name package-lock.json \) -not -path '*/node_modules/*' -not -path './.claude/*')
+          ls "$REPORT_DIR"/*-audit-*.json >/dev/null || fail=1
+          exit "$fail"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: js-audit
+          path: reports/
+          if-no-files-found: error
+
+  trivy:
+    name: Trivy (fs + config)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install trivy (checksum verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}"
+          tgz="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLO "$base/$tgz"
+          curl -fsSLO "$base/trivy_${TRIVY_VERSION}_checksums.txt"
+          grep " ${tgz}\$" "trivy_${TRIVY_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tgz" trivy
+          install -m 0755 trivy /usr/local/bin/trivy
+      - name: Scan
+        run: |
+          set -uo pipefail
+          mkdir -p "$REPORT_DIR"
+          trivy --version | tee "$REPORT_DIR/trivy.version"
+          trivy fs --scanners vuln,secret,misconfig --format json --output "$REPORT_DIR/trivy-fs.json" \
+            --skip-dirs node_modules --skip-dirs .claude . ; rc1=$?
+          trivy config --format json --output "$REPORT_DIR/trivy-config.json" --skip-dirs .claude . ; rc2=$?
+          echo "fs exit=$rc1 config exit=$rc2" | tee "$REPORT_DIR/trivy.exit"
+          test "$rc1" -eq 0 && test "$rc2" -eq 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: trivy
+          path: reports/
+          if-no-files-found: error
