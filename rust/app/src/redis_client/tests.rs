@@ -826,6 +826,9 @@ fn render(t: &Target) -> String {
             s(&cert),
             s(&key)
         ));
+        if tls.asyncio_refuses {
+            out.push_str(" +extra(asyncio connects otherwise: raise AttributeError: 'RedisSSLContext' object has no attribute 'cert_reqs')");
+        }
     }
     out
 }
@@ -847,7 +850,7 @@ fn every_url_connects_as_python_s_pool_would_or_is_refused() {
             *want_kombu == "Err" || want_kombu == kombu,
             "{url}: expected {want_kombu} is not kombu's {kombu}"
         );
-        let (a, b) = (got(parse_redis_py(url)), got(parse_kombu(url)));
+        let (a, b) = (got(parse_redis_py(url, None)), got(parse_kombu(url, None)));
         if a != *want {
             bad.push(format!("redis-py {url}: got {a}, want {want}"));
         }
@@ -904,13 +907,83 @@ fn celery_s_result_backend_refuses_rediss_without_cert_reqs() {
         ("rediss://h/0?ssl_cert_reqs=optional", true),
         ("rediss://h/0?ssl_cert_reqs=%72equired", true),
         ("redis://h/0\n", true),
+        // `_params_from_url`'s port and db (RedisBackend in celery 5.4.0: port 0 kept, int('') on a `//` path)
+        ("redis://h:0/0", false),
+        ("redis://h//", false),
+        ("redis://h/%2F", false),
+        ("redis://h/0/", true),
+        ("redis://h/", true),
+        ("redis://h", true),
     ] {
-        assert_eq!(celery_backend(url).is_ok(), ok, "{url}");
+        assert_eq!(celery_backend(url, None).is_ok(), ok, "{url}");
     }
 }
 
-/// rust/tools/check_redis_tls.sh's client-level half: each profile connects to `REDIS_URL` and writes
-/// `tls-check:rust:<profile>` (or is refused), printed for the check to compare with redis-py's and kombu's own clients.
+/// The B-08 composition table (compose.jsonl, rust/tools/check_redis_compose.py's run of the installed redis-py 5.2.1, kombu 5.4.2 and
+/// Celery 5.4.0): for REDIS_URL x REDIS_PASSWORD (stripped as providers.py strips it) x REDIS_TLS /
+/// REDIS_TLS_CA_CERT_FILE / REDIS_TLS_CHECK_HOSTNAME, the connection redis-py's pools make from
+/// `from_url(redis_connection_url(), **{**redis_ssl_options(), **kwargs})`, the one kombu makes with
+/// `broker_use_ssl`, and whether Celery's result backend (`redis_backend_use_ssl`) accepts the URL; the line this
+/// client gives (`Err` where Python raises, or where the row's `refused` says why this client refuses what Python
+/// reads).
+#[test]
+fn every_setting_composes_as_python_does() {
+    let (mut bad, mut rows, mut read) = (Vec::new(), 0, 0);
+    for line in include_str!("compose.jsonl").lines() {
+        let row: serde_json::Value = serde_json::from_str(line).unwrap_or_default();
+        let text = |k: &str| row[k].as_str().unwrap_or_default().to_owned();
+        let flag = |k: &str| row[k].as_bool().unwrap_or_default();
+        let url = text("url");
+        let composed = compose(
+            &url,
+            py_compat::strip(&text("password")),
+            flag("tls"),
+            &text("ca"),
+            flag("check"),
+        );
+        let (a, b, backend) = match &composed {
+            Err(_) => ("Err".to_owned(), "Err".to_owned(), None),
+            Ok(s) => {
+                let (a, b) = (
+                    parse_redis_py(&s.url, s.ssl.as_ref()),
+                    parse_kombu(&s.url, s.ssl.as_ref()),
+                );
+                let both = a.is_ok() && b.is_ok();
+                let backend = both.then(|| celery_backend(&s.url, s.ssl.as_ref()).is_ok());
+                (got(a), got(b), backend)
+            }
+        };
+        rows += 1;
+        let (want_a, want_b) = (text("want_redis_py"), text("want_kombu"));
+        for (flavour, got, want, py) in [
+            ("redis-py", &a, &want_a, text("redis_py")),
+            ("kombu", &b, &want_b, text("kombu")),
+        ] {
+            // a line kept is Python's own
+            assert!(
+                want == "Err" || *want == py,
+                "{url}: expected {want} is not {flavour}'s {py}"
+            );
+            // (kombu refusing a URL redis-py raises on changes nothing: every request goes to Python then)
+            let moot = flavour == "kombu" && got == "Err" && text("redis_py").starts_with("raise");
+            if got != want && !moot {
+                bad.push(format!("{flavour} {row}: got {got}, want {want}"));
+            }
+        }
+        if let Some(ok) = backend {
+            read += 1;
+            if ok != (row["backend"] == "ok") {
+                bad.push(format!("backend {row}: got ok={ok}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+    assert!(rows > 1000 && read > 500, "only {rows} rows, {read} read");
+}
+
+/// rust/tools/check_redis_tls.sh's client-level half: each profile connects as the Redis settings say and writes
+/// `tls-check:rust:<profile>` (or is refused), and Celery's result-backend rule is read, printed for the check to compare
+/// with the app's own Python clients (check_redis_clients.py).
 #[tokio::test]
 #[ignore = "needs the Redis that REDIS_URL names (rust/tools/check_redis_tls.sh)"]
 async fn live_clients() {
@@ -934,5 +1007,10 @@ async fn live_clients() {
             Ok(()) => println!("LIVE {name} ok"),
             Err(e) => println!("LIVE {name} refused ({e})"),
         }
+    }
+    // Celery's result backend: built (never dialled) before any task is sent
+    match settings().and_then(|s| celery_backend(&s.url, s.ssl.as_ref())) {
+        Ok(()) => println!("LIVE backend ok"),
+        Err(e) => println!("LIVE backend refused ({e})"),
     }
 }

@@ -1,0 +1,2392 @@
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://localhost:6379/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6379/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", " pw ", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", " pw ", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "p w", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "p w", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "密码", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "密码", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "🔑", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "🔑", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "%41", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "%41", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "a/b", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "a/b", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "@", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "@", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", ":", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", ":", true]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["rediss://10.0.0.3:6378/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "p w", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "p w", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "密码", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "密码", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "%41", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "%41", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "@", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "@", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", ":", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", ":", true]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://10.0.0.3:6378", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://:old@redis.example.com:6379/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "p w", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "p w", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "密码", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "密码", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "%41", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "%41", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "@", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "@", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", ":", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", ":", true]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://user:pw@redis.example.com/1", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://user@redis.example.com/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://@redis.example.com/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://a@b@redis.example.com:6379/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "p w", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "p w", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "密码", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "密码", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "%41", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "%41", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "@", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "@", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", ":", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", ":", true]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://:p%40ss@redis.example.com/2", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "s3cret", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "s3cret", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", " pw ", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", " pw ", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "p w", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "p w", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "pässwörd", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "pässwörd", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "密码", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "密码", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "🔑", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "🔑", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "%41", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "%41", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "a/b", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "a/b", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "~-_.", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "~-_.", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "\\\"'", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "\\\"'", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "@", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "@", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", ":", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", ":", true]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["unix:///var/run/redis.sock", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "s3cret", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "s3cret", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", " pw ", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", " pw ", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "p w", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "p w", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "pässwörd", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "pässwörd", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "密码", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "密码", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "🔑", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "🔑", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "%41", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "%41", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "a/b", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "a/b", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "~-_.", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "~-_.", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "\\\"'", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "\\\"'", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "@", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "@", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", ":", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", ":", true]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["unix:///tmp/r.sock?db=2", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "s3cret", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "s3cret", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", " pw ", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", " pw ", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "p w", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "p w", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "pässwörd", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "pässwörd", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "密码", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "密码", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "🔑", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "🔑", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "%41", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "%41", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "a/b", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "a/b", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "~-_.", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "~-_.", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "\\\"'", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "\\\"'", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "@", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "@", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", ":", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", ":", true]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["unix://:pw@/tmp/r.sock", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis:///0", "", false]}
+{"fn": "connection_url", "args": ["redis:///0", "", true]}
+{"fn": "connection_url", "args": ["redis:///0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis:///0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis:///0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis:///0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis:///0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis:///0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis:///0", "p w", false]}
+{"fn": "connection_url", "args": ["redis:///0", "p w", true]}
+{"fn": "connection_url", "args": ["redis:///0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis:///0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis:///0", "密码", false]}
+{"fn": "connection_url", "args": ["redis:///0", "密码", true]}
+{"fn": "connection_url", "args": ["redis:///0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis:///0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis:///0", "%41", false]}
+{"fn": "connection_url", "args": ["redis:///0", "%41", true]}
+{"fn": "connection_url", "args": ["redis:///0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis:///0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis:///0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis:///0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis:///0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis:///0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis:///0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis:///0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis:///0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis:///0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis:///0", "@", false]}
+{"fn": "connection_url", "args": ["redis:///0", "@", true]}
+{"fn": "connection_url", "args": ["redis:///0", ":", false]}
+{"fn": "connection_url", "args": ["redis:///0", ":", true]}
+{"fn": "connection_url", "args": ["redis:///0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis:///0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://", "", false]}
+{"fn": "connection_url", "args": ["redis://", "", true]}
+{"fn": "connection_url", "args": ["redis://", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://", "p w", false]}
+{"fn": "connection_url", "args": ["redis://", "p w", true]}
+{"fn": "connection_url", "args": ["redis://", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://", "密码", false]}
+{"fn": "connection_url", "args": ["redis://", "密码", true]}
+{"fn": "connection_url", "args": ["redis://", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://", "%41", false]}
+{"fn": "connection_url", "args": ["redis://", "%41", true]}
+{"fn": "connection_url", "args": ["redis://", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://", "@", false]}
+{"fn": "connection_url", "args": ["redis://", "@", true]}
+{"fn": "connection_url", "args": ["redis://", ":", false]}
+{"fn": "connection_url", "args": ["redis://", ":", true]}
+{"fn": "connection_url", "args": ["redis://", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["", "", false]}
+{"fn": "connection_url", "args": ["", "", true]}
+{"fn": "connection_url", "args": ["", "s3cret", false]}
+{"fn": "connection_url", "args": ["", "s3cret", true]}
+{"fn": "connection_url", "args": ["", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["", " pw ", false]}
+{"fn": "connection_url", "args": ["", " pw ", true]}
+{"fn": "connection_url", "args": ["", "p w", false]}
+{"fn": "connection_url", "args": ["", "p w", true]}
+{"fn": "connection_url", "args": ["", "pässwörd", false]}
+{"fn": "connection_url", "args": ["", "pässwörd", true]}
+{"fn": "connection_url", "args": ["", "密码", false]}
+{"fn": "connection_url", "args": ["", "密码", true]}
+{"fn": "connection_url", "args": ["", "🔑", false]}
+{"fn": "connection_url", "args": ["", "🔑", true]}
+{"fn": "connection_url", "args": ["", "%41", false]}
+{"fn": "connection_url", "args": ["", "%41", true]}
+{"fn": "connection_url", "args": ["", "a/b", false]}
+{"fn": "connection_url", "args": ["", "a/b", true]}
+{"fn": "connection_url", "args": ["", "~-_.", false]}
+{"fn": "connection_url", "args": ["", "~-_.", true]}
+{"fn": "connection_url", "args": ["", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["", "\\\"'", false]}
+{"fn": "connection_url", "args": ["", "\\\"'", true]}
+{"fn": "connection_url", "args": ["", "@", false]}
+{"fn": "connection_url", "args": ["", "@", true]}
+{"fn": "connection_url", "args": ["", ":", false]}
+{"fn": "connection_url", "args": ["", ":", true]}
+{"fn": "connection_url", "args": ["", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", " pw ", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", " pw ", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "p w", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "p w", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "密码", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "密码", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "🔑", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "🔑", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "%41", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "%41", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "a/b", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "a/b", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "@", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "@", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", ":", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", ":", true]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["REDIS://Redis.Example.com:6379/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", " pw ", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", " pw ", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "p w", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "p w", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "密码", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "密码", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "🔑", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "🔑", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "%41", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "%41", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "a/b", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "a/b", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "@", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "@", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", ":", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", ":", true]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["Rediss://redis.example.com/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", " pw ", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", " pw ", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "p w", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "p w", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "密码", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "密码", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "🔑", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "🔑", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "%41", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "%41", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "a/b", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "a/b", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "@", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "@", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", ":", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", ":", true]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["ReDiS://h/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", " pw ", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", " pw ", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "p w", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "p w", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "密码", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "密码", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "🔑", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "🔑", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "%41", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "%41", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "a/b", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "a/b", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "@", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "@", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", ":", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", ":", true]}
+{"fn": "connection_url", "args": ["  redis://h/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["  redis://h/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0\n", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h\t:6379/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", " pw ", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", " pw ", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "p w", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "p w", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "密码", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "密码", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "🔑", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "🔑", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "%41", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "%41", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "a/b", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "a/b", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "@", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "@", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", ":", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", ":", true]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["\u0001redis://h/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0 ", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:6379/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://[::1/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://::1]/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "p w", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "p w", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "密码", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "密码", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "%41", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "%41", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "@", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "@", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", ":", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", ":", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]:6379", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "p w", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "p w", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "密码", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "密码", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "%41", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "%41", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "@", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "@", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", ":", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", ":", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]:6379", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://[not-an-ip]/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h:abc/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h:99999/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=none", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0#frag", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "@", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "@", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", ":", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", ":", true]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h?db=3", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0?ssl_cert_reqs=required&ssl_ca_certs=/etc/ca.pem", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://ùser:pw@hôst/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://hôst/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h＠x/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h℀/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h／x/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://Ｈost/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["http://h/0", "", false]}
+{"fn": "connection_url", "args": ["http://h/0", "", true]}
+{"fn": "connection_url", "args": ["http://h/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["http://h/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["http://h/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["http://h/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["http://h/0", " pw ", false]}
+{"fn": "connection_url", "args": ["http://h/0", " pw ", true]}
+{"fn": "connection_url", "args": ["http://h/0", "p w", false]}
+{"fn": "connection_url", "args": ["http://h/0", "p w", true]}
+{"fn": "connection_url", "args": ["http://h/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["http://h/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["http://h/0", "密码", false]}
+{"fn": "connection_url", "args": ["http://h/0", "密码", true]}
+{"fn": "connection_url", "args": ["http://h/0", "🔑", false]}
+{"fn": "connection_url", "args": ["http://h/0", "🔑", true]}
+{"fn": "connection_url", "args": ["http://h/0", "%41", false]}
+{"fn": "connection_url", "args": ["http://h/0", "%41", true]}
+{"fn": "connection_url", "args": ["http://h/0", "a/b", false]}
+{"fn": "connection_url", "args": ["http://h/0", "a/b", true]}
+{"fn": "connection_url", "args": ["http://h/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["http://h/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["http://h/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["http://h/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["http://h/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["http://h/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["http://h/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["http://h/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["http://h/0", "@", false]}
+{"fn": "connection_url", "args": ["http://h/0", "@", true]}
+{"fn": "connection_url", "args": ["http://h/0", ":", false]}
+{"fn": "connection_url", "args": ["http://h/0", ":", true]}
+{"fn": "connection_url", "args": ["http://h/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["http://h/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis:h", "", false]}
+{"fn": "connection_url", "args": ["redis:h", "", true]}
+{"fn": "connection_url", "args": ["redis:h", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis:h", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis:h", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis:h", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis:h", " pw ", false]}
+{"fn": "connection_url", "args": ["redis:h", " pw ", true]}
+{"fn": "connection_url", "args": ["redis:h", "p w", false]}
+{"fn": "connection_url", "args": ["redis:h", "p w", true]}
+{"fn": "connection_url", "args": ["redis:h", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis:h", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis:h", "密码", false]}
+{"fn": "connection_url", "args": ["redis:h", "密码", true]}
+{"fn": "connection_url", "args": ["redis:h", "🔑", false]}
+{"fn": "connection_url", "args": ["redis:h", "🔑", true]}
+{"fn": "connection_url", "args": ["redis:h", "%41", false]}
+{"fn": "connection_url", "args": ["redis:h", "%41", true]}
+{"fn": "connection_url", "args": ["redis:h", "a/b", false]}
+{"fn": "connection_url", "args": ["redis:h", "a/b", true]}
+{"fn": "connection_url", "args": ["redis:h", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis:h", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis:h", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis:h", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis:h", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis:h", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis:h", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis:h", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis:h", "@", false]}
+{"fn": "connection_url", "args": ["redis:h", "@", true]}
+{"fn": "connection_url", "args": ["redis:h", ":", false]}
+{"fn": "connection_url", "args": ["redis:h", ":", true]}
+{"fn": "connection_url", "args": ["redis:h", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis:h", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis:/h", "", false]}
+{"fn": "connection_url", "args": ["redis:/h", "", true]}
+{"fn": "connection_url", "args": ["redis:/h", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis:/h", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis:/h", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis:/h", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis:/h", " pw ", false]}
+{"fn": "connection_url", "args": ["redis:/h", " pw ", true]}
+{"fn": "connection_url", "args": ["redis:/h", "p w", false]}
+{"fn": "connection_url", "args": ["redis:/h", "p w", true]}
+{"fn": "connection_url", "args": ["redis:/h", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis:/h", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis:/h", "密码", false]}
+{"fn": "connection_url", "args": ["redis:/h", "密码", true]}
+{"fn": "connection_url", "args": ["redis:/h", "🔑", false]}
+{"fn": "connection_url", "args": ["redis:/h", "🔑", true]}
+{"fn": "connection_url", "args": ["redis:/h", "%41", false]}
+{"fn": "connection_url", "args": ["redis:/h", "%41", true]}
+{"fn": "connection_url", "args": ["redis:/h", "a/b", false]}
+{"fn": "connection_url", "args": ["redis:/h", "a/b", true]}
+{"fn": "connection_url", "args": ["redis:/h", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis:/h", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis:/h", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis:/h", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis:/h", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis:/h", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis:/h", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis:/h", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis:/h", "@", false]}
+{"fn": "connection_url", "args": ["redis:/h", "@", true]}
+{"fn": "connection_url", "args": ["redis:/h", ":", false]}
+{"fn": "connection_url", "args": ["redis:/h", ":", true]}
+{"fn": "connection_url", "args": ["redis:/h", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis:/h", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["1redis://h", "", false]}
+{"fn": "connection_url", "args": ["1redis://h", "", true]}
+{"fn": "connection_url", "args": ["1redis://h", "s3cret", false]}
+{"fn": "connection_url", "args": ["1redis://h", "s3cret", true]}
+{"fn": "connection_url", "args": ["1redis://h", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["1redis://h", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["1redis://h", " pw ", false]}
+{"fn": "connection_url", "args": ["1redis://h", " pw ", true]}
+{"fn": "connection_url", "args": ["1redis://h", "p w", false]}
+{"fn": "connection_url", "args": ["1redis://h", "p w", true]}
+{"fn": "connection_url", "args": ["1redis://h", "pässwörd", false]}
+{"fn": "connection_url", "args": ["1redis://h", "pässwörd", true]}
+{"fn": "connection_url", "args": ["1redis://h", "密码", false]}
+{"fn": "connection_url", "args": ["1redis://h", "密码", true]}
+{"fn": "connection_url", "args": ["1redis://h", "🔑", false]}
+{"fn": "connection_url", "args": ["1redis://h", "🔑", true]}
+{"fn": "connection_url", "args": ["1redis://h", "%41", false]}
+{"fn": "connection_url", "args": ["1redis://h", "%41", true]}
+{"fn": "connection_url", "args": ["1redis://h", "a/b", false]}
+{"fn": "connection_url", "args": ["1redis://h", "a/b", true]}
+{"fn": "connection_url", "args": ["1redis://h", "~-_.", false]}
+{"fn": "connection_url", "args": ["1redis://h", "~-_.", true]}
+{"fn": "connection_url", "args": ["1redis://h", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["1redis://h", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["1redis://h", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["1redis://h", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["1redis://h", "\\\"'", false]}
+{"fn": "connection_url", "args": ["1redis://h", "\\\"'", true]}
+{"fn": "connection_url", "args": ["1redis://h", "@", false]}
+{"fn": "connection_url", "args": ["1redis://h", "@", true]}
+{"fn": "connection_url", "args": ["1redis://h", ":", false]}
+{"fn": "connection_url", "args": ["1redis://h", ":", true]}
+{"fn": "connection_url", "args": ["1redis://h", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["1redis://h", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["re dis://h", "", false]}
+{"fn": "connection_url", "args": ["re dis://h", "", true]}
+{"fn": "connection_url", "args": ["re dis://h", "s3cret", false]}
+{"fn": "connection_url", "args": ["re dis://h", "s3cret", true]}
+{"fn": "connection_url", "args": ["re dis://h", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["re dis://h", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["re dis://h", " pw ", false]}
+{"fn": "connection_url", "args": ["re dis://h", " pw ", true]}
+{"fn": "connection_url", "args": ["re dis://h", "p w", false]}
+{"fn": "connection_url", "args": ["re dis://h", "p w", true]}
+{"fn": "connection_url", "args": ["re dis://h", "pässwörd", false]}
+{"fn": "connection_url", "args": ["re dis://h", "pässwörd", true]}
+{"fn": "connection_url", "args": ["re dis://h", "密码", false]}
+{"fn": "connection_url", "args": ["re dis://h", "密码", true]}
+{"fn": "connection_url", "args": ["re dis://h", "🔑", false]}
+{"fn": "connection_url", "args": ["re dis://h", "🔑", true]}
+{"fn": "connection_url", "args": ["re dis://h", "%41", false]}
+{"fn": "connection_url", "args": ["re dis://h", "%41", true]}
+{"fn": "connection_url", "args": ["re dis://h", "a/b", false]}
+{"fn": "connection_url", "args": ["re dis://h", "a/b", true]}
+{"fn": "connection_url", "args": ["re dis://h", "~-_.", false]}
+{"fn": "connection_url", "args": ["re dis://h", "~-_.", true]}
+{"fn": "connection_url", "args": ["re dis://h", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["re dis://h", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["re dis://h", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["re dis://h", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["re dis://h", "\\\"'", false]}
+{"fn": "connection_url", "args": ["re dis://h", "\\\"'", true]}
+{"fn": "connection_url", "args": ["re dis://h", "@", false]}
+{"fn": "connection_url", "args": ["re dis://h", "@", true]}
+{"fn": "connection_url", "args": ["re dis://h", ":", false]}
+{"fn": "connection_url", "args": ["re dis://h", ":", true]}
+{"fn": "connection_url", "args": ["re dis://h", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["re dis://h", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "@", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "@", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", ":", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", ":", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?a=1&b=2", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://host;other/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["//host/0", "", false]}
+{"fn": "connection_url", "args": ["//host/0", "", true]}
+{"fn": "connection_url", "args": ["//host/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["//host/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["//host/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["//host/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["//host/0", " pw ", false]}
+{"fn": "connection_url", "args": ["//host/0", " pw ", true]}
+{"fn": "connection_url", "args": ["//host/0", "p w", false]}
+{"fn": "connection_url", "args": ["//host/0", "p w", true]}
+{"fn": "connection_url", "args": ["//host/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["//host/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["//host/0", "密码", false]}
+{"fn": "connection_url", "args": ["//host/0", "密码", true]}
+{"fn": "connection_url", "args": ["//host/0", "🔑", false]}
+{"fn": "connection_url", "args": ["//host/0", "🔑", true]}
+{"fn": "connection_url", "args": ["//host/0", "%41", false]}
+{"fn": "connection_url", "args": ["//host/0", "%41", true]}
+{"fn": "connection_url", "args": ["//host/0", "a/b", false]}
+{"fn": "connection_url", "args": ["//host/0", "a/b", true]}
+{"fn": "connection_url", "args": ["//host/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["//host/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["//host/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["//host/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["//host/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["//host/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["//host/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["//host/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["//host/0", "@", false]}
+{"fn": "connection_url", "args": ["//host/0", "@", true]}
+{"fn": "connection_url", "args": ["//host/0", ":", false]}
+{"fn": "connection_url", "args": ["//host/0", ":", true]}
+{"fn": "connection_url", "args": ["//host/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["//host/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0?", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0?", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0#", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0#", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/%2F0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0?x=1#y", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "s3cret", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "s3cret", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", " pw ", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", " pw ", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "p w", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "p w", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "pässwörd", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "pässwörd", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "密码", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "密码", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "🔑", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "🔑", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "%41", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "%41", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "a/b", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "a/b", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "~-_.", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "~-_.", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "\\\"'", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "\\\"'", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "@", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "@", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", ":", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", ":", true]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["rediss://:own@h:6378/0?ssl_cert_reqs=required", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "@", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "@", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", ":", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", ":", true]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h:6379/0?password=q", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://user:@h/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://:@h/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", " pw ", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", " pw ", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "p w", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "p w", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "密码", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "密码", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "🔑", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "🔑", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "%41", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "%41", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "a/b", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "a/b", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "@", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "@", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", ":", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", ":", true]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis+socket:///tmp/x", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0/../1", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0;x", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "p w", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "p w", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "密码", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "密码", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "%41", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "%41", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "@", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "@", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", ":", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", ":", true]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://é.example.com/0", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/é", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/é", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/é", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/é", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/é", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/é", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0?é=1", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "s3cret", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "s3cret", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "!#$%&'()*+,/:;=?@[]", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "!#$%&'()*+,/:;=?@[]", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", " pw ", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", " pw ", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "p w", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "p w", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "pässwörd", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "pässwörd", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "密码", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "密码", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "🔑", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "🔑", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "%41", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "%41", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "a/b", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "a/b", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "~-_.", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "~-_.", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "AUTH-string-0123456789abcdef", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "AUTH-string-0123456789abcdef", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "\u0000\t\n", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "\u0000\t\n", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "\\\"'", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "\\\"'", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "@", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "@", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", ":", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", ":", true]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "^`{|}<>", false]}
+{"fn": "connection_url", "args": ["redis://h/0#é", "^`{|}<>", true]}
+{"fn": "connection_url", "args": ["redis://h/0"]}
+{"fn": "connection_url", "args": ["redis://h/0"], "kwargs": {"tls": true}}
+{"fn": "connection_url", "args": ["redis://h/0"], "kwargs": {"password": "x"}}
+{"fn": "ssl_options", "args": [false, "", false]}
+{"fn": "ssl_options", "args": [false, "", true]}
+{"fn": "ssl_options", "args": [false, "/etc/redis/ca.pem", false]}
+{"fn": "ssl_options", "args": [false, "/etc/redis/ca.pem", true]}
+{"fn": "ssl_options", "args": [false, "relative/ca.pem", false]}
+{"fn": "ssl_options", "args": [false, "relative/ca.pem", true]}
+{"fn": "ssl_options", "args": [false, "/srv/cérts/ca.pem", false]}
+{"fn": "ssl_options", "args": [false, "/srv/cérts/ca.pem", true]}
+{"fn": "ssl_options", "args": [false, " ", false]}
+{"fn": "ssl_options", "args": [false, " ", true]}
+{"fn": "ssl_options", "args": [false, "/run/secrets/redis-ca", false]}
+{"fn": "ssl_options", "args": [false, "/run/secrets/redis-ca", true]}
+{"fn": "ssl_options", "args": [true, "", false]}
+{"fn": "ssl_options", "args": [true, "", true]}
+{"fn": "ssl_options", "args": [true, "/etc/redis/ca.pem", false]}
+{"fn": "ssl_options", "args": [true, "/etc/redis/ca.pem", true]}
+{"fn": "ssl_options", "args": [true, "relative/ca.pem", false]}
+{"fn": "ssl_options", "args": [true, "relative/ca.pem", true]}
+{"fn": "ssl_options", "args": [true, "/srv/cérts/ca.pem", false]}
+{"fn": "ssl_options", "args": [true, "/srv/cérts/ca.pem", true]}
+{"fn": "ssl_options", "args": [true, " ", false]}
+{"fn": "ssl_options", "args": [true, " ", true]}
+{"fn": "ssl_options", "args": [true, "/run/secrets/redis-ca", false]}
+{"fn": "ssl_options", "args": [true, "/run/secrets/redis-ca", true]}
+{"fn": "ssl_options", "args": [true]}
+{"fn": "ssl_options", "args": [false]}
+{"fn": "ssl_options", "args": [true], "kwargs": {"check_hostname": true}}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[fe80::1%25eth0]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::1%]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1%]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1%]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::1%]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::1%a%b]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1%a%b]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1%a%b]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::1%a%b]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]", "", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]", "", true]}
+{"fn": "connection_url", "args": ["redis://[v1.x]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[v1.x]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[v.x]", "", false]}
+{"fn": "connection_url", "args": ["redis://[v.x]", "", true]}
+{"fn": "connection_url", "args": ["redis://[v.x]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[v.x]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[vg.x]", "", false]}
+{"fn": "connection_url", "args": ["redis://[vg.x]", "", true]}
+{"fn": "connection_url", "args": ["redis://[vg.x]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[vg.x]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[v1.]", "", false]}
+{"fn": "connection_url", "args": ["redis://[v1.]", "", true]}
+{"fn": "connection_url", "args": ["redis://[v1.]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[v1.]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[V1.x]", "", false]}
+{"fn": "connection_url", "args": ["redis://[V1.x]", "", true]}
+{"fn": "connection_url", "args": ["redis://[V1.x]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[V1.x]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[1.2.3.4]", "", false]}
+{"fn": "connection_url", "args": ["redis://[1.2.3.4]", "", true]}
+{"fn": "connection_url", "args": ["redis://[1.2.3.4]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[1.2.3.4]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[ x]", "", false]}
+{"fn": "connection_url", "args": ["redis://[ x]", "", true]}
+{"fn": "connection_url", "args": ["redis://[ x]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[ x]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[a'b]", "", false]}
+{"fn": "connection_url", "args": ["redis://[a'b]", "", true]}
+{"fn": "connection_url", "args": ["redis://[a'b]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[a'b]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[a\"b']", "", false]}
+{"fn": "connection_url", "args": ["redis://[a\"b']", "", true]}
+{"fn": "connection_url", "args": ["redis://[a\"b']", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[a\"b']", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[a\"b]", "", false]}
+{"fn": "connection_url", "args": ["redis://[a\"b]", "", true]}
+{"fn": "connection_url", "args": ["redis://[a\"b]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[a\"b]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[\u0001]", "", false]}
+{"fn": "connection_url", "args": ["redis://[\u0001]", "", true]}
+{"fn": "connection_url", "args": ["redis://[\u0001]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[\u0001]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[]", "", false]}
+{"fn": "connection_url", "args": ["redis://[]", "", true]}
+{"fn": "connection_url", "args": ["redis://[]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[é]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[é]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[é]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[é]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::1]x/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1]x/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1]x/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::1]x/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://a[b]@h/0", "", false]}
+{"fn": "connection_url", "args": ["redis://a[b]@h/0", "", true]}
+{"fn": "connection_url", "args": ["redis://a[b]@h/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://a[b]@h/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://u@[::1]:6379/0", "", false]}
+{"fn": "connection_url", "args": ["redis://u@[::1]:6379/0", "", true]}
+{"fn": "connection_url", "args": ["redis://u@[::1]:6379/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://u@[::1]:6379/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::ffff:1.2.3.4]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::ffff:1.2.3.4]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::ffff:1.2.3.4]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::ffff:1.2.3.4]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[1:2:3:4:5:6:7::]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[1:2:3:4:5:6:7::]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[1:2:3:4:5:6:7::]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[1:2:3:4:5:6:7::]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[]", "", false]}
+{"fn": "connection_url", "args": ["redis://[]", "", true]}
+{"fn": "connection_url", "args": ["redis://[]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[😀]", "", false]}
+{"fn": "connection_url", "args": ["redis://[😀]", "", true]}
+{"fn": "connection_url", "args": ["redis://[😀]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[😀]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[​]", "", false]}
+{"fn": "connection_url", "args": ["redis://[​]", "", true]}
+{"fn": "connection_url", "args": ["redis://[​]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[​]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[͸]", "", false]}
+{"fn": "connection_url", "args": ["redis://[͸]", "", true]}
+{"fn": "connection_url", "args": ["redis://[͸]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[͸]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[\\]", "", false]}
+{"fn": "connection_url", "args": ["redis://[\\]", "", true]}
+{"fn": "connection_url", "args": ["redis://[\\]", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[\\]", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1]:/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::1]:/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::01.2.3.4]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::01.2.3.4]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::01.2.3.4]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::01.2.3.4]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[1::2::3]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[1::2::3]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[1::2::3]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[1::2::3]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::1]]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1]]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1]]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::1]]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[[::1]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[[::1]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[[::1]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[[::1]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://p:[x]@h/0", "", false]}
+{"fn": "connection_url", "args": ["redis://p:[x]@h/0", "", true]}
+{"fn": "connection_url", "args": ["redis://p:[x]@h/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://p:[x]@h/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[::1]@h/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[::1]@h/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[::1]@h/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[::1]@h/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://h:[::1]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://h:[::1]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://h:[::1]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://h:[::1]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[　]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[　]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[　]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[　]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[ ]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[ ]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[ ]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[ ]/0", "pw", true]}
+{"fn": "connection_url", "args": ["redis://[󠀁]/0", "", false]}
+{"fn": "connection_url", "args": ["redis://[󠀁]/0", "", true]}
+{"fn": "connection_url", "args": ["redis://[󠀁]/0", "pw", false]}
+{"fn": "connection_url", "args": ["redis://[󠀁]/0", "pw", true]}

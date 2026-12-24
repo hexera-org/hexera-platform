@@ -3246,6 +3246,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "redis-connection-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3737,6 +3749,7 @@ dependencies = [
  "reading-stop-rules-rs",
  "record-merge-rs",
  "redis",
+ "redis-connection-rs",
  "regex",
  "repair-goal-rs",
  "repair-job-state-rs",

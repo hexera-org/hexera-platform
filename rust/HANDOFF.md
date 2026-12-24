@@ -158,13 +158,21 @@ goog4-rs); it has run only against local MinIO: prove its GCS branch in a person
 (`_ensure_bucket`, a local convenience) and signs the body's sha256.
 
 Open differences found by the socket work (2026-12-23), for the lift:
-- Redis (2026-12-24): every site uses rust/app/src/redis_client.rs: REDIS_URL read as redis-py 5.2.1's `parse_url`
-  (kombu's reading for the broker profile, Celery's result-backend `ssl_cert_reqs` rule), a refused URL sending every
-  request to Python; redis-py-shaped pools per profile (`SYNC`/`ASYNC`/timeouts/`BROKER`), unpooled for per-call Python
-  clients, its own rustls TLS (hostname checked only with `ssl_check_hostname=true`, as redis-py). Checks:
-  check_redis_pool.sh, check_redis_tls.sh (10 phases, clients and front door), the parse table in redis_client/tests.rs.
-  Left (module doc): a server's close seen through the connection task, whole-reply timeouts, the broker's PING at
-  checkout only, webpki vs OpenSSL certificate rules, no 10-connection cap on the broker pool.
+- Redis (2026-12-24, B-08 later that day): every site uses rust/app/src/redis_client.rs. The URL is settings/providers.py's
+  `redis_connection_url()`: REDIS_URL plus stripped REDIS_PASSWORD plus the REDIS_TLS scheme, through rust/redis-connection-rs
+  (gated exact, 2803 cases). Under REDIS_TLS the TLS options go where Python sends them: redis-py `from_url` kwargs (URL query
+  keys win), kombu `broker_use_ssl` (a URL with any `ssl_*` key replaces it whole), and Celery `redis_backend_use_ssl`
+  (satisfies the backend's `ssl_cert_reqs` rule). The CA file is added to the platform roots, as `create_default_context`
+  adds it. Read as redis-py 5.2.1's `parse_url` / kombu's reading. A refused URL or setting (bool_env error, a value that is
+  not UTF-8, `connection_url` raising, Celery env overrides, a backend db or port Celery refuses) sends every request to
+  Python. Pools per profile; own rustls TLS. Known Python bug kept: under REDIS_TLS redis-py's asyncio clients fail every
+  connect (`RedisSSLContext` VerifyMode), so Python's `/readyz` is never ready and the front door does not start, unless
+  REDIS_URL carries `ssl_cert_reqs=...` (reported to the owner). REDIS_TLS without a CA file: startup.py's
+  ConfigurationError stops Python and therefore the front door; no Rust check yet (lift item). Checks: check_redis_pool.sh,
+  check_redis_tls.sh (10 + 16 phases, 3 startups), check_redis_compose.py with the parse and composition tables in
+  redis_client/tests.rs (1218 combinations). Left: a server's close seen through the connection task, whole-reply timeouts,
+  the broker's PING at checkout only, webpki vs OpenSSL certificate rules, no 10-connection cap on the broker pool,
+  SSL_CERT_FILE loaded alone by rustls-native-certs.
 - Env numbers (python_api `int_env`/`float_env`) read text as CPython 3.12's `int()`/`float()`:
   `_PyUnicode_TransformDecimalAndSpaceToASCII` (any script's decimal digits, non-ASCII spaces), then only the six ASCII
   spaces stripped (never `\x1c`-`\x1f`), the repr in the message (`%.200R` for int); `number_tests` holds 24 cases

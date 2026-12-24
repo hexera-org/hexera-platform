@@ -21,6 +21,22 @@
 //! `ssl.SSLContext` raises on every connect); a `rediss` URL with no valid `ssl_cert_reqs` (Celery's result backend
 //! raises on it, so Python dispatches no task).
 //!
+//! The URL every client dials is settings/providers.py's `redis_connection_url()` (pen test B-08): `REDIS_URL` with
+//! `REDIS_PASSWORD` (stripped as `str.strip` strips) put in its authority unless it carries credentials, and under
+//! `REDIS_TLS` the `rediss` scheme, built by rust/redis-connection-rs (`connection_url`, gated exact against
+//! settings/redis_connection.py; urlsplit's normalising included, so `"  REDIS://h"` with a password dials). Under
+//! `REDIS_TLS` the TLS keyword arguments (`ssl_options`: CERT_REQUIRED, `REDIS_TLS_CHECK_HOSTNAME`, and
+//! `REDIS_TLS_CA_CERT_FILE` when set) go where Python sends them: redis-py's `from_url` kwargs, each overridden by the
+//! URL's own query key; kombu's `broker_use_ssl`, which a URL with any `ssl_*` key replaces whole; Celery's
+//! `redis_backend_use_ssl`, whose CERT_REQUIRED satisfies the result backend's `ssl_cert_reqs` rule unless the URL's
+//! own `ssl_cert_reqs` stands. redis-py 5.2.1's asyncio client then fails every connect before dialling
+//! (`RedisSSLContext` never sets `cert_reqs` from a VerifyMode: AttributeError, raised as ConnectionError) unless the
+//! URL names `ssl_cert_reqs` itself: `Tls::asyncio_refuses`. The CA file is added to the platform's roots, as
+//! `ssl.create_default_context()` then `load_verify_locations` add it. A setting `bool_env` refuses, a value that is
+//! not UTF-8 or a URL `connection_url` raises on is refused here. `REDIS_TLS` without a CA file is
+//! runtime/startup.py's ConfigurationError: the Python API never listens, so the front door (original.rs) does not
+//! start either; nothing more is checked here (the startup checks are a lift item, REMAINING.md).
+//!
 //! The pool is redis-py's: connections are taken last-released-first, a new one made when none is free; one whose
 //! server closed it while it sat in the pool is replaced on taking (`ConnectionPool.get_connection`'s `can_read`
 //! check); one that failed (a transport error or a timeout, not an error reply) or whose command was abandoned is never
@@ -58,6 +74,8 @@ use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 use crate::original::{self, Original};
 use crate::python_api::optional_env;
+use model_inference::settings::bool_env;
+use redis_connection_rs::port as redis_connection;
 
 // ------------------------------------------------------------------------------------------------------ profiles
 
@@ -182,6 +200,11 @@ pub(crate) struct Tls {
     pub ca_certs: Option<String>,
     /// `ssl_certfile` and `ssl_keyfile`.
     pub client: Option<(String, String)>,
+    /// redis-py 5.2.1's asyncio `RedisSSLContext` sets `cert_reqs` only from None or a str: the `ssl_cert_reqs` keyword
+    /// argument `redis_ssl_options()` gives (`ssl.CERT_REQUIRED`, a VerifyMode) leaves it unset unless the URL's own
+    /// `ssl_cert_reqs` overrides it, and then every asyncio connect raises AttributeError (redis-py raises it as a
+    /// ConnectionError) before dialling. The blocking client and kombu take the VerifyMode as it is.
+    pub asyncio_refuses: bool,
 }
 
 impl Target {
@@ -493,15 +516,25 @@ fn finish(
 
 /// redis-py 5.2.1's `ConnectionPool.from_url(url)` with the connection class's defaults (the same in the blocking
 /// and the asyncio client for every URL read here).
-pub(crate) fn parse_redis_py(url: &str) -> Result<Target, String> {
+pub(crate) fn parse_redis_py(url: &str, ssl: Option<&SslOptions>) -> Result<Target, String> {
     let (scheme, rest) = scheme(url)?;
+    if ssl.is_some() && scheme != Scheme::Rediss {
+        // the TLS keyword arguments reach a plain or unix connection, which takes none of them
+        return Err(
+            "AbstractConnection.__init__() got an unexpected keyword argument 'ssl_cert_reqs'"
+                .to_owned(),
+        );
+    }
     let s = split(&rest)?;
     let (url_user, url_password, hostname, port) = netloc(s.netloc)?;
     let mut seen: Vec<String> = Vec::new();
     let mut db = None;
     let (mut username, mut password) = (None, None);
-    let (mut reqs, mut check_hostname, mut ca_certs, mut certfile, mut keyfile) =
-        (CertReqs::Required, false, None, None, None);
+    // `from_url(url, **kwargs)`: the TLS keyword arguments first, each overridden by the URL's own query key
+    let (mut reqs, mut check_hostname, mut ca_certs, mut certfile, mut keyfile) = match ssl {
+        Some(o) => (o.reqs, o.check_hostname, o.ca_certs.clone(), None, None),
+        None => (CertReqs::Required, false, None, None, None),
+    };
     let tls_only = |name: &str| {
         if scheme == Scheme::Rediss {
             Ok(())
@@ -632,6 +665,7 @@ pub(crate) fn parse_redis_py(url: &str) -> Result<Target, String> {
                 check_hostname,
                 ca_certs,
                 client,
+                asyncio_refuses: ssl.is_some() && !seen.iter().any(|n| n == "ssl_cert_reqs"),
             })
         }
         _ => None,
@@ -643,7 +677,7 @@ pub(crate) fn parse_redis_py(url: &str) -> Result<Target, String> {
 /// once), `parse_url`'s `ssl_*` keys, `Connection._init_params` (a `rediss` URL with no `ssl_*` key connects with
 /// `ssl_cert_reqs=CERT_NONE`) and `redis.Channel._connparams` (host `127.0.0.1` and port 6379 when none,
 /// `_prepare_virtual_host`'s db).
-pub(crate) fn parse_kombu(url: &str) -> Result<Target, String> {
+pub(crate) fn parse_kombu(url: &str, ssl: Option<&SslOptions>) -> Result<Target, String> {
     let (scheme, rest) = scheme(url)?;
     if scheme == Scheme::Unix {
         return Err("KeyError: 'No such transport: unix'".to_owned());
@@ -690,7 +724,7 @@ pub(crate) fn parse_kombu(url: &str) -> Result<Target, String> {
         }
     }
     let host = some(hostname).unwrap_or_else(|| "127.0.0.1".to_owned());
-    let tls = scheme == Scheme::Rediss || ssl_keys;
+    let tls = scheme == Scheme::Rediss || ssl_keys || ssl.is_some();
     let host = checked_host(host, tls)?;
     let port = port.filter(|p| *p != 0).unwrap_or(6379);
     let path = s.path.strip_prefix('/').unwrap_or(s.path);
@@ -717,11 +751,23 @@ pub(crate) fn parse_kombu(url: &str) -> Result<Target, String> {
             (None, None) => None,
             _ => return Err("ssl_certfile without ssl_keyfile, or the reverse".to_owned()),
         };
-        Some(Tls {
-            reqs: if ssl_keys { reqs } else { CertReqs::None },
-            check_hostname: false,
-            ca_certs,
-            client,
+        // the URL's `ssl_*` keys replace `broker_use_ssl` whole (`params.update(dictfilter(url_params))`); with
+        // neither, a `rediss` URL connects with CERT_NONE (`_init_params`)
+        Some(match ssl {
+            Some(o) if !ssl_keys => Tls {
+                reqs: o.reqs,
+                check_hostname: o.check_hostname,
+                ca_certs: o.ca_certs.clone(),
+                client,
+                asyncio_refuses: false,
+            },
+            _ => Tls {
+                reqs: if ssl_keys { reqs } else { CertReqs::None },
+                check_hostname: false,
+                ca_certs,
+                client,
+                asyncio_refuses: false,
+            },
         })
     } else {
         None
@@ -735,40 +781,157 @@ pub(crate) fn parse_kombu(url: &str) -> Result<Target, String> {
     )
 }
 
-fn url() -> String {
-    optional_env("REDIS_URL", "redis://localhost:6379/0")
+/// `redis_ssl_options()` (`ssl_options` of settings/redis_connection.py, rust/redis-connection-rs): the TLS keyword
+/// arguments redis-py's clients, kombu's `broker_use_ssl` and Celery's `redis_backend_use_ssl` are given.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SslOptions {
+    pub reqs: CertReqs,
+    pub check_hostname: bool,
+    pub ca_certs: Option<String>,
+}
+
+/// What every client dials (pen test B-08): `redis_connection_url()` and `redis_ssl_options()` of
+/// settings/providers.py, `None` when TLS is off (`ssl_options(...) or None`).
+#[derive(Clone, Debug)]
+pub(crate) struct Settings {
+    pub url: String,
+    pub ssl: Option<SslOptions>,
+}
+
+/// `connection_url(url, password, tls)` and `ssl_options(tls, ca_cert_file, check_hostname)` through the gated port.
+pub(crate) fn compose(
+    url: &str,
+    password: &str,
+    tls: bool,
+    ca_cert_file: &str,
+    check_hostname: bool,
+) -> Result<Settings, String> {
+    let composed = redis_connection::connection_url(url.to_owned(), Some(password.to_owned()), tls)
+        .map_err(|e| {
+            // (the message may quote the URL's netloc, credentials included: only its class is told)
+            let class = e.split(':').next().unwrap_or_default();
+            format!("connection_url raises {class} on REDIS_URL")
+        })?;
+    let options =
+        redis_connection::ssl_options(tls, Some(ca_cert_file.to_owned()), check_hostname)?;
+    // (`ssl.VerifyMode` crosses as its int: CERT_NONE 0, CERT_OPTIONAL 1, CERT_REQUIRED 2)
+    let ssl = options
+        .get("ssl_cert_reqs")
+        .and_then(serde_json::Value::as_i64)
+        .map(|reqs| SslOptions {
+            reqs: match reqs {
+                0 => CertReqs::None,
+                1 => CertReqs::Optional,
+                _ => CertReqs::Required,
+            },
+            check_hostname: options["ssl_check_hostname"] == serde_json::Value::Bool(true),
+            ca_certs: options
+                .get("ssl_ca_certs")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+        });
+    Ok(Settings { url: composed, ssl })
+}
+
+/// A setting whose value is not UTF-8: Python reads it (surrogate escapes) where this client could not repeat it.
+fn utf8(name: &str) -> Result<(), String> {
+    match std::env::var_os(name) {
+        Some(v) if v.to_str().is_none() => Err(format!("{name} is not UTF-8")),
+        _ => Ok(()),
+    }
+}
+
+/// settings/providers.py's reading: `REDIS_URL`, `REDIS_PASSWORD` stripped (`str.strip`), `REDIS_TLS` and
+/// `REDIS_TLS_CHECK_HOSTNAME` through `bool_env` (its ConfigurationError the reason here; the Python API does not
+/// start on one, and the front door with it), `REDIS_TLS_CA_CERT_FILE` as it is.
+fn read_settings() -> Result<Settings, String> {
+    for name in [
+        "REDIS_URL",
+        "REDIS_PASSWORD",
+        "REDIS_TLS",
+        "REDIS_TLS_CA_CERT_FILE",
+        "REDIS_TLS_CHECK_HOSTNAME",
+    ] {
+        utf8(name)?;
+    }
+    let flag = |name: &str| bool_env(name, "false").map_err(|e| e.to_string());
+    compose(
+        &optional_env("REDIS_URL", "redis://localhost:6379/0"),
+        py_compat::strip(&optional_env("REDIS_PASSWORD", "")),
+        flag("REDIS_TLS")?,
+        &optional_env("REDIS_TLS_CA_CERT_FILE", ""),
+        flag("REDIS_TLS_CHECK_HOSTNAME")?,
+    )
+}
+
+/// The settings, read once per process.
+fn settings() -> Result<&'static Settings, String> {
+    static SETTINGS: OnceLock<Result<Settings, String>> = OnceLock::new();
+    SETTINGS
+        .get_or_init(read_settings)
+        .as_ref()
+        .map_err(String::clone)
 }
 
 /// The URL read for one flavour, once per process.
 fn target(kombu: bool) -> Result<Arc<Target>, String> {
     static REDIS_PY: OnceLock<Result<Arc<Target>, String>> = OnceLock::new();
     static KOMBU: OnceLock<Result<Arc<Target>, String>> = OnceLock::new();
+    let parse = |kombu: bool| {
+        let s = settings()?;
+        if kombu {
+            parse_kombu(&s.url, s.ssl.as_ref())
+        } else {
+            parse_redis_py(&s.url, s.ssl.as_ref())
+        }
+        .map(Arc::new)
+    };
     if kombu {
-        KOMBU
-            .get_or_init(|| parse_kombu(&url()).map(Arc::new))
-            .clone()
+        KOMBU.get_or_init(|| parse(true)).clone()
     } else {
-        REDIS_PY
-            .get_or_init(|| parse_redis_py(&url()).map(Arc::new))
-            .clone()
+        REDIS_PY.get_or_init(|| parse(false)).clone()
     }
 }
 
-/// Celery's Redis result backend (`RedisBackend.__init__`, on the same `REDIS_URL`): a `rediss` URL whose last
-/// `ssl_cert_reqs` is not one of its six spellings raises ValueError (E_REDIS_SSL_CERT_REQS_MISSING_INVALID), and
-/// every `apply_async` touches the backend, so Python dispatches nothing.
-pub(crate) fn celery_backend(url: &str) -> Result<(), String> {
+/// Celery's Redis result backend (`RedisBackend.__init__`, on the same URL, `redis_backend_use_ssl` = the TLS keyword
+/// arguments when TLS is on): on a `rediss` URL the last `ssl_cert_reqs` of the query (unquoted once more, as
+/// `_params_from_url` does) overrides the keyword argument's CERT_REQUIRED, and when the one that stands is not one
+/// of the six spellings (or there is none: TLS off and no query key) it raises ValueError
+/// (E_REDIS_SSL_CERT_REQS_MISSING_INVALID). Every `apply_async` touches the backend, so Python then dispatches
+/// nothing. A `redis` URL with TLS keyword arguments raises E_REDIS_SSL_PARAMS_AND_SCHEME_MISMATCH.
+pub(crate) fn celery_backend(url: &str, ssl: Option<&SslOptions>) -> Result<(), String> {
     let (scheme, rest) = scheme(url)?;
+    if scheme == Scheme::Redis && ssl.is_some() {
+        return Err(
+            "SSL connection parameters on a redis:// URL, which Celery's result backend refuses"
+                .to_owned(),
+        );
+    }
+    let s = split(&rest)?;
+    // `_params_from_url`: the port as the URL gives it (`dictfilter` keeps a 0, where kombu and redis-py take 6379: every
+    // `apply_async` subscribes there first), and `int(db.strip('/'))` of the path (a `//` path raises)
+    if netloc(s.netloc)?.3 == Some(0) {
+        return Err("port 0, which Celery's result backend dials as it is".to_owned());
+    }
+    let path = unquote(s.path.strip_prefix('/').unwrap_or(s.path));
+    if !path.is_empty() && !matches!(py_int(path.trim_matches('/')), PyInt::Int(_)) {
+        return Err(format!(
+            "a db path Celery's result backend refuses: {:?}",
+            s.path
+        ));
+    }
     if scheme != Scheme::Rediss {
         return Ok(());
     }
-    let last = parse_qsl(split(&rest)?.query)
+    let last = parse_qsl(s.query)
         .into_iter()
-        .rfind(|(name, _)| name == "ssl_cert_reqs");
-    match last.as_ref().map(|(_, v)| v.as_str()) {
+        .rfind(|(name, _)| name == "ssl_cert_reqs")
+        .map(|(_, v)| unquote(&v));
+    match last.as_deref() {
         Some(
             "CERT_REQUIRED" | "CERT_OPTIONAL" | "CERT_NONE" | "required" | "optional" | "none",
         ) => Ok(()),
+        None if ssl.is_some() => Ok(()),
         _ => Err(
             "a rediss URL without a valid ssl_cert_reqs, which Celery's result backend refuses"
                 .to_owned(),
@@ -776,14 +939,29 @@ pub(crate) fn celery_backend(url: &str) -> Result<(), String> {
     }
 }
 
+/// Celery's own environment overrides (`celery.app.utils.Settings`: a non-empty value wins over the URL celery_app
+/// passes), which Python then dials without the B-08 composition and this client does not follow.
+fn celery_env() -> Option<String> {
+    [
+        "CELERY_BROKER_URL",
+        "CELERY_BROKER_WRITE_URL",
+        "CELERY_BROKER_READ_URL",
+        "CELERY_RESULT_BACKEND",
+    ]
+    .into_iter()
+    .find(|name| std::env::var_os(name).is_some_and(|v| !v.is_empty()))
+    .map(|name| format!("{name} is set: Celery dials it instead of REDIS_URL"))
+}
+
 /// Why `REDIS_URL` is not one this client connects with exactly as Python would; `None` when it is.
 pub fn unsupported() -> Option<&'static str> {
     static WHY: OnceLock<Option<String>> = OnceLock::new();
     WHY.get_or_init(|| {
-        let why = match (target(false), target(true)) {
-            (Err(e), _) => Some(format!("redis-py's reading: {e}")),
-            (_, Err(e)) => Some(format!("Celery's broker reading: {e}")),
-            _ => celery_backend(&url()).err(),
+        let why = match (settings(), target(false), target(true)) {
+            (Err(e), _, _) => Some(format!("the Redis settings: {e}")),
+            (_, Err(e), _) => Some(format!("redis-py's reading: {e}")),
+            (_, _, Err(e)) => Some(format!("Celery's broker reading: {e}")),
+            (Ok(s), _, _) => celery_env().or_else(|| celery_backend(&s.url, s.ssl.as_ref()).err()),
         };
         if let Some(why) = &why {
             eprintln!(
@@ -1089,6 +1267,13 @@ async fn open(target: &Target, profile: Profile) -> io::Result<Box<dyn Io>> {
         Addr::Unix(path) => {
             let stream = within(connect, tokio::net::UnixStream::connect(path)).await?;
             Ok(Box::new(stream))
+        }
+        Addr::Tcp { .. }
+            if profile.asyncio() && target.tls.as_ref().is_some_and(|t| t.asyncio_refuses) =>
+        {
+            Err(io::Error::other(
+                "AttributeError: 'RedisSSLContext' object has no attribute 'cert_reqs'",
+            ))
         }
         Addr::Tcp { host, port } if profile.asyncio() => {
             within(connect, async {
