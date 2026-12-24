@@ -72,7 +72,6 @@ Plan (2026-12-20):
   geometry service reads and draws as before. Left: route-general `MS.lines` and `MS.merge` / `decide` (the run-time merge, for
   the routes), and readings nested over 400 deep or holding U+10F800..U+10FFFF.)
 - `POST /api/v1/chat/message`, `GET /api/v1/chat/engineer/{session_id}/{key}`, `POST /api/v1/chat/engineer/{session_id}/stop`.
-- `POST /api/v1/simulation/{job_id}/review/run`.
 
 ### The chat card and engineer state (`application/card_press`, `application/engineer_chat`, `application/chat_extras`)
 
@@ -135,8 +134,8 @@ cad 143k) stays Python by ADR-001.
   (face map) or of odd shapes, a plan whose part is not Opus's once armed,
   family payloads of odd shapes or that fail only after a write, and a launcher other than Celery.
 - `POST /api/v1/simulation/{job_id}/dispute` (the outcomes that change nothing and the send-back with words on Opus's part
-  are in Rust; marks, the kept routes' card and reply wait on the face map and the model layer), `POST /api/v1/simulation/{job_id}/review/run` with review on (the
-  re-run of the repair review; with review off its 409 is in Rust). `/review/decision` is in Rust with review on and off
+  are in Rust; marks, the kept routes' card and reply wait on the face map and the model layer). (`/review/run` is in Rust with review on and off: units/review_run.rs, the enqueue of the parked job; Python keeps a
+  non-Celery launcher, unreadable stored JSON, a non-dict payload and a held-repair check the store failed.) `/review/decision` is in Rust with review on and off
   (units/review_decision.rs, the redirect's interpreter on rust/model-inference).
 
 ## Left for the lift itself

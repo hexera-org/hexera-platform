@@ -1,0 +1,74 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/review_rerun.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "review-rerun-rs",
+  "exports": [
+    {
+      "name": "_replay_directives",
+      "file": "src/meshpipeline/application/review_rerun.py",
+      "line": 12,
+      "params": [
+        {
+          "name": "kept",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engineer_directives_of",
+      "file": "src/meshpipeline/application/review_rerun.py",
+      "line": 105,
+      "params": [
+        {
+          "name": "index",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "items",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "held_ref_of",
+      "file": "src/meshpipeline/application/review_rerun.py",
+      "line": 111,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

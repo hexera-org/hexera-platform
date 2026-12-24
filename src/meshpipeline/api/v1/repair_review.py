@@ -16,6 +16,12 @@ from pydantic import BaseModel
 
 from meshpipeline.api.security import org_dep, owner_dep
 from meshpipeline.application.job_service import JobService
+from meshpipeline.application.review_rerun import (  # noqa: F401 - moved there, read here
+    _engineer_directive,
+    _engineer_directives,
+    _held_ref,
+    _replay_directives,
+)
 from meshpipeline.persistence.models import JobStatus
 from meshpipeline.persistence.session import get_db
 from meshpipeline.settings import cad_repair as rcfg
@@ -384,93 +390,6 @@ def _group_scope(item, items: list, playback: str) -> tuple[list, str] | None:
         playback = (f"{playback} - {n} paired {'defect' if n == 1 else 'defects'} in this group "
                     f"{'is' if n == 1 else 'are'} left out: each one needs its own review")
     return covered, playback
-
-
-def _replay_directives(kept: list) -> list[dict]:
-    out = []
-    for op in kept or []:
-        if not isinstance(op, dict):
-            continue
-        name = op.get("name") or op.get("op")
-        targets = [t for t in (op.get("targets") or []) if t]
-        if not name or not targets:
-            continue
-        # AN ENGINEER-APPROVED OPERATION REPLAYS AS THE ENGINEER'S, with its item: re-labelled
-        # "replay" it would meet the rim guard as corrupt state (an approved fill came back
-        # fill_refused next cycle) and its outcome would never reach the item it answers.
-        engineer = op.get("source") == "engineer" and bool(op.get("item_id"))
-        out.append({"op": name, "targets": targets, "defect_code": op.get("defect_code", ""),
-                    "defect_fingerprint": targets[0],
-                    "source": "engineer" if engineer else "replay",
-                    "item_id": str(op["item_id"]) if engineer else ""})
-    return out
-
-
-def _engineer_directives(item, items: list) -> list[dict]:
-    """The directives an item's answer sends: one, except a GROUP FILL, which is one per hole.
-
-    Every fill (`operations.FILL_OPS`: the planar and the non-planar one) patches exactly one
-    hole, while the session's progress rule needs every target's defect gone - so one fill aimed
-    at "all these holes" patched the first, left the rest, and rolled back whole (the non-planar
-    fill declines a second loop outright). Each hole gets its own fill, owned by the member it
-    answers (so the outcome writes back onto that member), and marked `group` so it still meets
-    the rim guard: the engineer looked at one defect, not at each of these.
-    """
-    fill_ops = frozenset({"fill_planar_hole", "fill_nonplanar_hole"})
-
-    directive = _engineer_directive(item)
-    if directive is None:
-        return []
-    targets = [t for t in directive.get("targets") or () if t]
-    # EVERY DIRECTIVE BORN FROM A GROUP-SCOPE DECISION IS `group`, even one that ended up naming
-    # a single target (a group redirect whose members were all answered or paired): it is still
-    # one decision over many, not a person's look at that hole, so it must meet the rim guard.
-    grouped = item.state == "redirected" and (item.decision or {}).get("scope") == "group"
-    if (item.state != "redirected" or directive.get("op") not in fill_ops
-            or len(targets) < 2):
-        return [{**directive, "group": True} if grouped else directive]
-    owners = {m.fingerprint: m for m in items
-              if m.fingerprint and (m.decision or {}).get("covered_by") == str(item.id)}
-    if item.fingerprint:
-        owners[item.fingerprint] = item
-    out = []
-    for fp in targets:
-        owner = owners.get(fp, item)
-        out.append({**directive, "targets": [fp], "defect_fingerprint": fp,
-                    "defect_code": owner.defect_code or directive.get("defect_code", ""),
-                    "item_id": str(owner.id), "group": True})
-    return out
-
-
-def _engineer_directive(item) -> dict | None:
-    if item.state == "redirected":
-        directive = (item.decision or {}).get("directive")
-        return {**directive, "source": "engineer"} if isinstance(directive, dict) else None
-    proposal = item.proposal if isinstance(item.proposal, dict) and item.proposal.get("op") \
-        else (item.decision or {}).get("proposal")
-    if item.state != "accepted" or not isinstance(proposal, dict) or not proposal.get("op"):
-        return None
-    own = item.proposal if isinstance(item.proposal, dict) else {}
-    targets = list(own.get("targets") or ([item.fingerprint] if item.fingerprint else []))
-    out = {"op": proposal["op"], "targets": targets, "defect_code": item.defect_code,
-           "defect_fingerprint": item.fingerprint, "source": "engineer",
-           "item_id": str(item.id)}
-    # AN APPROVED CHANGE NAMES THE HELD REPAIR it approves (application/repair_held.py): the run
-    # resumes with that repair, never a second one
-    if isinstance(own.get("candidate"), dict):
-        out["candidate"] = dict(own["candidate"])
-    return out
-
-
-def _held_ref(items: list) -> dict | None:
-    """The held repair a change review's items name (application/repair_held.py), or None."""
-    from meshpipeline.application.repair_held import reference
-    from meshpipeline.pipeline.repair_result import REVIEW_ORIGIN
-    for item in items:
-        proposal = item.proposal if isinstance(item.proposal, dict) else {}
-        if getattr(item, "origin", "") == REVIEW_ORIGIN and reference(proposal.get("candidate")):
-            return reference(proposal.get("candidate"))
-    return None
 
 
 async def _approved_repair_or_410(items: list) -> dict | None:

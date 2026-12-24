@@ -1,0 +1,84 @@
+{
+  "unit": "src/meshpipeline/application/review_rerun.py",
+  "files": 13,
+  "fingerprint": "61b744c841940609",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/repair_held.py": "d0a93fb926deaba2b6e65bf79576f69958e4e32ba8fdb8c550ee3f516f938779",
+    "src/meshpipeline/application/review_rerun.py": "dd9782b22973b805de21b8b806697a4779a8e6fb9cae5f99491f6fcfa389ff0c",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/narration.py": "059dd355614449f78bc12d5ee106f8c30077258df6382855a5f8b23904e617d4",
+    "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
+    "src/meshpipeline/contracts/repair_plain.py": "3f5162b66894e7e23346248630e0a4ec4d68fe5433c14ad2edc138269e28f286",
+    "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b",
+    "src/meshpipeline/contracts/stage_words.py": "fb06200224192736b4192a933ef59f4988d8c376bc48da3dfdb3f6b6bfd006cf",
+    "src/meshpipeline/pipeline/__init__.py": "81d13633fdcf3b1f208cf38a55136ea9c6fb1bb40da855ff65722f7a3d54280f",
+    "src/meshpipeline/pipeline/repair_result.py": "a6e716a2f3cc72ae47380d65629a0150975c3a325a8d6223a1676b36eeb9709f"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 903,
+  "cases_hash": "1256c8d7d556985a",
+  "coverage": {
+    "lines": 70,
+    "reached": 70,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/review_rerun.py",
+        "lines": 70,
+        "reached": 70,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 903,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/repair_held.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/narration.py",
+    "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/contracts/repair_plain.py",
+    "src/meshpipeline/contracts/run_outcome.py",
+    "src/meshpipeline/contracts/stage_words.py",
+    "src/meshpipeline/pipeline/__init__.py",
+    "src/meshpipeline/pipeline/repair_result.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/review-rerun-rs",
+      "--messages",
+      "--inputs",
+      "rust/review-rerun-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

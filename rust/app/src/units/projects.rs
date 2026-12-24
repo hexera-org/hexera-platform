@@ -28,6 +28,8 @@ pub(super) mod job_status;
 mod review_decision;
 #[path = "review_read.rs"]
 mod review_read;
+#[path = "review_run.rs"]
+mod review_run;
 use crate::original;
 use crate::python_api::{self, json as respond};
 
@@ -199,6 +201,12 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
             && review_decision::review_on()
         {
             return review_decision::handle(job_id, values, req).await;
+        }
+        // with review on, the re-run (an enqueue of the parked job) is answered here
+        if let (Some(job_id), true) = (job_id, route.ends_with("/run"))
+            && review_decision::review_on()
+        {
+            return review_run::handle(job_id, req).await;
         }
         return to_python(req).await;
     }
