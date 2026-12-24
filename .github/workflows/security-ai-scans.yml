@@ -92,7 +92,10 @@ jobs:
   shannon:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.run_shannon)
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # A full Shannon run (architecture, threat model, plan, dedupe, review, report) on this codebase
+    # takes about 2.5-3 h; 150 min cut the first runs off in review before any report was written.
+    # 360 is the GitHub-hosted maximum.
+    timeout-minutes: 360
     permissions:
       contents: read
       id-token: write
