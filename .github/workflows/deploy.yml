@@ -917,13 +917,14 @@ jobs:
             # the live one on the next release tag. Renaming them is a data migration, not a
             # config edit, and it is tracked as its own decision.
             echo "cloudsql_instance=hexera-prod-pg"
-            echo "redis_instance=hexera-prod-redis"
-            # REDIS AUTH AND TLS (pen test B-08). Empty / false until the owner has run
-            # deploy/gcp/runbooks/redis-auth-tls.md: AUTH needs the string in Secret Manager first,
-            # and TLS needs a NEW instance (Memorystore cannot turn it on in place), named above.
-            echo "redis_password_secret="
-            echo "redis_tls=false"
-            echo "redis_tls_ca_secret="
+            # REDIS AUTH AND TLS (pen test B-08, switched 2026-12-24). Memorystore cannot turn TLS
+            # on in place, so prod moved to a NEW instance created with AUTH + server-authentication
+            # (deploy/gcp/runbooks/redis-auth-tls.md, option B). The old hexera-prod-redis is kept
+            # untouched until this release is verified; rollback = revert this block.
+            echo "redis_instance=hexera-prod-redis-tls"
+            echo "redis_password_secret=redis-auth-string"
+            echo "redis_tls=true"
+            echo "redis_tls_ca_secret=redis-server-ca"
             echo "migrate_db_name=meshpipeline"
             echo "migrate_db_user=meshpipeline"
             echo "postgres_password_secret=postgres-password"
