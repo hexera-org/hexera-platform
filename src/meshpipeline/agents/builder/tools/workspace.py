@@ -151,10 +151,27 @@ def _restore_protected(workspace: Path, snap: dict) -> set:
                 if _pp.exists() or _pp.is_symlink():
                     _pp.unlink()
             else:
-                if _pp.is_symlink():           # a symlink planted over the path - remove, rewrite real bytes
-                    _pp.unlink()
-                _pp.parent.mkdir(parents=True, exist_ok=True)
-                _pp.write_bytes(_orig)
+                _write_inside(workspace, _rel, _orig)
         except OSError:
             pass
     return reverted
+
+
+def _write_inside(workspace: Path, rel: str, data: bytes) -> None:
+    # Rewrite `rel` under `workspace` without following any symlink the jailed child planted - on the
+    # file itself OR on a parent directory (e.g. `system` -> /elsewhere). A planted link is removed
+    # and replaced by a real directory/file, so the unjailed parent can never write outside.
+    import os as _os
+    cur = workspace
+    for part in Path(rel).parent.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            cur.unlink()
+        if not cur.is_dir():
+            cur.mkdir()
+    target = cur / Path(rel).name
+    if target.is_symlink():
+        target.unlink()
+    fd = _os.open(str(target), _os.O_WRONLY | _os.O_CREAT | _os.O_TRUNC | _os.O_NOFOLLOW, 0o644)
+    with _os.fdopen(fd, "wb") as fh:
+        fh.write(data)
