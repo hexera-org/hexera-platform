@@ -1,6 +1,6 @@
-# Responsibility: Monthly AI security scans of Hexera with open-source agents (Strix, Shannon),
-#   as a recurring SOC 2 control. Reports are uploaded as run artifacts for the evidence log.
-# Owns: scheduling, Claude API sign-in via Workload Identity Federation (no stored API key),
+# Responsibility: On-demand AI security scans of Hexera with open-source agents (Strix, Shannon,
+#   ARTEX, Nuclei), run manually as a SOC 2 control. Manual only: Shannon in particular is costly. Reports are uploaded as run artifacts for the evidence log.
+# Owns: the manual trigger, Claude API sign-in via Workload Identity Federation (no stored API key),
 #   per-run spend and time caps, report upload.
 # Boundaries: SOURCE / SAST-ONLY by default. Strix reads the checked-out code; Shannon runs with
 #   exploit: "false". Neither mutates prod. Live exploit runs are a separate, owner-approved step.
@@ -16,11 +16,9 @@
 # The repo is PUBLIC: logs are public. Never echo tokens.
 
 name: security-ai-scans
-run-name: monthly AI security scans (${{ github.event_name }})
+run-name: AI security scans (manual)
 
 on:
-  schedule:
-    - cron: '0 6 1 * *'  # 06:00 UTC on the 1st of every month
   workflow_dispatch:
     inputs:
       run_strix: { description: 'Run Strix (source mode)', type: boolean, default: true }
@@ -48,7 +46,7 @@ env:
 
 jobs:
   strix:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.run_strix)
+    if: github.ref == 'refs/heads/main' && inputs.run_strix
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -90,7 +88,7 @@ jobs:
           retention-days: 90
 
   shannon:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.run_shannon)
+    if: github.ref == 'refs/heads/main' && inputs.run_shannon
     runs-on: ubuntu-latest
     # A full Shannon run (architecture, threat model, plan, dedupe, review, report) on this codebase
     # takes about 2.5-3 h; 150 min cut the first runs off in review before any report was written.
@@ -146,7 +144,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
   artex:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.run_artex
+    if: github.ref == 'refs/heads/main' && inputs.run_artex
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
@@ -224,7 +222,7 @@ jobs:
           scope = (base / "security" / "ai-scans" / "artex-scope.md").read_text().strip()
           payload = {
             "name": "hexera-monthly-artex",
-            "description": "SOC 2 monthly ARTEX pentest of Hexera console/admin/prod API (owner-approved 2026-12-24).",
+            "description": "SOC 2 ARTEX pentest of Hexera console/admin/prod API (owner-approved 2026-12-24).",
             "goal": scope,
             "task_mode": "goal",
             "coverage_enabled": True,
@@ -283,7 +281,7 @@ jobs:
           retention-days: 90
 
   nuclei:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.run_nuclei
+    if: github.ref == 'refs/heads/main' && inputs.run_nuclei
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

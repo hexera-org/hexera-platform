@@ -1,4 +1,4 @@
-# Shannon run config: Hexera monthly AI security scan (SOC 2 recurring control). SAST-only.
+# Shannon run config: Hexera AI security scan (SOC 2 control, run manually). SAST-only.
 # Schema per Shannon v3.7.0 docs (configuration.md, safety.md). Values here are conservative.
 #
 # NOTE ON ENFORCEMENT: `rules.*` scope and `rules_of_engagement` are passed to the model as
