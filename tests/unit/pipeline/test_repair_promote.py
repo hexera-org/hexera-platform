@@ -46,24 +46,21 @@ def _repaired(tmp_path, original, *, marker="repaired", unit=None, scale=None, f
 def staging_ok(monkeypatch):
     seen: list = []
 
-    def _prepare(geometry, destination, *, engine="", stage_timeout_s=None):
+    def _stage(geometry, workspace, *, engine="", stage_timeout_s=None):
         seen.append((geometry.ref.sha256, engine))
         from pathlib import Path
+        (Path(workspace) / "input.stl").write_text("")
 
-        from tests._geometry_support import prepared_surface
-        Path(destination).write_text("")
-        return prepared_surface(destination)
-
-    monkeypatch.setattr("meshpipeline.cad.staging.prepare_surface", _prepare)
+    monkeypatch.setattr("meshpipeline.cad.staging.stage_part", _stage)
     return seen
 
 
 @pytest.fixture
 def staging_fails(monkeypatch):
-    def _prepare(geometry, destination, *, engine="", stage_timeout_s=None):
+    def _stage(geometry, workspace, *, engine="", stage_timeout_s=None):
         raise RuntimeError("OpenCASCADE produced an empty shape")
 
-    monkeypatch.setattr("meshpipeline.cad.staging.prepare_surface", _prepare)
+    monkeypatch.setattr("meshpipeline.cad.staging.stage_part", _stage)
 
 
 # THE PROMOTION
@@ -107,6 +104,13 @@ def test_repaired_geometry_that_does_not_stage_is_refused(tmp_path, staging_fail
     # THE RUN STAYS ON THE ORIGINAL. Promoting geometry the mesher cannot stage would hide a
     # failed repair behind a mesh attempt that was always going to fail the same way.
     assert state["geometry"]["ref"]["sha256"] == original.ref.sha256
+
+
+def test_a_repaired_cad_no_kernel_can_draw_is_refused_for_a_flow_mesher_too(tmp_path):
+    """A flow run is staged by copying the CAD: a copy proves nothing about it."""
+    state, original = _original(tmp_path)
+    with pytest.raises(PromotionRefused, match="does not stage for snappy: .*could not be drawn"):
+        promote(state, repaired=_repaired(tmp_path, original), engine="snappy")
 
 
 def test_the_refusal_names_the_engine_and_the_kernels_own_words(tmp_path, staging_fails):

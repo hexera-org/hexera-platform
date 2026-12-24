@@ -87,18 +87,26 @@ def tessellate_to_stl(geom_path, out_stl, *, prepared=None, angular_deflection: 
         if geom_path.resolve() != out_stl.resolve():
             _sh.copy2(geom_path, out_stl)
         return out_stl
+    return draw(geom_path, out_stl, _occ_to_metres(prepared).ScaleFactor(), angular_deflection=angular_deflection,
+                linear_deflection=linear_deflection)
+
+
+def draw(geom_path, out_stl, to_metres: float, *, angular_deflection: float = 0.2, linear_deflection: float | None = None) -> Path:
+    """The CAD's faces in triangles, in metres (`to_metres`: metres per unit of what the kernel reads)."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Trsf
     from OCP.StlAPI import StlAPI_Writer
 
     from meshpipeline.cad.occ_box import mesh_to_size
     shape = read_cad_shape(geom_path)
-    trsf = _occ_to_metres(prepared)
+    trsf = gp_Trsf()
+    trsf.SetScaleFactor(float(to_metres))
     shape = BRepBuilderAPI_Transform(shape, trsf, True).Shape()
     # the deflection follows the part's REAL size (cad/occ_box.mesh_to_size), not OpenCascade's
     # loose envelope: a Supra whose envelope read 4.3x too big was meshed 4.3x too coarse
     mesh_to_size(shape, 1.0 / 2500.0, angular_deflection, linear_deflection=linear_deflection)
     StlAPI_Writer().Write(shape, str(out_stl))
-    return out_stl
+    return Path(out_stl)
 
 
 # The declaration-vs-face tolerance of opening selection: the same symmetric 25% area band

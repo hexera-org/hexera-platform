@@ -275,9 +275,9 @@ def _restaged(ws: Path, intake_patches) -> Surface | None:
     import tempfile
 
     from meshpipeline.cad.internal_surface import stage_internal_surface
+    from meshpipeline.cad.staged_surface import drawn
     from meshpipeline.engines.workspace_facts import read_input_kind
-    src = ws / "input.stl"
-    if not src.exists() or not intake_patches:
+    if not intake_patches or not (src := drawn(ws)).exists():
         return None
     # the same file and openings stage the same boundary: every attempt of a run (each engine) asks for it, and
     # one staging is a minute or more (batch 7 abc 00145189: 225 s in the cfMesh attempt's gate, after 209 s in
@@ -503,8 +503,9 @@ def cad_reference(workspace, flow: str, intake_patches=None, cell: float = 0.0) 
         got = brep_reference(ws, cell)
         if got is not None:
             return got[0], BREP_SOURCE, True
-    if (ws / "input.stl").exists():
-        return read_stl(ws / "input.stl"), "the uploaded geometry (metres)", True
+    from meshpipeline.cad.staged_surface import drawn
+    if (surface := drawn(ws)).exists():
+        return read_stl(surface), "the uploaded geometry (metres)", True
     return _empty(), "", False
 
 
@@ -512,8 +513,8 @@ def cad_reference(workspace, flow: str, intake_patches=None, cell: float = 0.0) 
 # the CAD solid itself (a solid part: an FEA mesh)
 # #
 
-#: VER-new7 (placeholder id): A SOLID PART IS HELD TO ITS CAD SOLID, NEVER TO THE STAGING'S PICTURE OF IT. The staged
-#: input.stl is "a picture of that B-rep for the report and review" (gmsh_runner._stage_here): drawn by curvature
+#: VER-new7 (placeholder id): A SOLID PART IS HELD TO ITS CAD SOLID, NEVER TO A DRAWING OF IT MADE FOR ANOTHER PURPOSE. The
+#: staging's picture of it was drawn by curvature
 #: alone, a thin propeller blade came out at 4,030 triangles whose flat chords cut 12.1% of its volume away
 #: (8,254.8 mm3 against the B-rep's exact 9,256.8). Held to that picture, a mesh lying on the CAD to 0.0003 mm read
 #: "12.1% larger than your CAD" and "5.6% of the surface more than one element away" (Areen's live run 2, 15 Dec).

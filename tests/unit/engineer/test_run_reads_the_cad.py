@@ -59,14 +59,14 @@ def test_a_reading_of_another_copy_is_never_taken_for_the_staged_files(tmp_path)
     from meshpipeline.engines import fea_engineer as FE
     (tmp_path / "scene").mkdir()
 
-    def record(unit, diag, **said):
-        (tmp_path / "scene" / "scene.json").write_text(json.dumps({"diag_mm": diag, "loaded": {"unit_to_mm": unit}}))
+    def record(unit, **said):
+        (tmp_path / "scene" / "scene.json").write_text(json.dumps({"loaded": {"unit_to_mm": unit}}))
         (tmp_path / "session.json").write_text(json.dumps(said))
-        return FE._read_of(tmp_path, "abc", 0.12)
-    assert record(1000.0, 120.0, scene_from={"file": "staged", "sha256": "abc"}) == 1000.0
-    assert record(1.0, 120.0) is None                                                   # nobody wrote down which file
-    assert record(1.0, 120.0, scene_from={"file": "upload", "sha256": "other"}) is None
-    assert record(1.0, 0.12, scene_from={"file": "staged", "sha256": "abc"}) is None    # this file, at another size
+        return FE._read_of(tmp_path, "abc", 1000.0)
+    assert record(1000.0, scene_from={"file": "staged", "sha256": "abc"})
+    assert not record(1000.0)                                                           # nobody wrote down which file
+    assert not record(1000.0, scene_from={"file": "upload", "sha256": "other"})
+    assert not record(1.0, scene_from={"file": "staged", "sha256": "abc"})              # this file, in another unit
 
 
 def test_a_triangle_file_is_read_as_its_surface(tmp_path):

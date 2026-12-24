@@ -1,8 +1,12 @@
-# Responsibility: Turn verified execution geometry into the metre-normalised surface an engine stages.
-# Boundaries: it stages what was approved, under the engine's declared filename; it never reinterprets the unit.
+# Responsibility: Turn verified execution geometry into what an engine meshes: the part staged for a run (stage_part), or its
+#   metre-normalised surface (prepare_surface).
+# Boundaries: it stages what was approved, under the engine's declared filename; it never reinterprets the unit. A CAD's triangles
+#   are drawn when somebody asks for them (cad/staged_surface).
 from __future__ import annotations
 
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from meshpipeline.cad.normalise import AlreadyMetres
@@ -23,6 +27,37 @@ class UnsupportedSurfaceSource(RuntimeError):
     pass
 
 
+def stage_part(geometry, workspace, *, engine: str, stage_timeout_s: float | None = None) -> None:
+    """THE PART AS A RUN'S MESHER TAKES IT, AND NO MORE: a CAD file as the engine stages the part itself (its `stage_part`), an
+    uploaded surface in metres. An engine that says nothing of its own stages the surface with it (prepare_surface)."""
+    from meshpipeline.cad.staged_surface import path
+    from meshpipeline.engines.runtime import get_engine
+
+    ws = Path(workspace)
+    own = getattr(get_engine(engine), "stage_part", None) if geometry is not None else None
+    if own is None or geometry_kind(geometry.path) is not GeometryKind.cad:
+        prepare_surface(geometry, path(ws), engine=engine, stage_timeout_s=stage_timeout_s)
+        return
+    ws.mkdir(parents=True, exist_ok=True)
+    with _ours_when_unusable():
+        own(geometry.path, ws, prepared=_consumed_state(geometry, Path(geometry.path).suffix.lower()), stage_timeout_s=stage_timeout_s)
+
+
+@contextmanager
+def _ours_when_unusable() -> Iterator[None]:
+    # A coordinate-state violation is OUR defect, not the user's, and it must leave this boundary
+    # classified. An unclassified RuntimeError from here reaches the run entry as an unexplained
+    # internal failure, which is how the metre-override refusal read to everyone who hit it.
+    try:
+        yield
+    except (CoordinateStateError, AlreadyMetres) as exc:
+        from meshpipeline.contracts.geometry_source import GeometrySourceError
+        from meshpipeline.errors import FailureClass
+        raise GeometrySourceError(
+            f"this geometry's coordinate state is not usable: {exc}",
+            failure_class=FailureClass.INTERNAL) from exc
+
+
 def prepare_surface(geometry, destination, *, engine: str = "",
                     stage_timeout_s: float | None = None) -> PreparedSurface:
     if geometry is None:
@@ -38,10 +73,7 @@ def prepare_surface(geometry, destination, *, engine: str = "",
     # surface an engine reads natively (VTP). Which one decides who tessellates.
     kind = geometry_kind(src)
 
-    # A coordinate-state violation is OUR defect, not the user's, and it must leave this boundary
-    # classified. An unclassified RuntimeError from here reaches the run entry as an unexplained
-    # internal failure, which is how the metre-override refusal read to everyone who hit it.
-    try:
+    with _ours_when_unusable():
         consumed = _consumed_state(geometry, suffix)
 
         if kind is GeometryKind.surface and suffix == ".stl":
@@ -56,12 +88,6 @@ def prepare_surface(geometry, destination, *, engine: str = "",
         else:
             # any other surface is turned into the canonical STL first, then scaled like one
             _prepare_converted_surface(src, dest, consumed)
-    except (CoordinateStateError, AlreadyMetres) as exc:
-        from meshpipeline.contracts.geometry_source import GeometrySourceError
-        from meshpipeline.errors import FailureClass
-        raise GeometrySourceError(
-            f"this geometry's coordinate state is not usable: {exc}",
-            failure_class=FailureClass.INTERNAL) from exc
 
     return PreparedSurface(
         path=dest,

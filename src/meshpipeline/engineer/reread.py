@@ -36,7 +36,7 @@ AS_TRIANGLES = ("The CAD kernel's own triangles of this file's faces are read, a
                 "measured on them; fillet radii and hole diameters are approximate.")
 #: the file part_input.skin_of writes them to
 SKIN_FILE = "part_skin.stl"
-#: this file run as a program: the staged part's own box and diagonal, and the file it writes them to (fea_engineer.staged_box)
+#: this file run as a program: the staged part's own box and diagonal, and the file it writes them to (engines/fea_driver.box_apart)
 BOX, BOX_FILE = "box", "part_box.json"
 NOT_READ = ("Nothing has read this file here yet, so none of its faces, edges or parts is known and nothing can be meshed. "
             "What stopped the reading: ")
@@ -241,18 +241,8 @@ def _closed(cad: Path, k: float, here: Path, reading: dict[str, Any], undo: list
 
 
 def read(route: Any, here: Path) -> Path:
-    """The scene of what the route opens now, in the part's real millimetres (`part_diag_m`: its size the run measured)."""
-    from meshpipeline.engines.fea_engineer import mm_factor
-
-    path = Path(route.scene(here))
-    size = float(getattr(route, "part_diag_m", 0.0) or 0.0)
-    if size > 0:
-        k = mm_factor(float(json.loads(path.read_text(encoding="utf-8")).get("diag_mm") or 0.0), size)
-        if abs(k - 1.0) > 1e-9:
-            route.k *= k
-            shutil.rmtree(here / "scene", ignore_errors=True)
-            path = Path(route.scene(here))
-    return path
+    """The scene of what the route opens now, in the part's real millimetres (`route.k`: the staging says the unit)."""
+    return Path(route.scene(here))
 
 
 # ------------------------------------------------------------------------- the part while nothing has read it ----

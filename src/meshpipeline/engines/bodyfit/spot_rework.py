@@ -49,11 +49,24 @@ def box_of(c: dict) -> tuple[np.ndarray, np.ndarray] | None:
     return None
 
 
+def aspect_in(log: str) -> float | None:
+    """The last worst aspect ratio in checkMesh's log: "Max aspect ratio = N OK.", or, past checkMesh's own bar, the only line it then
+    writes: "***High aspect ratio cells found, Max aspect ratio: N, number of cells M". None where it wrote neither (it leaves the
+    number out of a mesh with open cells)."""
+    for line in reversed(log.splitlines()):
+        _, sep, rest = line.partition("Max aspect ratio")
+        if sep:
+            try:
+                return float(rest.lstrip(" =:").split()[0].rstrip(","))
+            except (IndexError, ValueError):
+                continue
+    return None
+
+
 def _aspect(log: Path) -> float | None:
     try:
-        rows = [ln.partition(_ASPECT)[2] for ln in log.read_text(errors="replace").splitlines() if _ASPECT in ln]
-        return float(rows[-1].split()[0].rstrip(",")) if rows else None
-    except (OSError, ValueError, IndexError):
+        return aspect_in(log.read_text(errors="replace"))
+    except OSError:
         return None
 
 
@@ -218,7 +231,7 @@ def _try(ws: Path, m: dict, patches: list[dict], S: dict, c: dict, said: dict, *
                 LR.stopped(rec, "check_failed", f"checkMesh found what it did not before ({new}), so it was undone")
                 return rec, None
         else:
-            # (the one figure the record has from the log alone: hexcore._checkmesh_aspect reads the last)
+            # (the one figure the record has from the log alone: aspect_in reads the last)
             with (ws / "log.checkMesh").open("a", encoding="utf-8") as fh:
                 fh.write(f"\nThe cells round the change checked by themselves: {_ASPECT}{q['max_aspect_ratio']} OK.\n")
     except BaseException:

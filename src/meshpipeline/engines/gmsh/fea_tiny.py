@@ -42,6 +42,7 @@ from __future__ import annotations
 import math
 import sys
 
+from meshpipeline.engines.gmsh import as_one
 from meshpipeline.engines.gmsh.flat_face import own_way
 
 #: MESH-9: a face narrower, or an edge shorter, than this share of the local planned element size is
@@ -455,13 +456,11 @@ def apply(gmsh, merges: dict) -> None:
     for s, n in merges["faces"].items():
         regions.setdefault(int(n), [int(n)]).append(int(s))
     for ss in regions.values():
-        gmsh.model.mesh.setCompound(2, sorted(ss))
-        own_way(gmsh, ss)
+        own_way(gmsh, as_one.join(gmsh, ss))
     for s in merges.get("alone") or []:
-        gmsh.model.mesh.setCompound(2, [int(s)])
-        own_way(gmsh, [int(s)])
+        own_way(gmsh, as_one.join(gmsh, [s]))
     for ch in merges.get("chains") or []:
-        gmsh.model.mesh.setCompound(1, sorted(int(c) for c in ch))
+        as_one.join_curves(gmsh, ch)
     print(f"[GMSH-FEA] tiny faces meshed as part of a neighbour ({RULE}): {merges['faces']}; "
           f"curves meshed through: {merges.get('chains')}", file=sys.stderr)
 

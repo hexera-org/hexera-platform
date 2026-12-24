@@ -1635,32 +1635,59 @@ def read_box(ws: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return z["points"].astype(float), z["tris"].astype(np.int64), z["patch"].astype(np.int64)
 
 
+def _hang_together(tris: list[np.ndarray]) -> np.ndarray:
+    """The faces of a wall (each its triangles) that hang together over edges only two triangles meet at, twice over: number k is face
+    k as it is wound, k + n the same face turned. Two of one number agree, across their common edge, about which side is out."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    n, T = len(tris), np.vstack(tris)
+    of = np.tile(np.repeat(np.arange(n), [len(t) for t in tris]), 3)
+    e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]])
+    _u, k, times = np.unique(np.sort(e, axis=1), axis=0, return_inverse=True, return_counts=True)
+    k = np.asarray(k).ravel()
+    order = np.argsort(k, kind="stable")
+    i, j = order[times[k[order]] == 2].reshape(-1, 2).T
+    a, b, one_way = of[i], of[j], n * (e[i, 0] == e[j, 0])
+    row, col = np.concatenate([a, a + n]), np.concatenate([b + one_way, b + n - one_way])
+    return connected_components(coo_matrix((np.ones(len(row)), (row, col)), shape=(2 * n, 2 * n)), directed=False)[1]
+
+
 def _orient(gmsh, X, T, per, fluid: bool = False) -> int:
     """Every CAD face's triangles out of the body: a few points just off each face's largest triangles, tested
     inside or outside the closed shell (the lab's test); a face whose points fall inside is turned. `fluid`: the
     shell is the fluid's (box less body), and a face whose points fall OUTSIDE it is turned - every face then faces
-    into the fluid."""
+    into the fluid. No point goes past the wall across from it, and faces that hang together answer together: in a gap thinner than
+    the step the point stood in the other part, and both faces of the gap were turned into their parts (23 Dec: 0.0101 mm between
+    two parts, 272 broken cells in the finished mesh)."""
     import pyvista as pv
+
+    from meshpipeline.cad.nearest_triangle import ahead
     shell = pv.PolyData(X, np.hstack([np.full((len(T), 1), 3), T]).ravel())
     diag = float(np.linalg.norm(X[T.ravel()].max(axis=0) - X[T.ravel()].min(axis=0)))
-    tests, owners = [], []
-    for s, t in per.items():
-        if not len(t):
-            continue
+    faces = [s for s, t in per.items() if len(t)]
+    middles, ways, steps, of = [], [], [], []
+    for i, s in enumerate(faces):
+        t = per[s]
         a, b, c = X[t[:, 0]], X[t[:, 1]], X[t[:, 2]]
         n = np.cross(b - a, c - a)
         area = 0.5 * np.linalg.norm(n, axis=1)
         k = np.argsort(-area)[:5]
         nn = n[k] / np.maximum(np.linalg.norm(n[k], axis=1)[:, None], 1e-30)
-        eps = np.minimum(1e-3 * diag, 0.05 * np.sqrt(area[k]))[:, None]
-        tests.append((a[k] + b[k] + c[k]) / 3 + eps * nn)
-        owners += [s] * len(k)
-    sel = pv.PolyData(np.vstack(tests)).select_enclosed_points(shell, tolerance=1e-9, check_surface=False)
+        middles.append((a[k] + b[k] + c[k]) / 3)
+        ways.append(nn)
+        steps.append(np.minimum(1e-3 * diag, 0.05 * np.sqrt(area[k])))
+        of += [i] * len(k)
+    at, way, step, hair = np.vstack(middles), np.vstack(ways), np.concatenate(steps), 1e-7 * diag
+    step = np.minimum(step, (hair + ahead(at + hair * way, way, X[T], diag)) / 2)
+    sel = pv.PolyData(at + step[:, None] * way).select_enclosed_points(shell, tolerance=1e-9, check_surface=False)
     inside = np.asarray(sel["SelectedPoints"]).astype(bool)
     if fluid:
         inside = ~inside
-    owners_a = np.asarray(owners)
-    flip = [s for s in per if (owners_a == s).any() and inside[owners_a == s].mean() > 0.5]
+    n, way = len(faces), _hang_together([per[s] for s in faces])
+    own = np.bincount(of, np.where(inside, 1.0, -1.0), n)
+    # (each face as all of its piece say; by itself where a piece can't agree)
+    says = np.where(way[:n] == way[n:], own, np.bincount(way, np.concatenate([own, -own]), 2 * n)[way[:n]])
+    flip = [s for s, k in zip(faces, says, strict=True) if k > 0]
     if flip:
         gmsh.model.mesh.reverse([(2, s) for s in flip])
     return len(flip)

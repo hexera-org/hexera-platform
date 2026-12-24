@@ -24,6 +24,7 @@ from meshpipeline.engineer import spot as SPOT
 from meshpipeline.engineer.gmsh_prep import surfaces
 from meshpipeline.engineer.routes import stands as ST
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, ended, exit_words, run_child, write_json
+from meshpipeline.engines.gmsh import as_one
 from meshpipeline.engines.gmsh.driver import SICN_FLOOR
 from meshpipeline.engines.gmsh.fea_tiny import TINY_SHARE
 from meshpipeline.engines.gmsh.flat_face import made_itself, own_way
@@ -722,11 +723,13 @@ def _own_pass(gmsh, c: dict[str, Any], result: dict[str, Any]) -> None:
             # THE MEND AIMS AT THE FLOOR THE ENGINEER WORKS TO (17 Dec, a 255-face IGES: 25 elements under the corner
             # scaled Jacobian 0.1 stayed, because the mend aimed only at the aspect and dihedral limits): the corner
             # scaled Jacobian floor is one of its targets too
-            recs = MEND.mend_shapes_model(gmsh, vols, targets=[
+            # (this model is in millimetres: the mend tells its places from metres times `scale`)
+            recs = MEND.mend_shapes_model(gmsh, vols, scale=1000.0, targets=[
                 {"id": "floor", "figure": "scaled_jacobian", "op": ">=", "target": float(SHAPE_FLOOR)}])
             fixed = sum(int(r.get("mended") or 0) + int(r.get("moved_inside") or 0) + int(r.get("moved_on_cad") or 0)
                         for r in recs)
-            words = (f"the local mend changed {fixed:,} node(s) or element(s) round the worst shapes"
+            words = ("; ".join(w for w in (f"the local mend changed {fixed:,} node(s) or element(s) round the worst shapes",
+                                           MEND.holes_words(recs)) if w)
                      if recs else "the local mend found no element past the shape limits")
     except Exception as exc:      # noqa: BLE001 - the mesh as it was, said
         result["applied"].append({"id": c.get("id"), "op": "optimise", "done": False,
@@ -753,7 +756,7 @@ def _compounds(gmsh, controls: list[dict[str, Any]], result: dict[str, Any]) -> 
                                       "note": "not applied: " + apart + "; each face was meshed on its own"})
             continue
         try:
-            gmsh.model.mesh.setCompound(2, tags)
+            tags = as_one.join(gmsh, tags)
             own_way(gmsh, tags)
             result["applied"].append({"id": c.get("id"), "op": "mesh_faces_as_one", "done": True,
                                       "note": "faces " + ", ".join(f"F{t}" for t in tags) + " meshed as one"})
@@ -1223,7 +1226,7 @@ def _volume(gmsh, volume_factor: float, notes: list[str] | None = None, settle: 
     crosses itself stops the build (engineer/spot), and is meshed finer only when `mend`, Opus's own fix "finer", asks for it; `as_is`, its "fill_with": filled
     as it stands (a mesher gets through some crossings, a flat sliver's above all)."""
     from meshpipeline.engineer import surface_tips as TIPS
-    from meshpipeline.engineer.gmsh_prep import generate_volumes, keep_surface, surface_once
+    from meshpipeline.engineer.gmsh_prep import generate_volumes, keep_surface, one_mesh, surface_once
 
     def fill() -> None:
         generate_volumes(gmsh)
@@ -1232,6 +1235,7 @@ def _volume(gmsh, volume_factor: float, notes: list[str] | None = None, settle: 
 
     surface_once(gmsh)
     _held(gmsh, notes, as_is)
+    one_mesh(gmsh)
     if mend:
         _uncross(gmsh, notes, settle, mend, row)
     TIPS.measure(gmsh)
@@ -1274,7 +1278,7 @@ def _edges(gmsh, folder: Any) -> None:
     from meshpipeline.engineer.gmsh_prep import from_triangles
     if folder is None or from_triangles(gmsh):          # (those faces hold a mesh from the start)
         return
-    gmsh.model.mesh.generate(1)
+    as_one.curves(gmsh)
     SPOT.keep(gmsh, folder, SPOT.EDGES)
 
 
@@ -2190,8 +2194,11 @@ def main(argv: list[str]) -> int:
         _scene(job)
     elif verb == "build":
         from meshpipeline.engines.signs_of_life import leave_marks
-        leave_marks(job["out"], "solid")            # (engineer/surface_watch tells a quiet step that works by them)
-        _build(job)
+        marks = leave_marks(job["out"], "solid")    # (engineer/surface_watch tells a quiet step that works by them)
+        try:
+            _build(job)
+        finally:
+            marks.set()
     elif verb == "fine":
         _fine(job)
     else:

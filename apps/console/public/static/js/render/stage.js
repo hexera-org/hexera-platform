@@ -41,6 +41,8 @@ import { NUMBERS_ONLY, pictureSrc, reviewEnd, reviewHtml } from "./review_row.js
 // the plan card's mesh rows in plain words, and the checks a user can act on
 import { cardChecks, planRows } from "./plan_card.js";
 import { STOPPED_HTML, markHtml } from "./thinking.js";
+// the button beside the line that a mesh of the run is ready
+import { useMesh } from "./use_mesh.js";
 const Run = createRunProgress();
 /* the progress box's header while a change to a delivered mesh is applied (Stage.changeRun) */
 export const CHANGE_TITLE = "Applying your change";
@@ -65,6 +67,10 @@ export function setResultHandler(fn) { onResult = fn || (() => {}); }
    run; asking them to confirm and calling the API belong to the application, not the renderer. */
 let onCancel = () => {};
 export function setCancelHandler(fn) { onCancel = fn || (() => {}); }
+/* ...and the same for a ready mesh of the run the page is attached to: () -> {list, take} for that run (use_mesh.js), null
+   where there is none. */
+let readyMeshes = () => null;
+export function setReadyHandler(fn) { readyMeshes = fn || (() => null); }
 /* NOTE-42: THE PLAN CARD'S NUMBERS FOLLOW WHAT WAS TYPED. The card was drawn with the reply, before the typed sizes
    were costed (the cost lands with the checklist's poll), and never drawn again: it showed "Base size 11.5 mm: our
    default ... about 360k" while the run built 103k at the 5 mm typed (K01, 11 Dec). Told each time the cost lands or
@@ -144,6 +150,7 @@ export const Stage = {
     this._reset();},
   // what belongs to one run, cleared for the next
   _reset(){
+    this._dropTake();this._live=false;
     this.nodes={};this.rows=null;this.proc=null;this.tl=null;
     // the run started (or a new conversation): the card's model gives its GL context back
     clearTimeout(this._pmTimer);if(this._pmDrop)this._pmDrop();this._pm=null;
@@ -536,14 +543,14 @@ export const Stage = {
     this._tick=setInterval(()=>{
       const c=p.querySelector('.proc-clock');
       if(c&&!this.finished)c.textContent=fmtDur(this._shownMs(this.serverNow()-this.t0));
-      Object.values(this.rows||{}).forEach(r=>{if(r.state==='active')r.dur.textContent=fmtDur(this._capped(r.spent+Math.max(0,this.serverNow()-r.t0)));});
+      Object.values(this.rows||{}).forEach(r=>{if(r.state==='active')r.dur.textContent=fmtDur(this._capped(r.spent+Math.max(0,(r.over||this.serverNow())-r.t0)));});
       if(!this.finished&&(this._lineTick=(this._lineTick||0)+1)%2===0){this.drawLive();
         if(this._rr&&this._rr.state==='active')this._drawRepairLive();}
     },500);
     this.drawLive();
     // the box appears where the run started: in view, whatever the reader was looking at
     this.scrollBottom(true);},
-  _drawRows(){this.tl.innerHTML='';this.rows={};ROWS.forEach(d=>{this.rows[d.key]=this._row(d);});this.nodes=this.rows;},
+  _drawRows(){this._dropTake();this.tl.innerHTML='';this.rows={};ROWS.forEach(d=>{this.rows[d.key]=this._row(d);});this.nodes=this.rows;},
   /* THE RUN MOVED TO ANOTHER MACHINE (core/run_rows.moves): nothing of it runs until that one is up, and it starts over
      there. So do its steps, in the same box under the same clock: the box said "Reviewing the mesh" through the wait and
      the whole second run. What is said of the move is the live line while nothing runs, and stays on the step the run
@@ -558,7 +565,7 @@ export const Stage = {
     n.innerHTML=`<div class="tl-dot"></div>
       <div class="tl-name"><span class="nm">${esc(d.title)}</span><span class="ct"></span>
         <span class="dur"></span><span class="tl-chev" hidden title="Show the steps">∨</span></div>
-      <div class="rr-said"></div><div class="rr-live" hidden></div>
+      <div class="rr-said"></div>${d.key==='build'?'<div class="rr-take" hidden></div>':''}<div class="rr-live" hidden></div>
       <div class="tl-body"><div class="tl-inner"></div></div>`;
     const row={key:d.key,agent:d.key,el:n,body:n.querySelector('.tl-inner'),dot:n.querySelector('.tl-dot'),
       ct:n.querySelector('.ct'),dur:n.querySelector('.dur'),chev:n.querySelector('.tl-chev'),
@@ -586,7 +593,40 @@ export const Stage = {
   /* THE RUN'S STEP LOG COULD NOT BE READ BACK (main.js replay): the steps in this box are incomplete. Said in the box's
      own header when the run ends (wave 9: a run's missing steps show in its run block, never as an assistant bubble) */
   stepsMissing(){this.ensureProc();this._stepsMissing=true;},
-  showCancel(){const b=this.proc?.querySelector('#proc-cancel');if(b)b.hidden=false;},
+  showCancel(){const b=this.proc?.querySelector('#proc-cancel');if(b)b.hidden=false;this._live=true;this._offer();},
+  /* A MESH IS READY WHILE THE RUN GOES ON (engineer/ready_mesh.LINES): one line on "Creating the mesh", kept under its steps
+     until the run ends, and beside it the button that takes the mesh (use_mesh.js). In an element of their own: the steps
+     are drawn again at every word, and a list held open must not close with them. */
+  _drawReady(row){const el=row.el.querySelector('.rr-take'),on=!!row.ready&&!this._ended;let p=el.querySelector('.rr-ready');
+    el.hidden=!on;
+    if(!on){this._dropTake();el.replaceChildren();return;}
+    if(!p){p=document.createElement('p');p.className='rr-line rr-ready';p.setAttribute('role','status');el.prepend(p);}
+    if(p.textContent!==row.ready)p.textContent=row.ready;},
+  // the button is for a run this page is attached to live, as Cancel is: one read back has nothing left to take
+  _offer(){const b=this.rows&&this.rows.build;if(!b||!b.ready||!this._live||this._ended)return;
+    if(!this._take){const run=readyMeshes();if(!run)return;
+      this._take=useMesh({...run,said:w=>this._buildOver(b,w),back:w=>this._goesOn(b,w)});
+      b.el.querySelector('.rr-take').appendChild(this._take.el);}
+    this._take.refresh();},
+  _dropTake(){if(this._take)this._take.close();this._take=null;},
+  /* NO BUILD RUNS IN THIS RUN ANY MORE: the user took a mesh that was ready, or Opus chose the one that goes out. The line says
+     so, and the last build's bar, caption and clock end here; a step it was stopped in is said as stopped, never as done. */
+  _buildOver(row,words){if(this._ended)return;
+    if(words)row.ready=words;
+    row.over=row.over||this.serverNow();
+    const tr=this._tries[this._tries.length-1],last=tr&&tr.steps[tr.steps.length-1];
+    if(last&&last.t1==null)Object.assign(last,{t1:row.over,stopped:!!this.meshBar});
+    this._drawSaid(row);this.drawLive();},
+  /* THE RUN GOES ON AFTER ALL: the mesh they took failed the last check (engineer/session._choice_failed), and `words` say so. Its bar,
+     caption and clock are back; the step the press had stopped goes, for the build it was of is no part of what comes. */
+  _goesOn(row,words){if(this._ended)return;
+    const tr=this._tries[this._tries.length-1],at=()=>tr&&tr.steps[tr.steps.length-1];
+    row.ready=words;row.over=0;
+    if(at()&&at().stopped)tr.steps.pop();
+    if(at())at().again='';
+    if(tr)tr.ended=this.serverNow();
+    this._drawSaid(row);this.drawLive();},
+  meshReady(){return !!(this.rows&&this.rows.build.ready&&!this._ended);},
 
   // THE RUN'S CLOCK IS THE SERVER'S. It counts from when the job was created, not from when this
   // page opened it, and it stops at the time the job ended. A start ahead of this machine's own
@@ -815,7 +855,7 @@ export const Stage = {
       const rest=[...row.lines.entries()].filter(([k])=>k!=='engine').map(([,t])=>t);
       html+=this._factsHtml(row,f,rest);}
     else{
-      if(row.key==='build')html+=this._buildHtml(row)+(row.ready&&!this._ended?`<p class="rr-line rr-ready" role="status">${esc(row.ready)}</p>`:'');
+      if(row.key==='build'){html+=this._buildHtml(row);this._drawReady(row);}
       html+=lines.map(t=>`<p class="rr-line">${esc(t)}</p>`).join('');}
     if(row.waits&&!this._ended)html+=`<p class="rr-line rr-wait" role="status">${esc(row.waits)}</p>`;
     if(!html&&row.state==='done'&&(this._ended||row.skipped||row.key==='design')){
@@ -874,6 +914,8 @@ export const Stage = {
     this._drawSaid(row);},
   _buildStep(row,ev){
     const t=String(ev.text||'').trim(),tr=this._try(),now=this.now(),key=stepOf(ev);
+    // (what the run does once no build runs any more is no step of one)
+    if(row.over){this._fold(row,t);return;}
     let cur=tr.steps[tr.steps.length-1];
     // THE STEPS ONLY GO FORWARD: work that belongs to an earlier step (the hex core fills again after its layers) is
     // what the running step is doing, said in its caption
@@ -883,15 +925,23 @@ export const Stage = {
     if(!cur){cur={key:'ready',t0:now,t1:null};tr.steps.push(cur);}
     const fresh=cur.doing!==t;
     if(fresh){cur.n=null;cur.of=null;cur.unit='';this._fold(row,t);}
+    // A BUILD AFTER THE FIRST goes through steps that stand above as done, so the caption alone says them. Its clock counts from
+    // where its step began in the build at work; between two builds, from where what it says was said first
+    if(cur.t1!=null){const at=BUILD_KEYS.indexOf(cur.again);
+      if(key?BUILD_KEYS.indexOf(key)>at:at<0&&fresh){cur.again=key;cur.since=now;}}
     Object.assign(cur,{doing:t,n:ev.n??cur.n,of:ev.of??(ev.n!=null?null:cur.of),unit:ev.unit||cur.unit||''});
     if(fresh)this._drawSaid(row);},
-  _endBuildSteps(row){
+  _endBuildSteps(row,made){
     const tr=this._tries[this._tries.length-1],last=tr&&tr.steps[tr.steps.length-1];
+    // (it had made its mesh by the time the user took one: nothing was stopped)
+    if(last&&last.stopped&&made)Object.assign(last,{t1:null,stopped:false});
+    if(last)last.again='';      // (the next build is in no step yet)
+    if(tr)tr.ended=this.now();
     if(last&&last.t1==null){last.t1=this.now();if(tr)tr.t1=last.t1;if(row)this._drawSaid(row);}},
   // the build row's lines in view: earlier attempts in one line each, the reason for this one, its heading and steps
   _buildHtml(row){
     const tries=this._tries;if(!tries.length&&row.state!=='active')return '';
-    const noun=this.noun(),cfd=noun==='cells',out=[],live=row.state==='active'&&!this._ended;
+    const noun=this.noun(),cfd=noun==='cells',out=[],live=row.state==='active'&&!this._ended&&!row.over;
     const cur=tries.length?tries[tries.length-1]:{k:1,steps:[],why:''};
     tries.slice(0,-1).forEach(tr=>out.push(`<p class="rr-try-old">${esc(tryHeading(tr.k))} · ${esc(elapsedWords(((tr.t1||this.now())-tr.t0)/1000))}</p>`));
     if(cur.why)out.push(`<p class="rr-try-why">${esc(cur.why)}</p>`);
@@ -899,10 +949,10 @@ export const Stage = {
     const steps=cur.steps.length||!live?cur.steps:[{key:'ready',t0:row.t0||this.now(),t1:null}];
     const li=steps.map(s=>s.t1==null&&live
       ?`<li class="now" data-step="${s.key}"><span class="rs-t">${esc(stepTitle(s.key,noun))}</span><span class="rs-live"></span></li>`
-      :`<li class="${s.failed?'bad':'done'}" data-step="${s.key}"><span class="rs-t">${esc(stepTitle(s.key,noun))}</span><span class="rs-d">${esc(elapsedWords(((s.t1||this.now())-s.t0)/1000))}</span></li>`);
+      :`<li class="${s.failed?'bad':s.stopped?'skip':'done'}" data-step="${s.key}"><span class="rs-t">${esc(stepTitle(s.key,noun))}</span><span class="rs-d">${s.stopped?'stopped':esc(elapsedWords(((s.t1||this.now())-s.t0)/1000))}</span></li>`);
     // a flow mesh that built no boundary layers says so once its volume is done; no other route has the step
     const has=k=>steps.some(s=>s.key===k);
-    if(cfd&&!live&&has('volume')&&!has('layers')&&this._built.size)
+    if(cfd&&!live&&has('volume')&&!has('layers')&&this._built.size&&!steps.some(s=>s.stopped))
       li.splice(steps.findIndex(s=>s.key==='volume')+1,0,`<li class="skip" data-step="layers"><span class="rs-t">${esc(stepTitle('layers',noun))}</span><span class="rs-d">not needed</span></li>`);
     if(li.length)out.push(`<ul class="rr-steps">${li.join('')}</ul>`);
     return out.join('');},
@@ -934,19 +984,21 @@ export const Stage = {
     ROW_KEYS.forEach(k=>{const r=this.rows[k],el=r.liveEl;
       if(k==='repair'&&this._rr)return;      // the repair draws its own (_drawRepairLive)
       const off=()=>{if(!el.hidden){el.hidden=true;el.innerHTML='';el.dataset.sig='';}};
-      if(k!==key){off();return;}
+      if(k!==key||r.over&&!r.waits){off();return;}
       let cap,host=el;
       if(k==='build'&&v.state!=='queued'){
         const tr=this._try(),st=tr.steps[tr.steps.length-1]||{key:'ready',t0:r.t0||t};
         if(!r.saidEl.querySelector('.rs-live'))this._drawSaid(r);
         host=r.saidEl.querySelector('.rs-live')||el;if(host!==el)off();
-        cap=caption({doing:st.doing||stepTitle(st.key,noun),n:st.n,of:st.of,unit:st.unit,noun,elapsed:(t-st.t0)/1000});}
+        cap=caption({doing:st.doing||stepTitle(st.key,noun),n:st.n,of:st.of,unit:st.unit,noun,elapsed:(t-(st.since||st.t0))/1000});}
       else{
         const s=r.now&&r.state==='active'&&r.now.t0>=(r.t0||0)?r.now:null;
         const doing=v.state==='queued'?(String(v.current||'').replace(/…$/,'')||'Waiting for a free machine')
           :s?s.doing:k==='review'&&r.lane==='reviewer'?'Reviewing the mesh against your brief'
           :k==='repair'&&r.prep?'Getting your part ready':RUNNING[k];
-        cap=caption({doing,n:s&&s.n,of:s&&s.of,unit:s&&s.unit,noun,elapsed:(t-((s&&s.t0)||r.t0||this._movedAt||this.t0||t))/1000});}
+        // (a build is over and nothing is said since: from its end, never from the section's start)
+        const end=k==='build'&&(this._tries[this._tries.length-1]||{}).ended;
+        cap=caption({doing,n:s&&s.n,of:s&&s.of,unit:s&&s.unit,noun,elapsed:(t-((s&&s.t0)||end||r.t0||this._movedAt||this.t0||t))/1000});}
       if(r.waits)cap=caption({doing:'Waiting for Opus',elapsed:(t-r.waitsFrom)/1000});
       const sig=JSON.stringify([cap.text,cap.frac==null]);
       host.hidden=false;
@@ -975,9 +1027,10 @@ export const Stage = {
     // a step of the repair said here as well (a run recorded before 18 Dec): its lane has said it, typed
     if(agent==='repair'&&this._rr)return;
     const row=this.node(agent),t=String(ev.text).trim();
-    // A MESH IS READY WHILE THE RUN GOES ON (engineer/ready_mesh.LINES): one line on "Creating the mesh", kept under its
-    // steps until the run ends, whatever the run does next; it is no step and no work of its own
-    if(ev.kind==='ready'){const b=this.rows&&this.rows.build;if(b&&!this._ended){b.ready=t;this._drawSaid(b);}return;}
+    // A MESH IS READY WHILE THE RUN GOES ON (_drawReady): it is no step and no work of its own. Once the user took one,
+    // or Opus chose, that is what the line says, whatever was on its way when they pressed - unless the run says it goes on
+    if(ev.kind==='ready'){const b=this.rows&&this.rows.build;
+      if(b&&!this._ended){if(b.over)this._take.late(t);else{b.ready=t;this._drawReady(b);this._offer();}}return;}
     // OPUS IS OUT OF REACH AND THE RUN WAITS (engineer/reach): in view under the step at work until it answers again
     if(ev.kind==='wait'||ev.kind==='goes_on'){this._awaits(ev.kind==='wait'&&!this._ended?row:null,t);
       if(ev.kind==='goes_on')this._fold(row,t);return;}
@@ -1041,7 +1094,7 @@ export const Stage = {
     const noun=unit||(/^(cells|elements)$/.test(this._unit||'')?this._unit:'cells');
     // WORD-tmp7: the built count in full digits ("32,418", never "32k"): a measured number, not an estimate
     const words=Number.isFinite(n)&&n>0?`${Math.round(n).toLocaleString('en-US')} ${noun}`:'';
-    this._endBuildSteps(this.rows.build);
+    this._endBuildSteps(this.rows.build,!!words);
     if(words)this._line(this.rows.build,'built',`Mesh built: ${words}.`);
     this.meshBar=null;
     // the count said again once the checks have started (the measured one) moves the line, not the run
@@ -1099,7 +1152,7 @@ export const Stage = {
           r.numbersOnly='';
           if(r.gallery){r.gallery.el.remove();r.gallery=null;r.shots=null;}}
         r.waits='';
-        if(k==='build'){r.lines.delete('built');r.lines.delete('say');r.built=false;r.steps=[];r.ready='';}
+        if(k==='build'){r.lines.delete('built');r.lines.delete('say');r.built=false;r.steps=[];r.ready='';r.over=0;}
         if(k==='design'){r.receipt=null;r.lines.clear();}
         const sep=document.createElement('div');sep.className='tl-att';sep.textContent=tryHeading(n);
         r.body.appendChild(sep);});

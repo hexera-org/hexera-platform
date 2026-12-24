@@ -39,7 +39,7 @@ _CM = {
     "faces": re.compile(r"faces:\s+(\d+)"),
     "hexahedra": re.compile(r"hexahedra:\s+(\d+)"),
     "polyhedra": re.compile(r"polyhedra:\s+(\d+)"),
-    "max_non_ortho": re.compile(r"non-orthogonality Max:\s+([\d.]+)"),
+    "max_non_ortho": re.compile(r"non-orthogonality Max:\s+([\d.eE+-]+)"),
     "max_skewness": re.compile(r"[Mm]ax skewness\s*=\s*([\d.eE+-]+)"),
     # checkMesh prints "N highly skew faces detected" ONLY when some exceed the threshold.
     # The COUNT (not the max) is what tells production-grade from broken: a handful of skewed

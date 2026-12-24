@@ -34,7 +34,7 @@ _CM = {
     "polyhedra": re.compile(r"polyhedra:\s+(\d+)"),
     "max_non_ortho": re.compile(r"non-orthogonality Max:\s+([\d.eE+-]+)"),
     "max_skewness": re.compile(r"[Mm]ax skewness\s*=\s*([\d.eE+-]+)"),
-    "max_aspect_ratio": re.compile(r"Max aspect ratio\s*=\s*([\d.eE+-]+)"),
+    "max_aspect_ratio": re.compile(r"Max aspect ratio\s*[=:]\s*([\d.eE+-]+)"),
     "skew_faces": re.compile(r"(\d+)\s+highly skew faces"),
 }
 

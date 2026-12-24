@@ -5,6 +5,17 @@ from __future__ import annotations
 
 import re
 
+#: printed before gmsh is given faces to mesh as one, a line for each group (engines/gmsh/as_one)
+AS_ONE_SAID = "meshed as one: {}"
+
+
+def as_one(log: str) -> list[int]:
+    """The faces of the group gmsh was meshing as one when this log ends; none when it was on something else."""
+    began = log.rfind("\n" + AS_ONE_SAID.format("F"))
+    if began < 0 or "Done meshing 2D" in log[began:]:
+        return []
+    return [int(n) for n in re.findall(r"F(\d+)", log[began + 1:].split("\n", 1)[0])]
+
 
 def fillings(log: str) -> list[str]:
     """The parts of each volume fill the build's log says it began ("P1 P2"), in order."""

@@ -35,6 +35,8 @@ DETAIL_KEYS = {
 ROUND_NUMBERS = ("elements", "nodes", "quality", "under_floor", "size_mm", "growth", "gap_to_cad")
 #: the mesher commands that choose the volume mesher (engineer/controls ops)
 CHOOSE_OPS = ("volume_mesher", "engine", "elements", "structured")
+#: the commands that mesh faces together
+JOIN_OPS = ("small_features", "mesh_faces_as_one")
 #: what each view kind shows and the nodes it belongs to; `mesh` views are never served while the build runs
 VIEW_KINDS = {
     "cad_skin": ("cad",),
@@ -165,7 +167,10 @@ def _surface(row: Mapping[str, Any], node: Mapping[str, Any]) -> dict[str, Any]:
     controls = [c for c in row.get("controls") or [] if isinstance(c, Mapping)]
     surf = _m(row.get("surface"))
     by_part = {str(k): _present(dict(v)) for k, v in _m(numbers.get("parts")).items() if isinstance(v, Mapping)}
-    return _present({"asked": _asked(controls, stage="surface"), "measured": numbers.get("size_mm"),
+    # (which faces are meshed as one is the mesher's to find: how many it joined, or why none, stands with the command)
+    did = {a.get("id"): a.get("note") for a in row.get("applied") or [] if isinstance(a, Mapping) and a.get("op") in JOIN_OPS}
+    asked = [_present({**c, "did": did.get(c.get("id"))}) for c in _asked(controls, stage="surface")]
+    return _present({"asked": asked, "measured": numbers.get("size_mm"),
                      "measured_by_part": {k: v for k, v in by_part.items() if v},
                      "triangles": surf.get("triangles"), "quads": surf.get("quads"), "steps": node.get("steps")})
 

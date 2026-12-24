@@ -54,14 +54,25 @@ def engineer_midrun_key(session: str, name: str) -> str:
     return f"sessions/{session}/engineer/midrun/{name}"
 
 
-def build_trace_key(job: str) -> str:
-    """What one Opus run really did, build by build (engineer/build_trace): the pipeline canvas reads it."""
-    return f"{_PREFIX}/{job}/build_trace.json"
+def study_run(study_id: str, build: int, attempt: int = 1) -> str:
+    """One study worker's run, where a job has its id: under the study's build, one per start of it (a build whose machine was
+    lost starts again with none of the meshes it had)."""
+    return f"studies/{study_id}/b{int(build)}/run{int(attempt)}"
 
 
-def take_ready_key(job: str) -> str:
+def _run(run: str) -> str:
+    return run if "/" in run else f"{_PREFIX}/{run}"
+
+
+def build_trace_key(run: str) -> str:
+    """What one Opus run really did, build by build (engineer/build_trace): the pipeline canvas reads it. `run`: its job's id,
+    or a study worker's (study_run)."""
+    return f"{_run(run)}/build_trace.json"
+
+
+def take_ready_key(run: str) -> str:
     """The mark that the user takes a mesh of this run that is ready (engineer/ready_mesh): written once."""
-    return f"{_PREFIX}/{job}/take_ready.json"
+    return f"{_run(run)}/take_ready.json"
 
 
 def engineer_chat_key(session: str, name: str) -> str:

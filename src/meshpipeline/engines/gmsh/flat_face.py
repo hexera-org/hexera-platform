@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from meshpipeline.engines.gmsh import as_one
+from meshpipeline.engines.gmsh.as_one import empty
 from meshpipeline.engines.gmsh.gmsh_log import named
 
 logger = logging.getLogger(__name__)
@@ -462,7 +464,7 @@ def _gmsh_makes(gmsh, faces: list[int]) -> None:
         while new := set(faces) - given:
             given |= new
             with _only(gmsh, [t for _d, t in gmsh.model.getEntities(2) if t not in given], []):
-                gmsh.model.mesh.generate(2)
+                as_one.generate(gmsh)
             faces = empty(gmsh)
     finally:
         gmsh.option.setNumber("Mesh.MeshOnlyEmpty", was)
@@ -477,7 +479,7 @@ def generate(gmsh, base: int | None, curves: bool = True) -> list[int]:
     try:
         if any(gmsh.model.getType(2, t) in ROUND for _d, t in gmsh.model.getEntities(2)):
             if curves:
-                mesh.generate(1)
+                as_one.curves(gmsh)
             flats = _plan(gmsh, base)
             for w in flats:
                 _put(gmsh, w)
@@ -486,7 +488,7 @@ def generate(gmsh, base: int | None, curves: bool = True) -> list[int]:
         _away(gmsh, flats)
         flats = []
     if not flats:
-        mesh.generate(2)
+        as_one.generate(gmsh)
         return []
     # (read by engines/gmsh/gmsh_log: the log names the face, never its copy)
     copies = [f"F{w.face}={w.copy}" for w in flats]
@@ -496,7 +498,7 @@ def generate(gmsh, base: int | None, curves: bool = True) -> list[int]:
     try:
         with _only(gmsh, [w.face for w in flats], flats), _sizes(gmsh, int(base or 0), flats):
             try:
-                mesh.generate(2)
+                as_one.generate(gmsh)
             except Exception as exc:  # noqa: BLE001 - raised below unless it is a copy's
                 stopped = exc
         for w in flats:
@@ -522,7 +524,3 @@ def generate(gmsh, base: int | None, curves: bool = True) -> list[int]:
 def made_itself(gmsh) -> list[str]:
     """The faces that did not mesh unrolled (ITSELF), as "F12"."""
     return list(gmsh.model.getAttribute(ITSELF)) if ITSELF in gmsh.model.getAttributeNames() else []
-
-
-def empty(gmsh) -> list[int]:
-    return [t for _d, t in gmsh.model.getEntities(2) if not any(len(e) for e in gmsh.model.mesh.getElements(2, t)[1])]

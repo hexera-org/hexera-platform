@@ -882,10 +882,9 @@ async def _attempt(state: PipelineState, *, lane=None) -> dict:
             except TimeoutError:
                 # A PROOF THAT DID NOT FINISH IS NOT A REFUSAL. `PromotionRefused` means the geometry
                 # was judged and found unusable; a clock of OURS running out judged nothing, and
-                # reporting it as a refusal told a customer their sound repair "failed our checks" -
-                # the Formula car, where the proof's own engine staging was still drawing a report
-                # picture nobody meshes (engines/gmsh/gmsh_runner.STAGE_EXTRAS_TIMEOUT_S). The run
-                # still stays on the original, because bytes we never proved may not be promoted.
+                # reporting it as a refusal told a customer their sound repair "failed our checks"
+                # (the Formula car). The run still stays on the original, because bytes we never
+                # proved may not be promoted.
                 logger.warning("node_repair_attempt: the staging proof exceeded %.1fs - continuing on "
                                "the original - job_id=%s", rcfg.CAD_REPAIR_TIMEOUT_S, job_id)
                 from meshpipeline.engines.determinism import note_time_limit

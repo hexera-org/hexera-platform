@@ -1262,7 +1262,8 @@ async def _run_async(req: JobRequest) -> dict:
                 with execution_ownership(ownership, session_factory=AsyncSessionLocal), \
                         abandonment_watch(None if ownership is None else abandonment_watch_for(ownership)), \
                         hold_job_machines(job_id), \
-                        taking_over(job_id, session_id):      # RUN-20: the machine made ready is the job's from now
+                        taking_over(job_id, session_id,       # RUN-20: the machine made ready is the job's from now
+                                    ask=(req.repair_goal or {}).get("goal") != "standalone"):     # (that one builds no mesh)
                     return await run_unless_draining(
                         _run_to_end(graph, await _graph_input(graph), graph_config, jlog=jlog))
             finally:

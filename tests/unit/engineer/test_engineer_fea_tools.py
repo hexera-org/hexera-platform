@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -45,6 +46,9 @@ def test_quadratic_by_default_with_the_solvers_shape_measures_and_walls(tmp_path
     line = {"id": "A1", "measure": {"what": "through_wall"}, "at_least": 1}
     assert ACC.measure(line, mesh, "gmsh") == min(facts["through_wall"].values())
     assert ACC.measure({"measure": {"what": "max_aspect"}}, mesh, "gmsh") == shape["max_aspect"]
+    # (a flow mesh has checkMesh's number, and no tetrahedra measured by themselves)
+    flow = SimpleNamespace(facts={"quality": {"max_aspect_ratio": 1227.27}})
+    assert ACC.measure({"measure": {"what": "max_aspect"}}, flow, "bodyfit") == 1227.27
 
 
 def test_volume_mesher_and_the_products_shape_passes(tmp_path):

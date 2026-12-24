@@ -317,7 +317,7 @@ def held(name: str) -> dict:
     """The decision for a run on the machine its job holds already."""
     m = _by_name(name) or SPEED_MACHINE
     return {**_on_a_vm({}, m, why="speed", words=(
-        f"It runs on a faster machine ({m.cores} cores), made ready while the plan was being discussed.")), "cloud_fits": True}
+        f"It runs on a faster machine ({m.cores} cores).")), "cloud_fits": True}
 
 
 def use_ready(workspace, job_id: str) -> dict | None:
@@ -330,10 +330,12 @@ def use_ready(workspace, job_id: str) -> dict | None:
         return None
     from meshpipeline.contracts import mesh_execution as ME
     m = _by_name(ME.ready_machine(job_id))
+    if m is None and (have or {}).get("where", "cloud_run") == "cloud_run":
+        ME.goes_without()
     if m is None or m.name == (have or {}).get("machine") or float((have or {}).get("process_gib") or 0.0) > usable_gib(m):
         return None
     got = {**_on_a_vm(have or {}, m, why="speed", words=(
-        f"It runs on a faster machine ({m.cores} cores), made ready while the plan was being discussed.")),
+        f"It runs on a faster machine ({m.cores} cores).")),
         "cloud_fits": True}
     write(workspace, got)
     return got

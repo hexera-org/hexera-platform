@@ -401,5 +401,5 @@ def test_the_job_staging_stages_an_iges_with_its_edges_whole(tmp_path):
     path = _c0_face_iges(tmp_path)
     ws = tmp_path / "ws"
     ws.mkdir()
-    _stage_here(gmsh, path, ws / "input.stl", 0.001, extras=True)
+    _stage_here(gmsh, path, ws, 0.001, extras=True)
     assert _count(read_cad(ws / "geometry.brep"), TopAbs_EDGE) == 4

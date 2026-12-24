@@ -547,7 +547,7 @@ def measured(mesh) -> None:
 
 def fixes() -> list[dict[str, Any]]:
     """Every fix made in this run, in order, for the run's record."""
-    return [{k: v for k, v in t.items() if k not in ("spot", "code", "asked")} for t in STATE["tries"]]
+    return [{k: v for k, v in t.items() if k not in ("spot", "code", "asked", "fault")} for t in STATE["tries"]]
 
 
 # ------------------------------------------------------------------------------------------------- a face that stops gmsh
@@ -750,13 +750,20 @@ def add(mesh, tris: np.ndarray, quads: np.ndarray, xyz: np.ndarray, record: dict
 
 
 def close(mesh, face: Path, record: dict, spot: dict[str, Any], a: dict[str, Any]) -> str:
-    """_close, or that our own check of it broke: the answer was then not judged, and may be given again."""
+    """_close, or that our own check of it broke: the answer was then not judged, and may be given again; once it broke the same way on
+    the same answer a second time, that answer counts as tried (else the same question would be asked for ever)."""
     try:
         return _close(mesh, face, record, spot, a)
     except Exception as exc:  # noqa: BLE001 - a fault of ours never ends the mesh nor counts as the answer's
         logger.warning("shell spot: the check of a fix broke", exc_info=True)
         if STATE["tries"]:
-            STATE["tries"][-1]["judged"] = False
+            now, fault = STATE["tries"][-1], f"{type(exc).__name__}: {exc}"
+            again = any(t["spot"] == now["spot"] and t.get("fault") == fault and FX.same_try(t["asked"], now["asked"])
+                        for t in STATE["tries"][:-1])
+            now["fault"] = fault
+            if again:
+                return f"our own check of it broke again in the same way ({fault}), so this answer cannot be used here"
+            now["judged"] = False
         return f"our own check of it broke ({type(exc).__name__}: {exc}), so your answer was not judged and may be given again"
 
 

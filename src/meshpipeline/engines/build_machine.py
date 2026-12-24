@@ -40,6 +40,9 @@ RUN, OUTSIDE = "run", "outside"
 WS_MARK = "@ws"
 #: pass numbers of these runs, apart from the platform's (1, 2, ...) and the hex core's (1000 and up)
 PASS_BASE = 500_000
+#: a machine that has said nothing for this long (it writes its sign of life every minute: runtime/mesh_runner.BEACON_PULSE_S) is
+#: silent itself, so its child's silence says nothing about the child
+MACHINE_QUIET_S = 180.0
 #: how often the machine looks whether the child has ended or is to stop
 LOOK_S = 0.5
 #: how much of the log's end travels at once; a longer burst comes home with the files
@@ -56,6 +59,10 @@ def _next_pass() -> int:
         return PASS_BASE + _count[0]
 
 
+class MachineLost(RuntimeError):
+    """The machines a build ran on were lost, not its mesher: nothing is known against the part, the mesh or the commands."""
+
+
 def job_path(module: str, args: list[str]) -> Path | None:
     """The build's job file when `module args` is a build that may go to the machine, else None."""
     verb = PROGRAMS.get(module)
@@ -66,11 +73,15 @@ def job_path(module: str, args: list[str]) -> Path | None:
 
 def machine_for(module: str, args: list[str]) -> str:
     """The machine this child runs on: the one its job holds, when it is up now; "" = here. Never waited for: a build
-    begins here at once rather than wait for a machine to start."""
+    begins here at once rather than wait for a machine to start. But a job that had one and lost it gets one like it again:
+    its builds were made for that size."""
     from meshpipeline.contracts import mesh_execution as ME
     if job_path(module, args) is None or not ME.mesh_executor_bound():
         return ""
-    return ME.machine_up_now()
+    machine = ME.machine_up_now() or ME.machine_had()
+    if not machine:
+        ME.goes_without()
+    return machine
 
 
 def _named_builds(text: str, builds: Path) -> list[Path]:
@@ -162,15 +173,27 @@ def bring_home(ws: Path, run: Path, build: str) -> None:
         os.replace(p, to) if p.stat().st_dev == to.parent.stat().st_dev else shutil.copy2(p, to)
 
 
+def _noted(result: Path, words: str) -> None:
+    """What the build's result says of where it ran, among its notes. Never raises."""
+    try:
+        res = json.loads(result.read_text(encoding="utf-8"))
+        result.write_text(json.dumps({**res, "notes": [*(res.get("notes") or []), words]}), encoding="utf-8")
+    except (OSError, ValueError):
+        logger.info("a build's result took no note of its machine")
+
+
 class MachineChild:
     """The child as run_watched sees one (subprocess.Popen's wait and kill), running on the machine. `waiting`: it has
-    not started yet, so its quiet is not a stall. `moves`: what it wrote that the log does not show."""
+    not started yet, or its machine itself is silent, so its quiet is not a stall. `moves`: what it wrote that the log does
+    not show. `again`: how often it began anew, its log with it, because its machine was lost."""
 
     def __init__(self, module: str, args: list[str], *, machine: str, log: Path, watch: bool, here: Callable[[], Any]):
         self.log, self.here = log, here
-        self.waiting, self.moves = True, 0
+        self.moves = self.again = 0
         self.local: Any = None
         self.code: int | None = None
+        self.gone = ""                                          # (why no machine ran it to its end)
+        self._spoke: float | None = None                        # (when its machine last gave a sign of life)
         self._at = 0
         self._stop = threading.Event()
         self._run = (module, list(args), machine, watch)
@@ -186,10 +209,12 @@ class MachineChild:
                 raise subprocess.TimeoutExpired("the build on its machine", float(timeout or 0.0))
             if self.code is not None:
                 return self.code
-            # THE MACHINE DID NOT RUN IT (refused, gone, its files not back): the same child, here
-            self.waiting = False
             if self._stop.is_set():
                 return -9
+            if self.gone:
+                raise MachineLost(self.gone)
+            # THE MACHINE DID NOT RUN IT (refused, none to be had, its files not back): the same child, here, and the user knows
+            self._say_here()
             self.local = self.here()
         return int(self.local.wait(timeout=timeout))
 
@@ -198,13 +223,36 @@ class MachineChild:
         if self.local is not None:
             self.local.kill()
 
+    @staticmethod
+    def _say_here() -> None:
+        from meshpipeline.contracts import mesh_progress
+        n = os.cpu_count() or 1
+        mesh_progress.report({"key": "shell_local", "label": "shell_local",
+                              "words": "The mesh machine could not run this build, so it is built on this machine "
+                                       f"({n} core{'' if n == 1 else 's'})"})
+
+    @property
+    def waiting(self) -> bool:
+        return self.local is None and (self._spoke is None or time.monotonic() - self._spoke > MACHINE_QUIET_S)
+
     # -- the machine's word, as it comes
     def stopping(self) -> bool:
         return self._stop.is_set()
 
+    def spoke(self) -> None:
+        """Its machine gave a sign of life, whatever it said."""
+        self._spoke = time.monotonic()
+
+    def lost(self) -> None:
+        """ITS MACHINE IS GONE, and the build goes again from its start on another: what the lost one had written is no part of
+        it, and the silence while the new one starts is no stall."""
+        self._spoke, self._at, self.moves = None, 0, 0
+        self.log.write_bytes(b"")
+        self.again += 1
+
     def heard(self, doc: dict[str, Any]) -> None:
         """The child's log and signs of life from the machine's beacon."""
-        self.waiting = False
+        self.spoke()
         self.moves = int(doc.get("moves") or 0)
         start, text = int(doc.get("from") or 0), str(doc.get("text") or "")
         raw = text.encode("utf-8")
@@ -237,11 +285,16 @@ class MachineChild:
                     if (got.get("vm_ended") or {}).get("why") == "out_of_memory" or got.get("out_of_memory"):
                         self.code, self.ended = -9, "its machine reported that it ran out of memory"    # (this one has less)
                         return
+                    if got.get(ME.MACHINE_LOST_KEY):
+                        self.gone = str(got.get("log_tail") or "")[:300]
+                        return
                 if not isinstance(child, dict):
                     logger.warning("a build was not run on its machine (%s): it runs here",
                                    str((got or {}).get("log_tail"))[:300])
                     return
                 bring_home(ws, run, path.parent.name)
+                if got.get("stage_words"):
+                    _noted(path.parent / "result.json", str(got["stage_words"]))
                 self.code = int(child["code"])
         except Exception as exc:  # noqa: BLE001 - then it runs here
             logger.warning("a build was not run on its machine (%s: %s): it runs here", type(exc).__name__, str(exc)[:300])

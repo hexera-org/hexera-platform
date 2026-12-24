@@ -379,6 +379,20 @@ def _repair_engine_is_v3_unless_a_test_says():
 
 
 @_pytest.fixture(autouse=True)
+def _nobody_asks_compute_engine():
+    """Whether a run's machine is still there is a question to Google (gce_vm.MachineWatch): no test asks it, so it goes
+    unanswered, which says nothing about the machine. A test that needs the answer stands in for `_ask` itself."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import MachineWatch
+
+    before = MachineWatch._ask
+    MachineWatch._ask = lambda self: ""
+    try:
+        yield
+    finally:
+        MachineWatch._ask = before
+
+
+@_pytest.fixture(autouse=True)
 def _review_renders_in_this_process():
     """The review's renderer runs in a child process in the product (sandbox/render_child); the unit
     tier's render fakes are patched into THIS process and would never reach a child. Its own tests

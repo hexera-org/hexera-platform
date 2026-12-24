@@ -94,7 +94,8 @@ export function installStudies(reg, api, opts = {}) {
     shownStudy = id || null;
     try { reg.openWindow && reg.openWindow("study", { study: id }); } catch {}
   }
-  const deps = () => ({ fields, showStudy, showBuild, getBuild });
+  const readyOf = (n) => ({ list: () => call("readyMeshes", sid(), n), take: (build) => call("takeMesh", sid(), n, build) });
+  const deps = () => ({ fields, showStudy, showBuild, getBuild, readyOf });
   const ended = (s) => s && (s.status === "ended" || s.status === "stopped");
 
   /* ------------------------------------------------------------ the cards in the chat */

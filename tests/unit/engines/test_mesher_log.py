@@ -39,6 +39,23 @@ def test_each_gmsh_stage_line_is_read_and_its_closing_line_is_not():
         "done": ("curving", 0.001)}
 
 
+def test_a_surface_drawn_anew_is_the_surface_step_and_a_cad_file_on_the_way_is_no_solver_file():
+    """23 Dec: the page said "Writing the solver files" for half an hour over a surface that was still being drawn."""
+    log = """Info    : Meshing 1D...
+Info    : Meshing 2D...
+Info    : Writing '/work/tmpabc/model.brep'...
+Info    : Done writing '/work/tmpabc/model.brep'
+surface remesh: 213434 triangles, 0.4 to 4 mm across, 0.0172 to 0.15 mm off, folds over 30 deg kept
+[remesh] 105453 splitted,        0 collapsed,    71436 swapped
+Info    : Writing '/work/run/builds/b3/spot_part.msh'...
+Info    : Meshing 3D...
+Info    : Writing '/work/run/builds/b3/mesh.msh'..."""
+    assert [g for ln in log.splitlines() if (g := ML.parse_line(ln).get("stage"))] == ["edges", "surface", "surface", "volume", "writing"]
+    # a build that begins with the redraw (no step of gmsh's before it) says that it is at the surface
+    assert ML.parse_line("surface remesh: 480 triangles, 1 to 4 mm across, 0.1 to 0.1 mm off, folds over 30 deg kept")["stage"] == "surface"
+    assert "stage" not in ML.parse_line("surface remesh: 12 flat triangle(s) taken out")
+
+
 def test_the_count_is_the_created_one_never_a_quality_bucket():
     assert ML.parse_line("Info    :  - 844947 tetrahedra created in 312.4 sec (2704 tets/s)")["elements"] == 844947
     assert "elements" not in ML.parse_line("Info    : 0.00 < quality < 0.10 :       12 elements")

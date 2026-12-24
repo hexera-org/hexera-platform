@@ -70,10 +70,11 @@ def seed_in_metal(ws: Path, rec: dict, state) -> list[float] | None:
                 if cl.State() == TopAbs_IN:
                     return [round(float(v) * 1000.0, 3) for v in pt]
             return None
-        skin = Path(ws) / "input.stl"
+        from meshpipeline.cad.alpha_wrap.inside import material_test
+        from meshpipeline.cad.staged_surface import path
+        skin = path(ws)                          # (no CAD beside the case: the file came as triangles)
         if not skin.exists():
             return None
-        from meshpipeline.cad.alpha_wrap.inside import material_test
         from meshpipeline.cad.stl_io import read_stl_triangles
         from meshpipeline.cad.triangle_solid import outward
         T, _turned = outward(np.asarray(read_stl_triangles(skin), float).reshape(-1, 3, 3))

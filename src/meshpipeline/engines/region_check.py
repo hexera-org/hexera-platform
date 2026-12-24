@@ -340,11 +340,15 @@ MOUTH_RULE = "INS-54"
 def _mouth_kept(ctx, misses: list[dict]) -> list[dict]:
     """The misses left after holding each delivered port to the mouth's own outline at its confirmed place
     (cad/alpha_wrap/inside.mouth_areas on the run's surface); the ports it clears are said in the result."""
+    from meshpipeline.cad.staged_surface import drawn
+    ws = Path(getattr(ctx, "workspace", "") or "")
+    try:
+        src = drawn(ws)
+    except RuntimeError as exc:
+        return [{**m, "mouth": f"the mouth behind it was not measured: {exc}"} for m in misses]
     try:
         from meshpipeline.cad.alpha_wrap.inside import mouth_areas
         from meshpipeline.cad.alpha_wrap.mesh_ops import read_stl
-        ws = Path(getattr(ctx, "workspace", "") or "")
-        src = ws / "input.stl"
         names = {m["name"] for m in misses}
         patches = [p for p in (ctx.intake_patches or []) if isinstance(p, Mapping) and str(p.get("name")) in names]
         if not src.exists() or not patches:
@@ -404,6 +408,7 @@ def gate_port_areas(ctx) -> tuple[bool, str]:
         f"'{m['name']}' is {m['ratio']:g} times the opening "
         f"{'measured on the geometry' if m['expected_from'] == 'measured' else 'you confirmed' if m.get('bound_elsewhere') else 'declared'} "
         f"({m['delivered_m2'] * 1e6:,.0f} mm2 against {m['expected_m2'] * 1e6:,.0f} mm2)"
+        + (f" ({m['mouth']})" if m.get("mouth") else "")
         for m in misses)
     detail = (f"the mesh's {said} - the patch is not that opening: it took in faces round it, or "
               "the mesh fills a different region than the fluid")

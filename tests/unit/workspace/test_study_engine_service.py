@@ -415,3 +415,22 @@ def test_round_results_are_the_round_s_builds_from_the_ledger(eng):
         SS.round_results(st.id, 9)
     with pytest.raises(SS.StudyNotFound):
         SS.get_study("st_nope")
+
+
+# ------------------------------------------------------------------------------------------- a mesh that is ready
+def test_a_working_row_says_a_mesh_of_it_is_ready_until_it_ends_or_loses_its_machine(eng):
+    st = _study()
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2))
+    one, two = (b for _s, b in eng.started)
+    row = lambda b: next(w for w in SS.get_study(st.id).rounds[0].workers if w.build == b)      # noqa: E731
+    SS.worker_ready(st.id, one, "A mesh is ready to use")
+    assert row(one).ready == ""                                  # (it waits: nothing of it can be ready)
+    SS.worker_started(st.id, one)
+    SS.worker_ready(st.id, one, "A mesh is ready to use")
+    assert row(one).ready == "A mesh is ready to use" and row(two).ready == ""
+    assert eng.pushes[-1][1] == "worker" and eng.pushes[-1][2]["worker"]["ready"] == "A mesh is ready to use"
+    SS.worker_ready(st.id, one, "from a start that was lost", attempt=9)
+    assert row(one).ready == "A mesh is ready to use"
+    SS.worker_finished(st.id, one, ok=True, status="passed", numbers={})
+    assert row(one).ready == ""

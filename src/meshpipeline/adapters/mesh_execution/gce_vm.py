@@ -44,6 +44,7 @@ RULE_WALL = "RUN-4"
 END_OUT_OF_MEMORY = "out_of_memory"
 END_DEADLINE = "deadline"
 END_EXIT = "exit"
+END_MACHINE = "machine_stopped"
 END_STOPPED = "stopped"
 #: How many times the VM asks to delete itself, and the pause between asks, before it powers off instead.
 SELF_DELETE_TRIES = 3
@@ -73,8 +74,9 @@ WARM_LABEL = "warm"
 READY_PREFIX = "vm-ready/"
 #: A hold this close to WARM_IDLE_S is not trusted at the take-over: the VM may be ending itself.
 WARM_EDGE_S = 60
-#: How old a VM still booting may be for a run to wait for it, and how long the run waits at most. Past it the VM is
-#: let go and the run goes where it always went.
+#: How old a VM still booting may be for a flow run to wait for it, and how long the run waits at most (a VM is ready 45 to
+#: 56 s after it is asked for: dev-areen, 22 Dec). Then the run goes where it always went; the VM is there for the job's next
+#: one, and let go only past the first.
 READY_WITHIN_S = 240
 READY_WAIT_S = 90
 #: A run on a conversation's VM that its job gives up is stopped by the VM itself (`mesh-stop`: the run's id), which looks
@@ -143,6 +145,10 @@ report_end() {
   esac
 }
 ooms() { dmesg 2>/dev/null | grep -ci 'out of memory' || true; }
+# this machine is being taken away, or shut down: what ends in it now did not end by itself
+going_down() {
+  [ "$(get instance/preempted || true)" = "TRUE" ] || [ "$(systemctl is-system-running 2>/dev/null || true)" = "stopping" ]
+}
 run_one() {
   IFS='|' read -r ID IN OUT ENG T CON _OLD RANKS IMG WALL <<< "$1"
   case "$T" in ''|*[!0-9]*) T=0 ;; esac
@@ -187,6 +193,8 @@ docker run -d --name mesh --cpus "$(nproc)" \
   if [ -z "$WHY" ]; then
     if [ "$KILLED" = "true" ] || { [ "$CODE" = "137" ] && [ "$(ooms)" -gt "$OOM0" ]; }; then
       WHY=__OOM__
+    elif going_down; then
+      WHY=__MACHINE__
     else
       WHY=__EXIT__
     fi
@@ -239,7 +247,7 @@ done
 """.replace("__TRIES__", str(SELF_DELETE_TRIES)).replace("__MARGIN__", str(CONTAINER_MARGIN_S)).replace(
     "__POLL__", str(HOLD_POLL_S)).replace("__STALE__", str(HOLD_STALE_S)).replace("__RULE__", RULE_WALL).replace(
     "__DEADLINE__", END_DEADLINE).replace("__OOM__", END_OUT_OF_MEMORY).replace("__EXIT__", END_EXIT).replace(
-    "__STOPPED__", END_STOPPED).replace("__LOOK__", str(STOP_LOOK_S))
+    "__STOPPED__", END_STOPPED).replace("__MACHINE__", END_MACHINE).replace("__LOOK__", str(STOP_LOOK_S))
 
 
 @dataclass(frozen=True)
@@ -341,7 +349,7 @@ def run_metadata(*, image: str, input_uri: str, output_uri: str, engine: str, ti
 
 def instance_body(*, name: str, zone: str, machine: str, image: str, account: str, input_uri: str,
                   output_uri: str, engine: str, timeout: int, disk_gb: int, holder: str = "",
-                  warm: bool = False) -> dict:
+                  warm: bool = False, job: str = "") -> dict:
     """The instances.insert body (pure: tests read it). A VM held for its job (`holder`) waits for the job's
     next run while the job holds it (hold_url) and lives at least HOLD_LIFETIME_S; one with no holder ends with
     its run."""
@@ -356,6 +364,10 @@ def instance_body(*, name: str, zone: str, machine: str, image: str, account: st
         meta |= {"hold-stale": str(WARM_IDLE_S), "ready-url": ready_url(name),
                  "exchange-bucket": str(provcfg.GCP_MESH_BUCKET or "")}
         labels[WARM_LABEL] = job_label(holder)
+        if job:
+            # (asked for by the conversation's job itself, ask_for_job_vm: the job's from its first moment)
+            labels["job"] = job_label(job)
+            meta |= {"hold-lease": hold_url(job), "hold-stale": str(HOLD_STALE_S)}
     elif holder:
         labels["job"] = job_label(holder)
     # the last backstop past the VM's own stop at the machine's wall (RULE_WALL)
@@ -649,7 +661,7 @@ def _watch_insert(resp, *, token: str) -> str:
 
 
 def _insert(*, name: str, holder: str, machine: str, image: str, account: str, input_uri: str,
-            output_uri: str, engine: str, timeout: int, disk_gb: int, warm: bool = False) -> VmReference:
+            output_uri: str, engine: str, timeout: int, disk_gb: int, warm: bool = False, job: str = "") -> VmReference:
     import requests as _rq
 
     from meshpipeline.adapters.mesh_execution.cloud_run_client import _access_token
@@ -658,7 +670,7 @@ def _insert(*, name: str, holder: str, machine: str, image: str, account: str, i
         zone = f"{provcfg.GCP_REGION}-{suffix}"
         body = instance_body(name=name, zone=zone, machine=machine, image=image, account=account,
                              input_uri=input_uri, output_uri=output_uri, engine=engine, timeout=timeout,
-                             disk_gb=disk_gb, holder=holder, warm=warm)
+                             disk_gb=disk_gb, holder=holder, warm=warm, **({"job": job} if job else {}))
         url = f"https://compute.googleapis.com/compute/v1/projects/{provcfg.GCP_PROJECT_ID}/zones/{zone}/instances"
         try:
             resp = _rq.post(url, json=body, headers={"Authorization": f"Bearer {_access_token()}"}, timeout=60)
@@ -679,7 +691,7 @@ def _insert(*, name: str, holder: str, machine: str, image: str, account: str, i
                 raise MachineRefused(f"no {machine} VM could be started: {refused[:300]}")
             ref = VmReference(f"projects/{provcfg.GCP_PROJECT_ID}/zones/{zone}/instances/{name}")
             logger.warning("mesh for %s runs on a %s VM in %s (%s, %s%s)", engine, machine, zone, name, RULE,
-                           f", held for job {holder}" if holder else "")
+                           f", held for job {job or holder}" if holder else "")
             return ref
         if resp.status_code == 409:
             if holder:
@@ -706,6 +718,9 @@ def trigger_vm(*, input_uri: str, output_uri: str, engine: str, timeout: int, op
     machine = str(decision.get("machine") or "")
     if not machine:
         raise RuntimeError("no machine named for a Compute Engine run")
+    if holder:
+        from meshpipeline.contracts.mesh_execution import machine_settled
+        machine_settled()           # (one asked for at Proceed is there or refused by now: never a second one beside it)
     image, account = _job_container()
     disk_gb = max(MIN_DISK_GB, int(4 * float(decision.get("workspace_gib") or 0.0)) + 50)
     from functools import partial
@@ -789,6 +804,82 @@ def find_vm(name: str, session=None) -> VmReference | None:
     return None if vm is None else _ref(vm)
 
 
+#: a machine in one of these runs nothing any more, or stops now: the run on it is over
+DOWN = frozenset({"STOPPING", "STOPPED", "TERMINATED", "SUSPENDING", "SUSPENDED", "REPAIRING", "DEPROVISIONING"})
+#: ... and one of these may still write a last word
+_STILL_ENDING = frozenset({"STOPPING", "SUSPENDING", "DEPROVISIONING"})
+#: Compute Engine has no machine of that name
+NO_SUCH = "NO_SUCH_MACHINE"
+#: one question may hold the look for the result up this long; one that got no answer is asked again only after ASK_AGAIN_S
+ASK_TIMEOUT_S = 5.0
+ASK_AGAIN_S = 30.0
+#: how long an access token is used again (Google's metadata server gives none with less than five minutes left)
+TOKEN_KEPT_S = 240.0
+
+
+def status_of(ref: VmReference, *, token: str) -> str:
+    """The run's machine as Compute Engine has it now: its status, NO_SUCH, or "" when the answer says neither (refused, too
+    many questions, a fault of theirs). One question; raises when there was no answer at all."""
+    import requests as _rq
+    resp = _rq.get(f"https://compute.googleapis.com/compute/v1/{ref.instance_name}?fields=status",
+                   headers={"Authorization": f"Bearer {token}"}, timeout=ASK_TIMEOUT_S)
+    if resp.status_code == 404:
+        return NO_SUCH
+    return str((resp.json() or {}).get("status") or "") if resp.status_code == 200 else ""
+
+
+class MachineWatch:
+    """IS THE MACHINE OF A RUN STILL THERE, asked of Compute Engine at every look for the run's result. Only its own word that
+    the machine is gone or stopped says so: with no answer nothing is known, and the run's own signs of life count
+    (cloud_run_client.WAIT_STALL_S). `there`: it was seen up already; else a name nobody has yet is a machine still being made,
+    for INSERT_WATCH_S."""
+
+    def __init__(self, ref: VmReference, *, there: bool = False) -> None:
+        self.ref, self._there, self._since = ref, there, time.time()
+        self._token, self._token_at, self._ask_at = "", 0.0, 0.0
+
+    def _ask(self) -> str:
+        """status_of, with a token that is used again for a while."""
+        from meshpipeline.adapters.mesh_execution.cloud_run_client import _access_token
+        now = time.time()
+        if not self._token or now - self._token_at >= TOKEN_KEPT_S:
+            self._token, self._token_at = _access_token(), now
+        return status_of(self.ref, token=self._token)
+
+    def status(self) -> str:
+        """The machine's status, "" with no answer. Never raises."""
+        now = time.time()
+        if now < self._ask_at:
+            return ""
+        try:
+            said = self._ask()
+        except Exception as exc:  # noqa: BLE001 - no answer, whatever kept it away
+            logger.info("mesh VM %s: Compute Engine gave no answer (%s)", self.ref.instance_name.rsplit("/", 1)[-1],
+                        type(exc).__name__)
+            said = ""
+        if not said:
+            self._token, self._ask_at = "", now + ASK_AGAIN_S
+        self._there = self._there or said in LIVE
+        return said
+
+    def lost(self) -> bool:
+        said = self.status()
+        return said in DOWN or (said == NO_SUCH and (self._there or time.time() - self._since >= INSERT_WATCH_S))
+
+    def ended(self) -> bool:
+        """It writes nothing more and its name is free: it is gone (or, lent and so not this run's to delete, stopped)."""
+        said = self.status()
+        return said == NO_SUCH or (self.ref.lent and said in DOWN - _STILL_ENDING)
+
+
+def vm_of_run(output_uri: str) -> VmReference | None:
+    """The machine that was handed this run, when one is found: how a worker that collects another's run knows it. None says
+    nothing (a zone unread, a run on the mesh job)."""
+    run = run_id(output_uri)
+    vm = next((v for v in list_vms() if _meta(v).get("mesh-run", "").partition("|")[0] == run), None)
+    return None if vm is None else _ref(vm)
+
+
 def delete_vm(ref: VmReference, *, why: str) -> bool:
     """Delete a VM whose result nobody will collect. Best effort, never raises."""
     import requests as _rq
@@ -853,23 +944,30 @@ def warm_session_vm(session_id: str, machines: tuple[str, ...]) -> str:
         if not _gone(name):         # (asked on a thread of its own: its name is free once it is gone)
             return "none"
         renew_job_hold(holder, force=True)
+    # (one that is there already was started by another turn of the conversation meanwhile)
+    return {"started": "started", "there": "renewed"}.get(_start_ready(session_id, name, machines)[0], "none")
+
+
+def _start_ready(session_id: str, name: str, machines: tuple[str, ...], *, job: str = "") -> tuple[str, str]:
+    """A VM of the conversation with no run on it, of the first of `machines` Compute Engine does not refuse, `job`'s own when
+    it is named: (what came of it: "started", "there" (its name is taken), "unknown" or "refused"; the machine asked for)."""
     image, account = _job_container()
     for machine in machines:
         try:
-            _insert(name=name, holder=holder, machine=machine, image=image, account=account, input_uri="", output_uri="",
-                    engine="cfd", timeout=0, disk_gb=MIN_DISK_GB, warm=True)
+            _insert(name=name, holder=warm_holder(session_id), machine=machine, image=image, account=account, input_uri="",
+                    output_uri="", engine="cfd", timeout=0, disk_gb=MIN_DISK_GB, warm=True, **({"job": job} if job else {}))
         except _NameTaken:
-            return "renewed"        # (another turn of the conversation started it meanwhile)
+            return "there", machine
         except MachineRefused as exc:
             logger.warning("no %s VM for session %s: %s", machine, session_id, str(exc)[:300])
             continue
         except SubmissionIndeterminate as exc:      # (it may exist: never a second one beside it)
             logger.warning("whether a %s VM was started for session %s is not known: %s", machine, session_id,
                            str(exc)[:300])
-            return "none"
-        return "started"
+            return "unknown", machine
+        return "started", machine
     logger.warning("no VM is made ready for session %s: its run goes where it always went", session_id)
-    return "none"
+    return "refused", ""
 
 
 def _room_for_a_run(vm: dict) -> bool:
@@ -1002,12 +1100,43 @@ def adopt_session_vm(job_id: str, session_id: str) -> str:
                 if _hand_over(vm, {"hold-lease": hold_url(job_id), "hold-stale": str(HOLD_STALE_S)}) \
                         and _set_labels(vm, {"job": job_label(job_id)}) and _taken_back(str(vm.get("name"))):
                     out = _machine_of(vm)
+                    if _says_ready(vm):
+                        _had[str(job_id)] = out
                     logger.warning("job %s takes the %s VM made ready for its conversation (%s, RUN-20)", job_id, out,
                                    vm.get("name"))
                     continue
                 why = "it could not be handed to its job"
         delete_vm(_ref(vm), why=why)
     return out
+
+
+def ask_for_job_vm(job_id: str, session_id: str, machines: tuple[str, ...]) -> str:
+    """RUN-20: PROCEED FOUND NO VM OF ITS CONVERSATION (the user thought for longer than WARM_IDLE_S, or came back days later
+    for a change): one is started for the job itself, as the upload or a turn would have started it, and goes the way of any
+    VM a job took over. Its machine; "" when none can be had. The job has one VM and the conversation one: a job taken up
+    again finds the VM it already has, one a turn starts in the same moment is taken over, and while another job of the
+    conversation works on its VM there is none for this one."""
+    label = job_label(job_id)
+    mine = next((v for v in list_vms() if _job_of(v) == label and str(v.get("status") or "") in LIVE), None)
+    if mine is not None:
+        return _machine_of(mine)
+    name = instance_name("", machines[0], warm_holder(session_id))
+    vm = describe_vm(name)
+    if _job_of(vm) and str((vm or {}).get("status") or "") in LIVE:
+        return ""
+    if vm is not None:
+        if str(vm.get("status") or "") in LIVE and (took := adopt_session_vm(job_id, session_id)):
+            return took
+        delete_vm(_ref(vm), why="it has stopped, and its conversation's next run begins")
+        if not _gone(name):
+            return ""
+    renew_job_hold(job_id, force=True)
+    what, machine = _start_ready(session_id, name, machines, job=job_id)
+    if what == "there":
+        return adopt_session_vm(job_id, session_id)
+    if what == "started":
+        logger.warning("job %s found no VM of its conversation and has a %s starting (%s, RUN-20)", job_id, machine, name)
+    return machine          # (not known whether it started: nothing is said of it, and a build finds it if it did)
 
 
 def _says_ready(vm: dict) -> bool:
@@ -1020,21 +1149,35 @@ def _says_ready(vm: dict) -> bool:
     return raw is not None and bool(vm.get("id")) and str(vm.get("id")) == raw.decode("utf-8", "replace").strip()
 
 
+#: the machine type a job of this worker had up last: when it is gone, the job's next run asks for the same again (had)
+_had: dict[str, str] = {}
+
+
+def had(job_id: str) -> str:
+    """The machine type this job had up last, "" when none was."""
+    return _had.get(str(job_id), "")
+
+
 def ready_machine(job_id: str, *, sleep=time.sleep) -> str:
-    """RUN-20: the machine of the VM this job took over, when a run handed to it now starts at once; "" with none. One
-    still booting is waited for (READY_WAIT_S); one that is late, or stopped, is let go."""
+    """RUN-20: the machine of the VM this job took over, or of the one that took a lost one's place, when a run handed to it
+    now starts at once; "" with none. One still booting is waited for (READY_WAIT_S), and then left for the job's next run;
+    one that has stopped, or never came up (READY_WITHIN_S), is let go."""
     label, waited = job_label(job_id), 0
     while True:
         vm = next((v for v in list_vms() if (v.get("labels") or {}).get("job") == label
-                   and (v.get("labels") or {}).get(WARM_LABEL)), None)
+                   and ((v.get("labels") or {}).get(WARM_LABEL)
+                        or (_meta(v).get("mesh-run") and _machine_of(v) == had(job_id)))), None)
         if vm is None:
             return ""
         up = str(vm.get("status") or "") in LIVE
         if up and (_meta(vm).get("mesh-run") or _says_ready(vm)):
+            _had[str(job_id)] = _machine_of(vm)
             return _machine_of(vm)
         age = _age_s(vm, time.time())
-        if not up or waited >= READY_WAIT_S or age >= READY_WITHIN_S:
+        if not up or age >= READY_WITHIN_S:
             delete_vm(_ref(vm), why="it was not ready when its job's run was")
+            return ""
+        if waited >= READY_WAIT_S:
             return ""
         sleep(5)
         waited += 5
@@ -1046,7 +1189,10 @@ def up_now(job_id: str) -> str:
     label = job_label(job_id)
     vm = next((v for v in list_vms() if (v.get("labels") or {}).get("job") == label
                and str(v.get("status") or "") in LIVE), None)
-    return _machine_of(vm) if vm is not None and (_meta(vm).get("mesh-run") or _says_ready(vm)) else ""
+    if vm is None or not (_meta(vm).get("mesh-run") or _says_ready(vm)):
+        return ""
+    _had[str(job_id)] = _machine_of(vm)
+    return _machine_of(vm)
 
 
 def _age_s(vm: dict, now: float) -> float:
@@ -1114,6 +1260,7 @@ def release_job_vms(holder: str, *, why: str = "its job has ended") -> int:
     back (_give_back). Best effort, never raises; how many were deleted."""
     label = job_label(holder)
     _HELD.discard(holder)
+    _had.pop(str(holder), None)
     mine = [vm for vm in list_vms() if (vm.get("labels") or {}).get("job") == label]
     back = [vm.get("name") for vm in mine if _give_back(vm)]
     if back:

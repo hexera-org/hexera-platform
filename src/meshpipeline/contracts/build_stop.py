@@ -54,20 +54,28 @@ def asked() -> bool:
 
 
 class Reader:
-    """`read` asked at most once every `every_s`; once it says yes it stays yes. `last` is what it read then."""
+    """`read` asked at most once every `every_s` (`now`: whenever it was asked last); once it says yes it stays yes. `last` is what
+    it read then. `forget` takes back in the store what `read` found (take_back)."""
 
     def __init__(self, read: Callable[[], object], *, every_s: float = ASK_EVERY_S,
-                 clock: Callable[[], float] = time.monotonic) -> None:
-        self._read, self._every, self._clock = read, float(every_s), clock
+                 clock: Callable[[], float] = time.monotonic, forget: Callable[[], object] | None = None) -> None:
+        self._read, self._every, self._clock, self._forget = read, float(every_s), clock, forget
         self._at: float | None = None
         self.last: object = None
 
-    def __call__(self) -> bool:
-        now = self._clock()
-        if not self.last and (self._at is None or now - self._at >= self._every):
-            self._at = now
+    def __call__(self, now: bool = False) -> bool:
+        at = self._clock()
+        if not self.last and (now or self._at is None or at - self._at >= self._every):
+            self._at = at
             self.last = self._read()
         return bool(self.last)
+
+    def take_back(self) -> None:
+        """The yes was answered and is over: gone from the store, so the next one is heard."""
+        if self._forget is None:
+            raise RuntimeError("this mark cannot be taken back")
+        self._forget()
+        self.last = self._at = None
 
 
 __all__ = ["ASK_EVERY_S", "STOPPED", "STOPPED_BY_USER", "Reader", "asked", "watching"]

@@ -30,7 +30,7 @@ from meshpipeline.engines.bodyfit.foam_exec import (  # noqa: F401
     check_mesh,
 )
 from meshpipeline.engines.bodyfit.solvability import check_solvability  # noqa: F401  (engine-adapter seam)
-from meshpipeline.engines.bodyfit.staging import stage_cad
+from meshpipeline.engines.bodyfit.staging import stage_cad, stage_part
 from meshpipeline.engines.cfd_cell_measures import read_once
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.mesher_stage import note as note_stage
@@ -116,9 +116,7 @@ _HDR = "FoamFile\n{{\n    version 2.0; format ascii; class dictionary; object {o
 
 def tessellate_to_stl(geom_path, out_stl, *, context=None, prepared=None,
                       stage_timeout_s: float | None = None):
-    """The engine seam's tessellation: the CAD kept beside the case with its metre factor (the mesh script
-    meshes the B-rep itself), and the shared OCC tessellation in metres for the plan, the review and the
-    CAD-fidelity gate."""
+    """The engine seam's tessellation: stage_part, and the shared OCC tessellation in metres beside it."""
     out_stl = Path(out_stl)
     stage_cad(geom_path, out_stl.parent, prepared)
     return _cad_tessellate_to_stl(Path(geom_path), out_stl, prepared=prepared)
@@ -973,4 +971,4 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
 
 
 __all__ = ["REVIEW_STL", "REPORT_FILE", "retype_walls", "review_geometry_stls", "run_cartesian_mesh",
-           "tessellate_to_stl"]
+           "stage_part", "tessellate_to_stl"]

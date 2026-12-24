@@ -161,6 +161,9 @@ def trace_of(s: Mapping[str, Any], t: Mapping[str, Any], *, job_id: str = "",
         "unreviewed": _present({k: _text(v) for k, v in unreviewed.items()}) if unreviewed else None,
         # while the run goes on: the meshes the user could have now, and the build running (engineer/ready_mesh)
         **({} if done else RM.state_of(s, t)), "taken": t.get("taken"),
+        "choice_failed": t.get("choice_failed"),
+        # (the mesh that goes out is chosen and only its report is still written: no other can be taken any more)
+        "reporting": True if not done and t.get("phase") == "must_report" else None,
     }
     return _present(out)
 
@@ -199,9 +202,10 @@ def write(folder: Path, trace: Mapping[str, Any], *, store: Any = None) -> bool:
 
 
 def keep(session: Any, *, done: bool = False, store: Any = None) -> bool:
-    """The session's run as a trace, written (write). Only for a run with a job. Never raises."""
+    """The session's run as a trace, written (write). Only for a run with a job, or a study worker's (`run_key`,
+    artifact_keys.study_run). Never raises."""
     try:
-        job = str(getattr(session, "job_id", "") or "")
+        job = str(getattr(session, "job_id", "") or getattr(session, "run_key", "") or "")
         if not job:
             return False
         folder = Path(session.dir)

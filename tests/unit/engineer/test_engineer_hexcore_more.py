@@ -53,6 +53,15 @@ def test_quality_limits_set_what_the_hex_core_can_and_are_measured_after(tmp_pat
     rows = HC._limits_built(tmp_path, plan, {"max_non_ortho": 67.1, "max_skewness": 2.5}, applied)
     assert rows["max_non_ortho"]["met"] is False and rows["max_skewness"]["met"] and rows["max_aspect_ratio"]["met"]
     assert not applied[0]["done"] and "missed: max non ortho 67.1 (limit 60)" in applied[0]["note"]
+    # past its own bar checkMesh writes the number in another line, and that line only: the limit is still held against it
+    square = {"max_non_ortho": 41.0, "max_skewness": 2.5}
+    (tmp_path / "log.checkMesh").write_text(" ***High aspect ratio cells found, Max aspect ratio: 1227.27, number of cells 40\n")
+    assert HC._limits_built(tmp_path, plan, square, applied)["max_aspect_ratio"] == {"limit": 100, "built": 1227.27, "met": False}
+    # a limit with no number to hold it against is said so, and is not kept
+    (tmp_path / "log.checkMesh").write_text(" ***Open cells found, max cell openness: 1, number of open cells 136\n")
+    row = {**applied[0], "done": True, "note": ""}
+    assert "max_aspect_ratio" not in HC._limits_built(tmp_path, plan, square, [row]) and not row["done"]
+    assert "not read, the mesh check gave no number: max aspect ratio (limit 100)" in row["note"]
     assert CTL.QUALITY_LIMITS[0] == "max_non_ortho"
 
 

@@ -79,7 +79,8 @@ def delivered_quality(workspace) -> dict:
 
 def _part_triangles_mm(ws: Path) -> np.ndarray | None:
     from meshpipeline.cad.alpha_wrap.mesh_ops import read_stl
-    p = Path(ws) / "input.stl"
+    from meshpipeline.cad.staged_surface import drawn
+    p = drawn(ws)
     if not p.exists():
         return None
     T = read_stl(p) * 1000.0

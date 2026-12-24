@@ -128,3 +128,36 @@ def test_the_hex_core_stops_at_what_a_mesh_misses_and_never_at_its_thin_layers(t
     (tmp_path / "log.checkMesh").write_text(said + more)
     SF._bad_cells(tmp_path, {}, {}, {"mesh_ok": False, "route": "P"}, [])
     assert got["kind"] == "cells" and "aspect" not in got["why"].lower() and "skewness" in got["why"]
+
+
+def test_the_worst_aspect_ratio_is_read_past_checkmeshs_own_bar_too():
+    """Over 1,000 checkMesh writes the number in its failure line alone; it was lost there, where it says most. With open cells in the
+    mesh it writes none, and none is made up."""
+    from meshpipeline.engines.bodyfit.spot_rework import aspect_in
+    from meshpipeline.engines.snapgrid.native import parse_check_mesh
+    for line, worst in ((" ***High aspect ratio cells found, Max aspect ratio: 1520.25, number of cells 4", 1520.25),
+                        ("    Max aspect ratio = 47.6714 OK.", 47.6714)):
+        assert aspect_in(line) == parse_check_mesh(line)["max_aspect_ratio"] == worst
+    open_cells = (" ***Open cells found, max cell openness: 1, number of open cells 136\n"
+                  "  <<Writing 5 cells with high aspect ratio to set highAspectRatioCells\n")
+    assert aspect_in(open_cells) is None and "max_aspect_ratio" not in parse_check_mesh(open_cells)
+
+
+def _read(engine: str, out: str, ws, monkeypatch) -> dict:
+    from meshpipeline.engines import watched_step
+    fx = importlib.import_module(f"meshpipeline.engines.{engine}.foam_exec")
+    monkeypatch.setattr(fx, "scan_case_dicts", lambda _ws: "")
+    monkeypatch.setattr(watched_step, "run_captured", lambda *_a, **_k: _Proc(out))
+    monkeypatch.setattr(fx, "run_guarded", lambda *_a, **_k: _Proc(out), raising=False)
+    return fx.check_mesh(ws)
+
+
+def test_the_faces_past_90_degrees_are_counted_with_those_past_70(tmp_path, monkeypatch):
+    """checkMesh counts them in a line of their own: 109 past 70 and 2 past 90 are 111, as it writes to its set."""
+    assert _read("bodyfit", _INVALID, tmp_path, monkeypatch)["severe_non_ortho_faces"] == 111
+
+
+@pytest.mark.parametrize("engine", ["bodyfit", "snappy", "snappy_multiregion"])
+def test_an_angle_of_a_millionth_of_a_degree_is_not_read_as_one_degree(engine, tmp_path, monkeypatch):
+    square = _INVALID.replace("Max: 118.682", "Max: 1.20741829727e-06")
+    assert _read(engine, square, tmp_path, monkeypatch)["max_non_ortho"] == 1.20741829727e-06

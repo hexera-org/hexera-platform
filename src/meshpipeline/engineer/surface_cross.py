@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.engineer.gmsh_sizes import use
+from meshpipeline.engines.gmsh import as_one
 
 #: the most times the surface is meshed again. Each round halves the size at the spots, so the chord error there falls
 #: 4x a round: 5 rounds is 1000x, past any gap a mesh of the part could resolve
@@ -654,7 +655,7 @@ def again(gmsh, what: list[tuple[int, int]] | None) -> str:
         if bare:
             gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
             gmsh.model.setVisibility(bare, 0)
-        mesh.generate(1)
+        as_one.curves(gmsh)
         mesh.clear(gmsh.model.getEntities(2))
         if _cut_out_said(gmsh):
             _same_points(gmsh, curves, {c for d, c in asked if d == 1})

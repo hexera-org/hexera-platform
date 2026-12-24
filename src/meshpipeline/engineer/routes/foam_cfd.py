@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.cad.staged_surface import STAGED_SURFACE, drawn
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.contracts import stop_places as PLACES
 from meshpipeline.engineer import fluid_skin as SKIN
@@ -24,8 +25,8 @@ from meshpipeline.engineer.surface_fix import CFMESH
 from meshpipeline.engines.count_aim import CLASH
 
 MODULE = "meshpipeline.engineer.routes.foam_cfd"
-#: the staged surface every OpenFOAM mesher reads (metres; agents/builder/attempt._stage_surface, bodyfit staging)
-SURFACE = "input.stl"
+#: the staged surface every OpenFOAM mesher reads (metres; cad/staged_surface)
+SURFACE = STAGED_SURFACE
 #: Opus's fix at the spot a build failed at (engineer/spot, engineer/foam_spot)
 FIX = "fix_spot"
 
@@ -236,6 +237,7 @@ class FoamCfd(GmshCfd):
         from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only, flow_round
         base = Path(self.base) if self.base else None
         if base is not None and base.is_dir():
+            drawn(base)                           # (once for every build)
             for f in base.iterdir():
                 if f.is_file() and f.name not in NOT_INPUTS and not f.name.endswith(".log"):
                     shutil.copy2(f, case / f.name)

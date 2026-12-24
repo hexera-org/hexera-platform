@@ -33,6 +33,13 @@ STAGES: dict[str, tuple[str, str]] = {
     "castellating": ("fill",    "Refining the cells around your part"),
     "octree":       ("fill",    "Sizing the cells around your part"),
     "sizing":       ("refine",  "Setting the element sizes"),
+    # the part made ready before anything is designed (agents/builder/agent, engines/fea_engineer), and its surface drawn when a
+    # mesh or a measure asks for it (cad/staged_surface)
+    "staging":      ("read",    "Getting your part ready for the mesher"),
+    "reading":      ("read",    "Reading your part"),
+    "drawing":      ("read",    "Drawing your part's surface in triangles"),
+    # a hex core case planned before its mesher starts (engineer/routes/hexcore.before)
+    "laying_out":   ("plan",    "Laying out the cells"),
     # the FEA engineer's gmsh build, read from its own log (engines/mesher_log): its first stage
     "edges":        ("refine",  "Meshing the edges"),
     "snapping":     ("fill",    "Fitting the cells to your surfaces"),
@@ -50,6 +57,10 @@ STAGES: dict[str, tuple[str, str]] = {
     "machine_fallback": ("machine", "The faster machine was not available, so it meshes on the standard one"),
     # RUN-10: the fastest machine could not be started, so the run went to the next fast one (cloud_run_client)
     "machine_fallback_vm": ("machine", "The fastest machine was not available, so it meshes on another fast one"),
+    # the machine a build ran on was lost, and the same build goes again on another (cloud_run_client)
+    "machine_lost": ("machine", "The machine building your mesh stopped. Building it again on a new one"),
+    # a run that found no machine of its conversation, and Compute Engine had none (mesh_execution.taking_over)
+    "no_machine":   ("machine", "No fast machine is free right now, so your mesh is built on a smaller one"),
     "patches":      ("export",  "Naming the boundaries"),
     "checking":     ("check",   "Checking the cells"),
     # a flow mesh back from the mesh machine, measured for the gates and for Opus (engineer/routes)

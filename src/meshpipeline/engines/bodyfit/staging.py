@@ -1,52 +1,23 @@
 # Responsibility: Stage a CAD body for the body-fitted route and measure what its plan is sized from: the body's box, its wetted area, and its narrowest width.
-# Owns: the staged CAD copy and its metre factor (bodyfit_cad.json), and the width measure (PLAN-cfd-9's input).
+# Owns: the width measure (PLAN-cfd-9's input). The staged CAD and its metre factor are cad/flow_cad's, as for every flow mesher.
 # Boundaries: no mesher runs here; the closed-solid test is the mesh script's (it needs the B-rep in gmsh). The surface it measures is the shared OCC tessellation (input.stl, metres), the same one the CAD-fidelity gate holds the mesh to.
 # Collaborates with: engines/bodyfit/runner.py (the staging seam), engines/bodyfit/driver.py (reads the measure), engines/bodyfit/bodyfit_mesh.py (reads the staged CAD).
 from __future__ import annotations
 
-import json
-import shutil
-from pathlib import Path
-
 import numpy as np
 
-#: the staged CAD and its record (the file, the factor that takes the numbers gmsh reads to metres)
-CAD_RECORD = "bodyfit_cad.json"
-CAD_STEM = "bodyfit_input"
+from meshpipeline.cad.flow_cad import CAD_RECORD, CAD_STEM, read_cad_record, stage_cad, stage_part  # noqa: F401
+
 #: the width measure: area-weighted sample points on the surface, a chord each way along the normal
 WIDTH_SAMPLES = 6000
 WIDTH_PERCENTILE = 5.0
 
 
-def stage_cad(geom_path, ws, prepared) -> Path | None:
-    """Copy the uploaded CAD beside the case and record its metre factor. None when the upload is not a CAD
-    file (this route meshes a B-rep) or the units are not known (the size would be a guess)."""
-    from meshpipeline.contracts.intake_formats import is_cad
-    geom_path, ws = Path(geom_path), Path(ws)
-    if not is_cad(geom_path):
-        return None
-    factor = getattr(prepared, "to_metres", None)
-    if factor is None:
-        return None
-    dst = ws / f"{CAD_STEM}{geom_path.suffix.lower()}"
-    if geom_path.resolve() != dst.resolve():
-        shutil.copy2(geom_path, dst)
-    (ws / CAD_RECORD).write_text(json.dumps({"file": dst.name, "to_metres": float(factor)}))
-    return dst
-
-
-def read_cad_record(ws) -> dict:
-    try:
-        d = json.loads((Path(ws) / CAD_RECORD).read_text())
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
 def body_triangles(ws) -> np.ndarray:
     """The staged surface's triangles (metres), (n, 3, 3); empty when there is none."""
+    from meshpipeline.cad.staged_surface import drawn
     from meshpipeline.cad.stl_io import read_stl_triangles
-    p = Path(ws) / "input.stl"
+    p = drawn(ws)
     if not p.exists():
         return np.zeros((0, 3, 3))
     t = np.asarray(read_stl_triangles(p), dtype=float)

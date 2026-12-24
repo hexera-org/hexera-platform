@@ -30,6 +30,12 @@ const post = (url, body) => call(url, { method: "POST", body: body === undefined
 export const listBuilds = (sid) => call(`${part(sid)}/builds`);
 /** GET /parts/{sid}/builds/{n} -> Build (all fields). */
 export const getBuild = (sid, n) => call(`${part(sid)}/builds/${enc(n)}`);
+/** GET /parts/{sid}/builds/{which}/ready -> {meshes: [{build, name, best, count, worst, misses, meets_all}], over, says?}:
+ *  the finished meshes of a run going on that can be taken now, its own best first; `over`: no build runs in it any more, as
+ *  `says` tells. `which`: the build's number, or its job. */
+export const readyMeshes = (sid, which) => call(`${part(sid)}/builds/${enc(which)}/ready`);
+/** POST /parts/{sid}/builds/{which}/ready {build} -> the same: the user takes that mesh ("" = the best). */
+export const takeMesh = (sid, which, build = "") => post(`${part(sid)}/builds/${enc(which)}/ready`, { build });
 /** GET /parts/{sid}/builds/{n}/surface -> today's viewer payload plus 8.6. */
 export const buildSurface = (sid, n, share) => loadMesh(`${part(sid)}/builds/${enc(n)}/surface`, "json", share);
 /** GET /parts/{sid}/builds/{n}/section.bin -> the inside of its solid as `read` makes it; null while it is being made. */

@@ -53,13 +53,20 @@ def test_the_cards_case_is_planned_once_and_the_build_uses_it(lab):
     assert [p["controls"] for p in planned] == [CARD]
 
 
-def test_a_plan_still_going_is_waited_for(lab):
+def test_a_plan_still_going_is_waited_for_and_said(lab):
+    from meshpipeline.contracts import mesh_progress
+    from meshpipeline.contracts.narration import STAGES
     g, planned, hold, run = lab
     hold.clear()
     g.plan_early(run, "b1", CARD)
     threading.Timer(0.2, hold.set).start()
-    g.before(run, "b1", CARD)
-    assert len(planned) == 1 and planned[0]["done"]
+    said = []
+    with mesh_progress.relaying(said.append):
+        g.before(run, "b1", CARD)
+        assert len(planned) == 1 and planned[0]["done"]
+        assert [STAGES[s["key"]] for s in said] == [("plan", "Laying out the cells")]
+        g.before(run, "b1", CARD)
+        assert len(said) == 1                        # (planned already: nothing goes on)
 
 
 def test_a_command_opus_changes_is_planned_again_and_the_first_plan_stopped(lab):

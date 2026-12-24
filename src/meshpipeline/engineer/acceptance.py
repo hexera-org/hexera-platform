@@ -297,8 +297,9 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
     if what in ("max_non_ortho", "max_skewness"):
         return (mesh.facts.get("quality") or {}).get(what)
     if what in ("max_aspect", "max_jacobian_ratio", "min_dihedral", "max_dihedral"):
-        # the solvers' own shape measures on the tetrahedra (gmsh_facts.shape_measures)
-        return (mesh.facts.get("shape") or {}).get(what)
+        # the solvers' own shape measures on the tetrahedra (gmsh_facts.shape_measures); a flow mesh's longest cell is checkMesh's
+        got = (mesh.facts.get("shape") or {}).get(what)
+        return (mesh.facts.get("quality") or {}).get("max_aspect_ratio") if got is None and what == "max_aspect" else got
     if what == "through_wall":
         # about how many elements lie through each thin wall: the thinnest count over the faces named (or all)
         walls = mesh.facts.get("through_wall") or {}

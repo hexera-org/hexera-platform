@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.contracts import stop_places as PLACES
-from meshpipeline.engines.gmsh import flat_face
+from meshpipeline.engines.gmsh import as_one, flat_face
 
 logger = logging.getLogger(__name__)
 
@@ -1038,8 +1038,11 @@ def keep_surface(gmsh, folder) -> None:
 
 
 def from_triangles(gmsh) -> bool:
-    """Whether the part was read from triangles (its faces are the triangles read: STL, OBJ, a mesh file)."""
-    return any(gmsh.model.getType(2, t) == "Discrete surface" for _d, t in gmsh.model.getEntities(2))
+    """Whether the part was read from triangles (its faces are the triangles read: STL, OBJ, a mesh file). Faces of a CAD part meshed as one
+    leave a surface of triangles in the model too, which bounds no part."""
+    solid = bool(gmsh.model.getEntities(3))
+    return any(gmsh.model.getType(2, t) == "Discrete surface" and (not solid or len(gmsh.model.getAdjacencies(2, t)[0]))
+               for _d, t in gmsh.model.getEntities(2))
 
 
 def surface_once(gmsh) -> None:
@@ -1073,6 +1076,52 @@ def make_surface(gmsh) -> None:
     gmsh.model.setAttribute(MADE, ["1"])
 
 
+def one_mesh(gmsh) -> int:
+    """Faces or curves meshed as one (engines/gmsh/as_one): gmsh leaves the first segments on their edges, and the one mesh runs across
+    those, so HXT cannot fill the part. The ones no element of a face has as an edge are taken out, with the points only they use. How many."""
+    if not as_one.any_joined(gmsh):
+        return 0
+    import numpy as np
+
+    from meshpipeline.engineer import spot as SPOT
+    bare = set(as_one.empty(gmsh))
+    rim = {t for _d, t in gmsh.model.getEntities(1) if len(f := gmsh.model.getAdjacencies(1, t)[0].tolist()) and bare.isdisjoint(f)}
+    z = SPOT.arrays(gmsh)
+    ents, tags, conn = [(int(d), int(t)) for d, t in z["entities"]], z["node_tags"], z["conn"]
+    n = int(tags.max(initial=0)) + 1
+    of = lambda e: np.sort(e, axis=1) @ np.array([n, 1])                                            # noqa: E731
+    faces = [(k + 1, conn[a:e].reshape(-1, k + 1)) for _i, k, a, e in z["blocks"].tolist() if k in (2, 3)]
+    rims = np.unique(np.concatenate([of(c[:, [i, (i + 1) % k]]) for k, c in faces for i in range(k)] or [np.zeros(0, np.int64)]))
+    stays = np.ones(len(conn), dtype=bool)
+    for i, k, a, e in z["blocks"].tolist():
+        if k == 1 and ents[i][1] in rim:
+            stays[a:e] = np.repeat(np.isin(of(conn[a:e].reshape(-1, 2)), rims), 2)
+    kinds = np.zeros(len(conn), dtype=np.int64)
+    for _i, k, a, e in z["blocks"].tolist():
+        kinds[a:e] = k
+    used = np.isin(tags, conn[stays & (kinds != 15)])
+    if used.all() and stays.all():
+        return 0
+    stays &= np.isin(conn, tags[used])
+    blocks, at = [], np.concatenate([[0], np.cumsum(stays)])
+    for i, k, a, e in z["blocks"].tolist():
+        if at[e] > at[a]:
+            blocks.append((i, k, at[a], at[e]))
+    start, ustart, uv = [0], [0], []
+    for i, (d, _t) in enumerate(ents):
+        a, e = int(z["node_start"][i]), int(z["node_start"][i + 1])
+        u = z["uv"][int(z["uv_start"][i]):int(z["uv_start"][i + 1])]
+        uv.append(u.reshape(-1, d)[used[a:e]].ravel() if d and len(u) == d * (e - a) else np.zeros(0))
+        start.append(start[-1] + int(used[a:e].sum()))
+        ustart.append(ustart[-1] + len(uv[-1]))
+    gmsh.model.mesh.clear()
+    SPOT._put(gmsh, {**z, "node_start": np.array(start), "node_tags": tags[used], "xyz": z["xyz"].reshape(-1, 3)[used].ravel(),
+                     "uv": np.concatenate(uv), "uv_start": np.array(ustart), "blocks": np.array(blocks, dtype=np.int64).reshape(-1, 4),
+                     "conn": conn[stays]}, ents, (0, 1, 2))
+    gmsh.model.setAttribute(MADE, ["1"])
+    return int((~stays).sum()) // 2
+
+
 def can_mesh_again(gmsh) -> bool:
     """Whether every face can be cleared and meshed again: always on CAD; on faces read from triangles only when gmsh
     made them a geometry of their own (else the triangles are all there is of the part)."""
@@ -1099,9 +1148,10 @@ def counted_as_made(gmsh) -> Iterator[None]:
     geo, mesh = gmsh.model.geo, gmsh.model.mesh
     lo = gmsh.model.getBoundingBox(-1, -1)[:3]
     at = [(lo[0] + x, lo[1] + y, lo[2]) for x, y in ((0, 0), (1, 0), (0, 1))]
-    p = [geo.addPoint(*x) for x in at]
-    c = [geo.addLine(p[i], p[(i + 1) % 3]) for i in range(3)]
-    s = geo.addPlaneSurface([geo.addCurveLoop(c)])
+    free = [1 + max((t for _d, t in gmsh.model.getEntities(d)), default=0) for d in range(3)]    # (numbers no part of the model has)
+    p = [geo.addPoint(*x, tag=free[0] + i) for i, x in enumerate(at)]
+    c = [geo.addLine(p[i], p[(i + 1) % 3], tag=free[1] + i) for i in range(3)]
+    s = geo.addPlaneSurface([geo.addCurveLoop(c)], tag=free[2])
     geo.synchronize()
     own = [(2, s)] + [(1, t) for t in c] + [(0, t) for t in p]
     n = int(mesh.getMaxNodeTag()) + 1
@@ -1142,7 +1192,7 @@ def generate_volumes(gmsh) -> None:
     only = gmsh.option.getNumber("Mesh.MeshOnlyVisible")
     gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
     try:
-        with counted_as_made(gmsh):
+        with counted_as_made(gmsh), as_one.lent(gmsh):
             for group in groups:
                 gmsh.model.setVisibility(gmsh.model.getEntities(), 0)
                 gmsh.model.setVisibility([(3, t) for t in group], 1)

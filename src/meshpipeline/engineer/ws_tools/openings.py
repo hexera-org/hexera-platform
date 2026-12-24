@@ -64,6 +64,7 @@ def _gather(session, need_tris: bool = True) -> dict[str, Any]:
     holes = [h for h in (p or {}).get("holes") or [] if isinstance(h, dict) and h.get("centroid_mm")]
     route = _run_route(session)
     if route is not None:
+        from meshpipeline.cad.staged_surface import drawn, staged
         from meshpipeline.cad.stl_io import read_stl_triangles
         from meshpipeline.engines.workspace_facts import read_leak_closing
         ws, state = Path(route.base), route.state
@@ -76,9 +77,9 @@ def _gather(session, need_tris: bool = True) -> dict[str, Any]:
         rows = [{**{k: v for k, v in by_name.get(str(q["name"]), {}).items() if k in ("normal", "loop_m")},
                  **q, "id": i, "role": q["type"], "centroid_mm": q.get("near_mm")}
                 for i, q in enumerate([q for q in patches if q.get("type") in PORTS], 1)]
-        if not (ws / "input.stl").exists():
+        if not staged(ws):
             return {"refused": "this run keeps no surface of the part to look at"}
-        return {"tris": read_stl_triangles(ws / "input.stl") if need_tris else None, "openings": rows, "holes": holes,
+        return {"tris": read_stl_triangles(drawn(ws)) if need_tris else None, "openings": rows, "holes": holes,
                 "patches": patches, "input_kind": str(state.get("input_kind") or ""), "close": read_leak_closing(ws)}
     if p is None or p.get("flow") != "internal":
         return {"refused": why or "the flow is around the part, which has no openings"}

@@ -30,6 +30,11 @@ def relaying(sink: StageSink | None) -> Iterator[None]:
         _SINK.reset(token)
 
 
+def listened_to() -> bool:
+    """Whether what is reported here is said to anyone."""
+    return _SINK.get() is not None
+
+
 def report(stage: dict | None) -> None:
     """The mesher says it is at `stage` ({"key", "label"}). Never raises."""
     sink = _SINK.get()
@@ -53,6 +58,24 @@ def beat() -> None:
         sink({"beat": True})
     except Exception as exc:  # noqa: BLE001 - the live line is a courtesy
         logger.debug("mesh progress: a heartbeat was dropped (%s)", type(exc).__name__)
+
+
+def narrating(publisher: Callable[[], ExecutionEventPublisher], loop, *, op_prefix: str) -> StageSink:
+    """What is reported while no mesher is listened to (`relayed`, inside which this one is silent): a step of making the part
+    ready or of a plan, said as its line alone, by whoever speaks then (`publisher`). Never a step of a build."""
+    import asyncio
+
+    from meshpipeline.contracts import narration as N
+    said = [0]
+
+    def sink(stage: dict) -> None:
+        if not stage.get("key"):
+            return                                  # (a sign of life)
+        said[0] += 1
+        kind, words = N.stage_words(str(stage["key"]))
+        asyncio.run_coroutine_threadsafe(N.astep(publisher(), kind, words, op_id=f"{op_prefix}:{said[0]}"), loop).add_done_callback(
+            lambda f: f.exception() if not f.cancelled() else None)
+    return sink
 
 
 def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,

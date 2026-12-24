@@ -218,6 +218,8 @@ def test_without_it_the_run_goes_where_it_always_went(cloud, monkeypatch, tmp_pa
     for vm in cloud.vms.values():
         if why == "stopped":
             vm["status"] = "TERMINATED"
+        if why == "late":               # (it never came up: one that only boots stays, test_machine_at_proceed)
+            vm["creationTimestamp"] = datetime.fromtimestamp(time.time() - G.READY_WITHIN_S - 1, UTC).isoformat()
     waits: list[float] = []
     monkeypatch.setattr(ME, "ready_machine", lambda j: G.ready_machine(j, sleep=waits.append))
     assert MM.use_ready(tmp_path, "job-1") is None and MM.read(tmp_path) is None

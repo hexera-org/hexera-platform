@@ -296,6 +296,10 @@ class ClaimingMeshExecutor:
         fn = getattr(self._inner, "adopt_session", None)
         return str(fn(job_id, session_id)) if fn is not None else ""
 
+    def ask_for_job(self, job_id: str, session_id: str) -> str:
+        fn = getattr(self._inner, "ask_for_job", None)
+        return str(fn(job_id, session_id)) if fn is not None else ""
+
     def ready_machine(self, job_id: str) -> str:
         fn = getattr(self._inner, "ready_machine", None)
         return str(fn(job_id)) if fn is not None else ""
@@ -304,6 +308,12 @@ class ClaimingMeshExecutor:
         """The machine this run's own job holds, when it is up now."""
         from meshpipeline.application import execution_fence as fence
         own, fn = fence.current_ownership(), getattr(self._inner, "machine_up_now", None)
+        return str(fn(own.job_id)) if fn is not None and own is not None else ""
+
+    def machine_had(self) -> str:
+        """The type of the machine this run's own job had up last."""
+        from meshpipeline.application import execution_fence as fence
+        own, fn = fence.current_ownership(), getattr(self._inner, "machine_had", None)
         return str(fn(own.job_id)) if fn is not None and own is not None else ""
 
     def has_machines(self) -> bool:

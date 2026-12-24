@@ -13,6 +13,8 @@ import logging
 
 import numpy as np
 
+from meshpipeline.engines.gmsh import as_one
+
 logger = logging.getLogger(__name__)
 
 TET4, TET10, TRI6, LINE3 = 4, 11, 9, 8
@@ -44,15 +46,21 @@ def curve(gmsh) -> dict[int, tuple[str, float, float]]:
     """The mesh made quadratic, its middle nodes on the CAD's curves and faces. gmsh works them out from where the two ends of
     an edge stand in the curve's or face's own parameters. A mesh from outside gmsh (a script's) has none, and can have a node
     filed on another curve than its element: gmsh died looking for them (22 Dec, a hinge: a segmentation fault). Then every
-    edge is halved, and the middle put on the point nearest to it of the curve or face its element is on. The middle nodes
+    edge is halved, and the middle put on the point nearest to it of the curve or face its element is on. So it is with faces or curves
+    meshed as one: gmsh looked for the ends of the edges that run across them on faces they are not on, 18 s for 7,000 triangles, and put
+    the middles elsewhere. The middle nodes
     with no place there, still on their straight edges because that point is further off than half the edge, which it is on no
     arc: {node: (the curve E or face F, how far off it is, how long the edge is)}, mm."""
     placed = [(d, t) for d in (1, 2) for _d, t in gmsh.model.getEntities(d) if "Discrete" not in gmsh.model.getType(d, t)]
-    if not any(_unplaced(gmsh, d, t) for d, t in placed):
+    across: dict[tuple[int, int], dict[int, tuple[int, int]]] = {}
+    for d, g in as_one.all_of(gmsh):
+        on = {n: (d, t) for t in g for n in gmsh.model.mesh.getNodes(d, t)[0].tolist()}
+        across.update({(d, t): on for t in g})
+    if not across and not any(_unplaced(gmsh, d, t) for d, t in placed):
         make(gmsh)
         return {}
     straight(gmsh)
-    return _onto(gmsh, placed)
+    return _onto(gmsh, placed, across)
 
 
 def straight(gmsh) -> None:
@@ -71,9 +79,10 @@ def _unplaced(gmsh, dim: int, tag: int) -> bool:
     return len(at) != dim * len(nodes)
 
 
-def _onto(gmsh, placed: list[tuple[int, int]]) -> dict[int, tuple[str, float, float]]:
+def _onto(gmsh, placed: list[tuple[int, int]], across: dict[tuple[int, int], dict[int, tuple[int, int]]]) -> dict[int, tuple[str, float, float]]:
     """The middle nodes of the elements on these curves and faces, each put on the nearest point of its own (the curves
-    first: an edge along one belongs to it)."""
+    first: an edge along one belongs to it). `across`: {one meshed with others as one: {a point on them: which it is on}}: an edge that
+    ends on another of them has its middle on the nearest of the two."""
     mesh = gmsh.model.mesh
     tags, xyz, _ = mesh.getNodes()
     X = np.zeros((int(max(tags, default=0)) + 1, 3))
@@ -94,6 +103,13 @@ def _onto(gmsh, placed: list[tuple[int, int]]) -> dict[int, tuple[str, float, fl
             a, b = X[rows[:, 0]], X[rows[:, 1]]
             mid = 0.5 * (a + b)
             near = np.asarray(gmsh.model.getClosestPoint(d, t, mid.ravel().tolist())[0], dtype=float).reshape(-1, 3)
+            on = across.get((d, t), {})
+            beside = [{on[n] for n in ends if n in on} - {(d, t)} for ends in rows[:, :2].tolist()] if on else []
+            for e in sorted(set().union(*beside)):
+                k = np.array([i for i, them in enumerate(beside) if e in them])
+                there = np.asarray(gmsh.model.getClosestPoint(*e, mid[k].ravel().tolist())[0], dtype=float).reshape(-1, 3)
+                nearer = np.linalg.norm(there - mid[k], axis=1) < np.linalg.norm(near[k] - mid[k], axis=1)
+                near[k[nearer]] = there[nearer]
             away, long = np.linalg.norm(near - mid, axis=1), np.linalg.norm(b - a, axis=1)
             for n, x, w, e in zip(rows[:, 2].tolist(), near.tolist(), away.tolist(), long.tolist(), strict=True):
                 if w <= 0.5 * e:

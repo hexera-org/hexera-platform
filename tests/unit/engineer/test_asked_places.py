@@ -110,6 +110,45 @@ def test_a_size_command_is_missed_only_where_it_is_too_coarse_by_volume_and_one_
     assert np.median(m.H) == 0.5 and row[0]["done"] is False and "50% coarser" in row[0]["note"]
 
 
+def _cube_of_faces(sizes):
+    """The facts of a 40 mm cube whose middle has the size asked, with two faces of triangles of these sizes: (mesh facts)."""
+    X, T, F, faces, n = [], [], [], {}, 0
+    for k, (f, h) in enumerate(sizes.items()):
+        c = max(1, round(40 / h))
+        g = np.linspace(0, 40, c + 1)
+        x, y = np.meshgrid(g, g, indexing="ij")
+        X.append(np.stack([x.ravel(), y.ravel(), np.full(x.size, 40.0 * k)], axis=1))
+        i = (np.arange(c)[:, None] * (c + 1) + np.arange(c)).ravel() + n
+        T += [np.stack([i, i + 1, i + c + 1], axis=1), np.stack([i + 1, i + c + 2, i + c + 1], axis=1)]
+        F.append(np.full(2 * c * c, int(f[1:])))
+        faces[f] = {"count": 2 * c * c, "median": 40 / c * (2 + 2 ** 0.5) / 3}
+        n += x.size
+    g = np.arange(2.5, 40, 5.0)
+    C = np.array(np.meshgrid(g, g, g, indexing="ij")).reshape(3, -1).T
+    arrays = {"C": C, "H": np.full(len(C), 5.0), "W": np.ones(len(C)), "O": np.ones(len(C), int),
+              "MX": np.concatenate(X), "MT": np.concatenate(T), "MF": np.concatenate(F)}
+    return MeshFacts({"parts": {"P1": {}}, "faces": faces, "part_faces": {"P1": list(sizes)}, "finer": []}, arrays)
+
+
+@pytest.mark.parametrize("more, told", [
+    ([], True),
+    ([{"id": "C2", "op": "size", "where": ["F2"], "size_mm": 20.0}], False),                                    # (its own row says it)
+    ([{"id": "C2", "op": "size", "where": [{"box": [0, 0, 30, 40, 40, 50]}], "size_mm": 20.0}], False),
+    ([{"id": "C2", "op": "rework", "tool": "remesh_size", "where": {"faces": ["F2"]}, "args": {"factor": 4.0}}], False),
+    ([{"id": "C2", "op": "fix_spot", "how": "remesh", "faces": ["F2"], "size_mm": 2.0}], True),
+    ([{"id": "C2", "op": "graded_size", "from": ["F1"], "near_mm": 5, "far_mm": 20, "over_mm": 40, "within": ["P1"]}], False)])
+@pytest.mark.parametrize("ref", ["all", "P1"])
+def test_a_face_far_coarser_than_its_part_was_asked_at_is_told(ref, more, told):
+    """Three faces of a plate came out with edges of 50 mm where 10 mm were asked; the plate measured 11.5 mm, and nothing was said."""
+    m = _cube_of_faces({"F1": 5.0, "F2": 20.0})
+    row = [{"id": "C1", "op": "size", "done": True, "note": ""}]
+    solid_rows([{"id": "C1", "op": "size", "where": [ref], "size_mm": 5.0}, *more], row, m)
+    off = [x for x in row[0].get("missed") or [] if x["what"].startswith("size on faces of the part")]
+    assert row[0]["done"] is not told and bool(off) is told, row
+    if told:
+        assert off[0]["at"] == ["F2"] and "on F2" in off[0]["built"] and off[0]["built"] in row[0]["note"] and off[0]["asked"] == "5 mm"
+
+
 def test_a_place_reworked_or_fixed_finer_is_a_finer_place_too():
     """Two faces were meshed at 5 mm to get past a crossing, and a box at half its size."""
     ctl = [{"id": "C4", "op": "fix_wall", "how": "remesh", "faces": ["F8", "W3"], "size_mm": 5},

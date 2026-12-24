@@ -27,7 +27,7 @@ def _named(ref: Any) -> str:
     return f"a {kind}" if kind else str(ref)
 
 
-def _changed(c: dict[str, Any]) -> tuple[list[Any], float | None, float | None]:
+def places_changed(c: dict[str, Any]) -> tuple[list[Any], float | None, float | None]:
     """The places one spot fix, wall fix or rework changes, with the size it asks there (mm), or how many times the size it
     had (`factor`)."""
     if c.get("op") != "rework":
@@ -60,7 +60,7 @@ def finer(controls: Sequence[dict[str, Any]], scene: dict[str, Any], slope: floa
         op, cid = c.get("op"), c.get("id")
         try:
             if op in ("size", "fix_spot", "fix_wall", "rework"):
-                refs, size, factor = _changed(c)
+                refs, size, factor = places_changed(c)
                 if wall and size is not None and "all" in map(str, refs):
                     # (the wall's own size, and no place in it: in the fluid it is the finer place the cells grow away from)
                     add(cid, f"{float(size):g} mm on the wall", float(size), ["wall"], only="volume")

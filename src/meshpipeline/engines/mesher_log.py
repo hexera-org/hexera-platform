@@ -23,7 +23,10 @@ STAGE_LINES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"Meshing 2D"), "surface"),
     (re.compile(r"Meshing 3D"), "volume"),
     (re.compile(r"Optimizing mesh|Optimizing volume"), "optimising"),
-    (re.compile(r"Writing '"), "writing"),
+    # (the surface drawn anew from its triangles, engineer/surface_remesh: another program than gmsh, and no line of gmsh's says it)
+    (re.compile(r"^surface remesh: \d+ triangles,"), "surface"),
+    # (the finished mesh's own files. A build writes other ones on its way: the CAD for a program beside it, a surface it keeps)
+    (re.compile(r"Writing '(?:[^']*/)?mesh\.\w+'"), "writing"),
 )
 #: gmsh's count lines: "803457 tetrahedra created in 3.2 sec", "Meshing 3D ... 123 elements", "It. 500 - 500 nodes created"
 #: (only a "created" count: the optimiser's quality table lines "0.00 < quality < 0.10 : 12 elements" are buckets)
@@ -202,6 +205,10 @@ class GmshLogReader:
                 self._report(stall=fact)
         self._keep(now)
         return fact
+
+    def anew(self, now: float | None = None) -> None:
+        """The build began again from its start, its log with it."""
+        vars(self).update(vars(GmshLogReader(self.log, now=now, unit=self.unit)))
 
     def _line(self, line: str, now: float) -> None:
         got = parse_line(line)

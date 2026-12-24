@@ -14,12 +14,13 @@
  */
 import { setNotifier } from "./api/client.js";
 import { cancelJob, getChatHistory, getJob, getPartMatches, getPartModel } from "./api/endpoints.js";
+import { readyMeshes, takeMesh } from "./api/workspace.js";
 import { dispatch, resultSurface } from "./core/events.js";
 import { beginRun, get as getState, isTerminalStatus, set as setState, waitingCopy }
   from "./core/state.js";
 import { Notice } from "./render/notice.js";
 import { openRepairPanel, openRepairResult } from "./render/repair.js";
-import { Stage, closeLightbox, openLightbox, setCancelHandler, setPlanCostHandler, setResultHandler }
+import { Stage, closeLightbox, openLightbox, setCancelHandler, setPlanCostHandler, setReadyHandler, setResultHandler }
   from "./render/stage.js";
 import { configure as configureStream, lastSeq, replay, start as startStream, terminalResult }
   from "./realtime/stream.js";
@@ -346,7 +347,12 @@ configureDispute({
 /* what "stop this run" means: ask first, then the API. The ending arrives through the stream and
    the poller like every other, so a cancelled run renders through the one terminal path. */
 // (a refused stop is said in the dialog itself, which stays open: never drawn as the assistant speaking)
-setCancelHandler(() => Stage.isChangeRun() ? stopChange() : confirmCancel(getState.jobId()));
+setCancelHandler(() => Stage.isChangeRun() ? stopChange() : confirmCancel(getState.jobId(), Stage.meshReady()));
+/* "Use this mesh", for the run the box shows */
+setReadyHandler(() => {
+  const job = getState.jobId(), sid = getState.runSessionId() || getState.sessionId();
+  return job && sid ? { list: () => readyMeshes(sid, job), take: (build) => takeMesh(sid, job, build) } : null;
+});
 
 /* A CHANGE TO A DELIVERED MESH stops at once from its box's one "Cancel change": nothing is lost (the mesh it changes
    is still on screen, as it was), so there is no second question. */

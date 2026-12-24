@@ -5,6 +5,7 @@
 //             worker's or the study's own; the minutes are the time since the worker's `since`.
 import { ageWords, esc, fieldInfo, statusWords, usedWords, valueWords } from "./words.js";
 import { buildName, groups as pickerGroups, meshLabel } from "../builds/picker.js";
+import { useMesh } from "../../render/use_mesh.js";
 
 const KIND_WORDS = { study: "Study", family: "Mesh family", region_swarm: "Region fixes" };
 
@@ -21,8 +22,8 @@ export function workerNumberParts(study, worker, fields) {
   });
 }
 
-/** One worker's row as HTML. */
-export function workerRowHtml(study, w, fields, now = Date.now()) {
+/** One worker's row as HTML. `over`: what it says once no build of it runs any more (a mesh of it was taken): then no bar and no clock. */
+export function workerRowHtml(study, w, fields, now = Date.now(), over = "") {
   const n = esc(w.build);
   let mid = "", tail = "", cls = w.state || "waiting";
   if (w.state === "done" || w.state === "failed") {
@@ -35,6 +36,8 @@ export function workerRowHtml(study, w, fields, now = Date.now()) {
       .concat(why ? [esc(why)] : []).join(`<span class="ws-dot"> · </span>`);
     mid = `<span class="ws-sw-word ws-st-${role}">${esc(word || "Finished")}</span>`
       + (all.length ? `<span class="ws-sw-nums" title="${esc(all.join(" · "))}">${html}</span>` : "");
+  } else if (w.state === "working" && over) {
+    mid = `<span class="ws-sw-doing" title="${esc(over)}">${esc(over)}</span>`;
   } else if (w.state === "working") {
     const of = Math.max(1, Number(w.of) || 5), step = Math.min(of, Math.max(0, Number(w.step) || 0));
     const segs = Array.from({ length: of }, (_, i) =>
@@ -52,7 +55,8 @@ export function workerRowHtml(study, w, fields, now = Date.now()) {
     + `<div class="ws-sw-steps" hidden></div></li>`;
 }
 
-/** The swarm card of `study`'s round `n`. deps: { fields, getBuild(n) -> Build|null, showBuild(n) }.
+/** The swarm card of `study`'s round `n`. deps: { fields, getBuild(n) -> Build|null, showBuild(n), readyOf(n) -> {list, take} of
+ *  that worker's ready meshes (render/use_mesh.js) }.
  *  Returns { update(study), el }. */
 export function renderSwarmCard(el, study, n, deps = {}) {
   el.innerHTML = `<div class="sv-card ws-swarm-card" data-study="${esc(study.id)}" data-round="${esc(n)}">
@@ -64,6 +68,33 @@ export function renderSwarmCard(el, study, n, deps = {}) {
   const list = card.querySelector(".ws-sw-rows");
   const foot = card.querySelector(".ws-sw-foot");
   const open = new Set();
+  const ready = new Map();     // build number -> a working row's line that a mesh of it is ready, with its button
+
+  /* the line and the button under a working row, in one element that outlives the row's redraws; null once no build of it runs
+     any more, when the row itself says so (over) */
+  function readyRow(w) {
+    let r = ready.get(w.build);
+    if (w.state !== "working" || !w.ready) {
+      if (r) { r.button.close(); ready.delete(w.build); }
+      return null;
+    }
+    if (!r) {
+      const el = document.createElement("div");
+      el.className = "rr-take ws-sw-take";
+      el.innerHTML = `<p class="rr-line rr-ready" role="status"></p>`;
+      const line = el.firstElementChild, run = (deps.readyOf && deps.readyOf(w.build)) || { list: async () => ({}), take: async () => null };
+      r = { el, line, said: "", over: "", button: useMesh({ ...run, said: (words) => { r.over = words || r.said; update(); },
+        back: (words) => { r.over = ""; r.line.textContent = words; update(); } }) };
+      el.appendChild(r.button.el);
+      ready.set(w.build, r);
+    }
+    if (r.said !== w.ready) {
+      r.said = w.ready;
+      if (r.over) r.button.late(w.ready);
+      else { r.line.textContent = w.ready; r.button.refresh(); }
+    }
+    return r.over ? null : r.el;
+  }
 
   list.addEventListener("click", (e) => {
     const btn = e.target.closest(".ws-sw-main");
@@ -87,13 +118,16 @@ export function renderSwarmCard(el, study, n, deps = {}) {
     try { build = deps.getBuild ? await deps.getBuild(b) : null; } catch { build = null; }
     if (!li.classList.contains("ws-open")) return;
     box.dataset.drawn = "1";
-    box.innerHTML = stepsHtml(build, current(b));
+    box.innerHTML = stepsHtml(build, saysNow(current(b)));
   }
 
   const current = (b) => {
     const r = (study.rounds || []).find((x) => x.n === n);
     return r && (r.workers || []).find((w) => w.build === b);
   };
+
+  /* the worker as its row has it: once no build of it runs any more, that is what it is doing */
+  const saysNow = (w) => { const r = w && ready.get(w.build); return r && r.over ? { ...w, doing: r.over } : w; };
 
   function update(next, now = Date.now()) {
     if (next) study = next;
@@ -106,9 +140,10 @@ export function renderSwarmCard(el, study, n, deps = {}) {
     // redraw rows in place, keeping each open row's step lines
     const keep = new Map([...list.querySelectorAll(".ws-sw-row")].map((li) => [Number(li.dataset.build), li]));
     const frag = document.createDocumentFragment();
+    const held = document.activeElement;
     for (const w of workers) {
-      const tmp = document.createElement("ul");
-      tmp.innerHTML = workerRowHtml(study, w, deps.fields, now);
+      const tmp = document.createElement("ul"), taking = readyRow(w);
+      tmp.innerHTML = workerRowHtml(study, w, deps.fields, now, (ready.get(w.build) || {}).over);
       const li = tmp.firstElementChild;
       const old = keep.get(w.build);
       if (old && open.has(w.build)) {
@@ -116,9 +151,11 @@ export function renderSwarmCard(el, study, n, deps = {}) {
         li.querySelector(".ws-sw-main").setAttribute("aria-expanded", "true");
         li.replaceChild(old.querySelector(".ws-sw-steps"), li.querySelector(".ws-sw-steps"));
       }
+      if (taking) li.querySelector(".ws-sw-main").after(taking);
       frag.appendChild(li);
     }
     list.replaceChildren(frag);
+    if (held && held !== document.activeElement && list.contains(held)) held.focus({ preventScroll: true });
     for (const b of open) {
       const li = list.querySelector(`.ws-sw-row[data-build="${b}"]`);
       const w = current(b);
@@ -126,7 +163,7 @@ export function renderSwarmCard(el, study, n, deps = {}) {
         // a working worker's steps follow it: its current line is redrawn (the record's steps are kept)
         const box = li.querySelector(".ws-sw-steps");
         const cur = box.querySelector(".ws-step-now");
-        if (cur) cur.textContent = w.doing || "";
+        if (cur) cur.textContent = saysNow(w).doing || "";
       }
     }
     const best = study.best && study.best.build !== undefined && study.best.build !== null

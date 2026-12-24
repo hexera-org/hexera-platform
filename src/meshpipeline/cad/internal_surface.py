@@ -218,6 +218,7 @@ def stage_internal(source_path, workspace, *, prepared, intake_patches: list | N
     the workspace's metre surface, input.stl) through this module; or the way Opus chose at an earlier stop
     (engines/workspace_facts.read_fluid_way): the inside wrapped, or a CAD solid's own triangles closed at the openings.
     What cannot be staged raises, with why: no other way is tried here."""
+    from meshpipeline.cad.staged_surface import drawn
     from meshpipeline.engines.workspace_facts import closed_places_m, read_fluid_way
     ws = Path(workspace)
     out_dir = ws / out_name
@@ -247,10 +248,11 @@ def stage_internal(source_path, workspace, *, prepared, intake_patches: list | N
             logger.warning("internal staging: the fluid was not closed from the CAD's faces", exc_info=True)
             raise InternalSurfaceError("the fluid could not be closed from the CAD's own faces at the openings: "
                                        f"{str(exc) or type(exc).__name__}"[:600], at_mm=getattr(exc, "at_mm", None)) from exc
-    if is_cad(source_path) and not (ws / "input.stl").exists():
+    surface = drawn(ws)
+    if is_cad(source_path) and not surface.exists():
         from meshpipeline.cad.cad_tessellate import tessellate_to_stl
-        tessellate_to_stl(source_path, ws / "input.stl", prepared=prepared)     # (a build started from the CAD file alone)
-    rec = stage_internal_surface(ws / "input.stl", out_dir, intake_patches=intake_patches, input_kind=input_kind)
+        tessellate_to_stl(source_path, surface, prepared=prepared)     # (a build started from the CAD file alone)
+    rec = stage_internal_surface(surface, out_dir, intake_patches=intake_patches, input_kind=input_kind)
     if off_flat:
         rec.setdefault("facts", {})["read_from_triangles"] = off_flat
     return rec
@@ -263,10 +265,11 @@ def stage_wall_around_fluid(source_path, workspace, *, prepared, intake_patches:
     one closed boundary from the CAD's own faces; a part whose openings are not such a fluid's is read from its triangles.
     Read from the triangles first, touching parts came out as walls through one another (a five-way valve: 754 crossing
     pairs, a duct: 191 edges on three faces) and no mesher could fill them. A way Opus chose is taken alone."""
+    from meshpipeline.cad.staged_surface import drawn
     from meshpipeline.engines.workspace_facts import read_fluid_way
     ws = Path(workspace)
     if way := read_fluid_way(ws):
-        return stage_internal(source_path if way["how"] == "wrap" else ws / "input.stl", ws, prepared=prepared,
+        return stage_internal(source_path if way["how"] == "wrap" else drawn(ws), ws, prepared=prepared,
                               intake_patches=intake_patches, input_kind=input_kind, out_name=out_name)
     if is_cad(source_path):
         from meshpipeline.cad.cad_tessellate import _occ_to_metres
@@ -276,7 +279,7 @@ def stage_wall_around_fluid(source_path, workspace, *, prepared, intake_patches:
                             declared=declaration_targets(intake_patches or []))
         if rec is not None:
             return rec
-    return stage_internal_surface(ws / "input.stl", ws / out_name, intake_patches=intake_patches,
+    return stage_internal_surface(drawn(ws), ws / out_name, intake_patches=intake_patches,
                                   input_kind=input_kind)
 
 

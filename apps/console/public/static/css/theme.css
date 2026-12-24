@@ -1179,6 +1179,35 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rr-line.none{color:var(--text-faint)}
 /* a mesh is ready to use while the run improves it (engineer/ready_mesh.LINES) */
 .rr-line.rr-ready,.rr-line.rr-wait{color:var(--text);margin-top:4px}
+/* ... and beside it the button that takes it, under it where the box is too narrow for both (render/use_mesh.js) */
+.rr-take{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:4px 0 8px}
+.rr-take[hidden]{display:none}
+.rr-take .rr-ready{flex:1 1 190px;min-width:0;margin:0}
+.um{flex:none;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.um[hidden]{display:none}
+.um-b{display:inline-flex;border-radius:var(--r-md);background:var(--rf-fill,var(--surface-2))}
+:where(.um-b button){min-height:26px}
+.um-b button{display:inline-flex;align-items:center;padding:0 11px;border:0;border-radius:var(--r-md);background:none;
+  color:var(--text-bright);font:500 var(--fs-sm)/1 var(--sans);white-space:nowrap;cursor:pointer;transition:background .12s}
+.um-b button:hover:not(:disabled),.um-more[aria-expanded="true"]{background:var(--rf-fill-hover,var(--hover))}
+.um-b button:disabled{opacity:.42;cursor:default}
+.um-b button:focus-visible{outline:1px solid var(--focus);outline-offset:1px}
+.um-b .um-more{padding:0 8px;border-left:1px solid var(--divider);border-radius:0 var(--r-md) var(--r-md) 0}
+.um-b .um-more[hidden]{display:none}
+.um-use:has(+.um-more:not([hidden])){padding-right:9px;border-radius:var(--r-md) 0 0 var(--r-md)}
+.um-more svg{width:9px;height:6px;opacity:.75}
+.um-err{color:var(--danger);font:var(--fs-sm)/1.4 var(--sans)}
+.um-err[hidden]{display:none}
+.um-menu{position:fixed;inset:auto;margin:0;border:0;box-sizing:border-box;width:min(330px,calc(100vw - 16px));max-height:min(420px,70vh);overflow:auto;padding:5px;
+  border-radius:10px;color:var(--text);background:var(--rf-glass-panel,var(--surface-raised));backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -16px rgba(0,0,0,.85),0 0 0 1px rgba(0,0,0,.4)}
+.um-menu:popover-open{display:grid;gap:1px}
+.um-i{display:grid;gap:2px;width:100%;padding:8px 10px;border:0;border-radius:6px;background:none;color:var(--text-muted);
+  font:var(--fs-sm)/1.45 var(--sans);text-align:left;cursor:pointer}
+.um-i:hover,.um-i:focus-visible{background:var(--rf-fill-hover,var(--hover));outline:0}
+.um-n{display:flex;justify-content:space-between;gap:12px;color:var(--text);font-weight:500}
+.um-n em{color:var(--text-faint);font-style:normal;font-weight:400}
+.um-f{font-variant-numeric:tabular-nums}
 .rr-dec{list-style:none;margin:2px 0 4px;padding:0;display:grid;gap:2px}
 .rr-dec li{position:relative;padding-left:12px;font:var(--fs-sm)/1.55 var(--sans);color:var(--text-muted)}
 .rr-dec li::before{content:'';position:absolute;left:2px;top:.68em;width:4px;height:4px;border-radius:50%;background:var(--border-strong)}

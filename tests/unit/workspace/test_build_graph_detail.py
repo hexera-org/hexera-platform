@@ -16,6 +16,14 @@ def _by(g: dict) -> dict:
     return {n["id"]: n for n in g["nodes"]}
 
 
+def test_the_faces_meshed_as_one_stand_with_their_command_at_the_surface_step():
+    note = "0 tiny face(s) meshed with a neighbour; no face merged: the narrowest face, F1, is 0.6 mm wide"
+    row = {"controls": [{"id": "C1", "op": "size", "size_mm": 5.0}, {"id": "C2", "op": "small_features", "merge": True}],
+           "applied": [{"id": "C1", "op": "size", "done": True, "note": "5 mm"}, {"id": "C2", "op": "small_features", "done": False, "note": note}]}
+    size, merge = D._surface(row, {})["asked"]
+    assert merge["did"] == note and "did" not in size
+
+
 def test_every_step_carries_its_own_detail_from_the_records():
     by = _by(R.graph())
     cad = by["cad"]["detail"]
@@ -31,6 +39,7 @@ def test_every_step_carries_its_own_detail_from_the_records():
     surf = by["surface"]["detail"]
     assert [a["id"] for a in surf["asked"]] == ["C1", "C2"] and surf["asked"][1]["note"] == "the bolt holes"
     assert surf["measured_by_part"]["P1"]["median"] == 2.7 and surf["triangles"] == 51230
+    assert not any("did" in a for a in surf["asked"])
     # the mesher chosen, and why as Opus recorded it
     vol = by["volume"]["detail"]
     assert vol["mesher"]["version"] == "4.15.2" and vol["threads"] == 16 and vol["mesh_seconds"] == 202.8

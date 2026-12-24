@@ -80,6 +80,41 @@ def rewrite(applied: list[dict[str, Any]], said: list[tuple[Any, Any, float, str
         row["done"] = bool(row.get("done")) and landed
 
 
+def coarser_faces(mesh, ref: Any, asked: float, controls: list[dict[str, Any]], but: list[str]) -> list[tuple[str, float]]:
+    """The faces of a part, or of the whole model (`ref`: "all", without the parts `but`), whose elements came out coarser than the size
+    asked there, the worst first, each with its middle size by area: the middle of a whole body says nothing of one face (three faces of a
+    plate had edges of 50 mm where 10 mm were asked, and the plate measured 11.5 mm). A face with a size of its own, one made coarser at
+    a word, or one that a coarser place in space reaches is left to that command's row."""
+    from meshpipeline.engines.region_size import outside
+
+    faces, parts = mesh.facts.get("faces") or {}, mesh.facts.get("part_faces") or {}
+    whole = str(ref) == "all"
+    mine = {str(f) for p, on in parts.items() if (str(p) not in but if whole else str(p) == str(ref)) for f in on} if parts or not whole else set(faces)
+    left: list[Any] = []
+    for c in controls:
+        if c.get("op") in ("size", "fix_spot", "fix_wall", "rework"):
+            refs, size, factor = AP.places_changed(c)
+            coarser = (size is not None and float(size) > asked) or (factor is not None and float(factor) > 1.0)
+            left += refs if coarser else [r for r in refs if c["op"] == "size" and not isinstance(r, dict)]
+    named, wide = {str(r) for r in left if not isinstance(r, dict)}, [r for r in left if isinstance(r, dict)]
+    out = []
+    for f in mine - named:
+        middle = (faces.get(f) or {}).get("median")
+        if not isinstance(middle, int | float) or middle <= (1.0 + SIZE_TOLERANCE) * asked:
+            continue
+        got = mesh.size_where_asked([f], asked)
+        if got and got["mm"] > (1.0 + SIZE_TOLERANCE) * asked and not any(
+                (outside(r, pool.C[on]) <= 0).any() for r in wide for pool, on in mesh.pools(f)):
+            out.append((f, float(got["mm"])))
+    return sorted(out, key=lambda x: (-x[1], x[0]))
+
+
+def _coarser_words(off: list[tuple[str, float]]) -> str:
+    from meshpipeline.contracts import stop_places as PLACES
+    least, most = f"{off[-1][1]:.3g}", f"{off[0][1]:.3g}"
+    return f"{least if least == most else f'{least} to {most}'} mm on {PLACES.words([f for f, _mm in off])}"
+
+
 def solid_rows(controls: list[dict[str, Any]], applied: list[dict[str, Any]], mesh, scale: float = 1.0,
                why_off: str = "") -> None:
     """Every place of every size command on a built solid mesh, measured where it was asked (engineer/asked_places): a
@@ -91,6 +126,8 @@ def solid_rows(controls: list[dict[str, Any]], applied: list[dict[str, Any]], me
     scaled = f" (every size scaled by {scale:.3g} for the element count asked)" if abs(scale - 1.0) > 1e-6 else ""
     said: list[tuple[Any, Any, float, str, bool]] = []
     off: dict[Any, list[dict[str, Any]]] = {}
+    #: (parts a grading runs through have its sizes in place of their own)
+    graded = {str(p) for c in controls if c.get("op") in ("graded_size", "expression_size") for p in c.get("within") or []}
     for c in sizes:
         size = float(c["size_mm"])
         for r in c.get("where") or []:
@@ -111,6 +148,11 @@ def solid_rows(controls: list[dict[str, Any]], applied: list[dict[str, Any]], me
                 off.setdefault(c.get("id"), []).append(Miss(
                     "size_mm", "size on the part" if str(r) == "all" else f"size on {label(r)}", f"{size:g} mm", AP.both(got) or f"{got['mm']:.3g} mm",
                     f"every size was scaled by {scale:.3g} for the number of elements asked" if scaled else "", at=(r,)).row())
+            if (str(r) == "all" or str(r) in (mesh.facts.get("parts") or {})) and str(r) not in graded:
+                if coarse := coarser_faces(mesh, r, size * scale, controls, [*own_parts, *graded]):
+                    said.append((c.get("id"), r, size, f"but {_coarser_words(coarse)} (the middle size by area on each)", bool(scaled)))
+                    off.setdefault(c.get("id"), []).append(Miss("size_mm", "size on faces of the part", f"{size:g} mm", _coarser_words(coarse),
+                                                                at=tuple(f for f, _mm in coarse)).row())
     rewrite(applied, said)
     for row in applied:
         if row.get("op") == "size" and off.get(row.get("id")):

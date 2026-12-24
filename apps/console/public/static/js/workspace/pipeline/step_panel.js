@@ -84,7 +84,7 @@ function where(w) {
   return "";
 }
 /** a command's bookkeeping, not its value (application/build_graph._CONTROL_META, and where it applies) */
-const META = new Set(["id", "op", "key", "where", "note", "sources", "warnings", "done"]);
+const META = new Set(["id", "op", "key", "where", "note", "sources", "warnings", "done", "did"]);
 /** A mesher command's value in a few words: "0.8 mm on 2 faces", "tetrahedra, order 2", "5 · first 0.05 mm". */
 function commandValue(v) {
   const parts = [];
@@ -401,7 +401,8 @@ function repair(n, graph) {
 }
 
 function asked(cmds) {
-  return list(cmds).map((c) => h("div", "sp-item", row(words(c.op), commandValue(c)), quote(c.note, c.sources)));
+  return list(cmds).map((c) => h("div", "sp-item", row(words(c.op), commandValue(c)), quote(c.note, c.sources),
+    sub(c.did)));
 }
 function surface(n, graph) {
   const d = obj(n.detail);

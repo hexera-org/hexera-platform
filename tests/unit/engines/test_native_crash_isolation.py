@@ -116,7 +116,7 @@ def test_a_crash_after_the_staged_solid_is_written_keeps_it(tmp_path, monkeypatc
 
     def run(args, **kw):
         calls.append(list(args))
-        out_dir = Path(args[5]).parent
+        out_dir = Path(args[5])
         script = ("import ctypes, pathlib, sys; d = pathlib.Path(sys.argv[1]); "
                   "(d / 'geometry.step').write_text('ISO-10303-21;'); (d / 'geometry.brep').write_text('half');"
                   " print('GMSH_STAGED_STEP', flush=True); ctypes.string_at(0)")

@@ -15,6 +15,7 @@ import numpy as np
 from meshpipeline.engineer import controls as CTRL
 from meshpipeline.engineer import wall_stack as STACK
 from meshpipeline.engineer.mesh_as import MIX, SOLID
+from meshpipeline.engines.gmsh.fea_tiny import TINY_SHARE
 
 #: the shares of the wall the part's thickness is said at (the least alone can be one sharp tip)
 SHARES = (0.01, 0.05, 0.5)
@@ -207,6 +208,37 @@ def stacks_said(n: Near | None, got: Mapping[str, Any], controls: list[dict[str,
     return out
 
 
+def _joined(scene: Any, controls: list[dict[str, Any]]) -> list[str]:
+    """What the clean-up of tiny features comes to: the width it joins faces under, how many of the part's are, and its
+    narrowest (23 Dec: a plan said the narrow strips are meshed with their neighbours, and the setting joined none)."""
+    c = next((c for c in reversed(CTRL.in_force(controls)) if c.get("op") == "small_features"), None)
+    if c is None or not c.get("merge", True):
+        return []
+    facts = scene.facts
+    least = NO_LENGTH * float(facts.get("diag_mm") or 0)
+    has = lambda rows, key: sorted((float(r[key]), str(r["id"])) for r in rows or [] if isinstance(r.get(key), int | float) and r[key] > least)  # noqa: E731
+    faces, edges = has(facts.get("faces"), "width_mm"), has(facts.get("edges"), "length_mm")
+    if not faces:
+        return []
+    size = min((float(s["size_mm"]) for s in CTRL.in_force(controls) if s.get("op") == "size" and s.get("size_mm")
+                and any(isinstance(w, str) and (w == "all" or w[:1] == "P") for w in s.get("where") or [])), default=None)
+    under = lambda rows, v: sum(x < v for x, _id in rows)  # noqa: E731
+    share = f"{100 * TINY_SHARE:g}% of the element size"
+    width = float(c["width_mm"]) if c.get("width_mm") else TINY_SHARE * size if size else None
+    said = ("the clean-up of tiny features joins a face to its neighbour when it is narrower than "
+            + (f"{_mm(width)} mm ({_who(c, 'width_mm') if c.get('width_mm') else share + ', no width is set'})" if width else share))
+    if width:
+        said += f": {under(faces, width):,} of the part's {len(faces):,} faces are, and {under(edges, width):,} of its {len(edges):,} edges are shorter"
+    said += f"; the narrowest face, {faces[0][1]}, is {_mm(faces[0][0])} mm wide"
+    if size and (n := under(faces, size)):
+        # (a face's length is its area over its width: twice the area over the edge round it)
+        strips = [(float(r["area_mm2"]), float(r["width_mm"])) for r in facts["faces"]
+                  if isinstance(r.get("width_mm"), int | float) and least < r["width_mm"] < size and r.get("area_mm2")]
+        said += (f", and {n:,} faces are narrower than one {_mm(size)} mm element: together {_mm(sum(a / w for a, w in strips))} mm long and "
+                 f"{_mm(sum(a for a, _w in strips))} mm2, and an element on one that stays is no larger across than the face is wide")
+    return [said]
+
+
 def _amount(scene: Any, controls: list[dict[str, Any]]) -> list[str]:
     """A count asked, beside what there is to fill: only when one is set."""
     c = next((c for c in CTRL.in_force(controls) if c.get("op") == "count_target" and c.get("elements")), None)
@@ -246,6 +278,7 @@ def plan_text(scene: Any, *, mesher: str, purpose: str, inside: bool, controls: 
             lines.append(f"elements through thin walls {c['elements_through_thickness']} ({_who(c, 'elements_through_thickness')})")
         elif c.get("on") is False:
             lines.append("automatic refinement of thin walls and curves is off")
+        lines += _joined(scene, controls)
     lines += stacks_said(n, got, controls, mesher=mesher, **job)
     lines += _amount(scene, controls)
     return (f"THE PLAN AGAINST THE PART, as it is set now ({mesher}): " + ". ".join(lines) + ".") if lines else ""

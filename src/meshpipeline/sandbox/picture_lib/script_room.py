@@ -182,6 +182,13 @@ def true_edges(gmsh) -> None:
     gmsh.model.getClosestPoint = staticmethod(closest)
 
 
+def not_met(T) -> str:
+    """Whether these triangles close, in words: how many of their edges are not met by exactly two of them."""
+    e = np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1)
+    n = int((np.unique(e, axis=0, return_counts=True)[1] != 2).sum())
+    return f"{n} edge(s) of the triangles are not met by two of them" if n else "every edge is met by two triangles"
+
+
 def fill(gmsh):
     def tetrahedra(nodes, triangles, size_mm=None):
         """(nodes to put after `nodes`, tetrahedra by their rows) that fill the space closed by these triangles (rows of `nodes`, any
@@ -216,7 +223,7 @@ def fill(gmsh):
             if was:
                 model.setCurrent(was)
         if not len(tets):
-            raise RuntimeError("fill: gmsh left the space empty; the triangles are not closed, or cross each other")
+            raise RuntimeError(f"fill: gmsh made no cell in there and told no error; {not_met(T)}")
         new = np.asarray(tags, dtype=np.int64) - 1
         to = np.arange(int(max(tets.max(), used.max())) + 1)
         to[new] = len(X) + np.arange(len(new))

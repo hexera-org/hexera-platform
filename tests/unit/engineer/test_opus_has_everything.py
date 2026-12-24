@@ -10,6 +10,7 @@ import asyncio
 import io
 import json
 import tarfile
+from pathlib import Path
 
 import pytest
 from tests.unit.engineer.test_engineer_review_3 import _Store
@@ -430,25 +431,27 @@ def _breaks(monkeypatch, *names):
         monkeypatch.setattr(FE, n, broken)
 
 
-def test_a_size_that_cannot_be_measured_is_told_to_opus(tmp_path, monkeypatch):
+def test_the_run_reads_its_part_once_in_the_unit_it_is_staged_in(tmp_path, monkeypatch):
+    """23 Dec: 2,000 faces were read in metres taken for millimetres, a box was measured apart to find that out, and then the
+    part was read: over a minute before Opus was asked anything."""
+    from meshpipeline.engineer.routes.gmsh_fea import GmshFea
+    from meshpipeline.engines import fea_engineer as FE
     part = Part(tmp_path, monkeypatch)
     part.talk(ASKED, _size(4.0), plan="4 mm tetrahedra")
     part.press()
     was = json.loads((tmp_path / "talk1" / "scene" / "scene.json").read_text())["diag_mm"]
-    _breaks(monkeypatch, "staged_box")
-    sent, text = part.build()
-    assert ASKED in _all(sent) and "The size of the part could NOT be measured for this run" in text
-    assert "geometry.brep holds no shape" in text and "/home/x" not in text
-    now = json.loads((part.ws / "engineer" / "scene" / "scene.json").read_text())["diag_mm"]
-    assert now == pytest.approx(was, rel=1e-3)                            # (the same millimetres all the same)
-    # ... with nothing read before the run, the file's own unit is what is left
-    (tmp_path / "bare").mkdir()
-    bare = Part(tmp_path / "bare", monkeypatch)
-    _breaks(monkeypatch, "staged_box")
-    _sent, text = bare.build()
-    assert "taken from the file's own unit" in text
-    now = json.loads((bare.ws / "engineer" / "scene" / "scene.json").read_text())["diag_mm"]
-    assert now == pytest.approx(was, rel=1e-3)
+    read, real = [], GmshFea.scene
+
+    def scene(self, run_dir):
+        if not (Path(run_dir) / "scene" / "scene.json").exists():
+            read.append(self.k)
+        return real(self, run_dir)
+    monkeypatch.setattr(GmshFea, "scene", scene)
+    monkeypatch.setattr(FE, "staged_box", lambda *a, **k: pytest.fail("the part's box is its reading's"))
+    sent, _text = part.build()
+    assert ASKED in _all(sent) and read == [1000.0]
+    now = json.loads((part.ws / "engineer" / "scene" / "scene.json").read_text())
+    assert now["diag_mm"] == pytest.approx(was, rel=1e-3) and now["loaded"]["unit_to_mm"] == 1000.0
 
 
 def test_a_part_read_before_proceed_and_not_in_the_run_is_opus_s_to_settle(tmp_path, monkeypatch):

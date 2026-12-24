@@ -1,6 +1,6 @@
 # Responsibility: Verify that a file with no solid can never fall between the solid route (MESH-1) and the surface
-# route (SURF-1): the two read "the faces close" the same way (MESH-1d, SURF-19), and a stage stopped by its clock keeps
-# what it had finished and says so (TIME-22).
+# route (SURF-1): the two read "the faces close" the same way (MESH-1d, SURF-19), and a stage that is stopped keeps the solid
+# it had written.
 # Boundaries: small synthetic shapes made here (tests/surface_fixtures); no corpus file, no network.
 from __future__ import annotations
 
@@ -144,13 +144,12 @@ def _fake_stage(ws: Path, said: list[str]):
             (ws / "geometry.step").write_text("step")
         if GR._BREP_DONE in said:
             (ws / "geometry.brep").write_text("brep")
-        (ws / "input.stl").write_text("half a picture")
         raise subprocess.TimeoutExpired(args, timeout, output="\n".join(["chatter", *said, "more chatter"]))
     return run
 
 
 def test_a_stage_stopped_before_its_solid_was_written_is_staged_again(tmp_path, monkeypatch):
-    """TIME-22 keeps only what the process said it finished: stopped before the staged solid, it is staged again."""
+    """Only what the process said it finished is kept: stopped before the staged solid, it is staged again."""
     ws = tmp_path / "ws"
     ws.mkdir()
     calls: list = []
@@ -161,8 +160,25 @@ def test_a_stage_stopped_before_its_solid_was_written_is_staged_again(tmp_path, 
         if args[-1] == "full":
             return stopped(args, timeout=timeout, **k)
         (ws / "geometry.step").write_text("step")
-        return subprocess.CompletedProcess(args, 0, stdout=f"{GR._STAGED}plain\n", stderr="")
+        return subprocess.CompletedProcess(args, 0, stdout=f"{GR._STAGED}\n", stderr="")
 
     monkeypatch.setattr(GR, "run_guarded", run)
-    assert GR._stage_guarded(tmp_path / "part.igs", ws / "input.stl", 0.001) is False
-    assert calls == ["full", "plain"] and not (ws / GR.STAGE_NOTE_FILE).exists()
+    GR._stage_guarded(tmp_path / "part.igs", ws, 0.001)
+    assert calls == ["full", "plain"] and (ws / "geometry.step").exists()
+
+
+def test_a_stage_stopped_after_its_solid_was_written_keeps_it(tmp_path, monkeypatch):
+    """... and stopped after it, the solid stands and nothing is staged twice; the B-rep it was still writing does not."""
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    calls: list = []
+    stopped = _fake_stage(ws, [GR._STEP_DONE])
+
+    def run(args, **k):
+        calls.append(args[-1])
+        (ws / "geometry.brep").write_text("half")
+        return stopped(args, **k)
+
+    monkeypatch.setattr(GR, "run_guarded", run)
+    GR._stage_guarded(tmp_path / "part.igs", ws, 0.001)
+    assert calls == ["full"] and (ws / "geometry.step").exists() and not (ws / "geometry.brep").exists()

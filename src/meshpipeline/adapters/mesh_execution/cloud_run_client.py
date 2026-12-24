@@ -10,6 +10,7 @@ import logging
 import re
 import tarfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from meshpipeline.adapters.mesh_execution.exchange_coordinates import (
 )
 from meshpipeline.contracts.mesh_execution import (
     EXCHANGE_GZIP_LEVEL,
+    MACHINE_LOST_KEY,
     MESH_CONTRACT_ENV,
     MESH_EXCHANGE_VERSION,
     PLATFORM_UPDATING_KEY,
@@ -31,6 +33,7 @@ from meshpipeline.contracts.mesh_execution import (
     SubmissionIndeterminate,
     abandonment_reason,
     ends_the_remote_run,
+    job_given_up,
     vm_holder,
     waited_build,
 )
@@ -83,12 +86,22 @@ class CloudRunMeshExecutor:
         from meshpipeline.adapters.mesh_execution.gce_vm import adopt_session_vm
         return adopt_session_vm(job_id, session_id)
 
+    def ask_for_job(self, job_id: str, session_id: str) -> str:
+        """A machine of the job's own when its conversation has none (RUN-20, gce_vm.ask_for_job_vm)."""
+        from meshpipeline.adapters.mesh_execution.gce_vm import ask_for_job_vm
+        from meshpipeline.contracts.mesh_machine import READY_MACHINES
+        return ask_for_job_vm(job_id, session_id, READY_MACHINES)
+
     def machine_up_now(self, job_id: str) -> str:
         """The machine the job holds, when a run would start on it now (gce_vm.up_now)."""
         if not provcfg.GCP_MESH_BUCKET:
             return ""
         from meshpipeline.adapters.mesh_execution.gce_vm import up_now
         return up_now(job_id)
+
+    def machine_had(self, job_id: str) -> str:
+        from meshpipeline.adapters.mesh_execution.gce_vm import had
+        return had(job_id)
 
     def ready_machine(self, job_id: str) -> str:
         if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
@@ -201,6 +214,8 @@ def _relay_progress(bucket, progress_key: str, seen: dict) -> bool:
         # the remote was heard: the run is in flight on its machine, whatever this worker's own CPU
         # says (application/lease_keeper reads this as the job's sign of life)
         progress_clock.remote_heard()
+        if waited_build() is not None:
+            waited_build().spoke()
         doc = json.loads(blob.download_as_bytes())
         doc = doc if isinstance(doc, dict) else {}
         moved = doc.get("progress_at")
@@ -257,13 +272,16 @@ BEAT_S = 120
 
 def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None = None,
                    stall_s: float = WAIT_STALL_S, start_s: float | None = None,
-                   heard: dict | None = None) -> dict | None:
+                   heard: dict | None = None, lost: Callable[[], bool] | None = None) -> dict | None:
     """The result document, or None once the wait is over (see WAIT_STALL_S). `start_s`: a remote
     NEVER HEARD FROM this long after it was started never started meshing (its machine did not boot,
-    or could not pull its image): the wait ends there, and `heard["never"]` says why (NEVER_HEARD)."""
+    or could not pull its image): the wait ends there, and `heard["never"]` says why (NEVER_HEARD).
+    `lost`: whether the run's machine is known to be gone or stopped (gce_vm.MachineWatch), asked at every look: with no
+    result written, the wait ends at once and `heard["lost"]` says so."""
     blob = bucket.blob(key)
     start = time.time()
-    seen: dict = {}
+    # (the last word of a machine that was lost, seen before: never the new one's first)
+    seen: dict = {"generation": heard.get("generation")} if heard and heard.get("generation") else {}
     heard_at: float | None = None
     beat_at = start
     from meshpipeline.contracts import mesh_progress, progress_clock
@@ -287,6 +305,7 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
             heard_at = time.time()
             if heard is not None:
                 heard["stage"] = seen.get("stage", "")    # the last stage it said (RETURNING: keep it)
+                heard["generation"] = seen.get("generation")
         if start_s is not None and heard_at is None and time.time() - start >= start_s:
             if heard is not None:
                 heard["never"] = True
@@ -296,6 +315,12 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
         reason = abandonment_reason()
         if reason:
             raise _Abandoned(reason)
+        if lost is not None and lost():
+            if blob.exists():
+                continue            # (written before its machine went: the result counts, whatever became of the machine)
+            if heard is not None:
+                heard["lost"] = True
+            return None
         now = time.time()
         if progress_key and now - beat_at >= BEAT_S:
             # THE HEARTBEAT: a long stage with no new word from the remote still moves the page
@@ -520,6 +545,10 @@ NEVER_HEARD_MARKER = "never-heard:"
 GONE_MARKER = "gone:"
 
 
+def _vm_words(machine: dict | None) -> str:
+    return f"a {machine.get('machine')} VM" if machine and machine.get("machine") else "the mesh VM"
+
+
 def _vm_ended(engine: str, ended: dict, machine: dict | None) -> dict:
     """RUN-4: the run's VM said how its mesh container ended when the container wrote no result (gce_vm.report_end):
     out of memory (`out_of_memory`, so the same case runs one machine up: contracts/native_time.run_off_the_wall),
@@ -528,7 +557,7 @@ def _vm_ended(engine: str, ended: dict, machine: dict | None) -> dict:
     from meshpipeline.adapters.mesh_execution import gce_vm as G
     why = str(ended.get("why") or "")
     code = str(ended.get("exit_code") or "unknown")
-    where = f"a {machine.get('machine')} VM" if machine and machine.get("machine") else "the mesh VM"
+    where = _vm_words(machine)
     if why == G.END_OUT_OF_MEMORY:
         return {**_fail(engine, f"{GONE_MARKER} {where} ran out of memory part way through the mesh"),
                 "out_of_memory": True, "vm_ended": dict(ended)}
@@ -742,6 +771,44 @@ def _still_updating(engine: str, result: dict) -> dict:
                          "minutes, so the mesh was not run. Nothing is wrong with the part.")}
 
 
+#: What the build's notes say of a machine that was lost and replaced.
+STARTED_AGAIN = "the machine building the mesh stopped part way, so the same build ran again on a new one"
+#: how often a machine that ends is looked at until it can write nothing more
+LOST_LOOK_S = 3.0
+
+
+def _took_the_run_with_it(result) -> bool:
+    """The machine wrote, as it was shut down, that the run ended with it (gce_vm.report_end)."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import END_MACHINE
+    ended = result.get("vm_ended") if isinstance(result, dict) else None
+    return isinstance(ended, dict) and ended.get("why") == END_MACHINE
+
+
+def _clear_the_lost(bucket, keys: tuple[str, ...], operation, *, engine: str) -> tuple[dict | None, bool]:
+    """BEFORE A LOST RUN IS SENT AGAIN: its machine is deleted and waited for until it can write nothing more, and what it left
+    under `keys` (the result first) is cleared, so none of it is ever read as the new machine's. (its result when it was
+    written after all, whether the way is free)."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import REPLACE_WAIT_S, MachineWatch
+    from meshpipeline.contracts import progress_clock
+    _stop(operation, engine=engine, why="it stopped part way through its run")
+    watch, waited, free = MachineWatch(operation, there=True), 0.0, False
+    while not (free := watch.ended()) and waited < REPLACE_WAIT_S:
+        progress_clock.touch()          # (a machine being replaced is the job going on)
+        time.sleep(LOST_LOOK_S)
+        waited += LOST_LOOK_S
+    blob = bucket.blob(keys[0])
+    if blob.exists():
+        late = json.loads(blob.download_as_bytes())
+        if not _took_the_run_with_it(late):
+            return late, free
+    for k in keys:
+        try:
+            bucket.blob(k).delete()
+        except Exception:  # noqa: BLE001 - a missing object is the state wanted here
+            pass
+    return None, free
+
+
 def _stop(operation, *, engine: str, why: str) -> None:
     """Stop a run nobody will collect: cancel the Cloud Run execution, or delete the VM (one lent to the run is not its
     to delete: a job may have it by now)."""
@@ -871,18 +938,18 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
     heard: dict = {}                  # what the wait heard from the remote (its last stage, ...)
     # WHERE IT RUNS (contracts/mesh_machine): the Cloud Run mesh job, or a VM sized to fit the plan -
     # decided by the driver before meshing and written in the workspace; none means Cloud Run
-    from meshpipeline.contracts import mesh_machine
+    from meshpipeline.contracts import mesh_machine, mesh_progress, progress_clock
     machine = mesh_machine.read(workspace)
     on_vm = bool(machine and machine.get("where") == "gce")
     ran_on = machine or {"where": "cloud_run", "machine": None,
                          "memory_gib": mesh_machine.CLOUD_RUN_GIB}
     wait_s = timeout + 600 + (VM_START_S if on_vm else 0)
+    again = 0                       # how often the run was sent again because its machine was lost
     try:
         from meshpipeline.adapters.mesh_execution.gcs_exchange import storage_client
         ws = Path(workspace)
         bucket = storage_client().bucket(bucket_name)
         if submit:
-            from meshpipeline.contracts import mesh_progress
             mesh_progress.report({"key": "uploading", "label": "sending the part to the mesh machine"})
             in_blob = bucket.blob(in_key, chunk_size=_UPLOAD_CHUNK_BYTES)
             in_blob.upload_from_string(_tar_dir(ws), content_type="application/gzip",
@@ -910,19 +977,70 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                 wait_s = timeout + 600 + (VM_START_S if on_vm else 0)
             # a run handed to its machine is the job moving on (contracts/progress_clock); from here
             # the remote's beacon says whether it still is
-            from meshpipeline.contracts import progress_clock
             progress_clock.touch()
 
-        from meshpipeline.artifact_keys import progress_key_beside
+        from meshpipeline.adapters.mesh_execution.gce_vm import MachineWatch, VmReference, vm_of_run
+        from meshpipeline.artifact_keys import progress_key_beside, stop_key_beside
+        if operation is None and on_vm:
+            operation = vm_of_run(f"gs://{bucket_name}/{out_key}")      # (another worker's run, collected here)
         # a run THIS worker started is held to the never-heard window; one a previous worker started
         # (collected here) may have been heard by it, and is waited for as before
         start_s = (NEVER_HEARD_VM_S if on_vm else NEVER_HEARD_JOB_S) if submit else None
-        result = _poll_gcs_json(bucket, res_key, deadline_s=wait_s,
-                                progress_key=progress_key_beside(out_key), start_s=start_s, heard=heard)
+
+        def waited_for() -> dict | None:
+            watch = MachineWatch(operation, there=not submit) if isinstance(operation, VmReference) else None
+            asked: dict[str, Any] = {"lost": watch.lost} if watch is not None else {}
+            return _poll_gcs_json(bucket, res_key, deadline_s=wait_s, progress_key=progress_key_beside(out_key),
+                                  start_s=start_s, heard=heard, **asked)
+
+        def is_lost() -> bool:
+            return bool(result is None and heard.get("lost")) or _took_the_run_with_it(result)
+        result = waited_for()
         # THE MESH JOB IS ON ANOTHER EXCHANGE CONTRACT (the platform is mid-update): nothing was
         # meshed. Its answer is cleared and the same input submitted again until the two agree.
         waited = 0
-        while submit and _platform_updating(result):
+        while submit and _platform_updating(result) or is_lost() and not again:
+            if is_lost():
+                # ITS MACHINE IS GONE (taken back, stopped, deleted) and the run with it. The mesher did nothing wrong, so
+                # this is no failure of the mesh: the same input goes once more, to a machine of the same size
+                build, where = waited_build(), _vm_words(machine)
+                reason = abandonment_reason() or job_given_up(fresh=True)
+                if reason:
+                    raise _Abandoned(reason)
+                if only_lent or (build is not None and build.stopping()):
+                    break
+                logger.warning("mesh for %s: %s was lost part way through the run: the run is sent again", engine, where)
+                late, free = _clear_the_lost(bucket, (res_key, out_key, progress_key_beside(out_key), stop_key_beside(out_key)),
+                                             operation, engine=engine)
+                if late is not None:
+                    result = late           # (it was done after all)
+                    continue
+                again, result = again + 1, None
+                heard = {"generation": heard.get("generation")}
+                reason = abandonment_reason() or job_given_up(fresh=True)
+                if reason:
+                    raise _Abandoned(reason)
+                mesh_progress.report({"key": "machine_lost", "label": "the machine stopped: again on a new one"})
+                if build is not None:
+                    build.lost()
+                try:
+                    if not free:
+                        raise RuntimeError("the machine that stopped is not out of the way yet")
+                    operation, fell, timeout = _start_or_fall_back(on_vm, bucket_name, in_key, out_key, engine=engine,
+                                                                   timeout=timeout, operation_key=operation_key,
+                                                                   machine=machine)
+                except (ConfigurationError, SubmissionIndeterminate):
+                    raise
+                except Exception as exc:  # noqa: BLE001 - told with what came before it
+                    return _fail(engine, f"{GONE_MARKER} {where} stopped part way through the mesh, and no new one could be "
+                                         f"started ({type(exc).__name__}: {str(exc)[:200]})")
+                if fell is not None:
+                    on_vm, machine, ran_on = fell.get("where") == "gce", fell, fell
+                    wait_s = timeout + 600 + (VM_START_S if on_vm else 0)
+                start_s = NEVER_HEARD_VM_S if on_vm else NEVER_HEARD_JOB_S
+                progress_clock.touch()
+                result = waited_for()
+                continue
             if waited >= UPDATING_TOTAL_S:
                 return _still_updating(engine, result or {})
             logger.warning("mesh job for %s speaks another exchange contract (%s) - the platform is "
@@ -942,8 +1060,14 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                 raise _Abandoned(reason)
             operation = _start(on_vm, bucket_name, in_key, out_key, engine=engine, timeout=timeout,
                                operation_key=operation_key, machine=machine)
-            result = _poll_gcs_json(bucket, res_key, deadline_s=wait_s,
-                                    progress_key=progress_key_beside(out_key), start_s=start_s, heard=heard)
+            result = waited_for()
+        if is_lost():
+            # LOST AND NOT SENT AGAIN: twice, or its build was being stopped, or the run was only for the machine it was lent
+            where, result = _vm_words(machine), None
+            _stop(operation, engine=engine, why="it stopped part way through its run")
+            return {**_fail(engine, f"{GONE_MARKER} {where} stopped part way through the mesh"
+                                    + (", and so did the one that started it again: both machines were lost, the mesher itself "
+                                       "reported no failure" if again else "")), MACHINE_LOST_KEY: True}
         if _platform_updating(result):
             # collecting a previous worker's run that the mesh job refused: nothing to collect
             return _still_updating(engine, result or {})
@@ -958,8 +1082,8 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             # it (a VM preempted or deleted, a task killed). Ours, never the mesh's size
             where = f"a {machine.get('machine')} VM" if on_vm and machine else "the mesh job"
             _stop(operation, engine=engine, why="it stopped answering")
-            return _fail(engine, f"{GONE_MARKER} {where} stopped answering part way through the mesh "
-                                 f"(no word for {WAIT_STALL_S // 60} minutes)")
+            return {**_fail(engine, f"{GONE_MARKER} {where} stopped answering part way through the mesh "
+                                    f"(no word for {WAIT_STALL_S // 60} minutes)"), MACHINE_LOST_KEY: True}
         if result is None:
             # Reached only once the run is dispatched (a refused or ambiguous submission raised
             # above), so this is a run out of time, never one that did not start.
@@ -1030,6 +1154,8 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         # objects must still exist while it happens.
         # The reference travels back so the submission authority can record what was accepted.
         collected = {**result,
+                     **({"stage_words": " ".join(w for w in (f"{STARTED_AGAIN}.", str(result.get("stage_words") or "")) if w)}
+                        if again else {}),
                      "provider_reference": operation.operation_name if operation else "",
                      # WHERE IT RAN, and why (the why record reads it)
                      "ran_on": ran_on}
@@ -1107,7 +1233,6 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             # EXACTLY the keys this operation owns, each deleted by name. Never a prefix delete:
             # the coordinates are derived per operation key, and a prefix sweep here could take
             # another job's or another generation's exchange with it.
-            from meshpipeline.artifact_keys import stop_key_beside
             for _k in (in_key, out_key, res_key, *([stop_key_beside(out_key)] if waited_build() is not None else [])):
                 try:
                     bucket.blob(_k).delete()

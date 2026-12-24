@@ -943,6 +943,24 @@ def test_a_fault_of_our_own_check_is_said_and_the_answer_is_not_counted(monkeypa
     assert S.STATE["tries"][-1]["judged"] is False
 
 
+def test_a_check_of_ours_that_breaks_twice_on_one_answer_does_not_ask_for_ever(monkeypatch, tmp_path):
+    def broke(*_a):
+        raise TypeError("'float' object is not callable")
+    monkeypatch.setattr(S, "_close", broke)
+    asked = _answers(monkeypatch, {"how": "leave_out", "why": "too small to matter"})
+    S.begin(tmp_path)
+    spot = {"stage": "faces", "why": "it stops", "faces": ["Mid_1"], "cad_faces": [], "parts": [], "at_mm": [[0.0, 0.0, 0.0]], "key": "k"}
+    said = []
+    with pytest.raises(S.GivenUp):
+        while len(asked) < 12:
+            a = S.ask(spot)
+            said.append(S.close(None, tmp_path, {}, spot, a))
+            spot = {**spot, "why": f"the face is still not meshed: {said[-1]}"}
+    assert len(said) == 2 and "may be given again" in said[0] and "cannot be used here" in said[1]
+    assert "fault" not in S.fixes()[0]
+    S.begin(None)
+
+
 def test_new_elements_that_run_over_a_hole_of_the_face_are_told_where():
     turn = np.linspace(0.0, 2 * np.pi, 200, endpoint=False)
     square = np.array([[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0]], float)

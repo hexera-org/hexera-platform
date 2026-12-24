@@ -143,13 +143,10 @@ def folded_is(controls: list[dict[str, Any]]) -> str:
 
 def _curved(gmsh, merges: dict[str, Any] | None, kept: dict[str, Any]) -> dict[int, Any]:
     """The mesh made quadratic (`merges` None: with straight edges, asking the CAD nothing), and whether all of it is."""
-    from meshpipeline.engines.gmsh import fea_tiny as TINY
     mesh = gmsh.model.mesh
     n = sum(len(t) for t in mesh.getElements(3)[1])
     try:
         off = SECOND.straight(gmsh) or {} if merges is None else SECOND.curve(gmsh)
-        if merges:
-            TINY.curve_midsides(gmsh, merges)
     except Exception as exc:  # noqa: BLE001 - gmsh's own errors are of no other kind: the step failed, and says why
         raise Folded(f"the middle nodes could not be made: {exc}", kind="failed", **kept) from exc
     got = sum(len(mesh.getElementsByType(k)[0]) for k in CURVED.MIDSIDES)

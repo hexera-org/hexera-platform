@@ -403,6 +403,8 @@ def _stage_reference(ws: Path, route: Any) -> None:
         surface = files[0]
         base = Path(str(getattr(route, "base", "") or ""))
         if str(getattr(route, "base", "") or "") and base.is_dir():
+            from meshpipeline.cad.staged_surface import drawn
+            drawn(base)
             for name in files:
                 if (base / name).is_file() and not (ws / name).exists():
                     shutil.copy2(base / name, ws / name)
@@ -862,6 +864,7 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
                 seen["step"] = max(seen["step"], 2)
             doing(w.rstrip("….") or "Working", step=seen["step"], of=STEPS)
         session.on_tool = on_tool
+        _meshes_can_be_taken(session, study["id"], build)
         words = brief_words(study, brief, build, round_n, chat)
         if engine is not None and str(session.s.get("engine") or "") != part.name:
             # the record's engine cannot mesh this flow: the worker builds on the route it has, and says so
@@ -875,6 +878,7 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         # faces are told to the worker in the fact slot, never kept as words a user typed (s["said"], a "user" chat
         # row); their numbers stay allowed, as every number Opus was given (session._given)
         out = asyncio.run(session.turn("", pressed=words))
+        _nothing_left_to_take(session, study["id"], build)
         session.save()
         REC.save(here, key)
         rec = session.s["builds"].get(str(out.delivered or ""), {}) if out.delivered else {}
@@ -924,6 +928,35 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
     finally:
         # the record is kept in the store; the folder's meshes are kept under the study (keep_mesh)
         flow_inside.after(here, lambda: shutil.rmtree(here, ignore_errors=True))
+
+
+def _meshes_can_be_taken(session: Any, study_id: str, build: int) -> None:
+    """A READY MESH OF A WORKER CAN BE TAKEN AS A RUN'S CAN (application/take_mesh): its trace and the user's mark are kept under
+    this start of the build, and its row says the line a run's box does (engineer/ready_mesh). A study that cannot be read just now
+    stops no build: its meshes are then handed over at its end only."""
+    from meshpipeline.artifact_keys import study_run
+    from meshpipeline.contracts import build_stop as BS
+    from meshpipeline.engineer import ready_mesh as RM
+    try:
+        attempt = int((SS.worker_brief(str(study_id), int(build)) or {}).get("attempt") or 1)
+    except Exception:  # noqa: BLE001 - which start of the build this is was not read
+        logger.warning("study worker: the ready meshes of build #%s cannot be taken", build, exc_info=True)
+        return
+    session.run_key = study_run(str(study_id), int(build), attempt)
+    session.take = BS.Reader(lambda: RM.taken(session.run_key), forget=lambda: RM.take_back(session.run_key))
+
+    async def said(line: str) -> None:
+        await asyncio.to_thread(SS.worker_ready, str(study_id), int(build), line, attempt=attempt)
+    session.on_ready = said
+
+
+def _nothing_left_to_take(session: Any, study_id: str, build: int) -> None:
+    from meshpipeline.engineer.build_trace import keep
+    keep(session, done=True)
+    try:
+        SS.worker_ready(str(study_id), int(build), "")
+    except Exception:  # noqa: BLE001 - a status line never stops a build
+        logger.info("study worker: the ready line was not cleared", exc_info=True)
 
 
 def _no_mesh_reason(session: Any, rec: Mapping[str, Any]) -> str:

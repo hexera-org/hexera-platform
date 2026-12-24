@@ -78,6 +78,7 @@ class PassageCfd(FoamCfd):
 
     # ------------------------------------------------------------------ the build
     def _stage(self, case: Path, job: dict[str, Any]) -> str:
+        from meshpipeline.cad.staged_surface import drawn
         from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only
         base = Path(self.base) if self.base else None
         if base is None or not base.is_dir() or not (base / self.staged_record).exists():
@@ -86,6 +87,7 @@ class PassageCfd(FoamCfd):
             return ("the fluid inside the part was not staged for this mesher before the run ("
                     + (f"the part could not be opened at its declared openings: {why}" if why
                        else f"no {self.staged_record}") + "), so there is nothing to mesh")
+        drawn(base)                               # (once for every build)
         for f in base.iterdir():
             if f.is_file() and f.name not in NOT_INPUTS and not f.name.endswith(".log"):
                 shutil.copy2(f, case / f.name)

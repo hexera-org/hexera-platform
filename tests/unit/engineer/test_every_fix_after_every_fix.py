@@ -179,7 +179,7 @@ def test_a_size_given_at_a_spot_is_in_the_surface_made_anew(blocks, tmp_path, he
 def test_the_place_of_a_fix_is_read_whatever_way_it_was_named(named):
     c = SPOT.own({"how": "size", "why": "the test", "size_mm": 1.0, **NAMED[named]}, STOP)
     refs = FA.refs(c)
-    assert refs and refs == asked_places._changed(c)[0]
+    assert refs and refs == asked_places.places_changed(c)[0]
     assert refs == ["F6"] if named == "faces" else all("box" in r or r.get("radius_mm") == REACH for r in refs)
     if "points" in named or "places" in named:
         assert {"point": AT, "radius_mm": REACH} in refs

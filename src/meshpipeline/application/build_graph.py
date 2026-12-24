@@ -380,6 +380,10 @@ def _missed(row: Mapping[str, Any]) -> bool:
             or any(isinstance(c, Mapping) and c.get("what") and not c.get("not_judged") for c in row.get("final_check") or []))
 
 
+#: what the run's first build is called where the builds are listed by name
+FIRST = "First mesh"
+
+
 def _later_names(builds: Sequence[Mapping[str, Any]]) -> list[str]:
     """What each build is called: "" for the first, "Fix n" for one made after a build with something wrong (_missed), and
     "Change n" for one made after a mesh with nothing wrong: the user, or Opus, wanted something else of it."""
@@ -389,6 +393,11 @@ def _later_names(builds: Sequence[Mapping[str, Any]]) -> list[str]:
         n[kind] += 1
         names.append(f"{LABELS[kind]} {n[kind]}")
     return names
+
+
+def names_of(rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The same names for a run's builds in the order they were made (their trace rows), the first one's said too."""
+    return [name or FIRST for name in _later_names([{"row": r} for r in rows])] if rows else []
 
 
 def _follow_the_run(nodes: list[dict[str, Any]], builds: Sequence[Mapping[str, Any]], *, live: bool, handed_over: bool) -> None:

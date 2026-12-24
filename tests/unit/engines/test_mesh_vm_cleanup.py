@@ -40,10 +40,12 @@ HELD_WALL_S = 180
 def _shims(tmp: Path, *, delete_code: str, container_runs_s: int, timeout: int = 100,
            margin: int = G.CONTAINER_MARGIN_S, held_until: int | None = None, released_at: int | None = None,
            next_run_at: int | None = None, next_image: str = "img", wall: int | None = None,
-           ended: str = "false 0", upload_code: str = "200", oom_lines: int = 0) -> tuple[dict, Path]:
+           ended: str = "false 0", upload_code: str = "200", oom_lines: int = 0, preempted: str = "FALSE",
+           system: str = "running") -> tuple[dict, Path]:
     """Every command the startup script calls, as a script that records what it was asked. `held_until`: the
     clock until which the VM's job renews its hold (None: no holder); `released_at`, when the job releases it;
-    `next_run_at`, when the job's next run is handed to it (clock seconds)."""
+    `next_run_at`, when the job's next run is handed to it (clock seconds). `preempted`, `system`: what the metadata
+    server and systemd say of the machine itself."""
     bin_ = tmp / "bin"
     bin_.mkdir()
     log = tmp / "calls.log"
@@ -75,6 +77,7 @@ case "$*" in
   *wait_for_change*) sleep 15 ;;
   *-X\\ DELETE*) echo -n "{delete_code}" ;;
   *instance/attributes/mesh-run*) cat {tmp}/run ;;
+  *instance/preempted*) echo -n "{preempted}" ;;
   *instance/attributes/hold-lease*) echo -n "{lease_url}" ;;
   *storage.googleapis.com*) if [ -f {lease} ]; then echo -n "$(< {lease})|200"; else echo -n "|404"; fi ;;
   *instance/service-accounts/default/token*) echo -n '{{"access_token":"tok"}}' ;;
@@ -100,6 +103,7 @@ case "$1" in
 esac
 """,
         "dmesg": f"#!/bin/bash\ncat {tmp}/dmesg\n",
+        "systemctl": f"#!/bin/bash\necho {system}\n",
         # time: `date +%s` reads the clock, and `sleep N` moves it on. Files are read with `$(< f)`, not `$(cat f)`:
         # a simulated hour is thousands of these calls, and a `cat` process for each made the startup script's run
         # take 25 s on a quiet Mac and pass its 60 s limit on a loaded one
@@ -772,6 +776,18 @@ def test_a_container_killed_out_of_memory_is_said_as_out_of_memory(tmp_path):
     (tmp_path / "b").mkdir()
     calls = _run_startup(tmp_path / "b", delete_code="200", container_runs_s=600, ended="true 137", wall=72000)
     assert '"why": "out_of_memory"' in next(c for c in calls if "upload/storage" in c)
+
+
+def test_a_container_that_ended_because_its_machine_was_shut_down_says_that_and_no_exit_code_of_the_mesher(tmp_path):
+    def why(folder, **kw):
+        (tmp_path / folder).mkdir()
+        calls = _run_startup(tmp_path / folder, delete_code="200", container_runs_s=600, wall=72000, **kw)
+        return next(c for c in calls if "upload/storage" in c)
+    assert f'"why": "{G.END_MACHINE}"' in why("taken", ended="false 137", preempted="TRUE")
+    assert f'"why": "{G.END_MACHINE}"' in why("stopped", ended="false 143", system="stopping")
+    assert '"why": "exit"' in why("crashed", ended="false 139")
+    # (one that ran out of memory did so before its machine went)
+    assert '"why": "out_of_memory"' in why("memory", ended="true 137", preempted="TRUE")
 
 
 def test_a_result_the_mesher_wrote_is_never_written_over(tmp_path):

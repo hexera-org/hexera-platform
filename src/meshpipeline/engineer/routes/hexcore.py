@@ -6,6 +6,7 @@
 # Collaborates with: engines/bodyfit/driver.plan_case, engines/bodyfit/runner._run_bodyfit_local, engines/bodyfit/plan.write_spec, engineer/routes/gmsh_fea.py (scene facts), engineer/mesh_facts.py.
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import shutil
@@ -213,7 +214,11 @@ class HexCore(GmshCfd):
         return flow_in_place(run_dir / "builds" / bid)
 
     def _job(self, run_dir: Path, out: Path, controls: list[dict[str, Any]]) -> dict[str, Any]:
+        from meshpipeline.cad.staged_surface import drawn
         scene = run_dir / "scene" / "scene.json"
+        if self.base:
+            with contextlib.suppress(RuntimeError):      # (the plan asks for it again: why it cannot be drawn is the plan's stop)
+                drawn(self.base)                         # (once for every build, and before what a plan is made from is written down)
         read = [scene, scene.with_suffix(".npz"), *([f for f in Path(self.base).iterdir() if _planned_from(f)]
                                                     if self.base and Path(self.base).is_dir() else [Path(self.cad)])]
         return {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": in_force(controls),
@@ -272,6 +277,8 @@ class HexCore(GmshCfd):
             return ""                             # (these go on from a build whose stack stands)
         out = run_dir / "builds" / build_id
         job = self._job(run_dir, out, controls)
+        if not self._planned(out, job):
+            mesh_progress.report({"key": "laying_out", "label": "laying out the cells"})
         self._settle(job)
         if not self._planned(out, job) and not self._plan_first(out, job, stall_s):
             return ""
@@ -2326,19 +2333,6 @@ def _limits_planned(plan: dict[str, Any], c: dict[str, Any]) -> str:
     return "; ".join(words)
 
 
-def _checkmesh_aspect(log: str) -> float | None:
-    """The last "Max aspect ratio = N" in checkMesh's own log (the engine's output, not the user's words: plain
-    string splitting, no pattern matcher in the engineer)."""
-    for line in reversed(log.splitlines()):
-        _, sep, rest = line.partition("Max aspect ratio = ")
-        if sep:
-            try:
-                return float(rest.split()[0])
-            except (IndexError, ValueError):
-                continue
-    return None
-
-
 def _checkmesh_failed(log_path: Path) -> dict[str, Any]:
     """checkMesh's own failed checks (its lines starting "***", as it words them) and its worst aspect ratio, for the
     facts the engineer reads; {} when there is no log."""
@@ -2346,8 +2340,9 @@ def _checkmesh_failed(log_path: Path) -> dict[str, Any]:
         log = log_path.read_text(errors="replace")
     except OSError:
         return {}
+    from meshpipeline.engines.bodyfit.spot_rework import aspect_in
     failed = [ln.strip().lstrip("*").strip() for ln in log.splitlines() if ln.strip().startswith("***")]
-    out: dict[str, Any] = {"max_aspect_ratio": _checkmesh_aspect(log)}
+    out: dict[str, Any] = {"max_aspect_ratio": aspect_in(log)}
     if failed:
         out["checkmesh_failed"] = failed[:8]
     return out
@@ -2356,17 +2351,21 @@ def _checkmesh_failed(log_path: Path) -> dict[str, Any]:
 def _limits_built(ws: Path, plan: dict[str, Any], q: dict[str, Any], applied: list[dict[str, Any]]) -> dict:
     """Each limit asked, against the built mesh (checkMesh's numbers; the aspect ratio from its log): met or missed
     with the number, on the command's row (a miss turns the row not done, with the nearest option said there)."""
+    from meshpipeline.engines.bodyfit.spot_rework import aspect_in
     lim = plan.get("_limits") or {}
     row = next((r for r in applied if str(r.get("id")) == str(plan.get("_limits_id"))), None)
     got: dict[str, Any] = {"max_non_ortho": q.get("max_non_ortho"), "max_skewness": q.get("max_skewness")}
     try:
-        got["max_aspect_ratio"] = _checkmesh_aspect((ws / "log.checkMesh").read_text(errors="replace"))
+        got["max_aspect_ratio"] = aspect_in((ws / "log.checkMesh").read_text(errors="replace"))
     except OSError:
         got["max_aspect_ratio"] = None
-    out, missed = {}, []
+    out, missed, unread = {}, [], []
     for k, v in lim.items():
         b = got.get(k)
-        if k in ("max_growth", "min_quality") or b is None:
+        if k in ("max_growth", "min_quality"):
+            continue
+        if b is None:
+            unread.append(f"{k.replace('max_', 'max ').replace('_', ' ')} (limit {float(v):g})")
             continue
         ok = float(b) <= float(v)
         out[k] = {"limit": v, "built": b, "met": ok}
@@ -2377,6 +2376,9 @@ def _limits_built(ws: Path, plan: dict[str, Any], q: dict[str, Any], applied: li
         if missed:
             row["done"] = False
             row["note"] += "; missed: " + ", ".join(missed)
+    if row is not None and unread:
+        row["done"] = False
+        row["note"] += "; not read, the mesh check gave no number: " + ", ".join(unread)
     bm = _band_mend_read(ws)
     if bm is not None and "max_non_ortho" in out:
         out["max_non_ortho"]["mend"] = {k: bm.get(k) for k in ("changed", "faces_over_before", "faces_over_after",

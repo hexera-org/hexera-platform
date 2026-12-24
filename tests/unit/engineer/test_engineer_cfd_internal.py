@@ -245,7 +245,8 @@ def test_hexahedra_stand_inside_a_part_with_nothing_to_switch(tmp_path):
 def test_a_failed_checkmesh_names_its_check_to_opus(tmp_path):
     from meshpipeline.engineer.routes import hexcore as H
     log = tmp_path / "log.checkMesh"
-    log.write_text("Checking geometry...\n    Max aspect ratio = 1211.71 OK.\n"
+    # (past its own bar checkMesh writes this line alone, no "Max aspect ratio = ")
+    log.write_text("Checking geometry...\n"
                    " ***High aspect ratio cells found, Max aspect ratio: 1211.71, number of cells 2\n"
                    "Failed 1 mesh checks.\n")
     got = H._checkmesh_failed(log)

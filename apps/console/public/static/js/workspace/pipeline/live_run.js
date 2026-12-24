@@ -39,7 +39,7 @@ function stepOf(key, row) {
     key, title: words(row.el.querySelector(".nm")), state: rowState(row), time: words(row.dur), skipped: !!row.skipped,
     doing: words(nowEl), moving: !!(bar && bar.classList.contains("moving")), pct: Number.isFinite(width) ? width : null,
     // what the row says in view, line by line; the build's own steps apart, and nothing folded away
-    facts: said ? [...said.querySelectorAll("p, li")].filter((e) => !e.closest(".rr-steps, .rr-pics-slot")
+    facts: said ? [...row.el.querySelectorAll(".rr-said p, .rr-said li, .rr-take p")].filter((e) => !e.closest(".rr-steps, .rr-pics-slot")
       && !e.matches(".rr-more, .rr-count") && shown(e)).map(words).filter(Boolean) : [],
     steps: said ? [...said.querySelectorAll(".rr-steps > li")].map((e) => ({ name: words(e.querySelector(".rs-t")),
       time: words(e.querySelector(".rs-d")), state: e.classList.contains("now") ? "active"

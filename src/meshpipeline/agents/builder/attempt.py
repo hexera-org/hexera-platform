@@ -257,13 +257,18 @@ def _retry_note(state, retry_count: int) -> str:
     )
 
 
-def _stage_surface(geometry, workspace: Path, engine: str) -> None:
-    from meshpipeline.cad.staging import prepare_surface
+def _stage_part(geometry, workspace: Path, engine: str, state) -> None:
+    """The part as this run's mesher takes it (cad/staging.stage_part). Opus's driver has its surface drawn when a mesh or
+    a measure needs it; an attempt no driver takes works on the surface from its first step."""
+    from meshpipeline.agents.builder.invoke import _driver_for
+    from meshpipeline.cad.staged_surface import drawn
+    from meshpipeline.cad.staging import stage_part
+    from meshpipeline.engines.registry import get_spec
 
-    logger.info("Builder: preparing a metre-normalised surface")
-    prepared = prepare_surface(geometry, workspace / "input.stl", engine=engine)
-    logger.info("Builder: surface prepared in metres (converted from %s at the %s boundary)",
-                prepared.consumed.current_unit.value, prepared.origin.value)
+    stage_part(geometry, workspace, engine=engine)
+    if _driver_for(get_spec(engine), state) is None:
+        drawn(workspace)
+    logger.info("Builder: the part is staged for %s", engine)
 
 
 def _keep_cad(workspace: Path, geometry, state) -> None:
@@ -479,19 +484,18 @@ def _carry_forward(prev: Path, workspace: Path, engine: str, job_id: str) -> Non
     logger.info("Builder retry: new workspace=%s  prev=%s  job_id=%s", workspace, prev, job_id)
 
 
-def _ensure_surface(workspace: Path, geometry, source_path: str, engine: str, job_id: str) -> None:
-    if (workspace / "input.stl").exists():
+def _ensure_part(workspace: Path, geometry, source_path: str, engine: str, job_id: str, state) -> None:
+    from meshpipeline.cad.staged_surface import staged
+    if staged(workspace):
         return
     if source_path and Path(source_path).exists():
         try:
-            _stage_surface(geometry, workspace, engine)
-            logger.info("Builder retry: re-staged input.stl from %s - job_id=%s",
-                        source_path, job_id)
-        except Exception as exc:  # noqa: BLE001 - a missing surface is reported, never fatal here
-            logger.error("Builder retry: failed to re-stage input.stl - job_id=%s: %s", job_id, exc)
+            _stage_part(geometry, workspace, engine, state)
+            logger.info("Builder retry: staged the part again from %s - job_id=%s", source_path, job_id)
+        except Exception as exc:  # noqa: BLE001 - a missing part is reported, never fatal here
+            logger.error("Builder retry: failed to stage the part again - job_id=%s: %s", job_id, exc)
     else:
-        logger.error("Builder retry: no input.stl and no usable source geometry - retry will fail "
-                     "at geometry_report - job_id=%s", job_id)
+        logger.error("Builder retry: no staged part and no usable source geometry - job_id=%s", job_id)
 
 
 def takes_model_loop(state, engine: str) -> bool:
@@ -536,7 +540,7 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
 
     if mode in ("initial", "rebuild"):
         if source_path and Path(source_path).exists():
-            _stage_surface(geometry, workspace, engine)
+            _stage_part(geometry, workspace, engine, state)
             _keep_cad(workspace, geometry, state)
             _stage_mesh_hints(workspace, geometry, state)
             # the leak size the user confirmed (INS-8), beside the surface before any staging reads it
@@ -565,7 +569,7 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
         # onto itself would raise (shutil.SameFileError) before staging could run again.
         if prev.is_dir() and not _same_dir(prev, workspace):
             _carry_forward(prev, workspace, engine, job_id)
-        _ensure_surface(workspace, geometry, source_path, engine, job_id)
+        _ensure_part(workspace, geometry, source_path, engine, job_id, state)
         _keep_cad(workspace, geometry, state)
         _stage_mesh_hints(workspace, geometry, state)
         if source_path and Path(source_path).exists():

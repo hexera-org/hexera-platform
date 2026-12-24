@@ -494,6 +494,8 @@ def test_the_node_owns_no_policy_it_delegates():
               if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
     called |= {n.func.id for n in ast.walk(tree)
                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    called |= {n.args[0].attr for n in ast.walk(tree)                # (and what it has done off the loop)
+               if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "to_thread" and isinstance(n.args[0], ast.Attribute)}
     for policy in ("_setup_workspace", "_build_initial_messages", "_active_tools",
                    "prepare_surface", "_run_tool_loop", "get_spec",
                    "advisory_block", "TrainingLogger", "copy2"):

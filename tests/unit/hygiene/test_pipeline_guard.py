@@ -155,8 +155,11 @@ def test_every_way_to_the_report_goes_past_opus_looking_at_the_mesh():
     """The look was asked for once, and a second decide went out unseen (22 Dec). The report is written in one phase only, so
     whatever opens that phase must have had the mesh looked at."""
     opens = [n for n, f in _methods().items() if _sets_phase(f, "must_report")]
-    assert set(opens) >= {"_t_decide", "_force_report"}, opens
-    for name in opens:
+    assert set(opens) >= {"_decide", "_force_report"}, opens
+    # (_mesh_chosen puts the phase back that it found: it ends at once in any other, so it opens nothing)
+    first = next(n for n in _methods()["_mesh_chosen"].body if isinstance(n, ast.If))
+    assert ast.unparse(first.test).startswith("self.t['phase'] != 'must_report' or ") and isinstance(first.body[0], ast.Return)
+    for name in set(opens) - {"_mesh_chosen"}:
         assert any(_name(c) == "_look_first" for c in ast.walk(_methods()[name]) if isinstance(c, ast.Call)), \
             f"{name} lets a mesh out that Opus has not looked at"
 

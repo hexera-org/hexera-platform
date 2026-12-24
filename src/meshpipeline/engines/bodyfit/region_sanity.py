@@ -236,12 +236,13 @@ def _vertex_graph(F: np.ndarray, n: int):
 def _in_material(ws: Path, rec: dict, kernel: bool) -> float | None:
     """in_material of the fluid this run is about to mesh: the CAD kernel's solid of it, else the staged boundary where that
     is the fluid's own."""
+    from meshpipeline.cad.staged_surface import path
     from meshpipeline.cad.stl_io import read_stl_triangles
     from meshpipeline.engines.bodyfit import internal as I
     try:
         fluid = _solid_triangles(ws / "bodyfit_fluid.brep") if kernel else \
             I._boundary_triangles(ws) if rec.get("wall_bounds_fluid") else None
-        return None if fluid is None else in_material(fluid, read_stl_triangles(ws / "input.stl"))
+        return None if fluid is None else in_material(fluid, read_stl_triangles(path(ws)))
     except Exception:  # noqa: BLE001 - a fact not read is not judged
         logger.info("bodyfit internal (%s): whether the fluid is the part's material was not read", RULE_REGION_SANITY, exc_info=True)
         return None
@@ -264,6 +265,7 @@ def _solid_triangles(brep: Path) -> np.ndarray | None:
 def facts_of(ws: Path, state, rec: dict, fluid: dict) -> dict:
     """INT-tmp41's facts for the fluid region the run is about to mesh (`rec` the staging record, `fluid` the fluid
     record, as internal.drive holds them)."""
+    from meshpipeline.cad.staged_surface import path
     from meshpipeline.engines.bodyfit import internal as I
     ws = Path(ws)
     state = state or {}
@@ -290,15 +292,18 @@ def facts_of(ws: Path, state, rec: dict, fluid: dict) -> dict:
         if not v:
             v = I.closed_volume(I._boundary_triangles(ws)) or None
     mouths = sum(float(a) for a in lids.values() if _f(a))
-    return {"fluid_m3": v, "wall_m2": wall, "part_inside_m3": part_inside_m3(ws / "input.stl"),
+    return {"fluid_m3": v, "wall_m2": wall, "part_inside_m3": part_inside_m3(path(ws)),
             "mouths_over_wall": round(mouths / wall, 3) if wall and mouths else None,
             "in_material": _in_material(ws, rec, kernel), "input_kind": str(state.get("input_kind") or ""),
             "lids_m2": lids, "marks_m2": {k: a for k, a in marks.items() if a}, "spaces": spaces, "roles": roles}
 
 
 def check(ws: Path, state, rec: dict, fluid: dict) -> dict:
-    """INT-tmp41 on the fluid region built: its facts, its problems, the record written (REGION_FILE). Never raises."""
+    """INT-tmp41 on the fluid region built: its facts, its problems, the record written (REGION_FILE). It is held to
+    the part's surface: one that cannot be drawn is a stop, with why (cad/staged_surface); nothing else here ends a run."""
+    from meshpipeline.cad.staged_surface import drawn
     ws = Path(ws)
+    drawn(ws)
     try:
         facts = facts_of(ws, state, rec, fluid)
     except Exception:  # noqa: BLE001 - the check never ends a run

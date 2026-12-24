@@ -12,9 +12,11 @@ import { cancelJob } from "../api/endpoints.js";
  *  at once, with no mesh. */
 const finishing = new Set();
 
-/** What the dialog says will happen: the server decides it, by whether a mesh of the run is ready. */
-export const stopWords = (again) => again
+/** What the dialog says will happen: the server decides it, by whether a mesh of the run is ready (`ready`: the page shows
+ *  that one is). */
+export const stopWords = (again, ready = false) => again
   ? "The mesh that was ready is being handed over. Stop now, and you get no mesh from this run."
+  : ready ? "The run ends now and cannot be resumed. A mesh of it is ready: you get that one."
   : "The run ends now and cannot be resumed. If one of its meshes is ready, you get that one. With none, the run is not charged.";
 
 /** The dialog's line when the stop was refused. */
@@ -35,11 +37,11 @@ function modal(html) {
 
 /** Ask, then stop. When the API refuses (a run that already finished, a network failure) the dialog says so in a
  *  plain line and stays open, so the user can try again or keep the run. */
-export function confirmCancel(jobId) {
+export function confirmCancel(jobId, ready = false) {
   if (!jobId) return;
   const again = finishing.has(jobId);
   const { el: m, close } = modal(`<div class="box"><h3>Stop this run?</h3>
-    <div>${stopWords(again)}</div>
+    <div>${stopWords(again, ready)}</div>
     <textarea id="c-reason" maxlength="500" placeholder="Why are you stopping it? (optional - kept with the run)"></textarea>
     <div class="row2"><button class="v-btn" id="c-keep">Keep running</button>
     <button class="v-btn primary" id="c-go">Stop run</button></div></div>`);

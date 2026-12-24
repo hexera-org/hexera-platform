@@ -139,6 +139,25 @@ def _keys(s):
     return {i["key"]: i["text"] for i in asyncio.run(PC.plan_against_part(s))}
 
 
+def test_the_clean_up_of_tiny_features_says_what_it_joins_on_this_part():
+    """A plan said the narrow strips are meshed with their neighbours; the setting joins under 0.5% of the size, and joined none."""
+    scene = _scene(PLATE)
+    for f, w in zip(scene.facts["faces"], (0.6, 0.7, 3.0, 40.0, 40.0, 40.0), strict=True):
+        f["width_mm"] = w
+    text = lambda *c: PF.plan_text(scene, mesher="gmsh", purpose="fea", inside=False, controls=list(c))  # noqa: E731
+    size, merge = _c("size", "user", size_mm=5.0), {"op": "small_features", "id": "C2", "merge": True}
+    said = text(size, merge)
+    assert "narrower than 0.025 mm (0.5% of the element size, no width is set): 0 of the part's 6 faces are" in said
+    assert "0 of its 1 edges are shorter; the narrowest face, F1, is 0.6 mm wide, and 3 faces are narrower than one 5 mm element" in said
+    assert "together 343 mm long and 300 mm2, and an element on one that stays is no larger across than the face is wide" in said
+    own = text(size, {**merge, "width_mm": 1.0, "sources": {"width_mm": {"from": "derived"}}})
+    assert "narrower than 1 mm (yours): 2 of the part's 6 faces are" in own
+    assert "narrower than 0.5% of the element size; the narrowest face, F1, is 0.6 mm wide" in text(merge)
+    assert "tiny features" not in text(size) + text(size, {**merge, "merge": False})
+    scene.facts["faces"] = [{**f, "width_mm": None} for f in scene.facts["faces"]]
+    assert "tiny features" not in text(size, merge)          # (a width not measured is not said)
+
+
 def test_the_facts_come_before_the_first_plan_and_again_when_a_command_changes():
     s = _session([])
     assert set(_keys(s)) == {PC.PART}

@@ -24,6 +24,7 @@ DECLARED_RUNTIME_SURFACE: dict[str, str] = {
     "run_cartesian_mesh":          "builder tools + the uniform engine seam in engines/base.py",
     "configure_mesh":              "builder tools - authoring entry",
     "tessellate_to_stl":           "cad/staging.py - the engine's CAD surface",
+    "stage_part":                  "cad/staging.py - the part itself, as the engine stages it for a run",
     "inspect_stl":                 "builder geometry tools + finalize (body bbox)",
     "check_mesh":                  "cfmesh/finalize.py - the quality facts",
     "write_manifest":              "cfmesh/finalize.py - publishes the measured facts",

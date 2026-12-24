@@ -155,3 +155,56 @@ def test_screenshot_mid_run(live):
         _shots.screenshot(live, "runbox_building.png", ".proc")
     finally:
         live.evaluate("Date.now = window.__realNow || Date.now")
+
+
+#: a run in which three meshes are built, one after the other: its first 7 min, as the run's log has them
+BUILDS = """
+    ev(1, {type: 'stage', stage: 'builder'});
+    const say = (s, kind, text, more) => ev(s, {type: 'narrate', stage: 'builder', kind, text, ...more});
+    const starts = (s) => { say(s, 'machine', 'Meshing on the standard machine'); ev(s, {type: 'meshing', stage: 'builder', engine: 'Tetrahedral mesh', budget_s: 0}); };
+    const made = (s, cells) => ev(s, {type: 'meshed', stage: 'builder', cells, unit: 'elements'});
+    const caption = (s) => { at(s); poll(); Stage.drawLive(); return read().now; };
+    starts(10); say(20, 'refine', 'Meshing the surfaces'); say(60, 'fill', 'Filling the volume'); out.first = caption(90);
+    say(95, 'machine', 'Splitting the work across processors'); out.within = caption(100);
+    made(120, 481100); out.silent = caption(123);
+    say(125, 'plan', 'Looking at the mesh'); say(140, 'plan', 'Building mesh 1 again: the holes are too coarse'); out.between = caption(150);
+    starts(160); out.ready = caption(164);
+    say(170, 'refine', 'Meshing the edges'); say(190, 'refine', 'Meshing the surfaces'); out.surface = caption(200);
+    say(210, 'fill', 'Filling the volume', {n: 200000, of: 900000, unit: 'elements'});
+    say(230, 'fill', 'Filling the volume', {n: 400000, of: 900000, unit: 'elements'}); out.volume = caption(240);
+    out.steps = [...document.querySelectorAll('[data-row=build] .rr-steps li')].map(li => li.innerText.replace(/\\s+/g, ' ').trim());
+    say(250, 'check', 'Improving the elements'); out.improve = caption(255);
+    made(260, 612480); out.silent_again = caption(262); say(262, 'plan', 'Looking at the mesh'); out.after = caption(270);
+    starts(300); say(310, 'refine', 'Meshing the surfaces'); out.third = caption(325);
+    say(400, 'fill', 'Filling the volume'); out.filled = caption(420); await tick(); out.row = read().rows.build.dur; out.run = read().clock;
+    made(430, 598200); out.silent_third = caption(434);
+"""
+
+
+def test_the_captions_clock_is_its_steps_own_in_the_build_at_work(live):
+    """Each build of a run goes through the same steps. The caption of the second and the third counted from a step of the first:
+    "Still filling the volume - 6 min" over a filling that had just begun."""
+    start, end = RUN.index("    ev(1, {type: 'stage'"), RUN.index("    return out;")
+    script = (RUN[:start] + BUILDS + RUN[end:]).replace("__SKEW__", "0").replace("__SYNC__", "true")
+    out = live.evaluate(script, timeout=90)
+    # one build: from where its step began, whatever is said within the step
+    assert out["first"] == "Still filling the volume · 30 s", out
+    assert out["within"] == "Still splitting the work across processors · 40 s", out
+    # no step runs between two builds: from the end of the one before until something is said, then from where it was said
+    assert out["silent"] == "Still getting the next step ready · 3 s" and out["silent_again"] == "Still getting the next step ready · 2 s", out
+    assert out["between"] == "Still building mesh 1 again: the holes are too coarse · 10 s", out
+    # the second build, each step from its own start in it
+    assert out["ready"] == "Still meshing on the standard machine · 4 s", out
+    assert out["surface"] == "Still meshing the surfaces · 30 s", out
+    assert out["volume"] == "Filling the volume · 400k of about 900k elements · 30 s", out
+    assert out["improve"] == "Still improving the elements · 5 s", out
+    # the third, after a build that went further than the first
+    assert out["after"] == "Still looking at the mesh · 8 s", out
+    assert out["third"] == "Still meshing the surfaces · 15 s", out
+    assert out["filled"] == "Still filling the volume · 20 s", out
+    # ... which went less far than the second: from its own end
+    assert out["silent_third"] == "Still getting the next step ready · 4 s", out
+    # what stands above is the first build's, as it was; the row and the box go on counting the whole
+    assert out["steps"] == ["Getting the machine ready 10 s", "Meshing the surface 40 s", "Filling the volume 1 min"], out
+    assert out["row"] == "6 min 50 s" and out["run"] == "7 min", out
+    assert_clean(live, "the caption's clock through three builds")

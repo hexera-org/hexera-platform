@@ -3,6 +3,7 @@
 # Collaborates with: agents/builder/attempt.py, agents/loop/ and agents/builder/tools/.
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import TYPE_CHECKING
 
@@ -51,7 +52,15 @@ async def node_builder(state: PipelineState) -> dict:
     # through this object, so a generation that has lost the job cannot narrate it.
     _publish = execution_publisher(job_id, agent="builder")
 
-    attempt = attempt_mod.prepare(state, job_id=job_id, mode=mode)
+    from meshpipeline.contracts import narration
+    kind, words = narration.stage_words("staging")
+    await narration.astep(_publish, kind, words, op_id=f"staging:{state.get('retry_count', 0) + 1}")
+    # what the run says of itself while no mesher of it is listened to: the part's surface drawn for a plan
+    from meshpipeline.contracts import mesh_progress
+    between = mesh_progress.narrating(lambda: _publish, asyncio.get_running_loop(), op_prefix=f"between:{state.get('retry_count', 0) + 1}")
+    # (a CAD kernel works here: never on the loop, where it would hold the run's own sign of life)
+    with mesh_progress.relaying(between):
+        attempt = await asyncio.to_thread(attempt_mod.prepare, state, job_id=job_id, mode=mode)
     from meshpipeline.contracts.progress_clock import native_seconds
     budget = budget_mod.settle(carried_epoch=state.get("builder_deadline_epoch", 0.0), native_s=native_seconds())
 
@@ -145,7 +154,7 @@ async def node_builder(state: PipelineState) -> dict:
         from meshpipeline.engines import determinism as _det
         # ...and the workspace as the attempt found it, so a guard replay starts from there
         _det.mark_attempt_start(attempt.workspace)
-        with _det.recording() as _attempt_rec:
+        with _det.recording() as _attempt_rec, mesh_progress.relaying(between):
             outcome = await _until_silent(
                 invoke.run_attempt(attempt, state, job_id=job_id, publish=_publish,
                                    timeout_s=int(budget.attempt_timeout_s)), job_id=job_id)

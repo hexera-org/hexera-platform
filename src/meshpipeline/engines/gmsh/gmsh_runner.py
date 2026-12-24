@@ -63,28 +63,19 @@ def quality_shortfalls(q: dict) -> list[dict]:
 # geometry staging + inspection
 
 #: THE STAGING RUNS IN A PROCESS OF ITS OWN (FEA hunt, 27 Oct): gmsh and OpenCASCADE are native code, and on real
-#: files they crashed the staging process itself - gmsh writing its own B-rep of an I-DEAS export, the surface
-#: picture, OCC's name readers - and with it the worker and the run. A crash or a hang here costs a retry
-#: without the optional parts (gmsh's B-rep, the face names), never the caller.
+#: files they crashed the staging process itself - gmsh writing its own B-rep of an I-DEAS export, OCC's name
+#: readers - and with it the worker and the run. A crash or a hang here costs a retry without the optional parts
+#: (gmsh's B-rep, the face names), never the caller.
 STAGE_TIMEOUT_S = 4 * 3600
-#: THE OPTIONAL PARTS GET THEIR OWN WALL, and a much shorter one. `full` writes the staged solid and then
-#: gmsh's B-rep, the file's face names and the surface picture - none of which the driver meshes - and the
-#: picture is a curvature-driven surface mesh that on a large thin-walled part (the Formula car, 213 faces
-#: over 4.3 m) runs for hours after the solid is written. Charged the staging wall, that time is spent for
-#: a report picture the OCC tessellator draws instead: the repair promotion proof stages (pipeline/
-#: repair_promote.stages_for) under its own CAD_REPAIR_TIMEOUT_S, and a sound repair of that car was
-#: refused - "the staging proof exceeded 3600s" - with the run falling back to geometry it had measured as
-#: unmeshable. Past this bound the part is staged again as `plain`: the same staged solid, no extras.
-STAGE_EXTRAS_TIMEOUT_S = 300
 #: what the staging process prints when it is done (gmsh and OCC write their own chatter to stdout)
-_STAGED = "GMSH_STAGED "
+_STAGED = "GMSH_STAGED"
 #: ... and as it goes: a crash after the staged solid is written keeps it
 _STEP_DONE, _BREP_DONE = "GMSH_STAGED_STEP", "GMSH_STAGED_BREP"
 #: the ways a file is staged, each tried when the one before it crashed or hung: gmsh with everything, gmsh with
 #: the staged solid only, and OpenCASCADE alone writing the staged solid (gmsh's own STEP writer died on an
 #: I-DEAS export, FEA hunt 27 Oct)
 STAGE_MODES = ("full", "plain", "occ")
-_NEXT = {"full": "again without gmsh's B-rep, the face names or the picture",
+_NEXT = {"full": "again without gmsh's B-rep and the face names",
          "plain": "again with OpenCASCADE alone", "occ": "no further"}
 
 
@@ -92,127 +83,73 @@ class StagingCrashed(RuntimeError):
     """The CAD kernel stopped (crashed, hung) on this file every way it was staged."""
 
 
-def tessellate_to_stl(geom_path, out_stl, *, context=None, prepared=None,
-                      stage_timeout_s: float | None = None) -> Path:
-    out_stl = Path(out_stl)
-    ws = out_stl.parent
+def stage_part(geom_path, ws, *, prepared, stage_timeout_s: float | None = None) -> None:
+    """THE PART AS THE FEA MESHERS TAKE IT, in metres: the solid (geometry.step, and gmsh's own B-rep of it, geometry.brep) and
+    the names its file gives its faces. Its surface in triangles is nobody's input here: cad/staged_surface draws it for who asks."""
+    ws, factor = Path(ws), _metre_factor(prepared)
     ws.mkdir(parents=True, exist_ok=True)
-    factor = _metre_factor(prepared)
 
     import gmsh
     if gmsh.isInitialized():
         # the caller's own gmsh session: staged in it, as it always was
-        drawn = _stage_here(gmsh, geom_path, out_stl, factor, extras=True)
+        _stage_here(gmsh, geom_path, ws, factor, extras=True)
     else:
-        drawn = _stage_guarded(geom_path, out_stl, factor,
-                               timeout_s=(stage_timeout_s if stage_timeout_s
-                                          else STAGE_TIMEOUT_S))
-    if not drawn:
-        from meshpipeline.cad.cad_tessellate import tessellate_to_stl as _occ_tessellate
-        _occ_tessellate(geom_path, out_stl, prepared=prepared)
-    return out_stl
+        _stage_guarded(geom_path, ws, factor, timeout_s=stage_timeout_s or STAGE_TIMEOUT_S)
 
 
-#: TIME-22 (rulebook 132): A STAGE STOPPED BY ITS CLOCK KEEPS WHAT IT HAD FINISHED. `full` writes the staged solid and
-#: gmsh's B-rep in about a second and then draws the report's picture; on a 0.16 m blade (one B-spline face, 7,990
-#: STEP entities) the curvature-driven picture was still meshing at the 300 s wall, the process was stopped, the
-#: finished B-rep deleted and the part staged again without it. Now the files the process said it finished are kept,
-#: the picture is drawn by the shared OCC tessellator, and STAGE_NOTE_FILE says so in plain words.
-STAGE_CLOCK_RULE = "TIME-22"
-#: what the staging says of itself when its clock ran out (read by the run's narration and the lab tools)
-STAGE_NOTE_FILE = "staging_note.json"
+def tessellate_to_stl(geom_path, out_stl, *, context=None, prepared=None,
+                      stage_timeout_s: float | None = None) -> Path:
+    """The engine seam's tessellation: stage_part, and the shared OCC tessellation in metres beside it."""
+    from meshpipeline.cad.cad_tessellate import tessellate_to_stl as _occ_tessellate
+    stage_part(geom_path, Path(out_stl).parent, prepared=prepared, stage_timeout_s=stage_timeout_s)
+    return _occ_tessellate(geom_path, out_stl, prepared=prepared)
 
 
-def stage_clock_words(wall_s: float) -> str:
-    """TIME-22's one line for the user."""
-    return (f"Drawing the preview picture of your file did not finish in {wall_s / 60:g} minutes, so it was drawn the "
-            "quicker way. Your geometry was read in full and the mesh goes ahead.")
-
-
-def _kept_past_clock(ws: Path, out_stl: Path, stdout, wall_s: float) -> bool:
-    """TIME-22: after a stop by the clock, keep the staged solid (and the B-rep) the process said it had finished.
-    True when the staged solid is kept (the partial picture is removed; the caller draws it with OCC)."""
-    text = stdout.decode(errors="replace") if isinstance(stdout, bytes) else str(stdout or "")
-    lines = text.splitlines()
-    if _STEP_DONE not in lines or not (ws / "geometry.step").exists():
-        return False
-    if _BREP_DONE not in lines:
-        (ws / "geometry.brep").unlink(missing_ok=True)
-    (ws / out_stl.name).unlink(missing_ok=True)
-    try:
-        (ws / STAGE_NOTE_FILE).write_text(json.dumps({"rule": STAGE_CLOCK_RULE, "wall_s": float(wall_s),
-                                                      "kept": sorted(n for n in ("geometry.step", "geometry.brep")
-                                                                     if (ws / n).exists()),
-                                                      "words": stage_clock_words(wall_s)}, indent=1))
-    except OSError:
-        logger.info("gmsh staging: the staging note was not written")
-    return True
-
-
-def _stage_guarded(geom_path, out_stl: Path, factor: float, *, timeout_s: float = STAGE_TIMEOUT_S,
-                   extras_timeout_s: float = STAGE_EXTRAS_TIMEOUT_S) -> bool:
-    """_stage_here in a process of its own (run_guarded); a crash or a hang is staged again without the
-    optional parts. Returns whether gmsh drew the surface picture.
-
-    `full` is bounded by `extras_timeout_s` rather than the staging wall: everything it does beyond the
-    staged solid is a report's, so a part slow to draw is staged again as `plain` in minutes instead of
-    holding its caller's clock for hours (STAGE_EXTRAS_TIMEOUT_S)."""
-    ws = out_stl.parent
+def _stage_guarded(geom_path, ws: Path, factor: float, *, timeout_s: float = STAGE_TIMEOUT_S) -> None:
+    """_stage_here in a process of its own (run_guarded); a crash or a hang is staged again without the optional parts."""
     why = ""
     for mode in STAGE_MODES:
-        for f in ("geometry.step", "geometry.brep", out_stl.name):
+        for f in ("geometry.step", "geometry.brep"):
             (ws / f).unlink(missing_ok=True)
         args = [sys.executable, "-m", "meshpipeline.engines.gmsh.gmsh_runner", "stage",
-                str(Path(geom_path).resolve()), str(out_stl.resolve()), repr(float(factor)), mode]
-        wall = min(float(extras_timeout_s), float(timeout_s)) if mode == "full" else float(timeout_s)
+                str(Path(geom_path).resolve()), str(ws.resolve()), repr(float(factor)), mode]
         try:
-            proc = run_guarded(args, timeout=wall, capture_output=True, text=True)
+            proc = run_guarded(args, timeout=float(timeout_s), capture_output=True, text=True)
+            code, out = proc.returncode, proc.stdout
+            why = f"the CAD kernel stopped (exit {code})"
         except subprocess.TimeoutExpired as exc:
-            why = f"it ran past {int(wall)} s"
-            if _kept_past_clock(ws, out_stl, exc.stdout, wall):
-                # TIME-22: the staged solid (and gmsh's B-rep) were written before the clock ran out - only the
-                # report's extras were still running: they are kept, never staged again without the B-rep
-                logger.warning("gmsh staging: %s %s after the staged solid was written - kept, the picture drawn "
-                               "by the shared OCC tessellator", Path(geom_path).name, why)
-                return False
-            logger.warning("gmsh staging: %s %s - staging it %s", Path(geom_path).name, why, _NEXT[mode])
-            continue
-        lines = (proc.stdout or "").splitlines()
-        said = [ln for ln in lines if ln.startswith(_STAGED)]
-        if proc.returncode == 0 and said and (ws / "geometry.step").exists():
-            return said[-1][len(_STAGED):].strip() == "drawn"
-        why = f"the CAD kernel stopped (exit {proc.returncode})"
+            code, out, why = None, exc.stdout, f"it ran past {int(timeout_s)} s"
+        lines = (out.decode(errors="replace") if isinstance(out, bytes) else out or "").splitlines()
+        if code == 0 and _STAGED in lines and (ws / "geometry.step").exists():
+            return
         if _STEP_DONE in lines and (ws / "geometry.step").exists():
-            # it stopped AFTER the staged solid was written: that is kept (a B-rep it was still writing is
-            # not), and the picture is drawn by the shared OCC tessellator
+            # it stopped AFTER the staged solid was written: that is kept (a B-rep it was still writing is not)
             if _BREP_DONE not in lines:
                 (ws / "geometry.brep").unlink(missing_ok=True)
-            (ws / out_stl.name).unlink(missing_ok=True)
             logger.warning("gmsh staging: %s - %s after the staged solid was written - kept", Path(geom_path).name, why)
-            return False
+            return
         logger.warning("gmsh staging: %s - %s - staging it %s", Path(geom_path).name, why, _NEXT[mode])
     raise StagingCrashed(f"the CAD file could not be staged: {why}")
 
 
-def _stage_here(gmsh, geom_path, out_stl: Path, factor: float, *, extras: bool, progress: bool = False) -> bool:
-    """Stage `geom_path` in metres in this process: geometry.step (the staged solid), and with `extras`
-    gmsh's own B-rep beside it, the file's face names and the surface picture. Returns whether gmsh drew
-    the picture (else the caller draws it with the shared OCC tessellator)."""
-    ws = out_stl.parent
-    staged_brep = ws / "geometry.step"
+def _stage_here(gmsh, geom_path, ws: Path, factor: float, *, extras: bool, progress: bool = False) -> None:
+    """Stage `geom_path` in metres in this process: geometry.step (the staged solid), and with `extras` gmsh's own B-rep
+    beside it and the file's face names."""
     _mine = not gmsh.isInitialized()
     if _mine:
         gmsh.initialize(interruptible=False)
         _pin_gmsh(gmsh)
-    drawn = False
     try:
         gmsh.option.setNumber("General.Terminal", 0)
-        gmsh.model.add("tess")
+        gmsh.model.add("staging")
         # The metre scale is applied AS the shapes are read (a uniform similarity, OCC's
         # BRepBuilderAPI_Transform), not by occ.dilate afterwards: dilate is a general affine map
         # that rebuilds every curve, and on the Toyota Supra STEP it stopped staging with
         # "Geom_TrimmedCurve::parameters out of range" before any mesher ran (2026-10-04).
         gmsh.option.setNumber("Geometry.OCCScaling", float(factor))
+        # gmsh's own reading of the file's labels is left out: neither file written here holds them (names: cad/face_names), and it
+        # takes 108 s where the parts take 11 (23 Dec, 1,000 parts)
+        gmsh.option.setNumber("Geometry.OCCImportLabels", 0)
         # an IGES reaches gmsh as the product's own reading of it (cad/iges_read: B-splines kept whole)
         from meshpipeline.cad.iges_read import gmsh_import_path
         try:
@@ -220,47 +157,29 @@ def _stage_here(gmsh, geom_path, out_stl: Path, factor: float, *, extras: bool, 
                 gmsh.model.occ.importShapes(str(imported))
         finally:
             gmsh.option.setNumber("Geometry.OCCScaling", 1.0)
+            gmsh.option.setNumber("Geometry.OCCImportLabels", 1)
         gmsh.model.occ.synchronize()
         # the metre-normalised B-rep IS the staged geometry - the driver reads this, unscaled
-        gmsh.write(str(staged_brep))
+        gmsh.write(str(ws / "geometry.step"))
         if progress:
             print(_STEP_DONE, flush=True)
-        if not extras:
-            gmsh.model.remove()
-            return False
-        # and gmsh's own B-rep file beside it: lossless, where the STEP round trip loses faces on
-        # some parts (the FEA path reads this first - engines/fea_plan.STAGED_SOLIDS, PLAN-fea-15)
-        gmsh.write(str(ws / "geometry.brep"))
-        if progress:
-            print(_BREP_DONE, flush=True)
-        # gmsh's STEP writer drops the names a CAD file gives single faces: record them from the
-        # upload, by where each face is, for the FEA deck to write beside Face_k
-        from meshpipeline.cad.face_names import record_for_staging
-        record_for_staging(gmsh, geom_path, ws)
-        # The staged SURFACE (input.stl) is a picture of that B-rep for the report and review,
-        # never what the driver meshes. A size floor keeps a degenerate CAD edge from asking for
-        # a zero size (CRM high-lift: "Wrong mesh element size lc = 0" stopped staging, lab
-        # 2026-10-04); a surface gmsh still cannot draw is drawn by the shared OCC tessellator.
-        x0, y0, z0, x1, y1, z1 = gmsh.model.getBoundingBox(-1, -1)
-        diag = ((x1 - x0) ** 2 + (y1 - y0) ** 2 + (z1 - z0) ** 2) ** 0.5
-        gmsh.option.setNumber("Mesh.MeshSizeMin", max(diag * 1e-5, 1e-9))
-        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 24)
-        try:
-            gmsh.model.mesh.generate(2)
-            gmsh.write(str(out_stl))
-            drawn = True
-        except Exception as exc:  # noqa: BLE001 - the B-rep is staged; only the picture failed
-            logger.warning("gmsh staging: the surface picture could not be meshed (%s) - drawing "
-                           "it with the shared OCC tessellator", exc)
-            drawn = False
+        if extras:
+            # and gmsh's own B-rep file beside it: lossless, where the STEP round trip loses faces on
+            # some parts (the FEA path reads this first - engines/fea_plan.STAGED_SOLIDS, PLAN-fea-15)
+            gmsh.write(str(ws / "geometry.brep"))
+            if progress:
+                print(_BREP_DONE, flush=True)
+            # gmsh's STEP writer drops the names a CAD file gives single faces: record them from the
+            # upload, by where each face is, for the FEA deck to write beside Face_k
+            from meshpipeline.cad.face_names import record_for_staging
+            record_for_staging(gmsh, geom_path, ws)
         gmsh.model.remove()
     finally:
         if _mine:
             gmsh.finalize()
-    return drawn
 
 
-def _stage_occ(geom_path, out_stl: Path, factor: float) -> None:
+def _stage_occ(geom_path, ws: Path, factor: float) -> None:
     """The staged solid written by OpenCASCADE alone (no gmsh): the file read, scaled to metres as gmsh would
     scale it, written as geometry.step."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -280,21 +199,20 @@ def _stage_occ(geom_path, out_stl: Path, factor: float) -> None:
     Interface_Static.SetCVal_s("write.step.unit", "MM")
     writer = STEPControl_Writer()
     writer.Transfer(scaled, STEPControl_AsIs)
-    writer.Write(str(out_stl.parent / "geometry.step"))
+    writer.Write(str(ws / "geometry.step"))
 
 
 def _stage_main(argv: list[str]) -> int:
-    """The guarded staging's own process: stage <geom> <out_stl> <factor> <mode: full | plain | occ>."""
-    geom, out_stl, factor, mode = argv[0], Path(argv[1]), float(argv[2]), argv[3]
+    """The guarded staging's own process: stage <geom> <folder> <factor> <mode: full | plain | occ>."""
+    geom, ws, factor, mode = argv[0], Path(argv[1]), float(argv[2]), argv[3]
     if mode == "occ":
-        _stage_occ(geom, out_stl, factor)
+        _stage_occ(geom, ws, factor)
         print(_STEP_DONE, flush=True)
-        print(_STAGED + "not drawn", flush=True)
-        return 0
-    import gmsh
+    else:
+        import gmsh
 
-    drawn = _stage_here(gmsh, geom, out_stl, factor, extras=mode == "full", progress=True)
-    print(_STAGED + ("drawn" if drawn else "not drawn"), flush=True)
+        _stage_here(gmsh, geom, ws, factor, extras=mode == "full", progress=True)
+    print(_STAGED, flush=True)
     return 0
 
 
@@ -324,10 +242,11 @@ def stage_declared(workspace, *, geometry_path, prepared, intake_patches: list,
     import shutil
 
     from meshpipeline.cad.internal_surface import is_cad, stage_wall_around_fluid
+    from meshpipeline.cad.staged_surface import staged
     ws = Path(workspace)
     ports = [p for p in (intake_patches or []) if isinstance(p, dict)
              and str(p.get("type") or "").strip() in ("inlet", "outlet")]
-    if not ports or not (ws / "input.stl").exists():
+    if not ports or not staged(ws):
         return None
     if is_cad(geometry_path) and str(input_kind or "").strip() != "body-surface":
         return None

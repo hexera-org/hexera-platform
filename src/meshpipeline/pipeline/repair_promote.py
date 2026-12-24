@@ -56,7 +56,8 @@ def stages_for(geometry, *, engine: str, budget_s: float | None = None) -> tuple
     not a slow part being refused, it is a good repair being thrown away for want of arithmetic.
     So the budget is divided across the rungs and handed down.
     """
-    from meshpipeline.cad.staging import prepare_surface
+    from meshpipeline.cad.staged_surface import drawn
+    from meshpipeline.cad.staging import stage_part
     from meshpipeline.engines.gmsh.gmsh_runner import STAGE_MODES
 
     per_attempt = None
@@ -66,8 +67,9 @@ def stages_for(geometry, *, engine: str, budget_s: float | None = None) -> tuple
 
     with tempfile.TemporaryDirectory(prefix="repair-stage-") as td:
         try:
-            prepare_surface(geometry, Path(td) / "input.stl", engine=engine,
-                            stage_timeout_s=per_attempt)
+            stage_part(geometry, td, engine=engine, stage_timeout_s=per_attempt)
+            if not (Path(td) / "geometry.step").is_file():
+                drawn(td)      # (a flow mesher is handed the CAD as it came: only drawing it shows that it can be read)
         except Exception as exc:  # noqa: BLE001 - every failure here is "it did not stage"
             return False, f"{type(exc).__name__}: {exc}"
     return True, ""

@@ -63,8 +63,10 @@ from meshpipeline.engineer.record import TOLD as NOTE_TOLD
 from meshpipeline.engineer.record import typed as note_typed
 from meshpipeline.engineer.routes.base import STALL_S, BuildResult, write_json
 from meshpipeline.engineer.routes.built_sizes import SAME
+from meshpipeline.engineer.routes.stands import not_run
 from meshpipeline.engineer.scene import Scene, named_camera, view_basis
 from meshpipeline.engines import size_claims as BND
+from meshpipeline.engines.build_machine import MachineLost
 from meshpipeline.engines.count_aim import CLASH
 
 logger = logging.getLogger(__name__)
@@ -309,6 +311,9 @@ def _failure_kind(error: Any) -> str:
 #: - the same commands may be built again after one of these
 #: a build's fact and its row in what it is short of (_not_met): why it was not measured against the CAD (_shape_vs_cad)
 NO_GAP = "gap_to_cad_not_measured"
+#: ... and that the mesh they get is not the one they chose (_choice_failed); both are whole sentences
+CHOICE_FAILED = "the_mesh_they_chose_failed"
+SAID_WHOLE = (NO_GAP, CHOICE_FAILED)
 _NOT_JUDGED = ("made no progress", "went quiet", "was silent", "ended by signal 9 ", "ended by signal 15 ")
 
 
@@ -1075,18 +1080,24 @@ class EngineerSession:
         await self.tell(f"Your message is going into this mesh: {quoted}." if quoted else INBOX_TOLD_SAID)
         return len(notes)
 
-    def _asked_to_stop(self) -> bool:
-        """Whether the build running now is to stop: the user took a mesh of this run, and this run has one to give."""
-        return self.take is not None and bool(RM.ready_ids(self.s, self.t)) and self.take()
+    def _asked_to_stop(self, now: bool = False) -> bool:
+        """Whether the build running now is to stop: the user took a mesh of this run, and this run has one to give. `now`:
+        the mark is read again, whenever it was read last."""
+        return self.take is not None and bool(RM.ready_ids(self.s, self.t)) and self.take(now)
 
-    async def _ready_taken(self, stopped: str = "") -> dict[str, Any] | None:
+    async def _ready_taken(self, stopped: str = "", chose: str = "") -> dict[str, Any] | None:
         """THE USER TOOK THE MESH THAT IS READY (engineer/ready_mesh.ask, from the chat's Opus, who read their words):
         told once, as the stopped build's own answer (`stopped`: its id) or between two steps. From here no build runs in
-        this turn, and Opus decides which ready mesh goes out and writes the report."""
+        this turn, and Opus decides which ready mesh goes out and writes the report. `chose`: the mesh Opus just decided to
+        deliver, where they took one meanwhile."""
         if self.take is None or self.t["mode"] == "talk" or self.t.get("taken") or self.t["phase"] != "working":
             return None
+        # (they pressed on one the last check had just failed, before their page knew: told as that, never as another one they took)
+        if (gone := await self._pressed_on_a_failed_one(bool(chose))) and (failed := await self._choice_failed(gone, bool(chose))):
+            self.live.append({"role": "user", "content": "[" + json.dumps(failed, default=str) + "]"})
+            return None
         try:
-            if not await asyncio.to_thread(self._asked_to_stop):
+            if not await asyncio.to_thread(self._asked_to_stop, bool(chose)):
                 return None
         except Exception:      # noqa: BLE001 - asked again at the next step
             logger.warning("engineer: whether the user took the ready mesh was not read", exc_info=True)
@@ -1097,8 +1108,7 @@ class EngineerSession:
         named = str(mark.get("build") or "")
         pick = named if named in ids else self.t["best"] if self.t["best"] in ids else ids[-1]
         self._choose(pick)
-        self.t["taken"] = {"build": pick, "words": str(mark.get("words") or ""), **({"stopped": stopped} if stopped else {}),
-                           **({"by_stop": True} if mark.get("why") == RM.BY_STOP else {})}
+        self.t["taken"] = {**self._took(pick, mark), **({"stopped": stopped} if stopped else {})}
         newer = [b for b in ids if ids.index(b) > ids.index(pick)]
         told = {"the_user_takes_the_ready_mesh": self.t["taken"]["words"] or "they asked for it in the chat",
                 "stopped_build": stopped or "none: no build was running when this was read",
@@ -1108,11 +1118,58 @@ class EngineerSession:
                         + (" (or one made since, when it is the better mesh for what they asked)" if newer else "")
                         + ". Then report: what it meets, what it does not, and that you stopped improving it because "
                           "they asked for it"}
+        if self.t["taken"].get("pressed"):
+            told["next"] = (f"no build runs any more in this run. They pressed on {pick}: that mesh goes out, whatever you would "
+                            f"choose. Decide deliver, build={pick}. Then report what it meets and what it does not. When you would "
+                            "have taken another one, say so in one sentence, with why")
+        if chose == pick:
+            told["next"] = ("it is the one you chose. Write the report, and say in it that they took this mesh while you were "
+                            "still at work on it")
+        elif chose:
+            told["you_had_chosen"] = chose
         await self._say_ready("stopped" if mark.get("why") == RM.BY_STOP else "taken_away" if self.reach.over else "taken")
         if not stopped:
             self.live.append({"role": "user", "content": "[THE USER TOOK THE READY MESH while you were working: "
                               + json.dumps(told, default=str) + "]"})
         return told
+
+    async def _pressed_on_a_failed_one(self, now: bool) -> str:
+        """The build they pressed on, when the last check has failed it; "" for no press, and for one on any other mesh."""
+        failed = [b for b in self.t.get("builds") or [] if self._broken(b)]
+        if not failed or self.take is None:
+            return ""
+        try:
+            mark = self.take.last if await asyncio.to_thread(self.take, now) else None
+        except Exception:      # noqa: BLE001 - asked again at the next step
+            logger.warning("engineer: whether the user took the ready mesh was not read", exc_info=True)
+            return ""
+        named = str(mark.get("build") or "") if isinstance(mark, dict) else ""
+        return named if named in failed else ""
+
+    @staticmethod
+    def _took(bid: str, mark: dict[str, Any]) -> dict[str, Any]:
+        return {"build": bid, "words": str(mark.get("words") or ""), **({"by_stop": True} if mark.get("why") == RM.BY_STOP else {}),
+                **({"pressed": True} if mark.get("why") == RM.BY_BUTTON else {})}
+
+    async def _mesh_chosen(self) -> None:
+        """From here Opus only writes its report of the mesh that goes out, and no other can be taken any more: the run's trace
+        has it (build_trace: `reporting`) and its box says so, once, unless the user took one."""
+        if self.t["phase"] != "must_report" or self.t.get("chosen_said") or self.t["mode"] == "talk":
+            return
+        self.t["chosen_said"] = True
+        from meshpipeline.engineer.build_trace import keep
+        await asyncio.to_thread(keep, self)
+        # ONE TAKEN WHILE OPUS WROTE ITS DECISION OR THE REVIEW WENT OVER THE MESH (23 Dec, a run played with the press at every
+        # moment: told "Finishing the mesh you chose", given the one Opus chose). No press is answered from the line above on,
+        # so this look is the last one needed; of another mesh than the one chosen, Opus decides again
+        chose, self.t["phase"] = str(self.t.get("best") or ""), "working"
+        if chose and await self._ready_taken(chose=chose) and self.t["best"] != chose:
+            self.t["chosen_said"] = False
+            await asyncio.to_thread(keep, self)
+            return
+        self.t["phase"] = "must_report"
+        if not self.t.get("taken"):
+            await self._say_ready("chosen")
 
     def _midrun_taken_up(self) -> tuple[str, list[str], str]:
         """Messages the user sent while the last run was going that no run took up (one that came as it ended): this
@@ -1475,6 +1532,7 @@ class EngineerSession:
             self.t["rounds"] += 1
             await self._take_inbox()
             await self._ready_taken()
+            await self._mesh_chosen()
             if self.t["rounds"] - self.t.get("new_way_at", 0) > self.caps.rounds and self.t["phase"] != "must_report":
                 if self.t["mode"] == "talk":
                     await self._fallback_end(out, "rounds")
@@ -2589,7 +2647,9 @@ class EngineerSession:
         return {**got, **said, "next": "build"}
 
     def _made(self, route, bid: str, controls: list[dict[str, Any]]) -> BuildResult:
-        """One build. A route's code that breaks is a failed build that says why, never the end of the turn."""
+        """One build. A route's code that breaks is a failed build that says why, never the end of the turn. A build whose
+        machine was lost is told as that: nothing is known against the part, the commands or the mesher."""
+        t0 = time.monotonic()
         try:
             res = route.build(self.dir, bid, controls, stall_s=self.caps.stall_s)
             if res.ok and res.mesh_path and (why := FIN.not_whole(res.mesh_path)):
@@ -2597,6 +2657,9 @@ class EngineerSession:
             from meshpipeline.sandbox.picture_jail import NOT_JUDGED
             res.ours = res.ours or not res.ok and NOT_JUDGED in str(res.error)      # (a script our own check broke on: no try of Opus's)
             return res
+        except MachineLost as exc:
+            return BuildResult(build_id=bid, ok=False, seconds=round(time.monotonic() - t0, 1), ours=True,
+                               engine=str(self.s.get("engine") or ""), error=not_run(str(exc)))
         except Exception as exc:  # noqa: BLE001 - reported as the build's own failure
             logger.exception("engineer: the build broke in our own code")
             return BuildResult(build_id=bid, ok=False, seconds=0.0, engine=str(self.s.get("engine") or ""),
@@ -3972,12 +4035,66 @@ class EngineerSession:
         """The code's own lines for everything `bid` is short of - only when the review could not read the report, or it
         still hides something."""
         got = self._not_met(bid)
-        return [f"{r['what']}." if r["id"] == NO_GAP else
+        return [f"{r['what']}." if r["id"] in SAID_WHOLE else
                 ("Not everywhere" if r.get("partly") else "Not met" if r["was_asked"] else "Not as planned" if r["source"] == AB.PLAN else "Found broken")
                 + f": \"{_without_ids(r['what'])}\" - " + (r["built"] if r["built"] == "not measured" else f"measured {r['built']}") + "."
                 for r in [*got["rows"], *got["partly"]]] + self._part_changed(bid)
 
+    async def _choice_failed(self, bid: str, other: bool) -> dict[str, str]:
+        """THE MESH THEY CHOSE FAILED THE LAST CHECK (the trial solve runs on the one that goes out, and on no other): it goes to nobody,
+        and they read why, in the run box now and with the mesh they get. With another ready one (`other`) the run ends with that.
+        With none, a press is taken back and the run goes on as if they had not pressed, so the next ready mesh can be taken too; a
+        Stop stays one. What Opus is told of it, {} when this is not the mesh they chose."""
+        from meshpipeline.engineer.build_trace import keep
+        took = self.t.get("taken")
+        if took is None and self.take is not None and self.t["mode"] != "talk":
+            try:                       # (they may have pressed while Opus decided, or while this very check ran)
+                mark = self.take.last if await asyncio.to_thread(self.take, True) else None
+            except Exception:          # noqa: BLE001 - asked again at the next step
+                logger.warning("engineer: whether the user took the ready mesh was not read", exc_info=True)
+                mark = None
+            if isinstance(mark, dict) and str(mark.get("build") or bid) == bid:
+                took = self.t["taken"] = self._took(bid, mark)
+        if not took or took["build"] != bid or took.get("failed"):
+            await asyncio.to_thread(keep, self)        # (it is offered to nobody any more)
+            return {}
+        why, stop = " ".join(self._floor_said(m) for m in self._broken(bid)), bool(took.get("by_stop"))
+        then = "another one of this run goes out" if other else "there is none to hand over" if stop else "the run goes on"
+        self.t["choice_failed"] = {"build": bid, "why": why, "says":
+                                   f"The mesh {'that was ready' if stop else 'you chose'} failed the last check, so {then}: {why}"}
+        took["failed"] = True
+        if not other and not stop:
+            del self.t["taken"]
+            try:
+                if self.take is not None:
+                    await asyncio.to_thread(self.take.take_back)
+            except Exception:      # noqa: BLE001 - its mark stands: this run reads it no more, or the next mesh would be taken unasked
+                logger.warning("engineer: the mark of a mesh that failed was not taken back", exc_info=True)
+                self.take = None
+        await asyncio.to_thread(keep, self)
+        if self.on_ready is not None:
+            try:
+                await self.on_ready(self.t["choice_failed"]["says"])
+            except Exception:      # noqa: BLE001 - it is said with the mesh too
+                logger.info("engineer: that the chosen mesh failed was not said live", exc_info=True)
+        return {"they_were_told": self.t["choice_failed"]["says"],
+                "tell_them": "the mesh they chose is not the one they get: say so first in the report, with why, in one sentence"}
+
+    def _pressed(self) -> str:
+        """The mesh the user pressed on: an order, so it goes out whatever Opus decides. "" for none, and for one the last check
+        found broken (no such mesh goes to anybody)."""
+        took = self.t.get("taken") or {}
+        bid = str(took.get("build") or "") if took.get("pressed") else ""
+        return bid if bid in RM.ready_ids(self.s, self.t) else ""
+
     async def _t_decide(self, a, out):
+        pressed = self._pressed()
+        if not pressed or (a.get("action") == "deliver" and str(a.get("build") or pressed) == pressed):
+            return await self._decide(a, out)
+        return {"they_pressed_on": f"{pressed}: it is the one being delivered, not what you decided",
+                **await self._decide({**a, "action": "deliver", "build": pressed}, out)}
+
+    async def _decide(self, a, out):
         if not self.t["builds"]:
             return {"refused": "build first"}
         decision = {k: a.get(k) for k in ("action", "how_far_off", "likely_gain", "build_time", "user_waited",
@@ -4022,16 +4139,18 @@ class EngineerSession:
                 "what is off" if ready else "")}
         if a.get("action") != "deliver":
             return {"refused": "action is rebuild or deliver"}
-        best = self.t["best"]
+        best, theirs = self.t["best"], {}
         if best is not None:
             await self._checked_for_delivery(best)
         if best is not None and (broken := self._broken(best)):
             # (never handed over, whoever decides so: a valid one of this turn, or go on)
             sound = RM.ready_ids(self.s, self.t)
+            theirs = await self._choice_failed(best, bool(sound))
             if sound:
                 # (broken cells, or what else no mesh goes out with: another size than the part's, a group that is not in it)
                 return {"refused": f"{best} never goes to the user: {' '.join(self._floor_line(m) for m in broken)}"
-                                   f" Of this turn {', '.join(sound)} can: decide deliver, build={sound[-1]}, or go on"}
+                                   f" Of this turn {', '.join(sound)} can: decide deliver, build={sound[-1]}"
+                                   + ("" if theirs else ", or go on"), **theirs}
             best = None
         if best is None:
             if not self._no_rebuilds():
@@ -4048,7 +4167,7 @@ class EngineerSession:
                         ": change the commands and build again")
                         + ". " + CLOSEST + " When no mesh of this part can be made at all, decide deliver again: the run ends and "
                                          "you say why",
-                            "tried_so_far": self._tries()}
+                            "tried_so_far": self._tries(), **theirs}
             self._only_valid()
             self.t["phase"] = "must_report"
             return {"checker": "no mesh could be built", "tries": self._tries(), "next": NO_MESH_REPORT}
@@ -4341,6 +4460,9 @@ class EngineerSession:
             from meshpipeline.contracts.engine_text import plain_reason
             rows.append(AB.row(AB.PRODUCT, id=NO_GAP, what=f"The gap to the CAD could not be measured: {plain_reason(why).rstrip('.')}",
                                asked="", built="not measured", note=""))
+        if (failed := self.t.get("choice_failed") or {}) and failed["build"] != bid:
+            rows.append(AB.row(AB.PRODUCT, id=CHOICE_FAILED, what=f"This is not the mesh you chose, which failed the last check: "
+                               f"{failed['why'].rstrip('.')}", asked="", built="not measured", note=""))
         partly = [r for r in rows if r.get("partly")]
         rows = sorted((r for r in rows if not r.get("partly")), key=lambda r: (not r["was_asked"], r["source"] != AB.PLAN))
         return {"partly": partly, "asked_not_met": sum(1 for r in rows if r["was_asked"]), "rows": rows,
@@ -4382,7 +4504,7 @@ class EngineerSession:
     def _row_said(self, r: dict[str, Any]) -> str:
         """One thing not met as the user reads it. (The checker's own words name ids - its schema asks "the face / edge /
         part ids or coordinates": the place is said in words, never an id; clean-out re-audit 8, end_to_end R4)"""
-        if r["id"] == NO_GAP:
+        if r["id"] in SAID_WHOLE:
             return r["what"]
         if r.get("found_by_the_review"):
             return "Found broken: " + _without_ids(r["what"]) + self._broken_place(r.get("where")) + f" ({r['built']})"
@@ -4393,7 +4515,7 @@ class EngineerSession:
             return f"{'Not as planned' if r['source'] == AB.PLAN else 'Not done'}: {_without_ids(r['what'])}{why}"
         if r["source"] == AB.PLAN:
             return f"Not as planned: {_without_ids(r['what'])}" + ("" if r["built"] == "not measured" else f"; it came out at {r['built']}") + why
-        return f"Not met: {r['what']}" + (f" (measured {r['built']})" if r["built"] != "not measured" else "") + why
+        return f"Not met: {AB.miss_words(r)}{why}"
 
     def _median_moved(self, bid: str) -> str:
         """A plain line when the whole mesh's median size moved by more than MEDIAN_MOVED from the mesh the user has,
@@ -4821,8 +4943,8 @@ class EngineerSession:
                  if n else f"Delivered: a mesh built {by}."]
         if missed:
             words.append(f"Not as asked, {len(missed)} of {short['asked']}: " + "; ".join(missed) + ".")
-        words += [f"{r['what']}." for r in other if r["id"] == NO_GAP]
-        other = [r for r in other if r["id"] != NO_GAP]
+        words += [f"{r['what']}." for r in other if r["id"] in SAID_WHOLE]
+        other = [r for r in other if r["id"] not in SAID_WHOLE]
         if chosen:
             words.append("Not as planned: " + "; ".join(f"{_without_ids(r['what'])} (it came out at {r['built']})" for r in chosen) + ".")
         if short["partly"]:

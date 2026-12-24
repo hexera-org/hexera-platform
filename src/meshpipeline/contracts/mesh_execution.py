@@ -30,6 +30,10 @@ RC_INFRASTRUCTURE = -3
 #: to resubmit the same plan - which ran out of time again (job 470c3eb9, 2 x 50 minutes).
 RC_TIMED_OUT = -1
 
+#: Set on a run's result when its machine was lost and not its mesher (taken back, stopped or deleted, twice; or silent for
+#: good): it says nothing about the mesh or the part.
+MACHINE_LOST_KEY = "machine_lost"
+
 #: A run REFUSED before launch because the written case does not build the patches the user
 #: approved (engines/case_contract.py). Not a mesh verdict and not an outage: nothing ran.
 RC_CASE_CONTRACT = -5
@@ -425,29 +429,87 @@ def adopt_for_job(job_id: Any, session_id: Any) -> str:
     return _asked("adopt_session", str(job_id or ""), str(session_id or ""))
 
 
-#: the job's take-over of its conversation's machine, while it goes on (taking_over)
-_takeover: ContextVar[Any] = ContextVar("mesh_takeover", default=None)
+class _TakeOver:
+    """THE JOB'S MACHINE, on a thread of its own from Proceed on: its conversation's is taken over (`taken` is set then), and
+    where it has none one is asked for (RUN-20). `none`: asked for, and none can be had."""
+
+    def __init__(self, job_id: Any, session_id: Any, *, ask: bool) -> None:
+        import threading
+        from contextvars import copy_context
+        self.job, self.session, self.ask = job_id, session_id, ask
+        self.taken, self.none, self.said = threading.Event(), False, False
+        self._where: Any = None                 # (the build that began before the answer was there: told where it is told)
+        self._lock = threading.Lock()
+        self.thread = threading.Thread(target=copy_context().run, args=(self._go,), name=f"vm-take-{job_id}", daemon=True)
+        self.thread.start()
+
+    def _go(self) -> None:
+        got = ""
+        try:
+            got = adopt_for_job(self.job, self.session)
+        finally:
+            self.taken.set()
+        if got or not self.ask or not self.session or not has_machines() or getattr(_executor, "ask_for_job", None) is None \
+                or abandonment_reason():
+            return
+        got = _asked("ask_for_job", str(self.job or ""), str(self.session or ""))
+        with self._lock:
+            self.none, where = not got, self._where
+        if where is not None:
+            where.run(self.say)
+
+    def say(self) -> None:
+        """The user reads once that none can be had, from the first build that goes on without."""
+        from contextvars import copy_context
+
+        from meshpipeline.contracts import mesh_progress
+        with self._lock:
+            if self.thread.is_alive() and not self.none:
+                self._where = copy_context()
+            if not self.none or self.said or not mesh_progress.listened_to():
+                return
+            self.said = True
+        mesh_progress.report({"key": "no_machine", "label": "no_machine"})
+
+
+#: the job's machine on its way (taking_over)
+_takeover: ContextVar[_TakeOver | None] = ContextVar("mesh_takeover", default=None)
 
 
 @contextmanager
-def taking_over(job_id: Any, session_id: Any) -> Iterator[None]:
+def taking_over(job_id: Any, session_id: Any, *, ask: bool = True) -> Iterator[None]:
     """RUN-22: THE TAKE-OVER BESIDE THE RUN'S FIRST STEPS (3 to 4 s of every Proceed, 22 Dec). Whatever asks for the job's
-    machine waits for it (_taken_over), and so does the run's end: a job never releases a machine it is still taking."""
-    import threading
-    taker = threading.Thread(target=adopt_for_job, args=(job_id, session_id), name=f"vm-take-{job_id}", daemon=True)
-    taker.start()
-    token = _takeover.set(taker)
+    machine waits for it (_taken_over), and so does the run's end: a job never releases a machine it is still taking.
+    With none to take (the user pressed Proceed an hour after the last word, or changes a mesh days later) one is asked for
+    in the same thread, unless not `ask` (a run that builds no mesh). A build does not wait for that: it begins where it always
+    did, and the next one finds the machine."""
+    over = _TakeOver(job_id, session_id, ask=ask)
+    token = _takeover.set(over)
     try:
         yield
     finally:
         _takeover.reset(token)
-        taker.join()
+        over.thread.join()
 
 
 def _taken_over() -> None:
-    taker = _takeover.get()
-    if taker is not None:
-        taker.join()
+    over = _takeover.get()
+    if over is not None:
+        over.taken.wait()
+
+
+def machine_settled(timeout: float | None = None) -> None:
+    """The machine asked for at Proceed is there, or is known not to come."""
+    over = _takeover.get()
+    if over is not None:
+        over.thread.join(timeout)
+
+
+def goes_without() -> None:
+    """A build begins with no mesh machine: told once a run when none could be had."""
+    over = _takeover.get()
+    if over is not None:
+        over.say()
 
 
 def machine_up_now() -> str:
@@ -460,6 +522,17 @@ def machine_up_now() -> str:
         return str(fn() or "")
     except Exception as exc:  # noqa: BLE001 - then the build runs here
         logger.warning("the job's machine could not be asked for (%s)", type(exc).__name__)
+        return ""
+
+
+def machine_had() -> str:
+    """The type of the machine the job of this run had up last, "" when it never had one: one that was lost is replaced by
+    another like it, for whichever build comes next."""
+    fn = getattr(_executor, "machine_had", None)
+    try:
+        return str(fn() or "") if fn is not None else ""
+    except Exception as exc:  # noqa: BLE001 - then the build runs here
+        logger.warning("the job's earlier machine could not be asked for (%s)", type(exc).__name__)
         return ""
 
 
@@ -481,9 +554,14 @@ def waited_build() -> Any:
     return _build_child.get()
 
 
+#: how long a flow run waits for the answer whether the machine asked for at Proceed is to be had (seconds, as a rule)
+ASKED_WAIT_S = 30.0
+
+
 def ready_machine(job_id: Any) -> str:
-    """The machine of `job_id` that would start a run at once, "" with none."""
-    _taken_over()
+    """The machine of `job_id` that would start a run at once, "" with none. (One asked for at Proceed: once Compute Engine
+    has answered, and then as long as one that boots is waited for.)"""
+    machine_settled(ASKED_WAIT_S)
     return _asked("ready_machine", str(job_id or ""))
 
 

@@ -220,6 +220,7 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
     last, moved = (*_progress(log, watch), 0), time.monotonic()
     still = liveness.Stillness(min(float(stall_s), liveness.STILL_S))
     room: tuple[float, tuple[int, int] | None] = (t0, None)
+    again = 0
     while True:
         try:
             code = proc.wait(timeout=max(0.01, float(poll_s)))
@@ -235,6 +236,11 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
             _end(proc)
             raise JobGivenUp(log.stem, gone)
         now = (*_progress(log, watch), getattr(proc, "moves", 0))
+        if getattr(proc, "again", 0) != again:
+            # (its machine was lost: it began anew on another, its log with it, and what the reader had seen is of the other run)
+            again = proc.again
+            if (anew := getattr(reader, "anew", None)) is not None:
+                anew(time.monotonic())
         if reader is not None:
             try:
                 reader.poll()

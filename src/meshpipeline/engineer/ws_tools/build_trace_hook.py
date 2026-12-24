@@ -20,7 +20,5 @@ async def keep_what_is_building(session: Any, bid: str) -> None:
 
 @R.hook("after_build")
 async def keep_build_trace(session: Any, build: dict) -> None:
-    if not str(build.get("job_id") or ""):
-        return
     from meshpipeline.engineer.build_trace import keep
     await asyncio.to_thread(keep, session)

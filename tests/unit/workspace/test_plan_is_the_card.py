@@ -571,7 +571,7 @@ async def test_openings_the_tool_corrects_in_a_run_are_the_next_card_s_and_run_s
         geometry_source_id=ref.source_id, unit=LengthUnit.millimetre))
     state = {"purpose": payload["purpose"], "input_kind": payload["input_kind"], "intake_patches": payload["patches"],
              "engine": "bodyfit", "flow_topology": "internal", "geometry": geo.to_state(), "engine_params": {}}
-    A._stage_surface(geo, ws, "bodyfit")
+    A._stage_part(geo, ws, "bodyfit", state)
     A._stage_declared(ws, geo, state, "bodyfit")
     going = SimpleNamespace(base=str(ws), state=state, job_id="", staged_record="")
     opus = SimpleNamespace(session_id=str(SID), t={"mode": "build"}, _route=lambda: going, _look_id=lambda *a: "L1")

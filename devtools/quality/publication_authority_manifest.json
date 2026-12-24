@@ -610,9 +610,9 @@
   ]
  },
  {
-  "context": "agents/builder/attempt.py::_ensure_surface::error#1|NotAPublisher|not-a-publisher|",
+  "context": "agents/builder/attempt.py::_ensure_part::error#1|NotAPublisher|not-a-publisher|",
   "path": "agents/builder/attempt.py",
-  "qualname": "_ensure_surface",
+  "qualname": "_ensure_part",
   "semantic": "error",
   "method": "error",
   "ordinal": 1,
@@ -623,9 +623,9 @@
   "roots": []
  },
  {
-  "context": "agents/builder/attempt.py::_ensure_surface::error#2|NotAPublisher|not-a-publisher|",
+  "context": "agents/builder/attempt.py::_ensure_part::error#2|NotAPublisher|not-a-publisher|",
   "path": "agents/builder/attempt.py",
-  "qualname": "_ensure_surface",
+  "qualname": "_ensure_part",
   "semantic": "error",
   "method": "error",
   "ordinal": 2,
@@ -8323,19 +8323,6 @@
   "semantic": "search",
   "method": "search",
   "ordinal": 4,
-  "receiver": "re",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": []
- },
- {
-  "context": "engines/bodyfit/foam_exec.py::check_mesh::search#5|NotAPublisher|not-a-publisher|",
-  "path": "engines/bodyfit/foam_exec.py",
-  "qualname": "check_mesh",
-  "semantic": "search",
-  "method": "search",
-  "ordinal": 5,
   "receiver": "re",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",

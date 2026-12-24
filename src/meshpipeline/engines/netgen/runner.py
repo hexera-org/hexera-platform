@@ -51,6 +51,13 @@ PASSAGE_BUDGET_S = 600.0
 _POLYMESH = ("points", "faces", "owner", "neighbour", "boundary")
 
 
+def stage_part(geom_path, ws, *, prepared, stage_timeout_s: float | None = None) -> None:
+    """The CAD as uploaded beside the case, and as every flow run keeps it (cad/flow_cad: with its unit)."""
+    from meshpipeline.cad.flow_cad import stage_cad
+    shutil.copy2(geom_path, Path(ws) / "geometry.step")
+    stage_cad(geom_path, ws, prepared)
+
+
 def tessellate_to_stl(geom_path, out_stl, *, context=None, prepared=None,
                       stage_timeout_s: float | None = None):
     """The engine seam's tessellation (engines/base.EngineBundle.tessellate_to_stl): every keyword the seam

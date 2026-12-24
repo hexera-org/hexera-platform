@@ -273,6 +273,8 @@ class Worker(_Shape):
     status: BuildStatus | None = None
     numbers: dict[str, Fact] = PField(default_factory=dict)
     since: str | None = None
+    #: the line that a mesh of it is ready while it goes on (engineer/ready_mesh.LINES); "" before that and at its end
+    ready: str = ""
 
 
 class Round(_Shape):

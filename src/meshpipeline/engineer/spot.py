@@ -421,6 +421,8 @@ def from_log(folder: Path, why: str, *, threads: int, quiet: list[int] | None = 
         filled = VOLUME_DONE.search(text, text.rfind("filling: "))
         return Stopped(f"the mesher {word} {'after' if filled else 'while'} filling {filling[-1].strip()}: {why}", [],
                        tags_of(filling[-1].split()), [], kind=kind)
+    if group := gmsh_log.as_one(text):
+        return Stopped(f"the mesher {word} while meshing {_names(group)} as one: {why}", sorted(group), [], [], kind=kind)
     rows = gmsh_log.meshings(text)
     if not rows and not quiet:
         return Stopped(f"the mesher {word} before it meshed any face: {why}", [], [], [], kind=kind)
@@ -883,6 +885,9 @@ def failed(gmsh, exc: Exception, folder: Path | None = None) -> Stopped:
         if (dim, tag) in gmsh.model.getEntities(dim):
             faces |= {tag} if dim == 2 else {int(f) for f in gmsh.model.getAdjacencies(1, tag)[0]} if dim == 1 else set()
             parts |= {tag} if dim == 3 else set()
+    # (faces it could not mesh as one: engines/gmsh/as_one. The surface gmsh names is then its own, over them all, and none of the CAD's)
+    ones = {int(f) for f in getattr(exc, "faces", None) or []}
+    faces = ones or faces
     kind, size = "volume" if group or parts else "surface", None
     try:
         if kind == "surface" and not faces and any(len(e) for e in gmsh.model.mesh.getElements(1)[1]):
@@ -903,7 +908,7 @@ def failed(gmsh, exc: Exception, folder: Path | None = None) -> Stopped:
         pass
     stop = Stopped(why, sorted(faces), sorted(parts or group), at, kind=kind, count=len(faces) or len(parts or group),
                    size=size)
-    stop.unnamed, stop.nodes, stop.took = not gmsh_log.named(why), nodes, float(getattr(exc, "took", 0.0))
+    stop.unnamed, stop.nodes, stop.took = not (ones or gmsh_log.named(why)), nodes, float(getattr(exc, "took", 0.0))
     return stop
 
 

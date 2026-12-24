@@ -5,13 +5,14 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
 import os
 import shutil
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -41,6 +42,9 @@ OP_RECORD = "fea:engineer:record"
 OP_WAIT = "fea:engineer:wait"
 #: the line saying how a triangle file was made to close (cad/triangle_solid)
 OP_TRIANGLES = "fea:engineer:triangles"
+#: ... and the step the reading of the part is at, looked for this often while the run reads it
+OP_READING = "fea:engineer:reading"
+READING_LOOK_S = 1.0
 #: the engineer's thread restored for a change is looked for under the parent job's workspace on this machine
 _ATTEMPT_GLOB = "generation_*/attempt_*"
 
@@ -60,9 +64,6 @@ READER_SAID = " What the reader said: {why}"
 READ_BEFORE = ("[The part could NOT be read for this run. Its solid: {solid}. Its surface: {surface}. What the look tools show "
                "is the reading you planned on, from before this run. Every build reads the run's own copy again, and stops with "
                "the reason when it cannot.]")
-#: ITS SIZE COULD NOT BE MEASURED FOR THE RUN: the millimetres are taken from elsewhere, and Opus is told from where
-NO_SIZE = ("[The size of the part could NOT be measured for this run: {why}. Its millimetres are taken from {of}: {mm} mm from "
-           "corner to corner. Is that the part the user described?]")
 #: THE CHANGE RUN OF MESSAGES SENT DURING THE RUN IT CHANGES (drive_with `followup`): told as the turn's first fact,
 #: the run's own facts after it (never replaced by it)
 FOLLOWUP_TOLD = "The change run for the messages sent during the last run: build them now."
@@ -246,6 +247,15 @@ def staged_box(step: Path, work: Path | None = None) -> tuple[list[float], float
     return box, math.dist(box[:3], box[3:])
 
 
+def _box_apart(step: Path, mm: float, work: Path) -> tuple[list[float] | None, str]:
+    """The box, in mm, of a part whose reading failed (`mm`: how many one unit of the file is), or None and why it was not read either."""
+    try:
+        return [mm * v for v in staged_box(step, work)[0]], ""
+    except Exception as exc:  # noqa: BLE001 - Opus is told both reasons
+        logger.warning("fea engineer: nor was the part's box", exc_info=True)
+        return None, f"; nor was its size: {exc}"
+
+
 def triangle_part(rec: Mapping) -> dict[str, Any]:
     """What the scene says of a part read from a triangle file (engineer/part_input.READINGS[SURFACE]) and what was
     done to close it, for Opus to read and say."""
@@ -290,19 +300,6 @@ def _closed_as_chosen(ws: Path, chosen: Mapping, rec: dict) -> dict:
         return rec
 
 
-def mm_factor(scene_diag_mm: float, metre_diag: float) -> float:
-    """Millimetres per unit of the engineer's reading so its frame is the product's metres x 1000 (snapped to a power
-    of ten, as engines/fea_driver.staged_mm_per_unit does)."""
-    if scene_diag_mm <= 0 or metre_diag <= 0:
-        return 1.0
-    ratio = 1000.0 * metre_diag / scene_diag_mm
-    return 10.0 ** round(math.log10(ratio))
-
-
-#: gmsh gives these files' geometry in millimetres whatever unit they are written in; any other file has its own
-_READ_IN_MM = frozenset({".step", ".stp", ".iges", ".igs"})
-
-
 def said_why(exc: BaseException) -> str:
     """What a reader said, in one line for a person: its last line, with no folder of ours in it."""
     lines = [ln.split() for ln in str(exc).splitlines() if ln.strip()]
@@ -310,21 +307,16 @@ def said_why(exc: BaseException) -> str:
     return (line or type(exc).__name__).rstrip(". ")[:300]
 
 
-def surface_route(here: Path, step: Path, metre_diag: float, make_route, unsized: float = 1.0) -> Any:
+def surface_route(here: Path, step: Path, make_route, mm: float) -> Any:
     """THE NEXT BEST READING OF A STAGED SOLID, a CFD run's (17 Dec; on FEA it is Opus's to choose, engineer/reread): gmsh could
     not read its exact faces, so its own triangle surface (engineer/part_input.skin_of: the product's CAD reader) is read instead, in the run's
-    millimetres, and the scene says so in a line (`unsized`: millimetres per unit of the file, when the part's size could
-    not be measured). Raises when that cannot be read either."""
-    import numpy as np
-
+    millimetres (`mm`: how many one unit of the staged file is), and the scene says so in a line. Raises when that cannot be read
+    either."""
     from meshpipeline.engineer import part_input as PI
-    from meshpipeline.engineer.gmsh_facts import surface_triangles
 
     skin = PI.skin_of(PI.PartInput(str(step)), here / "part_in")
-    pts = surface_triangles(skin.path).reshape(-1, 3)
-    k = mm_factor(float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))), metre_diag) if metre_diag > 0 else unsized
-    route = make_route(Path(skin.path), k)
-    route.part = PI.PartInput(skin.path, PI.SKIN, k).job()
+    route = make_route(Path(skin.path), mm)
+    route.part = PI.PartInput(skin.path, PI.SKIN, mm).job()
     shutil.rmtree(here / "scene", ignore_errors=True)
     route.scene(here)
     return route
@@ -1375,21 +1367,59 @@ def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session:
     return building
 
 
-def _read_of(here: Path, sha: str, metre_diag: float) -> float | None:
-    """The unit (to mm) the record's scene was read with, when it was read from this very file and at its size; None: the part
-    is read again. A reading whose file nobody wrote down is another copy's (22 Dec: three runs took the talk's reading of
+class _Reading:
+    """THE PAGE SAYS THAT THE PART IS BEING READ, AND THE STEP THAT IS AT (engineer/gmsh_facts.say_step), while this run reads it."""
+
+    def __init__(self, publish: Any, job_id: Any) -> None:
+        self.publish, self.job_id, self.n, self.said = publish, job_id, 0, ""
+
+    async def at(self, step: str) -> None:
+        from meshpipeline.contracts import narration as N
+        kind, words = N.stage_words("reading")
+        line = f"{words} · {step}" if step else words
+        if line == self.said:
+            return
+        self.n, self.said = self.n + 1, line
+        try:
+            await N.astep(self.publish, kind, line, op_id=f"{OP_READING}:{self.n}")
+        except Exception:  # noqa: BLE001 - a line not shown never costs the run
+            logger.info("fea engineer: the reading's step was not shown - job_id=%s", self.job_id, exc_info=True)
+
+    @contextlib.asynccontextmanager
+    async def of(self, here: Path) -> AsyncIterator[None]:
+        """While this run reads the part: each step its reading writes down."""
+        from meshpipeline.engineer.gmsh_facts import STEP
+
+        async def look() -> None:
+            said = ""
+            while True:
+                await asyncio.sleep(READING_LOOK_S)
+                with contextlib.suppress(OSError):
+                    if (now := (here / "scene" / STEP).read_text(encoding="utf-8")) != said:
+                        said = now
+                        await self.at(now)
+        await self.at("")
+        looks = asyncio.create_task(look())
+        try:
+            yield
+        finally:
+            looks.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await looks
+
+
+def _read_of(here: Path, sha: str, mm: float) -> bool:
+    """Whether the record's scene was read from this very file in its unit (`mm`: millimetres one unit of it is); not: the part is
+    read again. A reading whose file nobody wrote down is another copy's (22 Dec: three runs took the talk's reading of
     the upload, in millimetres, for the staged file's, in metres, and meshed a part of 80 mm as one of 0.08 mm)."""
     if (_record_field(here, "scene_from") or {}).get("sha256") != sha:
-        return None
+        return False
     try:
-        scene = json.loads((here / "scene" / "scene.json").read_text())
-        unit = float((scene.get("loaded") or {}).get("unit_to_mm") or 1.0)
+        loaded = json.loads((here / "scene" / "scene.json").read_text()).get("loaded") or {}
         # (a scene of the part's basics alone is no reading of it: the build needs what they lack)
-        there = abs(mm_factor(float(scene.get("diag_mm") or 0.0), metre_diag) - 1.0) <= 1e-9 and \
-            not (scene.get("loaded") or {}).get("waiting")
+        return math.isclose(float(loaded.get("unit_to_mm") or 1.0), mm, rel_tol=1e-9) and not loaded.get("waiting")
     except (OSError, ValueError, TypeError):
-        return None
-    return unit if there else None
+        return False
 
 
 async def drive_with(workspace, state, *, job_id: str, publish, run, source_path: str = "", kind: EngineerJob):
@@ -1472,29 +1502,20 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         triangles = await asyncio.to_thread(_closed_as_chosen, ws, chosen, triangles)
     if triangles and (said := triangle_words(ws, triangles)):
         await _tell(said, OP_TRIANGLES)
-    metre_diag, box_mm, no_size = 0.0, None, ""
-    try:
-        _box, metre_diag = await asyncio.to_thread(staged_box, step, here / "part_in" if asks_opus else None)
-        # (the staged file's own unit: FEA stages in metres; the hex core keeps the file's unit and records it)
-        metre_diag *= kind.to_metres(ws)
-        box_mm = [1000.0 * kind.to_metres(ws) * float(v) for v in _box]
-    except Exception as exc:  # noqa: BLE001 - Opus is told, and where the millimetres come from instead
-        logger.warning("%s engineer: the part's size was not measured - job_id=%s", kind.purpose, job_id, exc_info=True)
-        metre_diag, no_size = 0.0, said_why(exc)
+    # THE STAGING SAYS THE UNIT (FEA stages in metres; the hex core keeps the file's unit and records it): the part is read once, in
+    # millimetres, and its size is the reading's own. (23 Dec: a box measured apart, 31 s, a reading in metres taken for
+    # millimetres, 46 s, and then the reading: 2,000 faces.)
+    mm = 1000.0 * kind.to_metres(ws)
     s = state or {}
     user = str(s.get("user_id") or "")
     carried = (here / "scene" / "scene.json").exists()
-    size_of = "the file's own unit"
-    if no_size and carried and (was := float(_read_json(here / "scene" / "scene.json").get("diag_mm") or 0.0)) > 0:
-        metre_diag, size_of = was / 1000.0, "the reading of the part you planned on"
     sha = await asyncio.to_thread(_sha256, step)
     read_again: dict | None = None
     renamed: dict[str, str] = {}
     stop: dict[str, Any] = {}
 
-    def opened(k: float) -> Any:
-        route = make_route(step, k)
-        route.part_diag_m = metre_diag
+    def opened() -> Any:
+        route = make_route(step, mm)
         if chosen.get("surface"):
             from meshpipeline.engineer import reread as RR
             RR.point(route, here, chosen, [])
@@ -1503,9 +1524,9 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     not_placed = unread = ""
     old: dict | None = None             # the reading the record's commands were set on, when the run reads the part again
     try:
-        if carried and (unit := _read_of(here, sha, metre_diag)):
+        if carried and _read_of(here, sha, mm):
             # the record already has this solid's scene (and its millimetres): its ids stay the same
-            route = await asyncio.to_thread(opened, unit)
+            route = await asyncio.to_thread(opened)
         else:
             # read here: a new part, or the record's scene was read from another copy of it (the upload, before
             # Proceed) - then every id the record's commands use is matched to the same face or edge of this one
@@ -1513,28 +1534,26 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
                 old = json.loads((here / "scene" / "scene.json").read_text())
                 shutil.rmtree(here / "scene_before", ignore_errors=True)
                 shutil.move(str(here / "scene"), str(here / "scene_before"))
-            route = await asyncio.to_thread(opened, 1.0)
-            scene = json.loads((await asyncio.to_thread(route.scene, here)).read_text())
-            k = (mm_factor(float(scene.get("diag_mm") or 0.0), metre_diag) if metre_diag > 0 else
-                 1.0 if step.suffix.lower() in _READ_IN_MM else 1000.0 * kind.to_metres(ws))
-            if abs(k - 1.0) > 1e-9:
-                route = await asyncio.to_thread(opened, k)
-                shutil.rmtree(here / "scene", ignore_errors=True)
-                scene = json.loads((await asyncio.to_thread(route.scene, here)).read_text())
+            async with _Reading(publish, job_id).of(here):
+                route = await asyncio.to_thread(opened)
+                await asyncio.to_thread(route.scene, here)
             read_again = {"file": "staged", "sha256": sha}
     except Exception as exc:  # noqa: BLE001 - FEA: a stop Opus is asked at; CFD: the staged solid's own surface, said
         logger.warning("%s engineer: the staged part was not read (%s) - job_id=%s", kind.purpose, str(exc)[-300:], job_id)
         if asks_opus:
             from meshpipeline.engineer import reread as RR
             chosen.pop("surface", None)      # (the route is given the file itself; what was chosen stays in the record)
-            route = make_route(step, 1000.0 * kind.to_metres(ws))
-            route.part_diag_m, route.read_from = metre_diag, {"file": "staged", "sha256": sha}
+            route = make_route(step, mm)
+            route.read_from = {"file": "staged", "sha256": sha}
             talked = old if old and (old.get("loaded") or {}).get("size_known") is not False else {}
-            stop = await asyncio.to_thread(RR.unread, route, here, str(exc), box_mm or talked.get("box_mm"))
+            box, nor = talked.get("box_mm"), ""
+            if not box:
+                box, nor = await asyncio.to_thread(_box_apart, step, mm, here / "part_in")
+            stop = await asyncio.to_thread(RR.unread, route, here, f"{exc}{nor}", box)
             read_again = {"file": "not read", "sha256": "none"}
         else:
             try:
-                route = await asyncio.to_thread(surface_route, here, step, metre_diag, make_route, 1000.0 * kind.to_metres(ws))
+                route = await asyncio.to_thread(surface_route, here, step, make_route, mm)
                 read_again = {"file": "staged", "sha256": sha}
             except Exception as again:  # noqa: BLE001
                 logger.warning("%s engineer: nor was its surface (%s) - job_id=%s", kind.purpose, str(again)[-300:], job_id)
@@ -1571,7 +1590,9 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
                               final_check=checks, session_id=sid)
     # (the job this run's builds belong to: the workspace's after_build hook reads it)
     session.job_id = str(job_id or "")
-    if box_mm:      # (every finished mesh is held to the part's own size, right after its build: session._size_row)
+    read = _read_json(here / "scene" / "scene.json")
+    if (box_mm := read.get("box_mm")) and (read.get("loaded") or {}).get("size_known") is not False:
+        # (every finished mesh is held to the part's own size, right after its build: session._size_row)
         session.part_mm = [b - a for a, b in zip(box_mm[:3], box_mm[3:6], strict=True)]
         session.part_inside = str((state or {}).get("flow_topology") or "") == "internal" or kind.purpose == "internal_cfd"
     # THE FINISHED MESH THIS RUN CHANGES, with its files (step 10: a change of one place changes only that place)
@@ -1602,9 +1623,6 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         facts += "\n" + found
     if unread:
         facts += "\n" + unread
-    if no_size and not stop:
-        mm = _read_json(here / "scene" / "scene.json").get("diag_mm")
-        facts += "\n" + NO_SIZE.format(why=no_size, of=size_of, mm=f"{float(mm or 0.0):.4g}")
     facts += loose_told((state or {}).get("loose_surface"))
     if renamed:
         facts += ("\n[The part was read again for the run; these face / edge numbers changed and your commands "
@@ -1668,7 +1686,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         session.on_wait = on_wait
     if job_id:
         # THE USER MAY TAKE A READY MESH while this run improves it (the chat's Opus writes the mark: ws_tools/take_ready)
-        session.take = BS.Reader(lambda: RM.taken(str(job_id)))
+        session.take = BS.Reader(lambda: RM.taken(str(job_id)), forget=lambda: RM.take_back(str(job_id)))
     # MESSAGES SENT WHILE THIS RUN GOES ("like any LLM chat: nothing is thrown away"): before the first build, one that
     # fits the plan the user approved goes into this mesh (session._take_inbox); any other goes on the part's card when
     # the job ends, and only its Proceed builds it (application/engineer_followup). THIS RUN IS THAT CHANGE RUN only when the messages were claimed
@@ -1985,5 +2003,5 @@ def tell_change(ws: Path, state: Mapping | None, turn: Mapping, build: Mapping) 
 
 
 __all__ = ["ENGINEER_DIR", "ROLE_WORDS", "WORDS_FILE", "carry_over", "deck_name", "drive", "engineer_results",
-           "final_check", "followup_told", "is_engineer_workspace", "joined_said", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
+           "final_check", "followup_told", "is_engineer_workspace", "joined_said", "named_misses", "named_roles", "named_said", "with_named_check",
            "panel_numbers", "tell_change", "turn_input", "unreviewed_said", "write_delivery", "build_growth"]

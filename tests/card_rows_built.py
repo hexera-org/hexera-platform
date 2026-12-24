@@ -743,7 +743,7 @@ class Bench:
                  "flow_topology": topology_of(purpose), "geometry": geo.to_state(), "up_axis": "+z", "leak_closing": None,
                  "closed_holes": [], "reference_length_typed": None}
         get_spec(self.engine).scaffold_workspace(ws)
-        A._stage_surface(geo, ws, self.engine)
+        A._stage_part(geo, ws, self.engine, state)
         A._stage_declared(ws, geo, state, self.engine)
         A._context_files(ws, state, str(geo.path))
 

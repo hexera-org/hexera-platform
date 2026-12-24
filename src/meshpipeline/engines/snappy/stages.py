@@ -484,7 +484,7 @@ def _points(poly: Path):
 def _worst_square(log: Path) -> float:
     """How far out of square (degrees) the mesh's worst face is, from checkMesh's log; 0 where it is not said."""
     try:
-        m = re.search(r"non-orthogonality Max:\s*([\d.]+)", log.read_text(errors="replace"))
+        m = re.search(r"non-orthogonality Max:\s*([\d.eE+-]+)", log.read_text(errors="replace"))
     except OSError:
         m = None
     return float(m.group(1)) if m else 0.0

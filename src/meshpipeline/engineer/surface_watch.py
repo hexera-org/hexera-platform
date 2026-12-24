@@ -83,6 +83,10 @@ class SurfaceWatch:
         self.quiet_for = 0.0
         self.volume_began: float | None = None
 
+    def anew(self, now: float | None = None) -> None:
+        """The build began again from its start, its log with it."""
+        vars(self).update(vars(SurfaceWatch(self.log, quiet_s=self.quiet_s, threads=self.threads, now=now)))
+
     def line(self, text: str, now: float) -> None:
         self._moved(now)
         self.lined, self.held = now, 0.0
@@ -226,6 +230,10 @@ class WatchedReader:
 
     def silent(self, now: float) -> None:
         self.watch.silent(now)
+
+    def anew(self, now: float | None = None) -> None:
+        self.watch.anew(now)
+        self.inner.anew(now)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.inner, name)

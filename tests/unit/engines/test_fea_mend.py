@@ -96,3 +96,69 @@ def test_gmshs_own_volume_is_mended_and_written_back(model):
     inner, _c, _p = model.model.mesh.getNodes(3, vol, includeBoundary=False)
     assert set(np.asarray(inner).tolist()) <= used
 
+
+
+def _corner_pushed_in(xyz, tets, by):
+    """The mesh with its corner at the origin pushed to `by`, far inside the part, its elements first in the rows: the spike goes
+    out through the far side of every hole cut round them, so the skin of that hole crosses itself."""
+    k = int(np.argmin(np.linalg.norm(xyz, axis=1)))
+    xyz = xyz.copy()
+    xyz[k] = by
+    first = (tets == k).any(axis=1)
+    return xyz, np.vstack([tets[first], tets[~first]]), k
+
+
+def test_a_hole_gmsh_will_not_fill_is_named_and_the_next_ones_are_filled(model):
+    xyz, tets, _ = _arrays(model)
+    # two nodes inside, far from the corner and from each other, made flat
+    bnd = np.zeros(len(xyz), bool)
+    bnd[np.unique(M._boundary_faces(tets))] = True
+    ptr, owner = M._node_tets(tets, len(xyz))
+    for at in ((0.022, 0.022, 0.002), (0.025, 0.006, 0.002)):
+        v = int(np.flatnonzero(~bnd)[np.argmin(np.linalg.norm(xyz[~bnd] - at, axis=1))])
+        t = tets[owner[ptr[v]]]
+        a, b, c = xyz[t[M._FACES[int(np.flatnonzero(t == v)[0])]]]
+        n = np.cross(b - a, c - a) / np.linalg.norm(np.cross(b - a, c - a))
+        xyz[v] -= n * float(np.dot(xyz[v] - a, n))
+    xyz, tets, corner = _corner_pushed_in(xyz, tets, (0.014, 0.013, 0.002))
+    new_xyz, new_tets, rec = M.mend(xyz, tets, gmsh=gmsh)
+    left = new_tets[M.sicn(new_xyz, new_tets) <= M.FLOOR]
+    assert len(left) and np.linalg.norm(new_xyz[left].mean(axis=1), axis=1).max() < 0.006      # (only those at the corner)
+    assert rec["remeshed_cavities"] == 2 and rec["left"] == len(left)
+    assert sum(p["elements"] for p in rec["not_filled"]) == len(left)
+    for p in rec["not_filled"]:
+        assert np.linalg.norm(p["at_mm"]) < 6 and "intersect" in p["why"] and "surface 1" not in p["why"], p
+    said = M.holes_words([rec])
+    assert said.startswith("2 hole(s) cut round them were filled again; at ") and "gmsh did not fill the hole" in said and " mm (" in said
+
+
+def test_the_engineers_own_mend_says_which_holes_were_filled_and_which_not(monkeypatch):
+    from meshpipeline.engineer.routes import gmsh_fea as GFEA
+    gmsh.initialize(interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.add("millimetres")
+        gmsh.model.occ.addBox(0, 0, 0, 30, 30, 30)
+        gmsh.model.occ.synchronize()
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 3)
+        gmsh.option.setNumber("Mesh.MeshSizeMin", 3)
+        gmsh.model.mesh.generate(3)
+        inner, xyz, _p = gmsh.model.mesh.getNodes(3, 1)
+        xyz = xyz.reshape(-1, 3)
+        for at in ((21, 21, 21), (21, 9, 21)):
+            i = int(np.argmin(np.linalg.norm(xyz - at, axis=1)))
+            j = int(np.argsort(np.linalg.norm(xyz - xyz[i], axis=1))[1])
+            gmsh.model.mesh.setNode(int(inner[i]), (0.03 * xyz[i] + 0.97 * xyz[j]).tolist(), [])
+        corner = next(t for _d, t in gmsh.model.getEntities(0) if np.allclose(gmsh.model.getValue(0, t, []), 0))
+        gmsh.model.mesh.setNode(int(gmsh.model.mesh.getNodes(0, corner)[0][0]), [16, 17, 15], [])
+        monkeypatch.setattr(M, "_shape_smooth", lambda *a: (0, 0))          # (the holes alone, no node moved first)
+        result: dict = {"applied": []}
+        GFEA._own_pass(gmsh, {"id": "O1", "op": "optimise", "method": "mend"}, result)
+    finally:
+        gmsh.finalize()
+    note = result["applied"][0]["note"]
+    n = int(note.split(" hole(s) cut round them were filled again")[0].rsplit(" ", 1)[1])
+    assert n >= 2 and "gmsh did not fill the hole" in note and "intersect" in note, note
+    x, y, z = (float(v) for v in note.split(" elements at ")[-1].split(" mm")[0].split(", ")) if " elements at " in note else (
+        float(v) for v in note.split(" were: ")[1].split(" at ")[1].split(" mm")[0].split(", "))
+    assert max(x, y, z) < 12 and min(x, y, z) > 0, note             # (in the part's own millimetres)

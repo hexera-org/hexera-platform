@@ -1126,7 +1126,8 @@ class MeshEngine(Protocol):
     #: whose native path is still unit-blind say so at their own definition.
     #: `stage_timeout_s` bounds a staging ladder that runs inside somebody else's clock -
     #: the repair promotion gate gives the whole proof one budget, so no rung of the
-    #: ladder may outlast it. None means the bundle's own default.
+    #: ladder may outlast it. None means the bundle's own default. An engine that stages the part itself, apart from its
+    #: surface, offers `stage_part(geom_path, ws, *, prepared, stage_timeout_s)` beside this one (cad/staging.stage_part).
     def tessellate_to_stl(self, geom_path, out_stl, *, context=None, prepared=None,
                           stage_timeout_s: float | None = None) -> Path: ...
     def read_stl_solids(self, path: Path) -> dict: ...

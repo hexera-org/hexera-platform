@@ -53,9 +53,9 @@ Check = Callable[[Path], str]
 HERE = Path(__file__).resolve().parent
 CHILD = HERE / "picture_child.py"
 #: the files copied into a run's lib folder (the pictures' helper, a script's measures of the part and what else stands in its room,
-#: and the close-up renderer)
+#: the close-up renderer, and gmsh's own call that goes on after an error)
 LIB_FILES = (HERE / "picture_lib" / "hexera_data.py", HERE / "picture_lib" / "hexera_part.py", HERE / "picture_lib" / "script_room.py", HERE / "picture_lib" / "part_sizes.py",
-             HERE.parent / "render" / "mesh_closeup.py")
+             HERE.parent / "render" / "mesh_closeup.py", HERE.parent / "engines" / "gmsh" / "after_an_error.py")
 PNG = b"\x89PNG\r\n\x1a\n"
 #: system folders the interpreter may read (never /etc, /proc, /home, /root, /srv, /opt or the app's folder)
 SYSTEM_RO = ("/usr", "/lib", "/lib64", "/lib32")

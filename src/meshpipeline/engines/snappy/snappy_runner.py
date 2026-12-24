@@ -12,6 +12,9 @@ from pathlib import Path
 import numpy as np
 
 from meshpipeline.cad.cad_tessellate import tessellate_to_stl  # noqa: F401
+
+# a run's part is its CAD, beside the case; the surface it snaps to is drawn from it (cad/staged_surface)
+from meshpipeline.cad.flow_cad import stage_part  # noqa: F401
 from meshpipeline.cad.stl_io import (  # noqa: F401
     _write_solid,
     drop_degenerate,
@@ -347,8 +350,8 @@ def surface_capture_reference(workspace, patch_types: dict | None = None):
         return None
     from meshpipeline.engines.surface_deliverable import _patch_files
     made = next((f for f in _patch_files(ws) if f.stem == wall), None)
-    ref = ws / "input.stl"
-    return (made, ref) if made and ref.exists() else None
+    from meshpipeline.cad.staged_surface import drawn
+    return (made, ref) if made and (ref := drawn(ws)).exists() else None
 
 
 # DECLARED reviewer-surface hooks (consumed by the shared finalize instead of engine-name
