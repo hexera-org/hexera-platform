@@ -1,0 +1,129 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/reply_reads.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "reply-reads-rs",
+  "exports": [
+    {
+      "name": "about_of",
+      "file": "src/meshpipeline/agents/intake/reply_reads.py",
+      "line": 30,
+      "params": [
+        {
+          "name": "check",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "at",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "names_of",
+      "file": "src/meshpipeline/agents/intake/reply_reads.py",
+      "line": 49,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "proposal_facts",
+      "file": "src/meshpipeline/agents/intake/reply_reads.py",
+      "line": 62,
+      "params": [
+        {
+          "name": "check",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "running_note",
+      "file": "src/meshpipeline/agents/intake/reply_reads.py",
+      "line": 73,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "run",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "run_facts_data",
+      "file": "src/meshpipeline/agents/intake/reply_reads.py",
+      "line": 103,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "now",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

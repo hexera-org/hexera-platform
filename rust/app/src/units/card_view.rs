@@ -4,7 +4,8 @@
 //! choice) the card is read and drawn here (card-rules-rs, card-view-rs, card-part-rows-rs, fea-check-rs,
 //! engineer-owner-rs `missing_of`): a waiting plan card holds the part as it is now (`card_rule.hold_part`, written
 //! here), with the part's rows and the far field's defaults beside the plan's own. Python's, decided before counting
-//! from reads only: a part no Opus path owns (the older routes' card sync writes first), a plan record from before it
+//! from reads only: a part no Opus path owns whose older routes' card sync writes (put up, taken back; without a write
+//! its card is read here: `kept_part`, `kept_current`), a plan record from before it
 //! kept the analysis (`card_part.settle_record` writes it), a part whose check would be drawn again to be read
 //! (`stage_inputs._stage` restages), and a Save of the part's own rows (the unit, the plan record, Opus asked again).
 
@@ -72,9 +73,14 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         return to_python(req).await;
     }
     let sid_text = sid.hyphenated().to_string();
-    let Ok(part) = opus_part(sid, &sid_text).await else {
-        // the older routes' card sync writes first; on Opus's part, a record to settle or a check to draw again
-        return to_python(req).await;
+    let part = match opus_part(sid, &sid_text).await {
+        Ok(part) => part.map(|(session, owner, card)| (session, owner, Some(card))),
+        // a part no Opus path owns whose card sync writes nothing is read here too (`kept_part`); else the older
+        // routes' card sync writes first, and on Opus's part a record to settle or a check to draw again: Python's
+        Err(()) => match kept_part(sid, &sid_text).await {
+            Some(part) => Some(part),
+            None => return to_python(req).await,
+        },
     };
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
@@ -95,7 +101,11 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Ok(false) => return not_found(),
         Err(e) => return python_api::server_error("card_view", e),
     }
-    let got = match current(&session, &sid_text, &owner, &card).await {
+    let read = match &card {
+        Some(card) => current(&session, &sid_text, &owner, card).await,
+        None => kept_current(&session, &sid_text, &owner).await,
+    };
+    let got = match read {
         Ok(card) => card_out(card, &sid_text).await,
         Err(e) => Err(e),
     };
@@ -109,6 +119,49 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
 /// none when there is no such session; Err when the part is not Opus's (or its row cannot be read): Python's, whose
 /// older routes sync their plan card first; and Python's too when reading the card would write what is not written
 /// here (`card_of`).
+/// A part no Opus path owns, read before counting, when its card is read without writing (`kept_reads_only`, the clock
+/// read now and a few seconds on): the session and its owner (no Opus card: `kept_current` reads it after counting).
+/// (Added by agent V.)
+async fn kept_part(sid: uuid::Uuid, sid_text: &str) -> Option<(Session, Owner, Option<Card>)> {
+    if !CARD_READ_HERE {
+        return None;
+    }
+    let session = session_of(sid).await.ok()??;
+    let owner = owner_of(&session, sid_text).await.ok()?;
+    if owner.opus != Some(false)
+        || !kept_reads_only(&session, sid_text, KEPT_AHEAD_S)
+            .await
+            .ok()?
+    {
+        return None;
+    }
+    if dates_out(sid).await? {
+        return None;
+    }
+    Some((session, owner, None))
+}
+
+/// How long after the foresight a kept part's card is read by the GET (counting and the scope read between).
+const KEPT_AHEAD_S: f64 = 5.0;
+
+/// Whether a date the ORM cannot hold is on the session or its upload (`get_for_owner` raises: a 500) or on its run
+/// (`_run_going` raises inside the card's reads): such a part is Python's. None when it cannot be read. (Agent V.)
+async fn dates_out(sid: uuid::Uuid) -> Option<bool> {
+    let pool = crate::db::pool()?;
+    sqlx::query_scalar(&format!(
+        "SELECT ({} OR {} OR {}) OR COALESCE((SELECT {} FROM simulation_jobs \
+         WHERE simulation_jobs.id = chat_sessions.job_id), false) FROM chat_sessions WHERE chat_sessions.id = $1",
+        super::trace_policy::date_out("chat_sessions.created_at"),
+        super::trace_policy::date_out("chat_sessions.updated_at"),
+        super::trace_policy::source_dates_out("chat_sessions"),
+        super::trace_policy::job_dates_out()
+    ))
+    .bind(sid)
+    .fetch_one(pool)
+    .await
+    .ok()
+}
+
 async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner, Card)>, ()> {
     if !CARD_READ_HERE {
         return Err(());
@@ -117,7 +170,7 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
         return Ok(None);
     };
     let owner = owner_of(&session, sid_text).await.map_err(|_| ())?;
-    if owner.opus != Some(true) {
+    if owner.opus != Some(true) || dates_out(sid).await != Some(false) {
         return Err(());
     }
     let card = card_of(&session, sid_text).await.map_err(|_| ())?;
@@ -951,6 +1004,160 @@ pub(super) async fn current(
         Some(note),
         Some(json!(changeable)),
     )?))
+}
+
+/// The session's `user_notes` column as the driver's `json.loads` reads it (null when none).
+async fn user_notes_of(sid: &str) -> Result<Value, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let id = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
+    let raw: Option<Option<String>> =
+        sqlx::query_scalar("SELECT user_notes::text FROM chat_sessions WHERE id = $1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await
+            .map_err(|e| e.to_string())?;
+    match raw.flatten() {
+        None => Ok(Value::Null),
+        Some(raw) => stored_json::loads_for_ports(raw.as_bytes())
+            .ok_or_else(|| "user_notes: not JSON as stored".into()),
+    }
+}
+
+/// Whether `card_press.current` on a part no Opus path owns (`_row`: `sync_plan`, then the card in front) reads the
+/// card without writing: every record it reads readable as Python reads it (Err otherwise), and `sync_plan` neither
+/// puts the plan's card up nor takes it back (`card_view.plan_step` over the approval, the card in front, the notes
+/// and the clock, now and `ahead` seconds on; a failure there is `sync_plan`'s own `except`: nothing written). Reads
+/// only. (Added by agent V for the kept routes' chat turn, units/message_runs/intake_turn.rs.)
+pub(super) async fn kept_reads_only(
+    session: &Session,
+    sid: &str,
+    ahead: f64,
+) -> Result<bool, String> {
+    for name in [
+        "geometry_check/scout.json",
+        "engineer/front_card.json",
+        "engineer/preread.json",
+        "engineer/wake.json",
+        "engineer/preread-asked.json",
+        "engineer/plan.json",
+    ] {
+        stored(&format!("sessions/{sid}/{name}")).await?;
+    }
+    if let Stored::Got(pointer) = stored(&format!("sessions/{sid}/engineer/owed.json")).await? {
+        let newest = pointer
+            .get("key")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if !newest.is_empty() {
+            for name in [
+                format!("reply/{newest}.json"),
+                format!("extras/unasked-{newest}.json"),
+            ] {
+                stored(&format!("sessions/{sid}/engineer/{name}")).await?;
+            }
+        }
+    }
+    // `a = (getattr(session, "intake_gate", None) or {}).get("approval") or {}` (a gate that is no dict raises there)
+    let gate = &session.fields["intake_gate"];
+    let a = if !vocabulary_rs::port::truthy(gate) {
+        json!({})
+    } else if let Some(m) = stored_json::dict(gate) {
+        m.get("approval")
+            .filter(|v| vocabulary_rs::port::truthy(v))
+            .cloned()
+            .unwrap_or_else(|| json!({}))
+    } else {
+        return Ok(true);
+    };
+    let row = front(sid).await?;
+    let row = (!row.is_null()).then_some(row);
+    let notes = user_notes_of(sid).await?;
+    // (the clock enters only through a starting card's window: read now and `ahead` seconds on, when the card is read
+    // after the turn, it must write nothing at either)
+    let at = now();
+    for when in [at, at + ahead] {
+        let step =
+            match card_view_rs::port::plan_step(a.clone(), row.clone(), notes.clone(), json!(when))
+            {
+                Ok(step) => step,
+                Err(_) => continue,
+            };
+        let first = step
+            .get("$tuple")
+            .and_then(|t| t.get(0))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if !first.is_empty() {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `card_press.current` on a part no Opus path owns, read after `kept_reads_only` found that `sync_plan` writes
+/// nothing: the card in front, the repair hint, what it lacks, and on a plan card the user's notes and the part's unit
+/// beside its rows (`said_rows`); no live rows, no note, never changeable (those are Opus's). Null with no card.
+pub(super) async fn kept_current(
+    session: &Session,
+    sid: &str,
+    owner: &Owner,
+) -> Result<Value, String> {
+    let row = front(sid).await?;
+    let row = (!row.is_null()).then_some(row);
+    let hint = match &row {
+        Some(_) => repair_hint(sid).await,
+        None => json!({ "$tuple": [false, ""] }),
+    };
+    let card = Card {
+        front: row.clone().unwrap_or(Value::Null),
+        part: None,
+    };
+    let lacks = missing(session, sid, &row, owner, &card).await;
+    let mut extra = json!([]);
+    if let Some(r) = &row
+        && r.get("kind") == Some(&json!("plan"))
+    {
+        extra = said_rows(session, sid, r.get("rows").cloned().unwrap_or(Value::Null)).await;
+    }
+    Ok(stored_json::from_port(card_view_rs::port::live_card(
+        row,
+        extra,
+        Some(lacks),
+        Some(hint),
+        Some(json!([])),
+        Some(json!({ "$tuple": ["", ""] })),
+        Some(json!("")),
+        Some(json!(false)),
+    )?))
+}
+
+/// `card_press.said_rows`: each note the user typed and the part's unit, the rows the card does not have already; what
+/// was made before a failure stands (its `except` keeps `out`).
+async fn said_rows(session: &Session, sid: &str, rows: Value) -> Value {
+    let mut out: Vec<Value> = Vec::new();
+    let notes = match user_notes_of(sid).await {
+        Ok(n) if vocabulary_rs::port::truthy(&n) => n,
+        Ok(_) => json!([]),
+        Err(_) => return json!(out),
+    };
+    let Ok(clean) = user_notes_rs::port::clean(notes) else {
+        return json!(out);
+    };
+    match card_view_rs::port::note_rows(json!(clean), rows.clone()) {
+        Ok(Value::Array(got)) => out.extend(got),
+        _ => return json!(out),
+    }
+    let unit = match session.interpretation {
+        Some(id) => bound_unit(session, id)
+            .await
+            .map_or(Value::Null, |(u, _)| json!(u)),
+        None => Value::Null,
+    };
+    if let Ok(Value::Array(got)) = card_view_rs::port::unit_rows(unit, rows) {
+        out.extend(got);
+    }
+    json!(out)
 }
 
 /// `card_press._note`: the user stopped Opus on a message sent since this waiting card was made (or saved), "" else.

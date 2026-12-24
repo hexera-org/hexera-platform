@@ -174,12 +174,8 @@ def facts_of(check: Mapping | None, model: Mapping | None = None) -> dict | None
     from meshpipeline.application.part_matches import parts_seen
     seen = parts_seen(check)
     if seen is None:
-        prop = (check or {}).get("proposal") or {}
-        size = [float(v) for v in prop.get("size_mm") or [] if isinstance(v, (int, float))]
-        if len(size) != 3:
-            return None
-        body = {"id": "Part_1", "name": str(prop.get("part") or ""), "size_mm": sorted(size, reverse=True)}
-        return {"bodies": [body], "neighbours": [], "up": str(prop.get("up_axis") or "z").lower()[-1:] or "z"}
+        from meshpipeline.agents.intake.reply_reads import proposal_facts
+        return proposal_facts(check)
     table = list(seen.get("table") or [])
     boxes, spots = _boxes(model or {})
     bodies: list[dict] = []

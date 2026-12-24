@@ -2555,6 +2555,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "plan-words-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3071,6 +3081,112 @@ dependencies = [
 ]
 
 [[package]]
+name = "reply-did-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "patch-names-rs",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "reply-guard-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "reply-did-rs",
+ "reply-rules-rs",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "reply-note-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "reply-did-rs",
+ "reply-guard-rs",
+ "reply-rules-rs",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "reply-plan-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "patch-names-rs",
+ "plan-words-rs",
+ "pyo3",
+ "reply-did-rs",
+ "reply-guard-rs",
+ "reply-rules-rs",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "reply-reads-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "patch-names-rs",
+ "pyo3",
+ "regex",
+ "reply-did-rs",
+ "reply-note-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "reply-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "reqwest"
 version = "0.12.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3326,6 +3442,10 @@ dependencies = [
  "repair-job-state-rs",
  "repair-redirect-rs",
  "repair-report-rs",
+ "reply-guard-rs",
+ "reply-note-rs",
+ "reply-plan-rs",
+ "reply-reads-rs",
  "reqwest",
  "review-rerun-rs",
  "route-set-rules-rs",

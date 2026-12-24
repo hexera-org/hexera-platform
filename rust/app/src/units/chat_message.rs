@@ -219,6 +219,8 @@ enum Peek {
     /// A message whose picked faces are all on the session's face map, on Opus's part: the turn with the faces as
     /// `face_pick.verify` keeps them (the map's label and signature; opus_turn.rs `turn_with`).
     OpusFaces(Value),
+    /// A typed message on a part no Opus path owns while its run goes (`intake_turn`).
+    Intake,
 }
 
 /// What `_picked_faces` comes to on a session in the caller's scope.
@@ -372,6 +374,14 @@ async fn peek(
         && super::opus_turn::foresee(p, session_id, content, context).await?
     {
         return Ok(Peek::Opus);
+    }
+    // a part no Opus path owns, meeting a run still going (agent V: units/message_runs/intake_turn.rs)
+    if let Some(content) = plain
+        && scoped
+        && owner == p.owner_id
+        && super::intake_turn::foresee(p, session_id, content).await?
+    {
+        return Ok(Peek::Intake);
     }
     Ok(Peek::Python)
 }
@@ -552,6 +562,9 @@ pub async fn handle(req: Request) -> Response {
                 Some(kept),
             )
             .await
+        }
+        Some(Peek::Intake) => {
+            super::intake_turn::respond(p, session_id, words, again, given_back).await
         }
         Some(Peek::Refused) => {
             refused(

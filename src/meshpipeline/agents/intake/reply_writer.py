@@ -117,6 +117,17 @@ from meshpipeline.agents.intake.reply_plan import (  # noqa: F401 - part of this
     with_card_engine,
     with_model_engine,
 )
+from meshpipeline.agents.intake.reply_reads import (  # noqa: F401 - part of this module's names
+    NOT_KNOWN,
+    PART_BEING_READ,
+    PART_READ_ONCE,
+    RUNNING_FALLBACK,
+    RUNNING_NEXT,
+    about_of,
+    names_of,
+    run_facts,
+    running_note,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -593,34 +604,19 @@ def reader_question(session_id: str) -> str:
 
 #: when the message being answered reached the app (api/v1/chat sets it): how long it has waited is then a fact
 MESSAGE_AT: ContextVar[float | None] = ContextVar("message_at", default=None)
-PART_READ_ONCE = ("the part's file was read and measured once, after the upload. The measurements are kept and used for "
-                  "every reply: a message does not read, measure or check the part again")
-PART_BEING_READ = ("the part's file is being read and measured now. This happens once for an upload, not again for each "
-                   "message")
-NOT_KNOWN = "not known"
 
 
 def about_this_app(session_id: str, *, now: float | None = None) -> dict:
     """THE TRUE FACTS ABOUT ITSELF a reply may be asked for (dev, 18 Dec, "why do u take so long to reply, what r u
     doing"): the part is read once, what the app is doing now, how long this message has waited. What is not known is
-    said as not known. Never raises."""
+    said as not known. Never raises. (The facts are reply_reads.about_of's, over the stored check read here.)"""
     import time
-    out: dict[str, Any] = {"this_reply": "you are writing it now, from the conversation and this note"}
-    at = MESSAGE_AT.get()
-    out["seconds_this_message_has_waited"] = max(0, round((now or time.time()) - at)) if at else NOT_KNOWN
-    out["why_an_earlier_reply_took_long"] = NOT_KNOWN
     try:
         from meshpipeline.application.geometry_check import read_check
         check = read_check(str(session_id)) if session_id else None
-        if isinstance(check, Mapping) and check.get("status"):
-            working = check.get("status") in ("pending", "scouted")
-            out["the_part"] = PART_BEING_READ if working else PART_READ_ONCE
-            step = (check.get("progress") or {}).get("current") if isinstance(check.get("progress"), Mapping) else ""
-            if working and step:
-                out["happening_now"] = str(step)
     except Exception:  # noqa: BLE001 - said without it
-        pass
-    return out
+        check = None
+    return about_of(check, MESSAGE_AT.get(), now or time.time())
 
 
 # #
@@ -719,15 +715,7 @@ def part_names(session_id: str) -> dict[str, str]:
     for itself). {} when there are none. Never raises."""
     try:
         from meshpipeline.application import model_spec as SPEC
-        facts = SPEC._facts(str(session_id)) or {}
-        out = {}
-        for b in facts.get("bodies") or ():
-            if not isinstance(b, Mapping):
-                continue
-            bid, name = str(b.get("id") or ""), " ".join(str(b.get("name") or "").split())
-            if bid and name and not _PART_ID.fullmatch(name) and name.casefold() != bid.casefold():
-                out[bid] = name
-        return out
+        return names_of(SPEC._facts(str(session_id)) or {})
     except Exception as exc:  # noqa: BLE001 - the note as it is
         logger.info("chat reply: no part names (%s)", type(exc).__name__)
         return {}
@@ -869,8 +857,6 @@ async def write(b: Mapping, *, conversation: Sequence[Any] = (), fallback: str, 
 
 PLAN_NEXT = ("add any mesh requirement in the chat (a size, a finer spot, a count), click faces on the part and say "
              "what they need, or press Proceed on the card to start the mesh")
-RUNNING_NEXT = ("watch the run in the box above; once it finishes they can ask about the result or ask for a change "
-                "on it")
 AFTER_RUN_NEXT = "look at the result, ask about it, or ask for a change on the finished mesh"
 
 
@@ -902,9 +888,6 @@ def intake_next_step_block(state: Mapping, part: Mapping | None = None) -> str:
 #: CHAT-llm1: said when the model cannot reply to small talk or an off-topic message at the plan step
 CHAT_FALLBACK = ("This chat covers this part's mesh only. Proceed on the card starts the mesh; requirements and "
                  "questions about the plan are read here.")
-#: said to a message while a run is going, when the model cannot write the reply (no ids: CHAT-llm5)
-RUNNING_FALLBACK = ("The mesh is still being made, so nothing can change in this run now. Watch it in the box above; "
-                    "the result shows there when it finishes.")
 
 
 def card_session_of(state: Mapping) -> Any:
@@ -1069,28 +1052,6 @@ async def unit_holds(conversation: Sequence[Any], text: str, *, question: str, s
     return question
 
 
-def run_facts(job: Any, *, now: Any = None) -> dict:
-    """The run's real state for a reply (the job's own row): waiting to start or being made, and for how many minutes.
-    {} when there is no row. Pure; never raises."""
-    if job is None:
-        return {}
-    from datetime import UTC, datetime
-    raw = getattr(job, "status", None)
-    status = str(getattr(raw, "value", raw) or "")
-    started = getattr(job, "started_at", None)
-    out: dict[str, Any] = {"state": "being made" if started is not None and status == "running" else "waiting to start"}
-    try:
-        since = started or getattr(job, "created_at", None)
-        if since is not None:
-            mins = ((now or datetime.now(UTC)) - since).total_seconds() / 60.0
-            out["minutes_so_far"] = max(0, int(round(mins)))
-    except Exception:  # noqa: BLE001 - no clock: the state alone
-        pass
-    if int(getattr(job, "current_attempt", 0) or 0) > 1:
-        out["note"] = "this is a second try of the run (the first stopped early)"
-    return out
-
-
 async def while_running(conversation: Sequence[Any], text: str, *, fallback: str = "", session_id: str = "",
                         user_id: str = "", ask_fn: Callable | None = None, run: Mapping | None = None) -> str:
     """CHAT-llm5: the reply to a message sent while the run is going - what they said answered first, then where the
@@ -1098,9 +1059,7 @@ async def while_running(conversation: Sequence[Any], text: str, *, fallback: str
     authority's own line. Never raises."""
     plain = fallback or RUNNING_FALLBACK
     try:
-        b = brief(words=text, stage="the mesh is being made now",
-                  did=[item(text, NOTHING, why="the run is already going; nothing in it can change now")],
-                  facts={"the_run": dict(run)} if run else None, next_step=RUNNING_NEXT, plain=RUNNING_FALLBACK)
+        b = running_note(text, run)
         got = await write(b, conversation=conversation, fallback=plain, where="running", session_id=session_id,
                           user_id=user_id, ask_fn=ask_fn)
         return got["text"]

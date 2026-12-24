@@ -28,13 +28,13 @@ Partly in Rust (the main cases still handed to Python):
 - `GET .../studies/{id}` and `/graph`, `POST .../stop`: Rust bar a hook that would act (the lead's wake -> Opus turn; a
   started family's set save, versions.finish_family), a read a hook would reap again, odd worker or pool shapes, a
   non-Celery launcher.
-- `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own (agents/intake model
-  calls); the bookkeeping's run_check_again and queue_naming (geometry_check.run_again, the naming enqueue); a card or
+- `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own, except a typed message while its run goes (units/message_runs/intake_turn.rs; Python's when the
+  note would carry the model spec, a parts table or model, or part views, or the card sync writes); the bookkeeping's run_check_again and queue_naming (geometry_check.run_again, the naming enqueue); a card or
   plan record that writes first.
 - `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_after_reply`'s
   `_part_again` reopen (reopen_part_check -> run_check_again), and a route set that hands the part over, takes a 2D case
   back, or whose bookkeeping queues the naming or reruns the check.
-- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own (older-route card sync),
+- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own whose older-route card sync writes (put up / taken back),
   card_part.settle_record, stage_inputs._stage restage, a Save of `part.*` rows.
 - `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks on a Mid_ patch or a map Rust does not read, odd map, a kept
   route's change (change_reply.written's model call).

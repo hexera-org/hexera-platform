@@ -82,7 +82,13 @@ step at a time through `rust/capped.sh`).
      multipart forms). Rust does not leave the empty JOBS_DIR/<session_id>/ folder Python's route leaves. Deploy notes for the service: upload_evidence is bounded at 3600 s; if the service
      cannot be reached for start_scout the upload still stands (as in process) but no pending marker is written. GET .../check/parts waits for the intake agent (step 3): it writes the reply owed. Putting the service in the worker image and deploying it is a human's step.
   3. The agents over rust/model-inference (ADR-004: plain Rust state machines): the intake agent first (chat
-     message, card, history), then the engineer; each checked against canned provider answers.
+     message, card, history), then the engineer; each checked against canned provider answers. Started 2026-12-24:
+     units/message_runs/intake_turn.rs holds `reply_writer.write` over rust/model-inference (`call_chat_model`, two
+     tries, the truth check's one correction, the fallback) for a note with no part views, model spec or parts table;
+     the next kept-route replies (while_checking, unit_holds, change_reply.written, plan_reply.say) reuse it once the
+     part facts (reply_writer.part_facts / _check_facts) are ported. Live check: rust/tools/check_intake_turn.sh (the
+     intake route does not stream: script it with JSON bodies, not r_stream; clear decision-cache/ between the two
+     sides, AI_DECISION_CACHE=reuse). Map and progress: /home/raymondl/.cache/hexera-port/checks/intake-map.md.
   4. Before the lift: present the obligation registry's out-of-scope families (engines/, cad/, the frontend,
      devtools, tests) to the owner for their waive/attest decision; the agent never waives (whole-app.md rules).
 - Open design: synchronous geometry calls from Rust (upload finalize reads the CAD with OCP in the API today).
