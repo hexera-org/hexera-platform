@@ -95,7 +95,19 @@ def test_a_picture_is_drawn_outside_the_chats_process_and_its_crash_is_its_own()
     assert drawing_child.in_child(_pid, (4,), {})[1] == 4
 
 
+def _pixels_off(one: bytes, other: bytes) -> int:
+    """How many pixels of two pictures differ; every one of them when the sizes do."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+    a, b = (np.asarray(Image.open(io.BytesIO(png)).convert("RGB")).astype(int) for png in (one, other))
+    return int((np.abs(a - b).max(axis=2) > 0).sum()) if a.shape == b.shape else max(a.size, b.size)
+
+
 def test_a_picture_drawn_by_the_child_is_the_same_picture():
+    """The same but for what drawing itself varies by: two of 691,200 pixels, both on a drawn edge, came out 14 of 255 lighter
+    once on GitHub's machine, none in 100 pairs elsewhere. Another label moves some 2,000."""
     from tests.unit.engineer.test_engineer_pictures import _set_scene
 
     from meshpipeline.engineer import drawing
@@ -103,12 +115,14 @@ def test_a_picture_drawn_by_the_child_is_the_same_picture():
     from meshpipeline.engineer.scene import named_camera, view_basis
     scene, _mesh, _lines = _set_scene()
     basis = view_basis(named_camera("iso", scene.box), scene.box)
-    here = PIC.render(scene, basis, label="parts")
+    here, says = PIC.render(scene, basis, label="parts")
+    assert _pixels_off(here, PIC.render(scene, basis, label="faces")[0]) > 1000
     drawing.set_runner(drawing_child.in_child)
     try:
-        assert drawing.drawn(PIC.render, scene, basis, label="parts") == here
+        there, child_says = drawing.drawn(PIC.render, scene, basis, label="parts")
     finally:
         drawing.set_runner(None)
+    assert child_says == says and _pixels_off(here, there) <= 20
 
 
 # ------------------------------------------------------------------------------------------- the model's SDK
