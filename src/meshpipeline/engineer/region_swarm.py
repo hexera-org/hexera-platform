@@ -217,11 +217,11 @@ def faces_of(session_id: str, store: Any = None) -> dict[str, dict[str, Any]]:
     when the check finished (application/engineer_part.preread). {} when there is none or it cannot be read (logged):
     areas named by faces are then kept apart, as their extent is not known."""
     try:
-        from meshpipeline.artifact_keys import engineer_chat_key
+        from meshpipeline.engineer import kept_reading as KEPT
         if store is None:
             from meshpipeline.contracts.object_storage import get_object_store
             store = get_object_store()
-        key = engineer_chat_key(str(session_id), "preread.tar.gz")
+        key = KEPT.keys(session_id)[1]
         if not store.exists(object_key=key):
             return {}
         with tarfile.open(fileobj=io.BytesIO(store.get_bytes(object_key=key)), mode="r:gz") as tar:

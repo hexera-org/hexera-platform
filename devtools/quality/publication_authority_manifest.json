@@ -470,21 +470,6 @@
   ]
  },
  {
-  "context": "agents/builder/agent.py::node_builder::attempt#1|ExecutionEventPublisher|execution-owned|agents/builder/agent.py::execution_publisher",
-  "path": "agents/builder/agent.py",
-  "qualname": "node_builder",
-  "semantic": "attempt",
-  "method": "aattempt",
-  "ordinal": 1,
-  "receiver": "_publish",
-  "authority": "ExecutionEventPublisher",
-  "lifecycle": "execution-owned",
-  "gated_required": true,
-  "roots": [
-   "agents/builder/agent.py::execution_publisher"
-  ]
- },
- {
   "context": "agents/builder/agent.py::node_builder::error#1|NotAPublisher|not-a-publisher|",
   "path": "agents/builder/agent.py",
   "qualname": "node_builder",
@@ -595,12 +580,27 @@
   ]
  },
  {
-  "context": "agents/builder/agent.py::node_builder::note#4|ExecutionEventPublisher|execution-owned|agents/builder/agent.py::execution_publisher",
+  "context": "agents/builder/agent.py::node_builder.begins::attempt#1|ExecutionEventPublisher|execution-owned|agents/builder/agent.py::execution_publisher",
   "path": "agents/builder/agent.py",
-  "qualname": "node_builder",
+  "qualname": "node_builder.begins",
+  "semantic": "attempt",
+  "method": "aattempt",
+  "ordinal": 1,
+  "receiver": "_publish",
+  "authority": "ExecutionEventPublisher",
+  "lifecycle": "execution-owned",
+  "gated_required": true,
+  "roots": [
+   "agents/builder/agent.py::execution_publisher"
+  ]
+ },
+ {
+  "context": "agents/builder/agent.py::node_builder.begins::note#1|ExecutionEventPublisher|execution-owned|agents/builder/agent.py::execution_publisher",
+  "path": "agents/builder/agent.py",
+  "qualname": "node_builder.begins",
   "semantic": "note",
   "method": "anote",
-  "ordinal": 4,
+  "ordinal": 1,
   "receiver": "_publish",
   "authority": "ExecutionEventPublisher",
   "lifecycle": "execution-owned",
@@ -10155,6 +10155,19 @@
   "roots": []
  },
  {
+  "context": "engines/mesher_log.py::GmshLogReader._line::search#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/mesher_log.py",
+  "qualname": "GmshLogReader._line",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "CAD_LINE",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
   "context": "engines/mesher_log.py::parse_line::search#1|NotAPublisher|not-a-publisher|",
   "path": "engines/mesher_log.py",
   "qualname": "parse_line",
@@ -11377,21 +11390,6 @@
   "method": "astage",
   "ordinal": 1,
   "receiver": "_pub",
-  "authority": "ExecutionEventPublisher",
-  "lifecycle": "execution-owned",
-  "gated_required": true,
-  "roots": [
-   "pipeline/engine_select.py::execution_publisher"
-  ]
- },
- {
-  "context": "pipeline/engine_select.py::open_choosing::stage#1|ExecutionEventPublisher|execution-owned|pipeline/engine_select.py::execution_publisher",
-  "path": "pipeline/engine_select.py",
-  "qualname": "open_choosing",
-  "semantic": "stage",
-  "method": "astage",
-  "ordinal": 1,
-  "receiver": "execution_publisher(str(state.get('job_id') or ''), agent='engine_select')",
   "authority": "ExecutionEventPublisher",
   "lifecycle": "execution-owned",
   "gated_required": true,

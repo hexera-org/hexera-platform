@@ -8,11 +8,11 @@ import json
 import pytest
 
 from meshpipeline.application import card_press as CP
-from meshpipeline.application import engineer_part as EP
 from meshpipeline.application import geometry_check as GC
 from meshpipeline.application import reading_stop as RS
 from meshpipeline.contracts import geometry_check as port
 from meshpipeline.contracts import object_storage as OS
+from meshpipeline.engineer import kept_reading as KEPT
 
 SID = "11111111-1111-1111-1111-111111111111"
 
@@ -53,7 +53,7 @@ def store(monkeypatch):
 
 def test_stop_ends_the_work_and_says_so_on_both_records(store):
     GC.write_status(SID, GC.STATUS_PENDING, soft_limit_s=600, hard_limit_s=660)
-    EP._put_marker(store, SID, {"sha": "a", "state": "reading", "since": 1.0, "beat": 2.0})
+    KEPT.put_marker(store, SID, {"sha": "a", "state": "reading", "since": 1.0, "beat": 2.0})
     assert RS.stop(SID) == 2 and store.asked == [SID] and RS.stopped(SID)
     check = GC.read_check(SID)
     assert (check["status"], check["reason"], check["retry"]) == (GC.STATUS_FAILED, RS.STOPPED, GC.RETRY_SCOUT)
@@ -64,9 +64,9 @@ def test_stop_ends_the_work_and_says_so_on_both_records(store):
 
 def test_a_part_already_read_keeps_its_reading(store):
     GC.write_status(SID, GC.STATUS_READY, facts={"bodies": 1})
-    EP._put_marker(store, SID, {"sha": "a", "state": "done", "since": 1.0})
+    KEPT.put_marker(store, SID, {"sha": "a", "state": "done", "since": 1.0})
     RS.stop(SID)
-    assert GC.read_check(SID)["status"] == GC.STATUS_READY and EP._marker(store, SID)["state"] == "done"
+    assert GC.read_check(SID)["status"] == GC.STATUS_READY and KEPT.marker(store, SID)["state"] == "done"
 
 
 def test_workers_that_cannot_be_asked_do_not_hold_the_user(store):

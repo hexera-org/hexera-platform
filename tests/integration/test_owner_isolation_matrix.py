@@ -359,9 +359,10 @@ async def _approvable_session(base, db, owner: str, organization_id) -> uuid.UUI
     (application/card_rule.put_up), waiting for its Proceed."""
     import httpx
 
-    from meshpipeline.application import card_part, card_rule, engineer_part, plan_record
+    from meshpipeline.application import card_part, card_rule, plan_record
     from meshpipeline.contracts.geometry_units import LengthUnit, ResolutionBasis
     from meshpipeline.contracts.object_storage import get_object_store
+    from meshpipeline.engineer import kept_reading
     from meshpipeline.persistence.repositories.geometry_interpretation_repository import (
         GeometryInterpretationRepository,
     )
@@ -391,7 +392,7 @@ async def _approvable_session(base, db, owner: str, organization_id) -> uuid.UUI
 
     await db.commit()
     # (the worker's read of the part, ended - no worker runs here - and then the plan Opus writes from it)
-    await asyncio.to_thread(engineer_part._put_marker, get_object_store(), str(session_id),
+    await asyncio.to_thread(kept_reading.put_marker, get_object_store(), str(session_id),
                             {"sha": row.geometry_source.sha256, "state": "done", "since": time.time()})
     assert await asyncio.to_thread(plan_record.set_analysis, session_id, plan_record.FEA)
     await asyncio.to_thread(card_rule.put_up, str(session_id), "plan", None, card_rule.title("plan"),

@@ -124,26 +124,6 @@ def test_no_engine_is_named_before_there_is_one():
                               "with wall layers on every wall")
 
 
-@pytest.mark.parametrize(("state", "opened"), [
-    ({"purpose": "structural", "job_id": "j1"}, [("engine_select", "choosing")]),
-    ({"purpose": "external_cfd", "job_id": "j1", "engine": "bodyfit"}, [])])
-def test_the_engines_step_opens_when_the_choice_begins(monkeypatch, state, opened):
-    # (dev, 18 Dec: it opened as the run started, and its clock ran beside the CAD repair's for 11 minutes)
-    from meshpipeline.application import execution_publisher as EP
-    from meshpipeline.pipeline.engine_select import open_choosing
-    got: list = []
-
-    class Pub:
-        def __init__(self, agent):
-            self.agent = agent
-
-        async def astage(self, *, op_id):
-            got.append((self.agent, op_id))
-    monkeypatch.setattr(EP, "execution_publisher", lambda job_id, agent=None: Pub(agent))
-    asyncio.run(open_choosing(state))
-    assert got == opened
-
-
 def test_notes_become_the_turn():
     from meshpipeline.engines.fea_engineer import turn_input
     st = {"user_notes": [{"text": FIRST, "turn": 1},

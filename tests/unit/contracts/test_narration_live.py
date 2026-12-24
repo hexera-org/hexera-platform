@@ -54,6 +54,65 @@ def test_a_count_that_moves_on_the_same_stage_is_said_again_with_the_plans_estim
     assert len({s["op_id"] for s in rec.said}) == 3
 
 
+def test_the_mesher_s_stages_are_said_in_the_order_it_did_them():
+    """A quick build names several stages between two looks at its log, and each line waits for the run's ownership to be
+    checked: said side by side, "Curving the elements" and "Writing the solver files" stood before "Meshing the surfaces" (23 Dec)."""
+    keys = ["edges", "surface", "volume", "curving", "writing"]
+    order: list[tuple] = []
+
+    class Slow(_Rec):
+        """Its check takes longest for the first line and least for the last."""
+
+        def __init__(self):
+            super().__init__()
+            self.wait = 0.05
+
+        async def _checked(self):
+            self.wait, now = self.wait * 0.6, self.wait
+            await asyncio.sleep(now)
+
+        async def anarrate(self, kind, text, **k):
+            await self._checked()
+            order.append(("line", text))
+
+        async def amesh_stage(self, key, label, op_id=""):
+            await self._checked()
+            order.append(("stage", key))
+
+    async def go():
+        sink = mesh_progress.publishing_sink(Slow(), asyncio.get_running_loop(), op_prefix="p")
+
+        def remote():
+            with mesh_progress.relaying(sink):
+                for k in keys:
+                    mesh_progress.report({"key": k, "label": k})
+                mesh_progress.settle()
+        await asyncio.to_thread(remote)
+    asyncio.run(go())
+    assert order == [x for k in keys for x in (("stage", k), ("line", N.stage_words(k)[1]))]
+
+
+def test_a_line_that_cannot_be_said_does_not_hold_the_next():
+    class Lost(_Rec):
+        async def amesh_stage(self, key, label, op_id=""):
+            if key == "edges":
+                raise RuntimeError("the stream is away")
+            await super().amesh_stage(key, label, op_id)
+    rec = Lost()
+
+    async def go():
+        sink = mesh_progress.publishing_sink(rec, asyncio.get_running_loop(), op_prefix="p")
+
+        def remote():
+            with mesh_progress.relaying(sink):
+                mesh_progress.report({"key": "edges", "label": "edges"})
+                mesh_progress.report({"key": "surface", "label": "surface"})
+                mesh_progress.settle()
+        await asyncio.to_thread(remote)
+    asyncio.run(go())
+    assert [k for k, _, _ in rec.stages] == ["surface"] and [s["text"] for s in rec.said] == [N.stage_words(k)[1] for k in ("edges", "surface")]
+
+
 def test_the_review_line_counts_the_points_never_a_key_a_failure_title_or_a_promised_pass():
     # dev-areen tee, 3 Dec: "The review asked for one more pass, to fix: near wall layers generated." - a key as words,
     # and a pass that never ran; the criterion's concern is its failure title, which a milder finding contradicts

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 #: an upper bound on sizes, the number after it (and a range's top: "about 2-3 mm")
 _UPPER = (r"less than|smaller than|under|below|at most|no (?:more|bigger|larger) than|never (?:more|bigger|larger) "
@@ -109,13 +110,18 @@ def mesh_numbers(text: str) -> list[int]:
     return list(dict.fromkeys(int(m.group(1)) for m in MESH_NO.finditer(str(text or ""))))
 
 
-#: a face, edge or part id of the engineer's scene ("F23", "E12", "P1"): never in what the user reads (live run 4)
-PLACE_ID = re.compile(r"\b([FEP])(\d{1,5})\b")
+#: a face, edge, part or body id of the engineer's scene ("F23", "E12", "P1", "body7"): never in what the user reads
+PLACE_ID = re.compile(r"\b([FEP]|body)(\d{1,5})\b")
 
 
 def place_ids(text: str) -> list[str]:
     """The scene's face, edge and part ids in `text`, in order, once each."""
     return list(dict.fromkeys(m.group(0) for m in PLACE_ID.finditer(str(text or ""))))
+
+
+def renamed(text: str, to: Mapping[str, str]) -> str:
+    """The text with each of the scene's ids that `to` holds said as the id it has now."""
+    return PLACE_ID.sub(lambda m: to.get(m.group(0), m.group(0)), text)
 
 
 def build_ids(text: str) -> list[str]:

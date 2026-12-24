@@ -231,7 +231,7 @@ def link_rows(rows: list, metrics: Mapping | None, places: Mapping | None = None
                 continue
             p = own.get(key)
             if isinstance(p, Mapping) and p.get("worst") is not None:
-                r["places"] = {"worst": list(p.get("worst") or []), "unit": str(p.get("unit") or "mm")}
+                r["places"] = {"worst": list(p.get("worst") or []), **({"unit": str(p["unit"])} if p.get("unit") else {})}
                 if isinstance(p.get("past"), int):
                     r["past_count"] = int(p["past"])
                 n += 1

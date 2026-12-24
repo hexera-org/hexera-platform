@@ -65,6 +65,14 @@ def recover(cfg: Mapping, *, sweep=None) -> dict:
     return {"job_id": job, "claim_ended": True, "sweep": out}
 
 
+def hold_machines(cfg: Mapping) -> bool:
+    """RUN-4: the machines a running job holds, held on for it while its worker cannot (one long step in a CAD kernel stops
+    every thread of the process, contracts/mesh_execution.hold_job_machines' own among them)."""
+    from meshpipeline.adapters.mesh_execution.cloud_run_client import CloudRunMeshExecutor
+    CloudRunMeshExecutor().renew_job(str(cfg["ownership"]["job_id"]))
+    return True
+
+
 async def _hand_back(cfg: Mapping) -> dict:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
     from sqlalchemy.pool import NullPool

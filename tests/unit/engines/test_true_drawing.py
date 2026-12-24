@@ -237,3 +237,45 @@ def test_a_face_the_kernel_leaves_out_is_drawn_with_the_whole_part_again(monkeyp
     TD.draw(whole, 0.01, 0.1)
     assert all(map(drawn, faces)) and [a for a in asked if a[0] == "face"] == [("face", 0.01), ("face", 0.02), ("face", 0.04)]
     assert [a for a in asked if a[0] == "whole"] == [("whole", 0.01)]
+
+
+def test_a_flat_face_of_many_holes_is_drawn_quickly_and_the_rest_as_ever(monkeypatch):
+    """The usual method takes the square of what bounds a face: a wheel with 2,000 holes waited 14 s for two of its faces."""
+    pytest.importorskip("OCP")
+    from OCP.BRep import BRep_Builder, BRep_Tool
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Cut
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopLoc import TopLoc_Location
+    from OCP.TopoDS import TopoDS, TopoDS_Compound
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+
+    side = int(np.ceil(np.sqrt(TD.MANY_EDGES)))
+    build, holes = BRep_Builder(), TopoDS_Compound()
+    build.MakeCompound(holes)
+    for i in range(side * side):
+        build.Add(holes, BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(3.0 * (i % side) + 2, 3.0 * (i // side) + 2, -1), gp_Dir(0, 0, 1)), 1.0, 4.0).Shape())
+
+    def drawn():
+        plate = BRepAlgoAPI_Cut(BRepPrimAPI_MakeBox(3.0 * side + 1, 3.0 * side + 1, 2.0).Shape(), holes).Shape()
+        TD.draw(plate, 0.05, 0.4)
+        faces, out = TopTools_IndexedMapOfShape(), []
+        TopExp.MapShapes_s(plate, TopAbs_FACE, faces)
+        for i in range(1, faces.Extent() + 1):
+            t = BRep_Tool.Triangulation_s(TopoDS.Face_s(faces.FindKey(i)), TopLoc_Location())
+            P = np.array([t.Node(k).Coord() for k in range(1, t.NbNodes() + 1)])
+            out.append((P, P[np.array([t.Triangle(k).Get() for k in range(1, t.NbTriangles() + 1)]) - 1]))
+        return out
+    quick = drawn()
+    monkeypatch.setattr(TD, "MANY_EDGES", 10 ** 9)
+    usual = drawn()
+    differ = [i for i, (a, b) in enumerate(zip(quick, usual, strict=True)) if not np.array_equal(a[1], b[1])]
+    assert len(usual) == side * side + 6 and len(differ) == 2          # (the two faces the holes go through, and no other)
+    for i in differ:
+        (P, T), (Q, U) = quick[i], usual[i]
+        assert {tuple(p) for p in P.round(9)} == {tuple(q) for q in Q.round(9)} and len(T) == len(U)
+        assert np.ptp(P[:, 2]) < 1e-9
+        areas = [0.5 * np.linalg.norm(np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]), axis=1).sum() for x in (T, U)]
+        assert areas[0] == pytest.approx(areas[1], rel=1e-9)
