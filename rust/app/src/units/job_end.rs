@@ -15,10 +15,9 @@
 //! time); its viewer payload, when it has one, is one `cancel_measures::decide` takes (JSON it reads or knows Python
 //! refuses; a grid past the cap only with the geometry service set); the part's check list is a list of dicts, or one
 //! that `dict(c)` raises on (then Hexera's defaults); and the follow-up's messages are ones `cancel_followup.rs` takes
-//! up exactly (none left to claim; or, on a part with no engineer record, claimed and put on the card of a route with
-//! no Opus path, the line kept in the chat). Asking Opus about them (`engineer_chat.ask`) stays Python's.
-
-use std::io::Read;
+//! up exactly (none left to claim; or claimed - from the slots or a stored record - and put on the card of a route with
+//! no Opus path, an older waiting card replaced and pushed, the line kept in the chat). Asking Opus about them
+//! (`engineer_chat.ask`) and a waiting study the new card would stop stay Python's.
 
 use serde_json::{Map, Value, json};
 use sqlx::Row;
@@ -27,10 +26,6 @@ use crate::stored_json;
 use crate::units::build_ledger_record::{self as ledger, job_fields, sync_in};
 use crate::units::version_service::py_eq;
 
-/// `engineer/record.MAX_SLOTS` is a backstop never reached; past this many slots the follow-up is left to Python.
-const SLOTS_READ: usize = 10_000;
-/// The most of a record's `session.json` read here (a larger one is Python's).
-const SESSION_BYTES: u64 = 64 * 1024 * 1024;
 /// `after_run`'s leftover messages: claimed, and put on the card of a route with no Opus path.
 #[path = "cancel_followup.rs"]
 mod followup;
@@ -241,212 +236,6 @@ fn own_checks(checks: &Value) -> Own {
         Own::Dicts
     } else {
         Own::Python
-    }
-}
-
-/// `str.isspace()` of one character, as `str.strip()` takes it.
-fn py_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n'
-            | '\u{0b}'
-            | '\u{0c}'
-            | '\r'
-            | '\u{1c}'..='\u{1f}'
-            | ' '
-            | '\u{85}'
-            | '\u{a0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200a}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202f}'
-            | '\u{205f}'
-            | '\u{3000}'
-    )
-}
-
-/// `str(note.get("id"))` for the ids Rust takes; None for any other (the follow-up is then Python's).
-fn note_id(note: &Map<String, Value>) -> Option<String> {
-    match note.get("id") {
-        None | Some(Value::Null) => Some("None".into()),
-        Some(Value::String(s)) => Some(s.clone()),
-        Some(Value::Bool(b)) => Some(if *b { "True" } else { "False" }.into()),
-        Some(Value::Number(n)) if n.is_i64() || n.is_u64() => Some(n.to_string()),
-        Some(_) => None,
-    }
-}
-
-/// Whether `after_run` could claim one of the part's leftover messages, read wider than it reads them: every untaken
-/// note with words of the record's `session.json` (any member of that name) and of every slot from the first, whatever
-/// its `about`. A message is claimable when nobody has claimed it (`claim/<id>.json` absent). Ok(true) also for anything
-/// read here that is not as `engineer/record` writes it.
-async fn claimable(sid: &str) -> Result<bool, String> {
-    let midrun = |name: String| artifact_keys_rs::port::engineer_midrun_key(sid.to_owned(), name);
-    let mut notes: Vec<Value> = Vec::new();
-    let record = artifact_keys_rs::port::engineer_record_key(sid.to_owned())?;
-    if crate::storage::exists(&record).await? {
-        let raw = crate::storage::get_bytes(&record).await?;
-        let Some(sessions) = session_files(&raw) else {
-            return Ok(true);
-        };
-        for text in sessions {
-            let Some(s) = stored_json::loads(&text) else {
-                return Ok(true);
-            };
-            let Some(s) = stored_json::dict(&s) else {
-                return Ok(true);
-            };
-            // `_take_midrun` reads the slots from `int(s.get("midrun_slot_clean") or 0)`: one before the first is not
-            // read here
-            match s.get("midrun_slot_clean") {
-                None | Some(Value::Null | Value::Bool(false)) => {}
-                Some(Value::Number(n)) if n.as_u64().is_some() => {}
-                Some(_) => return Ok(true),
-            }
-            match s.get("midrun") {
-                None | Some(Value::Null) => {}
-                Some(Value::Array(items)) => notes.extend(items.iter().cloned()),
-                Some(v) if !py_compat::truthy(v) => {}
-                Some(_) => return Ok(true),
-            }
-        }
-    }
-    for n in 0..=SLOTS_READ {
-        if n == SLOTS_READ {
-            return Ok(true);
-        }
-        let key = midrun(format!("slot/{n:06}.json"))?;
-        if !crate::storage::exists(&key).await? {
-            break;
-        }
-        let Some(note) = stored_json::loads(&crate::storage::get_bytes(&key).await?) else {
-            return Ok(true);
-        };
-        notes.push(note);
-    }
-    for note in &notes {
-        let Some(n) = stored_json::dict(note) else {
-            return Ok(true);
-        };
-        if n.get("taken").is_some_and(py_compat::truthy) {
-            continue;
-        }
-        // `str(n.get("words") or "").strip()`
-        match n.get("words") {
-            None => continue,
-            Some(w) if !py_compat::truthy(w) => continue,
-            Some(Value::String(w)) if w.chars().all(py_space) => continue,
-            Some(_) => {}
-        }
-        let Some(id) = note_id(n) else {
-            return Ok(true);
-        };
-        if !crate::storage::exists(&midrun(format!("claim/{id}.json"))?).await? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// Every `session.json` member of a stored record (`tarfile` "w:gz", `engineer/record.pack`), read as far as a plain
-/// archive goes; None for anything else in it (a global or broken header, a number in base 256, a short read).
-fn session_files(raw: &[u8]) -> Option<Vec<Vec<u8>>> {
-    let mut tar = flate2::read::MultiGzDecoder::new(raw);
-    let mut out = Vec::new();
-    let mut next_name: Option<String> = None;
-    loop {
-        let mut head = [0u8; 512];
-        tar.read_exact(&mut head).ok()?;
-        if head.iter().all(|b| *b == 0) {
-            return Some(out);
-        }
-        let field = |a: usize, b: usize| {
-            let f = &head[a..b];
-            let end = f.iter().position(|x| *x == 0).unwrap_or(f.len());
-            String::from_utf8_lossy(&f[..end]).into_owned()
-        };
-        let octal = |a: usize, b: usize| -> Option<u64> {
-            if head[a] & 0x80 != 0 {
-                return None;
-            }
-            let t = field(a, b);
-            let t = t.trim_matches(|c| c == ' ' || c == '\0');
-            if t.is_empty() {
-                return Some(0);
-            }
-            u64::from_str_radix(t, 8).ok()
-        };
-        let sum: u64 = head
-            .iter()
-            .enumerate()
-            .map(|(i, b)| {
-                if (148..156).contains(&i) {
-                    32
-                } else {
-                    u64::from(*b)
-                }
-            })
-            .sum();
-        if octal(148, 156)? != sum {
-            return None;
-        }
-        let size = octal(124, 136)?;
-        let kind = head[156];
-        let mut name = field(0, 100);
-        if &head[257..262] == b"ustar" && head[262] == 0 {
-            let prefix = field(345, 500);
-            if !prefix.is_empty() {
-                name = format!("{prefix}/{name}");
-            }
-        }
-        if let Some(long) = next_name.take() {
-            name = long;
-        }
-        let padded = size.div_ceil(512) * 512;
-        let wanted = match kind {
-            b'x' | b'L' => true,
-            // `TarInfo.isreg()`: REGTYPE, AREGTYPE and CONTTYPE (GNU sparse members are not read here)
-            b'0' | 0 | b'7' => name.rsplit('/').next() == Some("session.json"),
-            b'g' | b'S' => return None,
-            _ => false,
-        };
-        if wanted && size > SESSION_BYTES {
-            return None;
-        }
-        if wanted {
-            let mut data = vec![0u8; usize::try_from(size).ok()?];
-            tar.read_exact(&mut data).ok()?;
-            std::io::copy(&mut (&mut tar).take(padded - size), &mut std::io::sink()).ok()?;
-            match kind {
-                b'x' => {
-                    // pax records: "<len> <key>=<value>\n"; the member's path, when one is given
-                    let text = String::from_utf8(data).ok()?;
-                    let mut rest = text.as_str();
-                    while !rest.is_empty() {
-                        let (len, _) = rest.split_once(' ')?;
-                        let len: usize = len.parse().ok()?;
-                        let rec = rest.get(..len)?;
-                        rest = &rest[len..];
-                        let (_, kv) = rec.split_once(' ')?;
-                        let (k, v) = kv.strip_suffix('\n')?.split_once('=')?;
-                        if k == "path" {
-                            next_name = Some(v.to_owned());
-                        }
-                    }
-                }
-                b'L' => {
-                    let end = data.iter().position(|x| *x == 0).unwrap_or(data.len());
-                    next_name = Some(String::from_utf8_lossy(&data[..end]).into_owned());
-                }
-                _ => out.push(data),
-            }
-        } else {
-            let skipped = std::io::copy(&mut (&mut tar).take(padded), &mut std::io::sink()).ok()?;
-            if skipped != padded {
-                return None;
-            }
-        }
     }
 }
 
@@ -787,16 +576,25 @@ async fn push_changed(sid: &str) {
         Ok(_) => json!({}),
         Err(e) => return eprintln!("card rule: the card's push failed - session={sid}: {e}"),
     };
-    let got = card_rules_rs::port::changed_push(row)
-        .and_then(|body| chat_push_payloads_rs::port::event_payload(json!("live_card"), body));
-    let got = match got {
+    match card_rules_rs::port::changed_push(row) {
+        Ok(body) => publish(sid, "live_card", body).await,
+        Err(e) => eprintln!("card rule: the card's push failed - session={sid}: {e}"),
+    }
+}
+
+/// `chat_push.publish_event(sid, status, body)`: one event on the conversation's channel, or logged when the socket
+/// does not forward a field of it (or the push fails).
+async fn publish(sid: &str, status: &str, body: Value) {
+    let got = match chat_push_payloads_rs::port::event_payload(json!(status), body) {
         Ok(None) => {
             return eprintln!(
-                "chat push: a live_card event was not sent (a field the socket does not forward) - session={sid}"
+                "chat push: a {status} event was not sent (a field the socket does not forward) - session={sid}"
             );
         }
         Ok(Some(got)) => got,
-        Err(e) => return eprintln!("card rule: the card's push failed - session={sid}: {e}"),
+        Err(e) => {
+            return eprintln!("chat push: a {status} event was not sent - session={sid}: {e}");
+        }
     };
     let body = stored_json::dumps(&stored_json::from_port(got));
     let sent = async {
@@ -817,7 +615,7 @@ async fn push_changed(sid: &str) {
             .map_err(|e| e.to_string())
     };
     if let Err(e) = sent.await {
-        eprintln!("chat push: live_card event not sent - session={sid}: {e}");
+        eprintln!("chat push: {status} event not sent - session={sid}: {e}");
     }
 }
 

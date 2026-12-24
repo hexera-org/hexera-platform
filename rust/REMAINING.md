@@ -114,12 +114,15 @@ cad 143k) stays Python by ADR-001.
 
 - `POST /api/v1/simulation/{job_id}/cancel`: in Rust are the outcomes that change nothing (units/cancel_read.rs), the
   cancel of a job of no part, and the cancel of a job of a part whose follow-up and job_end hooks Rust does exactly
-  (units/job_end.rs, cancel_measures.rs, cancel_workspace.rs: viewer payloads, workspace records and check lists Python cannot
-  read included). Python keeps a job of a part whose follow-up asks Opus (engineer_chat.ask / _ask_unasked:
-  opus_turn.rs), whose engineer record holds a message left (record.restore / _take_midrun), whose leftover slots or answers
-  carry pictures, or whose new card would replace a waiting card or study; a viewer payload past the grid cap with no grid
-  kept (grid_of's thinning); a step log of a line past 200 brackets, or of 64+ steps with a time that is no finite number;
-  the odd stored files and values listed in MAP.md; and a part id in another spelling.
+  (units/job_end.rs, cancel_followup.rs, cancel_restore.rs, cancel_measures.rs, cancel_workspace.rs): leftovers from the
+  slots or a stored engineer record, answers and pictures, claims, the kept card with an older waiting card replaced and
+  pushed, the chat line; viewer payloads, workspace records and check lists Python cannot read included. Python keeps a job
+  of a part whose follow-up asks Opus (engineer_chat.ask / _ask_unasked: opus_turn.rs), whose new card would stop a waiting
+  study or family (card_rule._retire -> study_lead.retire: stop_study, the study_ended hooks, pump); a viewer payload past
+  the grid cap with no grid kept and no geometry service (grid_of's thinning: an exact port needs scipy's cKDTree tie
+  order); a record archive that is not plain or that safe_extract_tar refuses, a build path climbing out with ..; a step log
+  of a line past 200 brackets, or of 64+ steps with a time that is no finite number; the odd stored files and values listed
+  in MAP.md; and a part id in another spelling.
   The whole cancel, for reference:
   - under the lock: lease eviction, the terminal transition, the review park, the final-result builders
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;

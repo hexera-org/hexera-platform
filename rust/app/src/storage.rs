@@ -440,6 +440,160 @@ pub async fn upload_range(
     parts
 }
 
+/// `urllib.parse.quote(path, safe="/~")`.
+fn quoted_path(path: &str) -> String {
+    path.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' | b'/' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// `MinioStore.create_object_if_absent`: the object written only if nothing is at the key, by the store's own
+/// precondition (`If-None-Match: *`, then `x-goog-if-generation-match: 0` where the store refuses the first; on Google
+/// Cloud Storage only the second, signed GCS's own way, `_goog4_create`). Ok(true) written, Ok(false) already there.
+///
+/// It has run only against local MinIO: prove its GCS branch in a personal environment before relying on it. Unlike
+/// minio-py it does not create a missing bucket (`_ensure_bucket`, a local convenience) and signs the body's sha256.
+pub async fn create_if_absent(
+    key: &str,
+    body: Vec<u8>,
+    content_type: &str,
+) -> Result<bool, String> {
+    let key = normalize_key(key)?;
+    let env = optional_env;
+    let endpoint = env("MINIO_ENDPOINT", "localhost:9000");
+    let google = endpoint
+        .split(':')
+        .next()
+        .unwrap_or_default()
+        .to_lowercase()
+        .ends_with("googleapis.com");
+    let secure = env("MINIO_SECURE", "false").trim().to_lowercase() == "true";
+    let region = env("MINIO_REGION", "us-east-1");
+    let path = format!("/{}/{key}", env("MINIO_BUCKET", "mesh-artifacts"));
+    let url = format!(
+        "{}://{endpoint}{}",
+        if secure { "https" } else { "http" },
+        quoted_path(&path)
+    );
+    let conditions: &[(&str, &str)] = if google {
+        &[("x-goog-if-generation-match", "0")]
+    } else {
+        &[("If-None-Match", "*"), ("x-goog-if-generation-match", "0")]
+    };
+    let mut last = String::new();
+    for (name, value) in conditions {
+        let mut headers = serde_json::Map::new();
+        headers.insert("Content-Type".into(), serde_json::json!(content_type));
+        let (scheme, region, payload_hash) = if google {
+            use base64::Engine as _;
+            use md5::Digest as _;
+            headers.insert(
+                "Content-Length".into(),
+                serde_json::json!(body.len().to_string()),
+            );
+            let md5 = base64::engine::general_purpose::STANDARD.encode(md5::Md5::digest(&body));
+            headers.insert("Content-MD5".into(), serde_json::json!(md5));
+            (
+                "GOOG4",
+                if region.is_empty() {
+                    "auto".to_owned()
+                } else {
+                    region.clone()
+                },
+                None,
+            )
+        } else {
+            let hash: String = Sha256::digest(&body)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            ("AWS4", region.clone(), Some(hash))
+        };
+        headers.insert((*name).into(), serde_json::json!(value));
+        let now = chrono::Utc::now()
+            .format("%Y-%m-%dT%H:%M:%S%.6f+00:00")
+            .to_string();
+        let signed = goog4_rs::port::sign(
+            "PUT".into(),
+            endpoint.clone(),
+            path.clone(),
+            region,
+            env("MINIO_ACCESS_KEY", "minioadmin"),
+            env("MINIO_SECRET_KEY", "minioadmin"),
+            serde_json::Value::Object(headers),
+            serde_json::json!({ "$datetime": now }),
+            scheme.into(),
+            payload_hash,
+            String::new(),
+        )?;
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(60))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let mut req = client.put(&url).body(body.clone());
+        for (k, v) in signed.as_object().into_iter().flatten() {
+            req = req.header(k.as_str(), v.as_str().unwrap_or_default());
+        }
+        // (the client's own retries: a refused connection or a 5xx gateway answer is asked again, twice)
+        let mut tries = 0;
+        let res = loop {
+            let sent = req
+                .try_clone()
+                .ok_or("the request body cannot be sent again")?
+                .send()
+                .await;
+            tries += 1;
+            match sent {
+                Ok(res) if tries < 3 && matches!(res.status().as_u16(), 500 | 502 | 503 | 504) => {}
+                Err(_) if tries < 3 => {}
+                Ok(res) => break res,
+                Err(e) => return Err(format!("minio conditional create failed for {key}: {e}")),
+            }
+        };
+        let status = res.status().as_u16();
+        if matches!(status, 200 | 201) || (!google && (200..300).contains(&status)) {
+            return Ok(true);
+        }
+        if matches!(status, 409 | 412) {
+            return Ok(false);
+        }
+        let text = res.text().await.unwrap_or_default();
+        let code = text
+            .split_once("<Code>")
+            .and_then(|(_, rest)| rest.split_once("</Code>"))
+            .map(|(c, _)| c.to_owned())
+            .unwrap_or_default();
+        // (minio-py's S3Error code; the GCS request answers by its status alone)
+        if !google
+            && matches!(
+                code.as_str(),
+                "PreconditionFailed" | "ConditionalRequestConflict"
+            )
+        {
+            return Ok(false);
+        }
+        last = format!("{status} {code}");
+        if !google
+            && matches!(
+                code.as_str(),
+                "NotImplemented" | "InvalidArgument" | "InvalidRequest"
+            )
+        {
+            eprintln!(
+                "MinioStore: the store refused the {name} precondition ({code}) - asking with the other"
+            );
+            continue;
+        }
+        break;
+    }
+    Err(format!("minio conditional create failed for {key}: {last}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::error_code;

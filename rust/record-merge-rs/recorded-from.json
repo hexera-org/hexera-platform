@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/engineer/record_merge.py",
+  "files": 3,
+  "fingerprint": "91a39ddde9a3bdcd",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/record_merge.py": "4969dc55e39373fb061722c23b4b149380231f8ca2975516eb6b039787ce8086"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 3335,
+  "cases_hash": "d3d219a0c3f375b3",
+  "coverage": {
+    "lines": 46,
+    "reached": 46,
+    "files": [
+      {
+        "file": "src/meshpipeline/engineer/record_merge.py",
+        "lines": 46,
+        "reached": 46,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 3335,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/engineer/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/record-merge-rs",
+      "--messages",
+      "--inputs",
+      "rust/record-merge-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

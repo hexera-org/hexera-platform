@@ -16,6 +16,13 @@
 #     about or not; cut off; none) and mid-run slots (with an answer kept, with pictures), the claims already made on its
 #     messages (by this run or another), the conversation's row (an upload or none, purposes that make the part Opus's
 #     or a kept route's, another owner, earlier turns, messages that are no list) and a study of the part waiting or not;
+#   - now and then (more_focused) a run on a kept route whose leftovers come from a stored engineer record (written by
+#     engineer/record.pack itself, with pax headers, or by hand: no pax, a folder entry, setuid bits, cut off, a spoiled
+#     tar number, a long path; session.json missing, cut, with a BOM or holding odd values; build paths, some climbing out;
+#     unread slots with answers and pictures, pictures kept in the store or not), whose slots and answers carry pictures
+#     in every shape, or whose new change card replaces a waiting card (every kind, odd refs, a study waiting or not, the
+#     turn owed, loose cards kept already); both Python processes cancel a job of a part first, so their workspace hooks
+#     (card_emitted) are loaded;
 #   - the execution fence's mirror in Redis (the holder's fingerprint, another value, none), the stream's operation keys
 #     (the closing already announced or not), the repair review's parks (open, closed, several) and the outbox rows the
 #     run already has (none, one not yet announced with a payload in any shape, one announced, more than the four a
@@ -136,7 +143,20 @@ def a_case(job):
         "outbox": [(r.choice(["terminal:" + job, f"terminal:{job}:old{i}"]), r.choice(ODD_PAYLOADS),
                     r.random() < 0.3) for i in range(r.choice([0, 0, 0, 1, 1, 2, 5]))],
         "part": a_part(job),
-    } | (focused(job) if r.random() < 0.3 else {})
+    } | (focused(job) if r.random() < 0.3 else {}) | more_focused(job)
+
+
+def more_focused(job):
+    """Now and then a run whose leftovers come from a stored engineer record (restore), whose messages carry pictures, or
+    whose new card replaces a waiting one."""
+    roll = r.random()
+    if roll < 0.22:
+        return focused_record(job)
+    if roll < 0.34:
+        return focused_replace(job)
+    if roll < 0.42:
+        return focused_pictures(job)
+    return {}
 
 
 def focused(job):
@@ -158,6 +178,131 @@ def focused(job):
         payload["run_owner"] = r.choice(["opus", "kept"])
     return {"payload": payload, "part": part, "status": r.choice(["running", "pending", "queued"]),
             "owner": "recorder-user"}
+
+
+PICTURE_NAMES = [["p.png"], ["p.png", "q.png"], "pq", {"p.png": 1}, 5, True, [], None, ["", "a/"], [".."], [["x"]],
+                 ["p.png", 1.5]]
+
+
+def an_answer():
+    return r.choice([
+        {"id": "x", "answer": "noted", "about": "change", "chat": [{"role": "assistant", "content": "noted",
+                                                                    "time": 1766300300.5}], "pictures": []},
+        {"answer": "ok", "pictures": r.choice(PICTURE_NAMES)}, {"answer": "", "about": "question", "chat": []},
+        {"answer": {"a": 1}, "about": 5, "pictures": ["p.png", "r.png"]}, "text", b"{cut"])
+
+
+def focused_pictures(job):
+    """focused, its slots' messages and answers carrying pictures (some kept in the store)."""
+    got = focused(job)
+    part = got["part"]
+    for n in part["slots"]:
+        if r.random() < 0.7:
+            n["pictures"] = r.choice(PICTURE_NAMES)
+    part["answers"] = {n["id"]: an_answer() for n in part["slots"] if r.random() < 0.6}
+    part["kept_pictures"] = [f"midrun/pictures/{n['id']}/{name}" for n in part["slots"] for name in ("p.png", "q.png")
+                             if r.random() < 0.4]
+    return got
+
+
+def focused_replace(job):
+    """focused, with a waiting card in front that the new change card replaces (or one it cannot)."""
+    got = focused(job)
+    card = json.loads(json.dumps(CARD))
+    card.update({"kind": r.choice(["study", "study", "family", "version", "change", "plan", "build", "nope", 5]),
+                 "ref": r.choice(["st_check_1", "st_check_1", 5, [1, 2], 1.5, None, True, job, {"a": 1}]),
+                 "state": r.choice(["waiting"] * 5 + ["approved", "withdrawn"]),
+                 "title": r.choice(["Study · Base size", "Family · three sizes", "", None, 5])})
+    got["part"]["card"] = card
+    got["part"]["study"] = r.choice([None] * 7 + ["waiting_proceed", "running"])
+    if r.random() < 0.5:
+        got["part"]["owed"] = r.choice([{"key": "k_7f3", "status": "queued"}, {"key": "k_8a1", "status": "done"}])
+    if r.random() < 0.3:
+        got["part"]["loose"] = r.choice([[{"card": {"kind": "plot", "ref": None, "title": "Spread"}, "at": 1766300000.5,
+                                           "anchor": {"key": "", "running": False}}], "not a list", b"{cut"])
+    return got
+
+
+def a_record(job):
+    """An engineer record as engineer/record.pack stores it (its files, before packing), the slots after the ones it
+    emptied, their answers and pictures."""
+    few = r.choice
+    notes = []
+    for i in range(few([0, 1, 2, 3])):
+        n = {"id": few([f"n{30 + i}", f"n{30 + i}", 30 + i]), "time": 1766300400.0 + i,
+             "words": few(["make the ribs 2 mm", "finer at the boss", "why so slow?", "", "  ", None]),
+             "picks": None, "pictures": few([[], ["p.png"]]), "answer": few(["", "noted"]),
+             "about": few(["", "change", "change", "question", None])}
+        if r.random() < 0.25:
+            n["taken"] = True
+        if r.random() < 0.1:
+            n["told"] = True
+        notes.append(n)
+    if r.random() < 0.04:
+        notes = few(["m", [5], {"a": 1}])
+    clean = few([0, 0, 1, 2])
+    s = {"chat": few([[], [{"role": "user", "content": "mesh it", "time": 1766300100.5}], [{"role": "user", "time": "soon"}],
+                      ["x"], [{"time": "nan"}, {"time": 3}], [{"time": [1]}], "chat"]),
+         "said": few([[], ["mesh it"], ["mesh it"], "said"]), "midrun": notes,
+         "midrun_slot_clean": few([clean] * 8 + ["x", None, "1", -1]),
+         "midrun_slot_next": few([clean, clean + 1, None, "n"]), "midrun_merged": few([[], [], ["n40"], [["x"]], "n4"]),
+         "builds": few([{}, {}, {"1": {"mesh_path": "/w/0c4/builds/1/mesh.vtu", "facts_path": "/w/0c4/builds/1/mesh_facts.json",
+                                       "arrays_path": None}}, [1], {"1": 5}, None])}
+    if r.random() < 0.05:
+        s = few([[1], "text", None])
+    files = {"session.json": json.dumps(s).encode(), "builds/1/mesh_facts.json": b'{"cells": 9}',
+             "pictures/p.png": b"\x89PNG" + bytes(r.randint(10, 600))}
+    odd = r.random()
+    if odd < 0.05:
+        del files["session.json"]
+    elif odd < 0.09:
+        files["session.json"] = files["session.json"][:-4]
+    elif odd < 0.11:
+        files["session.json"] = b"\xef\xbb\xbf" + files["session.json"]
+    elif odd < 0.13:
+        files["session.json"] = json.dumps(s).encode().replace(b"[]", b"[1e999]", 1)
+    slots = [{"id": f"t{i}", "taken": True} for i in range(clean)]
+    for i in range(few([0, 0, 1, 2, 3])):
+        n = {"id": few([f"n{40 + i}", f"n{40 + i}", f"n{30 + i}"]), "time": 1766300500.0 + i,
+             "words": few(["use 2 mm on the ribs", "finer at the boss", "why so slow?", ""]),
+             "chat": few([[{"role": "user", "content": "x", "time": 1766300500.25}], [], None, "c"])}
+        if r.random() < 0.1:
+            n["taken"] = True
+        if r.random() < 0.1:
+            n["told"] = True
+        if r.random() < 0.4:
+            n["pictures"] = few(PICTURE_NAMES)
+        slots.append(n if r.random() < 0.96 else few(["note", 5]))
+    if r.random() < 0.03:
+        slots.append(b"{cut")
+    if "session.json" in files and isinstance(s, dict) and isinstance(s.get("builds"), dict) and s["builds"] \
+            and r.random() < 0.1:
+        files["session.json"] = files["session.json"].replace(b"/w/0c4/builds/1/mesh.vtu", b"/w/builds/../../../../root/f")
+    return {"files": files, "how": few(["pack"] * 6 + ["plain", "dir", "cut", "setuid", "long", "badnumber"]), "slots": slots,
+            "answers": {str(n.get("id")): an_answer() for n in slots[clean:] if isinstance(n, dict) and r.random() < 0.4},
+            "kept_pictures": [f"midrun/pictures/{n.get('id')}/{name}" for n in slots[clean:] if isinstance(n, dict)
+                              for name in ("p.png", "q.png") if r.random() < 0.4]}
+
+
+def focused_record(job):
+    """focused, its leftovers coming from a stored engineer record (restore takes the slots it has not read in)."""
+    got = focused(job)
+    part = got["part"]
+    rec = a_record(job)
+    part.update({"record": "packed", "packed": rec, "slots": rec["slots"], "answers": rec["answers"],
+                 "kept_pictures": rec["kept_pictures"]})
+    kept = json.loads(rec["files"]["session.json"]).get("midrun") if _readable(rec) else []
+    ids = {str(n.get("id")) for n in rec["slots"] + kept if isinstance(n, dict)}
+    part["claims"] = {i: r.choice([job, "0c4ce000-0000-4000-8000-0000000000bb"]) for i in ids if r.random() < 0.15}
+    return got
+
+
+def _readable(rec):
+    try:
+        got = json.loads(rec["files"].get("session.json") or b"null")
+    except ValueError:
+        return False
+    return isinstance(got, dict) and isinstance(got.get("midrun"), list)
 
 
 WORDS = ["make the fillet at the boss finer", "use 2 mm on the ribs", "", "   ", "\u3000\t", None, 5, "why is it slow?"]
@@ -477,6 +622,64 @@ def record_of(notes, cut):
     return raw[: len(raw) // 2] if cut else raw
 
 
+def packed_record(rec):
+    """The record's bytes (made once for both sides: pack stamps times): engineer/record.pack of its files, or written by
+    hand in other shapes."""
+    if "raw" not in rec:
+        rec["raw"] = _packed(rec)
+    return rec["raw"]
+
+
+def _packed(rec):
+    from meshpipeline.engineer.record import pack
+    import tempfile
+    files, how = rec["files"], rec["how"]
+    with tempfile.TemporaryDirectory() as tmp:
+        if how in ("pack", "cut", "long"):
+            folder = os.path.join(tmp, "rec")
+            for name, body in files.items():
+                path = os.path.join(folder, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as f:
+                    f.write(body)
+            if how == "long":
+                deep = os.path.join(folder, "builds", "b" * 120, "mesh_facts.json")
+                os.makedirs(os.path.dirname(deep), exist_ok=True)
+                with open(deep, "wb") as f:
+                    f.write(b"{}")
+            dest = os.path.join(tmp, "record.tar.gz")
+            pack(__import__("pathlib").Path(folder), __import__("pathlib").Path(dest))
+            raw = open(dest, "rb").read()
+            return raw[: len(raw) * 2 // 3] if how == "cut" else raw
+        buf = io.BytesIO()
+        with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz, tarfile.open(fileobj=gz, mode="w") as tar:
+            if how == "dir":
+                info = tarfile.TarInfo("pictures")
+                info.type = tarfile.DIRTYPE
+                info.mode = 0o755
+                tar.addfile(info)
+            for name, body in files.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(body)
+                if how == "setuid":
+                    info.mode = 0o4755
+                tar.addfile(info, io.BytesIO(body))
+        raw = buf.getvalue()
+        if how == "badnumber":
+            # the last member's mtime spoiled, its checksum made good: tarfile ends the archive there quietly
+            data = bytearray(gzip.decompress(raw))
+            at, last = 0, 0
+            while at + 512 <= len(data) and any(data[at:at + 512]):
+                last = at
+                size = int(data[at + 124:at + 136].rstrip(b"\0 ") or b"0", 8)
+                at += 512 + (size + 511) // 512 * 512
+            data[last + 136:last + 148] = b"zzzzzzzzzzz\0"
+            data[last + 148:last + 156] = b" " * 8
+            data[last + 148:last + 155] = b"%06o\0" % sum(data[last:last + 512])
+            raw = gzip.compress(bytes(data), mtime=0)
+        return raw
+
+
 async def apply_part(db, case):
     """The part's rows and files, written only for a run of this part."""
     for o in STORE.list_objects(BUCKET, prefix=f"sessions/{SID}/", recursive=True):
@@ -558,8 +761,19 @@ async def apply_part(db, case):
     if part["card"] is not None:
         raw = json.dumps(part["card"]).encode()
         put(engineer("front_card.json"), raw[:-3] if part["card_cut"] else raw)
-    if part["record"]:
+    if part["record"] == "packed":
+        put(engineer("record.tar.gz"), packed_record(part["packed"]))
+    elif part["record"]:
         put(engineer("record.tar.gz"), record_of(part["notes"], part["record"] == "cut"))
+    for key in part.get("kept_pictures") or []:
+        try:
+            put(engineer(key), b"\x89PNG picture")
+        except Exception:  # noqa: BLE001 - a name the store refuses is not kept
+            pass
+    if part.get("owed"):
+        put(engineer("owed.json"), part["owed"])
+    if part.get("loose") is not None:
+        put(engineer("extras/loose.json"), part["loose"])
     for i, note in enumerate(part["slots"]):
         put(engineer(f"midrun/slot/{i:06d}.json"), note)
     for nid, got in part["answers"].items():
@@ -764,6 +978,18 @@ async def main():
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/cancel" in l]
     bad, asked, statuses, rust, tally = 0, 0, {}, {}, {}
+    # (both Python processes load the workspace's hooks first, as a process that has ended a job of a part has - the
+    # card_emitted hook keeps a replaced card's push loose only then: a part id in another spelling is Python's on both
+    # sides)
+    warm = a_case(JOBS[0])
+    warm.update(status="running", payload={"session_id": SID.upper()}, owner="recorder-user", org=ORG_A, race=False)
+    for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
+        await apply(db, warm)
+        warmed = await asyncio.to_thread(ask, port, JOBS[0], b"", None, "recorder-user")
+        assert warmed[0] == 200 and b'"already_cancelled":false' in warmed[2], ("the warm-up cancel failed", warmed)
+    time.sleep(0.3)
+    with LOCK:
+        SEEN.clear()
     for rnd in range(int(e.get("ROUNDS", "400"))):
         job = r.choice(JOBS * 6 + [MISSING, JOBS[0].upper(), "not-a-uuid"])
         case = a_case(job.lower() if job != "not-a-uuid" else job)
@@ -800,7 +1026,10 @@ async def main():
             said = any("followup_of" in (c[0] or "") for c in pl[7])
             claims = any("/midrun/claim/" in k_ and '"by": "<job>"' in v[0] for k_, v in store.items())
             logs = [x for x in (part.get("workspace") or []) if x[0].endswith("fea_stage_log.jsonl")]
-            for name, here in (("message claimed", claims), ("change card put up", card), ("line kept in the chat", said),
+            replaced = any("PUBLISH chat:" in c and "replaced" in c for c in ps)
+            restored = part.get("record") == "packed" and (claims or card)
+            for name, here in (("record restored and taken up", restored),
+                               ("replaced card pushed", replaced), ("message claimed", claims), ("change card put up", card), ("line kept in the chat", said),
                                ("step log", logs),
                                ("viewer", part.get("viewer")), ("viewer past the cap", (part.get("viewer") or {}).get("raw") is BIG and BIG is not None),
                                ("workspace", part.get("workspace")),

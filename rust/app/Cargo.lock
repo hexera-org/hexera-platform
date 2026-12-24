@@ -2827,6 +2827,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "record-merge-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "redis"
 version = "0.32.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3172,6 +3186,7 @@ dependencies = [
  "py-compat",
  "quality-metrics-rs",
  "reading-stop-rules-rs",
+ "record-merge-rs",
  "redis",
  "regex",
  "repair-goal-rs",

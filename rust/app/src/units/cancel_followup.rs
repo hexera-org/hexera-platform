@@ -1,20 +1,29 @@
 //! `engineer_followup.after_run` past its "over" mark, for the cancel of a job of a part (`job_end.rs`): the messages
-//! sent during the run that no build took up (`engineer/record.leftovers`), each claimed once (`claim_midrun`: the
-//! store's create-only write), and on a part whose route has no Opus path, put on the part's card as they were sent
-//! (`card_rule.put_up` with `followup_card.card_of`: rust/followup-card-rs) with the line the user reads kept in the
-//! chat (`agents/intake/message.keep_change_request`).
+//! sent during the run that no build took up (`engineer/record.leftovers`: a stored record's untaken notes once
+//! `restore` has taken its unread slots in, cancel_restore.rs, else every slot that is not taken, each with its answer
+//! and pictures read in by record-merge-rs's `answered`), each claimed once (`claim_midrun`: the store's create-only
+//! write, `storage::create_if_absent`), and on a part whose route has no Opus path, put on the part's card as they were
+//! sent (`card_rule.put_up` with `followup_card.card_of`: rust/followup-card-rs; an older card waiting is replaced, its
+//! `Replaced` push sent through `ws_registry.emit_card` and kept loose by the `card_emitted` hook) with the line the user
+//! reads kept in the chat (`agents/intake/message.keep_change_request`).
 //!
 //! Rust takes it when `plan` reads, before the cancel is counted and again under the row lock, that it does every step
-//! exactly: the part keeps no engineer record (its record's untaken notes are read only as far as `job_end::claimable`
-//! reads them: a record with a message left is Python's), each slot and its kept answer is JSON read as Python reads
-//! it, with no picture, and no value the store or the database would hold otherwise; a message to claim is on a part
-//! that is not Opus's by its session row nor by the run (`engineer_chat.owns`, `opus_run.owns`), or on a part whose row
-//! is gone with a run of Opus's (the claims alone); the card in front is one Python's reader reads as this side does,
-//! no card or study waits that the new one would replace, and the conversation's messages are a list.
+//! exactly: the record, the slots, the answers and the pictures read as Python reads them (cancel_restore.rs says what it
+//! leaves to Python), with no value the store or the database would hold otherwise; a message to claim is on a part that
+//! is not Opus's by its session row nor by the run (`engineer_chat.owns`, `opus_run.owns`), or on a part whose row is gone
+//! with a run of Opus's (the claims alone); the card in front is one Python's reader reads as this side does, a card it
+//! replaces is pushed as the `Card` model shapes it, no study or family waits that the new one would stop, and the
+//! conversation's messages are a list.
 //!
 //! Python's alone: asking Opus (`engineer_chat.ask` / `_ask_unasked`, through opus_turn.rs, which another unit holds),
-//! a record with a message left (`restore`: the archive, `repoint`, `_take_midrun`), a slot or answer with pictures, a
-//! card or study replaced (the Replaced push, the study's retirement).
+//! and a study or family the new card would stop (`card_rule._retire` -> `study_lead.retire`: the study engine's stop,
+//! its `study_ended` hooks - a family's set saved and its table card - and the pool's pump, which may start any study's
+//! waiting workers).
+//!
+//! The `card_emitted` hook runs in Python only once the workspace's hooks are loaded in its process (`ws_registry.load_all`,
+//! done by the first job end, cancel or study settle a process handles); here the replaced card is always kept loose, as
+//! a process with its hooks loaded keeps it (as units/card_press's study round card does), and no turn of the part runs
+//! in this process (`chat_extras.current`).
 //!
 //! Known races (logged): a message kept, a claim made, the part changing hands or the card changing between the
 //! decision and these writes is not handed to Python (the cancel is committed by then).
@@ -22,13 +31,19 @@
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 use crate::stored_json;
 use crate::validation::py_json;
 
-/// `engineer/record.MAX_SLOTS` is a backstop never reached; past this many slots the follow-up is left to Python.
+/// `chat_extras.MAX_LOOSE`.
+const MAX_LOOSE: usize = 400;
+/// Past this many slots the follow-up is left to Python (`engineer/record.MAX_SLOTS` is a backstop never reached).
 const SLOTS_READ: usize = 10_000;
+/// `engineer/record.MAX_SLOTS`: `_slots` reads no slot from this one on.
+const MAX_SLOTS: i64 = 100_000;
+/// `restore`: the stored record unpacked and its slots taken in, read only.
+#[path = "cancel_restore.rs"]
+mod restore;
 
 /// What `after_run` does with the part's leftover messages, read before it is done.
 pub(super) enum Plan {
@@ -43,13 +58,13 @@ pub(super) enum Plan {
 }
 
 /// What a stored JSON document is to `_get_json` (`json.loads(read_text("utf-8"))`).
-enum Got {
+pub(super) enum Got {
     Value(Value),
     Raises,
     Python,
 }
 
-fn json_of(raw: &[u8]) -> Got {
+pub(super) fn json_of(raw: &[u8]) -> Got {
     let Ok(text) = std::str::from_utf8(raw) else {
         return Got::Raises;
     };
@@ -69,7 +84,7 @@ fn json_of(raw: &[u8]) -> Got {
 
 /// A value of plain JSON, read the same by both sides: no marker for a number past 64 bits, a non-finite float or half
 /// of a surrogate pair, no float of 2**63 or more, no dict whose keys read like a marker.
-fn plain(v: &Value) -> bool {
+pub(super) fn plain(v: &Value) -> bool {
     match v {
         Value::Array(items) => items.iter().all(plain),
         Value::Object(m) => {
@@ -80,12 +95,12 @@ fn plain(v: &Value) -> bool {
     }
 }
 
-fn truthy(v: &Value) -> bool {
+pub(super) fn truthy(v: &Value) -> bool {
     py_compat::truthy(v)
 }
 
 /// `str(v)`.
-fn py_str(v: &Value) -> Result<String, String> {
+pub(super) fn py_str(v: &Value) -> Result<String, String> {
     turn_rs::port::py_str(v)
 }
 
@@ -94,79 +109,60 @@ fn get<'a>(n: &'a Value, key: &str) -> Option<&'a Value> {
     n.as_object().and_then(|m| m.get(key))
 }
 
-fn midrun(sid: &str, name: String) -> Result<String, String> {
+pub(super) fn midrun(sid: &str, name: String) -> Result<String, String> {
     artifact_keys_rs::port::engineer_midrun_key(sid.to_owned(), name)
 }
 
-/// `str(note.get("id"))` for the ids Rust takes; None for any other.
-fn note_id(note: &Value) -> Option<String> {
-    match get(note, "id") {
-        None | Some(Value::Null) => Some("None".into()),
-        Some(Value::String(s)) => Some(s.clone()),
-        Some(Value::Bool(b)) => Some(if *b { "True" } else { "False" }.into()),
-        Some(Value::Number(n)) if n.is_i64() || n.is_u64() => Some(n.to_string()),
-        Some(_) => None,
-    }
+/// `str(note.get("id"))` of a note that is a dict (Err where `str` is not this side's).
+fn note_id(note: &Value) -> Result<String, String> {
+    py_str(get(note, "id").unwrap_or(&Value::Null))
 }
 
 /// The midrun key of a message's file (`claim/<id>.json`, `answer/<id>.json`), None where the store refuses the key
 /// (`normalize_key`: the call raises there).
-fn note_key(sid: &str, kind: &str, id: &str) -> Result<Option<String>, String> {
+pub(super) fn note_key(sid: &str, kind: &str, id: &str) -> Result<Option<String>, String> {
     let key = midrun(sid, format!("{kind}/{id}.json"))?;
     Ok(crate::storage::normalize_key(&key).ok())
 }
 
-/// `_with_answer(store, session_id, note)`: the note with the answer the engineer gave it once that is kept; None where
-/// it is Python's (pictures, an id this side does not spell).
-async fn with_answer(sid: &str, note: Value) -> Result<Option<Value>, String> {
+/// What `_with_answer` makes of a note.
+pub(super) enum Answered {
+    Note(Value),
+    /// It raises (`list(note.get("pictures") or [])` of a number, say): out of `_slots`.
+    Raises,
+    Python,
+}
+
+/// `_with_answer(store, session_id, note)`: the note with the answer the engineer gave it once that is kept
+/// (record-merge-rs's `answered`).
+pub(super) async fn with_answer(sid: &str, note: Value) -> Result<Answered, String> {
     let Some(m) = note.as_object() else {
-        return Ok(Some(note));
+        return Ok(Answered::Note(note));
     };
     let bare = |k: &str| m.get(k).is_none_or(|v| !truthy(v));
     if !bare("taken") || !bare("answer") || bare("id") {
-        return Ok(Some(note));
+        return Ok(Answered::Note(note));
     }
-    let Some(id) = note_id(&note) else {
-        return Ok(None);
-    };
     // (inside its `try`: a key the store refuses, or an answer that cannot be read, leaves the note as it is)
-    let Some(key) = note_key(sid, "answer", &id)? else {
-        return Ok(Some(note));
+    let Some(key) = note_key(sid, "answer", &note_id(&note)?)? else {
+        return Ok(Answered::Note(note));
     };
     if !matches!(crate::storage::exists(&key).await, Ok(true)) {
-        return Ok(Some(note));
+        return Ok(Answered::Note(note));
     }
     let Ok(raw) = crate::storage::get_bytes(&key).await else {
-        return Ok(Some(note));
+        return Ok(Answered::Note(note));
     };
     let got = match json_of(&raw) {
         Got::Value(got) => got,
-        Got::Raises => return Ok(Some(note)),
-        Got::Python => return Ok(None),
+        Got::Raises => return Ok(Answered::Note(note)),
+        Got::Python => return Ok(Answered::Python),
     };
-    let Some(g) = got.as_object() else {
-        return Ok(Some(note));
-    };
-    // `list(note.get("pictures") or [])` and the answer's: pictures are Python's
-    if m.get("pictures").is_some_and(truthy) || g.get("pictures").is_some_and(truthy) {
-        return Ok(None);
-    }
-    let text = |v: Option<&Value>| match v.filter(|v| truthy(v)) {
-        Some(v) => py_str(v),
-        None => Ok(String::new()),
-    };
-    let chat = [g.get("chat"), m.get("chat")]
-        .into_iter()
-        .flatten()
-        .find(|v| truthy(v))
-        .cloned()
-        .unwrap_or_else(|| json!([]));
-    let mut out = m.clone();
-    out.insert("answer".into(), json!(text(g.get("answer"))?));
-    out.insert("chat".into(), chat);
-    out.insert("pictures".into(), json!([]));
-    out.insert("about".into(), json!(text(g.get("about"))?));
-    Ok(Some(Value::Object(out)))
+    Ok(match record_merge_rs::port::answered(note, got) {
+        Ok(v) if plain(&v) => Answered::Note(v),
+        Ok(_) => Answered::Python,
+        Err(_) => Answered::Raises,
+    })
 }
 
 /// What `REC.leftovers(sid)` comes to.
@@ -177,16 +173,22 @@ enum Left {
     Python,
 }
 
-/// `REC.leftovers(sid)` for a part with no engineer record: every slot from the first that is not taken.
+/// `REC.leftovers(sid)`: a stored record's untaken notes once `restore` has taken its slots in (cancel_restore.rs),
+/// else every slot from the first that is not taken.
 async fn leftovers(sid: &str) -> Result<Left, String> {
     let record = artifact_keys_rs::port::engineer_record_key(sid.to_owned())?;
     if crate::storage::exists(&record).await? {
-        // (`restore`: read here only as far as `claimable`; a record with a message left is Python's)
-        return Ok(if super::claimable(sid).await? {
-            Left::Python
-        } else {
-            Left::Notes(Vec::new())
-        });
+        match restore::restore(sid, &record).await? {
+            restore::Restored::Python => return Ok(Left::Python),
+            restore::Restored::No => {}
+            restore::Restored::Session(s) => {
+                return Ok(match record_merge_rs::port::untaken(s) {
+                    Ok(notes) if notes.iter().all(plain) => Left::Notes(notes),
+                    Ok(_) => Left::Python,
+                    Err(_) => Left::Raises,
+                });
+            }
+        }
     }
     let mut out = Vec::new();
     for n in 0..=SLOTS_READ {
@@ -202,8 +204,10 @@ async fn leftovers(sid: &str) -> Result<Left, String> {
             Got::Raises => return Ok(Left::Raises),
             Got::Python => return Ok(Left::Python),
         };
-        let Some(note) = with_answer(sid, note).await? else {
-            return Ok(Left::Python);
+        let note = match with_answer(sid, note).await? {
+            Answered::Note(note) => note,
+            Answered::Raises => return Ok(Left::Raises),
+            Answered::Python => return Ok(Left::Python),
         };
         // `n.get("taken")`: AttributeError for a note that is no dict
         let Some(m) = note.as_object() else {
@@ -223,9 +227,7 @@ async fn claimable_of(sid: &str, notes: Vec<Value>) -> Result<Option<(Vec<Value>
     let mut seen = HashSet::new();
     let mut any = false;
     for n in &left {
-        let Some(id) = note_id(n) else {
-            return Ok(None);
-        };
+        let id = note_id(n)?;
         let Some(key) = note_key(sid, "claim", &id)? else {
             return Ok(None);
         };
@@ -250,8 +252,46 @@ async fn kept_route(sid: &str, payload: &Value) -> Result<Option<bool>, String> 
     }
 }
 
-/// The card `put_up` would replace or the study it would stop (Python's), or a card in front only Python reads.
-async fn card_held(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<bool, String> {
+/// `contracts/workspace.CardKind`: the kinds a `card` push may carry (`emit_card` sends no other).
+const CARD_KINDS: [&str; 9] = [
+    "build", "step", "compare", "version", "study", "plot", "family", "plan", "picture",
+];
+
+/// `ws_registry.emit_card`'s shaping of a replaced card's push (`replaced_push`): Ok(Some(the card as the `Card`
+/// model dumps it)), Ok(None) when the model refuses it (a kind it does not know: logged, not sent), Err where its
+/// `ref` is one this side does not validate as pydantic does.
+fn replaced_card(r: &Value) -> Result<Option<Value>, String> {
+    let push = card_rules_rs::port::replaced_push(r.clone())?;
+    let kind_ok = push
+        .get("kind")
+        .and_then(Value::as_str)
+        .is_some_and(|k| CARD_KINDS.contains(&k));
+    if !kind_ok {
+        return Ok(None);
+    }
+    let ref_ok = match push.get("ref") {
+        None | Some(Value::Null | Value::String(_)) => true,
+        Some(Value::Number(n)) => n.is_i64(),
+        Some(Value::Array(a)) => a
+            .iter()
+            .all(|x| x.as_number().is_some_and(serde_json::Number::is_i64)),
+        Some(_) => false,
+    };
+    if !ref_ok || !push.get("title").is_some_and(Value::is_string) || !plain(&push) {
+        return Err("a replaced card's ref is not validated here".into());
+    }
+    // (the model's field order; `pictures`, `round` and `builds` are left unset and so are not dumped)
+    let mut card = serde_json::Map::new();
+    for k in ["kind", "ref", "title", "rows", "more", "buttons", "state"] {
+        card.insert(k.into(), push.get(k).cloned().unwrap_or(Value::Null));
+    }
+    Ok(Some(Value::Object(card)))
+}
+
+/// The older cards `put_up` would replace (`put_replaced`), each as `emit_card` would push it (None: not sent); Err where
+/// it is Python's: a study or family waiting that it would stop (`_retire`: the study engine's stop, its hooks and the
+/// pool's pump), a card in front only Python reads, or a push this side does not shape exactly.
+async fn replaced(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<Vec<Option<Value>>, String> {
     let part = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
     let waiting: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM studies WHERE studies.session_id = $1 AND studies.status::text = 'waiting_proceed')",
@@ -261,7 +301,7 @@ async fn card_held(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<bool, St
     .await
     .map_err(|e| e.to_string())?;
     if waiting {
-        return Ok(true);
+        return Err("a study waits that the card would stop".into());
     }
     // `json.loads(get_bytes(...))` of the card's record: one only Python's reader reads is Python's
     let key = artifact_keys_rs::port::engineer_chat_key(sid.to_owned(), "front_card.json".into())?;
@@ -269,12 +309,88 @@ async fn card_held(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<bool, St
         && stored_json::loads_for_ports(&raw).is_none()
         && !matches!(py_json::loads(&raw), py_json::Loaded::Invalid { .. })
     {
-        return Ok(true);
+        return Err("the card in front is not read here".into());
     }
     let prev = super::front(sid).await?;
     let prev = (!prev.is_null()).then_some(prev);
     let replaced = card_rules_rs::port::put_replaced(prev, json!("change"), json!(job))?;
-    Ok(replaced.as_array().is_none_or(|r| !r.is_empty()))
+    let Value::Array(replaced) = replaced else {
+        return Err("put_replaced gave no list".into());
+    };
+    let pushes: Vec<Option<Value>> = replaced
+        .iter()
+        .map(replaced_card)
+        .collect::<Result<_, _>>()?;
+    // the card_emitted hook's loose cards (`json.loads` of the bytes): a list only Python's reader reads is Python's
+    if pushes.iter().any(Option::is_some) {
+        let key =
+            artifact_keys_rs::port::engineer_chat_key(sid.to_owned(), "extras/loose.json".into())?;
+        if let Ok(raw) = crate::storage::get_bytes(&key).await {
+            match stored_json::loads_for_ports(&raw) {
+                Some(v) if plain(&v) => {}
+                None if matches!(py_json::loads(&raw), py_json::Loaded::Invalid { .. }) => {}
+                _ => return Err("the loose cards are not read here".into()),
+            }
+        }
+    }
+    Ok(pushes)
+}
+
+/// `ws_registry.emit_card(sid, card)` of a shaped card: the `card` push, then the `card_emitted` hook
+/// (`chat_extras.keep_card`, as a process with the workspace's hooks loaded and no turn of this part running keeps it:
+/// loose, anchored to the turn owed).
+async fn emit_card(sid: &str, card: Value) {
+    super::publish(sid, "card", json!({ "card": card.clone() })).await;
+    let got = match chat_extras_view_rs::port::clean_card(card) {
+        Ok(Value::Null) => return eprintln!("chat extras: not a card, not kept - session={sid}"),
+        Ok(got) => stored_json::from_port(got),
+        Err(e) => {
+            return eprintln!("ws_registry: the card_emitted hook failed - session={sid}: {e}");
+        }
+    };
+    let anchor = async {
+        let owed = crate::units::engineer_state::owed(sid).await?;
+        let text = |k: &str| match owed.get(k) {
+            Some(v) if truthy(v) => py_str(v),
+            _ => Ok(String::new()),
+        };
+        let status = text("status")?;
+        Ok::<Value, String>(
+            json!({"key": text("key")?, "running": status == "queued" || status == "thinking"}),
+        )
+    };
+    let anchor = match anchor.await {
+        Ok(a) => a,
+        Err(e) => {
+            return eprintln!("ws_registry: the card_emitted hook failed - session={sid}: {e}");
+        }
+    };
+    let key =
+        match artifact_keys_rs::port::engineer_chat_key(sid.to_owned(), "extras/loose.json".into())
+        {
+            Ok(k) => k,
+            Err(e) => {
+                return eprintln!("ws_registry: the card_emitted hook failed - session={sid}: {e}");
+            }
+        };
+    let mut loose = match crate::storage::get_bytes(&key).await {
+        Ok(raw) => match stored_json::loads_for_ports(&raw) {
+            Some(Value::Array(items)) => items.into_iter().map(stored_json::from_port).collect(),
+            _ => Vec::new(),
+        },
+        Err(_) => Vec::new(),
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64());
+    // (`round(time.time(), 3)`: the nearest of three decimals to the float itself)
+    let at: f64 = format!("{now:.3}").parse().unwrap_or_default();
+    loose.push(json!({"card": got, "anchor": anchor, "at": at}));
+    let from = loose.len().saturating_sub(MAX_LOOSE);
+    let body = stored_json::dumps(&Value::Array(loose.split_off(from)));
+    if let Err(e) = crate::storage::put_bytes(&key, body.into_bytes(), "application/json").await {
+        eprintln!("chat extras: a loose card was not kept - session={sid}: {e}");
+    }
 }
 
 /// The conversation's messages as `append_message` reads them: a list (or none) of plain values; None otherwise.
@@ -326,16 +442,27 @@ pub(super) async fn plan(
         None => Ok(Plan::Python),
         Some(false) => Ok(Plan::Claims(left)),
         Some(true) => {
-            if card_held(pool, sid, &job).await? {
+            // the card as take_up will make it: the messages this run claims now or claimed before
+            let mut ours = Vec::new();
+            for n in &left {
+                let id = note_id(n)?;
+                let free = match note_key(sid, "claim", &id)? {
+                    Some(key) => !crate::storage::exists(&key).await?,
+                    None => false,
+                };
+                if free || claimed_by(sid, &id).await == job {
+                    ours.push(n.clone());
+                }
+            }
+            let card =
+                followup_card_rs::port::card_of(json!(job), Value::Array(ours), json!(false))?;
+            // its row as put_up makes it (put_row raises on a card it cannot read: Python's); only a card that changes
+            // replaces an older one (`put_same` returns first)
+            if card_row(sid, &card, 0.0, "c_000000000000").await?.is_ok()
+                && replaced(pool, sid, &job).await.is_err()
+            {
                 return Ok(Plan::Python);
             }
-            // the card's row as put_up makes it (put_row raises on a card it cannot read: Python's)
-            let card = followup_card_rs::port::card_of(
-                json!(job),
-                Value::Array(left.clone()),
-                json!(false),
-            )?;
-            drop(card_row(sid, &card, 0.0, "c_000000000000").await?);
             let part = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
             let raw: Option<Option<String>> = sqlx::query_scalar(
                 "SELECT chat_sessions.messages::text FROM chat_sessions WHERE chat_sessions.id = $1",
@@ -412,7 +539,7 @@ async fn write_card(sid: &str, row: &Value) -> bool {
 }
 
 /// `card_rule.put_up(sid, **card_of(...))` for a card `plan` read as one this side puts up.
-async fn put_up(sid: &str, card: &Value) -> Result<(), String> {
+async fn put_up(pool: &sqlx::PgPool, sid: &str, job: &str, card: &Value) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64());
@@ -426,12 +553,23 @@ async fn put_up(sid: &str, card: &Value) -> Result<(), String> {
         }
         Ok(row) => row,
     };
+    let older = replaced(pool, sid, job).await?;
+    let pushes = older.len();
     write_card(sid, &row).await;
+    for card in older {
+        match card {
+            Some(card) => emit_card(sid, card).await,
+            None => eprintln!(
+                "ws_registry: a card push was not sent (not the contract's shape) - session={sid}"
+            ),
+        }
+    }
     super::push_changed(sid).await;
     eprintln!(
-        "card rule: card {} revision {} is change, in place of nothing - session={sid}",
+        "card rule: card {} revision {} is change, in place of {} older card(s) - session={sid}",
         py_compat::to_str(&row["id"]),
-        py_compat::to_str(&row["revision"])
+        py_compat::to_str(&row["revision"]),
+        pushes
     );
     Ok(())
 }
@@ -510,7 +648,7 @@ async fn claimed_by(sid: &str, id: &str) -> String {
 async fn claim(sid: &str, id: &str, job: &str) -> Result<bool, String> {
     let key = midrun(sid, format!("claim/{id}.json"))?;
     let body = stored_json::dumps(&json!({"id": id, "by": job, "delivered": false}));
-    if !create_once(&key, body.into_bytes(), "application/json").await? {
+    if !crate::storage::create_if_absent(&key, body.into_bytes(), "application/json").await? {
         return Ok(false);
     }
     // `str((_get_json(store, key) or {}).get("by")) == by`
@@ -577,7 +715,7 @@ pub(super) async fn take_up(
     }
     let done = async {
         let card = followup_card_rs::port::card_of(json!(job), Value::Array(ours), json!(false))?;
-        put_up(sid, &card).await?;
+        put_up(pool, sid, &job, &card).await?;
         let line = followup_card_rs::port::ended_line(
             json!(true),
             json!(false),
@@ -600,150 +738,4 @@ pub(super) async fn take_up(
     if let Err(e) = done.await {
         eprintln!("engineer followup: the messages sent during job {job} were not taken up ({e})");
     }
-}
-
-// ------------------------------------------------------------------------------------------------ the create-only write
-
-/// `urllib.parse.quote(path, safe="/~")`.
-fn quoted_path(path: &str) -> String {
-    path.bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' | b'/' => {
-                char::from(b).to_string()
-            }
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-/// `MinioStore.create_object_if_absent`: the object written only if nothing is at the key, by the store's own
-/// precondition (`If-None-Match: *`, then `x-goog-if-generation-match: 0` where the store refuses the first; on Google
-/// Cloud Storage only the second, signed GCS's own way, `_goog4_create`). Ok(true) written, Ok(false) already there.
-async fn create_once(key: &str, body: Vec<u8>, content_type: &str) -> Result<bool, String> {
-    let key = crate::storage::normalize_key(key)?;
-    let env = crate::python_api::optional_env;
-    let endpoint = env("MINIO_ENDPOINT", "localhost:9000");
-    let google = endpoint
-        .split(':')
-        .next()
-        .unwrap_or_default()
-        .to_lowercase()
-        .ends_with("googleapis.com");
-    let secure = env("MINIO_SECURE", "false").trim().to_lowercase() == "true";
-    let region = env("MINIO_REGION", "us-east-1");
-    let path = format!("/{}/{key}", env("MINIO_BUCKET", "mesh-artifacts"));
-    let url = format!(
-        "{}://{endpoint}{}",
-        if secure { "https" } else { "http" },
-        quoted_path(&path)
-    );
-    let conditions: &[(&str, &str)] = if google {
-        &[("x-goog-if-generation-match", "0")]
-    } else {
-        &[("If-None-Match", "*"), ("x-goog-if-generation-match", "0")]
-    };
-    let mut last = String::new();
-    for (name, value) in conditions {
-        let mut headers = serde_json::Map::new();
-        headers.insert("Content-Type".into(), json!(content_type));
-        let (scheme, region, payload_hash) = if google {
-            use base64::Engine as _;
-            use md5::Digest as _;
-            headers.insert("Content-Length".into(), json!(body.len().to_string()));
-            let md5 = base64::engine::general_purpose::STANDARD.encode(md5::Md5::digest(&body));
-            headers.insert("Content-MD5".into(), json!(md5));
-            (
-                "GOOG4",
-                if region.is_empty() {
-                    "auto".to_owned()
-                } else {
-                    region.clone()
-                },
-                None,
-            )
-        } else {
-            let hash: String = Sha256::digest(&body)
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
-            ("AWS4", region.clone(), Some(hash))
-        };
-        headers.insert((*name).into(), json!(value));
-        let now = chrono::Utc::now()
-            .format("%Y-%m-%dT%H:%M:%S%.6f+00:00")
-            .to_string();
-        let signed = goog4_rs::port::sign(
-            "PUT".into(),
-            endpoint.clone(),
-            path.clone(),
-            region,
-            env("MINIO_ACCESS_KEY", "minioadmin"),
-            env("MINIO_SECRET_KEY", "minioadmin"),
-            Value::Object(headers),
-            json!({ "$datetime": now }),
-            scheme.into(),
-            payload_hash,
-            String::new(),
-        )?;
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(60))
-            .build()
-            .map_err(|e| e.to_string())?;
-        let mut req = client.put(&url).body(body.clone());
-        for (k, v) in signed.as_object().into_iter().flatten() {
-            req = req.header(k.as_str(), v.as_str().unwrap_or_default());
-        }
-        // (the client's own retries: a refused connection or a 5xx gateway answer is asked again, twice)
-        let mut tries = 0;
-        let res = loop {
-            let sent = req
-                .try_clone()
-                .ok_or("the request body cannot be sent again")?
-                .send()
-                .await;
-            tries += 1;
-            match sent {
-                Ok(res) if tries < 3 && matches!(res.status().as_u16(), 500 | 502 | 503 | 504) => {}
-                Err(_) if tries < 3 => {}
-                Ok(res) => break res,
-                Err(e) => return Err(format!("minio conditional create failed for {key}: {e}")),
-            }
-        };
-        let status = res.status().as_u16();
-        if matches!(status, 200 | 201) || (!google && (200..300).contains(&status)) {
-            return Ok(true);
-        }
-        if matches!(status, 409 | 412) {
-            return Ok(false);
-        }
-        let text = res.text().await.unwrap_or_default();
-        let code = text
-            .split_once("<Code>")
-            .and_then(|(_, rest)| rest.split_once("</Code>"))
-            .map(|(c, _)| c.to_owned())
-            .unwrap_or_default();
-        // (minio-py's S3Error code; the GCS request answers by its status alone)
-        if !google
-            && matches!(
-                code.as_str(),
-                "PreconditionFailed" | "ConditionalRequestConflict"
-            )
-        {
-            return Ok(false);
-        }
-        last = format!("{status} {code}");
-        if !google
-            && matches!(
-                code.as_str(),
-                "NotImplemented" | "InvalidArgument" | "InvalidRequest"
-            )
-        {
-            eprintln!(
-                "MinioStore: the store refused the {name} precondition ({code}) - asking with the other"
-            );
-            continue;
-        }
-        break;
-    }
-    Err(format!("minio conditional create failed for {key}: {last}"))
 }

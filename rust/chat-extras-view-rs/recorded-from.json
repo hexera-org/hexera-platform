@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/chat_extras_view.py",
-  "files": 34,
-  "fingerprint": "ac7d68c51be3fa1d",
+  "files": 35,
+  "fingerprint": "1534a583e078f7ff",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -27,7 +27,8 @@
     "src/meshpipeline/engineer/pictures.py": "9e471d2e50c41f70742f02a5fa7589d2e2de5fdcb1886f404786994dc8b51023",
     "src/meshpipeline/engineer/ports.py": "6722107f2b97945592d8815b4cc39e7311ef65d72911de31ffc3d6bf64e4f730",
     "src/meshpipeline/engineer/prompts.py": "b9b4c2c414a7537d5e2e4ade50982152910ea835bc4efb754bc7f432d65c46fd",
-    "src/meshpipeline/engineer/record.py": "1ee44d0f7331599f2bd31390d392a692511caba4856efe581735b374262a5db1",
+    "src/meshpipeline/engineer/record.py": "f6f7501d6b912c6c78c6eb4e644148b1c691375371ea019a62c8266b5eaf3c41",
+    "src/meshpipeline/engineer/record_merge.py": "4969dc55e39373fb061722c23b4b149380231f8ca2975516eb6b039787ce8086",
     "src/meshpipeline/engineer/routes/__init__.py": "3882311b7547a29ef9a11dbd92f0f4853779727987ad1b8c4b1b358b4a26ccc1",
     "src/meshpipeline/engineer/routes/base.py": "479009262e94e66d8b55641e31a15da5a5e66096471692560ca1e19b4db6eaed",
     "src/meshpipeline/engineer/routes/built_sizes.py": "2e7aabfd2871b18df6ed4889048bc835e11a53464bff315b2fb0aa061256a3c3",
@@ -99,6 +100,7 @@
     "src/meshpipeline/engineer/ports.py",
     "src/meshpipeline/engineer/prompts.py",
     "src/meshpipeline/engineer/record.py",
+    "src/meshpipeline/engineer/record_merge.py",
     "src/meshpipeline/engineer/routes/__init__.py",
     "src/meshpipeline/engineer/routes/base.py",
     "src/meshpipeline/engineer/routes/built_sizes.py",

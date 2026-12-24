@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/message_runs.py",
-  "files": 10,
-  "fingerprint": "981c610d2797c4e5",
+  "files": 11,
+  "fingerprint": "285aa464e8c79193",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -10,7 +10,8 @@
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
     "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
-    "src/meshpipeline/engineer/record.py": "1ee44d0f7331599f2bd31390d392a692511caba4856efe581735b374262a5db1",
+    "src/meshpipeline/engineer/record.py": "f6f7501d6b912c6c78c6eb4e644148b1c691375371ea019a62c8266b5eaf3c41",
+    "src/meshpipeline/engineer/record_merge.py": "4969dc55e39373fb061722c23b4b149380231f8ca2975516eb6b039787ce8086",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
     "src/meshpipeline/engines/fea_engineer.py": "a2f77a5f3e50639a32e6d6e433a60ee5a425bbfd467a3af6a13a6b601f0c8b3f"
   },
@@ -58,6 +59,7 @@
     "src/meshpipeline/contracts/user_notes.py",
     "src/meshpipeline/engineer/__init__.py",
     "src/meshpipeline/engineer/record.py",
+    "src/meshpipeline/engineer/record_merge.py",
     "src/meshpipeline/engines/__init__.py",
     "src/meshpipeline/engines/fea_engineer.py"
   ],

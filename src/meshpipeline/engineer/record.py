@@ -12,6 +12,15 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+# (the pure part of the mid-run messages - a note's answer, the slots taken in, the notes left - is engineer/record_merge.py)
+from meshpipeline.engineer.record_merge import (  # noqa: F401 - TOLD and typed imported back for callers
+    TOLD,
+    answered,
+    take_in,
+    typed,
+    untaken,
+)
+
 logger = logging.getLogger(__name__)
 
 #: the files of a build that the record keeps (its measured numbers and arrays, what was asked and what came back)
@@ -103,19 +112,6 @@ def _fetch(store: Any, key: str, dest: Path) -> bool:
 
 #: the most slots one conversation ever holds (a backstop for a store that answers wrongly, never reached)
 MAX_SLOTS = 100_000
-#: A MESSAGE NOBODY TYPED (lead decision, wave 13: words nobody typed are never the user's words): a turn sent while a
-#: run goes that is the app's text - a send-back card's press (api/v1/simulation._to_opus), a turn the app asks itself
-#: (engineer_chat.ask with a kind) - is kept like any message, so the run sees the request, but its note carries
-#: TOLD: True and its chat row is a "told" one. Every reader gives it to Opus as a fact of the turn, never as the user's
-#: words: never in s["said"] (the quote and numbers checks' list), never quoted back to them as theirs.
-TOLD = "told"
-
-
-def typed(note: Any) -> bool:
-    """Whether a message sent during a run is the user's own typing (not one marked TOLD)."""
-    return isinstance(note, dict) and not note.get(TOLD)
-
-
 def typed_words(note: Any) -> str:
     """The user's own words of a message sent during a run: "" for one nobody typed (TOLD)."""
     return str(note.get("words") or "") if typed(note) else ""
@@ -180,12 +176,7 @@ def _with_answer(store: Any, session_id: str, note: Any) -> Any:
         got = _get_json(store, key)
     except Exception:  # noqa: BLE001 - the words are what count; the answer is the chat's
         return note
-    if not isinstance(got, dict):
-        return note
-    pictures = list(note.get("pictures") or [])
-    pictures += [p for p in got.get("pictures") or [] if p not in pictures]
-    return {**note, "answer": str(got.get("answer") or ""), "chat": got.get("chat") or note.get("chat") or [],
-            "pictures": pictures, "about": str(got.get("about") or "")}
+    return answered(note, got)
 
 
 def _slots(store: Any, session_id: str, start: int):
@@ -310,32 +301,10 @@ def _take_midrun(folder: Path, session_id: str, store: Any) -> list[tuple[int, s
     if not path.exists():
         return []
     s = json.loads(path.read_text(encoding="utf-8"))
-    done = set(s.get("midrun_merged") or [])
     read: list[tuple[int, str]] = []
-    # from the first slot not yet emptied (a slot this record read may still hold its note: emptied at this save)
-    nxt = int(s.get("midrun_slot_clean") or 0)
-    clean = None
-    for n, note in _slots(store, str(session_id), nxt):
-        nxt = n + 1
-        if note.get("taken"):
-            continue
-        clean = n if clean is None else clean
-        read.append((n, str(note.get("id"))))
-        if note.get("id") in done:
-            continue
-        s.setdefault("chat", []).extend(note.get("chat") or [])
-        if typed(note):
-            # (only the user's own typing: a message nobody typed is the app's text, never their words - TOLD)
-            s.setdefault("said", []).append(str(note.get("words") or ""))
-        s.setdefault("midrun", []).append({**{k: note.get(k) for k in ("id", "time", "words", "picks", "pictures",
-                                                                        "answer", "about")},
-                                           **({TOLD: True} if not typed(note) else {})})
+    for note in take_in(s, lambda first: _slots(store, str(session_id), first), read):
         _pictures_in(store, str(session_id), note, Path(folder))
-        done.add(note.get("id"))
     s["chat"] = sorted(s.get("chat") or [], key=lambda e: float(e.get("time") or 0))
-    s["midrun_merged"] = sorted(str(i) for i in done if i)
-    s["midrun_slot_next"] = max(nxt, int(s.get("midrun_slot_next") or 0))
-    s["midrun_slot_clean"] = nxt if clean is None else clean
     path.write_text(json.dumps(s, indent=1, default=str), encoding="utf-8")
     return read
 
@@ -421,7 +390,7 @@ def leftovers(session_id: str, *, store: Any = None) -> list[dict[str, Any]]:
         here = Path(tmp) / "rec"
         if restore(str(session_id), here, store=store):
             s = json.loads((here / "session.json").read_text(encoding="utf-8"))
-            return [n for n in s.get("midrun") or [] if not n.get("taken")]
+            return untaken(s)
         return [n for _n, n in _slots(store, str(session_id), 0) if not n.get("taken")]
 
 

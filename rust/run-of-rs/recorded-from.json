@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/card_run.py",
-  "files": 90,
-  "fingerprint": "e55ac8e82aa8ce8f",
+  "files": 91,
+  "fingerprint": "e1c30eb5b88f8d5d",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -38,7 +38,8 @@
     "src/meshpipeline/engineer/acceptance.py": "7acfaf978820f1fc813256a9b6cbbc6a07ff10f40250a4a0e68b174bfa4a85c0",
     "src/meshpipeline/engineer/catalog.py": "1e3dae954c38908933c23eba5cb1f5533840b98bfd9040a11a5d777935357f48",
     "src/meshpipeline/engineer/controls.py": "f0c03b9c347e39065b3109d928bf3a791d508e0892ad3dfeb2893a6dccd9dce5",
-    "src/meshpipeline/engineer/record.py": "1ee44d0f7331599f2bd31390d392a692511caba4856efe581735b374262a5db1",
+    "src/meshpipeline/engineer/record.py": "f6f7501d6b912c6c78c6eb4e644148b1c691375371ea019a62c8266b5eaf3c41",
+    "src/meshpipeline/engineer/record_merge.py": "4969dc55e39373fb061722c23b4b149380231f8ca2975516eb6b039787ce8086",
     "src/meshpipeline/engineer/settable.py": "1f8f67b29081ea0fdc8e1a05db4804506a17ddec98b5bd1f64a3fa653b848220",
     "src/meshpipeline/engineer/tools.py": "8e17847e36c06a638f59f174376a3bebc78e216c9853ed4bb5df2180d671ef18",
     "src/meshpipeline/engineer/ws_registry.py": "87cf6a53794bbfc49d3503a7275d81c35704eb8f8b2f77241888cc005bce4511",
@@ -166,6 +167,7 @@
     "src/meshpipeline/engineer/catalog.py",
     "src/meshpipeline/engineer/controls.py",
     "src/meshpipeline/engineer/record.py",
+    "src/meshpipeline/engineer/record_merge.py",
     "src/meshpipeline/engineer/settable.py",
     "src/meshpipeline/engineer/tools.py",
     "src/meshpipeline/engineer/ws_registry.py",
