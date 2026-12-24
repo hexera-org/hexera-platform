@@ -47,7 +47,7 @@ jobs:
         run: python -m pip install --quiet semgrep
       - name: Scan
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
           semgrep --version | tee "$REPORT_DIR/semgrep.version"
           semgrep scan --metrics=off \
@@ -78,7 +78,7 @@ jobs:
         run: python -m pip install --quiet bandit
       - name: Scan
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
           bandit --version | tee "$REPORT_DIR/bandit.version"
           bandit -r src -f json -o "$REPORT_DIR/bandit.json"; rc=$?
@@ -113,7 +113,7 @@ jobs:
           install -m 0755 gitleaks /usr/local/bin/gitleaks
       - name: Scan
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
           gitleaks version | tee "$REPORT_DIR/gitleaks.version"
           git rev-list --all --count | tee "$REPORT_DIR/gitleaks.commits-scanned"
@@ -151,7 +151,7 @@ jobs:
           install -m 0755 trufflehog /usr/local/bin/trufflehog
       - name: Scan
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
           trufflehog --version 2>&1 | tee "$REPORT_DIR/trufflehog.version"
           trufflehog git "file://$GITHUB_WORKSPACE" --only-verified --json --no-update \
@@ -189,11 +189,11 @@ jobs:
           install -m 0755 osv-scanner_linux_amd64 /usr/local/bin/osv-scanner
       - name: Scan
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
           osv-scanner --version | tee "$REPORT_DIR/osv-scanner.version"
           # requirements/*.txt are not named requirements.txt, so name them explicitly as well.
-          osv-scanner scan source --recursive --format json --output-file "$REPORT_DIR/osv-scanner.json" \
+          osv-scanner scan source --recursive --no-resolve --format json --output-file "$REPORT_DIR/osv-scanner.json" \
             -L "requirements.txt:requirements/constraints.txt" \
             -L "requirements.txt:requirements/runtime.txt" \
             -L "requirements.txt:requirements/dev.txt" \
@@ -223,7 +223,7 @@ jobs:
         run: python -m pip install --quiet pip-audit
       - name: Audit
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
           pip-audit --version | tee "$REPORT_DIR/pip-audit.version"
           fail=0
@@ -255,8 +255,9 @@ jobs:
           node-version: "22"
       - name: Audit every JS lockfile
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
+          export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
           corepack enable
           node --version | tee "$REPORT_DIR/js-audit.version"
           fail=0
@@ -301,7 +302,7 @@ jobs:
           install -m 0755 trivy /usr/local/bin/trivy
       - name: Scan
         run: |
-          set -uo pipefail
+          set +e -uo pipefail  # the runner shell is bash -e; scanners exit non-zero on findings
           mkdir -p "$REPORT_DIR"
           trivy --version | tee "$REPORT_DIR/trivy.version"
           trivy fs --scanners vuln,secret,misconfig --format json --output "$REPORT_DIR/trivy-fs.json" \
