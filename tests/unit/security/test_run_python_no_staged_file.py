@@ -41,6 +41,9 @@ def test_run_python_kills_what_the_snippet_forked(tmp_path, no_sandbox_requireme
     code = (
         "import os, time\n"
         "if os.fork() == 0:\n"
+        # detach from the output pipes so run_python's read returns while this child lives on
+        "    for fd in (0, 1, 2):\n"
+        "        os.close(fd)\n"
         "    time.sleep(2)\n"
         f"    open({str(marker)!r}, 'w').write('late')\n"
         "    os._exit(0)\n"

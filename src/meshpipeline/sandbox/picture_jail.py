@@ -231,9 +231,9 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
             return Run(False, [], printed, str(result.get("error") or "it made no mesh"), time.monotonic() - t0, True)
         pics = []
         for name in result.get("saved") or []:
-            p = _plain_file(out, Path(str(name)).name)
-            if p is not None and p.stat().st_size <= limits.picture_bytes:
-                body = p.read_bytes()
+            pic = _plain_file(out, Path(str(name)).name)
+            if pic is not None and pic.stat().st_size <= limits.picture_bytes:
+                body = pic.read_bytes()
                 if body.startswith(PNG):
                     pics.append(body)
         return Run(not result.get("error") and bool(pics), pics[: limits.pictures], printed,
