@@ -58,7 +58,8 @@ def test_while_the_run_goes_on_nothing_is_called_delivered(recorded, moment):
     run = now(got.text)
     assert run["going"] is True and run["handed_over"] is False and run["their_build"] == "#4"
     # (the run was begun once for this whole file: what it has run for grows while the tests before this one run)
-    assert before >= 27 and before - 0.06 <= run["running_for"]["minutes"] <= after + 0.06
+    # (told to a tenth of a minute, 0.05 either way, from a start that is kept to the whole second, up to 0.017 earlier)
+    assert before >= 27 and before - 0.07 <= run["running_for"]["minutes"] <= after + 0.07
     assert (run.get("step") or {}).get("name") == GOING[moment]
     assert GOING[moment] is None or run["step"]["for"]["seconds"] >= 0
     assert ("in_review" in run) is (moment in OPUS_CHOSE)

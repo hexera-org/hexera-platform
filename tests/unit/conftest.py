@@ -806,12 +806,30 @@ def _put_back(saved: list) -> None:
             setattr(mod, attr, old)
 
 
+def _load_what_composition_binds() -> None:
+    """The modules composition binds into, loaded before it runs: one that is loaded by composition itself has no value of
+    before to go back to, and its production adapter stayed bound for the whole shard."""
+    import ast
+    import importlib
+
+    from meshpipeline.runtime import composition
+    tree = ast.parse(Path(composition.__file__).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("meshpipeline"):
+            for name in (node.module, *(f"{node.module}.{a.name}" for a in node.names)):
+                try:
+                    importlib.import_module(name)
+                except ImportError:         # (a name of the module, no module of its own; or a library this tier has not)
+                    pass
+
+
 @_pytest.fixture(scope="session")
 def _composition_ports() -> list:
     try:
         from meshpipeline.runtime.composition import install_adapters
     except Exception:  # noqa: BLE001 - a tier that cannot import composition has nothing composed to put back
         return []
+    _load_what_composition_binds()
     before = _module_globals()
     try:
         install_adapters()
@@ -868,3 +886,16 @@ def _gmsh_closed_between_modules():
     _close_gmsh()
     yield
     _close_gmsh()
+
+
+# --------------------------------------------------------------------------- the STEP writer's unit goes back
+#
+# OpenCascade keeps the unit a STEP file is written in once per process. The fixtures that write a file in inches or feet
+# (tests/cad_fixtures) leave it so, and the next test that writes a STEP without naming a unit had a part 25.4 times too small.
+
+@_pytest.fixture(autouse=True)
+def _step_files_are_written_in_mm_again():
+    yield
+    static = sys.modules.get("OCP.Interface")
+    if static is not None and static.Interface_Static.CVal_s("write.step.unit") not in ("", "MM"):
+        static.Interface_Static.SetCVal_s("write.step.unit", "MM")

@@ -309,10 +309,11 @@ def _sleeps() -> None:
     time.sleep(600.0)
 
 
-@pytest.mark.parametrize("does, says", [(_dies, "ended by signal 11 (SIGSEGV)"), (_sleeps, "stood still for 2 s")])
-def test_a_tool_that_crashes_or_stands_still_ends_its_place_and_says_how(monkeypatch, does, says):
+# (a crash is told as one however long the system takes to write the dead program down: on a busy machine more than 2 s)
+@pytest.mark.parametrize("does, says, still_s", [(_dies, "ended by signal 11 (SIGSEGV)", 120.0), (_sleeps, "stood still for 2 s", 2.0)])
+def test_a_tool_that_crashes_or_stands_still_ends_its_place_and_says_how(monkeypatch, does, says, still_s):
     """One place is left as it was with how its tool ended, nothing else tried there in its stead; the other place is made."""
-    monkeypatch.setattr(liveness, "STILL_S", 2.0)
+    monkeypatch.setattr(liveness, "STILL_S", still_s)
     mesh = _plate()
     ran = _first_place_only(monkeypatch, does)
     new, info = SM.local(mesh, None, _two_places(), None)
