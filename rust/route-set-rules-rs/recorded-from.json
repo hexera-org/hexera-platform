@@ -1,0 +1,100 @@
+{
+  "unit": "src/meshpipeline/application/route_set_rules.py",
+  "files": 21,
+  "fingerprint": "09f1e59cae92d593",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/message_runs.py": "98f6cd3c6675be3bb5b1cb9ffe0d838b8c3762abf600073c263e4487594cf207",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/card_rules.py": "05a7777601552b1e69388cd7724825791a4e9fdc824b02a4819fa46c218c50a2",
+    "src/meshpipeline/application/card_view.py": "cd532f5102e79a6b945015452d993beee19777c50acf7ccda2e5ec598c71de13",
+    "src/meshpipeline/application/chat_history.py": "598c762ed857adb1f50cfd148caad04c8b0ccc780e7a90bb6ffbf799f4865d8a",
+    "src/meshpipeline/application/engineer_ask.py": "494d2ce484f20c7ad888a7458e279e5a4f148189bb7717d56cdc2f76a1627355",
+    "src/meshpipeline/application/engineer_chat.py": "35351cb6435dc1bea1539da2f7a578a72b557b8b5c7ad9f3495d6f5cab5ef23c",
+    "src/meshpipeline/application/engineer_owner.py": "6e4dc38837179942fc59d9fa7f0000f7a885b1ad8366117876fd3737f9d08104",
+    "src/meshpipeline/application/engineer_state.py": "67732a0f880527325887df7641854fcfb669aef6f4e0feea236eb8ddf98a5a0e",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/application/plan_record.py": "34ccdfb269eabd11ca355c69b8f2bcbcc4b13298842adffcf98cd087835c4db4",
+    "src/meshpipeline/application/purpose_map.py": "4ba68d1ea0b25158fa841889ab23f4460d748e48f7574e99a6b54625f7cce611",
+    "src/meshpipeline/application/route_set_rules.py": "597cfa7ee268061fc937652055ea4378e58f334f9af8e62218ec25562d27dccc",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
+    "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3",
+    "src/meshpipeline/contracts/engine_text.py": "ba6568ee3120ef0f5208adf61370390da74cfc60cb30b8c87538419716638334",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1660,
+  "cases_hash": "fc8c7d0f587b8b40",
+  "coverage": {
+    "lines": 26,
+    "reached": 26,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/route_set_rules.py",
+        "lines": 26,
+        "reached": 26,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1660,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/message_runs.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/card_rules.py",
+    "src/meshpipeline/application/card_view.py",
+    "src/meshpipeline/application/chat_history.py",
+    "src/meshpipeline/application/engineer_ask.py",
+    "src/meshpipeline/application/engineer_chat.py",
+    "src/meshpipeline/application/engineer_owner.py",
+    "src/meshpipeline/application/engineer_state.py",
+    "src/meshpipeline/application/mesh_as_table.py",
+    "src/meshpipeline/application/plan_record.py",
+    "src/meshpipeline/application/purpose_map.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/display_names.py",
+    "src/meshpipeline/contracts/element_words.py",
+    "src/meshpipeline/contracts/engine_text.py",
+    "src/meshpipeline/contracts/user_notes.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/route-set-rules-rs",
+      "--messages",
+      "--inputs",
+      "rust/route-set-rules-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

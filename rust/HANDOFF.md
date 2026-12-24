@@ -142,8 +142,9 @@ Open differences found by the socket work (2026-12-23), for the lift:
   decode their parameters as Python does (check_open_diffs.sh: 96 escaped requests agree).
 - Refunds (rate_limit.rs): Python never refunds. A refund now gives back only the keys `enforce` incremented, through a Lua
   script that never makes a negative or TTL-less key; callers should refund with `counted.clone()` rather than a fresh
-  `plan(&req)` (card_press, review_run, job_cancel, reading_stop_rules, confirm_check, chat_message, chat_history,
-  dispute_read still re-plan: a minute-boundary race and a fail-open over-refund remain there). `latin1()` reads the first
+  `plan(&req)` (card_press, review_run, job_cancel, reading_stop_rules, confirm_check still re-plan; a re-plan on a rebuilt
+  `Request` also loses its ConnectInfo, so it gives back the wrong address key; check_opus_message.sh and
+  check_chat_history.sh compare the net rate-limit count: a minute-boundary race and a fail-open over-refund remain there). `latin1()` reads the first
   of a repeated header where Python's `dict(scope["headers"])` keeps the last (pre-existing).
 - storage.rs accepts only minio-py's 200/204/206 (GCS 200/201); minio-py's urllib3 retries a 5xx up to 5 times, Rust does
   not (the create-only write tries 3 times).

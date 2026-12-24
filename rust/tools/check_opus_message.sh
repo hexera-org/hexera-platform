@@ -29,6 +29,14 @@
 # twice; rust/tools/seed_face_map.py): the session's face map seeded as the product keeps it (the check's token and
 # faces.npz, the scout's early map by the upload's digest, a map named whose object is gone, none, bytes cut off, a map of
 # another dtype, a unit only Python reads), each round tallied by what was seeded and how it was answered.
+# A share of the rounds (RUNS, default 0.2) meets a run (message._last_run): linked to the session or only on the plan's
+# approval (dispatched), going (pending/queued/running) or ended (succeeded, failed, cancelled, or no such run), now
+# and then a change run marked after it in the conversation, a dispatched id in another spelling or no id at all: a run
+# going takes the message alone and Opus is asked with it (_opus_turn's running); an ended linked run is let go
+# (release_job). A share (UNASKED, default 0.15) holds turns nobody typed (one to three, ended done, failed or stopped,
+# with or without words, still queued or thinking, some kept in the conversation already, junk keys beside them), whose
+# ended replies are kept before the message (_keep_unasked_before). Tallied: rounds answered with a run going, a run
+# let go, a run that ended, and unasked replies kept.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -87,6 +95,13 @@ OWN = [f"0a5e0000-0000-4000-8000-00000000000{i}" for i in range(1, 5)]
 SOURCES = {"0a90e000-0000-4000-8000-000000000001": "Bracket.step", "0a90e000-0000-4000-8000-000000000002": "Elbow_pipe.stp",
            "0a90e000-0000-4000-8000-000000000003": "Impeller.stl", "0a90e000-0000-4000-8000-0000000000ec": "Board.ecxml"}
 JOBS = ["0a10b000-0000-4000-8000-000000000001", "0a10b000-0000-4000-8000-000000000006"]
+#: the seed's runs still going (running, queued, queued) and ended (succeeded, failed, succeeded, failed, cancelled)
+LIVE_JOBS = ["0a10b000-0000-4000-8000-000000000004", "0a10b000-0000-4000-8000-000000000005",
+             "0a10b000-0000-4000-8000-000000000010"]
+ENDED_JOBS = ["0a10b000-0000-4000-8000-000000000001", "0a10b000-0000-4000-8000-000000000003",
+              "0a10b000-0000-4000-8000-000000000006", "0a10b000-0000-4000-8000-000000000007",
+              "0a10b000-0000-4000-8000-000000000011"]
+NO_RUN = "0a10b000-0000-4000-8000-0000000000aa"   # an id no run has
 r = random.Random(int(e.get("SEED", "41")))
 SEEDED_AT = "2026-03-05 09:00:00+00"
 
@@ -167,6 +182,51 @@ def session_row(plan_step, early=False):
             "intake_patches": patches(),
             "geometry_source_id": r.choice(list(SOURCES)[:3] * 4 + list(SOURCES)[3:] + [None]),
             "job_id": JOBS[1] if r.random() < 0.06 else None}
+
+
+def with_run(row):
+    """Now and then (RUNS) a run the message meets (message._last_run): "linked" to the session, or only on the plan's
+    approval ("dispatched"); going or ended; now and then a change run marked after it in the conversation (the newest of
+    the chain is the one read), a dispatched id in another spelling, one no run has, or no text at all. "" for none."""
+    if r.random() >= float(e.get("RUNS", "0.2")):
+        return ""
+    job = r.choice(LIVE_JOBS * 3 + ENDED_JOBS * 2)
+    how = r.choice(["linked"] * 3 + ["dispatched"] * 2)
+    if how == "linked":
+        row["job_id"] = job
+    else:
+        row["job_id"] = None
+        gate = dict(row["intake_gate"] or {})
+        approval = gate.get("approval") if isinstance(gate.get("approval"), dict) else {"status": "dispatched"}
+        gate["approval"] = {**approval, "job_id": r.choice([job] * 12 + [job.upper(), NO_RUN, "not-a-run", 5, ""])}
+        row["intake_gate"] = gate
+    if r.random() < 0.25:
+        later = r.choice(LIVE_JOBS + ENDED_JOBS + [NO_RUN, "not-a-run"])
+        row["messages"] = row["messages"] + [{"role": "assistant", "content": "The run started.", "job_id": job},
+                                             {"role": "user", "content": "make the fillet finer"},
+                                             {"role": "assistant", "content": "The change run started.", "job_id": later}]
+        how += " with a change run marked"
+    return how
+
+
+def unasked_seed(put, objs, now):
+    """Turns nobody typed (UNASKED): their keys' list and each one's slot; the keys whose ended replies are owed to the
+    conversation (done, failed or stopped, with words)."""
+    if r.random() >= float(e.get("UNASKED", "0.15")):
+        return []
+    keys = [f"{r.getrandbits(128):032x}" for _ in range(r.choice([1, 1, 2, 3]))]
+    put("engineer/extras/unasked.json", keys + ([r.choice(["", 5, None])] if r.random() < 0.15 else []))
+    owed = []
+    for i, un in enumerate(keys):
+        status = r.choice(["done", "done", "failed", "stopped", "queued", "thinking"])
+        row = {"kind": r.choice(["part read", "route set", "run ended"]), "at": now - 60 + i, "status": status}
+        if status not in ("queued", "thinking"):
+            row.update(reply=r.choice(["The part has been read.", "Round 1 is built.", "", "Stopped \u00e9"]),
+                       ended=now - 30 + r.choice([0, 5, -5]) + i)
+        put(f"engineer/extras/unasked-{un}.json", row)
+        if row.get("reply") and f"engineer/extras/unasked-{un}.json" in objs:
+            owed.append(un)
+    return owed
 
 
 RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under load"},
@@ -325,11 +385,7 @@ def store_seed(sid, plan_step, early=False, purpose=None):
                                                    [1], {"$int": "9"}, {}, {"1": {"build": 10 ** 22}, "2": float("nan")},
                                                    {"$object": {"1": {"step": "W\u00e4rme \U0001f600"}}},
                                                    {"2": {"x": {"$utf16": [1]}}, "1": "\u00e9"}]), 0.35)
-    if r.random() < 0.15:
-        un = f"{r.getrandbits(128):032x}"
-        put("engineer/extras/unasked.json", [un])
-        put(f"engineer/extras/unasked-{un}.json", {"kind": "part read", "status": r.choice(["done", "queued"]),
-                                                  "reply": "The part has been read.", "ended": now - 5})
+    objs["\0owed"] = unasked_seed(put, objs, now)
     if r.random() < 0.5:
         put("engineer/front_card.json", {"id": "c_3f9a1b2c4d5e", "kind": "plan", "revision": 2,
                                          "state": r.choice(["waiting", "approved", "withdrawn"]),
@@ -516,6 +572,7 @@ async def main():
         early = r.random() < float(e.get("EARLY", "0.4"))
         plan_step = not early and r.random() < 0.8
         row = session_row(plan_step, early)
+        ran = with_run(row)
         objs, fm_what = store_seed(sid, plan_step, early, row["purpose"]), None
         if r.random() < float(e.get("FACES", "0.2")):
             # faces picked on the model, and the session's face map as the product keeps it
@@ -529,6 +586,11 @@ async def main():
             body = body_of(sid, picked(r, names))
         else:
             body = body_of(sid)
+        owed = objs.pop("\0owed")
+        if owed and r.random() < 0.3:  # one of them kept in the conversation already
+            row["messages"] = row["messages"] + [{"role": "assistant", "content": "kept before", "reply_key": owed[0],
+                                                  "by": "mesh_engineer"}]
+            owed = owed[1:]
         seeded = set(KEY.findall(" ".join(objs) + " " + " ".join(v.decode("utf-8", "replace") for v in objs.values())))
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
@@ -563,6 +625,13 @@ async def main():
                     by.get(f"{k} before the plan step, a route kept on a message", 0) + 1
         if json.loads(body).get("context"):
             by[k + " with a context"] = by.get(k + " with a context", 0) + 1
+        if pa[0] == 200 and ran:
+            done = json.loads(pa[2]).get("done")
+            let_go = ran.startswith("linked") and pl[0][1] is None
+            what = "a run going" if done else "a linked run let go" if let_go else f"a run that ended ({ran})"
+            by[f"{k} with {what}"] = by.get(f"{k} with {what}", 0) + 1
+        if pa[0] == 200 and any(f'"reply_key": "{u}"' in pl[0][0] for u in owed):
+            by[f"{k} with unasked replies kept"] = by.get(f"{k} with unasked replies kept", 0) + 1
         if fm_what:
             by[f"{k} with faces ({fm_what})"] = by.get(f"{k} with faces ({fm_what})", 0) + 1
         if not by_rust:

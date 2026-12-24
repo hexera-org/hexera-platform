@@ -27,6 +27,12 @@ from typing import Any
 
 from meshpipeline.application.chat_history import pending_of
 from meshpipeline.application.plan_record import WHAT
+from meshpipeline.application.route_set_rules import (  # noqa: F401 - moved there; every caller reads them here
+    FOLLOW_KIND,
+    FOLLOW_TEXT,
+    follow_due,
+    follow_text,
+)
 from meshpipeline.engineer import ws_registry as REG
 from meshpipeline.engineer.tools import _tool
 
@@ -37,11 +43,6 @@ ROUTE_SET = "route_set.json"
 ASKED, DONE, FAILED = "asked", "done", "failed"
 #: the dimensionality a 2D hand-off records on the part (the value the intake, the gates and the engines read)
 TWO_D = "2D"
-#: the turn nobody typed when a turn set the route and ended with no plan on the card and no question asked
-FOLLOW_KIND = "route set"
-FOLLOW_TEXT = ("[Nobody typed this. The part is meshed for this now, from the user's words: {what}. No plan is on the card "
-               "yet. If they asked for a mesh, make the plan now and show it. Otherwise answer anything still open in one "
-               "short line, or ask what is missing. Repeat nothing they were told.]")
 
 
 def _key(session_id: str, name: str = ROUTE_SET) -> str:
@@ -89,24 +90,6 @@ def pending(session_id: str, key: str | None = None) -> dict[str, Any] | None:
 def settled(session_id: str, row: dict[str, Any], state: str) -> None:
     """The note taken (DONE) or dropped (FAILED: the session is gone)."""
     _write(session_id, {**row, "state": state, "settled_at": time.time()})
-
-
-def follow_text(row: dict[str, Any]) -> str:
-    """The follow-up turn's words for a route Opus set and meshes; "" when it does not mesh it (no follow-up)."""
-    if not row.get("opus", True):
-        return ""
-    return FOLLOW_TEXT.format(what=WHAT.get(str(row.get("analysis") or ""), "the route you set"))
-
-
-def follow_due(row: dict[str, Any], slot: dict[str, Any] | None, *, asked: bool) -> bool:
-    """WHETHER THE ONE TURN NOBODY TYPED FOLLOWS the turn that set route `row`: only when that turn left no card and
-    asked nothing (`slot`: its reply slot, `asked`: it ended on a question of Opus's) - never "the plan comes next" and
-    nothing. Never for a route Opus does not mesh, nor for a flow with through or around not said, nor when the turn
-    began while the part was being read (the chat flow's one continuation brings the plan when the reading ends)."""
-    from meshpipeline.application import engineer_chat as EC
-    if not follow_text(row) or str(row.get("analysis") or "") == "cfd" or (slot or {}).get("answered_unread"):
-        return False
-    return not EC._has_card(slot or {}) and not asked
 
 
 def _solid_stage(session_id: str) -> bool:

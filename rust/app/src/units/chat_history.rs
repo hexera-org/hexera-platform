@@ -5,9 +5,16 @@
 //! owed turns' `collect`). Every decision is a port (chat-history-rs, chat-extras-view-rs, engineer-state-rs,
 //! card-rules-rs, flow-rs, engine-text-rs, card-view-rs through units/card_view.rs); this file reads and writes.
 //!
+//! Once a turn's reply is collected as done, what it set going (`_after_reply`): the route Opus set is applied here
+//! when its keep writes no column and the part check's bookkeeping writes nothing (`_route_set`: the note settled, then
+//! the one turn nobody typed asked when it is due, opus_turn.rs `ask_unasked`; decisions route-set-rules-rs).
+//!
 //! Python's, decided before counting from reads only: a part no Opus path owns (the older routes sync their plan card,
-//! build their brief and ask their fixed question's buttons), and a turn whose collected reply would open the part
-//! check again or apply the route Opus set (`_after_reply`: the session lock, a Celery turn, several records).
+//! build their brief and ask their fixed question's buttons), a turn whose collected reply would open the part check
+//! again (`_part_again`: `reopen_part_check`, the check's own run again), and a route set Rust does not apply exactly
+//! (`route_plan`: a part Opus hands over or a 2D case, whose keep writes the conversation or the dimensionality; the
+//! naming queued or the check run again by the bookkeeping; a turn nobody typed asked on a flow through the part; a
+//! record only Python reads).
 
 use std::collections::HashMap;
 
@@ -18,6 +25,7 @@ use serde_json::{Map, Value, json};
 use sqlx::Row;
 
 use super::card_view::{self, Card, Owner, Session};
+use super::message_runs::{self, opus_turn};
 use super::projects::{to_python, unreachable_proxy};
 use crate::auth::{self, Credential};
 use crate::python_api;
@@ -54,6 +62,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         req.headers().clone(),
     );
     let counted = crate::rate_limit::plan(&req);
+    // (the plan counted with: a refund gives back exactly the keys it incremented, the caller's address included,
+    // which the request rebuilt for Python no longer carries)
+    let given_back = counted.clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
@@ -86,7 +97,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             *again.method_mut() = method;
             *again.uri_mut() = uri;
             *again.headers_mut() = headers;
-            crate::rate_limit::refund(crate::rate_limit::plan(&again)).await;
+            crate::rate_limit::refund(given_back).await;
             to_python(again).await
         }
         Err(e) => python_api::server_error("chat_history", e),
@@ -112,28 +123,295 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
     let card = card_view::card_of(&session, sid_text)
         .await
         .map_err(|_| ())?;
-    // `_after_reply` for each owed turn: a reopen of the part check or a route set waiting for it is Python's (every
-    // owed turn is looked at, whatever its reply's state: a superset of the ones collected as done)
+    // `_after_reply` for each owed turn: a reopen of the part check, or a route set not applied here, waiting for it is
+    // Python's (every owed turn is looked at, whatever its reply's state: a superset of the ones collected as done)
     let keys = owed_keys(sid_text, &messages_of(&session))
         .await
         .map_err(|_| ())?;
     for key in keys.as_array().into_iter().flatten() {
-        if sets_going(sid_text, key).await.unwrap_or(true) {
+        if sets_going(sid, sid_text, key).await.unwrap_or(true) {
             return Err(());
         }
     }
     Ok(Some((session, owner, card)))
 }
 
-/// Whether turn `key`'s reply, once collected, has something for `_after_reply` to do: the part check to open again
-/// (`again_due` "open") or the route Opus set to apply (`route_set.pending`). Python's, then.
-async fn sets_going(sid: &str, key: &Value) -> R<bool> {
+/// Whether turn `key`'s reply, once collected, has something for `_after_reply` to do that is Python's: the part check
+/// to open again (`again_due` "open"), or a route Opus set that is not applied here (`route_plan`).
+async fn sets_going(sid: uuid::Uuid, sid_text: &str, key: &Value) -> R<bool> {
+    if again_opens(sid_text, key).await? {
+        return Ok(true);
+    }
+    Ok(matches!(
+        route_plan(sid, sid_text, key).await,
+        RoutePlan::Python
+    ))
+}
+
+/// `_part_again`'s `again_due(row) == "open"` for turn `key`: Opus asked to open the part check again (Python's:
+/// `message.reopen_part_check`).
+async fn again_opens(sid: &str, key: &Value) -> R<bool> {
     let again = read_dict(sid, "part_again.json").await;
     let row = card_rules_rs::port::again_asked(again, Some(key.clone()))?;
     let due = chat_history_rs::port::again_due((!row.is_null()).then_some(row))?;
-    let route = read_dict(sid, "route_set.json").await;
-    let pending = chat_history_rs::port::pending_of(route, Some(key.clone()))?;
-    Ok(due == "open" || !pending.is_null())
+    Ok(due == "open")
+}
+
+// ------------------------------------------------------------------------------------------------ the route Opus set
+
+/// `route_set.DONE`: the note taken (`route_set.settled`).
+const ROUTE_DONE: &str = "done";
+
+/// What `chat._route_set` does for turn `key`, decided from reads alone.
+enum RoutePlan {
+    /// no note waits for this turn (`route_set.pending` is None): nothing set
+    Nothing,
+    /// applied here: a route Opus meshes whose keep writes no column of the session and whose part check bookkeeping
+    /// writes nothing (or a run is linked); the note is settled, then the one turn nobody typed is asked when it is
+    /// due (`follow`: its words), and the poll says `answer`
+    Here {
+        row: Value,
+        follow: Option<String>,
+        answer: Value,
+    },
+    /// Python's: the keep writes the conversation or the part's dimensionality (a part Opus hands over, a 2D case), the
+    /// bookkeeping queues the naming or runs the check again, the turn nobody typed would be asked on a flow through the
+    /// part (`flow_set` reads the stage), a record only Python reads, or a read Python would raise on
+    Python,
+}
+
+/// A stored engineer-chat object as Python's `_read` gives it (any failure None, a non-dict None); Err for a record only
+/// Python's `json.loads` reads.
+async fn strict_dict(sid: &str, name: &str) -> R<Option<Value>> {
+    Ok(match opus_turn::stored(&key(sid, name)).await? {
+        opus_turn::Stored::Got(v) if stored_json::dict(&v).is_some() => Some(v),
+        _ => None,
+    })
+}
+
+/// `_route_set`'s decisions for turn `key`, over the note (`route_set.pending`), the session's columns as
+/// `message.keep_route_set` reads them (route-set-rules-rs `route_kept`, the bookkeeping: opus_early.rs `quiet`), the
+/// follow-up (`follow_text`; `_follow_due` over the turn's slot and record; `EC.busy`), and what `EC.ask` reads for it.
+async fn route_plan(sid: uuid::Uuid, sid_text: &str, turn: &Value) -> RoutePlan {
+    let planned: R<RoutePlan> = async {
+        let k = key_text(turn)?.ok_or("a key holding half of a surrogate pair")?;
+        let note = strict_dict(sid_text, "route_set.json").await?;
+        let row = chat_history_rs::port::pending_of(note, Some(json!(k)))?;
+        if row.is_null() {
+            return Ok(RoutePlan::Nothing);
+        }
+        let Some(session) = card_view::session_of(sid).await? else {
+            return Ok(RoutePlan::Python); // (`keep_route_set` finds no row: the note dropped, Python's)
+        };
+        let kept = route_set_rules_rs::port::route_kept(
+            row.clone(),
+            Value::Array(py_list(&session.fields["messages"])?),
+            session.fields["dimensionality"].clone(),
+            session.fields["job_id"].clone(),
+        )?;
+        if !kept["messages"].is_null() || !kept["dimensionality"].is_null() {
+            return Ok(RoutePlan::Python);
+        }
+        if vocabulary_rs::port::truthy(&kept["bookkeeping"])
+            && !message_runs::opus_early::quiet(sid_text, &session).await?
+        {
+            return Ok(RoutePlan::Python);
+        }
+        let answer = route_set_rules_rs::port::route_answer(row.clone())?;
+        let words = route_set_rules_rs::port::follow_text(row.clone())?;
+        let nothing_more = |row, answer| RoutePlan::Here {
+            row,
+            follow: None,
+            answer,
+        };
+        if words.is_empty() {
+            return Ok(nothing_more(row, answer));
+        }
+        // `_follow_due`: the turn's slot (`EC.slot`) and whether it ended on a question (`CX.turn_record`)
+        let slot = if k.is_empty() {
+            None
+        } else if let Some(own) = strict_dict(sid_text, &format!("reply/{k}.json")).await? {
+            Some(own)
+        } else {
+            let old = strict_dict(sid_text, "owed.json").await?;
+            let row = engineer_state_rs::port::slot_of(json!(k), None, old)?;
+            (!row.is_null()).then_some(row)
+        };
+        let asked = strict_dict(sid_text, &format!("extras/turn-{k}.json"))
+            .await?
+            .and_then(|r| r.get("asked").cloned())
+            .is_some_and(|a| vocabulary_rs::port::truthy(&a));
+        if !route_set_rules_rs::port::follow_due(row.clone(), slot, asked)? {
+            return Ok(nothing_more(row, answer));
+        }
+        // (`EC.busy` and `EC.ask` read the latest view: one only Python reads is Python's)
+        let latest = opus_turn::owed(sid_text).await?;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|e| e.to_string())?
+            .as_secs_f64();
+        if engineer_state_rs::port::going_at((!latest.is_null()).then_some(latest), now)? {
+            return Ok(nothing_more(row, answer));
+        }
+        // the turn is asked on the session read again when Opus owns it (`EC.owns`): what `EC.ask` reads reads here
+        // (`EC.owns` never raises: an owner Rust cannot read is Python's to decide)
+        let owner = card_view::owner_of(&session, sid_text).await?;
+        if owner.opus.is_none() {
+            return Ok(RoutePlan::Python);
+        }
+        if owner.opus == Some(true) {
+            let f = &session.fields;
+            if engineer_owner_rs::port::flow_through_data(f.clone()).unwrap_or(false)
+                && f["analysis"] == json!("internal_cfd")
+            {
+                return Ok(RoutePlan::Python);
+            }
+            opus_turn::stored(&key(sid_text, "extras/unasked.json")).await?;
+        }
+        Ok(RoutePlan::Here {
+            row,
+            follow: Some(words),
+            answer,
+        })
+    }
+    .await;
+    planned.unwrap_or(RoutePlan::Python)
+}
+
+/// `chat._route_set` for turn `key`, once its reply was kept: the note applied as planned under the session's row lock
+/// (`message.keep_route_set`: nothing written to the row), settled (`route_set.settled`, DONE), then the one turn nobody
+/// typed asked when it is due on the session read again, when the caller's scope holds it and Opus owns it
+/// (`EC.ask(kind=FOLLOW_KIND)`). Ok(None) when the plan made under the lock is Python's (nothing written); else what
+/// the poll says of it (None: nothing set, or a failure `_route_set`'s `try` turns into nothing, logged).
+async fn route_set(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    key: &Value,
+) -> R<Option<Option<Value>>> {
+    // `keep_route_set`'s `get_for_update`: the plan is made while the row is held (its reads go through other
+    // connections); nothing is written to the row. A database failure here is `_route_set`'s `try`: nothing set.
+    let locked: R<RoutePlan> = async {
+        let pool = crate::db::pool().ok_or("database settings unreadable")?;
+        let col = |e: sqlx::Error| e.to_string();
+        let mut tx = pool.begin().await.map_err(col)?;
+        let held: Option<uuid::Uuid> = sqlx::query_scalar(
+            "SELECT id FROM chat_sessions WHERE chat_sessions.id = $1 FOR UPDATE",
+        )
+        .bind(sid)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(col)?;
+        let plan = match held {
+            None => RoutePlan::Python,
+            Some(_) => route_plan(sid, sid_text, key).await,
+        };
+        if matches!(plan, RoutePlan::Here { .. }) {
+            tx.commit().await.map_err(col)?;
+        } else {
+            tx.rollback().await.map_err(col)?;
+        }
+        Ok(plan)
+    }
+    .await;
+    let (row, follow, answer) = match locked {
+        Ok(RoutePlan::Nothing) => return Ok(Some(None)),
+        Ok(RoutePlan::Python) => return Ok(None),
+        Ok(RoutePlan::Here {
+            row,
+            follow,
+            answer,
+        }) => (row, follow, answer),
+        Err(e) => {
+            eprintln!("chat: the route Opus set was not applied - session={sid_text}: {e}");
+            return Ok(Some(None));
+        }
+    };
+    settled(sid_text, &row, ROUTE_DONE).await;
+    let Some(words) = follow else {
+        return Ok(Some(Some(answer)));
+    };
+    let asked: R<()> = async {
+        let held = if card_view::owned(p, sid).await? {
+            card_view::session_of(sid).await?
+        } else {
+            None
+        };
+        let Some(held) = held else { return Ok(()) };
+        let owner = card_view::owner_of(&held, sid_text).await?;
+        if owner.opus != Some(true) {
+            return Ok(());
+        }
+        opus_turn::ask_unasked(
+            p,
+            sid_text,
+            &held,
+            &owner,
+            &words,
+            route_set_rules_rs::port::FOLLOW_KIND,
+        )
+        .await?;
+        Ok(())
+    }
+    .await;
+    match asked {
+        Ok(()) => Ok(Some(Some(answer))),
+        Err(e) => {
+            eprintln!("chat: the route Opus set was not applied - session={sid_text}: {e}");
+            Ok(Some(None))
+        }
+    }
+}
+
+/// `route_set.settled(sid, row, state)`: the note written again with its state and when (`json.dumps`, as `_write`
+/// writes it). Never fails (`_write` logs).
+async fn settled(sid: &str, row: &Value, state: &str) {
+    let mut row = stored_json::from_port(row.clone());
+    if let Value::Object(m) = &mut row {
+        m.insert("state".into(), json!(state));
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64());
+        m.insert("settled_at".into(), json!(now));
+    }
+    let body = stored_json::dumps(&row);
+    if let Err(e) = crate::storage::put_bytes(
+        &key(sid, "route_set.json"),
+        body.into_bytes(),
+        "application/json",
+    )
+    .await
+    {
+        eprintln!("route set: the note was not kept - session={sid}: {e}");
+    }
+}
+
+/// `chat._after_reply` for a turn whose reply was collected as done: `_part_again` (a reopen is Python's: None; any
+/// other answer is drawn without a write), then `_route_set`, and what the poll says of both. None (Python's, nothing
+/// written by it) for a reopen, or a route set the plan under the lock leaves to Python.
+async fn after_reply(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    key: &Value,
+) -> R<Option<Value>> {
+    let row = card_rules_rs::port::again_asked(
+        read_dict(sid_text, "part_again.json").await,
+        Some(key.clone()),
+    )?;
+    let row = (!row.is_null()).then_some(row);
+    let due = chat_history_rs::port::again_due(row.clone())?;
+    let again = match due.as_str() {
+        "" => None,
+        "open" => return Ok(None),
+        _ => Some(chat_history_rs::port::again_answer(
+            row.unwrap_or(Value::Null),
+        )?),
+    };
+    let Some(route) = route_set(p, sid, sid_text, key).await? else {
+        return Ok(None);
+    };
+    chat_history_rs::port::after_reply_of(route, again).map(Some)
 }
 
 fn messages_of(session: &Session) -> Value {
@@ -193,7 +471,7 @@ async fn history(
             0
         }
     };
-    let (owed_key, kept_owed) = match keep_owed(sid, sid_text, &messages).await {
+    let (owed_key, kept_owed) = match keep_owed(p, sid, sid_text, &messages).await {
         Ok(Some(got)) => got,
         Ok(None) => return Ok(None),
         Err(e) => {
@@ -274,7 +552,11 @@ async fn history(
 
 /// `engineer_chat.keep_unasked`: each ended turn nobody typed whose reply the conversation does not hold yet, kept now
 /// in the order they ended. How many were kept.
-async fn keep_unasked(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<usize> {
+pub(in crate::units) async fn keep_unasked(
+    sid: uuid::Uuid,
+    sid_text: &str,
+    messages: &Value,
+) -> R<usize> {
     // `chat_extras._unasked_rows`
     let mut rows = Vec::new();
     if let Some(Value::Array(keys)) = read(sid_text, "extras/unasked.json").await {
@@ -314,8 +596,15 @@ async fn keep_unasked(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<us
 
 /// `chat._keep_owed`: each owed turn collected in order (`engineer_chat.collect`); (the key still being answered or
 /// null, whether a finished reply was kept now).
-/// None when a turn's reply, ended since the check before counting, has a reopen or a route set waiting (Python's).
-async fn keep_owed(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<Option<(Value, bool)>> {
+/// Each turn collected as done has what it set going done (`_after_reply`).
+/// None when a turn's reply, ended since the check before counting, has a reopen or a route set waiting that is
+/// Python's (nothing written for it: the replies kept before are kept once).
+async fn keep_owed(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    messages: &Value,
+) -> R<Option<(Value, bool)>> {
     let keys = owed_keys(sid_text, messages).await?;
     if !vocabulary_rs::port::truthy(&keys) {
         return Ok(Some((Value::Null, false)));
@@ -326,7 +615,9 @@ async fn keep_owed(sid: uuid::Uuid, sid_text: &str, messages: &Value) -> R<Optio
             return Ok(None);
         };
         let status = status_of(&got)?;
-        // ("done": `_after_reply`, which `collect` found has nothing to do)
+        if status == "done" && after_reply(p, sid, sid_text, key).await?.is_none() {
+            return Ok(None);
+        }
         collected.push(json!([key, status]));
     }
     let got = chat_history_rs::port::owed_result(json!(collected))?;
@@ -367,7 +658,7 @@ async fn collect(
         return chat_history_rs::port::with_doing(answer.clone(), words).map(Some);
     }
     // (an error here, which the look before counting read as Python's, hands over too: nothing is written yet)
-    if !ready || sets_going(sid_text, key).await.unwrap_or(true) {
+    if !ready || sets_going(sid, sid_text, key).await.unwrap_or(true) {
         return Ok(None);
     }
     let (status, row) = (step["status"].clone(), step["row"].clone());
@@ -441,13 +732,13 @@ async fn going(sid_text: &str, key: &Value) -> R<bool> {
 
 /// Whether an ended turn of this part is answered here: the part is Opus's, its card reads here before counting
 /// (`card_view::card_of`), and no reopen of the part check or route set waits for turn `key`.
-async fn ready_for(session: &Session, sid_text: &str, key: &Value) -> bool {
+async fn ready_for(session: &Session, sid: uuid::Uuid, sid_text: &str, key: &Value) -> bool {
     let Ok(owner) = card_view::owner_of(session, sid_text).await else {
         return false;
     };
     owner.opus == Some(true)
         && card_view::card_of(session, sid_text).await.is_ok()
-        && !sets_going(sid_text, key).await.unwrap_or(true)
+        && !sets_going(sid, sid_text, key).await.unwrap_or(true)
 }
 
 /// A collected answer's status, `str(res.get("status") or "")`.
@@ -651,7 +942,7 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
     // `_after_reply` in Python either (`collect` answers before them): answered here on any part. (One that ends between
     // this look and the collect is handed over before anything is written: `collect`.)
     let ready = match &peeked {
-        Some(session) => ready_for(session, &sid_text, &key).await,
+        Some(session) => ready_for(session, sid, &sid_text, &key).await,
         None => true,
     };
     if !ready && !going(&sid_text, &key).await.unwrap_or(false) {
@@ -663,6 +954,9 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
         req.headers().clone(),
     );
     let counted = crate::rate_limit::plan(&req);
+    // (the plan counted with: a refund gives back exactly the keys it incremented, the caller's address included,
+    // which the request rebuilt for Python no longer carries)
+    let given_back = counted.clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
@@ -692,7 +986,7 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
             *again.method_mut() = method;
             *again.uri_mut() = uri;
             *again.headers_mut() = headers;
-            crate::rate_limit::refund(crate::rate_limit::plan(&again)).await;
+            crate::rate_limit::refund(given_back).await;
             to_python(again).await
         }
         Err(e) => python_api::server_error("chat_history", e),
@@ -712,33 +1006,12 @@ async fn reply_of(
         return Ok(None);
     };
     if got.get("status") == Some(&json!("done")) {
-        // `_after_reply`: `_part_again` then `_route_set`, read again after the keep
-        let row = card_rules_rs::port::again_asked(
-            read_dict(sid_text, "part_again.json").await,
-            Some(key.clone()),
-        )?;
-        let row = (!row.is_null()).then_some(row);
-        let due = chat_history_rs::port::again_due(row.clone())?;
-        let again = match due.as_str() {
-            "" => None,
-            "open" => return Ok(None),
-            _ => Some(chat_history_rs::port::again_answer(
-                row.unwrap_or(Value::Null),
-            )?),
-        };
-        // (`_route_set` never raises: an error reads as nothing set)
-        let pending = chat_history_rs::port::pending_of(
-            read_dict(sid_text, "route_set.json").await,
-            Some(key.clone()),
-        )
-        .unwrap_or(Value::Null);
-        if !pending.is_null() {
+        // `_after_reply`: `_part_again` then `_route_set`, read again after the keep (a reopen, or a route set the
+        // plan made under the lock leaves to Python, is handed over with nothing of it written)
+        let Some(more) = after_reply(p, sid, sid_text, key).await? else {
             return Ok(None);
-        }
-        got = chat_history_rs::port::with_more(
-            got,
-            chat_history_rs::port::after_reply_of(None, again)?,
-        )?;
+        };
+        got = chat_history_rs::port::with_more(got, more)?;
     }
     if !chat_history_rs::port::reply_ended(got.clone())? {
         return Ok(Some(stored_json::from_port(got)));

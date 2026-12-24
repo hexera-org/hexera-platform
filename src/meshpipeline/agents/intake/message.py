@@ -1796,28 +1796,24 @@ async def keep_route_set(session_id, row: dict, *, session_repo, db_factory) -> 
     is marked so on the user's own message (purpose_map.with_route_set), a 2D case with its dimensionality, where the
     older routes read them. A part it meshes: a 2D hand-off of its own is taken back, and a part check that waited for
     the route is queued. False when the session is gone."""
-    from meshpipeline.application import purpose_map as pm
+    from meshpipeline.application.route_set_rules import route_kept
     async with db_factory() as db:
         locked = await session_repo.get_for_update(db, session_id)
         if locked is None:
             return False
         messages = list(getattr(locked, "messages", None) or [])
-        if not row.get("opus", True):
-            dim = str(row.get("dimensionality") or "")
-            await session_repo.set_messages(db, session_id, pm.with_route_set(
-                messages, str(row.get("analysis") or ""), opus=False, dimensionality=dim))
-            if dim.upper() == pm.TWO_D:
-                # A 2D CASE OPUS HANDED OVER (wave 4 decision 4): recorded on the part, as the kept 2D route reads it
-                await session_repo.set_dimensionality(db, session_id, pm.TWO_D)
-        else:
-            if str(getattr(locked, "dimensionality", "") or "").upper() == pm.TWO_D and any(
-                    isinstance(m, dict) and m.get(pm.DIMENSIONALITY_SET) == pm.TWO_D for m in messages):
-                # (Opus set another route over its own 2D hand-off: the 2D it recorded goes with it)
-                await session_repo.set_dimensionality(db, session_id, "")
-            if not getattr(locked, "job_id", None):
-                await _part_check_bookkeeping(db, locked, owner_id=str(locked.owner_id),
-                                              organization_id=str(getattr(locked, "organization_id", "") or ""),
-                                              messages=messages)
+        # (a part Opus handed over: marked on the user's message; A 2D CASE OPUS HANDED OVER, wave 4 decision 4: recorded
+        # on the part, as the kept 2D route reads it; Opus set another route over its own 2D hand-off: the 2D it recorded
+        # goes with it - application/route_set_rules.route_kept)
+        kept = route_kept(row, messages, getattr(locked, "dimensionality", ""), getattr(locked, "job_id", None))
+        if kept["messages"] is not None:
+            await session_repo.set_messages(db, session_id, kept["messages"])
+        if kept["dimensionality"] is not None:
+            await session_repo.set_dimensionality(db, session_id, kept["dimensionality"])
+        if kept["bookkeeping"]:
+            await _part_check_bookkeeping(db, locked, owner_id=str(locked.owner_id),
+                                          organization_id=str(getattr(locked, "organization_id", "") or ""),
+                                          messages=messages)
         await db.commit()
     return True
 

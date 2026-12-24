@@ -51,7 +51,7 @@ async fn progress(sid: &str) -> R<Value> {
 
 /// Whether `_part_check_bookkeeping` writes nothing for this turn (`session`: the locked session's columns, the
 /// message appended, as `_route_said` reads them). Reads only. Err where only Python reads what is stored.
-pub(super) async fn quiet(sid: &str, session: &Session) -> R<bool> {
+pub(in crate::units) async fn quiet(sid: &str, session: &Session) -> R<bool> {
     // `hold_applies`: the confirmation first (any failure but ObjectNotFound raises), then the naming's marker, the
     // worker's record and the check
     let confirmed = match crate::storage::read_object(&check_key(sid, "confirmed.json")).await {

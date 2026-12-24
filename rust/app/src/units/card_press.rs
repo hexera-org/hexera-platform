@@ -739,7 +739,11 @@ fn change_here(sid: &str, asked: &Pressing, session: &Session, card: &Card) -> R
 /// else the one its approval dispatched (`chat_history._dispatched_job_id`), then the newest change run marked after it
 /// in the conversation (`message._run_chain`). None before any run. Err (Python's) where Python raises reading the
 /// columns, or where `uuid.UUID` reads a text with characters past ASCII.
-fn last_run(job: Option<String>, messages: &Value, gate: &Value) -> Result<Option<String>, String> {
+pub(in crate::units) fn last_run(
+    job: Option<String>,
+    messages: &Value,
+    gate: &Value,
+) -> Result<Option<String>, String> {
     // `dict(locked.intake_gate or {})`, read whatever the run
     let gate = match gate {
         g if !vocabulary_rs::port::truthy(g) => serde_json::Map::new(),
@@ -896,7 +900,7 @@ async fn changed(
 /// Whether the run is still going (`job_state.is_active` of its status; a run not kept is not), read in the lock's
 /// transaction as `JobRepository.get_internal` reads it. None where Python raises reading the rest of it
 /// (`run_facts.of_final_result`: a final result that is no dict).
-async fn live(
+pub(in crate::units) async fn live(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     run: &str,
 ) -> Result<Option<bool>, String> {

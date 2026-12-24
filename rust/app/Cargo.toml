@@ -77,6 +77,7 @@ card-form-save-rs = { path = "../card-form-save-rs", default-features = false }
 card-form-edit-rs = { path = "../card-form-edit-rs", default-features = false }
 card-part-rows-rs = { path = "../card-part-rows-rs", default-features = false }
 chat-history-rs = { path = "../chat-history-rs", default-features = false }
+route-set-rules-rs = { path = "../route-set-rules-rs", default-features = false }
 flow-rs = { path = "../flow-rs", default-features = false }
 engine-text-rs = { path = "../engine-text-rs", default-features = false }
 confirm-scale-rs = { path = "../confirm-scale-rs", default-features = false }

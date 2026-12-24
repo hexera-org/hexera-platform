@@ -133,6 +133,7 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application.route_set_rules import route_answer
     from meshpipeline.engineer.ws_tools import route_set as RS
     sid = str(session_id)
     try:
@@ -152,7 +153,7 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
                 held = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
             if held is not None and await asyncio.to_thread(EC.owns, held):
                 await asyncio.to_thread(EC.ask, held, owner_id=owner_id, kind=RS.FOLLOW_KIND, text=follow)
-        return {"restage": True} if row.get("was") and row["was"] != row.get("analysis") else {}
+        return route_answer(row)
     except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the request stays kept; the next read applies it
         logger.warning("chat: the route Opus set was not applied - session=%s", session_id, exc_info=True)
         return None

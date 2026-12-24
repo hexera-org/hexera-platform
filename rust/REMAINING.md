@@ -27,10 +27,11 @@ Partly in Rust (the main cases still handed to Python):
 - `GET parts/{sid}/studies/{id}` and `/graph` on a running study (get_study reaps it), `POST .../stop` on a live
   study: the study engine (stop_study, study_ended hooks, the pool's pump).
 - `POST /api/v1/chat/message`: kept faces (opus_turn takes no faces; the refusal of faces not on the map is in Rust) and attachments; parts Opus does not own (agents/intake model
-  calls); runs going or dispatched, ended unasked turns, a card or plan record that writes first, run_check_again,
-  queue_naming.
-- `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_after_reply`
-  (`_part_again` reopen, `_route_set` apply).
+  calls); the bookkeeping's run_check_again and queue_naming (geometry_check.run_again, the naming enqueue); a card or
+  plan record that writes first.
+- `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_after_reply`'s
+  `_part_again` reopen (reopen_part_check -> run_check_again), and a route set that hands the part over, takes a 2D case
+  back, or whose bookkeeping queues the naming or reruns the check.
 - `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own (older-route card sync),
   card_part.settle_record, stage_inputs._stage restage, a Save of `part.*` rows.
 - `POST .../card/approve` and `/change`: parts Opus does not own, a region swarm's trials, a study whose read reaps

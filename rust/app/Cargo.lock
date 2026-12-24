@@ -3109,6 +3109,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "route-set-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "engineer-state-rs",
+ "mimalloc",
+ "purpose-map-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "rsa"
 version = "0.9.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3282,6 +3296,7 @@ dependencies = [
  "repair-report-rs",
  "reqwest",
  "review-rerun-rs",
+ "route-set-rules-rs",
  "run-ended-rs",
  "run-of-rs",
  "run-owner-rs",

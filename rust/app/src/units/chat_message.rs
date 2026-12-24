@@ -217,27 +217,11 @@ enum Peek {
 }
 
 /// `chat_extras.unasked_done(sid)` is not empty: a turn nobody typed has ended, so `_keep_unasked_before` keeps its reply
-/// first (the reads opus_turn.rs `unasked_done` makes, private there). Err for a record only Python reads.
+/// first (opus_turn.rs `unasked_done`). Err for a record only Python reads.
 async fn unasked_ended(sid: &str) -> Result<bool, String> {
-    use super::opus_turn::{Stored, key, key_text, stored};
-    let mut rows = Vec::new();
-    if let Stored::Got(Value::Array(keys)) = stored(&key(sid, "extras/unasked.json")).await? {
-        for k in keys {
-            let Some(k) = key_text(&k)? else { continue };
-            if k.is_empty() {
-                continue; // (`unasked(sid, "")` is None)
-            }
-            if let Stored::Got(v) = stored(&key(sid, &format!("extras/unasked-{k}.json"))).await?
-                && crate::stored_json::dict(&v).is_some()
-                && let Value::Object(mut got) = v
-            {
-                got.insert("key".into(), json!(k));
-                rows.push(Value::Object(got));
-            }
-        }
-    }
-    let ended = chat_extras_view_rs::port::ended_in_order(json!(rows))?;
-    Ok(vocabulary_rs::port::truthy(&ended))
+    Ok(vocabulary_rs::port::truthy(
+        &super::opus_turn::unasked_done(sid).await?,
+    ))
 }
 
 /// `_keep_unasked_before` then `_picked_faces` on a session in the caller's scope: the line the send is refused with
