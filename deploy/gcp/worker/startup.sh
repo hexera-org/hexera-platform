@@ -188,7 +188,9 @@ for pair in "POSTGRES_PASSWORD:postgres-password-secret" \
             "MINIO_SECRET_KEY:minio-secret-key-secret" \
             "DEEPINFRA_API_KEY:deepinfra-api-key-secret" \
             "OPENAI_API_KEY:openai-api-key-secret" \
-            "ANTHROPIC_API_KEY:anthropic-api-key-secret"; do
+            "ANTHROPIC_API_KEY:anthropic-api-key-secret" \
+            "MESH_API_KEY:mesh-api-key-secret" \
+            "USER_TOKEN_SECRET:user-token-secret-secret"; do
   var="${pair%%:*}"; key="${pair##*:}"
   name="$(md "${key}" || true)"
   [ -n "${name}" ] || continue          # a credential this deployment does not use
