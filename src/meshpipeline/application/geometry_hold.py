@@ -40,6 +40,18 @@ THERMAL_WAIT_REPLY = (
 #: What the confirm sends as the user's turn so the intake picks up where the hold left it.
 CONTINUE_TEXT = "I confirmed the geometry check. Go on."
 
+# The check-failed line, its buttons and the two readings of the answer to it live in application/check_again (pure);
+# imported back so every caller keeps its address.
+from meshpipeline.application.check_again import (  # noqa: E402,F401 - moved; the old address stands
+    CARRY_ON,
+    CHECK_AGAIN,
+    CHECK_FAILED_CHOICES,
+    CHECK_FAILED_LINE,
+    _fold,
+    asks_check_again,
+    carried_on,
+)
+
 # How long a naming holds the chat, the rule itself and when a failed check can run again live with the check's time
 # box (application/check_hold); imported back so every caller keeps its address.
 from meshpipeline.application.check_hold import (  # noqa: E402,F401 - moved; the old address stands
@@ -48,38 +60,6 @@ from meshpipeline.application.check_hold import (  # noqa: E402,F401 - moved; th
     _can_check_again,
     hold_decision,
 )
-
-#: WHAT THE CHAT SAYS WHEN THE PART CHECK DID NOT FINISH (after its one automatic rerun, if its worker went
-#: away), with two buttons (purpose_map.choices_for): run it again, or go on without it.
-CHECK_FAILED_LINE = "The part check did not finish. Check it again, or carry on without it."
-CHECK_AGAIN, CARRY_ON = "Check again", "Carry on without the part check"
-CHECK_FAILED_CHOICES = ((CHECK_AGAIN, CHECK_AGAIN), ("Carry on without it", CARRY_ON))
-
-
-def _fold(text: str) -> str:
-    return " ".join("".join(c if c.isalnum() else " " for c in str(text or "").lower()).split())
-
-
-def asks_check_again(text: str) -> bool:
-    """The user's words ask to run the part check again ("Check again", "try the check again", "retry"). Only on the
-    routes with no Opus path (agents/intake/message._settle_geometry_hold): on Opus's part Opus reads the words and runs
-    the check again with its reopen_part_check (message.reopen_part_check)."""
-    said = _fold(text)
-    return said in ("check again", "retry", "try again", "rerun", "re run", "run it again", "check it again") or (
-        "again" in said.split() and any(w in said.split() for w in ("check", "checking", "retry", "run", "try")))
-
-
-def carried_on(messages: list[dict] | None) -> bool:
-    """Whether the user went on without the failed check: after the check-failed line, they answered anything
-    but "check again" (the button, or their own words - a second message never meets the same line)."""
-    said = list(messages or [])
-    last = max((i for i, m in enumerate(said) if m.get("role") == "assistant"
-                and str(m.get("content") or "").strip() == CHECK_FAILED_LINE), default=None)
-    if last is None:
-        return False
-    return any(m.get("role") == "user" and str(m.get("content") or "").strip()
-               and not asks_check_again(str(m.get("content"))) for m in said[last + 1:])
-
 
 #: What a message sent while an FEA part is still being checked is answered with: the stage step's line.
 FEA_WAIT_REPLY = HOLD_REPLY

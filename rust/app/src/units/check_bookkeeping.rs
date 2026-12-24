@@ -51,7 +51,7 @@ fn now() -> f64 {
 }
 
 /// Why a read is Python's: it raises there, or only Python reads it.
-enum Read {
+pub(in crate::units) enum Read {
     Raises(String),
     Python(String),
 }
@@ -97,7 +97,7 @@ async fn progress(sid: &str) -> Result<Value, Read> {
 
 /// Whether the part's confirmation is stored (`get_bytes` of `confirmed.json`; None for a failure other than
 /// `ObjectNotFound`, which raises in `hold_applies` and is False in `stage_settles_unit`).
-async fn confirmed(sid: &str) -> Option<bool> {
+pub(in crate::units) async fn confirmed(sid: &str) -> Option<bool> {
     match crate::storage::read_object(&check_key(sid, "confirmed.json")).await {
         Ok(_) => Some(true),
         Err(ReadError::NotFound) => Some(false),
@@ -107,7 +107,7 @@ async fn confirmed(sid: &str) -> Option<bool> {
 
 /// The three documents `hold_applies` reads after the confirmation: (the naming's marker, the worker's record, the
 /// check), in its order.
-async fn documents(sid: &str) -> Result<(Value, Value, Value), Read> {
+pub(in crate::units) async fn documents(sid: &str) -> Result<(Value, Value, Value), Read> {
     let requested = raising(sid, "naming.json").await?;
     let progress = progress(sid).await?;
     let check = raising(sid, "scout.json").await?;
@@ -115,7 +115,7 @@ async fn documents(sid: &str) -> Result<(Value, Value, Value), Read> {
 }
 
 /// `geometry_hold.stage_settles_unit(sid)`: a check under way or ready and not yet confirmed (any failure is False).
-async fn stage_settles_unit(sid: &str) -> Result<bool, Read> {
+pub(in crate::units) async fn stage_settles_unit(sid: &str) -> Result<bool, Read> {
     if confirmed(sid).await != Some(false) {
         return Ok(false);
     }

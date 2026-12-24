@@ -19,7 +19,7 @@
 #     Retry-After, a malformed body, a dropped connection, a stream past the route's timeout; a tool's name in the
 #     words;
 # and the message is words (plain, non-ASCII, quotes, asking about the part's look, now and then a NUL).
-# Two more kinds of round (RUN_W / UNIT_W / CHECK_W weigh the three) seed a part with no run: the file's unit all the
+# Two more kinds of round (RUN_W / UNIT_W / CHECK_W / HOLD_W weigh the four) seed a part with no run: the file's unit all the
 # part check waits for (`_settle_unit_that_holds` -> `_before_route_reply` -> `reply_writer.unit_holds`, the unit question
 # after the reply), or the check being drawn with the naming's marker (`_settle_geometry_hold` "wait" ->
 # `_while_checking_reply` -> `reply_writer.while_checking`), with the check's size and unit reading, the plan's reads the
@@ -35,17 +35,32 @@
 # Each round also reads the part's card first (`GET /api/v1/chat/card/{sid}`, card_press.current: on a kept part the
 # older routes' card sync, writing nothing or putting the plan's card up or taking it back): status, body and the store
 # compared when Rust answered, the status alone when Python did.
+# Both kinds of round carry, now and then (PARTS weighs it), a real parts table in the check's facts (`part_words`, or
+# inside the FEA measure; plates, blocks, hole groups, bores and flanges, now and then an odd stored value) with the parts
+# model the real producer makes of it beside it (render/part_model.model_payload; or none, cut off, without its spots,
+# its order turned round, another table's, no dict, holding a NaN): `model_spec.facts_of`'s measured bodies, boxes and
+# holes in the note (the part's names, the part's facts) and in the check's own facts (`measured_facts` over the table).
+# A fourth kind of round (HOLD_W) seeds a part with no run whose words reach the hold's own turn
+# (`_settle_geometry_hold` with no writer): the check pending, scouted or ready with or without the naming's marker
+# (asked a moment ago, long ago, withdrawn), failed for each reason (its worker gone, too long, could not start,
+# unreadable), with and without its one rerun, its worker's beats, a thermal check with its headline, the unit bound to
+# the session or not, the check-failed line in the conversation with answers after it, the purpose question last, and
+# words owed an answer or not, asking for the check again or going on without it. With a geometry service (GS=1, the
+# default; runtime/geometry_service.py beside the front door, ADR-012) Rust runs a step again or queues the naming
+# through it; every Celery queue is then compared too (each message decoded, fresh ids and times blanked). GS=0 leaves
+# those writes to Python.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
-FAKE="${MODELS_FAKE_PORT:-18354}" PY_PORT="${PY_PORT:-18322}" RS_PORT="${RS_PORT:-18422}"
+FAKE="${MODELS_FAKE_PORT:-18354}" PY_PORT="${PY_PORT:-18322}" RS_PORT="${RS_PORT:-18422}" GS_PORT="${GS_PORT:-18432}"
+GS="${GS:-1}"
 IT_ENV="$(mktemp -p "$LOGS" intake-turn-env.XXXX)"
 # a made-up key, every provider and the web search at the fake one; two short attempts on the intake route (the chat
 # writer's), small backoffs, breakers that never open across rounds, the decision cache as deployed (reuse)
-{ grep -v '^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|WEB_SEARCH\)_BASE_URL=\|^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|TAVILY\)_API_KEY=\|^MESH_API_KEY=\|^INTAKE_\|^CHAT_\|^CIRCUIT_\|^LANGFUSE_\|^AI_DECISION_CACHE=' "$ENV_FILE"
+{ grep -v '^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|WEB_SEARCH\)_BASE_URL=\|^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|TAVILY\)_API_KEY=\|^MESH_API_KEY=\|^INTAKE_\|^CHAT_\|^CIRCUIT_\|^LANGFUSE_\|^AI_DECISION_CACHE=\|^GEOMETRY_SERVICE_' "$ENV_FILE"
   for p in OPENAI ANTHROPIC DEEPINFRA; do
     case $p in ANTHROPIC) echo "ANTHROPIC_BASE_URL=http://127.0.0.1:$FAKE/anthropic";;
       *) echo "${p}_BASE_URL=http://127.0.0.1:$FAKE/$(echo $p | tr A-Z a-z)/v1";; esac
@@ -53,11 +68,13 @@ IT_ENV="$(mktemp -p "$LOGS" intake-turn-env.XXXX)"
   done
   echo "WEB_SEARCH_BASE_URL=http://127.0.0.1:$FAKE/search"; echo 'TAVILY_API_KEY='
   echo 'INTAKE_MAX_ATTEMPTS=2'; echo 'INTAKE_TIMEOUT=2.0'; echo 'INTAKE_BACKOFF_BASE=0.05'; echo 'INTAKE_BACKOFF_MAX=0.1'
-  echo 'CIRCUIT_FAILURE_THRESHOLD=100000'; } > "$IT_ENV"
+  echo 'CIRCUIT_FAILURE_THRESHOLD=100000'
+  if [ "$GS" = 1 ]; then echo "GEOMETRY_SERVICE_URL=http://127.0.0.1:$GS_PORT"; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'
+  else echo 'GEOMETRY_SERVICE_URL='; fi; } > "$IT_ENV"
 set -a; . "$IT_ENV"; . "$ROOT/rust/tools/record.env"; set +a
 export HEXERA_RECORD_ENV="$IT_ENV" FALLBACKS="$LOGS/intake-turn-fallbacks.log" ROOT FAKE PY_PORT RS_PORT
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in $PY_PORT $RS_PORT $FAKE; do
+for port in $PY_PORT $RS_PORT $FAKE $GS_PORT; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -68,18 +85,26 @@ cd "$ROOT"
 setsid "$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/it-fake.log" 2>&1 & FK=$!
 setsid "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/it-python.log" 2>&1 & PY=$!
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" setsid "$ROOT/rust/app/target/debug/run_api" >"$LOGS/it-rust.log" 2>&1 & RS=$!
-trap 'kill -TERM -- -$FK -$PY -$RS 2>/dev/null || true; sleep 1; kill -KILL -- -$FK -$PY -$RS 2>/dev/null || true; rm -f "$IT_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+GSP=$FK
+if [ "$GS" = 1 ]; then
+  GEOMETRY_SERVICE_PORT="$GS_PORT" setsid "$ROOT/.venv/bin/python" -m meshpipeline.runtime.geometry_service >"$LOGS/it-service.log" 2>&1 & GSP=$!
+fi
+trap 'kill -TERM -- -$FK -$PY -$RS -$GSP 2>/dev/null || true; sleep 1; kill -KILL -- -$FK -$PY -$RS -$GSP 2>/dev/null || true; rm -f "$IT_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
+if [ "$GS" = 1 ]; then for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/"$GS_PORT") 2>/dev/null && break; sleep 1; done; fi
 for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE") 2>/dev/null && break; sleep 0.1; done
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
-import asyncio, datetime, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
+import asyncio, base64, datetime, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
 import asyncpg
 import redis
 from minio import Minio
 from model_scenarios import js, oa_err, r_call, r_text, response
+import copy, math, types
+import numpy as np
+from meshpipeline.render.part_model import model_payload
 
 e = os.environ
 store = Minio(e.get("MINIO_ENDPOINT", "localhost:9000"), access_key=e.get("MINIO_ACCESS_KEY", "minioadmin"),
@@ -230,6 +255,166 @@ def with_run(row):
     return job
 
 
+def g4(x):
+    return float(f"{x:.4g}")
+
+
+def box_mesh(lo, hi):
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    p = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    faces = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6),
+             (3, 0, 4), (3, 4, 7)]
+    return p, faces, [k // 2 for k in range(12)]
+
+
+def hole_mesh(c, rad, axis, h, n=12):
+    pts, tris = [], []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        u, v = rad * math.cos(a), rad * math.sin(a)
+        for z in (-h / 2, h / 2):
+            q = [0.0, 0.0, 0.0]
+            o = [i for i in range(3) if i != axis]
+            q[o[0]], q[o[1]], q[axis] = c[o[0]] + u, c[o[1]] + v, c[axis] + z
+            pts.append(tuple(q))
+    for k in range(n):
+        a, b, c2, d = 2 * k, 2 * k + 1, (2 * k + 2) % (2 * n), (2 * k + 3) % (2 * n)
+        tris += [(a, c2, b), (b, c2, d)]
+    return pts, tris
+
+
+def parts_case(rr):
+    """A parts table shaped as cad/part_words and cad/part_features write it (plates, blocks, hole groups, bores,
+    flanges, notches), and the parts model the real producer makes of it (render/part_model.model_payload over boxes
+    with the holes meshed through them)."""
+    nb = rr.choice([1, 1, 2, 2, 3, 4, 6])
+    thin = rr.randrange(3)
+    xyz, tris, names, label, table, feats, inside = [], [], [], [], [], [], {}
+    cursor = [rr.uniform(-200, 200) for _ in range(3)]
+    fk = 0
+    for b in range(1, nb + 1):
+        pid = f"Part_{b}"
+        size = [rr.uniform(20, 400), rr.uniform(20, 300), rr.uniform(2, 30)]
+        if rr.random() < 0.3:
+            size[2] = rr.uniform(30, 200)
+        ax = rr.choice([thin, thin, rr.randrange(3)])
+        size[2], size[ax] = size[ax], size[2]
+        lo = list(cursor)
+        hi = [lo[i] + size[i] for i in range(3)]
+        step = rr.randrange(3)
+        cursor[step] = hi[step] + rr.choice([0.0, 0.0, 0.2, 0.5, 2.5, 3.5, 10.0, 50.0])
+        if rr.random() < 0.3:
+            cursor = [rr.uniform(-400, 400) for _ in range(3)]
+        p, f, lab = box_mesh(lo, hi)
+        base = len(xyz)
+        xyz += p
+        for t, l in zip(f, lab):
+            tris.append(tuple(base + i for i in t))
+            label.append(len(names) + l)
+        names += [f"{pid}_Face_{j}" for j in range(1, 7)]
+        thick = min(size)
+        row = {"id": pid, "name": rr.choice(["Plate", "Bracket", "Base plate", "Flange", "Lid", "", "Body1", "Part 2",
+                                             f"Plate_{b}", "Rib (thin)", "\u00d840 tube", "Br\u00fccke", "\u4e0a\u677f",
+                                             f"part_{b}", "  Mounting   plate "]),
+               "size_mm": [g4(x) for x in sorted(size, reverse=True)], "diag_mm": g4(math.dist([0, 0, 0], size)),
+               "volume_mm3": g4(size[0] * size[1] * size[2]),
+               "area_mm2": g4(2 * (size[0] * size[1] + size[1] * size[2] + size[0] * size[2])),
+               "box_fill": 1.0, "faces": 6, "face_kinds": {"plane": 6}, "alike": 1}
+        if rr.random() < 0.7:
+            row["typical_wall_mm"], row["thinnest_wall_mm"] = g4(thick), g4(thick * 0.9)
+        if rr.random() < 0.15:
+            row["bore_diameters_mm"] = [rr.choice([6.6, 8.0, 22.0])]
+        table.append(row)
+        for _ in range(rr.choice([0, 1, 1, 2, 3])):
+            fk += 1
+            fid = f"Feature_{fk}"
+            n = rr.choice([1, 2, 3, 4, 4, 6, 8, 12])
+            d = rr.choice([5.5, 6.6, 8.0, 9.0, 11.0, 13.5, 17.0, 22.0])
+            centre = [(lo[i] + hi[i]) / 2 for i in range(3)]
+            rad = min(x for i, x in enumerate(size) if i != ax) * rr.uniform(0.15, 0.4)
+            ring = rr.random() < 0.7
+            for k in range(n):
+                if ring:
+                    a = 2 * math.pi * k / n + rr.choice([0.0, 0.3])
+                    o = [i for i in range(3) if i != ax]
+                    c = list(centre)
+                    c[o[0]] += rad * math.cos(a)
+                    c[o[1]] += rad * math.sin(a) * rr.choice([1.0, 1.0, 0.8])
+                else:
+                    c = [rr.uniform(lo[i] + d, hi[i] - d) if i != ax else centre[i] for i in range(3)]
+                hp, ht = hole_mesh(c, d / 2, ax, size[ax])
+                base = len(xyz)
+                xyz += hp
+                for t in ht:
+                    tris.append(tuple(base + i for i in t))
+                    label.append(len(names))
+                names.append(f"{fid}_Face_{k + 1}")
+            kind = rr.choice(["hole group", "hole group", "hole", "bore", "flange", "notch", "thin wall"])
+            nm = f"{n} holes, {d:g} mm across" if n > 1 else f"a hole, {d:g} mm across"
+            if kind == "flange":
+                nm = f"a flange with {n} bolt holes"
+            if kind == "thin wall":
+                nm = f"thin walls (ribs or flanges), {thick:.1f} thick"
+            frow = {"id": fid, "feature": True, "kind": kind, "name": nm, "count": n, "in_part": pid, "faces": n}
+            if rr.random() < 0.4:
+                frow["bolt"] = True
+            if kind == "flange":
+                frow.update(thickness_mm=g4(thick), holes=n)
+            if rr.random() < 0.1:
+                frow["in_part"] = rr.choice(["Part_99", "", None, pid.lower()])
+            feats.append(frow)
+            inside[fid] = pid
+    order = [x["id"] for x in table] + [x["id"] for x in feats]
+    surface = types.SimpleNamespace(xyz=np.asarray(xyz, float), tris=np.asarray(tris, np.int64), names=names,
+                                    label=np.asarray(label, np.int64))
+    model = model_payload(surface, order, inside=inside)
+    rows = table + feats
+    if rr.random() < 0.3:
+        rr.shuffle(rows)
+    return rows, model
+
+
+#: real parts tables and their parts models, made once (the same SEED makes the same pool)
+PR = random.Random(int(e.get("SEED", "43")) + 7)
+PARTS_POOL = [parts_case(PR) for _ in range(int(e.get("PARTS_POOL", "30")))]
+
+
+def with_parts(facts, objs):
+    """A parts table in the check's facts (`part_words`, or inside the FEA measure as cad/fea_measure keeps it) and,
+    mostly, the parts model beside it (parts/model.json): as made, none, cut off, without its spots, its order turned
+    round, another table's, no dict, or holding a NaN (a document only Python's json.loads reads)."""
+    rows, model = copy.deepcopy(r.choice(PARTS_POOL))
+    if r.random() < 0.1:
+        # odd values a stored table can hold
+        row = r.choice(rows)
+        row[r.choice(["size_mm", "typical_wall_mm", "count", "name", "bolt", "bore_diameters_mm", "in_part", "kind"])] = \
+            r.choice([None, 0, 2.7, "3", "x", [], [1, 2, 3], {"a": 1}, True, "", -1, "4 mm across", [5.5]])
+    seen = {"table": rows, "pictures": ["parts/model.png"], "key": f"{r.getrandbits(24):06x}", "notes": ""}
+    if r.random() < 0.4:
+        facts["fea_measure"] = {**(facts.get("fea_measure") or {}), "measured": True, "part_words": seen}
+    else:
+        facts["part_words"] = seen
+    roll = r.random()
+    if roll < 0.12:
+        return
+    if roll < 0.17:
+        raw = json.dumps(model).encode()[:-3]
+    elif roll < 0.22:
+        raw = json.dumps({k: v for k, v in model.items() if k != "spots"}).encode()
+    elif roll < 0.27:
+        raw = json.dumps(dict(model, order=list(reversed(model["order"])))).encode()
+    elif roll < 0.32:
+        raw = json.dumps(r.choice(PARTS_POOL)[1]).encode()
+    elif roll < 0.35:
+        raw = json.dumps(r.choice([[1], "model", None, {}])).encode()
+    elif roll < 0.37:
+        raw = json.dumps(dict(model, spots=[dict(x, c=[float("nan"), 0, 0]) for x in model["spots"]] or [
+            {"part": "Part_1", "c": [float("nan"), 0, 0], "r": 1.0}])).encode()
+    else:
+        raw = json.dumps(model).encode()
+    objs["geometry_check/parts/model.json"] = raw
+
+
 def store_seed(confirmed):
     """{name under sessions/{sid}/: bytes}."""
     now = time.time()
@@ -257,6 +442,11 @@ def store_seed(confirmed):
                                                                           "size_mm": [10, 5, 1]}]}}},
                       {"status": "failed", "reason": "the drawing took too long"},
                       [1, 2], "scouted"])
+    if r.random() < float(e.get("PARTS", "0.3")):
+        check = {"status": r.choice(["ready", "ready", "done", "scouted"]), "facts": {"source_format": "step"},
+                 **({"proposal": {"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "up_axis": r.choice(
+                     ["Y", "z", "-x", None, "", 3])}} if r.random() < 0.8 else {})}
+        with_parts(check["facts"], objs)
     if check is not None:
         put("geometry_check/scout.json", check)
     put("geometry_check/model_spec.json", r.choice([{"route": "fea", "edits": {}}, {}, [1]]), 0.08)
@@ -331,6 +521,8 @@ def kept_store(mode, confirmed):
         facts["fea_measure"] = {"counts": {"fillet": r.choice([0, 2, 5]), "hole": r.choice([0, 3])}}
     if r.random() < 0.08:
         facts["part_words"] = {"table": [{"id": "Part_1", "name": "Plate", "size_mm": [10, 5, 1]}]}
+    elif r.random() < float(e.get("PARTS", "0.3")):
+        with_parts(facts, objs)
     proposal = {"size_mm": size if r.random() < 0.7 else None,
                 "part": r.choice(["Bracket", "Ahmed body", "Car body", "", "Duct", "city block"]),
                 "flow": r.choice(["external", "internal", None]), "grounded": r.choice([True, False]),
@@ -368,8 +560,101 @@ def kept_store(mode, confirmed):
     return objs
 
 
+CHECK_FAILED_LINE = "The part check did not finish. Check it again, or carry on without it."
+#: words on a part whose words reach the hold: asking for the check again, going on without it, owed an answer or not
+HOLD_WORDS = KEPT_WORDS + ["Check again", "check again", "retry", "try the check again", "run it again please",
+                           "Carry on without the part check", "carry on", "ok", "thanks", "ok thanks", "\U0001f44d",
+                           "Check\u00a0again!", "please check it again", "go on without it", "fine", "sure"]
+#: the purpose question (CFDREQ-37: a typed answer to it is said back by the model: Python's)
+PURPOSE_ASKED = "What are you meshing this for?"
+
+
+def hold_row(row):
+    """A part with no run whose words reach the hold: the unit bound to the session (mostly), now and then the
+    check-failed line in the conversation with answers after it, or the purpose question last."""
+    row["job_id"] = None
+    gate = None
+    if r.random() < 0.1:
+        gate = {"approval": r.choice([{"status": "invalidated", "payload": {"mesh_engine": "gmsh"}},
+                                      {"status": "approved", "payload": {"mesh_engine": "gmsh"}}])}
+    if row["geometry_source_id"]:
+        row["interpretation"] = r.choice(INTERPRETATIONS[:2] * 4 + INTERPRETATIONS[2:]) if r.random() < 0.85 else None
+    row["intake_gate"] = gate
+    if r.random() < 0.4:
+        row["messages"] = row["messages"] + [{"role": "assistant", "content": r.choice(
+            [CHECK_FAILED_LINE] * 4 + [" " + CHECK_FAILED_LINE + "\n", CHECK_FAILED_LINE.upper()])}] + r.choice(
+            [[], [], [{"role": "user", "content": "check again"}], [{"role": "user", "content": "go on"}],
+             [{"role": "user", "content": "  "}], [{"role": "user", "content": "Retry"},
+                                                   {"role": "assistant", "content": "ok"}]])
+    if r.random() < 0.12:
+        row["messages"] = row["messages"] + [{"role": "assistant", "content": r.choice(
+            [PURPOSE_ASKED, "Your part is in.\n\n" + PURPOSE_ASKED])}]
+
+
+def hold_store(confirmed):
+    """{name under sessions/{sid}/: bytes} for a part whose words reach the hold: the check pending, scouted, ready or
+    failed for each reason (with its one rerun or not), the naming's marker (none: the naming is due), the worker's
+    beats, a thermal check with its headline, a parts table, the confirmation now and then."""
+    now = time.time()
+    objs = {}
+
+    def put(name, value, sometimes=1.0):
+        if r.random() > sometimes:
+            return
+        raw = json.dumps(value).encode()
+        objs[name] = raw[:-2] if r.random() < 0.03 else raw
+
+    if confirmed is not None:
+        put("geometry_check/confirmed.json", confirmed, 0.15)
+    status = r.choice(["failed"] * 5 + ["pending"] * 3 + ["scouted"] * 3 + ["ready"])
+    s = {"status": status, "session_id": "s", "written_at": r.choice([now - 30, now - 5, now - 250, now - 4000,
+                                                                      now - 90000])}
+    if r.random() < 0.6:
+        s["facts"] = {"size_mm": [120.5, 40.0, 3.25], "unit_assumed": r.random() < 0.3, "source_format": "step"}
+        if r.random() < 0.25:
+            with_parts(s["facts"], objs)
+    if r.random() < 0.6:
+        s["proposal"] = {"size_mm": [120.5, 40.0, 3.25], "part": r.choice(["Bracket", "Plate", ""]),
+                         "up_axis": r.choice(["Z", "y", None])}
+    if status == "failed" or r.random() < 0.05:
+        s["reason"] = r.choice(["the worker drawing your part stopped", "the worker naming your part stopped"] * 2 +
+                               ["the drawing took too long", "the geometry check could not be started: no worker",
+                                "OCP: the file could not be read", None, ""])
+        if r.random() < 0.6:
+            s["retry"] = r.choice(["scout", "naming", "other", None])
+        if r.random() < 0.5:
+            s["step"] = r.choice(["scout", "naming"])
+        if r.random() < 0.35:
+            s["auto_rerun"] = r.choice([now - 100, True])
+    if r.random() < 0.1:
+        s.update(check_mode="thermal", thermal=r.choice([{"headline": "Board: a thermal model with 3 parts"},
+                                                         {"headline": "Set-top box, vented."}, {"headline": ""}, {}]))
+    put("geometry_check/scout.json", r.choice([s] * 40 + [[1, 2], "scouted"]))
+    if r.random() < 0.45:
+        q = {"session_id": "s", "purpose_text": r.choice(["Structural FEA of the solid.", "air over it"]),
+             "requested_at": r.choice([now - 5, now - 30, now - 400, now - 5000])}
+        if r.random() < 0.15:
+            q["withdrawn"] = True
+        put("geometry_check/naming.json", q)
+    if r.random() < 0.35:
+        beat = {"beat_at": r.choice([now - 2, now - 3, now - 500, now - 4000]), "step": "drawing"}
+        if r.random() < 0.3:
+            beat["ended_at"] = now - 10
+        if r.random() < 0.5:
+            beat["picked_at"] = r.choice([now - 5, now - 2000])
+        put("geometry_check/progress.json", {r.choice(["scout", "naming"]): beat})
+    put("geometry_check/part_understanding.json", {"summary": "A flat bracket with two holes.",
+                                                   "features": ["two holes"], "views_used": ["iso", "top"],
+                                                   "confidence": "medium"}, 0.15)
+    put("engineer/front_card.json", {"id": "c_3f9a1b2c4d5e", "kind": "plan", "revision": 2,
+                                     "state": r.choice(["waiting", "approved", "withdrawn"]),
+                                     "title": "Mesh plan", "rows": [["Size", "2 mm"]], "at": now - 30}, 0.1)
+    return objs
+
+
 def body_of(sid, mode="running"):
-    b = {"session_id": sid, "content": r.choice(WORDS if mode == "running" else KEPT_WORDS)}
+    b = {"session_id": sid, "content": r.choice(WORDS if mode == "running" else HOLD_WORDS if mode == "hold"
+                                                 else KEPT_WORDS)}
     pick = r.random()
     if pick < 0.08:
         b["context"] = {"build": 2}
@@ -411,6 +696,41 @@ def control(path, payload=None):
     return json.loads(urllib.request.urlopen(req).read() or b"{}")
 
 
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
+def queues():
+    """Every Celery queue (the part check's scout and naming, the engineer's reading): each message decoded, its
+    origin, reply_to (the publishing thread's own id), delivery tag and fresh uuids blanked, seeded ids kept."""
+    out = {}
+    for k in sorted(x.decode() for x in Q.scan_iter("*")):
+        if k.startswith(("_kombu", "job:")) or "inference" in k or ":turns:" in k or Q.type(k) != b"list":
+            continue
+        msgs = []
+        for raw in Q.lrange(k, 0, -1):
+            try:
+                m = json.loads(raw)
+                m["body"] = json.loads(base64.b64decode(m["body"]))
+                m.get("headers", {}).pop("origin", None)
+                for f in ("reply_to", "delivery_tag"):
+                    if f in m.get("properties", {}):
+                        m["properties"][f] = "<random>"
+                msgs.append(m)
+            except (ValueError, KeyError, TypeError):
+                msgs.append({"raw": raw.decode("utf-8", "replace")})
+        text = json.dumps(msgs, sort_keys=True)
+        text = UUID.sub(lambda m: m[0] if m[0][8:24] == "-0000-4000-8000-" else "<uuid>", text)
+        # (an Opus part's turn key, uuid4 hex, as <key>: another check compares those turns)
+        out[k] = blank(re.sub(r'("(?:requested_at|written_at|auto_rerun|since)": )[0-9.e+-]+', r"\1<t>", text))
+    return out
+
+
+def clear_queues():
+    for k in [x.decode() for x in Q.scan_iter("*")]:
+        if not k.startswith(("_kombu", "job:")) and "inference" not in k and Q.type(k) == b"list":
+            Q.delete(k)
+
+
 def telemetry():
     out = {}
     for k in sorted(Q.keys("*inference*")):
@@ -436,7 +756,7 @@ def blank(text):
     """The turn keys (uuid4 hex: an Opus part's turn, which another check compares) as <key>, the times they write as
     <t>."""
     text = KEY.sub("<key>", text)
-    return re.sub(r'("(?:since|at|ended)": )[0-9.e+-]+', r"\1<t>", text)
+    return re.sub(r'("(?:since|at|ended|requested_at|written_at|auto_rerun|withdrawn_at)": )[0-9.e+-]+', r"\1<t>", text)
 
 
 WAITED = re.compile(r'\\"seconds_this_message_has_waited\\": (\d+)')
@@ -445,11 +765,11 @@ WAITED = re.compile(r'\\"seconds_this_message_has_waited\\": (\d+)')
 def timeless(side):
     """`left()`'s result with the waited seconds set aside in the provider requests and the cache records' key and
     hashes left out."""
-    row, objs, asked, unused, cached, tele = side
+    row, objs, asked, unused, cached, tele, celery = side
     asked = json.loads(WAITED.sub(r'\\"seconds_this_message_has_waited\\": <s>', json.dumps(asked)))
     cached = sorted((json.dumps({k: v for k, v in rec.items() if k not in ("key", "prompt", "inputs")}, sort_keys=True)
                      for _, rec in cached))
-    return row, objs, asked, unused, cached, tele
+    return row, objs, asked, unused, cached, tele, celery
 
 
 def ask(port, body):
@@ -489,6 +809,7 @@ async def apply(db, sid, row, objs, times):
                          "current_attempt = $4 WHERE id = $1", uuid.UUID(job), started, created, attempt)
     wipe(f"sessions/{sid}/")
     wipe("decision-cache/")
+    clear_queues()
     for name, raw in objs.items():
         store.put_object(BUCKET, f"sessions/{sid}/{name}", io.BytesIO(raw), len(raw))
     telemetry()
@@ -502,7 +823,8 @@ async def left(db, sid, stamped):
     objs = {blank(k): blank(v.decode("utf-8", "replace")) for k, v in objects(f"sessions/{sid}/").items()}
     log = control("log")
     asked = [(q["method"], q["path"], q.get("headers"), q.get("body")) for q in log["requests"]]
-    return (blank(row["m"]), row["j"], row["g"], row["touched"]), objs, asked, log.get("unused"), cache(), telemetry()
+    return (blank(row["m"]), row["j"], row["g"], row["touched"]), objs, asked, log.get("unused"), cache(), telemetry(), \
+        queues()
 
 
 async def main():
@@ -529,12 +851,16 @@ async def main():
         sid = r.choice(OWN)
         kind = r.choice(KINDS)
         row, confirmed = session_row(kind)
-        mode = r.choices(["running", "unit", "checking"],
+        mode = r.choices(["running", "unit", "checking", "hold"],
                          weights=[float(e.get(w, d)) for w, d in (("RUN_W", "0.3"), ("UNIT_W", "0.35"),
-                                                                    ("CHECK_W", "0.35"))])[0]
+                                                                    ("CHECK_W", "0.35"), ("HOLD_W", "0.3"))])[0]
         if mode == "running":
             ran = with_run(row)
             objs = store_seed(confirmed)
+        elif mode == "hold":
+            hold_row(row)
+            ran = mode
+            objs = hold_store(confirmed)
         else:
             kept_row(row, mode)
             ran = mode
@@ -575,6 +901,12 @@ async def main():
         if pc != rc:
             bad += 1
             print("DIFF counted", rnd, sid, "\n  python", pc, "\n  rust  ", rc)
+        raw_check = objs.get("geometry_check/scout.json", b"")
+        if b'"part_words": {"table": [{' in raw_check:
+            has_model = "geometry_check/parts/model.json" in objs
+            pk = (f"parts table{' + model' if has_model else ''} ({mode}): "
+                  f"{'Rust' if by_rust else 'Python'} answered {ra[0] if by_rust else pa[0]}")
+            tally[pk] = tally.get(pk, 0) + 1
         if not by_rust:
             if pa[0] != ra[0]:
                 bad += 1
@@ -582,7 +914,13 @@ async def main():
             continue
         n_asked = len(pl[2])
         tally[f"provider asked {n_asked}x ({mode})"] = tally.get(f"provider asked {n_asked}x ({mode})", 0) + 1
-        if pa[0] == 200 and mode != "running":
+        if pa[0] == 200 and mode == "hold":
+            said = json.loads(pa[2]).get("reply") or ""
+            what = ("the check-failed line" if CHECK_FAILED_LINE in said else
+                    "queued: " + ", ".join(k for k, v in pl[6].items() if v != "[]") if any(
+                        v != "[]" for v in pl[6].values()) else "the line alone")
+            tally[f"Rust hold: {what}"] = tally.get(f"Rust hold: {what}", 0) + 1
+        if pa[0] == 200 and mode not in ("running", "hold"):
             got_body = json.loads(pa[2])
             opus = got_body.get("engineer_reply") or got_body.get("reply_later")
             what = "an Opus part's turn" if opus else f"{mode} reply by the writer"
@@ -611,7 +949,7 @@ async def main():
                 print("DIFF", rnd, sid, kind, body[:160])
                 for what, x, y in (("answer", pa, ra), ("row", pl[0], rl[0]), ("store", pl[1], rl[1]),
                                    ("provider", pl[2], rl[2]), ("unused", pl[3], rl[3]), ("cache", pl[4], rl[4]),
-                                   ("telemetry", pl[5], rl[5])):
+                                   ("telemetry", pl[5], rl[5]), ("celery", pl[6], rl[6])):
                     if x != y:
                         print(f"  {what}:\n    python {str(x)[:2500]}\n    rust   {str(y)[:2500]}")
     await db.close()

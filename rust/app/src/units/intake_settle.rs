@@ -1,19 +1,25 @@
-//! The kept route's message authority on the two turns the reply writer answers after the row lock is let go
-//! (`agents/intake/message.accept` -> `_settle`), decided from reads only, and the part's facts those replies are told
-//! (`reply_writer.part_facts`):
+//! The kept route's message authority on the turns Rust answers with no run (`agents/intake/message.accept` ->
+//! `_settle`), decided from reads only, and the part's facts the writer's replies are told (`reply_writer.part_facts`):
 //!
 //! - `STAGE_UNIT` (`_settle_unit_that_holds`): the file's unit is all the part check waits for (`uc.holds_check`), and
 //!   the words are no unit, no go and leave nothing to us; the unit question (`_unit_that_holds`: the measured size,
 //!   the words, the check's reading of the unit: unit-inference-rs, unit-clarification-rs `holding_data`);
 //! - `STAGE_CHECKING` (`_settle_geometry_hold`): the part check is being drawn (`gh.hold_applies` is "wait") and the
-//!   words are owed an answer (`_words_owed_an_answer`); the hold's wait line (`gh.wait_reply`).
+//!   words are owed an answer (`_words_owed_an_answer`); the hold's wait line (`gh.wait_reply`);
+//! - the hold's own turns, the authority's line kept with the message under the row lock (`Hold`): the wait line alone
+//!   to words owed no answer; a check that did not finish (`hold_applies` "failed": the check-failed line, or a step run
+//!   again - by itself once when its worker went away, `rerun_due_now`, or because the words ask for it,
+//!   `asks_check_again` and `retry_step_now` - by the geometry service's `run_again`, `run_check_again`'s write); the
+//!   naming due (`hold_applies` "queue": queued by the geometry service's `queue_naming`, with the hold's line).
 //!
 //! The rules are spelled here in `_settle`'s order, each over its port (approval-rs, flow-rs, flow-kind-rs,
-//! unit-clarification-rs, unit-leave-rs, message-words-rs, purpose-map-rs, check-hold-rs, intake-formats-rs). None, for
-//! Python to answer, wherever another branch of `_settle` would act: a go in words, a live approval, a declaration the
-//! stage wrote, a unit named or left to us, a unit question the stage does not settle, a flow stated, a check queued
-//! for its naming or failed or done, an upload whose converter fixes the unit or that is no generic check's, words owed
-//! no answer (the wait line alone), and any read Python raises on.
+//! unit-clarification-rs, unit-leave-rs, message-words-rs, purpose-map-rs, check-hold-rs, check-again-rs,
+//! check-retry-rs, intake-formats-rs). None, for Python to answer, wherever another branch of `_settle` would act: a go
+//! in words, a live approval, a declaration the stage wrote, a unit named or left to us, a unit question the stage does
+//! not settle, a flow stated, no hold (the intake loop), a failed check the user went on without (`carried_on`), a
+//! typed answer to the purpose question with the naming queued (CFDREQ-37: `step_ack.sentence` asks the model under the
+//! lock), a step run again or a naming queued with no geometry service, an upload whose converter fixes the unit or
+//! that is no generic check's, and any read Python raises on.
 
 use serde_json::{Map, Value, json};
 
@@ -21,6 +27,7 @@ use super::super::opus_turn::{Stored, stored};
 use crate::auth::Principal;
 use crate::stored_json;
 use crate::units::card_view::Session;
+use crate::units::check_bookkeeping::{self as cb, Read};
 
 type R<T> = Result<T, String>;
 
@@ -34,13 +41,44 @@ const THERMAL_WAIT_REPLY: &str = concat!(
     "moment and go on by itself."
 );
 const FEA_SOLID_HOLD: &str = "checking your part.";
+/// `geometry_hold.THERMAL_OPENING_REPLY`, `THERMAL_HOLD_REPLY`'s tail, `CHECK_FAILED_LINE`; `purpose_map.ELECTRONICS_NOTE`.
+const THERMAL_OPENING_REPLY: &str = concat!(
+    "GEOMETRY CHECK (drawing your part):",
+    " opening your thermal model now. It will appear beside this chat and goes on ",
+    "by itself."
+);
+const THERMAL_HOLD_TAIL: &str = "The parts are beside this chat; it goes on by itself.";
+pub(super) const CHECK_FAILED_LINE: &str =
+    "The part check did not finish. Check it again, or carry on without it.";
+const ELECTRONICS_NOTE: &str = concat!(
+    "For the full electronics-cooling setup (parts, powers and fans read from the ",
+    "file), upload the ECXML model exported from your thermal tool. For this file ",
+    "only the cooling air round it is set up."
+);
 
-/// The turn the reply writer answers.
+/// The turn Rust answers.
+#[derive(PartialEq)]
 pub(super) enum Kept {
-    /// `STAGE_UNIT` with the unit question
+    /// `STAGE_UNIT` with the unit question (the writer answers)
     Unit(String),
-    /// `STAGE_CHECKING` with the hold's wait line (the reply's fallback)
+    /// `STAGE_CHECKING` with the hold's wait line (the writer answers; the line is the reply's fallback)
     Checking(String),
+    /// the hold's own turn: its line kept with the message under the row lock, no writer
+    Hold(Hold),
+}
+
+/// The hold's own turn (`_settle_geometry_hold`'s outcomes with no `write_reply`).
+#[derive(PartialEq)]
+pub(super) enum Hold {
+    /// the line alone: the wait line to words owed no answer, or the check-failed line
+    Line(String),
+    /// a step of the failed check run again (`run_check_again`: the geometry service's `run_again` with these
+    /// arguments); the hold's line when it runs (read after the write, as `stored_thermal` reads it), the check-failed
+    /// line when it could not be queued
+    Again(Value),
+    /// the naming queued (`queue_naming`: the geometry service's, with these arguments), and the hold's line; Python's
+    /// when it could not be queued (the intake loop goes on)
+    Queue(Value, String),
 }
 
 fn truthy(v: &Value) -> bool {
@@ -58,16 +96,6 @@ fn check_key(sid: &str, name: &str) -> String {
     format!("sessions/{sid}/geometry_check/{name}")
 }
 
-/// `json.loads(get_bytes(key))` where only `ObjectNotFound` is caught (`read_check`, `naming_requested`): Some(null)
-/// for no object, None where Python raises.
-async fn raising(sid: &str, name: &str) -> R<Option<Value>> {
-    Ok(match stored(&check_key(sid, name)).await? {
-        Stored::Missing => Some(Value::Null),
-        Stored::Failed => None,
-        Stored::Got(v) => Some(v),
-    })
-}
-
 /// `json.loads(...)` that is a dict, else None (`part_matches._read`, `part_seen._read_json`, `gp.read_progress`,
 /// `fea_check._kept_plans` before its `or {}`): any failure is None.
 async fn dict_read(key: &str) -> R<Option<Value>> {
@@ -77,66 +105,61 @@ async fn dict_read(key: &str) -> R<Option<Value>> {
     })
 }
 
-/// `geometry_hold.hold_applies(sid)`: "queue", "wait" or None; Err(()) where Python raises (a store failure on the
-/// confirmation, a check or marker `json.loads` refuses, the time box's own error).
-pub(super) async fn hold_applies(sid: &str) -> R<Result<Option<String>, ()>> {
-    hold_at(sid, &[now()])
-        .await
-        .map(|got| got.map(|mut d| d.remove(0)))
+/// What `geometry_hold.hold_applies` reads, in its order: whether the confirmation is stored, the naming's marker, the
+/// worker's record (`read_progress(sid) or {}`) and the check (units/check_bookkeeping.rs reads them).
+pub(super) struct HoldReads {
+    confirmed: bool,
+    requested: Value,
+    progress: Value,
+    check: Value,
 }
 
-/// `hold_applies` over one read of the store at each clock reading in `at` (the decisions in their order).
-async fn hold_at(sid: &str, at: &[f64]) -> R<Result<Vec<Option<String>>, ()>> {
-    let confirmed = match crate::storage::read_object(&check_key(sid, "confirmed.json")).await {
-        Ok(_) => true,
-        Err(crate::storage::ReadError::NotFound) => false,
-        Err(crate::storage::ReadError::Storage) => return Ok(Err(())),
-    };
-    let Some(requested) = raising(sid, "naming.json").await? else {
-        return Ok(Err(()));
-    };
-    let progress = dict_read(&check_key(sid, "progress.json"))
-        .await?
-        .unwrap_or_else(|| json!({}));
-    let Some(check) = raising(sid, "scout.json").await? else {
-        return Ok(Err(()));
-    };
-    Ok(at
-        .iter()
-        .map(|t| {
-            check_hold_rs::port::hold_now(
-                check.clone(),
-                requested.clone(),
-                progress.clone(),
-                confirmed,
-                *t,
-            )
-        })
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| ()))
-}
-
-/// `geometry_hold.stage_settles_unit(sid)`: a check under way or ready and not yet confirmed (any failure is False).
-async fn stage_settles_unit(sid: &str) -> R<bool> {
-    match crate::storage::read_object(&check_key(sid, "confirmed.json")).await {
-        Err(crate::storage::ReadError::NotFound) => {}
-        _ => return Ok(false),
+impl HoldReads {
+    /// `hold_applies` over these reads at the clock reading `t`: "queue", "wait", "failed" or None; Err(()) where the
+    /// time box raises.
+    fn at(&self, t: f64) -> Result<Option<String>, ()> {
+        check_hold_rs::port::hold_now(
+            self.check.clone(),
+            self.requested.clone(),
+            self.progress.clone(),
+            self.confirmed,
+            t,
+        )
+        .map_err(|_| ())
     }
-    let (Some(check), Some(requested)) = (
-        raising(sid, "scout.json").await?,
-        raising(sid, "naming.json").await?,
-    ) else {
-        return Ok(false);
+}
+
+/// The reads, None where Python raises (a store failure on the confirmation, a check or marker `json.loads` refuses);
+/// Err for a document only Python reads.
+async fn hold_reads(sid: &str) -> R<Option<HoldReads>> {
+    let Some(confirmed) = cb::confirmed(sid).await else {
+        return Ok(None);
     };
-    let progress = dict_read(&check_key(sid, "progress.json"))
-        .await?
-        .unwrap_or_else(|| json!({}));
-    Ok(
-        match check_hold_rs::port::retry_reported(&check, &requested, &progress, now()) {
-            Ok((status, _)) => matches!(status.as_str(), Some("pending" | "scouted" | "ready")),
-            Err(_) => false,
-        },
-    )
+    match cb::documents(sid).await {
+        Ok((requested, progress, check)) => Ok(Some(HoldReads {
+            confirmed,
+            requested,
+            progress,
+            check,
+        })),
+        Err(Read::Raises(_)) => Ok(None),
+        Err(Read::Python(why)) => Err(why),
+    }
+}
+
+/// `geometry_hold.hold_applies(sid)`: "queue", "wait", "failed" or None; Err(()) where Python raises.
+async fn hold_applies(sid: &str) -> R<Result<Option<String>, ()>> {
+    Ok(match hold_reads(sid).await? {
+        Some(reads) => reads.at(now()),
+        None => Err(()),
+    })
+}
+
+/// `geometry_hold.stage_settles_unit(sid)` (units/check_bookkeeping.rs); Err for a document only Python reads.
+async fn stage_settles_unit(sid: &str) -> R<bool> {
+    cb::stage_settles_unit(sid).await.map_err(|r| match r {
+        Read::Raises(why) | Read::Python(why) => why,
+    })
 }
 
 /// The upload's recorded suffix as `geometry_hold._upload_suffix` reads it (the row in the caller's scope): None when
@@ -406,29 +429,69 @@ pub(super) async fn settle(
         Ok(r) if r.get("tier") != Some(&json!("said")) => {}
         _ => return Ok(None),
     }
-    // `_settle_geometry_hold` with no note: the check drawn, the words owed an answer. Still drawn by the clock alone
-    // when the reply has been written (`_after_the_check`'s `check_moved_on` then writes it again from the plan step's
-    // facts, `plan_reply.say`: Python's), so the decision is read at the reply's far end too
-    let t = now();
-    let wait = Some("wait".to_owned());
-    if hold_at(sid, &[t, t + super::CARD_AHEAD_S]).await? != Ok(vec![wait.clone(), wait]) {
+    // `_settle_geometry_hold` with no note
+    let Some(reads) = hold_reads(sid).await? else {
         return Ok(None);
+    };
+    let t = now();
+    let Ok(decision) = reads.at(t) else {
+        return Ok(None);
+    };
+    match decision.as_deref() {
+        Some("wait") => wait(p, session, content, &reads, t).await,
+        Some("failed") => failed(p, sid, session, content, &reads, t).await,
+        Some("queue") => queue(p, sid, session, content, &reads).await,
+        // no hold: `proceed`, the intake loop (Python's)
+        _ => Ok(None),
     }
-    let thermal = match check {
-        Stored::Got(v) if truthy(v) => match stored_json::dict(v) {
-            Some(m) => m.get("check_mode") == Some(&json!("thermal")),
-            // (`stored.get` on what is no dict raises after the read's `try`)
-            None => return Ok(None),
-        },
-        _ => false,
+}
+
+/// `geometry_hold.stored_thermal` over the check as read: whether it reads the upload as a whole thermal model, and
+/// its headline; None where Python raises (`stored.get` on a check that is no dict, after the read's `try`).
+fn stored_thermal(check: &Value) -> Option<(bool, String)> {
+    if !truthy(check) {
+        return Some((false, String::new()));
+    }
+    let m = stored_json::dict(check)?;
+    let view = match m.get("thermal") {
+        Some(v) if stored_json::dict(v).is_some() => v.clone(),
+        _ => json!({}),
+    };
+    let headline = turn_rs::port::text_at(&view, "headline").ok()?;
+    Some((m.get("check_mode") == Some(&json!("thermal")), headline))
+}
+
+/// Whether the hold reads the upload as a whole thermal model: the stored check's reading, else the upload's format
+/// (`upload_check_mode`); None where only Python decides (an upload no generic check reads: a thermal model or a
+/// drawing, or a suffix only Python's reading tells), with the headline.
+async fn thermal_of(p: &Principal, session: &Session, check: &Value) -> R<Option<(bool, String)>> {
+    let Some((thermal, headline)) = stored_thermal(check) else {
+        return Ok(None);
     };
     if !thermal && generic_upload(p, session.source_id).await?.is_none() {
         return Ok(None);
     }
+    Ok(Some((thermal, headline)))
+}
+
+/// `gh.hold_applies` is "wait": the wait line (`wait_reply`), in the words the part is being checked under (the ones
+/// before this message). Words owed an answer are the writer's (`STAGE_CHECKING`), so the check must still be drawn by
+/// the clock alone when the reply has been written (`_after_the_check`'s `check_moved_on` then writes it again from the
+/// plan step's facts, `plan_reply.say`: Python's); other words get the wait line alone.
+async fn wait(
+    p: &Principal,
+    session: &Session,
+    content: &str,
+    reads: &HoldReads,
+    t: f64,
+) -> R<Option<Kept>> {
+    let messages = &session.fields["messages"];
+    let Some((thermal, _)) = thermal_of(p, session, &reads.check).await? else {
+        return Ok(None);
+    };
     let reply = if thermal {
         THERMAL_WAIT_REPLY.to_owned()
     } else {
-        // in the words the part is being checked under: the ones before this message
         let Value::Array(all) = messages else {
             return Ok(None);
         };
@@ -448,9 +511,218 @@ pub(super) async fn settle(
         }
     };
     match message_words_rs::port::words_owed_an_answer(json!(content)) {
-        Ok(true) => Ok(Some(Kept::Checking(reply))),
+        Ok(true) if reads.at(t + super::CARD_AHEAD_S) == Ok(Some("wait".to_owned())) => {
+            Ok(Some(Kept::Checking(reply)))
+        }
+        Ok(false) => Ok(Some(Kept::Hold(Hold::Line(reply)))),
         _ => Ok(None),
     }
+}
+
+/// `gh.hold_applies` is "failed": the check-failed line, or the step to run again - by itself once when its worker went
+/// away (`rerun_due_now`), or because the words ask for it (`asks_check_again`, `retry_step_now`) - with
+/// `run_check_again`'s inputs (units/check_bookkeeping.rs `again_args`, in the caller's scope as the turn reads them).
+/// None when they went on without it (`carried_on`: the intake loop), or the step needs a geometry service there is
+/// not.
+async fn failed(
+    p: &Principal,
+    sid: &str,
+    session: &Session,
+    content: &str,
+    reads: &HoldReads,
+    t: f64,
+) -> R<Option<Kept>> {
+    let messages = &session.fields["messages"];
+    match check_again_rs::port::carried_on(Some(messages.clone())) {
+        Ok(false) => {}
+        _ => return Ok(None),
+    }
+    let Ok(rerun) = check_hold_rs::port::bookkeeping_due(
+        reads.check.clone(),
+        reads.requested.clone(),
+        reads.progress.clone(),
+        reads.confirmed,
+        t,
+    ) else {
+        return Ok(None);
+    };
+    let (step, auto) = if rerun.is_empty() {
+        match check_again_rs::port::asks_check_again(json!(content)) {
+            Ok(false) => (None, false),
+            Ok(true) => match check_hold_rs::port::retry_reported(
+                &reads.check,
+                &reads.requested,
+                &reads.progress,
+                t,
+            ) {
+                Ok((_, step)) => (step, false),
+                Err(_) => return Ok(None),
+            },
+            Err(_) => return Ok(None),
+        }
+    } else {
+        (Some(rerun), true)
+    };
+    let Some(step) = step else {
+        return Ok(Some(Kept::Hold(Hold::Line(CHECK_FAILED_LINE.to_owned()))));
+    };
+    if !crate::geometry::configured() {
+        return Ok(None);
+    }
+    Ok(cb::again_args(sid, session, p, &step, auto)
+        .await
+        .ok()
+        .map(|args| Kept::Hold(Hold::Again(args))))
+}
+
+/// `gh.hold_applies` is "queue": the naming queued with everything the user has said (`purpose_from(messages)`) and the
+/// unit bound to the session (`interpretation_payload`), and the hold's line (`hold_reply`, in the words with this
+/// message). None for a typed answer to the purpose question (CFDREQ-37: the model's sentence said back, Python's), with
+/// no geometry service, or where Python raises.
+async fn queue(
+    p: &Principal,
+    sid: &str,
+    session: &Session,
+    content: &str,
+    reads: &HoldReads,
+) -> R<Option<Kept>> {
+    let messages = &session.fields["messages"];
+    let Some((thermal, headline)) = thermal_of(p, session, &reads.check).await? else {
+        return Ok(None);
+    };
+    if !crate::geometry::configured() {
+        return Ok(None);
+    }
+    let reading = if thermal {
+        None
+    } else {
+        match purpose_map_rs::port::reading_for_data(messages.clone()) {
+            Ok(r) => Some(r),
+            Err(_) => return Ok(None),
+        }
+    };
+    if reading.is_some() {
+        match message_words_rs::port::typed_purpose_answer(json!(content), messages.clone()) {
+            Ok(false) => {}
+            _ => return Ok(None),
+        }
+    }
+    let Ok(interpretation) =
+        crate::units::check_retry::interpretation_payload(p, session.interpretation).await
+    else {
+        return Ok(None);
+    };
+    let words = match check_retry_rs::port::again_purpose(messages.clone(), Value::Null, false) {
+        Ok(Value::String(w)) => w,
+        _ => return Ok(None),
+    };
+    let solid = match &reading {
+        None => false,
+        Some(r) => match purpose_map_rs::port::solid_fea_data(Some(r.clone()), messages.clone()) {
+            Ok(solid) => solid,
+            Err(_) => return Ok(None),
+        },
+    };
+    let Some(reply) = hold_reply(thermal, &headline, reading.as_ref(), solid) else {
+        return Ok(None);
+    };
+    let args = json!({ "session_id": sid, "owner_id": p.owner_id, "purpose_text": words,
+                       "interpretation": interpretation });
+    Ok(Some(Kept::Hold(Hold::Queue(args, reply))))
+}
+
+/// `geometry_hold.hold_reply(thermal, headline, reading, solid=solid)`: an FEA part's line, the generic one (with the
+/// electronics note for cooling words), or a thermal model's (its headline once the check read the file). None where
+/// the port does not read the reading.
+pub(super) fn hold_reply(
+    thermal: bool,
+    headline: &str,
+    reading: Option<&Value>,
+    solid: bool,
+) -> Option<String> {
+    if !thermal {
+        let route = reading
+            .and_then(|r| r.get("route"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        return Some(match (route, reading) {
+            ("fea", Some(r)) => format!(
+                "{DRAWING_MARK} {}",
+                purpose_map_rs::port::fea_hold_text_data(r.clone(), solid).ok()?
+            ),
+            ("electronics", _) => format!("{HOLD_REPLY} {ELECTRONICS_NOTE}"),
+            _ => HOLD_REPLY.to_owned(),
+        });
+    }
+    let said = py_compat::strip(headline);
+    if said.is_empty() {
+        return Some(THERMAL_OPENING_REPLY.to_owned());
+    }
+    let said = if said.ends_with('.') {
+        said.to_owned()
+    } else {
+        format!("{said}.")
+    };
+    Some(format!("{DRAWING_MARK} {said} {THERMAL_HOLD_TAIL}"))
+}
+
+/// `geometry_hold.stored_thermal(sid)[0]` read again after a step was run again (the reply's line is drawn from the
+/// check as the write left it): False when there is none or it cannot be read; Err where Python raises. The write may
+/// have left a record copied from an earlier check of the same file (`geometry_reuse.reuse_scout`) holding `NaN` or
+/// `Infinity`, which `json.loads` reads: read here with those numbers as null (only `check_mode` is looked at). Err for
+/// any other document only Python reads (it can no longer be handed over: the turn's 500).
+pub(super) async fn thermal_now(sid: &str) -> R<bool> {
+    let got = match stored(&check_key(sid, "scout.json")).await {
+        Ok(Stored::Got(v)) => v,
+        Ok(Stored::Missing | Stored::Failed) => return Ok(false),
+        Err(why) => {
+            let raw = crate::storage::read_object(&check_key(sid, "scout.json"))
+                .await
+                .map_err(|_| why.clone())?;
+            serde_json::from_slice(&without_non_finite(&raw)).map_err(|_| why)?
+        }
+    };
+    stored_thermal(&got)
+        .map(|(thermal, _)| thermal)
+        .ok_or_else(|| "AttributeError: the stored check is no dict".to_owned())
+}
+
+/// A JSON document with each `NaN`, `Infinity` and `-Infinity` outside its strings written as `null`.
+fn without_non_finite(raw: &[u8]) -> Vec<u8> {
+    let (mut out, mut i, mut quoted) = (Vec::with_capacity(raw.len()), 0, false);
+    while i < raw.len() {
+        let b = raw[i];
+        if quoted {
+            out.push(b);
+            if b == b'\\' && i + 1 < raw.len() {
+                out.push(raw[i + 1]);
+                i += 1;
+            } else if b == b'"' {
+                quoted = false;
+            }
+            i += 1;
+            continue;
+        }
+        let word = [&b"-Infinity"[..], b"Infinity", b"NaN"]
+            .into_iter()
+            .find(|w| raw[i..].starts_with(w));
+        match (b, word) {
+            (b'"', _) => {
+                quoted = true;
+                out.push(b);
+                i += 1;
+            }
+            (_, Some(w)) => {
+                out.extend_from_slice(b"null");
+                i += w.len();
+            }
+            _ => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    out
 }
 
 /// `reply_writer.check_moved_on(sid)`: the check is no longer drawn (its `except`: False).
@@ -493,8 +765,9 @@ async fn kept_plan(sid: &str) -> R<Value> {
     Ok(mesh_plan_reads_rs::port::full_plan_of(Some(kept)).unwrap_or_else(|_| json!({})))
 }
 
-/// `reply_writer._check_facts(sid)` over the check as read: {} for anything it catches; None where only Python goes on
-/// (a parts table; a reading of the notes kept while the part is sized: `waits_for_sizing` reads the sizing's records).
+/// `reply_writer._check_facts(sid)` over the check as read (`raisers_of(check, measured_facts(check, parts_seen(check)))`
+/// and the plan's thinnest wall): {} for anything it catches; None where only Python goes on (a value the ports do not
+/// carry; a reading of the notes kept while the part is sized: `waits_for_sizing` reads the sizing's records).
 async fn check_facts(sid: &str, check: &Stored) -> R<Option<Value>> {
     let none = || Ok(Some(json!({})));
     let check = match check {
@@ -503,15 +776,13 @@ async fn check_facts(sid: &str, check: &Stored) -> R<Option<Value>> {
         Stored::Got(v) if !truthy(v) => json!({}),
         Stored::Got(v) => v.clone(),
     };
-    match part_matches_notes_rs::port::parts_seen(Some(check.clone())) {
-        Ok(None) => {}
-        Ok(Some(_)) => return Ok(None),
+    let out = part_matches_notes_rs::port::parts_seen(Some(check.clone()))
+        .and_then(|seen| part_facts_rs::port::measured_facts(check.clone(), seen))
+        .and_then(|so_far| check_facts_rs::port::raisers_of(check.clone(), so_far));
+    let out = match out {
+        Ok(out) => out,
+        Err(e) if only_python(&e) => return Ok(None),
         Err(_) => return none(),
-    }
-    let Ok(out) = part_facts_rs::port::measured_facts(check.clone(), None)
-        .and_then(|so_far| check_facts_rs::port::raisers_of(check.clone(), so_far))
-    else {
-        return none();
     };
     let plan = kept_plan(sid).await?;
     let matches = dict_read(&check_key(sid, "part_matches.json")).await?;
@@ -555,9 +826,24 @@ async fn check_facts(sid: &str, check: &Stored) -> R<Option<Value>> {
     ))
 }
 
-/// `reply_writer.part_facts(sid)` over the check as read: None where only Python goes on (`check_facts`'s, and a parts
-/// table: `model_spec.facts_of`'s measured bodies).
-pub(super) async fn part_facts(sid: &str, check: &Stored) -> R<Option<Part>> {
+/// `model_spec.facts_of(check, model)`: the measured bodies of a parts table (`facts_seen`, the parts model's boxes and
+/// hole spots), else the one body the check's proposal sizes (`proposal_facts`, None without a size of three).
+pub(super) fn facts_of(check: Option<Value>, model: Option<Value>) -> R<Option<Value>> {
+    match part_matches_notes_rs::port::parts_seen(check.clone())? {
+        Some(seen) => model_spec_facts_rs::port::facts_seen(seen, check, model).map(Some),
+        None => reply_reads_rs::port::proposal_facts(check),
+    }
+}
+
+/// A port's refusal of a value it does not carry (a str holding U+10F800..U+10FFFF, turn-rs `carry`), not an exception
+/// of Python's: Python reads on, so the message is Python's.
+pub(super) fn only_python(e: &str) -> bool {
+    e.contains("is not read by this port")
+}
+
+/// `reply_writer.part_facts(sid)` over the check and the parts model as read (`model_spec._facts`): None where only
+/// Python goes on (`check_facts`'s, and a value the ports do not carry).
+pub(super) async fn part_facts(sid: &str, check: &Stored, model: Option<Value>) -> R<Option<Part>> {
     let seen = part_seen_of(sid).await?;
     let seen_only = |seen: Option<Value>| {
         Some(Part::Facts(match seen {
@@ -565,32 +851,47 @@ pub(super) async fn part_facts(sid: &str, check: &Stored) -> R<Option<Part>> {
             None => json!({}),
         }))
     };
-    // `model_spec._facts(sid) or {}`: `facts_of(read_check(sid))` (a check the read raises on: the look alone)
+    // `model_spec._facts(sid) or {}`: `facts_of(read_check(sid), model)` (a check the read raises on: the look alone)
     let checked = match check {
         Stored::Failed => return Ok(seen_only(seen)),
         Stored::Missing => Value::Null,
         Stored::Got(v) => v.clone(),
     };
-    match part_matches_notes_rs::port::parts_seen(Some(checked.clone())) {
-        Ok(None) => {}
-        Ok(Some(_)) => return Ok(None),
-        Err(_) => return Ok(seen_only(seen)),
-    }
-    let got = match reply_reads_rs::port::proposal_facts(Some(checked)) {
+    let got = match facts_of(Some(checked), model) {
         Ok(Some(f)) if truthy(&f) => f,
         Ok(_) => json!({}),
+        Err(e) if only_python(&e) => return Ok(None),
         Err(_) => return Ok(seen_only(seen)),
     };
     let Some(extra) = check_facts(sid, check).await? else {
         return Ok(None);
     };
-    let Ok(bodies) = part_facts_rs::port::fact_bodies(got.clone()) else {
-        return Ok(Some(Part::Raised));
+    let bodies = match part_facts_rs::port::fact_bodies(got.clone()) {
+        Ok(bodies) => bodies,
+        Err(e) if only_python(&e) => return Ok(None),
+        Err(_) => return Ok(Some(Part::Raised)),
     };
-    Ok(Some(
+    Ok(
         match part_facts_rs::port::part_facts_from(got, bodies, extra, seen) {
-            Ok(facts) => Part::Facts(facts),
-            Err(_) => Part::Raised,
+            Ok(facts) => Some(Part::Facts(facts)),
+            Err(e) if only_python(&e) => None,
+            Err(_) => Some(Part::Raised),
         },
-    ))
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::without_non_finite;
+
+    #[test]
+    fn non_finite_numbers_read_as_null_outside_strings_only() {
+        let raw = br#"{"a": NaN, "b": [-Infinity, Infinity], "c": "NaN \" Infinity", "check_mode": "thermal"}"#;
+        let got: serde_json::Value =
+            serde_json::from_slice(&without_non_finite(raw)).unwrap_or_default();
+        assert_eq!(
+            got,
+            serde_json::json!({"a": null, "b": [null, null], "c": "NaN \" Infinity", "check_mode": "thermal"})
+        );
+    }
 }

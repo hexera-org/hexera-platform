@@ -13,25 +13,38 @@
 //! `reply_writer.unit_holds`, the writer's words then the unit question, or the question alone) and `STAGE_CHECKING`
 //! (the part check being drawn: `_while_checking_reply` -> `reply_writer.while_checking`, the drawing mark then the
 //! writer's words, or the hold's wait line), each told the part's facts (`reply_writer.part_facts`, read before the
-//! turn) and kept in the conversation (`append_message`), answered with `done` false and no run.
+//! turn) and kept in the conversation (`append_message`), answered with `done` false and no run. The part's facts and
+//! names come from `model_spec._facts` (agent FF): the check's parts table with the stored parts model's boxes and hole
+//! spots (`facts_of` -> model-spec-facts-rs `facts_seen`, `measured_facts` over the table), else the proposal's one body.
+//!
+//! And the hold's own turns with no run (agent FF; `_settle_geometry_hold` with no writer, intake_settle.rs `Hold`),
+//! decided again under the row lock and written there with the message: the wait line alone to words owed no answer;
+//! the check-failed line (`CHECK_FAILED_LINE`, with its two buttons, `choices_for`); a step of a failed check run again
+//! (by itself once when its worker went away, or because the words ask for it) by the geometry service's `run_again`,
+//! answered with the hold's line drawn from the check as the write left it, or the check-failed line when it could not
+//! be queued; the naming queued by the geometry service's `queue_naming` with the hold's line (withdrawn when the commit
+//! then fails; not queued: Python's, nothing written).
 //!
 //! The decisions are ports: reply-reads-rs (agents/intake/reply_reads.py: the running note, the app's facts, the
-//! bodies' names, the one-body facts of a check with no parts table, the run's state), reply-note-rs (`wants_views`,
-//! `with_part_names`, `messages_for`), reply-plan-rs (`part_check_of`, `one_story`), reply-guard-rs (`check`,
-//! `leaks`, `without_internal`), part-matches-notes-rs (`parts_seen`), card-view-rs through card_view.rs
-//! (`kept_reads_only`, `kept_current`); this file reads, writes and asks.
+//! bodies' names, the one-body facts of a check with no parts table, the run's state), model-spec-facts-rs
+//! (`facts_seen`), reply-note-rs (`wants_views`, `with_part_names`, `messages_for`), reply-plan-rs (`part_check_of`,
+//! `one_story`), reply-guard-rs (`check`, `leaks`, `without_internal`), part-matches-notes-rs (`parts_seen`),
+//! check-again-rs (`asks_check_again`, `carried_on`), card-view-rs through card_view.rs (`kept_reads_only`,
+//! `kept_current`); this file reads, writes and asks.
 //!
 //! Everything else is Python's, foreseen before counting from reads only (`fit`): the model layer not installed; a
 //! session not the caller's own in scope; turns nobody typed that ended (their replies are kept first); no run going,
 //! or a run Python's reads raise on; a date the ORM cannot hold on the session, its upload, the run or its artifacts
 //! (`accept` raises); a part Opus owns (opus_turn.rs) or whose owner is not read as data; a card whose `sync_plan`
 //! writes now or would by the time the card is read after the reply (`CARD_AHEAD_S`: a starting card's window closing),
-//! or whose records only Python reads; a model spec record (`parts_as_set` reads the user's model:
-//! the treatments, the spec); a parts table or a parts model (`model_spec.facts_of`'s measured bodies, boxes and holes);
-//! words that want the part's views (`with_part_seen` / `part_views`: pictures and the vision look); a check record
-//! only Python reads; with no run, every other `_settle` outcome (intake_settle.rs) and a reading of the notes kept
-//! while the part is sized (`waits_for_sizing`); an ended run (`release_job` writes). The same reads are made again under the row lock (`accept`); when the row differs, nothing is
-//! written: the count is given back and Python answers.
+//! or whose records only Python reads; for the writer's turns: a model spec record (`parts_as_set` reads the user's
+//! model: the treatments, the spec), a parts model only Python's `json.loads` reads (its `RecursionError` escapes
+//! `_facts`), a value the ports do not carry (a str holding U+10F800..U+10FFFF), words that want the part's views
+//! (`with_part_seen` / `part_views`: pictures and the vision look); a check record only Python reads; with no run,
+//! every other `_settle` outcome (intake_settle.rs: among them CFDREQ-37's sentence said back, a failed check the user
+//! went on without, and a run again or a naming with no geometry service) and a reading of the notes kept while the
+//! part is sized (`waits_for_sizing`); an ended run (`release_job` writes). The same reads are made again under the row
+//! lock (`accept`); when the row differs, nothing is written: the count is given back and Python answers.
 //! Race-only differences: the store records the note is made from are read before the lock (Python reads them while
 //! writing the reply), and the card is read without `sync_plan` when a plan changed between the two; a part check that
 //! lands or is confirmed by another request while the checking reply is written (`_after_the_check` then writes it again
@@ -51,7 +64,7 @@ use crate::stored_json;
 
 #[path = "intake_settle.rs"]
 mod settle;
-use settle::{Kept, Part};
+use settle::{Hold, Kept, Part};
 
 type R<T> = Result<T, String>;
 
@@ -99,6 +112,8 @@ enum Slice {
     /// no run: a turn the reply writer answers after the lock (`STAGE_UNIT`, `STAGE_CHECKING`), with the part's facts
     /// it is told (`reply_writer.part_facts`, read now)
     Kept(Kept, Part),
+    /// no run: the hold's own turn, its line kept with the message under the lock (intake_settle.rs `Hold`)
+    Hold(Hold),
 }
 
 /// What `fit` found: the session with the message appended, the turn and what the note is made from.
@@ -106,6 +121,8 @@ struct Fit {
     session: Session,
     slice: Slice,
     reads: Reads,
+    /// the hold's line as kept under the lock (`accept`), for `Slice::Hold`
+    said: Option<String>,
 }
 
 /// The session's columns with `content` appended as `accept` appends it (`{"role": "user", "content": ..., **extra}`);
@@ -141,22 +158,35 @@ async fn owner_is(sid: uuid::Uuid, owner: &str) -> R<bool> {
     Ok(got.as_deref() == Some(owner))
 }
 
-/// `part_names` over the check as read: `model_spec._facts` -> `facts_of(check, None)`; a parts table is Python's (None
-/// here), any failure is {} (`part_names`' own `except`).
-fn names_of_check(check: &Stored) -> Option<Value> {
+/// `part_names` over the check and the parts model as read: `names_of(model_spec._facts(sid) or {})` (`facts_of`: the
+/// measured bodies of a parts table, else the proposal's one body); any failure is {} (`part_names`' own `except`).
+/// None where only Python reads on (a value the ports do not carry).
+fn names_of_check(check: &Stored, model: Option<Value>) -> Option<Value> {
     let got = match check {
         Stored::Got(v) => Some(v.clone()),
         // (no check: `facts_of(None)` gives no body; a check `read_check` raises on: `part_names`' except)
         Stored::Missing | Stored::Failed => return Some(json!({})),
     };
-    match part_matches_notes_rs::port::parts_seen(got.clone()) {
-        Err(_) => Some(json!({})),
-        Ok(Some(_)) => None,
-        Ok(None) => Some(match reply_reads_rs::port::proposal_facts(got) {
-            Ok(Some(facts)) => reply_reads_rs::port::names_of(facts).unwrap_or_else(|_| json!({})),
-            _ => json!({}),
-        }),
+    match settle::facts_of(got, model) {
+        Ok(Some(facts)) if vocabulary_rs::port::truthy(&facts) => {
+            match reply_reads_rs::port::names_of(facts) {
+                Err(e) if settle::only_python(&e) => None,
+                got => Some(got.unwrap_or_else(|_| json!({}))),
+            }
+        }
+        Err(e) if settle::only_python(&e) => None,
+        _ => Some(json!({})),
     }
+}
+
+/// `part_matches.model_bytes(sid)` read as `model_spec._facts` reads it: the stored parts model, None when there is
+/// none, the store fails or `json.loads` refuses it (`ValueError`); Err for a document only Python reads (its
+/// `RecursionError` on deep nesting escapes `_facts`).
+async fn parts_model(sid: &str) -> R<Option<Value>> {
+    Ok(match stored(&check_key(sid, "parts/model.json")).await? {
+        Stored::Got(v) => Some(v),
+        Stored::Missing | Stored::Failed => None,
+    })
 }
 
 /// Every condition of the slice, read now, or None when the message is Python's. Reads only.
@@ -226,21 +256,35 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
     {
         return Ok(None);
     }
+    let checked = stored(&check_key(sid_text, "scout.json")).await?;
+    let slice = match run {
+        Some(run) => Slice::Running(run),
+        None => match settle::settle(p, sid_text, &session, content, &checked).await? {
+            None => return Ok(None),
+            // (the hold's own line: no writer, so none of the writer's reads below)
+            Some(Kept::Hold(hold)) => {
+                return Ok(Some(Fit {
+                    session,
+                    slice: Slice::Hold(hold),
+                    reads: Reads {
+                        check: None,
+                        names: json!({}),
+                    },
+                    said: None,
+                }));
+            }
+            Some(kept) => Slice::Kept(kept, Part::Raised),
+        },
+    };
     // `parts_as_set`: no model spec record that says anything (`model_spec.load`: any failure or no dict is {})
     if let Stored::Got(v) = stored(&check_key(sid_text, "model_spec.json")).await?
         && stored_json::dict(&v).is_some_and(|m| !m.is_empty())
     {
         return Ok(None);
     }
-    // `part_matches.model_bytes`: no parts model (`facts_of` reads its boxes and spots)
-    if crate::storage::read_object(&check_key(sid_text, "parts/model.json"))
-        .await
-        .is_ok()
-    {
-        return Ok(None);
-    }
-    let checked = stored(&check_key(sid_text, "scout.json")).await?;
-    let Some(names) = names_of_check(&checked) else {
+    // `part_matches.model_bytes`: the parts model (`facts_of` reads its boxes and spots for a parts table)
+    let model = parts_model(sid_text).await?;
+    let Some(names) = names_of_check(&checked, model.clone()) else {
         return Ok(None);
     };
     // words that want the part's views: the look at its pictures and the renders (Python's)
@@ -251,17 +295,14 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
         Ok(false) => {}
         _ => return Ok(None),
     }
-    let slice = match run {
-        Some(run) => Slice::Running(run),
-        None => {
-            let Some(kept) = settle::settle(p, sid_text, &session, content, &checked).await? else {
-                return Ok(None);
-            };
-            let Some(part) = settle::part_facts(sid_text, &checked).await? else {
+    let slice = match slice {
+        Slice::Kept(kept, _) => {
+            let Some(part) = settle::part_facts(sid_text, &checked, model).await? else {
                 return Ok(None);
             };
             Slice::Kept(kept, part)
         }
+        other => other,
     };
     let check = match checked {
         Stored::Got(v) => Some(v),
@@ -271,6 +312,7 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
         session,
         slice,
         reads: Reads { check, names },
+        said: None,
     }))
 }
 
@@ -297,7 +339,7 @@ async fn accept(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -
         .fetch_optional(pool)
         .await
         .map_err(col)?;
-    let Ok(Some(fit)) = fit(p, sid, sid_text, content).await else {
+    let Ok(Some(mut fit)) = fit(p, sid, sid_text, content).await else {
         return Ok(None);
     };
     let mut tx = pool.begin().await.map_err(col)?;
@@ -314,18 +356,77 @@ async fn accept(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -
     {
         return Ok(None);
     }
-    let written = stored_json::dumps(&stored_json::from_port(
-        fit.session.fields["messages"].clone(),
-    ));
-    sqlx::query(
-        "UPDATE chat_sessions SET messages = $2::jsonb, updated_at = now() WHERE chat_sessions.id = $1",
-    )
-    .bind(sid)
-    .bind(written)
-    .execute(&mut *tx)
-    .await
-    .map_err(col)?;
-    tx.commit().await.map_err(col)?;
+    // the hold's own turn: decided again while the row is held (the store's markers and the clock may have moved it on;
+    // one that differs from the foresight is Python's), then its write and its line, in this transaction
+    let mut messages = fit.session.fields["messages"].clone();
+    let mut queued = false;
+    if let Slice::Hold(hold) = &fit.slice {
+        // (a check that only Python reads now: Python's, rolled back as it is dropped)
+        let Ok(checked) = stored(&check_key(sid_text, "scout.json")).await else {
+            return Ok(None);
+        };
+        match settle::settle(p, sid_text, &fit.session, content, &checked).await {
+            Ok(Some(Kept::Hold(now))) if now == *hold => {}
+            _ => return Ok(None), // (rolled back as it is dropped)
+        }
+        let said = match hold {
+            Hold::Line(line) => line.clone(),
+            // `run_check_again` (a write that fails is the turn's 500, nothing committed), then `hold_reply` of the check
+            // as the write left it, or the check-failed line when it could not be queued
+            Hold::Again(args) => {
+                if crate::geometry::call("run_again", args).await? == json!(true) {
+                    let thermal = settle::thermal_now(sid_text).await?;
+                    settle::hold_reply(thermal, "", None, false)
+                        .ok_or("the hold's line was not drawn")?
+                } else {
+                    settle::CHECK_FAILED_LINE.to_owned()
+                }
+            }
+            // `queue_naming`: not queued, the intake loop goes on (Python's)
+            Hold::Queue(args, line) => {
+                if crate::geometry::call("queue_naming", args).await? != json!(true) {
+                    return Ok(None);
+                }
+                queued = true;
+                line.clone()
+            }
+        };
+        // `append_message(db, sid, "assistant", reply)`: kept as the chat shows it again, with no tool's name
+        let kept = match engine_text_rs::port::without_tool_names(said.clone()) {
+            Ok(kept) => kept,
+            Err(e) => {
+                if queued {
+                    crate::units::check_bookkeeping::withdraw_naming(sid_text).await;
+                }
+                return Err(e);
+            }
+        };
+        if let Value::Array(all) = &mut messages {
+            all.push(json!({"role": "assistant", "content": kept}));
+        }
+        fit.said = Some(said);
+    }
+    let written = stored_json::dumps(&stored_json::from_port(messages));
+    let stored_now = async {
+        sqlx::query(
+            "UPDATE chat_sessions SET messages = $2::jsonb, updated_at = now() WHERE chat_sessions.id = $1",
+        )
+        .bind(sid)
+        .bind(written)
+        .execute(&mut *tx)
+        .await
+        .map_err(col)?;
+        tx.commit().await.map_err(col)
+    }
+    .await;
+    // a naming queued for a turn that is then not stored is withdrawn (`withdraw_naming`, as `_settle_geometry_hold`
+    // does when the append raises and `accept` when the commit fails): the next turn holds again
+    if let Err(e) = stored_now {
+        if queued {
+            crate::units::check_bookkeeping::withdraw_naming(sid_text).await;
+        }
+        return Err(e);
+    }
     Ok(Some(fit))
 }
 
@@ -365,7 +466,17 @@ pub(super) async fn turn(
                 &fit.reads,
             )
             .await;
-            return Ok(Some(answered(p, sid, &sid_text, &reply, Some(run)).await));
+            return Ok(Some(
+                answered(p, sid, &sid_text, &reply, Some(run), json!([])).await,
+            ));
+        }
+        // the hold's own turn: its line, kept under the lock, with the buttons under it (`choices_for`)
+        Slice::Hold(_) => {
+            let said = fit.said.unwrap_or_default();
+            let choices = choices_for(&said);
+            return Ok(Some(
+                answered(p, sid, &sid_text, &said, None, choices).await,
+            ));
         }
         Slice::Kept(kept, part) => (kept, part),
     };
@@ -380,6 +491,8 @@ pub(super) async fn turn(
     let reply = match kept {
         // `_before_route_reply`
         Kept::Unit(question) => unit_holds(&ask, &question, part).await,
+        // (never here: `fit` makes the hold's own turn `Slice::Hold`)
+        Kept::Hold(_) => return Err("the hold's own turn reached the writer".into()),
         // `_while_checking_reply`, then `_after_the_check`
         Kept::Checking(fallback) => {
             let reply = while_checking(&ask, &fallback, part).await;
@@ -397,7 +510,25 @@ pub(super) async fn turn(
     if let Err(e) = super::opus_turn::append_assistant(sid, &reply).await {
         eprintln!("chat: the reply was not kept ({e}) - session={sid_text}");
     }
-    Ok(Some(answered(p, sid, &sid_text, &reply, None).await))
+    Ok(Some(
+        answered(p, sid, &sid_text, &reply, None, json!([])).await,
+    ))
+}
+
+/// `purpose_map.choices_for(reply)`: the buttons under the application's own question (`own_choices`), the check-failed
+/// line's two (`geometry_hold.CHECK_FAILED_CHOICES`), else none.
+fn choices_for(reply: &str) -> Value {
+    if let Ok(Some(own)) = purpose_map_rs::port::own_choices(reply.to_owned()) {
+        return Value::Array(own);
+    }
+    if py_compat::strip(reply) == settle::CHECK_FAILED_LINE {
+        let (again, carry_on) = ("Check again", "Carry on without the part check");
+        return json!([
+            {"label": again, "send": again, "soon": false},
+            {"label": "Carry on without it", "send": carry_on, "soon": false},
+        ]);
+    }
+    json!([])
 }
 
 /// What every reply the writer gives on a turn is asked with.
@@ -718,14 +849,15 @@ async fn ask(messages: Vec<Value>, sid: &str, user: &str) -> Result<String, Stri
 }
 
 /// `ChatResponse` as `chat_message` sends it for these turns: the reply without the app's lead (and no tool's name),
-/// done with the run when one goes (`run`), no brief, the part's live card after the turn and whether it waits for
-/// Proceed.
+/// done with the run when one goes (`run`), the buttons under it (`choices`), no brief, the part's live card after the
+/// turn and whether it waits for Proceed.
 async fn answered(
     p: &Principal,
     sid: uuid::Uuid,
     sid_text: &str,
     reply: &str,
     run: Option<uuid::Uuid>,
+    choices: Value,
 ) -> Value {
     let words = |t: &str| -> String {
         engine_text_rs::port::without_tool_names(t.to_owned()).unwrap_or_else(|_| t.to_owned())
@@ -764,7 +896,7 @@ async fn answered(
         "job_id": run.map(|r| r.hyphenated().to_string()),
         "awaiting_confirmation": waits,
         "brief": null,
-        "choices": [],
+        "choices": choices,
         "then": null,
         "card": card,
         "restage": false,

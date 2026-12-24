@@ -101,6 +101,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "array-stats-rs"
+version = "0.1.0"
+dependencies = [
+ "b64-buffers-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "artifact-keys-rs"
 version = "0.1.0"
 dependencies = [
@@ -211,6 +222,17 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
+]
+
+[[package]]
+name = "b64-buffers-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
 ]
 
 [[package]]
@@ -741,6 +763,19 @@ dependencies = [
  "serde_json",
  "turn-rs",
  "vocabulary-rs",
+]
+
+[[package]]
+name = "check-again-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
 ]
 
 [[package]]
@@ -1385,6 +1420,15 @@ checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
  "crc32fast",
  "libz-sys",
+]
+
+[[package]]
+name = "float-dist-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde_json",
 ]
 
 [[package]]
@@ -2307,6 +2351,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-spec-facts-rs"
+version = "0.1.0"
+dependencies = [
+ "array-stats-rs",
+ "b64-buffers-rs",
+ "display-names-rs",
+ "float-dist-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "py-floats-rs",
+ "pyo3",
+ "regex",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "notes-question-rs"
 version = "0.1.0"
 dependencies = [
@@ -2760,6 +2825,15 @@ dependencies = [
 name = "py-compat"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "py-floats-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
  "serde_json",
 ]
 
@@ -3484,6 +3558,7 @@ dependencies = [
  "chat-history-rs",
  "chat-push-frame-rs",
  "chat-push-payloads-rs",
+ "check-again-rs",
  "check-facts-rs",
  "check-hold-rs",
  "check-retry-rs",
@@ -3528,6 +3603,7 @@ dependencies = [
  "message-runs-rs",
  "message-words-rs",
  "model-inference",
+ "model-spec-facts-rs",
  "notes-question-rs",
  "num-bigint",
  "pagination-rs",
