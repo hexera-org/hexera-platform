@@ -118,6 +118,12 @@ has ~180 lines of room) and taking the copies out is the next refactor; card-rul
 The job socket (units/trace_policy.rs) meets the same limit: a trace event or final_result really holding
 U+10F800..U+10FFFF ends the Rust socket with 1000 where Python sends it.
 
+The cancel's Opus branch (2026-12-23) is checked against a refused talk publish only (WRONGTYPE at the queue key, set
+by check_cancel.sh); a broker that refuses connections is not checked, as it is the same Redis the rest of the cancel
+uses. The talk task's own Redis commands are not compared (kombu declares the queue once per pooled connection and
+forgets it after a failed publish, so where a refused publish fails depends on the process's history); the queue's
+contents are.
+
 The create-only write is storage::create_if_absent (If-None-Match, the x-goog fallback, GCS's GOOG4 path through
 goog4-rs); it has run only against local MinIO: prove its GCS branch in a personal environment before relying on it. Unlike Python's minio client it does not create a missing bucket
 (`_ensure_bucket`, a local convenience) and signs the body's sha256.

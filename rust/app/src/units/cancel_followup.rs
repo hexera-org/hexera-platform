@@ -5,20 +5,29 @@
 //! write, `storage::create_if_absent`), and on a part whose route has no Opus path, put on the part's card as they were
 //! sent (`card_rule.put_up` with `followup_card.card_of`: rust/followup-card-rs; an older card waiting is replaced, its
 //! `Replaced` push sent through `ws_registry.emit_card` and kept loose by the `card_emitted` hook) with the line the user
-//! reads kept in the chat (`agents/intake/message.keep_change_request`).
+//! reads kept in the chat (`agents/intake/message.keep_change_request`). On a part Opus owns by its session row, or by the
+//! run when the row is there (`opus_run.owns`), Opus is asked about them (`_ask_opus`): the turn nobody typed
+//! (`engineer_chat.ask(row, kind=RUN_ENDED_KIND, text=...)` -> `_ask_unasked`: opus_turn.rs `ask_unasked`, the early
+//! marker, the turn's own slot and the conversation's list, the talk line and the engineer_talk task), its words
+//! rust/run-ended-rs's `ended_text`, asked twice when it could not be queued; then the turn's key kept with the messages'
+//! ids (`_keep_asked`: `midrun/asked/<job>.json`), or, asked twice in vain, `OPUS_NOT_ASKED` kept in the chat.
 //!
 //! Rust takes it when `plan` reads, before the cancel is counted and again under the row lock, that it does every step
 //! exactly: the record, the slots, the answers and the pictures read as Python reads them (cancel_restore.rs says what it
 //! leaves to Python), with no value the store or the database would hold otherwise; a message to claim is on a part that
 //! is not Opus's by its session row nor by the run (`engineer_chat.owns`, `opus_run.owns`), or on a part whose row is gone
-//! with a run of Opus's (the claims alone); the card in front is one Python's reader reads as this side does, a card it
+//! with a run of Opus's (the claims alone), or on a part Opus is asked about whose turn reads only what opus_turn.rs
+//! reads (send_back.rs `turn_reads`: the latest view, the question asked last, the list of turns nobody typed, the
+//! purpose, the named faces, an older flow - a flow through the part on the plan's record is read from its stage - and
+//! an upload `GeometrySourceRef` takes); the card in front is one Python's reader reads as this side does, a card it
 //! replaces is pushed as the `Card` model shapes it, no study or family waits that the new one would stop, and the
 //! conversation's messages are a list.
 //!
-//! Python's alone: asking Opus (`engineer_chat.ask` / `_ask_unasked`, through opus_turn.rs, which another unit holds),
-//! and a study or family the new card would stop (`card_rule._retire` -> `study_lead.retire`: the study engine's stop,
-//! its `study_ended` hooks - a family's set saved and its table card - and the pool's pump, which may start any study's
-//! waiting workers).
+//! Python's alone: a part whose owner `engineer_owner` cannot read as data (`owns`' fallback), an Opus turn whose reads
+//! `turn_reads` leaves to Python (a flow through the part read from its stage, an upload `GeometrySourceRef` refuses: its
+//! raise ends Python's follow-up), and a study or family the new card would stop (`card_rule._retire` ->
+//! `study_lead.retire`: the study engine's stop, its `study_ended` hooks - a family's set saved and its table card - and
+//! the pool's pump, which may start any study's waiting workers).
 //!
 //! The `card_emitted` hook runs in Python only once the workspace's hooks are loaded in its process (`ws_registry.load_all`,
 //! done by the first job end, cancel or study settle a process handles); here the replaced card is always kept loose, as
@@ -33,6 +42,8 @@ use std::collections::HashSet;
 use serde_json::{Value, json};
 
 use crate::stored_json;
+use crate::units::card_view::{self, Owner, Session};
+use crate::units::message_runs::{opus_turn, send_back};
 use crate::validation::py_json;
 
 /// `chat_extras.MAX_LOOSE`.
@@ -53,7 +64,9 @@ pub(super) enum Plan {
     Claims(Vec<Value>),
     /// These messages claimed and put on the card, the line kept in the chat when the row is there.
     Card(Vec<Value>),
-    /// Opus is asked, or something read here is not as Python reads it.
+    /// These messages claimed, then Opus asked about them (`_ask_opus`).
+    Opus(Vec<Value>),
+    /// Something read here is not as Python reads it.
     Python,
 }
 
@@ -238,18 +251,33 @@ async fn claimable_of(sid: &str, notes: Vec<Value>) -> Result<Option<(Vec<Value>
     Ok(Some((left, any)))
 }
 
-/// Whose the part is, as `after_run` reads it once a message is claimed: Some(true) on a route with no Opus path, Some(false)
-/// when its row is gone and the run is Opus's (the claims alone), None where Opus is asked or the owner is not read here.
-async fn kept_route(sid: &str, payload: &Value) -> Result<Option<bool>, String> {
+/// Whose the part is, as `after_run` reads it once a message is claimed.
+enum Route {
+    /// A route with no Opus path: the card.
+    Card,
+    /// The row is gone and the run is Opus's: the claims alone.
+    Claims,
+    /// Opus is asked, in the conversation of this row: Opus's by the row (`owns`), or by the run (`opus_run.owns`).
+    Opus(Box<(Session, Owner)>),
+    /// The owner is not read here as Python reads it.
+    Python,
+}
+
+/// `after_run`'s `_opus_session`, `_session_row` and `opus_run.owns(payload)`, in its order of deciding.
+async fn route(sid: &str, payload: &Value) -> Result<Route, String> {
     let part = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
     let run_opus = run_owner_rs::port::owns(Some(payload.clone()))?;
-    match crate::units::card_view::session_of(part).await? {
-        None => Ok(Some(!run_opus)),
-        Some(session) => {
-            let owner = crate::units::card_view::owner_of(&session, sid).await?;
-            Ok((owner.opus == Some(false) && !run_opus).then_some(true))
-        }
-    }
+    let Some(session) = card_view::session_of(part).await? else {
+        return Ok(if run_opus { Route::Claims } else { Route::Card });
+    };
+    let owner = card_view::owner_of(&session, sid).await?;
+    Ok(match owner.opus {
+        Some(true) => Route::Opus(Box::new((session, owner))),
+        // A RUN RECORDED AS OPUS'S IS OPUS'S: the part moved to a kept route after the run started
+        Some(false) if run_opus => Route::Opus(Box::new((session, owner))),
+        Some(false) => Route::Card,
+        None => Route::Python,
+    })
 }
 
 /// `contracts/workspace.CardKind`: the kinds a `card` push may carry (`emit_card` sends no other).
@@ -438,10 +466,20 @@ pub(super) async fn plan(
         return Ok(Plan::Nothing);
     }
     let job = job_id.hyphenated().to_string();
-    match kept_route(sid, &payload_of(pool, job_id).await?).await? {
-        None => Ok(Plan::Python),
-        Some(false) => Ok(Plan::Claims(left)),
-        Some(true) => {
+    match route(sid, &payload_of(pool, job_id).await?).await? {
+        Route::Python => Ok(Plan::Python),
+        Route::Claims => Ok(Plan::Claims(left)),
+        Route::Opus(held) => {
+            let (session, owner) = *held;
+            // the turn reads only what opus_turn.rs reads, and the line kept when Opus cannot be asked finds a list
+            if !send_back::turn_reads(&session, &owner, sid, true).await?
+                || messages_of(pool, sid).await?.is_none()
+            {
+                return Ok(Plan::Python);
+            }
+            Ok(Plan::Opus(left))
+        }
+        Route::Card => {
             // the card as take_up will make it: the messages this run claims now or claimed before
             let mut ours = Vec::new();
             for n in &left {
@@ -463,20 +501,29 @@ pub(super) async fn plan(
             {
                 return Ok(Plan::Python);
             }
-            let part = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
-            let raw: Option<Option<String>> = sqlx::query_scalar(
-                "SELECT chat_sessions.messages::text FROM chat_sessions WHERE chat_sessions.id = $1",
-            )
-            .bind(part)
-            .fetch_optional(pool)
-            .await
-            .map_err(|e| e.to_string())?;
-            Ok(match raw.map(messages_in) {
-                Some(None) => Plan::Python,
-                _ => Plan::Card(left),
+            Ok(match messages_of(pool, sid).await? {
+                None => Plan::Python,
+                Some(()) => Plan::Card(left),
             })
         }
     }
+}
+
+/// Whether `keep` reads the conversation's messages as Python reads them: Some for a list (or none, or no row), None
+/// otherwise.
+async fn messages_of(pool: &sqlx::PgPool, sid: &str) -> Result<Option<()>, String> {
+    let part = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
+    let raw: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT chat_sessions.messages::text FROM chat_sessions WHERE chat_sessions.id = $1",
+    )
+    .bind(part)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(match raw.map(messages_in) {
+        Some(None) => None,
+        _ => Some(()),
+    })
 }
 
 /// `put_up`'s reading of the card in front: Ok(None) when it says this already (`put_same`; with the refreshed row
@@ -666,13 +713,15 @@ pub(super) async fn take_up(
     job_id: uuid::Uuid,
     sid: &str,
     owner_id: &str,
+    status: &str,
     began: chrono::DateTime<chrono::Utc>,
 ) {
     let job = job_id.hyphenated().to_string();
-    let (left, card) = match plan(pool, job_id, sid).await {
+    let (left, then) = match plan(pool, job_id, sid).await {
         Ok(Plan::Nothing) => return,
-        Ok(Plan::Claims(left)) => (left, false),
-        Ok(Plan::Card(left)) => (left, true),
+        Ok(Plan::Claims(left)) => (left, Then::Claims),
+        Ok(Plan::Card(left)) => (left, Then::Card),
+        Ok(Plan::Opus(left)) => (left, Then::Opus),
         Ok(Plan::Python) | Err(_) => {
             return eprintln!(
                 "engineer followup: a message sent during job {job} may have arrived after the cancel was decided and was \
@@ -696,11 +745,15 @@ pub(super) async fn take_up(
     if mine.is_empty() {
         return;
     }
-    if !card {
-        return eprintln!(
-            "engineer followup: job {job}'s session row is gone and the run is Opus's - no kept card for its messages \
-             - session={sid}"
-        );
+    match then {
+        Then::Card => {}
+        Then::Claims => {
+            return eprintln!(
+                "engineer followup: job {job}'s session row is gone and the run is Opus's - no kept card for its \
+                 messages - session={sid}"
+            );
+        }
+        Then::Opus => return ask_opus(pool, job_id, sid, owner_id, status, &mine, began).await,
     }
     // A ROUTE WITH NO OPUS PATH: every message of this run still to be built, one put there a moment ago included
     let mut ours = Vec::new();
@@ -738,4 +791,110 @@ pub(super) async fn take_up(
     if let Err(e) = done.await {
         eprintln!("engineer followup: the messages sent during job {job} were not taken up ({e})");
     }
+}
+
+/// What follows the claims (the plan's own branch).
+enum Then {
+    Claims,
+    Card,
+    Opus,
+}
+
+/// `_ask_opus(row, status)` and what follows it in `after_run`: the session row read again after the claims, still
+/// Opus's by the row or by the run; the turn nobody typed asked (twice when it could not be queued) with the row's owner;
+/// then the turn's key kept with the messages' ids (`_keep_asked`), or `OPUS_NOT_ASKED` kept in the chat as the run's
+/// own owner's line. A raise in the ask (only a write made since the decision leads there: its reads were foreseen) ends
+/// the follow-up there, logged, as Python's `try` ends it.
+async fn ask_opus(
+    pool: &sqlx::PgPool,
+    job_id: uuid::Uuid,
+    sid: &str,
+    job_owner: &str,
+    status: &str,
+    mine: &[Value],
+    began: chrono::DateTime<chrono::Utc>,
+) {
+    let job = job_id.hyphenated().to_string();
+    let ids: Vec<String> = mine
+        .iter()
+        .map(|n| note_id(n).unwrap_or_default())
+        .collect();
+    let asked = async {
+        let Route::Opus(held) = route(sid, &payload_of(pool, job_id).await?).await? else {
+            return Err("the part changed hands since the cancel was decided".to_owned());
+        };
+        let (session, owner) = *held;
+        // (read again after the claims: a record that became one only Python reads since the decision is not asked
+        // about here, and no line is said in its place)
+        if !send_back::turn_reads(&session, &owner, sid, true).await? {
+            return Err("the turn's records changed since the cancel was decided".to_owned());
+        }
+        // `owner_id=str(row.owner_id)`: the conversation's owner, not the caller (only its owner is read by the ask)
+        let part = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
+        let row_owner: Option<String> = sqlx::query_scalar(
+            "SELECT chat_sessions.owner_id FROM chat_sessions WHERE chat_sessions.id = $1",
+        )
+        .bind(part)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+        let asker = crate::auth::Principal {
+            owner_id: row_owner.ok_or("the session row went away")?,
+            organization_id: String::new(),
+        };
+        let text = run_ended_rs::port::ended_text(json!(status))?;
+        let mut key = String::new();
+        for _ in 0..2 {
+            key = opus_turn::ask_unasked(
+                &asker,
+                sid,
+                &session,
+                &owner,
+                &text,
+                run_ended_rs::port::RUN_ENDED_KIND,
+            )
+            .await?;
+            if !key.is_empty() {
+                break;
+            }
+        }
+        Ok(key)
+    };
+    let key = match asked.await {
+        Ok(key) => key,
+        Err(e) => {
+            return eprintln!(
+                "engineer followup: the messages sent during job {job} were not taken up ({e})"
+            );
+        }
+    };
+    if !key.is_empty() {
+        // `_keep_asked`: the turn and the messages it was asked about (the console waits for its reply)
+        let kept = async {
+            let at = midrun(sid, format!("asked/{job}.json"))?;
+            let body = stored_json::dumps(&json!({"key": key, "notes": ids, "at": now()}));
+            crate::storage::put_bytes(&at, body.into_bytes(), "application/json").await
+        };
+        if let Err(e) = kept.await {
+            eprintln!(
+                "engineer followup: the messages sent during job {job} were not taken up ({e})"
+            );
+        }
+        return;
+    }
+    eprintln!(
+        "engineer followup: Opus could not be asked about job {job}'s messages - session={sid}"
+    );
+    let line = run_ended_rs::port::OPUS_NOT_ASKED;
+    let marks = json!({"followup_of": job, "followup": ids});
+    if let Err(e) = keep(pool, sid, job_owner, line, marks, began).await {
+        eprintln!("engineer followup: the messages sent during job {job} were not taken up ({e})");
+    }
+}
+
+/// `time.time()`.
+fn now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
 }

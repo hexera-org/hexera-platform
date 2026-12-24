@@ -1,0 +1,34 @@
+{"fn": "ended_text", "args": ["succeeded"]}
+{"fn": "ended_text", "args": ["cancelled"]}
+{"fn": "ended_text", "args": ["failed"]}
+{"fn": "ended_text", "args": ["running"]}
+{"fn": "ended_text", "args": ["pending"]}
+{"fn": "ended_text", "args": ["queued"]}
+{"fn": "ended_text", "args": ["pending_review"]}
+{"fn": "ended_text", "args": [""]}
+{"fn": "ended_text", "args": ["Cancelled"]}
+{"fn": "ended_text", "args": [" cancelled"]}
+{"fn": "ended_text", "args": ["succeeded "]}
+{"fn": "ended_text", "args": ["SUCCEEDED"]}
+{"fn": "ended_text", "args": ["cancelled\n"]}
+{"fn": "ended_text", "args": ["abgebrochen \u2713"]}
+{"fn": "ended_text", "args": ["c\u00e1ncelled"]}
+{"fn": "ended_text", "args": [null]}
+{"fn": "ended_text", "args": [0]}
+{"fn": "ended_text", "args": [1]}
+{"fn": "ended_text", "args": [2.5]}
+{"fn": "ended_text", "args": [true]}
+{"fn": "ended_text", "args": [false]}
+{"fn": "ended_text", "args": [[]]}
+{"fn": "ended_text", "args": [["cancelled"]]}
+{"fn": "ended_text", "args": [{}]}
+{"fn": "ended_text", "args": [{"status": "succeeded"}]}
+{"fn": "ended_text", "args": [-7]}
+{"fn": "ended_text", "args": [{"$int": "100000000000000000000"}]}
+{"fn": "ended_text", "args": [1e+16]}
+{"fn": "ended_text", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]}
+{"fn": "ended_text", "args": ["{how}"]}
+{"fn": "ended_text", "args": ["{base}"]}
+{"fn": "ended_text", "args": ["succeeded\u0000"]}
+{"fn": "ended_text", "args": ["None"]}
+{"fn": "ended_text", "args": ["True"]}

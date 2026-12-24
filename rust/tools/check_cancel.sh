@@ -30,6 +30,15 @@
 #     session id: a job of a part, handed to Python, a count Rust made given back);
 # and a `CancelIn` body (none, empty, a reason with every kind of whitespace and length or a NUL, a valid body past
 # 1 MiB, bodies pydantic refuses or Python's to judge), with credentials. The same request is asked of the Python API alone and of the Rust front door,
+# OPUS=<share> (default 0.2): that share of the runs are runs of a part Opus owns (by its row, or by the run on a row
+# that reads a kept route) with messages left - typed, told, with pictures, empty, odd shapes; from the slots or a stored
+# record - whose follow-up asks Opus (engineer_chat.ask -> _ask_unasked), with the conversation's records the turn reads
+# seeded at random (the plan's record, the latest view and its slot, the plan, the question asked last and its answer,
+# the list of turns nobody typed - none, a few, 199, 200, 260, odd entries, not a list, cut - and an early marker), and
+# now and then the talk task refused (the broker's queue key holding a value of another type: kombu's publish raises,
+# Opus is asked twice, then told plainly) or the talk line refused (its key of another type: no place taken, the task
+# still sent). Then the talk task as kombu left it on the broker's queue (the envelope with its random ids blanked, its
+# body decoded), the talk line, and the talk line's RPUSH/EXPIRE commands, in order, are compared too.
 # the run put back between the two: status and body must be the same bytes, and so must what each side leaves - the
 # job's row (times as set or not, changed or not), the parks, the outbox rows (the record's `finalized_at` aside), the
 # job's event log and keys in Redis (the closing's `ts` aside), the part's ledger rows (ids, `ended_at` and the build's
@@ -143,7 +152,7 @@ def a_case(job):
         "outbox": [(r.choice(["terminal:" + job, f"terminal:{job}:old{i}"]), r.choice(ODD_PAYLOADS),
                     r.random() < 0.3) for i in range(r.choice([0, 0, 0, 1, 1, 2, 5]))],
         "part": a_part(job),
-    } | (focused(job) if r.random() < 0.3 else {}) | more_focused(job)
+    } | (focused(job) if r.random() < 0.3 else {}) | more_focused(job) | (focused_opus(job) if r.random() < OPUS else {})
 
 
 def more_focused(job):
@@ -161,7 +170,7 @@ def more_focused(job):
 
 def focused(job):
     """A run of a part on a kept route with messages left to take up and no engineer record: the follow-up claims them,
-    puts them on the card and keeps the line in the chat (or, on Opus's part, asks Opus: Python's)."""
+    puts them on the card and keeps the line in the chat (or, on Opus's part, asks Opus: focused_opus)."""
     part = a_part(job)
     slots = [{"id": f"n{20 + i}", "time": 1766300300.0 + i,
               "words": r.choice(["make the ribs 2 mm", "finer at the boss", "  keep the holes round ", "why so slow?"]),
@@ -202,6 +211,93 @@ def focused_pictures(job):
     part["answers"] = {n["id"]: an_answer() for n in part["slots"] if r.random() < 0.6}
     part["kept_pictures"] = [f"midrun/pictures/{n['id']}/{name}" for n in part["slots"] for name in ("p.png", "q.png")
                              if r.random() < 0.4]
+    return got
+
+
+OPUS = float(os.environ.get("OPUS", "0.2"))
+SOURCE_IDS = [f"0a90e000-0000-4000-8000-00000000000{i}" for i in (1, 2, 3)]
+STAGE_RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under load"},
+                 {"analysis": "external_cfd", "flow": "external", "said": "air over it"},
+                 {"analysis": "internal_cfd", "flow": "internal", "said": "water through it"}, {"flow": "external"}]
+TURN_WORDS = ["Mesh this bracket for a static load, 2 mm near the holes", "make it finer near the fillet", "yes",
+              "W\u00e4rmetauscher bitte feiner vernetzen \u2713", "it\"s fine", "line one\nline two"]
+
+
+def hexkey():
+    return f"{r.getrandbits(128):032x}"
+
+
+def opus_objects():
+    """The records an Opus turn reads (under sessions/<SID>/), seeded at random: {name: value or bytes}."""
+    few, objs, now = r.choice, {}, 1766300600.0
+    rec = few(STAGE_RECORDS[2:4] * 4 + STAGE_RECORDS)
+    if rec is not None:
+        objs["geometry_check/opus_stage.json"] = rec
+    if r.random() < 0.3:
+        objs["geometry_check/confirmed.json"] = {"fea_mesh_as": few(["solid"] * 4 + ["shell", None])}
+    if r.random() < 0.6:
+        last, status = hexkey(), few(["done", "done", "failed", "stopped", "queued", "thinking"])
+        objs["engineer/owed.json"] = few([{"key": last, "since": now - few([2, 40, 900]),
+                                          "asked": [hexkey() for _ in range(few([0, 2, 70]))] + [last]}] * 8
+                                         + [[1], b"{cut", {"key": 5}])
+        if r.random() < 0.85:
+            objs[f"engineer/reply/{last}.json"] = {"key": last, "status": status, "since": now - 50,
+                                                   **({"reply": "Here is the plan.", "plan": "2 mm tets", "card": True,
+                                                       "ended": now - 10} if status == "done" else {})}
+        if r.random() < 0.4:
+            objs["engineer/plan.json"] = {"key": last, "plan": "2 mm tets", "card": True, "proceed": True, "at": now - 9}
+        if r.random() < 0.6:
+            objs[f"engineer/extras/turn-{last}.json"] = {"asked": {"q": "Which face is fixed?"} if r.random() < 0.7
+                                                         else None, "steps": ["Read the part"]}
+        if r.random() < 0.2:
+            objs[f"engineer/extras/answer-{last}.json"] = {"answer": "the base"}
+    roll = r.random()
+    if roll < 0.55:
+        keys = [hexkey() for _ in range(few([0, 1, 3, 3, 199, 200, 260]))]
+        if r.random() < 0.15:
+            keys.insert(r.randint(0, len(keys)), few([5, None, "", {"a": 1}, 10 ** 25, "k_7f3", "\u00e9t\u00e9"]))
+        objs["engineer/extras/unasked.json"] = keys
+        for k_ in keys[-3:]:
+            if isinstance(k_, str) and k_ and r.random() < 0.5:
+                objs[f"engineer/extras/unasked-{k_}.json"] = {"kind": "part read", "at": now - 30,
+                                                              "status": few(["done", "queued"]), "ended": now - 5}
+    elif roll < 0.65:
+        objs["engineer/extras/unasked.json"] = few(["not a list", {"a": 1}, b"[cut", 5, None])
+    if r.random() < 0.3:
+        objs["engineer/early.json"] = {"route": few(["plan", "fea", "cfd"]), "at": now - 100}
+    return objs
+
+
+def focused_opus(job):
+    """focused (or with pictures, or from a stored record) on a part Opus owns - by its row, or by the run when the row
+    reads a kept route - with messages left: the follow-up claims them and asks Opus about them, or tells the user
+    plainly when the talk task is refused twice."""
+    got = r.choice([focused, focused, focused_pictures, focused_record])(job)
+    part, se, few = got["part"], got["part"]["session"], r.choice
+    part["row"] = r.random() < 0.95
+    if r.random() < 0.7:
+        # Opus's by its row: a solid or a 3D flow from CAD or a triangle file, at the plan step or before it
+        se.update(purpose=few(["structural"] * 3 + ["external_cfd", "internal_cfd", None]),
+                  dimensionality=few(["3D"] * 5 + [None]))
+        if r.random() < 0.3:
+            got["payload"]["run_owner"] = few(["opus", "kept"])
+    else:
+        # a row that reads a kept route (a shell, a 2D case, no upload), on a run recorded as Opus's (or not)
+        se.update(purpose=few(["shell", "structural"]), dimensionality=few(["2D", "3D"]))
+        got["payload"]["run_owner"] = few(["opus"] * 4 + ["kept"])
+    se.update(source_id=few(SOURCE_IDS * 4 + [None]), input_kind=few([None, "solid", "body-surface"]),
+              intake_gate=few([None, {}, {"approval": {"status": "awaiting_confirmation",
+                                                       "payload": {"mesh_engine": "gmsh", "purpose": "structural"},
+                                                       "expires_at": 4e9}},
+                               {"approval": {"status": "awaiting_confirmation"}}]),
+              intake_patches=few([None, [], [{"name": "Bolt holes", "type": "fixed"}, {"name": "Top", "role": "load"}],
+                                  [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}]]),
+              owner=few(["recorder-user"] * 9 + ["someone-else"]),
+              messages=json.dumps([{"role": few(["user", "assistant"]), "content": few(TURN_WORDS)}
+                                   for _ in range(few([0, 1, 3]))]) if r.random() < 0.95 else '{"not": "a list"}')
+    part["objects"] = opus_objects()
+    part["talk"] = few(["ok"] * 6 + ["refused", "refused", "line"])
+    part["opus"] = True
     return got
 
 
@@ -699,10 +795,14 @@ async def apply_part(db, case):
         se = part["session"]
         await db.execute(
             "INSERT INTO chat_sessions (id, owner_id, organization_id, messages, llm_metadata, intake_submitted, purpose, "
-            "dimensionality, domain, geometry_source_id, created_at, updated_at) VALUES ($1, $3, $2, $4::jsonb, '[]', true, "
-            "$5, $6, 'bracket', $7, '2026-03-01 10:00:00+00', '2026-03-05 10:00:00+00')", uuid.UUID(SID), uuid.UUID(ORG_A),
+            "dimensionality, domain, geometry_source_id, input_kind, intake_gate, intake_patches, created_at, updated_at) "
+            "VALUES ($1, $3, $2, $4::jsonb, '[]', true, $5, $6, 'bracket', $7, $8, $9::jsonb, $10::jsonb, "
+            "'2026-03-01 10:00:00+00', '2026-03-05 10:00:00+00')", uuid.UUID(SID), uuid.UUID(ORG_A),
             se["owner"], se["messages"], se["purpose"], se["dimensionality"],
-            uuid.UUID("0a90e000-0000-4000-8000-000000000001") if se["source"] else None)
+            uuid.UUID(se["source_id"]) if se.get("source_id") else
+            uuid.UUID("0a90e000-0000-4000-8000-000000000001") if se["source"] and "source_id" not in se else None,
+            se.get("input_kind"), None if se.get("intake_gate") is None else json.dumps(se["intake_gate"]),
+            None if se.get("intake_patches") is None else json.dumps(se["intake_patches"]))
         if part["study"]:
             await db.execute(
                 "INSERT INTO studies (id, session_id, owner_id, organization_id, kind, name, status, limits, vary, "
@@ -772,6 +872,8 @@ async def apply_part(db, case):
             pass
     if part.get("owed"):
         put(engineer("owed.json"), part["owed"])
+    for name, value in (part.get("objects") or {}).items():
+        put(f"sessions/{SID}/{name}", value)
     if part.get("loose") is not None:
         put(engineer("extras/loose.json"), part["loose"])
     for i, note in enumerate(part["slots"]):
@@ -792,6 +894,13 @@ async def apply(db, case):
         STORE.remove_object(BUCKET, o.object_name)
     for j in JOBS:
         Q.delete(*job_keys(j))
+    # the talk's queue and line: empty, or (the talk refused) a key of another type
+    Q.delete(TALK, LINE)
+    talk = (case.get("part") or {}).get("talk")
+    if talk == "refused":
+        Q.set(TALK, "not a list")
+    elif talk == "line":
+        Q.set(LINE, "not a list")
     job = case["job"]
     if job not in JOBS:
         await apply_part(db, {"job": job, "payload": None, "part": {}})
@@ -903,16 +1012,83 @@ def blank(text, job):
     return UUIDS.sub(lambda m: names.setdefault(m[0], f"<id{len(names)}>"), text)
 
 
-def broker(seen, job):
-    """The run's commands in order (the fence, the event stream and the pidbox broadcast), then how many times the
-    request was counted: each INCR of a rate-limit bucket, less each DECR that gave a count back."""
-    kept = [c for c in seen if ("jobs:" in c or "pidbox" in c or "PUBLISH chat:" in c) and "rl:" not in c]
+TALK, LINE = k("engineer_talk"), k(f"chat:turns:{SID}")
+
+
+def talk_cmd(c):
+    """A command of the talk line (its RPUSH and EXPIRE, with their values), else None. The task's own commands are
+    left out: kombu declares the queue once per pooled connection (SADD of the binding, LLEN under MULTI) and forgets it
+    when a publish fails, so where a refused publish fails (the LLEN or the LPUSH) depends on the process's history;
+    what the publish leaves - the queue's contents - is compared instead (talk_left)."""
+    words = c.split(" ")
+    if len(words) >= 3 and words[0] in ("RPUSH", "EXPIRE") and words[1] == LINE:
+        return " ".join(words[:3])
+    return None
+
+
+def broker(seen, job, keys=None):
+    """The run's commands in order (the fence, the event stream, the pidbox broadcast and the talk's), then how many
+    times the request was counted: each INCR of a rate-limit bucket, less each DECR that gave a count back."""
+    kept = [talk_cmd(c) or c for c in seen
+            if (("jobs:" in c or "pidbox" in c or "PUBLISH chat:" in c) and "rl:" not in c) or talk_cmd(c)]
     counted = sum(1 for c in seen if c.startswith("INCR") and "rl:" in c) - sum(
         1 for c in seen if c.startswith("DECR") and "rl:" in c)
-    return [blank(decoded(c), job) for c in kept] + [f"counted {counted}"]
+    return [hexes(blank(decoded(c), job), keys or {}) for c in kept] + [f"counted {counted}"]
 
 
-async def left(db, job):
+def hexes(text, keys):
+    """Each 32-hex key named in the order it was asked (`keys`), any other as <hex>."""
+    return HEX.sub(lambda m: keys.get(m[0], "<hex>"), text)
+
+
+def talk_keys():
+    """The turn keys in the order they were asked (the talk line, the tasks queued oldest first, the conversation's list
+    of the turns nobody typed) -> their names."""
+    order = []
+    if Q.type(LINE) == b"list":
+        order += [x.decode() for x in Q.lrange(LINE, 0, -1)]
+    if Q.type(TALK) == b"list":
+        order += re.findall(r"engineer-talk-[0-9a-f-]{36}-([0-9a-f]{32})",
+                            " ".join(x.decode() for x in reversed(Q.lrange(TALK, 0, -1))))
+    try:
+        got = json.loads(STORE.get_object(BUCKET, engineer("extras/unasked.json")).read())
+        order += [x for x in got if isinstance(x, str)] if isinstance(got, list) else []
+    except Exception:  # noqa: BLE001 - none kept, or not JSON
+        pass
+    keys = {}
+    for x in order:
+        if HEX.fullmatch(x) and x not in keys:
+            keys[x] = f"<key{len(keys) + 1}>"
+    return keys
+
+
+def talk_left(job, keys):
+    """The talk task(s) on the broker's queue as kombu writes them (random ids blanked, the body decoded) and the
+    talk line, or what other value their keys hold."""
+    out = []
+    for key in (TALK, LINE):
+        t = Q.type(key)
+        if t == b"list":
+            items = []
+            for raw in Q.lrange(key, 0, -1):
+                text = raw.decode()
+                if key == TALK:
+                    m = json.loads(text)
+                    body = base64.b64decode(m["body"]).decode()
+                    text = text.replace(m["body"], "<body>")
+                    for f in (m["headers"].get("origin"), m["properties"].get("reply_to"),
+                              m["properties"].get("delivery_tag")):
+                        if f:
+                            text = text.replace(f, "<random>")
+                    text = text + " " + body
+                items.append(hexes(blank(text, job), keys))
+            out.append((key, items, Q.ttl(key) > 0))
+        else:
+            out.append((key, t, Q.get(key) if t == b"string" else None))
+    return out
+
+
+async def left(db, job, keys):
     jobs = [tuple(x) for x in await db.fetch(
         "SELECT id::text, status::text, cancel_reason, current_attempt, execution_generation, "
         "active_worker_token::text, lease_expires_at = '2026-03-05 10:30:00+00' AS lease_kept, "
@@ -957,8 +1133,8 @@ async def left(db, job):
             text = raw.decode()
         except UnicodeDecodeError:
             text = f"<{len(raw)} bytes {hash(raw)}>"
-        kept[HEX.sub("<hex>", blank(o.object_name, job))] = (HEX.sub("<hex>", blank(text, job)), o.content_type
-                                                             or STORE.stat_object(BUCKET, o.object_name).content_type)
+        kept[hexes(blank(o.object_name, job), keys)] = (hexes(blank(text, job), keys), o.content_type
+                                                        or STORE.stat_object(BUCKET, o.object_name).content_type)
     for o in STORE.list_objects(BUCKET, prefix="jobs/0c4ce000-", recursive=True):
         raw = STORE.get_object(BUCKET, o.object_name).read()
         kept[o.object_name] = (hashlib.sha256(raw).hexdigest(), len(raw),
@@ -967,7 +1143,7 @@ async def left(db, job):
     chat = [tuple(blank(x, job) if isinstance(x, str) else x for x in row) for row in await db.fetch(
         "SELECT messages::text, job_id::text, updated_at = '2026-03-05 10:00:00+00' FROM chat_sessions WHERE id = $1",
         uuid.UUID(SID))]
-    return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws, chat
+    return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws, chat, talk_left(job, keys)
 
 
 async def main():
@@ -1006,8 +1182,9 @@ async def main():
                 await racer
             time.sleep(0.05)
             Q.get(f"check-cancel:end:{asked}:{side}")
-            seen = broker(window(asked, side), case["job"])
-            got.append((answer, await left(db, case["job"]), seen, len(lines()) == had))
+            keys = talk_keys()
+            seen = broker(window(asked, side), case["job"], keys)
+            got.append((answer, await left(db, case["job"], keys), seen, len(lines()) == had))
         (pa, pl, ps, _), (ra, rl, rs, by_rust) = got
         asked += 1
         statuses[pa[0]] = statuses.get(pa[0], 0) + 1
@@ -1033,7 +1210,11 @@ async def main():
                                ("step log", logs),
                                ("viewer", part.get("viewer")), ("viewer past the cap", (part.get("viewer") or {}).get("raw") is BIG and BIG is not None),
                                ("workspace", part.get("workspace")),
-                               ("odd check list", part.get("row") and part.get("checks") in ODD_CHECKS)):
+                               ("odd check list", part.get("row") and part.get("checks") in ODD_CHECKS),
+                               ("seeded Opus part", part.get("opus")),
+                               ("Opus asked", any("/midrun/asked/" in k_ for k_ in store)),
+                               ("Opus not asked (told plainly)", any("Opus isn" in (c[0] or "") for c in pl[7])),
+                               ("talk refused", part.get("talk") == "refused" and part.get("opus"))):
                 if here:
                     tally[f"  with a {name}, by {who}"] = tally.get(f"  with a {name}, by {who}", 0) + 1
         if pa[0] == 200:
@@ -1043,7 +1224,7 @@ async def main():
             bad += 1
             if bad < 8:
                 print("DIFF", rnd, job, user, case, body[:200], ctype, "\n  python", pa, "\n  rust  ", ra)
-                for name, a, b in zip(("job", "parks", "outbox", "stream", "ledger", "store", "workspace", "chat"), pl, rl):
+                for name, a, b in zip(("job", "parks", "outbox", "stream", "ledger", "store", "workspace", "chat", "talk"), pl, rl):
                     if a != b:
                         print(f"  {name} python", a, f"\n  {name} rust  ", b)
                 if ps != rs:

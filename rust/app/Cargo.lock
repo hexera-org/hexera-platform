@@ -3080,6 +3080,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "run-ended-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+]
+
+[[package]]
 name = "run-of-rs"
 version = "0.1.0"
 dependencies = [
@@ -3219,6 +3230,7 @@ dependencies = [
  "repair-report-rs",
  "reqwest",
  "review-rerun-rs",
+ "run-ended-rs",
  "run-of-rs",
  "run-owner-rs",
  "send-back-rs",

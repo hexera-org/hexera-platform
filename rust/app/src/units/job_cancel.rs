@@ -9,9 +9,9 @@
 //!
 //! Rust takes a job of no part (`cancel_record.part_of` is ""), for which `engineer_followup.after_run` returns before it
 //! writes and `ws_registry.job_ended` before any hook, and a job of a part whose follow-up and hooks it does exactly
-//! (`job_end.rs`: leftover messages none of which is Opus's to read - none to claim, or claimed and put on the card of a
-//! route with no Opus path, cancel_followup.rs -, a workspace folder and a viewer payload it reads as Python reads them,
-//! a check list of dicts or one Python cannot read).
+//! (`job_end.rs`: leftover messages none to claim, or claimed and put on the card of a route with no Opus path, or
+//! claimed and Opus asked about them through opus_turn.rs - cancel_followup.rs -, a workspace folder and a viewer payload
+//! it reads as Python reads them, a check list of dicts or one Python cannot read).
 //! Any other job is Python's, as is a process whose launcher or event settings Python would not start with. That is
 //! decided at the peek, before anything is counted, and again under the row lock before anything is written; a job
 //! that changed in between goes to Python with its count given back.

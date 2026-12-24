@@ -41,21 +41,18 @@ from meshpipeline.application.followup_card import (  # noqa: F401 - imported ba
     quoted,
 )
 
-logger = logging.getLogger(__name__)
+# (what Opus is told at a run's end on its part - the turn's kind and words, the line when it was not asked - is
+# application/run_ended.py)
+from meshpipeline.application.run_ended import (  # noqa: F401 - imported back for callers
+    ENDED_HOW,
+    ENDED_OTHER,
+    OPUS_NOT_ASKED,
+    RUN_ENDED_KIND,
+    RUN_ENDED_TEXT,
+    ended_text,
+)
 
-#: THE TURN NOBODY TYPED at a run's end, on Opus's part: its kind (chat_extras.mark_unasked) and its words. The messages
-#: themselves follow in the turn (engineer.session._midrun_taken_up), with their answers and pictures.
-RUN_ENDED_KIND = "run ended"
-RUN_ENDED_TEXT = ("[Nobody typed this. The run has ended: {how}. The user sent the messages below while it was building, "
-                  "and that run did not build them. Read them now. Where they ask for a change, plan it on {base}, set "
-                  "it and state the plan: your plan is the part's card, and only its Proceed builds it - never say it "
-                  "has started. Answer anything still open. One or two short sentences; repeat nothing they were told.]")
-#: how the run ended, as Opus is told it (by the job's status)
-ENDED_HOW = {"succeeded": "it delivered its mesh", "cancelled": "the user stopped it, so it delivered no new mesh"}
-ENDED_OTHER = "it delivered no mesh"
-#: when Opus could not be asked, even twice: said to the user, plainly (the messages stay in the record)
-OPUS_NOT_ASKED = ("Opus isn't answering right now, so it has not read what you sent while the run was building. Your "
-                  "message is kept: Opus reads it with your next message.")
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def _own_db():
@@ -187,11 +184,7 @@ def _ask_opus(row: Any, status: str) -> str:
     """The turn nobody typed that hands the run's leftover messages to Opus: its key, asked twice when it could not be
     queued; "" when it still could not be."""
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.persistence.models import JobStatus
-    how = ENDED_HOW.get(str(status), ENDED_OTHER)
-    base = ("the mesh just delivered" if status == JobStatus.succeeded.value
-            else "the last mesh delivered, or from scratch when none was")
-    text = RUN_ENDED_TEXT.format(how=how, base=base)
+    text = ended_text(status)
     for _ in range(2):
         key = EC.ask(row, owner_id=str(row.owner_id), kind=RUN_ENDED_KIND, text=text)
         if key:

@@ -16,8 +16,9 @@
 //! refuses; a grid past the cap only with the geometry service set); the part's check list is a list of dicts, or one
 //! that `dict(c)` raises on (then Hexera's defaults); and the follow-up's messages are ones `cancel_followup.rs` takes
 //! up exactly (none left to claim; or claimed - from the slots or a stored record - and put on the card of a route with
-//! no Opus path, an older waiting card replaced and pushed, the line kept in the chat). Asking Opus about them
-//! (`engineer_chat.ask`) and a waiting study the new card would stop stay Python's.
+//! no Opus path, an older waiting card replaced and pushed, the line kept in the chat; or claimed and Opus asked about
+//! them, `engineer_chat.ask` -> `_ask_unasked` through opus_turn.rs, on a part Opus owns by its row or by the run, when
+//! its turn reads only what opus_turn.rs reads). A waiting study the new card would stop stays Python's.
 
 use serde_json::{Map, Value, json};
 use sqlx::Row;
@@ -26,7 +27,7 @@ use crate::stored_json;
 use crate::units::build_ledger_record::{self as ledger, job_fields, sync_in};
 use crate::units::version_service::py_eq;
 
-/// `after_run`'s leftover messages: claimed, and put on the card of a route with no Opus path.
+/// `after_run`'s leftover messages: claimed, and put on the card of a route with no Opus path, or Opus asked about them.
 #[path = "cancel_followup.rs"]
 mod followup;
 /// `measure_build`'s measures from the job's viewer payload.
@@ -297,7 +298,7 @@ pub(super) async fn after_run(pool: &sqlx::PgPool, job_id: uuid::Uuid) {
         // `leftovers`, `claim_midrun` and what follows (cancel_followup.rs), read again as decided before the cancel
         // was counted and under the row lock (what changed since is said loudly there); `began`: the moment Python's
         // own transaction starts (its first read of the job), which its `updated_at = now()` writes
-        Ok(()) => followup::take_up(pool, job_id, &sid, &owner, began).await,
+        Ok(()) => followup::take_up(pool, job_id, &sid, &owner, &status, began).await,
     }
     // `REC.mark_settled`, in the finally
     let settled = match mark("settled") {

@@ -1,0 +1,32 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/run_ended.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "run-ended-rs",
+  "exports": [
+    {
+      "name": "ended_text",
+      "file": "src/meshpipeline/application/run_ended.py",
+      "line": 25,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -1,0 +1,76 @@
+{
+  "unit": "src/meshpipeline/application/run_ended.py",
+  "files": 9,
+  "fingerprint": "589ea1e52b631f62",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/run_ended.py": "158bc440fc2d776860331ed193647999bd07221eca6dace669d884418190300f",
+    "src/meshpipeline/persistence/__init__.py": "d55cd182edfb64a02cd14bad881d84f4b06f4a3406fd6c33dab8cb718d337d48",
+    "src/meshpipeline/persistence/models.py": "6071972b24725b6a761d2cf374423f1a1e58943d01b55d75cf70c220c430e0b2",
+    "src/meshpipeline/persistence/session.py": "757db90879130dd9d06d91fa970ae1af8a6c7c9f58c16dc1624d4b084fdb0730",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b",
+    "src/meshpipeline/settings/providers.py": "7e5c146cb4e5a6508f7ad9d2feba9bf06fada89921935b8d6c42c5f485248b04"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 245,
+  "cases_hash": "37784e2cc9749de7",
+  "coverage": {
+    "lines": 13,
+    "reached": 13,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/run_ended.py",
+        "lines": 13,
+        "reached": 13,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 245,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/persistence/__init__.py",
+    "src/meshpipeline/persistence/models.py",
+    "src/meshpipeline/persistence/session.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/env.py",
+    "src/meshpipeline/settings/providers.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/run-ended-rs",
+      "--messages",
+      "--inputs",
+      "rust/run-ended-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

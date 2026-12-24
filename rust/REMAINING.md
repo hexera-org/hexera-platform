@@ -133,7 +133,9 @@ cad 143k) stays Python by ADR-001.
   (units/job_end.rs, cancel_followup.rs, cancel_restore.rs, cancel_measures.rs, cancel_workspace.rs): leftovers from the
   slots or a stored engineer record, answers and pictures, claims, the kept card with an older waiting card replaced and
   pushed, the chat line; viewer payloads, workspace records and check lists Python cannot read included. Python keeps a job
-  of a part whose follow-up asks Opus (engineer_chat.ask / _ask_unasked: opus_turn.rs), whose new card would stop a waiting
+  of a part Opus is asked about whose turn reads what only Python reads (a flow through the part on the plan's record:
+  flow_set; an upload GeometrySourceRef refuses; records only json.loads reads) or whose owner cannot be read as data,
+  whose new card would stop a waiting
   study or family (card_rule._retire -> study_lead.retire: stop_study, the study_ended hooks, pump); a viewer payload past
   the grid cap with no grid kept and no geometry service (grid_of's thinning: an exact port needs scipy's cKDTree tie
   order); a record archive that is not plain or that safe_extract_tar refuses, a build path climbing out with ..; a step log
