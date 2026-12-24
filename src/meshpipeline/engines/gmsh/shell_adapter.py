@@ -6137,6 +6137,21 @@ def _cut_open(brep: Path, owners: list[str], d: Path) -> tuple[Path, list[str], 
     return cut, own, note
 
 
+def _walls(record: dict) -> dict[str, SJ.Wall]:
+    """What each mid-face of the record is of: its body, and its wall as its elements get it (its pair's, with how far the readings
+    of that lie apart; one that varies along the face, by node_walls' own measure, is no even one; its shift: element_offsets)."""
+    pairs = {p["id"]: p for p in record.get("pairs", [])}
+    out = {}
+    for m in record.get("mids", []):
+        p = pairs.get(m.get("pair")) or {}
+        lo, hi = m.get("thickness_range_mm") or (0.0, 0.0)
+        mm = p.get("thickness_mm")
+        aside = tuple(float(m.get("offset_mm") or 0.0) * float(c) for c in m.get("offset_normal") or (0.0, 0.0, 0.0))
+        out[m["id"]] = SJ.Wall(str(m.get("body")), mm, float(mm or 0.0) * float(p.get("spread") or 0.0),
+                               not hi > lo * (1.0 + WALL_VARIES), aside)
+    return out
+
+
 def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log: list | None = None,
                     requirements: dict | None = None) -> tuple[ShellMesh, dict, int]:
     """The whole path of one shell mesh: closed faces cut, faces gmsh cannot mesh re-made, SHMESH-31's local
@@ -6159,7 +6174,7 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
             # between them) made one face first - the mesh runs straight through the CAD's own cuts
             merged_p = Path(tmp) / "merged.brep"
             try:
-                own_m, merge_rec = SJ.bounded(SJ.merge_same_surface, Path(brep), owners, merged_p)
+                own_m, merge_rec = SJ.bounded(SJ.merge_same_surface, Path(brep), owners, merged_p, _walls(record))
             except Exception as exc:  # noqa: BLE001 - the model as it was
                 own_m, merge_rec = None, {"merged": 0, "why": f"{type(exc).__name__}: {str(exc)[:80]}"}
             if own_m is not None:
@@ -6170,11 +6185,9 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
             # into that face, on its surface extended - the CAD file itself is never changed
             slv_p = Path(tmp) / "slivers.brep"
             try:
-                pairs_w = {p_["id"]: p_.get("thickness_mm") for p_ in record.get("pairs", [])}
-                walls_w = {m_["id"]: pairs_w.get(m_.get("pair")) for m_ in record.get("mids", [])}
                 g_w = ((requirements or {}).get("sizes") or {}).get("global_mm")
                 own_s, sliver_rec = SJ.bounded(SJ.absorb_slivers, Path(brep), owners, slv_p, size_mm=g_w,
-                                               walls=walls_w, mm=float(mm_per_unit))
+                                               walls=_walls(record), mm=float(mm_per_unit))
             except Exception as exc:  # noqa: BLE001 - the model as it was
                 own_s, sliver_rec = None, {"absorbed": {}, "why": {f"{type(exc).__name__}: {str(exc)[:80]}": 1}}
             if own_s is not None:

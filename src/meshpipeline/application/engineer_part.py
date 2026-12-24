@@ -1,19 +1,15 @@
 # Responsibility: The part a chat turn's engineer reads (17 Dec, Areen: "it needs to work for every file"): the session's upload, the geometry check's facts and stored skin, and what the check's pictures showed, gathered for engineer/part_input.ensure_scene - and the route for the job's purpose made from what it reads.
 # Owns: TalkPart (the route, its name, the final check and the upload), the check's skin written back as an STL, and reading_stands (the step the part's reading is at, since when, and what the file holds).
-# Boundaries: gathers and hands over; the reading ladder and its plain lines are engineer/part_input's. Never raises: a part that cannot be read, or is not read yet, leaves the turn answering from the facts there are.
+# Boundaries: the marker and the kept reading themselves are engineer/kept_reading's. It gathers and hands over; the reading ladder and its plain lines are engineer/part_input's. Never raises: a part that cannot be read, or is not read yet, leaves the turn answering from the facts there are.
 # Read at upload: queue_preread (the upload, and the check's end) and preread (the worker's step) read the part into a scene kept beside the record; a talk turn takes it (chat_part, take_reading) or answers from the facts so far - it never waits.
 # Collaborates with: application/engineer_chat (_talk, wake_reading), application/study_workers (talk_part), application/geometry_check (start_scout and the scout's end queue the reading; read_check), application/geometry_reuse (the same file again), application/geometry_materializer (session_upload_path), application/part_seen (load).
 from __future__ import annotations
 
 import base64
 import contextlib
-import functools
-import hashlib
 import json
 import logging
-import re
 import shutil
-import tarfile
 import tempfile
 import threading
 import time
@@ -26,11 +22,12 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engineer import kept_reading as KEPT
+
 logger = logging.getLogger(__name__)
 
 #: the chat's status line while the part is read (never silence)
 LOOKING = "Looking at the part…"
-_SCENE_MEMBER = re.compile(r"^scene/[A-Za-z0-9_.-]+\.(json|npz)$")
 
 
 @dataclass
@@ -125,11 +122,22 @@ def talk_part(here: Path, session_id: str, source: dict | None, purpose: str = "
             PI.with_check(scene, facts)
         elif doing is not None:
             doing(LOOKING)
+    elif scene.exists() and purpose != "cfd":
+        _bring_shapes(Path(here), session_id)
     make_route, name, check = _route_for(here, session_id, owner_id, source, purpose, flow, engine)
     route, _part = PI.ensure_scene(here, upload, facts, make_route,
                                    check_skin=lambda folder: _check_skin(stored, folder),
                                    understanding=_understanding(session_id))
     return TalkPart(route=route, name=name, check=check, upload=upload)
+
+
+def _bring_shapes(here: Path, session_id: str) -> None:
+    """The shapes a build takes put beside the scene its record brought (kept_reading.shapes_of)."""
+    try:
+        from meshpipeline.contracts.object_storage import get_object_store
+        KEPT.shapes_of(get_object_store(), session_id, here)
+    except Exception:  # noqa: BLE001 - prepared and joined in the build then
+        logger.info("engineer part: no kept shapes were looked up - session=%s", session_id, exc_info=True)
 
 
 def chat_part(here: Path, session_id: str, owner_id: str, source: dict | None, purpose: str = "fea",
@@ -145,7 +153,7 @@ def chat_part(here: Path, session_id: str, owner_id: str, source: dict | None, p
     scene = here / "scene" / "scene.json"
     _stored, facts = _facts_now(session_id)
     kept = _loaded(scene)
-    if kept.get("read_as") == "facts" or kept.get("waiting") or _other_unit(kept.get("scale_to_m"), facts.get("scale_to_m")):
+    if kept.get("read_as") == "facts" or kept.get("waiting") or KEPT.other_unit(kept.get("scale_to_m"), facts.get("scale_to_m")):
         # (a stand-in, the part's basics with the rest perhaps measured since, or a unit that is no longer the file's)
         shutil.rmtree(here / "scene", ignore_errors=True)
     reading: dict[str, Any] = {"state": "done"}
@@ -187,12 +195,6 @@ def _loaded(scene: Path) -> dict[str, Any]:
         return dict(json.loads(Path(scene).read_text(encoding="utf-8")).get("loaded") or {})
     except (OSError, ValueError):
         return {}
-
-
-def _other_unit(then: Any, now: Any) -> bool:
-    """Whether a reading made at `then` metres per file unit (none: millimetres, the readers' own assumption) is not the
-    one in force `now` (none: nobody has said)."""
-    return bool(now) and abs(float(now) / (float(then) if then else 1e-3) - 1.0) > 1e-9
 
 
 # ------------------------------------------------------------------------------------------ the unit in force
@@ -304,11 +306,6 @@ def unit_changer(here: Path, session_id: str, source: dict | None, purpose: str,
 # THE MARKER beside the record (preread.json: the file's sha, the state, when it began, its beat, the unit it was read
 # in) says where the one reading of an upload stands: queued -> reading -> done | failed, or waits_check (nothing could
 # be read yet and the check, whose stored skin is the next best reading, has not finished).
-#: a reading says it is alive this often; one silent this long (its worker went away) is started again
-BEAT_S = 20.0
-BEAT_LOST_S = 90.0
-#: one waiting in the queue this long was lost with its broker or worker, and is queued again
-QUEUED_LOST_S = 900.0
 #: a reading whose worker went away this many times in a row is said to have failed: the same file ends the next worker too
 LOST_MOST = 3
 LOST_WHY = "the program reading the part ended without an answer, {n} times"
@@ -348,11 +345,6 @@ def end_reading(session_id: str) -> int:
     return 0 if _end is None else _end(str(session_id))
 
 
-def _preread_keys(session_id: str) -> tuple[str, str]:
-    from meshpipeline.artifact_keys import engineer_chat_key
-    return engineer_chat_key(str(session_id), "preread.json"), engineer_chat_key(str(session_id), "preread.tar.gz")
-
-
 def _asked_key(session_id: str) -> str:
     from meshpipeline.artifact_keys import engineer_chat_key
     return engineer_chat_key(str(session_id), "preread-asked.json")
@@ -366,44 +358,9 @@ def _sha(source: dict | None) -> str:
         return ""
 
 
-def _put_json(store: Any, key: str, data: dict) -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        p = Path(tmp) / "x.json"
-        p.write_text(json.dumps(data), encoding="utf-8")
-        store.upload_file(local_path=p, object_key=key, content_type="application/json")
-
-
-def _get_json(store: Any, key: str) -> dict | None:
-    if not store.exists(object_key=key):
-        return None
-    got = json.loads(store.get_bytes(object_key=key))
-    return got if isinstance(got, dict) else None
-
-
-def _put_marker(store: Any, session_id: str, marker: dict) -> None:
-    _put_json(store, _preread_keys(session_id)[0], marker)
-
-
-def _marker(store: Any, session_id: str) -> dict | None:
-    return _get_json(store, _preread_keys(session_id)[0])
-
-
-def _going(m: dict) -> bool:
-    """Whether the marked reading is on its way: in the queue, waiting for the check, or being read by a live worker."""
-    now, since = time.time(), float(m.get("since") or 0.0)
-    if m.get("state") == "reading":
-        return now - float(m.get("beat") or since) < BEAT_LOST_S
-    return m.get("state") in ("queued", "waits_check") and now - since < QUEUED_LOST_S
-
-
-def _right(m: dict, scale: float | None) -> bool:
-    """Whether the marked reading is finished, in the unit in force."""
-    return m.get("state") == "done" and not _other_unit(m.get("scale_to_m"), scale)
-
-
 def _basics_of(m: dict, scale: float | None) -> dict[str, Any]:
     """The part's basics as marked (_BASICS), when they are read and in the unit in force; {} else."""
-    if not m.get("basics") or m.get("reader") != _reader() or _other_unit(m.get("scale_to_m"), scale):
+    if not m.get("basics") or m.get("reader") != KEPT.reader() or KEPT.other_unit(m.get("scale_to_m"), scale):
         return {}
     return {k: m[k] for k in _BASICS if k in m}
 
@@ -412,17 +369,6 @@ def _scale_now(session_id: str) -> float | None:
     """Metres per file unit in force now: the session's bound unit, else the check's, None while nobody has said."""
     scale = (bound_unit(session_id) or {}).get("scale_to_metres")
     return scale or ((_stored_check(session_id) or {}).get("facts") or {}).get("scale_to_m")
-
-
-@functools.lru_cache(maxsize=1)
-def _reader() -> str:
-    """WHICH CODE READS PARTS: a digest of the packages a part is read with (engineer/, cad/). A reading made by other
-    code is not taken over: its faults may be fixed since, and its face numbers may not be the ones a build sees."""
-    import meshpipeline
-    root, h = Path(meshpipeline.__file__).parent, hashlib.sha256()
-    for f in sorted(f for sub in ("engineer", "cad") for f in (root / sub).rglob("*.py")):
-        h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes())
-    return h.hexdigest()[:16]
 
 
 def _reused_scene(store: Any, session_id: str, owner_id: str, sha: str, scale: float | None) -> bool:
@@ -437,21 +383,18 @@ def _reused_scene(store: Any, session_id: str, owner_id: str, sha: str, scale: f
     earlier = GR.known_scene(owner_id, sha, scale)
     if not earlier or earlier == str(session_id):
         return False
-    was = _marker(store, earlier) or {}
-    if was.get("reader") != _reader() or was.get("read_as") not in PI.AS_DRAWN:
+    was = KEPT.marker(store, earlier) or {}
+    if was.get("reader") != KEPT.reader() or was.get("read_as") not in PI.AS_DRAWN:
         logger.info("engineer part: the earlier reading is not used again (read as %s by %s) - session=%s from=%s",
-                    was.get("read_as"), "this code" if was.get("reader") == _reader() else "other code", session_id, earlier)
+                    was.get("read_as"), "this code" if was.get("reader") == KEPT.reader() else "other code", session_id, earlier)
         return False
-    with tempfile.TemporaryDirectory() as tmp:
-        tgz = Path(tmp) / "preread.tar.gz"
-        try:
-            store.download_file(object_key=_preread_keys(earlier)[1], destination=tgz)
-        except Exception as exc:  # noqa: BLE001 - that session is gone: read afresh
-            logger.info("engineer part: the earlier reading is gone (%s) - session=%s", type(exc).__name__, session_id)
-            return False
-        store.upload_file(local_path=tgz, object_key=_preread_keys(session_id)[1], content_type="application/gzip")
-    _put_marker(store, session_id, {"sha": sha, "state": "done", "since": time.time(), "scale_to_m": scale,
-                                    "reused_from": earlier, "reader": _reader(), "read_as": was["read_as"]})
+    try:
+        KEPT.copy(store, earlier, session_id)
+    except Exception as exc:  # noqa: BLE001 - that session is gone: read afresh
+        logger.info("engineer part: the earlier reading is gone (%s) - session=%s", type(exc).__name__, session_id)
+        return False
+    KEPT.put_marker(store, session_id, {"sha": sha, "state": "done", "since": time.time(), "scale_to_m": scale,
+                                    "reused_from": earlier, "reader": KEPT.reader(), "read_as": was["read_as"], "file": was.get("file")})
     logger.info("engineer part: the reading of the same file is used again - session=%s from=%s", session_id, earlier)
     return True
 
@@ -471,16 +414,16 @@ def queue_preread(session_id: str, owner_id: str, source: dict | None, scale: fl
 
         store = get_object_store()
         scale = scale or _scale_now(session_id)
-        m = _marker(store, session_id) or {}
+        m = KEPT.marker(store, session_id) or {}
         m = m if m.get("sha") == sha else {}
-        if _right(m, scale):
+        if KEPT.right(m, scale):
             return True
-        if m.get("state") == "reading" and _going(m):
+        if m.get("state") == "reading" and KEPT.going(m):
             return True                    # (its end reads the unit in force again)
         if _reused_scene(store, session_id, owner_id, sha, scale):
             _wake(store, session_id, sha, "done")
             return True
-        if m.get("state") == "queued" and _going(m):
+        if m.get("state") == "queued" and KEPT.going(m):
             return True
         if m.get("stopped"):
             from meshpipeline.application.reading_stop import clear
@@ -489,16 +432,16 @@ def queue_preread(session_id: str, owner_id: str, source: dict | None, scale: fl
         if lost:
             logger.warning("engineer part: the worker reading the part went away (%d of %d) - session=%s", lost, LOST_MOST, session_id)
         if lost >= LOST_MOST:
-            _put_marker(store, session_id, {**_basics_of(m, scale), "sha": sha, "state": "failed",
+            KEPT.put_marker(store, session_id, {**_basics_of(m, scale), "sha": sha, "state": "failed",
                                             "since": float(m.get("since") or time.time()), "why": LOST_WHY.format(n=lost)})
             _wake(store, session_id, sha, "failed")
             return True
-        _put_marker(store, session_id, {**_basics_of(m, scale), "sha": sha, "state": "queued", "since": time.time(),
+        KEPT.put_marker(store, session_id, {**_basics_of(m, scale), "sha": sha, "state": "queued", "since": time.time(),
                                         "owner_id": str(owner_id or ""), "source": source, "lost": lost})
         if enqueue_engineer_preread(session_id=str(session_id), owner_id=str(owner_id or ""), source=source,
                                     sha=sha):
             return True
-        _put_marker(store, session_id, {"sha": sha, "state": "off", "since": time.time()})
+        KEPT.put_marker(store, session_id, {"sha": sha, "state": "off", "since": time.time()})
     except Exception:  # noqa: BLE001 - the first talk turn asks again
         logger.warning("engineer part: the part's reading was not queued - session=%s", session_id, exc_info=True)
     return False
@@ -508,7 +451,7 @@ def read_again_if_lost(session_id: str, m: dict) -> dict:
     """NOTHING IS "BEING READ" WITH NOBODY READING IT: the marker of a reading as it stands, after one whose worker went away
     was started again. The page asks this every few seconds; before, only the next message in the chat did, and until then
     the part was "being read" for ever. Never raises."""
-    if m.get("state") not in ("queued", "reading", "waits_check") or _going(m) or not m.get("source"):
+    if m.get("state") not in ("queued", "reading", "waits_check") or KEPT.going(m) or not m.get("source"):
         return m
     if m["state"] == "waits_check" and _check_running(session_id):
         return m
@@ -516,7 +459,7 @@ def read_again_if_lost(session_id: str, m: dict) -> dict:
     if not queue_preread(session_id, str(m.get("owner_id") or ""), m["source"]):
         return m
     try:
-        return _marker(get_object_store(), session_id) or m
+        return KEPT.marker(get_object_store(), session_id) or m
     except Exception:  # noqa: BLE001 - the page asks again
         logger.info("engineer part: the reading begun again was not looked up - session=%s", session_id, exc_info=True)
         return m
@@ -529,9 +472,9 @@ def lost(session_id: str, owner_id: str | None = "", source: dict | None = None,
     try:
         from meshpipeline.contracts.object_storage import get_object_store
         store = get_object_store()
-        m = _marker(store, session_id) or {}
+        m = KEPT.marker(store, session_id) or {}
         if m.get("state") in (("reading", "queued") if here else ("reading",)) and m.get("sha") == _sha(source):
-            _put_marker(store, session_id, {**m, "state": "reading", "beat": 1.0})      # (0 is "never marked")
+            KEPT.put_marker(store, session_id, {**m, "state": "reading", "beat": 1.0})      # (0 is "never marked")
             queue_preread(session_id, str(owner_id or ""), source)
     except Exception:  # noqa: BLE001 - a mark with no beat is taken as lost, and read again when it is next asked for
         logger.warning("engineer part: a lost reading was not asked for again - session=%s", session_id, exc_info=True)
@@ -542,10 +485,10 @@ def waits_for_room(session_id: str, sha: str) -> None:
     try:
         from meshpipeline.contracts.object_storage import get_object_store
         store = get_object_store()
-        m = _marker(store, session_id) or {}
+        m = KEPT.marker(store, session_id) or {}
         if m.get("state") == "reading" and m.get("sha") == sha:
             now = time.time()
-            _put_marker(store, session_id, {**m, "step": FOR_ROOM, "beat": now,
+            KEPT.put_marker(store, session_id, {**m, "step": FOR_ROOM, "beat": now,
                                             "step_at": m.get("step_at", now) if m.get("step") == FOR_ROOM else now})
     except Exception:  # noqa: BLE001 - said again at the next look
         logger.info("engineer part: a reading that waits for room was not marked - session=%s", session_id, exc_info=True)
@@ -570,8 +513,8 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
     beat: threading.Thread | None = None
     try:
         store = get_object_store()
-        was = _marker(store, session_id) or {}
-        if was.get("sha") == sha and _right(was, _scale_now(session_id)):
+        was = KEPT.marker(store, session_id) or {}
+        if was.get("sha") == sha and KEPT.right(was, _scale_now(session_id)):
             return {"state": "done"}       # (an earlier upload's reading was taken over while this waited)
         if was.get("state") == "queued":
             waited = round(started - float(was.get("since") or started), 1)
@@ -583,11 +526,11 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
         def mark(**more: Any) -> None:
             with one:
                 kept.update(more)
-                _put_marker(store, session_id, {**kept, "sha": sha, "state": "reading", "since": started,
+                KEPT.put_marker(store, session_id, {**kept, "sha": sha, "state": "reading", "since": started,
                                                 "beat": time.time()})
 
         def say_alive() -> None:
-            while not over.wait(BEAT_S):
+            while not over.wait(KEPT.BEAT_S):
                 with contextlib.suppress(Exception):       # (said again at the next beat)
                     mark()
 
@@ -595,8 +538,8 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
             waiting = list(read.get("waiting") or [])
             if kept.get("basics") and set(kept.get("waiting") or ()) <= set(waiting):
                 return                          # (read before this program began: whoever waits for them has them)
-            _keep_scene(store, session_id, folder)
-            mark(basics=True, waiting=waiting, scale_to_m=read.get("scale_to_m"), reader=_reader(),
+            KEPT.keep_scene(store, session_id, folder)
+            mark(basics=True, waiting=waiting, scale_to_m=read.get("scale_to_m"), reader=KEPT.reader(),
                  read_as=read.get("read_as"))
             logger.info("engineer part: the part's basics are read after %.1fs - session=%s", time.time() - started, session_id)
             _wake(store, session_id, sha, "basics")
@@ -621,7 +564,7 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
         store = get_object_store()
         for k in ("step", "step_at"):
             kept.pop(k, None)
-        _put_marker(store, session_id, {**(kept if end["state"] == "waits_check" else _basics_of(kept, _scale_now(session_id))),
+        KEPT.put_marker(store, session_id, {**(kept if end["state"] == "waits_check" else _basics_of(kept, _scale_now(session_id))),
                                         "sha": sha, "since": started, "queued_s": waited,
                                         "seconds": round(time.time() - started, 1), **end})
         if end["state"] == "done":
@@ -652,9 +595,9 @@ def _read_and_keep(store: Any, session_id: str, owner_id: str, source: dict | No
         (scene / BASICS).rename(here / READ_BEFORE)
     for _ in range(3):
         with _looked_at(scene, session_id, basics, step):
-            talk_part(here, str(session_id), source, "fea", fresh=True, owner_id=owner_id)
+            part = talk_part(here, str(session_id), source, "fea", fresh=True, owner_id=owner_id)
         loaded = _loaded(scene / "scene.json")
-        if not _other_unit(loaded.get("scale_to_m"), _scale_now(session_id)):
+        if not KEPT.other_unit(loaded.get("scale_to_m"), _scale_now(session_id)):
             break                      # (else the check, or the user, gave another unit meanwhile)
     if loaded.get("read_as") == "facts":
         # (no reading worked: the check's own skin may yet, once it is there)
@@ -662,33 +605,29 @@ def _read_and_keep(store: Any, session_id: str, owner_id: str, source: dict | No
                 else {"state": "failed", "why": str(loaded.get("why") or "")}), loaded
     if not (scene / "scene.json").exists():
         return {"state": "failed", "why": "nothing was read"}, loaded
-    _keep_scene(store, session_id, scene)
+    KEPT.keep_scene(store, session_id, scene)
     waiting = [str(w) for w in loaded.get("waiting") or []]
-    as_read = {"scale_to_m": loaded.get("scale_to_m"), "reader": _reader(), "read_as": loaded.get("read_as") or PI.CAD,
+    as_read = {"scale_to_m": loaded.get("scale_to_m"), "reader": KEPT.reader(), "read_as": loaded.get("read_as") or PI.CAD,
                "basics": True, "waiting": waiting}
     if waiting:
         # (the program that measured the rest ended: the basics are the part, and the build measures what it needs)
         return {"state": "failed", "why": f"{PI.listed(waiting)} could not be measured", **as_read}, loaded
-    return {"state": "done", **as_read}, loaded
-
-
-def _keep_scene(store: Any, session_id: str, scene: Path) -> None:
-    """A read scene (its .json and .npz) put beside the record."""
-    with tempfile.TemporaryDirectory() as tmp:
-        tgz = Path(tmp) / "preread.tar.gz"
-        with tarfile.open(tgz, "w:gz") as tar:
-            for p in sorted(scene.iterdir()):
-                if p.is_file() and p.suffix in (".json", ".npz"):
-                    tar.add(p, arcname=f"scene/{p.name}")
-        store.upload_file(local_path=tgz, object_key=_preread_keys(session_id)[1], content_type="application/gzip")
+    try:
+        file = KEPT.keep_for_the_mesher(store, session_id, scene, Path(part.route.cad), _sha(source))
+    except Exception:  # noqa: BLE001 - the run reads the part itself
+        logger.warning("engineer part: nothing was kept for the mesher - session=%s", session_id, exc_info=True)
+        file = {}
+    return {"state": "done", **as_read, "file": file}, loaded
 
 
 @contextlib.contextmanager
 def _looked_at(scene: Path, session_id: str, basics: Callable[[Path, dict], None], step: Callable[[str], None]) -> Iterator[None]:
     """While a scene is read by a program of its own: its step told as it changes, and its basics given as soon as they are there
-    (and again when more of them is: a triangle file's faces after its size), in the unit in force (gmsh_facts.BASICS, STEP)."""
+    (and again when more of them is: a triangle file's faces after its size), in the unit in force (gmsh_facts.BASICS, STEP). The log
+    says how long each of its steps took, and one that goes on and on while it does (reading_steps)."""
     from meshpipeline.engineer.gmsh_facts import BASICS, STEP
-    over, given, said = threading.Event(), 0, ""
+    from meshpipeline.engineer.reading_steps import Told
+    over, given, said, steps = threading.Event(), 0, "", Told(scene, time.time(), OPENING)
 
     def look() -> None:
         nonlocal given, said
@@ -700,12 +639,15 @@ def _looked_at(scene: Path, session_id: str, basics: Callable[[Path, dict], None
                 at = there.stat().st_mtime_ns if there.exists() and not ended else 0
                 if at and at != given and (read := _loaded(there)):
                     given = at
-                    if not _other_unit(read.get("scale_to_m"), _scale_now(session_id)):
+                    if not KEPT.other_unit(read.get("scale_to_m"), _scale_now(session_id)):
                         basics(scene / BASICS, read)
+                    logger.info("engineer part: the reading so far: %s - session=%s", steps.all(), session_id)
                 now = (scene / STEP).read_text(encoding="utf-8") if (scene / STEP).exists() else ""
                 if now != said and not ended:
                     said = now
                     step(now)
+                for line in steps.look():
+                    logger.info("engineer part: the reading is %s - session=%s", line, session_id)
             except Exception:  # noqa: BLE001 - the whole reading follows
                 logger.warning("engineer part: the part's basics were not kept - session=%s", session_id, exc_info=True)
     watch = threading.Thread(target=look, name="engineer-preread-basics", daemon=True)
@@ -715,6 +657,7 @@ def _looked_at(scene: Path, session_id: str, basics: Callable[[Path, dict], None
     finally:
         over.set()
         watch.join(timeout=60)
+        logger.info("engineer part: the reading's steps: %s - session=%s", steps.all(), session_id)
 
 
 def _check_running(session_id: str) -> bool:
@@ -730,9 +673,9 @@ def _wake(store: Any, session_id: str, sha: str, state: str) -> None:
     message was answered without it, and what was measured since when a card waits (engineer_chat.wake_reading, which starts at
     most one turn). Never raises."""
     try:
-        asked = _get_json(store, _asked_key(session_id)) or {}
+        asked = KEPT.get_json(store, _asked_key(session_id)) or {}
         if asked.get("sha") == sha and not asked.get("woken") and state != "basics":
-            _put_json(store, _asked_key(session_id), {**asked, "woken": time.time()})
+            KEPT.put_json(store, _asked_key(session_id), {**asked, "woken": time.time()})
         from meshpipeline.application.engineer_chat import wake_reading
         wake_reading(session_id, state)
     except Exception:  # noqa: BLE001 - the next message finds the part read
@@ -753,29 +696,29 @@ def take_reading(here: Path, session_id: str, owner_id: str, source: dict | None
         store = get_object_store()
 
         def mine() -> dict:
-            got = _marker(store, session_id) or {}
+            got = KEPT.marker(store, session_id) or {}
             return got if got.get("sha") == sha else {}
         m = mine()
-        if not (m.get("state") == "failed" or _going(m) or _right(m, scale)):
+        if not (m.get("state") == "failed" or KEPT.going(m) or KEPT.right(m, scale)):
             if not queue_preread(session_id, owner_id, source, scale):
                 return {"state": "here"}
             m = mine()
-        if not _right(m, scale) and m.get("state") != "failed":
+        if not KEPT.right(m, scale) and m.get("state") != "failed":
             # (marked before the last look: a reading that ends from here on wakes the chat - _wake_if_asked)
-            _put_json(store, _asked_key(session_id), {"sha": sha, "at": time.time()})
+            KEPT.put_json(store, _asked_key(session_id), {"sha": sha, "at": time.time()})
             m = mine()
-        if m.get("state") == "failed" or not _right(m, scale):
+        if m.get("state") == "failed" or not KEPT.right(m, scale):
             stands = {"state": "failed", "why": str(m.get("why") or "")} if m.get("state") == "failed" else {"state": "running"}
-            if not _basics_of(m, scale) or not _fetch_scene(store, session_id, Path(here)):
+            if not _basics_of(m, scale) or not KEPT.fetch(store, session_id, Path(here)):
                 return stands
             waiting = list(_loaded(Path(here) / "scene" / "scene.json").get("waiting") or [])
             # (nothing waiting: the rest landed between the two looks)
             return {**stands, "basics": True, "waiting": waiting} if waiting else {"state": "done"}
-        if _fetch_scene(store, session_id, Path(here)):
+        if KEPT.fetch(store, session_id, Path(here)):
             # (how long it took a worker, after how long in its queue, or whose reading was used again: the timings say)
             return {"state": "done", **{k: m[k] for k in ("seconds", "queued_s", "reused_from") if k in m}}
-        _put_marker(store, session_id, {"sha": sha, "state": "lost", "since": time.time()})
-        _put_json(store, _asked_key(session_id), {"sha": sha, "at": time.time()})
+        KEPT.put_marker(store, session_id, {"sha": sha, "state": "lost", "since": time.time()})
+        KEPT.put_json(store, _asked_key(session_id), {"sha": sha, "at": time.time()})
         return {"state": "running" if queue_preread(session_id, owner_id, source, scale) else "here"}
     except Exception:  # noqa: BLE001 - the store is out: this turn reads what it can
         logger.warning("engineer part: the part's reading was not looked up - session=%s", session_id, exc_info=True)
@@ -783,7 +726,8 @@ def take_reading(here: Path, session_id: str, owner_id: str, source: dict | None
 
 
 def take_done(here: Path, session_id: str, source: dict | None, scale: float | None = None) -> bool:
-    """The finished reading of this upload, in the unit in force, put into `here`/scene - False when there is none."""
+    """The finished reading of this upload, in the unit in force, put into `here`/scene with the shapes a build takes - False when
+    there is none."""
     sha = _sha(source)
     if not sha:
         return False
@@ -791,8 +735,8 @@ def take_done(here: Path, session_id: str, source: dict | None, scale: float | N
         from meshpipeline.contracts.object_storage import get_object_store
 
         store = get_object_store()
-        m = _marker(store, session_id) or {}
-        return m.get("sha") == sha and _right(m, scale) and _fetch_scene(store, session_id, Path(here))
+        m = KEPT.marker(store, session_id) or {}
+        return m.get("sha") == sha and KEPT.right(m, scale) and KEPT.fetch(store, session_id, Path(here), for_the_mesher=True)
     except Exception:  # noqa: BLE001 - the part is read instead
         logger.info("engineer part: no finished reading was looked up - session=%s", session_id, exc_info=True)
         return False
@@ -845,7 +789,7 @@ def reading_stands(session_id: str, source: dict | None = None, *, now: float | 
         from meshpipeline.application.geometry_progress import read_progress
         from meshpipeline.contracts.object_storage import get_object_store
 
-        sha, m = _sha(source), _marker(get_object_store(), session_id) or {}
+        sha, m = _sha(source), KEPT.marker(get_object_store(), session_id) or {}
         if sha and m.get("sha") and m.get("sha") != sha:
             m = {}
         out["state"] = state = str(m.get("state") or "none")
@@ -860,25 +804,6 @@ def reading_stands(session_id: str, source: dict | None = None, *, now: float | 
     except Exception:  # noqa: BLE001 - what is known so far
         logger.info("engineer part: where the reading stands was not looked up - session=%s", session_id, exc_info=True)
     return out
-
-
-def _fetch_scene(store: Any, session_id: str, here: Path) -> bool:
-    try:
-        with tempfile.TemporaryDirectory() as tmp:
-            tgz = Path(tmp) / "preread.tar.gz"
-            store.download_file(object_key=_preread_keys(session_id)[1], destination=tgz)
-            with tarfile.open(tgz, "r:gz") as tar:
-                members = [mem for mem in tar.getmembers() if mem.isfile() and _SCENE_MEMBER.match(mem.name)]
-                (here / "scene").mkdir(parents=True, exist_ok=True)
-                for mem in members:
-                    data = tar.extractfile(mem)
-                    if data is not None:
-                        (here / mem.name).write_bytes(data.read())
-        return (here / "scene" / "scene.json").exists()
-    except Exception:  # noqa: BLE001 - read again
-        logger.warning("engineer part: the kept reading was not taken - session=%s", session_id, exc_info=True)
-        shutil.rmtree(here / "scene", ignore_errors=True)
-        return False
 
 
 def _upload(session_id: str, source: dict | None) -> str:

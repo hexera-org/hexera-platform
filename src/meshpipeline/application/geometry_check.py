@@ -1072,10 +1072,12 @@ def _scout(*, session_id: str, owner_id: str, source: dict, interpretation: dict
         if air is not None:
             fold_air_region(facts, air)
         # whether the upload is CLEAN (cad/validity): the contract a mesh is promised on
+        gp.doing("waiting for the clean check")
         facts["validity"] = clean_verdict(fetched, canonical, started=early_verdict)
         _publish_validity(session_id, ref, facts["validity"])
         # VIEW-1: the edges' classes and the clean check's places, stored for the stage's Health view
         _keep_edge_health(session_id, facts)
+        gp.doing("waiting for the CAD check")
         facts[intake_cad_check.FACT_KEY] = intake_cad_check.collect(cad_check, cad_task)
         # THE PART'S NAME FROM THE FILE (cad/part_name): a STEP's own product name, else the upload's
         # file name - what every stage shows when no model names the part (an FEA part never asks one)
@@ -1629,6 +1631,7 @@ def _scout_exact(local_path: Path, work: Path, interp_ref, ref, on_skin=None) ->
     scale_to_m = float(interp.scale_to_metres) if interp is not None else 0.001
     # THE SKIN FIRST, sized to the part (cad/scout.view_deflection): the stage can show the part
     # while the rest of it is measured, and a skin is all a preview needs
+    gp.doing("drawing the part")
     meshed: list = []
     skin = write_view_stl(local_path, work / "skin.stl", prepared=prepared, shape=shape, meshed=meshed)
     gp.note_work(triangles=gp.skin_triangles(skin))
@@ -1642,9 +1645,12 @@ def _scout_exact(local_path: Path, work: Path, interp_ref, ref, on_skin=None) ->
     # a thermal model states its openings (declared_openings, below); its many solids are not
     # searched for them
     declared = {"declared_openings": True} if _thermal_sidecar(local_path) is not None else {}
+    gp.doing("looking for its openings")
     facts = scout_cad(local_path, prepared=prepared, shape=shape, **declared).as_dict()
     if not declared:
+        gp.doing("joining the bodies that touch")
         facts = read_joined(facts, local_path, prepared, shape)
+    gp.doing("classing its edges")
     _note_loose_faces(facts, shape)
     if not declared and meshed:
         try:
@@ -1726,6 +1732,7 @@ def _scout_exact_rest(facts: dict, skin: Path, local_path: Path, work: Path, int
         # AN ASSEMBLY'S FLUID is the space inside its parts, closed off where it meets the outside
         # (cad/fluid_volume_check): its openings are what the user confirms, not every flat face
         if wants_fluid_volume(facts):
+            gp.doing("reading the space inside the parts")
             read_fluid_volume(facts, local_path, work=work, kind="cad",
                               scale=occ_scale_transform(prepared).ScaleFactor(), started=early_fluid)
         read_whole_shape(facts, skin)

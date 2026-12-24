@@ -75,21 +75,6 @@ def chosen_while_designing(state) -> bool:
     return FD.driver_for(state) is FE.drive
 
 
-async def open_choosing(state) -> None:
-    """THE CHOICE BEGINS NOW: the engine's step opens as the first attempt starts, after the CAD check is over, on a run
-    whose engine Opus picks as it designs. Nothing on any other run (its engine was settled, and said, before)."""
-    from meshpipeline.contracts.event_stream import StaleExecutionPublish
-    try:
-        if not chosen_while_designing(state):
-            return
-        from meshpipeline.application.execution_publisher import execution_publisher
-        await execution_publisher(str(state.get("job_id") or ""), agent="engine_select").astage(op_id="choosing")
-    except StaleExecutionPublish:
-        raise
-    except Exception:  # noqa: BLE001 - the user stream is never load-bearing
-        logger.info("engine_select: the choice's start was not said", exc_info=True)
-
-
 async def say_chosen(job_id: str, name: str, why: str, *, op_id: str) -> None:
     """The engine Opus chose and why, said as it starts its first build: the run box's engine row."""
     from meshpipeline.contracts.event_stream import StaleExecutionPublish

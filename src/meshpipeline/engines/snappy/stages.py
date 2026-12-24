@@ -183,19 +183,29 @@ def hold_current(ws: Path, stage: str) -> None:
 def pack(ws: Path, *, ranks: int, **more: Any) -> list[str]:
     """The held stages packed for the way home (one file each) and recorded; the stages kept (TIME-tmp1: a run that was
     stopped keeps its good steps)."""
-    kept = []
+    from meshpipeline.sandbox.safe_extract import measured
+    kept, sizes = [], dict(record_of(ws).get("sizes") or {})
     for stage in STAGES:
         d = _held(ws, stage)
         if d.is_dir():
+            sizes[stage] = measured(d.rglob("*"))
             with tarfile.open(d.with_suffix(".tgz"), "w:gz", compresslevel=1) as tf:
                 for c in sorted(d.iterdir()):
                     tf.add(str(c), arcname=c.name)
             shutil.rmtree(d, ignore_errors=True)
+            sizes[stage]["packed"] = d.with_suffix(".tgz").stat().st_size
         if d.with_suffix(".tgz").is_file():
             kept.append(stage)
     if kept:
-        write_record(ws, stages=kept, ranks=ranks, **more)
+        write_record(ws, stages=kept, ranks=ranks, sizes=sizes, **more)
     return kept
+
+
+def _open(ws: Path, stage: str, dest: Path) -> None:
+    """A packed stage unpacked into `dest`, by the sizes it was packed at (pack): a stage is a whole mesh, however big."""
+    from meshpipeline.sandbox.safe_extract import limits_for, safe_extract_tar
+    safe_extract_tar(path=_held(ws, stage).with_suffix(".tgz"), dest=dest,
+                     limits=limits_for((record_of(ws).get("sizes") or {}).get(stage)))
 
 
 def drop(ws: Path) -> None:
@@ -205,16 +215,14 @@ def drop(ws: Path) -> None:
 def put_back(ws: Path, stage: str) -> int:
     """A kept stage as the case's mesh again, on the ranks it was made on (their number); 0 when it is not here."""
     ws = Path(ws)
-    tar = _held(ws, stage).with_suffix(".tgz")
-    if not tar.is_file():
+    if not _held(ws, stage).with_suffix(".tgz").is_file():
         return 0
-    from meshpipeline.sandbox.safe_extract import safe_extract_tar
     for r in ws.glob("processor[0-9]*"):
         shutil.rmtree(r, ignore_errors=True)
     tmp = ws / KEPT / "_open"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
-    safe_extract_tar(path=tar, dest=tmp)
+    _open(ws, stage, tmp)
     names = sorted(p.name for p in tmp.iterdir())
     for name in names:
         root = ws if name == "serial" else ws / name
@@ -356,11 +364,10 @@ def at_fault(ws: Path, sh: Callable[[str, str], bool], *, fatal: bool, skewed: i
     ws = Path(ws)
     d, tar = _held(ws, "snapped"), _held(ws, "snapped").with_suffix(".tgz")
     if not d.is_dir() and tar.is_file():           # (the run went on from the snapped mesh: it is here as it was packed)
-        from meshpipeline.sandbox.safe_extract import safe_extract_tar
         d = ws / KEPT / "_snapped"
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir()
-        safe_extract_tar(path=tar, dest=d)
+        _open(ws, "snapped", d)
     if last != "layered":
         return last, skewed
     if not d.is_dir():

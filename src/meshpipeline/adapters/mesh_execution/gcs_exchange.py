@@ -37,11 +37,13 @@ def split_gs(uri: str) -> tuple[str, str]:
 
 
 def download_workspace(input_uri: str) -> str:
-    from meshpipeline.sandbox.safe_extract import safe_extract_tar
+    from meshpipeline.sandbox.safe_extract import limits_for, safe_extract_tar
     ws = tempfile.mkdtemp(prefix="cr_ws_")
     in_bucket, in_key = split_gs(input_uri)
-    tar_bytes = storage_client().bucket(in_bucket).blob(in_key).download_as_bytes()
-    safe_extract_tar(fileobj=io.BytesIO(tar_bytes), dest=ws)
+    blob = storage_client().bucket(in_bucket).blob(in_key)
+    blob.reload()           # (a download does not bring the object's metadata)
+    # the limits are what the worker measured before it sent the case (cloud_run_client._submission_sizes)
+    safe_extract_tar(fileobj=io.BytesIO(blob.download_as_bytes()), dest=ws, limits=limits_for(blob.metadata))
     return ws
 
 

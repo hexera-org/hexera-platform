@@ -6,9 +6,10 @@ import shutil
 import stat
 import tarfile
 import tempfile
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import BinaryIO, NoReturn, cast
+from typing import Any, BinaryIO, NoReturn, cast
 
 from meshpipeline.settings.env import optional_env
 
@@ -41,6 +42,26 @@ def default_limits() -> ExtractionLimits:
         max_path_len=int(optional_env("WORKSPACE_ARCHIVE_MAX_PATH_LEN", "1024")),
         max_ratio=float(optional_env("WORKSPACE_ARCHIVE_MAX_RATIO", "200.0")),
     )
+
+
+def measured(files: Iterable[Path]) -> dict[str, int]:
+    """What goes into an archive, measured by whoever packs it: all of its bytes, and its largest file's."""
+    sizes = [f.stat().st_size for f in files if f.is_file() and not f.is_symlink()]
+    return {"raw": sum(sizes), "largest": max(sizes, default=0)}
+
+
+def limits_for(sizes: Mapping[str, Any] | None) -> ExtractionLimits:
+    """The generic limits, lifted to what the side that packed an archive of ours measured of it (measured, and "packed" its own
+    size). That word travels beside the archive and is never read out of it: one with more in it is refused like any other."""
+    def said(key: str) -> int:
+        try:
+            return int((sizes or {}).get(key) or 0)
+        except (TypeError, ValueError):
+            return 0
+    base = default_limits()
+    return replace(base, max_archive_bytes=max(base.max_archive_bytes, said("packed")),
+                   max_total_uncompressed_bytes=max(base.max_total_uncompressed_bytes, said("raw")),
+                   max_file_bytes=max(base.max_file_bytes, said("largest")))
 
 
 def validate_limits(limits: ExtractionLimits) -> None:
@@ -80,7 +101,7 @@ def _safe_member_path(dest: Path, name: str, limits: ExtractionLimits) -> Path:
 
 
 def _validate_members(members: list[tarfile.TarInfo], dest: Path, limits: ExtractionLimits,
-                      archive_bytes: int) -> None:
+                      archive_bytes: int) -> int:
     if len(members) > limits.max_entries:
         _reject(f"archive has {len(members)} entries, over the {limits.max_entries} cap")
     total = 0
@@ -110,6 +131,7 @@ def _validate_members(members: list[tarfile.TarInfo], dest: Path, limits: Extrac
     if archive_bytes > 0 and (total / archive_bytes) > limits.max_ratio:
         _reject(f"archive compression ratio {total / archive_bytes:.1f}x exceeds the "
                 f"{limits.max_ratio}x cap (possible decompression bomb)")
+    return total
 
 
 #: Naming what made an archive too big reads its headers, which means inflating it: no longer
@@ -268,7 +290,9 @@ def _extract_fresh(*, fileobj: BinaryIO | None, path: str | Path | None, dest_p:
                 members = tf.getmembers()
             except (tarfile.TarError, OSError, EOFError) as exc:
                 _reject(f"archive is malformed or truncated: {type(exc).__name__}")
-            _validate_members(members, dest_p, lim, archive_bytes)
+            need, free = _validate_members(members, dest_p, lim, archive_bytes), shutil.disk_usage(dest_p).free
+            if need > free:             # (said before a byte is written, never as a file cut off half way)
+                _reject(f"the disk has {free / 1e9:.1f} GB free and unpacking needs {need / 1e9:.1f} GB")
 
             for m in members:
                 target = _safe_member_path(dest_p, m.name, lim)
@@ -305,5 +329,5 @@ def _extract_fresh(*, fileobj: BinaryIO | None, path: str | Path | None, dest_p:
     return written
 
 
-__all__ = ["WorkspaceExtractionError", "ExtractionLimits", "default_limits", "validate_limits",
+__all__ = ["WorkspaceExtractionError", "ExtractionLimits", "default_limits", "limits_for", "measured", "validate_limits",
            "safe_extract_tar", "largest_members", "NAME_MEMBERS_BUDGET_S"]

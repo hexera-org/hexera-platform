@@ -16,6 +16,9 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import bodies as BODIES
+from meshpipeline.engineer.gmsh_prep import KEPT_FILES
+
 logger = logging.getLogger(__name__)
 
 #: the files of a build that the record keeps (its measured numbers and arrays, what was asked and what came back)
@@ -38,7 +41,8 @@ def _members(folder: Path) -> list[Path]:
         if rel.as_posix() in ("session.json", "card.json", "timings.jsonl"):
             keep.append(p)
         elif top == "scene" and p.suffix in (".json", ".npz"):
-            keep.append(p)
+            if p.name not in KEPT_FILES or not p.with_suffix(".brep").exists():      # (the facts of a shape are nothing without it)
+                keep.append(p)
         elif top == "builds" and p.name in BUILD_FILES:
             keep.append(p)
         elif top == "pictures" and p.suffix in (".png", ".jpg", ".webp"):
@@ -625,15 +629,16 @@ def _off(a: dict[str, Any], b: dict[str, Any]) -> float:
     return abs(x - y) / max(abs(x), abs(y)) if x is not None and y is not None and max(abs(x), abs(y)) > 0 else 0.0
 
 
-def match_ids(old: dict[str, Any], new: dict[str, Any]) -> dict[str, str]:
+def match_ids(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
     """Old part / face / edge id -> the same entity's id in a scene read again from another copy of the part
-    (matched by kind, size and position; an id with no match is left out: `placed` says what becomes of its commands)."""
+    (matched by kind, size and position; an id with no match is left out: `placed` says what becomes of its commands). A body of the
+    file as it was drawn -> the parts it is in the joined part read now (engineer/bodies)."""
     import numpy as np
     from scipy.spatial import cKDTree
-    out: dict[str, str] = {}
+    out: dict[str, Any] = dict(BODIES.follow(old, new))
     tol = max(1e-3 * float(new.get("diag_mm") or old.get("diag_mm") or 1.0), 1e-6)
     for key, where in (("parts", "centre_mm"), ("faces", "centre_mm"), ("edges", "middle_mm")):
-        pool, rows = list(new.get(key) or []), list(old.get(key) or [])
+        pool, rows = list(new.get(key) or []), [r for r in old.get(key) or [] if not BODIES.is_body(r.get("id"))]
         if not pool or not rows:
             continue
         stand = np.array([r.get(where) or [0, 0, 0] for r in pool], dtype=float)
@@ -647,10 +652,6 @@ def match_ids(old: dict[str, Any], new: dict[str, Any]) -> dict[str, str]:
     return out
 
 
-#: a command's words and numbers, never places
-_NOT_PLACES = frozenset({"id", "op", "sources", "note", "warnings", "code"})
-
-
 def _named_in(obj: Any) -> set[str]:
     """Every string a command holds where a place can stand."""
     if isinstance(obj, str):
@@ -658,12 +659,12 @@ def _named_in(obj: Any) -> set[str]:
     if isinstance(obj, list | tuple):
         return {w for v in obj for w in _named_in(v)}
     if isinstance(obj, dict):
-        return {w for k, v in obj.items() if k not in _NOT_PLACES for w in _named_in(v)}
+        return {w for k, v in obj.items() if k not in BODIES.NOT_PLACES for w in _named_in(v)}
     return set()
 
 
 def placed(controls: list[dict[str, Any]], old: dict[str, Any],
-           ids: dict[str, str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+           ids: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """THE COMMANDS ON THE PART READ AGAIN (`ids`: match_ids of the old reading and the new one): (those in force, renamed;
     those taken out of force, as they were; the old reading's rows of the places that are not found). A number that
     has no match may be another face now, so nothing is built on it: a command that names one, or a group such a command
@@ -686,12 +687,23 @@ def placed(controls: list[dict[str, Any]], old: dict[str, Any],
     return out, [c for c in controls or [] if c in waits], [rows[i] for i in rows if i in gone & used]
 
 
-def rename(obj: Any, ids: dict[str, str]) -> Any:
+def rename(obj: Any, ids: dict[str, Any]) -> Any:
     """A command or checklist line with its part / face / edge ids renamed (an id with no match stays as it was)."""
-    if isinstance(obj, str):
-        return ids.get(obj, obj)
-    if isinstance(obj, list):
-        return [rename(v, ids) for v in obj]
-    if isinstance(obj, dict):
-        return {k: rename(v, ids) for k, v in obj.items()}
-    return obj
+    return BODIES.on_parts(obj, ids)
+
+
+#: what of a record names places beside the commands in force: the plan as approved, and as the card shows it
+_PLACED = ("controls", "approved", "card_plan_controls")
+
+
+def bodies_joined(s: dict[str, Any], to: dict[str, list[str]]) -> dict[str, list[str]]:
+    """THE RECORD MEETS THE JOINED PART: everything set on a body of the file while its join was still going stands on the parts that
+    body became (`to`: engineer/bodies.became, or follow for a part read again), in the plan, on the card and on the checklist. What
+    each body named is now; {} when none was."""
+    turns = [t for t in s.get("turns") or [] if t.get("lines")]
+    named = sorted(set(to) & _named_in([*(s.get(k) for k in _PLACED), *(t["lines"] for t in turns)]))
+    if named:
+        s.update({k: rename(s[k], to) for k in _PLACED if s.get(k)})
+        for t in turns:
+            t["lines"] = rename(t["lines"], to)
+    return {b: to[b] for b in named}

@@ -103,6 +103,10 @@ class CloudRunMeshExecutor:
         from meshpipeline.adapters.mesh_execution.gce_vm import had
         return had(job_id)
 
+    def machine_replaced(self, job_id: str) -> str:
+        from meshpipeline.adapters.mesh_execution.gce_vm import replaced
+        return "yes" if replaced(job_id) else ""
+
     def ready_machine(self, job_id: str) -> str:
         if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
             return ""
@@ -163,21 +167,29 @@ def _tar_dir(path: Path) -> bytes:
     # what the transport survives. The same enumerator scopes the claim's payload digest, so
     # what is hashed and what is uploaded stay one set by construction. No declaration means
     # every child, exactly as before.
-    from meshpipeline.contracts.mesh_execution import submission_payload_files
     root = Path(path)
-    payload = submission_payload_files(root)
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=EXCHANGE_GZIP_LEVEL) as tf:
-        if payload is None:
-            from meshpipeline.contracts.mesh_execution import NATIVE_LOGS_DIR
-            for child in sorted(root.iterdir()):
-                if child.name == NATIVE_LOGS_DIR:
-                    continue                # earlier runs' kept logs: never part of a submission
-                tf.add(str(child), arcname=child.name)
-        else:
-            for f in payload:
-                tf.add(str(f), arcname=f.relative_to(root).as_posix())
+        for f in _submitted(root):
+            tf.add(str(f), arcname=f.relative_to(root).as_posix())
     return buf.getvalue()
+
+
+def _submitted(root: Path) -> list[Path]:
+    """What the submission's archive is made of: the files the workspace declares, else its children (a folder whole)."""
+    from meshpipeline.contracts.mesh_execution import NATIVE_LOGS_DIR, submission_payload_files
+    payload = submission_payload_files(root)
+    # (earlier runs' kept logs are never part of a submission)
+    return payload if payload is not None else [c for c in sorted(root.iterdir()) if c.name != NATIVE_LOGS_DIR]
+
+
+def _submission_sizes(root: Path, data: bytes) -> dict[str, str]:
+    """HOW BIG THE SUBMISSION IS, written on its object for the mesh machine to unpack it by (gcs_exchange.download_workspace).
+    A case that goes on from a finished mesh carries that mesh, gigabytes of it: under the generic limits the run ended before
+    its mesher started, with no result."""
+    from meshpipeline.sandbox.safe_extract import measured
+    inside = measured(f for c in _submitted(root) for f in (c.rglob("*") if c.is_dir() else [c]))
+    return {k: str(v) for k, v in {**inside, "packed": len(data)}.items()}
 
 
 #: Upload transport for the submission archive. Without an explicit chunk size the storage SDK
@@ -903,6 +915,12 @@ def collect_mesh_remote(workspace, *, engine: str, timeout: int, operation_key: 
                      submit=False)
 
 
+def _new_in_its_place() -> bool:
+    """The machine the job had was gone, and a new one like it starts for this run: once a loss."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import replaced
+    return replaced(vm_holder())
+
+
 def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
               submit: bool, lender: str = "", only_lent: bool = False) -> dict:
     """`lender`: the conversation whose own VM the run is offered first, or only (a run of no job: run_aside)."""
@@ -952,8 +970,9 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         if submit:
             mesh_progress.report({"key": "uploading", "label": "sending the part to the mesh machine"})
             in_blob = bucket.blob(in_key, chunk_size=_UPLOAD_CHUNK_BYTES)
-            in_blob.upload_from_string(_tar_dir(ws), content_type="application/gzip",
-                                       timeout=_UPLOAD_TIMEOUT_S)
+            packed = _tar_dir(ws)
+            in_blob.metadata = _submission_sizes(ws, packed)
+            in_blob.upload_from_string(packed, content_type="application/gzip", timeout=_UPLOAD_TIMEOUT_S)
             # A large upload takes minutes; a run given up meanwhile starts nothing.
             reason = abandonment_reason()
             if reason:
@@ -970,6 +989,8 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                 operation, fell, timeout = _start_or_fall_back(on_vm, bucket_name, in_key, out_key, engine=engine,
                                                                timeout=timeout, operation_key=operation_key,
                                                                machine=machine)
+                if _new_in_its_place() and fell is None:        # (another machine after all has its own line)
+                    mesh_progress.report({"key": "machine_next", "label": "machine_next"})
             if fell is not None:
                 # RUN-10: on a rung below after all (the next fast VM, or the Cloud Run job), or on the VM lent to it -
                 # waited for, stopped and told as a run there
@@ -1029,6 +1050,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                     operation, fell, timeout = _start_or_fall_back(on_vm, bucket_name, in_key, out_key, engine=engine,
                                                                    timeout=timeout, operation_key=operation_key,
                                                                    machine=machine)
+                    _new_in_its_place()             # (told above)
                 except (ConfigurationError, SubmissionIndeterminate):
                     raise
                 except Exception as exc:  # noqa: BLE001 - told with what came before it

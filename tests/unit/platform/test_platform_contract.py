@@ -330,7 +330,7 @@ class _Bucket:
         return _Blob(self, key)
 
 
-def _exchange_with(monkeypatch, results, *, total_s=None):
+def _exchange_with(monkeypatch, ws, results, *, total_s=None):
     import meshpipeline.adapters.mesh_execution.cloud_run_client as crc
     import meshpipeline.adapters.mesh_execution.gcs_exchange as gx
     import meshpipeline.settings.providers as provcfg
@@ -352,7 +352,7 @@ def _exchange_with(monkeypatch, results, *, total_s=None):
     monkeypatch.setattr(crc, "abandonment_reason", lambda: None)
     if total_s is not None:
         monkeypatch.setattr(crc, "UPDATING_TOTAL_S", total_s)
-    out = crc.run_mesh_remote("/nonexistent-ws", engine="gmsh", timeout=60, operation_key="a" * 64)
+    out = crc.run_mesh_remote(ws, engine="gmsh", timeout=60, operation_key="a" * 64)
     return out, bucket, starts, slept
 
 
@@ -361,10 +361,10 @@ def _updating():
     return contract_refusal("999")
 
 
-def test_the_worker_clears_the_refusal_and_submits_again(monkeypatch):
+def test_the_worker_clears_the_refusal_and_submits_again(monkeypatch, tmp_path):
     from meshpipeline.adapters.mesh_execution.exchange_coordinates import coordinates_for
     from meshpipeline.contracts.mesh_execution import RC_TIMED_OUT
-    out, bucket, starts, slept = _exchange_with(monkeypatch, [_updating(), None])
+    out, bucket, starts, slept = _exchange_with(monkeypatch, tmp_path, [_updating(), None])
     c = coordinates_for("a" * 64)
     assert len(starts) == 2                                   # the same input, submitted again
     assert {c.result_object_key, c.output_object_key} <= set(bucket.deleted)
@@ -373,9 +373,9 @@ def test_the_worker_clears_the_refusal_and_submits_again(monkeypatch):
     assert out["rc"] == RC_TIMED_OUT                           # the second run's own outcome stands
 
 
-def test_a_long_update_is_given_up_in_words_that_say_so(monkeypatch):
+def test_a_long_update_is_given_up_in_words_that_say_so(monkeypatch, tmp_path):
     from meshpipeline.contracts.mesh_execution import PLATFORM_UPDATING_TAG, RC_INFRASTRUCTURE
-    out, _bucket, starts, slept = _exchange_with(monkeypatch, [_updating()] * 3, total_s=120)
+    out, _bucket, starts, slept = _exchange_with(monkeypatch, tmp_path, [_updating()] * 3, total_s=120)
     assert out["rc"] == RC_INFRASTRUCTURE
     assert out["log_tail"].startswith(PLATFORM_UPDATING_TAG) and "platform is updating" in out["log_tail"]
     assert len(starts) == 3 and slept == [60, 60]

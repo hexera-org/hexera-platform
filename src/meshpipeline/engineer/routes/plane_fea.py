@@ -522,7 +522,8 @@ def _build(job: Mapping[str, Any]) -> None:
         if other:
             raise NotFlat(f"a 2D model is the whole mesh: {', '.join(other)} cannot be another kind beside it (leave them out, "
                           "or set every part the same)")
-        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"), scene=scene)
+        GF.load(gmsh, job["cad"], float(job.get("unit_to_mm") or 1.0), job.get("reading"),
+                kept=Path(job["scene"]).parent, scene=scene)
         gmsh.model.occ.synchronize()
         diag = float(scene.get("diag_mm") or 1.0)
         fixes = [c for c in SPOT.of(controls) if c.get("how") != "draw"]

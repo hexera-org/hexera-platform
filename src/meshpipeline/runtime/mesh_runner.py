@@ -169,19 +169,26 @@ def contract_refusal(contract: str) -> dict | None:
 
 def run(input_uri: str, output_uri: str, engine: str, timeout: int, contract: str = "") -> dict:
     from meshpipeline.adapters.mesh_execution.gcs_exchange import download_workspace, upload_result
+    from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE, RUN_NOT_STARTED_TAG
     from meshpipeline.engines import inside_job
     from meshpipeline.engines.dispatch import run_engine_local
+    from meshpipeline.sandbox.safe_extract import WorkspaceExtractionError
 
     refused = contract_refusal(contract)
+    # NOT MESHED: the worker that sent this speaks another exchange contract (the platform is
+    # mid-update). Said in a result document like any run, so the worker waits and submits
+    # again instead of reading a workspace this runner might misread.
+    if refused is None:
+        try:
+            ws = download_workspace(input_uri)
+        except WorkspaceExtractionError as exc:         # (said the same way, or the run ends with no word of why)
+            refused = {"rc": RC_INFRASTRUCTURE, "timed_out": False,
+                       "log_tail": f"{RUN_NOT_STARTED_TAG} {engine}: the mesh machine could not unpack the case: {exc}"}
     if refused is not None:
-        # NOT MESHED: the worker that sent this speaks another exchange contract (the platform is
-        # mid-update). Said in a result document like any run, so the worker waits and submits
-        # again instead of reading a workspace this runner might misread.
         import tempfile
         with tempfile.TemporaryDirectory(prefix="mesh_refused_") as empty:
             upload_result(output_uri, empty, refused)
         return refused
-    ws = download_workspace(input_uri)
     from meshpipeline.engines.build_machine import is_job as _is_build
     from meshpipeline.engines.shell_machine import is_job as _is_shell_job
     shell, build = _is_shell_job(ws), _is_build(ws)

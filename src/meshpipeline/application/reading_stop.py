@@ -41,10 +41,10 @@ def clear(session_id: str) -> None:
 def stop(session_id: str) -> int:
     """Stop the reading: marked first, so a task not begun yet never begins; then the ones at work; then both records say
     so. The number of tasks stopped at work. Raises when the mark could not be stored: nothing was stopped then."""
-    from meshpipeline.application import engineer_part as EP
     from meshpipeline.application import geometry_check as GC
     from meshpipeline.contracts.geometry_check import stop_reading
     from meshpipeline.contracts.object_storage import get_object_store
+    from meshpipeline.engineer import kept_reading as KEPT
 
     sid = str(session_id)
     GC._store_json(_key(sid), {"at": round(time.time(), 3)})
@@ -60,9 +60,9 @@ def stop(session_id: str) -> int:
     elif stored.get("status") == GC.STATUS_SCOUTED and GC.naming_pending(GC.naming_requested(sid)):
         GC.write_status(sid, GC.STATUS_FAILED, **GC._failed_record(STOPPED, GC.RETRY_NAMING, stored))
     store = get_object_store()
-    m = EP._marker(store, sid) or {}
+    m = KEPT.marker(store, sid) or {}
     if m.get("state") in ("queued", "reading", "waits_check"):
-        EP._put_marker(store, sid, {**m, "state": "failed", "why": STOPPED, "stopped": True})
+        KEPT.put_marker(store, sid, {**m, "state": "failed", "why": STOPPED, "stopped": True})
     logger.info("reading stop: %d task(s) stopped - session=%s", n, sid)
     return n
 

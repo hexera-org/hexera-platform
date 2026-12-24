@@ -23,7 +23,9 @@ Any failure leaves the model as it was (the record says why).
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -427,7 +429,56 @@ def join_smooth_edges(src: Path | str, out: Path | str) -> dict:
     return rec
 
 
+class Wall(NamedTuple):
+    """What a piece of a mid-surface is of: its body, its wall in mm (None: not known), how far the readings of that wall lie apart
+    (mm: what it is known to), whether it is one wall all over (not: it runs thinner or thicker along the piece), and where its
+    own middle lies off the piece (mm: a wall flush with a thicker one is drawn on the thicker one's middle plane)."""
+    body: str
+    mm: float | None
+    apart: float = 0.0
+    even: bool = True
+    aside: tuple[float, ...] = (0.0, 0.0, 0.0)
+
+
+def one_wall(walls: Mapping[Any, Wall], a, b) -> bool:
+    """Whether the pieces of owners `a` and `b` may be made one face, which then is of one owner alone: of the same body, as
+    thick everywhere and as far to the same side, as well as each was read. Why: a plate that goes on thinner on the same middle plane was made one face
+    with the thicker part, and every solver file gave the whole of it the thicker wall, unsaid."""
+    if a == b:
+        return True
+    x, y = walls[a], walls[b]
+    if x.body != y.body or not (x.even and y.even):
+        return False
+    if x.mm is None or y.mm is None:
+        return x.mm == y.mm
+    known = x.apart + y.apart + SIX_FIGURES * max(x.mm, y.mm)
+    return abs(x.mm - y.mm) <= known and math.dist(x.aside, y.aside) <= known
+
+
+#: the mid-surface's record holds its lengths to six figures: two of one length differ by no more than this share
+SIX_FIGURES = 1e-5
+
+
 # --- SHMESH-150: faces on one surface made one face ------------------------------------------------------------------
+
+
+def _between_walls(sewn, sw, faces: list, owners: list, walls: Mapping[Any, Wall]) -> list:
+    """The edges (of the sewn model) where pieces of two walls meet: a merge stops there."""
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape, TopTools_IndexedMapOfShape
+
+    fmap, own_at = TopTools_IndexedMapOfShape(), {}
+    for f, own in zip(faces, owners, strict=True):
+        own_at[fmap.Add(sw.ModifiedSubShape(f) if sw.IsModifiedSubShape(f) else f)] = own
+    anc = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(sewn, TopAbs_EDGE, TopAbs_FACE, anc)
+    out = []
+    for i in range(1, anc.Extent() + 1):
+        on = list(dict.fromkeys(own_at[fmap.FindIndex(x)] for x in anc.FindFromIndex(i)))
+        if any(not one_wall(walls, on[0], o) for o in on[1:]):
+            out.append(anc.FindKey(i))
+    return out
 
 
 def _seamed(face) -> bool:
@@ -491,10 +542,11 @@ MERGE_SEW = 1e-4
 MERGE_NO_RINGS = True
 
 
-def merge_same_surface(src: Path | str, owners: list, out: Path | str) -> tuple[list | None, dict]:
+def merge_same_surface(src: Path | str, owners: list, out: Path | str, walls: Mapping[Any, Wall]) -> tuple[list | None, dict]:
     """SHMESH-150: the model in `src` (BREP) with the faces on one surface that meet along edges only they share made
     one face each (OpenCASCADE's ShapeUpgrade_UnifySameDomain, faces and edges, no internal edges kept), written to
-    `out`. `owners` is the sewn face of each face in order; each made face takes the owner of its largest piece.
+    `out`. `owners` is the sewn face of each face in order; each made face takes the owner of its largest piece, so only pieces
+    of one wall are made one (`walls`: what each owner is of; one_wall).
     Returns (the new owners, record) - (None, record) when nothing was merged or the result failed a check (valid
     shape, every face owned, the area kept): the model is then meshed as it was."""
     from OCP.BRep import BRep_Builder
@@ -545,12 +597,13 @@ def merge_same_surface(src: Path | str, owners: list, out: Path | str) -> tuple[
         r_ = u_.Shape()
         return u_, r_, *faces_of(r_)
 
-    u, res, nmap, new = unify([])
+    apart = _between_walls(sewn, sw, faces, owners, walls)
+    u, res, nmap, new = unify(apart)
     if MERGE_NO_RINGS and len(new) < len(faces):
         keep = _ring_edges(sewn, sw, faces, u, nmap, new)
         if keep:
             rec["rings_kept"] = len(keep)
-            u, res, nmap, new = unify(keep)
+            u, res, nmap, new = unify(apart + keep)
     rec["faces"] = [len(faces), len(new)]
     if len(new) >= len(faces):
         rec["why"] = "no two faces on one surface"
@@ -583,7 +636,7 @@ def merge_same_surface(src: Path | str, owners: list, out: Path | str) -> tuple[
 #: SHMESH-151: A SLIVER IS TAKEN INTO THE FACE BESIDE IT BEFORE MESHING. A face narrower than SLIVER_SHARE x the
 #: element size asked (without one, SLIVER_WALLS x its wall), whose normal turns less than SLIVER_TURN degrees across
 #: it (not a fillet or a bend), is made part of the neighbour it shares the most edge length with, when that
-#: neighbour is larger, of the same wall and tangent to it along those edges (within SLIVER_TURN): the neighbour's
+#: neighbour is larger, of the same body and wall (within SLIVER_WALL_OFF) and tangent to it along those edges (within SLIVER_TURN): the neighbour's
 #: surface is extended over the sliver and bounded by the two faces' outline. Kept only when every point of the
 #: sliver lies within max(SLIVER_DEV_WALL x wall, SLIVER_DEV_MM) of the extended surface, the area is kept, and
 #: the model stays valid; otherwise that face stays as it was. The made face keeps the larger neighbour's owner.
@@ -594,6 +647,7 @@ SLIVER = True
 SLIVER_SHARE = 0.5
 SLIVER_WALLS = 1.0
 SLIVER_TURN = 15.0
+SLIVER_WALL_OFF = 0.01
 SLIVER_DEV_WALL = 0.1
 SLIVER_DEV_MM = 0.05
 SLIVER_AREA_TOL = 0.02
@@ -682,7 +736,7 @@ def _face_points(f, n: int = 7) -> list:
     return pts
 
 
-def _absorb_one(shape, s_face, pairs: list, walls: dict, tol: float, rec_why) -> tuple | None:
+def _absorb_one(shape, s_face, pairs: list, walls: Mapping[Any, Wall], tol: float, rec_why) -> tuple | None:
     """One sliver into its neighbour: (the new shape, its (face, owner) pairs, the neighbour's owner, the largest
     distance) or None (why counted in rec_why)."""
     o = _occ()
@@ -730,8 +784,9 @@ def _absorb_one(shape, s_face, pairs: list, walls: dict, tol: float, rec_why) ->
         if _area(a_face) <= a_s:
             rec_why["its neighbours are smaller"] += 1
             continue
-        w_a, w_s = walls.get(own_a), walls.get(own_s)
-        if w_a is not None and w_s is not None and abs(float(w_a) - float(w_s)) > 0.01 * max(float(w_s), 1e-12):
+        w_a, w_s = walls[own_a], walls[own_s]
+        if w_a.body != w_s.body or (w_a.mm is not None and w_s.mm is not None
+                                    and abs(w_a.mm - w_s.mm) > SLIVER_WALL_OFF * max(w_s.mm, 1e-12)):
             rec_why["another wall"] += 1
             continue
         surf_a = BRep_Tool.Surface_s(TopoDS.Face_s(a_face))
@@ -862,10 +917,10 @@ def sliver_on() -> bool:
     return SLIVER and optional_env("HEXERA_SHELL_SLIVERS", "1").strip().lower() not in ("0", "off", "false", "no")
 
 
-def absorb_slivers(src: Path | str, owners: list, out: Path | str, *, size_mm: float | None, walls: dict,
+def absorb_slivers(src: Path | str, owners: list, out: Path | str, *, size_mm: float | None, walls: Mapping[Any, Wall],
                    mm: float = 1.0) -> tuple[list | None, dict]:
     """SHMESH-151 (notes above): the model in `src` (BREP) with each sliver taken into its tangent neighbour,
-    written to `out`. `owners`: the owner of each face in order; `walls`: owner -> wall (mm); `mm`: mm per model
+    written to `out`. `owners`: the owner of each face in order; `walls`: what each owner is of; `mm`: mm per model
     unit. Returns (the new owners, record) - (None, record) when none was taken: the model is meshed as it was."""
     from collections import Counter
 
@@ -896,7 +951,7 @@ def absorb_slivers(src: Path | str, owners: list, out: Path | str, *, size_mm: f
             a = _area(ff)
             per = sum(_length(e) for e in _sub(ff, TopAbs.TopAbs_EDGE))
             width = 2.0 * a / max(per, 1e-300) * mm
-            wall = walls.get(w)
+            wall = walls[w].mm
             thr = SLIVER_SHARE * float(size_mm) if size_mm else (SLIVER_WALLS * float(wall) if wall else 0.0)
             if width < thr:
                 cand.append((width, f, w))
@@ -905,7 +960,7 @@ def absorb_slivers(src: Path | str, owners: list, out: Path | str, *, size_mm: f
         _width, f, w = min(cand, key=lambda c: c[0])
         given_up.append(f)
         rec["tried"] += 1
-        wall = walls.get(w)
+        wall = walls[w].mm
         tol = max(SLIVER_DEV_WALL * float(wall), SLIVER_DEV_MM) if wall else SLIVER_DEV_MM
         try:
             got = _absorb_one(shape, f, pairs, walls, tol / mm, why)

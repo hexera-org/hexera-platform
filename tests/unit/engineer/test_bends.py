@@ -11,6 +11,7 @@ gmsh = pytest.importorskip("gmsh")
 from meshpipeline.engineer import bends as BENDS  # noqa: E402
 from meshpipeline.engineer import gmsh_facts as GF  # noqa: E402
 from meshpipeline.engineer import gmsh_sizes as SIZES  # noqa: E402
+from meshpipeline.sandbox.picture_lib import part_sizes as PS  # noqa: E402
 
 
 @pytest.fixture
@@ -111,11 +112,125 @@ def test_a_builds_facts_keep_the_tight_places_and_not_the_whole_face():
     assert all(b["box"][3] - b["box"][0] < 14 for b in got)
 
 
+def test_the_bends_are_the_same_read_by_one_worker_and_by_three(model, monkeypatch):
+    import os
+
+    from meshpipeline.cad import fork_map as FM
+    model.addCone(0, 0, 0, 0, 0, 60, 30, 1.0)
+    model.addTorus(100, 0, 0, 20, 5)
+    model.cut([(3, model.addBox(-60, 100, 0, 200, 60, 10))], [(3, model.addCylinder(20 * i, 130, -1, 0, 0, 12, 2 + 0.2 * i)) for i in range(6)])
+    model.synchronize()
+    facts, _arrays = GF.scene_facts(gmsh)
+    gmsh.model.mesh.clear()
+    here, read = os.getpid(), BENDS.read
+    asked = []
+
+    def told(*a, **k):
+        asked.append(os.getpid())
+        return read(*a, **k)
+
+    def bends(workers: int) -> dict:
+        monkeypatch.setenv("HEXERA_SHELL_WORKERS", str(workers))
+        sizer = SIZES.Sizer(gmsh, facts)
+        sizer.run([{"id": "C1", "op": "size", "where": ["all"], "size_mm": 8.0}])
+        assert set(sizer.bends) == {(s, 8.0, 12.0) for s in sizer.face}
+        return {k: b and (b.size, [(h, at.tolist()) for h, at in b.places]) for k, b in sizer.bends.items()}
+    monkeypatch.setattr(FM, "ALONE_S", 0.0)
+    monkeypatch.setattr(SIZES, "BENDS_AT_ONCE", 2)
+    monkeypatch.setitem(FM._POOL_OFF, "off", False)
+    monkeypatch.setattr(BENDS, "read", told)
+    three = bends(3)
+    assert not asked                                    # (none of them here: each by a worker)
+    assert three == bends(1) and any(b and b[1] for b in three.values())
+    assert set(asked) <= {here}
+
+
+def _from_points_of_the_model(points: np.ndarray) -> int:
+    """The same distance the plain way: each point one of the model's, for as long as the field takes to read them."""
+    first = max(t for _d, t in gmsh.model.getEntities(0)) + 1
+    tags = list(range(first, first + len(points)))
+    for t, p in zip(tags, points, strict=True):
+        gmsh.model.addDiscreteEntity(0, t)
+        gmsh.model.setCoordinates(t, *map(float, p))
+    field = gmsh.model.mesh.field.add("Distance")
+    gmsh.model.mesh.field.setNumbers(field, "PointsList", tags)
+    SIZES.field_at(gmsh, field, points[:1])
+    gmsh.model.removeEntities([(0, t) for t in tags])
+    return field
+
+
+@pytest.fixture
+def places(model):
+    """A small curved part, and places on its walls."""
+    model.cut([(3, model.addBox(0, 0, 0, 30, 20, 8))], [(3, model.addCylinder(12, 10, -1, 0, 0, 10, 4))])
+    model.synchronize()
+    out = []
+    for _d, s in gmsh.model.getEntities(2):
+        low, high = (np.array(v) for v in gmsh.model.getParametrizationBounds(2, s))
+        uv = np.stack(np.meshgrid(*[np.linspace(a, b, 9) for a, b in zip(low, high, strict=True)]), axis=-1).reshape(-1, 2)
+        out.append(np.reshape(gmsh.model.getValue(2, s, uv.ravel().tolist()), (-1, 3)))
+    return np.vstack(out)
+
+
+@pytest.mark.parametrize("many", [1, 2, 400])
+def test_a_distance_is_the_one_from_each_of_its_points_to_the_last_bit(places, many):
+    from scipy.spatial import cKDTree
+    at = np.random.default_rng(3).uniform([-5, -5, -5], [35, 25, 13], (2000, 3))
+    points = places[np.random.default_rng(4).permutation(len(places))[:many]]
+    got = SIZES.field_at(gmsh, PS.from_points(gmsh, points), at)
+    assert (got == SIZES.field_at(gmsh, _from_points_of_the_model(points), at)).all()
+    assert got == pytest.approx(cKDTree(points).query(at)[0], rel=1e-12)
+
+
+def test_a_distance_puts_one_thing_on_the_model_however_many_points_it_has(places, monkeypatch):
+    # what comes off the model is looked for on every edge of the part: a big assembly never reached its first face
+    put, off = [], []
+    add, remove = gmsh.model.addDiscreteEntity, gmsh.model.removeEntities
+    monkeypatch.setattr(gmsh.model, "addDiscreteEntity", lambda *a, **k: put.append(a) or add(*a, **k))
+    monkeypatch.setattr(gmsh.model, "removeEntities", lambda ents, *a, **k: off.extend(ents) or remove(ents, *a, **k))
+    counts = []
+    for many in (1, len(places)):
+        put.clear()
+        off.clear()
+        PS.from_points(gmsh, places[:many])
+        counts.append((len(put), len(off)))
+    assert len(places) > 400 and counts[0] == counts[1]
+
+
+def test_the_build_after_a_distance_does_not_see_that_it_was_read(places):
+    def meshed() -> tuple:
+        gmsh.model.mesh.clear()
+        gmsh.model.mesh.generate(3)
+        tags, x, _u = gmsh.model.mesh.getNodes()
+        return gmsh.model.getEntities(), tags.tolist(), x.tolist(), [e.tolist() for e in gmsh.model.mesh.getElements(3)[1]]
+    gmsh.option.setNumber("General.NumThreads", 1)
+    before = meshed()
+    gmsh.model.mesh.clear()
+    field = PS.from_points(gmsh, places)
+    assert len(gmsh.model.mesh.getNodes()[0]) == 0
+    assert meshed() == before
+    assert gmsh.model.mesh.field.list().tolist() == [field]
+
+
+@pytest.mark.parametrize("fails", ["addNodes", "field.add", "plugin"])
+def test_a_distance_that_fails_leaves_nothing_behind_either(places, monkeypatch, fails):
+    had = gmsh.model.getEntities()
+
+    def no(*_a, **_k):
+        raise RuntimeError("gmsh said no")
+    monkeypatch.setattr(*{"addNodes": (gmsh.model.mesh, "addNodes"), "field.add": (gmsh.model.mesh.field, "add"),
+                          "plugin": (gmsh.plugin, "run")}[fails], no)
+    with pytest.raises(RuntimeError, match="gmsh said no"):
+        PS.from_points(gmsh, places)
+    gmsh.model.geo.synchronize()
+    assert gmsh.model.getEntities() == had and len(gmsh.model.mesh.getNodes()[0]) == 0
+
+
 def test_the_points_a_distance_is_read_from_leave_nothing_behind(model):
     model.addBox(0, 0, 0, 10, 10, 10)
     model.synchronize()
     had = gmsh.model.getEntities()
-    field = BENDS.distance(gmsh, np.array([[1.0, 2.0, z] for z in range(5)]))
+    field = PS.from_points(gmsh, np.array([[1.0, 2.0, z] for z in range(5)]))
     gmsh.model.geo.synchronize()                       # (as anything drawn in gmsh's own geometry later does)
     assert gmsh.model.getEntities() == had
     assert SIZES.field_at(gmsh, field, np.array([[1.0, 5.0, 0.0]]))[0] == pytest.approx(3.0)

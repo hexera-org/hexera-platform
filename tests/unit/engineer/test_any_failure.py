@@ -127,7 +127,7 @@ def _breaks(monkeypatch, where):
 
 # ------------------------------------------------------------------------------------------------- FEA on gmsh
 @pytest.mark.parametrize("where", [
-    "meshpipeline.engineer.gmsh_prep:to_mm", "meshpipeline.engineer.gmsh_sizes:background",
+    "meshpipeline.engineer.gmsh_facts:load", "meshpipeline.engineer.gmsh_sizes:background",
     "meshpipeline.engineer.surface_cross:find", "meshpipeline.engineer.gmsh_prep:generate_volumes"],
     ids=["reading_the_part", "setting_the_sizes", "the_surface", "the_volume"])
 def test_fea_solid(cads, tmp_path, monkeypatch, where):
