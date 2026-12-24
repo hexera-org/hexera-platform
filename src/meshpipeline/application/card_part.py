@@ -429,7 +429,8 @@ def _ground_lacks(form: dict[str, Any] | None, stage: dict[str, Any]) -> str:
     try:
         from meshpipeline.application.card_form import with_live
         shown = with_live(form, default_rows(form, stage))
-        row = next((r for r in shown.get("settings") or [] if r.get("key") == GROUND and not r.get("where")), {})
+        row: dict[str, Any] = next((r for r in shown.get("settings") or [] if r.get("key") == GROUND and not r.get("where")),
+                                   {})
         return _no_ground(shown) if row.get("value") else ""
     except Exception:  # noqa: BLE001 - the press reads it again and refuses with the same words
         logger.warning("card part: the ground and the mesher were not read together", exc_info=True)
