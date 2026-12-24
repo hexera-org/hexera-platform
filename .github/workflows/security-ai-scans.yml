@@ -1,0 +1,135 @@
+# Responsibility: Monthly AI security scans of Hexera with open-source agents (Strix, Shannon),
+#   as a recurring SOC 2 control. Reports are uploaded as run artifacts for the evidence log.
+# Owns: scheduling, Claude API sign-in via Workload Identity Federation (no stored API key),
+#   per-run spend and time caps, report upload.
+# Boundaries: SOURCE / SAST-ONLY by default. Strix reads the checked-out code; Shannon runs with
+#   exploit: "false". Neither mutates prod. Live exploit runs are a separate, owner-approved step.
+#
+# Auth: each job gets a GitHub OIDC token (id-token: write) and security/ai-scans/claude_wif_proxy.py
+#   exchanges it for a short-lived Anthropic token in the Claude Console "Security" workspace
+#   (Cyber Verification Program, Defense Access). The federation rule only matches runs on
+#   refs/heads/main of this repository, so pull requests and forks cannot get a token. Do NOT add
+#   pull_request_target triggers or id-token permissions to jobs that run untrusted code.
+#
+# Non-secret IDs come from repository variables: ANTHROPIC_FEDERATION_RULE_ID,
+#   ANTHROPIC_ORGANIZATION_ID, ANTHROPIC_SERVICE_ACCOUNT_ID, ANTHROPIC_WORKSPACE_ID.
+# The repo is PUBLIC: logs are public. Never echo tokens.
+
+name: security-ai-scans
+run-name: monthly AI security scans (${{ github.event_name }})
+
+on:
+  schedule:
+    - cron: '0 6 1 * *'  # 06:00 UTC on the 1st of every month
+  workflow_dispatch:
+    inputs:
+      run_strix: { description: 'Run Strix (source mode)', type: boolean, default: true }
+      run_shannon: { description: 'Run Shannon (SAST-only)', type: boolean, default: true }
+      strix_budget: { description: 'Strix hard spend cap, USD (--max-budget)', required: true, default: '15' }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-ai-scans
+  cancel-in-progress: false
+
+env:
+  ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+  ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+  ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+  ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+  # Resolves to 127.0.0.1 on the runner; Shannon rewrites loopback hosts to host-gateway
+  # inside its containers, so one URL works for both tools.
+  PROXY_URL: http://claude-wif-proxy:8787
+
+jobs:
+  strix:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.run_strix)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STRIX_LLM: anthropic/claude-sonnet-5-6
+      LLM_API_KEY: wif-proxy  # dummy: the proxy replaces it with a federated token
+      LLM_API_BASE: http://claude-wif-proxy:8787
+      ANTHROPIC_API_BASE: http://claude-wif-proxy:8787
+      MAX_BUDGET: ${{ inputs.strix_budget || '15' }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with: { python-version: '3.12' }
+      - name: Start Claude WIF proxy
+        run: |
+          echo "127.0.0.1 claude-wif-proxy" | sudo tee -a /etc/hosts >/dev/null
+          nohup python3 security/ai-scans/claude_wif_proxy.py > /tmp/claude-wif-proxy.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf "$PROXY_URL/healthz" >/dev/null && break; sleep 1; done
+          curl -sf "$PROXY_URL/healthz" >/dev/null || { cat /tmp/claude-wif-proxy.log; exit 1; }
+      - name: Install Strix (pinned)
+        run: pipx install strix-agent==1.8.1
+      - name: "Run Strix (source mode: scan checked-out code, no live target)"
+        run: |
+          strix -n --target "${{ github.workspace }}" \
+            --scan-mode quick --max-budget "$MAX_BUDGET" \
+            --instruction-file security/ai-scans/strix-scope.md
+      - name: Proxy log
+        if: always()
+        run: cat /tmp/claude-wif-proxy.log || true
+      - name: Upload Strix report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: strix-report
+          path: strix_runs/**
+          if-no-files-found: warn
+          retention-days: 90
+
+  shannon:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.run_shannon)
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SHANNON_AI_MODEL: anthropic:claude-sonnet-5
+      SHANNON_AI_BASE_URL: http://claude-wif-proxy:8787
+      ANTHROPIC_API_KEY: wif-proxy  # dummy: the proxy replaces it with a federated token
+      CLAUDE_MODEL_MAP: claude-sonnet-5=claude-sonnet-5-6
+      SHANNON_MAX_CONCURRENCY: '1'
+      SHANNON_AGENT_TIMEOUT_HOURS: '2'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020  # v7.0.0
+        with: { node-version: '22' }
+      - name: Start Claude WIF proxy
+        run: |
+          echo "127.0.0.1 claude-wif-proxy" | sudo tee -a /etc/hosts >/dev/null
+          nohup python3 security/ai-scans/claude_wif_proxy.py > /tmp/claude-wif-proxy.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf "$PROXY_URL/healthz" >/dev/null && break; sleep 1; done
+          curl -sf "$PROXY_URL/healthz" >/dev/null || { cat /tmp/claude-wif-proxy.log; exit 1; }
+      - name: Build SAST-only config
+        run: |
+          cp security/ai-scans/shannon-config.yml /tmp/shannon-run.yml
+          sed -i 's/^exploit: .*/exploit: "false"/' /tmp/shannon-run.yml
+      - name: Run Shannon (SAST-only)
+        run: |
+          npx --yes @keygraph/shannon@latest start \
+            -u https://console.hexera.ai \
+            -r "${{ github.workspace }}" \
+            -c /tmp/shannon-run.yml \
+            -o "${{ github.workspace }}/shannon-out" \
+            --follow
+      - name: Proxy log
+        if: always()
+        run: cat /tmp/claude-wif-proxy.log || true
+      - name: Upload Shannon report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: shannon-report
+          path: shannon-out/**
+          if-no-files-found: warn
+          retention-days: 90
