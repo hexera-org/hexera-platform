@@ -35,7 +35,9 @@ def _foam(cmd: str, timeout: int = 60) -> subprocess.CompletedProcess:
 
 
 def test_dispatch_registry_resolves_every_supported_engine(canonical_provenance):
-    expected = {"cfmesh", "snappy", "snappy_multiregion", "gmsh", "vmtk", "snapgrid", "netgen"}
+    # bodyfit ("hex core") became implemented in #620 (af42cd7d1) and is the engineer's default for
+    # external flow, so the dispatch registry resolves it like any other shipped engine.
+    expected = {"cfmesh", "snappy", "snappy_multiregion", "gmsh", "vmtk", "snapgrid", "netgen", "bodyfit"}
     assert set(engine_names()) == expected
     runners = engine_runners()
     assert set(runners) == expected

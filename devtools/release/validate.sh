@@ -716,6 +716,12 @@ else
   # must reach the UI on this host's address. Placeholder credentials either way, for the
   # seconds this container lives.
   if [ -n "${UI_BROWSER_HOST}" ]; then UI_PUBLISH="${UI_PORT}:8000"; else UI_PUBLISH="127.0.0.1:${UI_PORT}:8000"; fi
+  # THE RUN IS BOUNDED, so a hang names itself. In release validation 4 of v0.2.23 (commit 528c04130)
+  # this suite stopped printing at about 60% and sat there for ~35 minutes; with no wall and no
+  # faulthandler the record carried four dots and not one test id, and the same suite was GREEN on
+  # main at that very commit, so there was nothing to go on at all. --faulthandler-timeout dumps the
+  # stack of whatever is stuck (no healthy test in this suite runs for seven minutes) and `timeout`
+  # sends INT first so pytest still prints its summary before the run is given up on.
   # No -v anywhere: the page under test is the one baked into the image.
   docker run -d --name "${UI_C}" --label "amp-release=${STAMP}" \
     -p "${UI_PUBLISH}" \
@@ -758,7 +764,9 @@ have compared the artifact's browser against the checkout's backend"
     docker rm -f -v "${UI_C}" >/dev/null 2>&1
   elif UI_BROWSER_BASE_URL="http://${UI_BROWSER_HOST:-127.0.0.1}:${UI_PORT}" UI_EVENT_VOCABULARY="${UI_VOCAB}" \
        CHROME_CDP_URL="${UI_CDP}" \
-       "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider tests/ui \
+       timeout --signal=INT --kill-after=60 1800 \
+       "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider \
+         -p faulthandler --faulthandler-timeout=420 tests/ui \
          >"${WORK}/ui-browser.log" 2>&1; then
     record "UI behaviour + real-browser smoke (from the app image)" passed 1 \
       "$(tail -1 "${WORK}/ui-browser.log")  [Mounts=[] Binds=null] [${UI_BROWSER_NOTE}]"
