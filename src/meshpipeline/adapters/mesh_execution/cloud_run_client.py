@@ -170,8 +170,12 @@ def _tar_dir(path: Path) -> bytes:
     root = Path(path)
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=EXCHANGE_GZIP_LEVEL) as tf:
+        def whole(member: tarfile.TarInfo) -> tarfile.TarInfo:
+            # two names of one file each go in with their content: as a link to the first, the extractor refuses the archive
+            tf.inodes.clear()  # type: ignore[attr-defined]
+            return member
         for f in _submitted(root):
-            tf.add(str(f), arcname=f.relative_to(root).as_posix())
+            tf.add(str(f), arcname=f.relative_to(root).as_posix(), filter=whole)
     return buf.getvalue()
 
 

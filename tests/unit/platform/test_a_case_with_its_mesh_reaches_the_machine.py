@@ -208,3 +208,20 @@ def test_a_disk_too_small_is_said_before_a_byte_is_written(machine, tmp_path, mo
     mesh_runner.run("gs://b/in", "gs://b/out", "bodyfit", 60)
     assert "the disk has 0.0 GB free and unpacking needs 0.0 GB" in said["log_tail"]
     assert said["rc"] == RC_INFRASTRUCTURE and machine.found is None and not opened
+
+
+def test_two_names_of_one_file_both_arrive_whole(tmp_path):
+    """A file linked under a second name went into the archive as a link to the first, which the extractor refuses: the whole case."""
+    ws, there = tmp_path / "ws", tmp_path / "there"
+    (ws / "case").mkdir(parents=True)
+    there.mkdir()
+    (ws / "a.step").write_bytes(b"part" * 5000)
+    for other in ("case/b.step", "case/c.step", "d.step"):
+        (ws / other).hardlink_to(ws / "a.step")
+    (ws / "case" / "other.txt").write_text("its own")
+    packed = C._tar_dir(ws)
+    sizes = C._submission_sizes(ws, packed)
+    SX.safe_extract_tar(fileobj=io.BytesIO(packed), dest=there, limits=SX.limits_for(sizes))
+    names = {p.relative_to(ws).as_posix() for p in ws.rglob("*") if p.is_file()}
+    assert names == {p.relative_to(there).as_posix() for p in there.rglob("*") if p.is_file()}
+    assert all((there / n).read_bytes() == (ws / n).read_bytes() for n in names)

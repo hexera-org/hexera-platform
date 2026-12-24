@@ -118,8 +118,9 @@ def _moved(value: Any, change: Callable[[str], str]) -> Any:
 
 
 def pack(ws: Path, module: str, args: list[str], *, watch: bool) -> Path:
-    """The build put in `ws` for the machine: the run's folder (its scene, this build, the builds it names) and each file
-    it reads from elsewhere. Returns the run's folder here."""
+    """The build put in `ws` for the machine: the run's folder (its scene, this build, the builds it names, any other file of it
+    the job names) and each file it reads from elsewhere. Returns the run's folder here."""
+    from meshpipeline.cad.opened_shape import NAMES, SHAPE
     path = job_path(module, args)
     assert path is not None
     job = json.loads(path.read_text(encoding="utf-8"))
@@ -130,21 +131,34 @@ def pack(ws: Path, module: str, args: list[str], *, watch: bool) -> Path:
         _put(d, ws / RUN / "builds" / d.name)
     outside: dict[str, str] = {}
 
+    def brought(p: Path, dst: Path) -> None:
+        """What the job names, and with a CAD file the shape the kernel opened of it, kept beside it (cad/opened_shape)."""
+        _put(p, dst)
+        for end in (SHAPE, NAMES):
+            _put(p.with_name(p.name + end), dst.with_name(dst.name + end))
+
     def change(s: str) -> str:
         if not os.path.isabs(s):
             return s
         p = Path(s)
         for root in (run, path.parent.parent.parent):
             if p == root or root in p.parents:
-                return f"{WS_MARK}/{RUN}/{p.relative_to(root).as_posix()}".rstrip("/")
+                at = f"{RUN}/{p.relative_to(root).as_posix()}".rstrip("/")
+                if p.is_file() and not (ws / at).exists():
+                    # (the part itself: kept_reading.behind_the_card and part_input.opened leave it in the run's folder)
+                    brought(p, ws / at)
+                return f"{WS_MARK}/{at}"
         if not p.exists():
             return s
         if s not in outside:
             outside[s] = f"{OUTSIDE}/{len(outside)}/{p.name}"
-            _put(p, ws / outside[s])
+            brought(p, ws / outside[s])
         return f"{WS_MARK}/{outside[s]}"
 
     moved = _moved(job, change)
+    for key in ("cad", "scene"):                # (what every build opens first: without it nothing is sent, and it runs here)
+        if moved.get(key) and not (ws / str(moved[key]).removeprefix(f"{WS_MARK}/")).is_file():
+            raise FileNotFoundError(f"what the build names as its {key} is not in what is sent: {job[key]}")
     (ws / RUN / "builds" / out.name / path.name).unlink(missing_ok=True)       # (a link to the worker's own)
     (ws / RUN / "builds" / out.name / path.name).write_text(json.dumps(moved), encoding="utf-8")
     (ws / JOB_FILE).write_text(json.dumps({

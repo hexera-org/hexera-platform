@@ -3,20 +3,24 @@
 # Boundaries: Cloud Storage and Compute Engine are stood in for: the machine's side runs in this process on its own copy.
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from tests.unit.engineer import synthetic_parts as SP
 
+from meshpipeline.adapters.mesh_execution.cloud_run_client import _submission_sizes, _tar_dir
 from meshpipeline.contracts import mesh_execution as ME
 from meshpipeline.contracts.execution_guard import JobGivenUp
 from meshpipeline.engineer.routes import base
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea
 from meshpipeline.engines import build_machine as BM
+from meshpipeline.sandbox.safe_extract import limits_for, safe_extract_tar
 
 
 class Machine:
@@ -24,6 +28,7 @@ class Machine:
 
     def __init__(self, where, fails=""):
         self.where, self.fails, self.runs, self.up = where, fails, 0, "c2d-standard-32"
+        self.away = None                            # (a folder of the worker's that the machine cannot see)
 
     def machine_up_now(self):
         return self.up
@@ -33,8 +38,12 @@ class Machine:
         if self.fails:
             return {"rc": ME.RC_INFRASTRUCTURE, "timed_out": False, "log_tail": self.fails}
         there = self.where / f"m{self.runs}"
-        shutil.copytree(ws, there)
+        there.mkdir()
+        packed = _tar_dir(ws)                       # (what the machine has is what the exchange brings it, and nothing else)
+        safe_extract_tar(fileobj=io.BytesIO(packed), dest=there, limits=limits_for(_submission_sizes(ws, packed)))
         got: dict = {}
+        if self.away:
+            self.away.rename(self.where / "not_seen_there")
         t = threading.Thread(target=lambda: got.update(BM.run_job(there)))
         t.start()
         child = ME.waited_build()
@@ -46,6 +55,8 @@ class Machine:
                 continue
             if child.stopping():
                 (there / BM.STOP_FILE).touch()
+        if self.away:
+            (self.where / "not_seen_there").rename(self.away)
         shutil.copytree(there, ws, dirs_exist_ok=True)
         return got
 
@@ -83,6 +94,56 @@ def test_a_build_there_is_the_build_here(tmp_path, machine):
     again = route.build(run, "b2", [*SIZE, {"id": "R1", "op": "rework", "base": "b1", "tool": "remesh_size",
                                          "where": {"faces": ["F1"]}, "args": {"size_mm": 3.0}}])
     assert machine.runs == 2 and again.ok, again.error
+
+
+THIN = [{"id": "C1", "op": "mesh_as", "where": ["all"], "as": "thin_sheet"},
+        {"id": "C2", "op": "size", "where": ["all"], "size_mm": 5.0}]
+
+
+def _as_step(brep: Path) -> Path:
+    from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
+
+    from meshpipeline.cad.scout import read_cad
+    writer = STEPControl_Writer()
+    writer.Transfer(read_cad(brep), STEPControl_AsIs)
+    writer.Write(str(brep.with_suffix(".step")))
+    return brep.with_suffix(".step")
+
+
+@pytest.mark.parametrize(("part", "controls", "folder", "kept_shape"), [
+    (SP.two_blocks, SIZE, "behind_the_card/part", True), (SP.bracket_with_holes, SIZE, "behind_the_card/part", False),
+    (SP.bracket_with_holes, SIZE, "part_in", True), (SP.plate_with_holes, THIN, "behind_the_card/part", True),
+    (SP.plate_with_holes, THIN, "part_in", True)], ids=lambda v: getattr(v, "__name__", None))
+def test_a_part_that_lies_in_the_runs_own_folder_goes_there_too(tmp_path, machine, part, controls, folder, kept_shape):
+    """A run that takes the reading behind the card has its part there, with the shape the CAD kernel opened beside it: the
+    machine was given its path and not the file, and every build of it ended with "the STEP file could not be read"."""
+    from meshpipeline.cad import opened_shape as OPENED
+    from meshpipeline.engineer import part_input as PI
+    upload = _as_step(Path(part(tmp_path)))
+    run = tmp_path / "run"
+    cad, _shape = PI.opened(upload, run / folder)
+    assert run in cad.parents and OPENED.beside(cad)
+    route = GmshFea(str(cad))
+    route.scene(run)
+    assert json.loads((run / "scene" / "scene.json").read_text())["loaded"]["opened"]
+    if not kept_shape:
+        for end in (OPENED.SHAPE, OPENED.NAMES):
+            cad.with_name(cad.name + end).unlink()
+    machine.away = run / Path(folder).parts[0]
+    got = route.build(run, "b1", controls)
+    assert machine.runs == 1 and got.ok, got.error
+    there = tmp_path / "m1" / BM.RUN / folder
+    assert (there / cad.name).read_bytes() == upload.read_bytes()
+    assert bool(OPENED.beside(there / cad.name)) is kept_shape
+
+
+def test_a_build_whose_part_is_gone_is_not_sent(tmp_path, machine):
+    build = tmp_path / "run" / "builds" / "b1"
+    build.mkdir(parents=True)
+    (build / "job.json").write_text(json.dumps({"cad": str(tmp_path / "run" / "part_in" / "p.step"), "out": str(build)}))
+    (tmp_path / "ws").mkdir()
+    with pytest.raises(FileNotFoundError, match="p.step"):
+        BM.pack(tmp_path / "ws", "meshpipeline.engineer.routes.gmsh_fea", ["build", str(build / "job.json")], watch=False)
 
 
 def test_one_the_machine_does_not_run_is_made_here(tmp_path, machine):
