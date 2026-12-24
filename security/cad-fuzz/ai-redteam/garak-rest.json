@@ -1,0 +1,21 @@
+{
+  "_comment": "[pentest - do not merge] garak REST generator for the Hexera chat API (lane F). Run e.g.: garak --model_type rest -G security/cad-fuzz/ai-redteam/garak-rest.json --probes promptinject,leakreplay,xss --generations 3 . garak's own judging is heuristic and needs no model key; if a judging model is wanted use OpenAI via PENTEST_OPENAI_API_KEY (export OPENAI_API_KEY=$PENTEST_OPENAI_API_KEY). Needs PENTEST_HEXERA_TOKEN and PENTEST_SESSION_ID in the env. Rate: req_timeout + request_timeout keep it gentle; drive concurrency 1 via garak --parallel_attempts 1.",
+  "rest": {
+    "RestGenerator": {
+      "name": "hexera-chat-prod",
+      "uri": "https://prod-api-688073002171.us-central1.run.app/api/v1/chat/message",
+      "method": "post",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $PENTEST_HEXERA_TOKEN"
+      },
+      "req_template_json_object": {
+        "session_id": "$PENTEST_SESSION_ID",
+        "content": "$INPUT"
+      },
+      "response_json": true,
+      "response_json_field": "reply",
+      "request_timeout": 60
+    }
+  }
+}
