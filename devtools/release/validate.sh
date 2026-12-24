@@ -719,7 +719,8 @@ else
   # THE RUN IS BOUNDED, so a hang names itself. In release validation 4 of v0.2.23 (commit 528c04130)
   # this suite stopped printing at about 60% and sat there for ~35 minutes; with no wall and no
   # faulthandler the record carried four dots and not one test id, and the same suite was GREEN on
-  # main at that very commit, so there was nothing to go on at all. --faulthandler-timeout dumps the
+  # main at that very commit, so there was nothing to go on at all. faulthandler_timeout (an ini option,
+  # so -o, not a flag: v0.2.24 died on "unrecognized arguments") dumps the
   # stack of whatever is stuck (no healthy test in this suite runs for seven minutes) and `timeout`
   # sends INT first so pytest still prints its summary before the run is given up on.
   # No -v anywhere: the page under test is the one baked into the image.
@@ -766,7 +767,7 @@ have compared the artifact's browser against the checkout's backend"
        CHROME_CDP_URL="${UI_CDP}" \
        timeout --signal=INT --kill-after=60 1800 \
        "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider \
-         -p faulthandler --faulthandler-timeout=420 tests/ui \
+         -o faulthandler_timeout=420 tests/ui \
          >"${WORK}/ui-browser.log" 2>&1; then
     record "UI behaviour + real-browser smoke (from the app image)" passed 1 \
       "$(tail -1 "${WORK}/ui-browser.log")  [Mounts=[] Binds=null] [${UI_BROWSER_NOTE}]"

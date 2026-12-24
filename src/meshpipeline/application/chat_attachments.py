@@ -137,7 +137,7 @@ def _is_docx(data: bytes) -> bool:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             return DOCX_BODY in z.namelist()
-    except (zipfile.BadZipFile, OSError, ValueError):
+    except Exception:  # noqa: BLE001 - whatever keeps it from being read, it is no Word file we know
         return False
 
 
@@ -263,7 +263,7 @@ def read_docx(data: bytes) -> Read:
             xml = z.read(DOCX_BODY)
     except Refused:
         raise
-    except (zipfile.BadZipFile, KeyError, OSError, ValueError, RuntimeError) as exc:
+    except Exception as exc:  # noqa: BLE001 - one that cannot be read is refused, whatever the reason
         raise Refused(BAD_DOCX, 422) from exc
     paras = []
     for p in _DOCX_PARA.findall(xml):

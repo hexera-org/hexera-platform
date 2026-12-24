@@ -8,18 +8,25 @@ type BuildProductApiRequestOptions = {
   userTokenSecret?: string;
 };
 
-const HOP_BY_HOP_HEADERS = new Set([
-  "connection",
-  "content-length",
-  "cookie",
-  "host",
-  "keep-alive",
-  "proxy-authenticate",
-  "proxy-authorization",
-  "te",
-  "trailer",
-  "transfer-encoding",
-  "upgrade",
+// AN ALLOWLIST, NOT A DENYLIST (pen test D-01, 24 Dec). Only these client headers reach the product API; everything
+// else the browser sends is dropped. In particular a client's `authorization`, `x-admin-key`, `x-api-key` and the
+// `x-user-*` identity headers are never relayed: the identity is the server-minted x-user-id/x-user-sig and the
+// console's own MESH_API_KEY, set below after the copy. Cookies and hop-by-hop headers stay behind as before.
+const FORWARDED_CLIENT_HEADERS = new Set([
+  "accept",
+  "accept-encoding",
+  "accept-language",
+  "cache-control",
+  "content-type",
+  "idempotency-key",
+  "if-match",
+  "if-modified-since",
+  "if-none-match",
+  "if-range",
+  "if-unmodified-since",
+  "range",
+  "user-agent",
+  "x-request-id",
 ]);
 
 export async function buildProductApiRequest({
@@ -123,7 +130,7 @@ export function relayedResponse(upstream: Response): Response {
 function forwardedHeaders(source: Headers): Headers {
   const headers = new Headers();
   source.forEach((value, key) => {
-    if (!HOP_BY_HOP_HEADERS.has(key.toLowerCase())) {
+    if (FORWARDED_CLIENT_HEADERS.has(key.toLowerCase())) {
       headers.set(key, value);
     }
   });

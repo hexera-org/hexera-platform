@@ -416,8 +416,10 @@ function bootLive() {
   // TWO WAYS TO NAME THE RUN, one meaning. The query string is the original contract and still
   // the only one ui/index.html uses; the global is how the console's /runs/<id> route hands the
   // id over without a redirect through a query string it would then have to clean up.
-  const deepLinkJob = params.get("job") || globalThis.__HEXERA_BOOT_JOB__ || null;
-  const deepLinkSession = params.get("session") || null;
+  // (only an id's own characters are taken from the address)
+  const idOf = (v) => String(v || "").replace(/[^\w-]/g, "") || null;
+  const deepLinkJob = idOf(params.get("job") || globalThis.__HEXERA_BOOT_JOB__);
+  const deepLinkSession = idOf(params.get("session"));
   // ONE LAYOUT (Areen, 18 Dec): the page is painted as the workspace - the chat on the left, the empty view on the
   // right - whatever the address opens: a new part, a conversation read back, a run
   openStart({ run: !!deepLinkJob, onBrowse: browseForPart });
