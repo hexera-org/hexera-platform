@@ -433,7 +433,11 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
                                             and not judgment.cached else 0.0),
                                "agent": round(agent.spent_usd, 5) if agent is not None else None,
                                "describe": round(describe.spent_usd, 5)},
-                 "output_clean": bool(getattr(out_v, "clean", False))}
+                 "output_clean": bool(getattr(out_v, "clean", False)),
+                 # THE KEPT EDITS: how many operations the delivered state holds (0 when nothing was delivered). The
+                 # seam reports it as the `operations_kept` measurement that the hand-back summary, the attempt log
+                 # and review minting read; until it was carried here every CRS repair read as 0 kept.
+                 "operations_kept": len(getattr(delivered, "history", None) or ()) if delivered is not None else 0}
         return CrsRun(delivered=delivered is not None, result=result, trace=admin)
     except (CheckerUnavailable, InconclusiveVerdict) as exc:
         raise CrsUnavailable(f"the checker could not run ({type(exc).__name__}: {exc})") from exc
