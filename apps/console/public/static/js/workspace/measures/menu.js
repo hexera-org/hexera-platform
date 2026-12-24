@@ -9,7 +9,7 @@ document.addEventListener("pointerdown", (e) => {
 }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeOpen(); });
 
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** True when `host` sits inside one of the viewer's own option panels (Parts, View...): menus there are drawn as the
  *  panel's own rows, not as drop-downs (a drop-down in a scrolling panel is clipped and looks foreign). */
