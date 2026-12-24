@@ -34,8 +34,11 @@ async def create_session(
     # THE INTERNAL GATE, checked before anything else. This endpoint accepts a credential minted
     # outside the product, so it must not be a surface the public can reach even to have refused.
     # An unset MESH_API_KEY is local dev, where nothing is gated - identical to verify_identity.
+    # BYTES, not str (pen test C-08): a non-ASCII header is a wrong key, never a 500.
     if polcfg.MESH_API_KEY:
-        if not x_api_key or not hmac.compare_digest(x_api_key, polcfg.MESH_API_KEY):
+        if not x_api_key or not hmac.compare_digest(
+                x_api_key.encode("utf-8", "surrogateescape"),
+                polcfg.MESH_API_KEY.encode("utf-8", "surrogateescape")):
             raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header")
 
     try:
