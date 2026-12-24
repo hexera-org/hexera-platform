@@ -78,7 +78,7 @@ class Circle:
 #: PLAN-hex21: THE SAME PART GIVES THE SAME COUNT ON EVERY PATH. A length's element count is the length over the
 #: size to the nearest whole one - and a 3 mm step at 2 mm is 1.5 elements. `int(round(1.5))` is 2, but the product
 #: reads its part in metres and scales it to millimetres, the step measures 2.9999999999 mm, 1.4999999 rounds to 1:
-#: the same file gave 17,390 hexahedra on dev and 16,935 built from the shape in the lab (12 Dec, job 7eb48893). A
+#: the same file gave 17,390 hexahedra on dev and 16,935 built from the shape in the lab (12 Dec). A
 #: count within COUNT_FIRM of a half goes UP, whichever side of the half the noise put it.
 RULE_COUNT = "PLAN-hex21"
 COUNT_FIRM = 1e-6

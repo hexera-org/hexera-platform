@@ -8,7 +8,8 @@
 # Boundaries: reads the session's record (s, t) and its scene file only; decides nothing and never costs a run anything
 #   (keep never raises). The API's reader is application/build_graph.
 # Collaborates with: engineer/session.py (the record), engines/fea_engineer.py (the run's end, the build's times),
-#   engineer/ws_tools/build_trace_hook.py (after every build), application/build_graph.py (the reader).
+#   engineer/ws_tools/build_trace_hook.py (before and after every build), engineer/ready_mesh.py (what is ready and what is
+#   being built), application/build_graph.py and engineer/ws_tools/take_ready.py (the readers).
 from __future__ import annotations
 
 import functools
@@ -19,6 +20,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import ready_mesh as RM
+
 logger = logging.getLogger(__name__)
 
 #: the trace's file in the engineer's folder, and its name in the object store
@@ -26,7 +29,7 @@ TRACE_FILE = "build_trace.json"
 #: bumped when the shape changes (the reader takes what it knows)
 VERSION = 1
 #: the measured numbers of a build the trace keeps (engineer/session._numbers' keys; worst elements are the spots)
-NUMBERS = ("elements", "nodes", "kinds", "order", "size_mm", "parts", "quality", "growth", "volume", "gap_to_cad",
+NUMBERS = ("elements", "nodes", "kinds", "order", "size_mm", "parts", "quality", "growth", "volume", "gap_to_cad", "gap_to_cad_not_measured", "shape_faults", "air_without_cells",
            "under_floor", "floor", "worst_elements", "layer_groups")
 #: the review's fields kept (engineer/session._run_checker's verdict)
 REVIEW = ("summary", "broken", "notes", "by", "at")
@@ -75,7 +78,7 @@ def cad_of(scene: Mapping[str, Any] | None) -> dict[str, Any]:
 
 #: a flow mesh's own facts the trace keeps from the build's facts file (the routes' facts["cfd"]: the engine, the
 #: patches it named, the far-field box, the wall's layer cover, an internal flow's openings and fluid)
-CFD_FACTS = ("engine", "patches", "box_mm", "layer_coverage_pct", "flow", "openings", "fluid", "layer_top_jump")
+CFD_FACTS = ("engine", "patches", "box_mm", "layer_coverage_pct", "layer_shares", "flow", "openings", "fluid", "layer_top_jump")
 
 
 @functools.lru_cache(maxsize=64)
@@ -140,8 +143,8 @@ def _build(bid: str, rec: Mapping[str, Any], lines: list[Mapping[str, Any]],
 def trace_of(s: Mapping[str, Any], t: Mapping[str, Any], *, job_id: str = "",
              scene: Mapping[str, Any] | None = None, done: bool = False) -> dict[str, Any]:
     """The trace of the run whose turn is `t` (the session's record `s`): its builds in the order they were made, the
-    review of each, the decisions between them, the delivered build. `done`: the run has ended (its last build's review
-    and the delivery are in). Pure."""
+    review of each, the decisions between them, and `delivered`: the build Opus chose in this run, never one an earlier run
+    did. `done`: Opus's turn has ended. Neither says the run handed the mesh over: its job does (application/run_state). Pure."""
     builds = _m(s.get("builds"))
     lines = [ln for ln in t.get("lines") or [] if isinstance(ln, Mapping)]
     reviews = {str(c.get("build")): c for c in t.get("checks") or [] if isinstance(c, Mapping) and c.get("build")}
@@ -153,9 +156,11 @@ def trace_of(s: Mapping[str, Any], t: Mapping[str, Any], *, job_id: str = "",
         "cad": cad_of(scene), "builds": rows,
         "decisions": [_present({k: d.get(k) for k in DECISION}) for d in t.get("decisions") or []
                       if isinstance(d, Mapping)],
-        "best": t.get("best"), "delivered": t.get("delivered") or (s.get("delivered") if done else None),
+        "best": t.get("best"), "delivered": t.get("delivered"),
         "sendbacks": t.get("sendbacks") or None,
         "unreviewed": _present({k: _text(v) for k, v in unreviewed.items()}) if unreviewed else None,
+        # while the run goes on: the meshes the user could have now, and the build running (engineer/ready_mesh)
+        **({} if done else RM.state_of(s, t)), "taken": t.get("taken"),
     }
     return _present(out)
 

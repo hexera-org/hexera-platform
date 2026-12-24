@@ -55,14 +55,14 @@ LINT_PATHS := src tests alembic devtools
 # restated here. Parsed textually so it resolves without the package installed.
 PRODUCT_VERSION := $(shell sed -n 's/^__version__[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' src/meshpipeline/__init__.py | head -1)
 
-.PHONY: help help-all setup check test test-fast logs clean \
+.PHONY: help help-all setup check premerge test test-fast logs clean \
         dev-doctor dev-up dev-down dev-logs dev-reset \
         mesh-setup mesh-deploy mesh-doctor mesh-adopt mesh-destroy mesh-decommission-legacy dev-images env-bootstrap \
         rebuild restart logs-api logs-worker logs-all migrate migrate-auto db-shell \
         shell-api shell-worker test-integration test-container test-external-fixtures \
         test-ui test-all smoke wheel dependencies deps lint typecheck wait-postgres \
         gcloud-flags \
-        test-fast-shard test-container-integration-shard \
+        test-fast-shard test-ui-shard test-container-integration-shard \
         check-fast gym release-validate release-publish mesh-preflight validate \
         mesh-image mesh-toolchain \
         destroy-env seed-secrets \
@@ -535,6 +535,9 @@ test-external-fixtures: ##! Only tests needing licensed CAD (tests/fixtures/exte
 	$(PY) -m pytest tests/unit -m external_fixture -rs
 test-ui: ##! Drive the shipped UI in a REAL headless Chrome (tests/ui/). Needs Chrome/Chromium or CHROME_BIN; fails loudly without one.
 	$(PY) -m pytest tests/ui
+test-ui-shard: ##! One SHARD of SHARDS of the browser tier, as CI runs it (make test-ui-shard SHARD=1 SHARDS=3)
+	$(PY) devtools/quality/shard_tests.py tests/ui --shard $(SHARD) --of $(SHARDS) --null \
+	  | xargs -0 $(PY) -m pytest
 test-all: ##! Every tier as separate sessions (fast, ui, external-fixtures, integration)
 	$(MAKE) test-fast && $(MAKE) test-ui && $(MAKE) test-external-fixtures && $(MAKE) test-integration
 smoke: ##! Graph wiring + import sweep (no API calls, no Docker)
@@ -545,6 +548,8 @@ lint: ##! Ruff lint (src + tests + alembic + devtools)
 	$(RUFF) check $(LINT_PATHS)
 typecheck: ##! mypy ratchet - 0 exit while the baseline holds, fail on any NEW error
 	$(PY) devtools/quality/mypy_ratchet.py
+premerge: ##! What CI blocks a merge on (lint, types, contracts, unit tier), in minutes on a machine with many cores
+	$(PY) devtools/quality/premerge.py
 dependencies: ##! Validate the one dependency source of truth (requirements/runtime.txt + dev.txt)
 	$(PY) devtools/quality/check_dependency_drift.py
 deps: dependencies ##! Alias for `make dependencies`

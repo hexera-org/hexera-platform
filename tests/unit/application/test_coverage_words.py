@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from meshpipeline.application import coverage_words as CW
 
-CAR = {"layer_coverage_pct": 25.47, "per_patch_layers": {
-    "body": {"target": 10, "layers": 10, "coverage_pct": 24.1},
-    "wheels": {"target": 10, "layers": 10, "coverage_pct": 31.2},
+CAR = {"layer_coverage_pct": 25.47, "layers_requested": 10, "layer_area_full_pct": 20.3, "layer_area_any_pct": 38.0, "per_patch_layers": {
+    "body": {"target": 10, "layers": 10, "coverage_pct": 24.1, "area_with_full_layers": 0.19},
+    "wheels": {"target": 10, "layers": 10, "coverage_pct": 31.2, "area_with_full_layers": 0.24},
     "ground": {"target": 0, "layers": 0, "coverage_pct": 0.0}}}
 
 
@@ -14,10 +14,10 @@ def test_a_finding_with_three_figures_for_one_wall_says_the_measured_one_once():
                "layer on 90.42%. The stack thins at the sharp rear edges.")
     said = CW.one_figure(finding, CAR)
     assert "74.83" not in said and "90.42" not in said
-    # the measured figure once: the reviewer's own "25.47%" is not said again beside the measured sentence's "25%"
+    # the measured shares once, in the page's words, with each wall's own
     assert said == ("The stack thins at the sharp rear edges. "             # what holds is kept
-                    "Measured: wall layers cover 25% of the wall (body 24%, wheels 31%).")
-    assert said.count("%") == 3
+                    "Measured: all 10 wall layers on 20.3% of the walls, fewer on 17.7%, none on 62% (every layer: body 19%, "
+                    "wheels 24%).")
 
 
 def test_over_a_hundred_percent_is_never_said():
@@ -26,7 +26,7 @@ def test_over_a_hundred_percent_is_never_said():
                "area. All 15 layers occur over 92.57%.")
     said = CW.one_figure(finding, q)
     assert "100%" not in said and "92.57" not in said
-    assert said == "Measured: wall layers cover 93% of the wall."
+    assert said == "Measured: 93.3% of the wall layers asked were built."
 
 
 def test_a_bar_the_sentence_states_is_not_a_figure_to_check():
@@ -50,3 +50,4 @@ def test_the_guard_names_why():
     assert CW.check("At least one layer on 101% of the wall.", f) == "over 100%"
     assert CW.check("All 10 layers occur on 74.83% of wall area.", f) == "not the measured figure"
     assert CW.check("The wheels' layers cover 31% of their faces.", f) == ""
+    assert CW.check("At least one layer on 38% of the wall, all 10 on 20%.", f) == ""       # (both measured: neither is dropped)

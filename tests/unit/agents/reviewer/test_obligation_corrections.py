@@ -1,5 +1,5 @@
-# Responsibility: Pin the two message contracts that broke on the thin-plate review (job
-# b555d446): an uninspected required region must be demanded as an IMPERATIVE naming the tool
+# Responsibility: Pin the two message contracts that broke on the thin-plate review:
+# an uninspected required region must be demanded as an IMPERATIVE naming the tool
 # to run, and the loop's correction message must demand evidence - never claim "not more
 # evidence" - while target obligations remain unmet.
 from __future__ import annotations

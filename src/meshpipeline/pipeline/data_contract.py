@@ -522,12 +522,6 @@ STATE_FIELDS: dict[str, str] = {
     "part_matches":          "the user's words about particular parts tied to the parts before approval (NOTE-4, the "
                              "request card's checklist), with the parts the user picked; None when there was none "
                              "for the notes as they stand - the route then reads the notes itself",
-    "fea_mesh_as":           "an FEA part meshed as a shell (its mid-surface, plate elements) only when the user's "
-                             "words asked for one, else a solid, as settled at Proceed (SHSTAGE-5); 'mixed' only "
-                             "from a confirmation stored before it left the stage; 'solid' when nothing says",
-    "fea_mesh_as_why":       "the one plain sentence the result says when a shell the user asked for is meshed as a "
-                             "solid (a shell asked in a note after Proceed on a triangle file: shell_check."
-                             "TRIANGLES_WHY); '' when there is none",
     "model_spec":            "NOTE-spec1: the model spec the user saw and edited on the 'Your model' panel (contracts/"
                              "model_spec): per body shell / solid / hex / left out with thickness, material, order and "
                              "size, per face sizes, connections, constraints, loads and analyses, every ask told; the "
@@ -537,12 +531,6 @@ STATE_FIELDS: dict[str, str] = {
                              "at the run's start (application/change_spec): the settings it put on the spec, each "
                              "with the user's words, told with the result (VER-any4); None for a run that is no change "
                              "or whose change set nothing in the spec",
-    "fea_shell_elements":    "a shell's elements as the user clicked them on the stage's shell line (SHSTAGE-8): "
-                             "'quads' or 'triangles', the last word on that one field (STD-4); '' when the control "
-                             "was left as it started - the notes and settings then decide",
-    "fea_shell_thickness_mm": "a surface file's wall thickness in millimetres, read from the user's words and "
-                              "settled on the stage at Proceed (SURF-4); None when none was given - the shell is "
-                              "then delivered with its thickness not set",
     "flow_topology":         "internal/external flow regime DERIVED from the purpose - a neutral "
                              "fact read by the executor/runners, NOT an engine-native param",
     "up_axis":               "which way is up in the file, as confirmed on the stage (+z, -y, ...): the "
@@ -607,9 +595,7 @@ STATE_FIELDS: dict[str, str] = {
     "engineer_refusal":      "the check that refused the mesh Opus delivered, as measured (pipeline/opus_run.refusal_of): "
                              "Opus's next turn reads it (graph.node_engineer_refused); {} = none",
     "run_owner":             "whose run this is, recorded once at its start (pipeline/opus_run.RUN_OWNER): opus | kept",
-    "route_handoff":         "a mid-run hand-off between the shell route and Opus's solid (pipeline/opus_run.HANDOFF_KEY): "
-                             "mesh_as, by, why; opus_run.owns reads it first",
-    "fea_solid_instead":     "a shell run already handed to Opus as a solid (engines/fea_driver.SOLID_INSTEAD): why",
+
     "review_not_done":       "a delivered mesh no reviewer looked at (agents/reviewer/visual): the plain line said, "
                              "read by the result as 'delivered, not reviewed'",
     "builder_stop":          "the Builder's declared stop (driver_run.STOP_*): it built nothing because "

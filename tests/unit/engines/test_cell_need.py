@@ -63,7 +63,7 @@ class _Thin:
     """A thin plan as engines/thin_body leaves it: its cells, its full rule, held or not, its thinnest region."""
 
     def __init__(self, cells, full, held):
-        self.cells, self.full_cells, self.held = cells, full, held
+        self.cells, self.full_cells, self.held, self.asked = cells, full, held, False
 
     def thinnest(self):
         return SimpleNamespace(thickness_m=0.00137)

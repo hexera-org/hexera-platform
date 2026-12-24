@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from meshpipeline.engineer.routes import hexcore as H
 
@@ -22,6 +23,8 @@ def test_a_region_is_counted_at_the_cube_it_really_gets_not_at_its_ask():
     assert abs(H.region_cube_mm(p, 10.0) - 6.0) < 1e-9
     assert abs(H.region_cubes(p) - 0.008 / 0.006 ** 3) < 2
     assert H.region_cubes(p) > 4 * 0.008 / 0.010 ** 3          # the box at the 10 mm asked
+    # finer than the wall cell (6 mm): the cubes there halve on past it (lab, 22 Dec: they stopped at the wall's, row done)
+    assert H.region_cube_mm(p, 2.0) == pytest.approx(1.5)
 
 
 def test_nested_boxes_are_not_counted_twice():
@@ -76,10 +79,8 @@ def test_curvature_makes_more_wall_triangles_than_the_plain_count(tmp_path):
 
 def test_a_region_row_says_the_largest_cell_where_the_misses_sit_and_the_cube_it_can_build():
     reg = {"id": "C2", "asked_mm": 10.0, "cube_mm": 6.0, "over_asked_pct": 0.01, "over_at_edge_pct": 100.0,
-           "held": True, "built": {"count": 129378, "max": 12.25}}
+           "held": True, "built": {"count": 129378, "median": 6.0, "max": 12.25}}
     w = H.region_built_words(reg)
-    assert "largest cell inside is 12.2 mm against 10 mm asked" in w
-    assert "sit at its edges" in w
+    assert "6 mm in the middle by volume against 10 mm asked, the largest of its 129,378 cells 12.2 mm" in w
+    assert "0.01% of it is of cells nearer twice the ask, 100% of those at its edges" in w
     assert "steps cube sizes by halves" in w and "6 mm" in w
-    fine = H.region_built_words({**reg, "asked_mm": 5.0, "cube_mm": 6.0})
-    assert "finest cube is the wall cell, 6 mm" in fine

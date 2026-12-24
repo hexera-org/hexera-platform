@@ -173,10 +173,10 @@ def test_the_result_says_not_met_for_a_count_far_off():
 
 def test_a_shell_count_missed_is_said_not_met_with_its_own_tolerance():
     from meshpipeline.engines import shell_plan as SP
-    far = SP.count_words({"asked": 500_000, "mode": "about", "built": 28_180, "held": True, "scale": 0.4})
+    far = SP.count_words({"asked": 500_000, "mode": "about", "built": 28_180, "end": "finest"})
     # NOTE-new6: one count band (15%) on every route
     assert far.startswith("Not met: you asked for about 500,000 elements and the mesh has 28,180 (within 15% counts "
-                          "as met).") and "Sized to" not in far
+                          "as met): the elements went as small as") and "Sized to" not in far
     assert SP.count_words({"asked": 50_000, "mode": "about", "built": 48_200}).startswith("Sized to the 50,000")
     # NOTE-new6: shell and solid share the one band, so the two lines never disagree
     req = {"cells": {"target": 100_000}}

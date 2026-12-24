@@ -74,6 +74,8 @@ class Canvas:
         self.img = np.tile(BG, (height, width, 1))
         self.z = np.full((height, width), np.inf)
         self.id = np.full((height, width), -1, dtype=np.int64)
+        #: what lies nearer to the eye than this is cut away
+        self.near = -np.inf
 
     def _plane(self, p: np.ndarray) -> np.ndarray:
         rel = p - self.b["target"]
@@ -150,7 +152,7 @@ class Canvas:
                 continue
             z = l1 * a[2] + l2 * b[2] + l3 * c[2]
             zb = self.z[y0:y1 + 1, x0:x1 + 1]
-            win = inside & (z < zb)
+            win = inside & (z < zb) & (z >= self.near)
             zb[win] = z[win]
             self.img[y0:y1 + 1, x0:x1 + 1][win] = shade[i]
             self.id[y0:y1 + 1, x0:x1 + 1][win] = ids[i]
@@ -159,7 +161,7 @@ class Canvas:
                ids: np.ndarray) -> None:
         """Pixels (x, y) at depths z of triangles `tri`: the nearest at each pixel kept where it is nearer than what
         is there."""
-        inside = (x >= 0) & (x < self.w) & (y >= 0) & (y < self.h)
+        inside = (x >= 0) & (x < self.w) & (y >= 0) & (y < self.h) & (z >= self.near)
         x, y, z, tri = x[inside], y[inside], z[inside], tri[inside]
         if not len(x):
             return
@@ -179,7 +181,14 @@ class Canvas:
         if not len(P0):
             return
         a, b = self.project(P0), self.project(P1)
-        length = np.ceil(np.maximum(np.abs(b[:, 0] - a[:, 0]), np.abs(b[:, 1] - a[:, 1]))).astype(int) + 1
+        # (only the piece of each in the picture is walked along: a long one is drawn as closely there as a short one)
+        t0, t1 = _in_frame(a, b, self.w, self.h)
+        on = t0 < t1
+        a, b = a[on] + (b[on] - a[on]) * t0[on, None], a[on] + (b[on] - a[on]) * t1[on, None]
+        alpha = None if alpha is None else np.asarray(alpha, float)[on]
+        if not len(a):
+            return
+        length = np.ceil(np.maximum(np.abs(b[:, 0] - a[:, 0]), np.abs(b[:, 1] - a[:, 1]))).astype(int) + 2
         length = np.clip(length, 2, 2000)
         seg = np.repeat(np.arange(len(a)), length)
         t = np.concatenate([np.linspace(0, 1, n) for n in length]) if len(length) < 4000 else \
@@ -190,7 +199,7 @@ class Canvas:
             for dy in range(width):
                 x = np.clip((p[:, 0] + dx - width // 2).astype(int), 0, self.w - 1)
                 y = np.clip((p[:, 1] + dy - width // 2).astype(int), 0, self.h - 1)
-                ok = p[:, 2] <= self.z[y, x] + tol
+                ok = (p[:, 2] <= self.z[y, x] + tol) & (p[:, 2] >= self.near)
                 if mix is None:
                     self.img[y[ok], x[ok]] = colour
                 else:
@@ -205,6 +214,20 @@ class Canvas:
         if x - half_w < x1 and x + half_w > x0 and y + half_h > y0:
             y = y0 - half_h - 2
         _text(self.img, label, x, y, colour, box, scale)
+
+
+def _in_frame(a: np.ndarray, b: np.ndarray, w: int, h: int) -> tuple[np.ndarray, np.ndarray]:
+    """From where to where (0 to 1) each segment lies in the picture; the first is not under the second where none of it does."""
+    t0, t1 = np.zeros(len(a)), np.ones(len(a))
+    for k, most in ((0, w), (1, h)):
+        d = b[:, k] - a[:, k]
+        flat = d == 0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            u, v = (0.0 - a[:, k]) / d, (most - a[:, k]) / d
+        inside = (a[:, k] >= 0) & (a[:, k] <= most)
+        t0 = np.maximum(t0, np.where(flat, np.where(inside, 0.0, 2.0), np.minimum(u, v)))
+        t1 = np.minimum(t1, np.where(flat, 1.0, np.maximum(u, v)))
+    return t0, t1
 
 
 def _text(img: np.ndarray, label: str, x: int, y: int, colour=(20, 20, 20), box=(255, 255, 255),
@@ -227,12 +250,37 @@ def _text(img: np.ndarray, label: str, x: int, y: int, colour=(20, 20, 20), box=
                     img[yy:yy + scale, xx:xx + scale] = colour
 
 
-def _mesh_edges(cv: Canvas, X: np.ndarray, T: np.ndarray, tol: float) -> float:
-    """The elements' edges, each drawn as long as it shows on screen (EDGE_MIN_PX..EDGE_FULL_PX fades it in); the
-    share of edges drawn."""
+def _inside(T: np.ndarray, of: np.ndarray | None) -> np.ndarray:
+    """Which sides of the triangles (n, 3) lie inside their own element (`of`, one per triangle; None: each is one), as a
+    quadrilateral's diagonal does: the element has them twice, with another corner across."""
+    if of is None or len(np.unique(of)) == len(T):
+        return np.zeros(T.shape, bool)
+    a, b, across, el = T.ravel(), np.roll(T, -1, axis=1).ravel(), np.roll(T, -2, axis=1).ravel(), np.repeat(of, 3)
+    side = np.minimum(a, b) * (int(T.max()) + 1) + np.maximum(a, b)
+    order = np.lexsort((across, el, side))
+    side, el, across = side[order], el[order], across[order]
+    first = np.r_[0, np.flatnonzero((side[1:] != side[:-1]) | (el[1:] != el[:-1])) + 1]
+    last = np.r_[first[1:], len(side)] - 1
+    out = np.empty(len(side), bool)
+    out[order] = np.repeat(across[first] != across[last], last - first + 1)
+    return out.reshape(-1, 3)
+
+
+def _element_sizes(X: np.ndarray, T: np.ndarray, of: np.ndarray | None, inside: np.ndarray) -> np.ndarray:
+    """The mean side of the element each triangle is of, mm: its own sides, none that lies inside it."""
+    side = np.linalg.norm(X[T] - X[np.roll(T, -1, axis=1)], axis=2)
+    if of is None or not inside.any():
+        return side.mean(axis=1)
+    k = np.unique(of, return_inverse=True)[1].reshape(-1)
+    return (np.bincount(k, (side * ~inside).sum(axis=1)) / np.maximum(np.bincount(k, (~inside).sum(axis=1)), 1))[k]
+
+
+def _mesh_edges(cv: Canvas, X: np.ndarray, T: np.ndarray, tol: float, inside: np.ndarray) -> float:
+    """The elements' edges, each drawn as long as it shows on screen (EDGE_MIN_PX..EDGE_FULL_PX fades it in), none that
+    lies `inside` one; the share of edges drawn."""
     if not len(T):
         return 0.0
-    e = np.unique(np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1), axis=0)
+    e = np.unique(np.sort(np.stack([T, np.roll(T, -1, axis=1)], axis=2)[~inside], axis=1), axis=0)
     S = cv.project(X)
     px = np.hypot(S[e[:, 0], 0] - S[e[:, 1], 0], S[e[:, 0], 1] - S[e[:, 1], 1])
     a = np.clip((px - EDGE_MIN_PX) / (EDGE_FULL_PX - EDGE_MIN_PX), 0.0, 1.0)
@@ -364,70 +412,130 @@ def _outline_elements(cv: Canvas, X: np.ndarray, Ts: np.ndarray, elements: list[
     return said
 
 
+def nearest_triangles(X: np.ndarray, T: np.ndarray, p: np.ndarray, most: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    """(the triangles nearest one place, nearest first; how far each is), however long they are: one pass over a whole mesh."""
+    from meshpipeline.cad.nearest_triangle import _from
+    C = X[T]
+    box = np.linalg.norm(np.maximum(0.0, np.maximum(C.min(axis=1) - p, p - C.max(axis=1))), axis=1)
+    order = np.argsort(box, kind="stable")
+    near, d = order[:0], np.zeros(0)
+    for k in range(0, len(order), 512):                    # (a triangle is no nearer than its box)
+        if len(d) >= most and box[order[k]] >= d[most - 1]:
+            break
+        at = order[k:k + 512]
+        near, d = np.concatenate([near, at]), np.concatenate([d, _from(p, C[at])])
+        keep = np.argsort(d, kind="stable")[:most]
+        near, d = near[keep], d[keep]
+    return near, d
+
+
+def _in_front(X: np.ndarray, T: np.ndarray, p: np.ndarray, way: np.ndarray, off: float) -> float:
+    """How far the first triangle is from one place, going this way (inf: none is there); one nearer than `off` is the
+    surface the place lies on."""
+    a = np.cross(way, [1.0, 0.0, 0.0] if abs(way[0]) < 0.9 else [0.0, 1.0, 0.0])
+    a /= np.linalg.norm(a)
+    q = (X - p) @ np.stack([a, np.cross(way, a), way], axis=1)
+    A, B, C = q[T[:, 0]], q[T[:, 1]], q[T[:, 2]]
+    u, v, w = (P[:, 0] * Q[:, 1] - P[:, 1] * Q[:, 0] for P, Q in ((B, C), (C, A), (A, B)))
+    s = u + v + w
+    hit = (((u >= 0) & (v >= 0) & (w >= 0)) | ((u <= 0) & (v <= 0) & (w <= 0))) & (s != 0)
+    t = (u[hit] * A[hit, 2] + v[hit] * B[hit, 2] + w[hit] * C[hit, 2]) / s[hit]
+    return float(t[t > off].min(initial=np.inf))
+
+
 def closeup(scene, mesh, at: list[float], *, radius_mm: float, label: list[str] | None = None,
             width: int = 720, height: int = 540, highlight: list[str] | None = None,
-            mark: bool = True, elements: list[dict[str, Any]] | None = None) -> tuple[bytes, dict[str, Any]]:
-    """A close-up of the mesh round one spot (a bad element's centre): the mesh surface within radius_mm of it,
-    coloured by element size with its edges drawn, seen from outside the nearest surface, the spot marked with a red
-    cross and the named faces and edges labelled. A spot inside the part shows the surface nearest it."""
+            mark: bool = True, elements: list[dict[str, Any]] | None = None,
+            lines: tuple[np.ndarray, str] | None = None) -> tuple[bytes, dict[str, Any]]:
+    """A close-up of the mesh round one spot (a bad element's centre), radius_mm above and below it: EVERY element that
+    reaches into the picture, cut off at its edge, coloured by size with its edges drawn, seen from the side the spot lies
+    on, the spot marked with a red cross and the named faces and edges labelled. What stands in front of the spot is cut
+    away and said. `lines`: segments (n, 2, 3) drawn in magenta, and what they are."""
     img, info = closeup_image(scene, mesh, at, radius_mm=radius_mm, label=label, width=width, height=height,
-                              highlight=highlight, mark=mark, elements=elements)
+                              highlight=highlight, mark=mark, elements=elements, lines=lines)
     return png(img), info
 
 
 def closeup_image(scene, mesh, at: list[float], *, radius_mm: float, label: list[str] | None = None,
                   width: int = 720, height: int = 540, highlight: list[str] | None = None,
-                  mark: bool = True, elements: list[dict[str, Any]] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
+                  mark: bool = True, elements: list[dict[str, Any]] | None = None,
+                  lines: tuple[np.ndarray, str] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
     """closeup's picture as an image array (highlighted faces outlined; the red cross only when mark; the offending
     `elements` - [{at_mm, size_mm}] - outlined)."""
     cv, info = _closeup_canvas(scene, mesh, at, radius_mm=radius_mm, label=label, width=width, height=height,
-                               mark=mark, highlight=highlight, elements=elements)
+                               mark=mark, highlight=highlight, elements=elements, lines=lines)
     if cv is None:
         return np.tile(BG, (height, width, 1)), info
     return cv.img, info
 
 
+#: the eye of a close-up stands this many of its radii off. What lies more than one radius behind the spot pales, over the
+#: next three, to this share of the background
+EYE, PALE = 6.0, 0.7
+
+
 def _closeup_canvas(scene, mesh, at: list[float], *, radius_mm: float, label: list[str] | None = None,
                     width: int = 720, height: int = 540, mark: bool = True,
                     highlight: list[str] | None = None,
-                    elements: list[dict[str, Any]] | None = None) -> tuple[Canvas | None, dict[str, Any]]:
+                    elements: list[dict[str, Any]] | None = None,
+                    lines: tuple[np.ndarray, str] | None = None) -> tuple[Canvas | None, dict[str, Any]]:
+    from meshpipeline.engineer.scene import view_basis
     X, T, owner = mesh.MX, mesh.MT, mesh.MF
     p = np.asarray(at, float)
     info: dict[str, Any] = {"at_mm": [round(float(v), 4) for v in p]}
     if not len(T):
         return None, {**info, "note": "no surface mesh to show"}
-    cent = X[T].mean(axis=1)
-    d = np.linalg.norm(cent - p, axis=1)
-    r = max(float(radius_mm), 1e-6)
-    near = d <= r
-    while near.sum() < 12 and r < float(scene.diag):
-        r *= 2.0
-        near = d <= r
-    sel = np.flatnonzero(near)
+    diag, r = float(scene.diag), max(float(radius_mm), 1e-6)
+    near, dist = nearest_triangles(X, T, p)
+    off = float(dist[0])
+    if off > r:                                            # (nothing would be in the picture: as wide as the surface is away)
+        r = 1.5 * off
     info["radius_mm"] = round(r, 4)
-    n = np.cross(X[T[sel, 1]] - X[T[sel, 0]], X[T[sel, 2]] - X[T[sel, 0]])
-    # look from the side of the nearest surface the spot is on: the direction from the surface to the eye
-    k = int(np.argmin(d[sel]))
-    normal = n[k] / (np.linalg.norm(n[k]) or 1.0)
-    centre_of_part = (np.asarray(scene.box[:3], float) + np.asarray(scene.box[3:], float)) / 2
-    if float(normal @ (cent[sel[k]] - centre_of_part)) < 0:
+    # seen from the side the spot lies on; on the surface itself from outside the part, or from inside where that is free
+    A, B, C = X[T[near[0]]]
+    normal = np.cross(B - A, C - A)
+    normal = normal / (np.linalg.norm(normal) or 1.0)
+    away, middle = float(normal @ (p - A)), (np.asarray(scene.box[:3], float) + np.asarray(scene.box[3:], float)) / 2
+    lies_off = off > 1e-3 * r and abs(away) > 0.5 * off
+    if away < 0 if lies_off else float(normal @ ((A + B + C) / 3 - middle)) < 0:
         normal = -normal
-    view = normal + np.array([0.35, -0.35, 0.3]) * 0.5
-    view /= np.linalg.norm(view) or 1.0
-    eye = p + view * r * 6.0
-    from meshpipeline.engineer.scene import view_basis
+    ways = [w / (np.linalg.norm(w) or 1.0) for w in (side * normal + np.array([0.35, -0.35, 0.3]) * 0.5 for side in ((1,) if lies_off else (1, -1)))]
+    free = [_in_front(X, T, p, w, 1e-6 * diag + 1e-3 * r) for w in ways]
+    n = 0 if free[0] == np.inf else int(np.argmax(free))
+    view, front = ways[n], free[n]
+    eye = p + view * r * EYE
     basis = view_basis({"eye": list(eye), "target": list(p), "up": [0, 0, 1] if abs(view[2]) < 0.9 else [0, 1, 0]},
                        scene.box)
-    basis["source"] = f"a close-up {info['radius_mm']:g} mm round the spot"
-    Ts = T[sel]
-    edge_len = (np.linalg.norm(X[Ts[:, 0]] - X[Ts[:, 1]], axis=1) + np.linalg.norm(X[Ts[:, 1]] - X[Ts[:, 2]], axis=1)
-                + np.linalg.norm(X[Ts[:, 2]] - X[Ts[:, 0]], axis=1)) / 3
+    cv = Canvas(basis, np.array([p + side * r * basis[way] for way in ("right", "up") for side in (-1.0, 1.0)]), width, height)
+    high = height / cv.scale
+    basis["source"] = f"a close-up {float(f'{high * width / height:.3g}'):g} mm wide and {float(f'{high:.3g}'):g} mm high round the spot"
+    if front < np.inf:
+        cv.near = EYE * r - 0.5 * front
+    # EVERY TRIANGLE WHOSE BOX TOUCHES THE PICTURE (Areen, 22 Dec: long ones were left out by their middles, and Opus took the
+    # white they left for a gap in the wall)
+    S = cv.project(X)[T]
+    low, up = S.min(axis=1), S.max(axis=1)
+    sel = np.flatnonzero((up[:, 0] >= 0) & (low[:, 0] <= width) & (up[:, 1] >= 0) & (low[:, 1] <= height) & (up[:, 2] >= cv.near))
+    if not len(sel):
+        return None, {**info, "note": "no triangle reaches into this view"}
+    of = getattr(mesh, "ME", None)
+    if of is not None:                                     # (whole elements: of half a quadrilateral the line it is split along is a side)
+        sel = np.flatnonzero(np.isin(of, of[sel]))
+    Ts, of = T[sel], None if of is None else of[sel]
+    inside = _inside(Ts, of)
+    edge_len = _element_sizes(X, Ts, of, inside)
     lo, hi = float(edge_len.min()), float(edge_len.max())
     hi = max(hi, lo * 1.01)
-    cv = Canvas(basis, X[np.unique(Ts)], width, height)
     cv.triangles(X, Ts, _size_colour(edge_len, lo, hi), owner[sel])
     tol = r * 0.02
-    _mesh_edges(cv, X, Ts, tol)
+    _mesh_edges(cv, X, Ts, tol, inside)
+    pale = np.where(np.isfinite(cv.z), np.clip((cv.z - (EYE + 1.0) * r) / (3.0 * r), 0.0, 1.0), 0.0)[..., None] * PALE
+    cv.img = (cv.img * (1.0 - pale) + BG * pale).astype(np.uint8)
+    info["drawn"] = ("every element that reaches into it, cut off at its edge; paler is farther behind the spot, white is where nothing is"
+                     + (f"; what stands more than {0.5 * front:.3g} mm in front of the spot is cut away" if front < np.inf else ""))
+    if lines is not None and len(lines[0]):
+        cv.lines(lines[0][:, 0], lines[0][:, 1], ELEMENT_OUTLINE[0], 3, tol)
+        info["outlined"] = lines[1]
     hidden = [ref for ref in highlight or [] if ref.startswith("F") and ref[1:].isdigit()
               and not _outline(cv, {int(ref[1:])})]
     if hidden:
@@ -504,8 +612,8 @@ def render_image(scene, basis: dict[str, Any], *, mesh=None, highlight: list[str
     info: dict[str, Any] = {"view": basis["source"], "highlighted": highlight}
     if mesh is not None and len(mesh.MT):
         X, T, owner = mesh.MX, mesh.MT, mesh.MF
-        edge_len = (np.linalg.norm(X[T[:, 0]] - X[T[:, 1]], axis=1) + np.linalg.norm(X[T[:, 1]] - X[T[:, 2]], axis=1)
-                    + np.linalg.norm(X[T[:, 2]] - X[T[:, 0]], axis=1)) / 3
+        inside = _inside(T, getattr(mesh, "ME", None))
+        edge_len = _element_sizes(X, T, getattr(mesh, "ME", None), inside)
         lo, hi = float(np.percentile(edge_len, 1)), float(np.percentile(edge_len, 99))
         hi = max(hi, lo * 1.01)
         colours = _size_colour(edge_len, lo, hi)
@@ -521,7 +629,7 @@ def render_image(scene, basis: dict[str, Any], *, mesh=None, highlight: list[str
     cv.triangles(X, T, colours, owner)
     tol = basis["diag"] * 2e-3
     if mesh is not None and len(mesh.MT):
-        drawn = _mesh_edges(cv, X, T, tol)
+        drawn = _mesh_edges(cv, X, T, tol, inside)
         scale_strip(cv.img, lo, hi)
         if drawn < 0.999:
             info["edges"] = (f"element edges drawn where elements are at least {EDGE_MIN_PX:g} pixels across "

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer.routes.base import write_json
-from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall
+from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall, finer_asked
 from meshpipeline.engineer.routes.passage_cfd import PassageCfd
 from meshpipeline.engineer.surface_fix import VMTK
 
@@ -36,6 +36,12 @@ class VmtkCfd(PassageCfd):
     staged_record = "vmtk_staging.json"
     skin, rims = "lumen_open.vtp", True
     fixer = VMTK
+    layer_rule = "the whole stack is a share of the passage's own radius, place by place"
+
+    @staticmethod
+    def found_layers() -> tuple[int, float]:
+        from meshpipeline.engines.vmtk import vmtk_runner as V
+        return int(V._DEFAULTS["boundary_layers"]), V.LAYER_GROWTH_RATIO
 
     @staticmethod
     def measure_in_child(job: dict[str, Any]) -> None:
@@ -97,7 +103,8 @@ class VmtkCfd(PassageCfd):
                 continue
             n = int(c.get("count") or 0)
             s["boundary_layers"] = n
-            words = f"{n} prism layers on the wall" if n else "no prism layers"
+            words = (f"{n} layers on the wall, each of their prisms cut into three tetrahedra (VMTK's mesh is tetrahedra all through)"
+                     if n else "no prism layers")
             g = float(c.get("growth") or 0.0)
             if n and g and abs(g - LAYER_GROWTH_RATIO) > 1e-6:
                 words += f"; growth {g:g} not applied (VMTK's layers grow {LAYER_GROWTH_RATIO:g})"
@@ -123,6 +130,8 @@ class VmtkCfd(PassageCfd):
                                                                                  "prisms_and_tetrahedra"):
                 _rows(applied, c, False, "not applied: VMTK makes prism layers on the wall and tetrahedra in the "
                                          "fluid; another engine makes other cells")
+        from meshpipeline.engines.vmtk.lumen_staging import read_staging
+        notes += [str(n) for n in (read_staging(case) or {}).get("told") or []]
         if "edge_length_factor" not in s:
             notes.append("wall cells: VMTK's own share of the local radius")
         return s
@@ -150,9 +159,11 @@ class VmtkCfd(PassageCfd):
 def measure(job: dict[str, Any]) -> None:
     """A VMTK build measured: VMTK's own check of its tetrahedra (mesh.vtu: inverted or folded cells, the scaled
     Jacobian, layer coverage, cells across the passages) and the wall sizes on its OpenFOAM case."""
-    import numpy as np
-
+    from meshpipeline.engineer import fluid_cells as FC
+    from meshpipeline.engineer.routes import built_sizes
     from meshpipeline.engineer.routes.hexcore import _result, _wall_facts, downloads
+    from meshpipeline.engines import layer_walls as LW
+    from meshpipeline.engines.array_zip import save
     from meshpipeline.engines.bodyfit.polymesh_surface import read_boundary_patches
     from meshpipeline.engines.vmtk.vmtk_runner import check_mesh
 
@@ -169,6 +180,7 @@ def measure(job: dict[str, Any]) -> None:
         patches = read_boundary_patches(foam / "constant" / "polyMesh")
         walls = [p["name"] for p in patches if str(p.get("type") or "") == "wall"] or ["wall"]
         facts, arrays = _wall_facts(foam, scene, scene_path.with_suffix(".npz"), walls)
+        facts["finer"] = finer_asked(job, scene)
         cells = int(q.get("cells") or 0)
         facts.update(kinds={"tetrahedra": cells}, elements=cells, nodes=None, order=1, engine="vmtk")
         fatal = list(q.get("fatal") or [])
@@ -177,15 +189,18 @@ def measure(job: dict[str, Any]) -> None:
                             "min": q.get("min_quality"), "inverted": len(fatal), "fatal": fatal,
                             "max_non_ortho": q.get("max_non_ortho"), "mesh_ok": bool(q.get("mesh_ok")),
                             "layer_min_quality": q.get("layer_min_quality")}
-        cov = q.get("layer_coverage_pct")
-        if cov is not None:
-            facts["layers"] = {"coverage_pct": cov}
+        if (built := (q.get("layer_built") or {}).get("median_built")) is not None:
+            built_sizes.layers_onto(facts, float(built), built_sizes.by_cad_face(foam, q, walls, arrays["O"], scene), scene)
+        built_sizes.onto(facts, result["applied"], case=ws, q=q, plan={"layers": q.get("layers_requested"), "wall_name":
+                         LW.PART if len(walls) > 1 else walls[0]}, controls=list(job.get("controls") or []),
+                         scene_npz=scene_path.with_suffix(".npz"))
         facts["cfd"] = {"engine": "vmtk", "patches": [p["name"] for p in patches], "box_mm": [],
-                        "layer_coverage_pct": cov, "passage_cells_across": q.get("passage_cells_across"),
+                        **LW.told(q), "passage_cells_across": q.get("passage_cells_across"),
                         "passage_cells_across_local": q.get("passage_cells_across_local"),
                         "under_resolved": q.get("under_resolved")}
+        FC.onto(facts, arrays, foam)
         facts["downloads"] = downloads(ws)
-        np.savez_compressed(out / "mesh_facts.npz", **arrays)
+        save(out / "mesh_facts.npz", arrays)
         write_json(out / "mesh_facts.json", facts)
         # the case's quality record, as every polyMesh engine's: the delivery marks it as the engineer's
         write_json(ws / "mesh_quality.json", q)

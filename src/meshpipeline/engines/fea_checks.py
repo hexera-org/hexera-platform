@@ -23,6 +23,7 @@ from collections.abc import Mapping
 import numpy as np
 
 from meshpipeline.engines import fea_plan as P
+from meshpipeline.engines.cell_size import on_surface
 
 #: A rule is met within this share of its number: the median edge scatters a few per cent about
 #: the size the field asked for, and a 1.96 is the 2 it was planned as.
@@ -30,7 +31,7 @@ TOLERANCE = 0.9
 
 
 def face_sizes(mesh, tags_by_name: Mapping[str, int | list[int]]) -> dict[str, float]:
-    """Median boundary-edge length (metres) on each named face (a face of an assembly may be
+    """The element size (metres; engines/cell_size) on each named face (a face of an assembly may be
     several mesh surfaces: a list of tags)."""
     index = {int(n): i for i, n in enumerate(np.asarray(mesh.node_ids).tolist())}
     xyz = np.asarray(mesh.xyz, dtype=float)
@@ -42,9 +43,7 @@ def face_sizes(mesh, tags_by_name: Mapping[str, int | list[int]]) -> dict[str, f
             continue
         tri = np.concatenate([b[:, :3] for b in blocks])
         t = np.vectorize(index.get, otypes=[np.int64])(np.asarray(tri)[:, :3])
-        e = np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
-        e = np.unique(np.sort(e, axis=1), axis=0)
-        out[name] = float(np.median(np.linalg.norm(xyz[e[:, 1]] - xyz[e[:, 0]], axis=1)))
+        out[name] = on_surface(xyz, t)
     return out
 
 
@@ -64,7 +63,7 @@ def faces_at(mesh, at_m, radius_m: float) -> list[int]:
 
 
 def spot_size(mesh, tag: int | list[int] | None, at_m, radius_m: float) -> float | None:
-    """Median length of the edges of the face's triangles that lie within `radius_m` of `at_m`
+    """The size (engines/cell_size) of the face's triangles that lie within `radius_m` of `at_m`
     (a thin spot's element size); None when no triangle of the face is there. An assembly's face
     may be several mesh surfaces (a list of tags)."""
     tags = [] if tag is None else [int(t) for t in tag] if isinstance(tag, list) else [int(tag)]
@@ -78,9 +77,7 @@ def spot_size(mesh, tag: int | list[int] | None, at_m, radius_m: float) -> float
     near = np.linalg.norm(xyz[t].mean(axis=1) - np.asarray(at_m, dtype=float), axis=1) <= radius_m
     if not near.any():
         return None
-    t = t[near]
-    e = np.unique(np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1), axis=0)
-    return float(np.median(np.linalg.norm(xyz[e[:, 1]] - xyz[e[:, 0]], axis=1)))
+    return on_surface(xyz, t[near])
 
 
 def junction_size(mesh, tags_a: list[int], tags_b: list[int]) -> float | None:

@@ -25,6 +25,7 @@ _TENANT_NATIVE_TABLES = (
     "cad_repair_jobs",      # 0012
     "part_builds",          # 0028
     "part_check_lists",     # 0028
+    "studies",              # 0029 (its index: 0034)
 )
 
 #: Every owner-scoped table, however it got its tenant column.

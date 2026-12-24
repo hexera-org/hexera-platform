@@ -142,7 +142,7 @@ SETTLED_AXES = {"fea_faces_named": "fea_faces_complete"}
 
 def settled_by_measurement(axis_key: str, measured: dict | None) -> str:
     """Why a measurement the run took SETTLES this axis as met, in plain words, or "". A finding on such an axis
-    that did not pass is recorded as passed: the face count is a count, never a judgement (fb44fed7, 27 Oct: a
+    that did not pass is recorded as passed: the face count is a count, never a judgement (27 Oct: a
     valid 11-part mesh read "FAIL" over 142 named faces against 146, the 4 others skins MESH-8 left out)."""
     m = measured or {}
     key = SETTLED_AXES.get(str(axis_key))
@@ -206,7 +206,8 @@ def measured_veto(wrong_problem: str, axis_key: str, measured: dict | None) -> s
         if p95 is not None and p95 <= 1.0 and (beyond is None or beyond <= 0.01):
             return "the measured surface deviation keeps the wall within one cell of the CAD"
     if wrong_problem == "requirement_absent" and "layer" in str(axis_key).lower():
-        coverage = _num(m.get("layer_coverage_pct"))
+        some = _num(m.get("layer_area_any_pct"))
+        coverage = some if some is not None else _num(m.get("layer_coverage_pct"))
         if coverage is not None and coverage > 1.0:
             return f"prism layers were measured on {coverage:.1f}% of the wall - present, not absent"
         if coverage is not None:

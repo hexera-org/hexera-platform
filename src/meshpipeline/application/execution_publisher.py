@@ -88,10 +88,10 @@ class OwnershipCheckedPublisher:
             self._inner.stage(op_id=op_id)
 
     @_healing
-    async def aattempt(self, n: int, of: int, op_id: str = "") -> None:
+    async def aattempt(self, n: int, op_id: str = "") -> None:
         _own = await self._authorized("attempt")
         with self._fenced(_own):
-            self._inner.attempt(n, of, op_id=op_id)
+            self._inner.attempt(n, op_id=op_id)
 
     # The rest of the execution vocabulary. Every one is spelled out rather than generated, so a
     # reader sees which events a worker may publish, static typing resolves the receiver, and the

@@ -34,6 +34,7 @@ import math
 import numpy as np
 
 from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
+from meshpipeline.engines.in_order import in_blocks
 
 #: (key, label, op, limit, source) - the FEA rows of the production limits (VER-2)
 LIMITS: tuple[tuple[str, str, str, float, str], ...] = (
@@ -66,7 +67,8 @@ _EDGES = ((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3))
 _SAMPLES = np.vstack([_CORNERS, [(_CORNERS[a] + _CORNERS[b]) / 2 for a, b in _EDGES], [[0.25, 0.25, 0.25]]])
 #: a perfect tetrahedron's longest edge over its shortest height: 1 / sqrt(2/3)
 _PERFECT_ASPECT = 1.0 / math.sqrt(2.0 / 3.0)
-_CHUNK = 50_000
+#: the bytes element_measures holds an element while it works, its coordinates with them, by its nodes (measured)
+HELD_BYTES = {4: 1100.0, 10: 2300.0}
 #: the solver readings measure() also keeps the worst of: (key, smallest is worst)
 _EXTRA = (("min_face_angle", True), ("max_face_angle", False), ("edge_ratio", False), ("aspect_raw", False),
           ("midside_offset", False), ("midside_bend", False))
@@ -209,25 +211,31 @@ def measure(mesh, set_aside=None) -> dict:
     inverted = 0
     over = {k: 0 for k, *_ in LIMITS}
     where = {}
-    for s in range(0, len(els), _CHUNK):
-        X = xyz[els[s:s + _CHUNK]]
+
+    def block(rows: slice) -> tuple[int, dict[str, int], list[tuple[str, bool, float, list[float]]]]:
+        X = xyz[els[rows]]
         m = element_measures(X)
-        inverted += int(np.count_nonzero(m["min_detj"] <= 0))
         cen = X[:, :4].mean(axis=1)
+        ends = []
         for key, arr, low in (("scaled_jacobian", m["scaled_jacobian"], True), ("jac_ratio", m["jac_ratio"], False),
                               ("aspect", m["aspect"], False), ("min_dihedral", m["min_dihedral"], True),
                               ("max_dihedral", m["max_dihedral"], False), ("min_detj", m["min_detj"], True),
                               *((k, m[k], lo) for k, lo in _EXTRA if k in m)):
             i = int(np.argmin(arr) if low else np.argmax(arr))
-            v = float(arr[i])
+            ends.append((key, low, float(arr[i]), [round(float(c), 6) for c in cen[i]]))
+        return int(np.count_nonzero(m["min_detj"] <= 0)), {
+            "fea_min_scaled_jacobian": int(np.count_nonzero(m["scaled_jacobian"] < sj_limit)),
+            "fea_max_jacobian_ratio": int(np.count_nonzero(m["jac_ratio"] > 30.0)),
+            "fea_max_aspect_ratio": int(np.count_nonzero(m["aspect"] > 20.0)),
+            "fea_min_dihedral_deg": int(np.count_nonzero(m["min_dihedral"] < 5.0)),
+            "fea_max_dihedral_deg": int(np.count_nonzero(m["max_dihedral"] > 170.0))}, ends
+    for bad, past, ends in in_blocks(block, len(els), row_bytes=HELD_BYTES[els.shape[1]]):
+        inverted += bad
+        for k, n in past.items():
+            over[k] += n
+        for key, low, v, at in ends:
             if (low and v < worst[key]) or (not low and v > worst[key]):
-                worst[key] = v
-                where[key] = [round(float(c), 6) for c in cen[i]]
-        over["fea_min_scaled_jacobian"] += int(np.count_nonzero(m["scaled_jacobian"] < sj_limit))
-        over["fea_max_jacobian_ratio"] += int(np.count_nonzero(m["jac_ratio"] > 30.0))
-        over["fea_max_aspect_ratio"] += int(np.count_nonzero(m["aspect"] > 20.0))
-        over["fea_min_dihedral_deg"] += int(np.count_nonzero(m["min_dihedral"] < 5.0))
-        over["fea_max_dihedral_deg"] += int(np.count_nonzero(m["max_dihedral"] > 170.0))
+                worst[key], where[key] = v, at
 
     def r(v: float) -> float | None:
         # FULL PRECISION: the verdict reads these, and 0.19999 rounded to 0.2 would pass a limit it
@@ -306,4 +314,4 @@ def _measure_mixed(mesh, set_aside=None) -> dict:
     return out
 
 
-__all__ = ["LIMITS", "element_measures", "limits_for", "measure"]
+__all__ = ["HELD_BYTES", "LIMITS", "element_measures", "limits_for", "measure"]

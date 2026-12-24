@@ -182,6 +182,8 @@ def _viewer_surface():
                     from meshpipeline.engines import fea_section
                     if fea_section.write(workspace, mesh, kept.get("values")):
                         resp["section"] = {"volume": True, "tets": int(sum(len(b) for b in mesh["tets"]))}
+                elif resp is not None and not shell and mesh and mesh.get("cells"):
+                    resp["section"] = {"volume": False}         # (a solid of other elements: the view says so at once)
             except Exception as exc:  # noqa: BLE001 - a valid FEA mesh is delivered without its view
                 import logging
 

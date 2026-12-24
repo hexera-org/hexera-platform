@@ -92,7 +92,7 @@ def export_volume(case, *, bashrc: str, timeout: int | None = None) -> str | Non
     Without it the snap-grid review could not run at all: the manifest promises interior slices
     (snapgrid declares REGION targets), the renderer offers them only over a volume, and every
     review ended "the mesh did not expose review targets this engine expects" (dev-areen
-    set_top_box job d6a0ac60, 2026-10-11)."""
+    set_top_box a job, 2026-10-11)."""
     case = Path(case)
     try:
         rc, _out = _run(case, "foamToVTK -constant -noFaceZones", "foamToVTK", bashrc=bashrc,

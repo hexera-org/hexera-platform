@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +38,38 @@ def _attach_facts(resp: dict, manifest: dict) -> None:
     except Exception as exc:      # a malformed manifest must not cost the user their mesh
         logger.warning("surface: mesh facts unavailable (%s)", exc)
         resp.setdefault("parts", [])
+
+
+#: the surfaces drawn since drawn_once() was opened, by the workspace and the manifest they were drawn for
+_DRAWN: ContextVar[dict | None] = ContextVar("viewer_surfaces_drawn", default=None)
+
+
+@contextmanager
+def drawn_once() -> Iterator[None]:
+    """Until it is closed, a delivered mesh's surface is drawn once, whoever asks for it here (a study build is measured
+    on the very view it then keeps)."""
+    token = _DRAWN.set({})
+    try:
+        yield
+    finally:
+        _DRAWN.reset(token)
+
+
+def delivered_surface(workspace) -> dict | None:
+    """The surface part of build_viewer_payload: the delivered mesh as its engine draws it, else the input's skin
+    (is_mesh False); None when there is neither."""
+    ws, drawn = Path(workspace), _DRAWN.get()
+    if drawn is None:
+        return _build_surface_payload(ws)
+    try:
+        st = (ws / "mesh_manifest.json").stat()
+        key = (str(ws.resolve()), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return _build_surface_payload(ws)
+    if key not in drawn:
+        drawn.clear()
+        drawn[key] = _build_surface_payload(ws)
+    return drawn[key]
 
 
 def _build_surface_payload(ws) -> dict | None:
@@ -132,7 +167,8 @@ def _quality_block(manifest: dict) -> dict:
                   "fatal": q.get("fatal", []), "skew_fraction": q.get("skew_fraction"),
                   "max_non_ortho": q.get("max_non_ortho")})}
     # This block only ever describes a DELIVERED mesh, so the manifest must state its unit.
-    return {"cell_count": manifest.get("cell_count"),
+    from meshpipeline.application.build_ledger_record import engine_words
+    return {"cell_count": manifest.get("cell_count"), "engine_words": engine_words(manifest.get("mesh_mode")),
             "mesh_units": completed_mesh_unit(manifest).value, **qc}
 
 
@@ -181,7 +217,7 @@ def build_viewer_payload(workspace: Path) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         raise ViewerPayloadError("mesh_manifest.json is missing or unreadable") from exc
 
-    surface = _build_surface_payload(ws)
+    surface = delivered_surface(ws)
     if surface is None:
         raise ViewerPayloadError("no renderable surface in the workspace")
     payload = {

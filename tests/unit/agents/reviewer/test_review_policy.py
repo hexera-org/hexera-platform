@@ -39,7 +39,7 @@ PIPE_BRIEF = ("Internal water flow through the manifold. CONFIRMED SETUP: Bounda
               "inlet; outlet_1 as outlet; wall as wall.")
 SNAPPY_EXTERNAL = ("domain", "refinement", "layers", "boundaries")
 
-# what the gates measured on e0fa8ad0 attempt 2
+# what the gates measured on a second attempt
 CRM_MEASURED = {"regions": 1, "layer_coverage_pct": 48.0194, "reference_length_m": 64.593,
                 "body_length_m": 64.6, "surface_deviation": {"mean_ratio": 0.0082,
                                                              "p95_ratio": 0.0334,

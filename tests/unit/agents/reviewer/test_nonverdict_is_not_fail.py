@@ -11,12 +11,12 @@ from meshpipeline.application.viewer_payload import _last_review
 
 def _save(ws, verdict_result):
     save_review_artifacts(ws / "review_1", [{"role": "user", "content": "look"}], verdict_result,
-                          {}, tool_call_count=0, retry_count=0, job_id="4f18812f")
+                          {}, tool_call_count=0, retry_count=0, job_id="00000001")
     return json.loads((ws / "review_1" / "verdict.json").read_text())
 
 
 def test_a_review_that_stopped_without_a_verdict_records_none(tmp_path):
-    # job 4f18812f: the reviewer's model provider refused the first call, the mesh was delivered
+    # a job: the reviewer's model provider refused the first call, the mesh was delivered
     # with the review stated as unfinished - and this file said "FAIL", which the status served
     saved = _save(tmp_path, None)
     assert saved["verdict"] is None

@@ -954,17 +954,13 @@ def _worst_wall_spot(part_sd, V: np.ndarray, F: np.ndarray) -> list[float] | Non
         return None
 
 
-def _sizes_from(narrowest: float) -> tuple[float, float]:
-    alpha = ALPHA_PER_PASSAGE * float(narrowest)
-    return alpha, OFFSET_SHARE * alpha
-
-
 def wrap_inside(part_T: np.ndarray, ops: list[Opening], workdir: Path, *,
-                narrowest_mm: float | None = None, hmax_mm: float | None = None, seal_mm: float | None = None,
+                alpha_mm: float | None = None, seal_mm: float | None = None,
                 log=print, program=run_inside_program, closed: list[Opening] | None = None) -> InsideWall:
-    """WRAP-7 end to end on the part's own triangles (mm): planes, lids, seeds, the wrap (twice when the measured
-    narrowest passage asks a finer one), its checks, the projection, the patches, the remesh and the gate, the
-    closed-off branches and the distances. Raises InsideRefused with the code and plain words."""
+    """WRAP-7 end to end on the part's own triangles (mm): planes, lids, seeds, the wrap (at `alpha_mm` when a size was
+    chosen, else sized from the smallest opening and once more to the narrowest passage it measured), its checks, the
+    projection, the patches, the remesh and the gate, the closed-off branches and the distances. Raises InsideRefused with
+    the code and plain words: a way out by an unmarked gap is never closed by a coarser wrap here."""
     from meshpipeline.cad.alpha_wrap import gate as G
     from meshpipeline.cad.alpha_wrap import measure as M
     from meshpipeline.cad.alpha_wrap import project as PJ
@@ -1038,17 +1034,17 @@ def wrap_inside(part_T: np.ndarray, ops: list[Opening], workdir: Path, *,
                                 "half_mm": round(o.half, 4), "lid_radius_mm": round(o.lid_radius, 4), **o.plane}
                        for o in ops}
     t = step("planes", t)
-    # the wrap size: the given narrowest passage, else first from the smallest opening (alpha = its size / 8)
+    # the wrap size: the one chosen, else first from the smallest opening (alpha = its size / 8)
     d_min = min(o.size for o in ops)
-    if narrowest_mm:
-        alpha, offset = _sizes_from(narrowest_mm)
-        rec["alpha_from"] = "the narrowest passage given"
+    if alpha_mm:
+        alpha, offset = float(alpha_mm), OFFSET_SHARE * float(alpha_mm)
+        rec["alpha_from"] = "the size chosen"
     else:
         a0 = min(FIRST_ALPHA_PER_OPENING * d_min, diag / FIRST_ALPHA_DIAG)
         alpha, offset = a0, OFFSET_SHARE * a0
         rec["alpha_from"] = ("the smallest opening (its size / 8)" if a0 < diag / FIRST_ALPHA_DIAG
                              else f"the part's size (its diagonal / {FIRST_ALPHA_DIAG:g})")
-    if seal_mm and min(0.5 * float(seal_mm), 0.25 * d_min) > alpha:
+    if seal_mm and not alpha_mm and min(0.5 * float(seal_mm), 0.25 * d_min) > alpha:
         # INS-8: the leak size the user confirmed - gaps up to it sealed (the wrap seals about 2 x alpha), never so
         # coarse that the smallest opening is under 4 wrap sizes across
         a_s = min(0.5 * float(seal_mm), 0.25 * d_min)
@@ -1148,8 +1144,7 @@ def wrap_inside(part_T: np.ndarray, ops: list[Opening], workdir: Path, *,
         elif out_by > LEAK_OFFSETS * offset and (not closed or seal_state["all_tried"]) and not escalated.get("done"):
             # IT GOT OUT BY NO MARKED HOLE: where and how wide (the bridge a coarser wrap lays across it). Past an
             # opening's own lid (its eye wider than the lid the neighbours allowed: 00210530's annulus round the hub),
-            # that lid is laid at its full size once; a gap small against the smallest opening is closed by the
-            # coarser wrap that stays in, said with its place; a wide one stays the user's to mark (refused below)
+            # that lid is laid at its full size once; any other way out is the stop below, with its place and width
             br = None
             try:
                 br = sealed_bridge(part_T, lids_T, ops, alpha, d_min, workdir, program, lo, hi)
@@ -1176,27 +1171,6 @@ def wrap_inside(part_T: np.ndarray, ops: list[Opening], workdir: Path, *,
                 past.lid_radius = full
                 lids_T, soup_T, sd_soup = soup_of()
                 continue
-            cap = ESCALATE_PER_OPENING * d_min
-            if past is None and alpha < 0.999 * cap:
-                # the coarser wrap that stays in, as the locator found it, else the largest allowed (the locator
-                # doubles, and may step past a size that holds)
-                a_in = float(br["alpha_mm"]) if br is not None else cap
-                if a_in > cap * 1.0001:
-                    a_in, at = cap, None
-                gap = float(br.get("extent_mm") or br["width_mm"]) if (br is not None and at is not None) else 2.0 * a_in
-                gap = min(gap, 2.0 * a_in)
-                if gap <= SMALL_GAP_SHARE * d_min * 1.0001:
-                    escalated["done"] = True
-                    escalated["gap"] = {"at_mm": None if at is None else _r(at, 2), "width_mm": round(gap, 3),
-                                        "alpha_from_mm": round(alpha, 6), "alpha_mm": round(a_in, 6),
-                                        "smallest_opening_mm": round(d_min, 4)}
-                    rec["small_gap_closed"] = escalated["gap"]
-                    a_rec["got_out_small_gap"] = escalated["gap"]
-                    alpha, offset = a_in, OFFSET_SHARE * a_in
-                    rec["alpha_from"] += (f"; it got out by a gap narrower than half the smallest opening, so it is "
-                                          f"wrapped coarser (alpha {a_in:.3g} mm)")
-                    attempt, coarse = 1, None
-                    continue
             escalated["done"] = True
         if out_by > LEAK_OFFSETS * offset:
             if seal_state.get("all") and seal_state["trimmed"] and not seal_state.get("restored"):
@@ -1228,7 +1202,7 @@ def wrap_inside(part_T: np.ndarray, ops: list[Opening], workdir: Path, *,
                 continue
         elif seal_state.get("all") and seal_state["trimmed"] and seal_state.get("checked") is None:
             seal_state["checked"] = True
-        if attempt == 1 or narrowest_mm:
+        if attempt == 1 or alpha_mm:
             break
         attempt = 1
         # the narrowest passage of the space the first wrap reached: a finer wrap when it asks one
@@ -1340,7 +1314,7 @@ def wrap_inside(part_T: np.ndarray, ops: list[Opening], workdir: Path, *,
             Vp, rec["rims_round"] = round_rims(Vp, F, lab, ops, alpha)
         t = step("projection", t)
         # THE SIZED REMESH with the patches kept (each its own reference through mmgs), then THE GATE
-        hmax = float(hmax_mm) if hmax_mm else max(d_min / 3.0, 4.0 * alpha)
+        hmax = max(d_min / 3.0, 4.0 * alpha)
         hmin = 0.5 * alpha
         try:
             W, WF, rrec = RM.remesh(Vp, F, workdir / "inside_remesh", hmax=hmax, hmin=hmin, thin_floor=2.0 * offset,
@@ -1517,12 +1491,8 @@ def _neck_start(grid, W: np.ndarray, D: np.ndarray, soup_T: np.ndarray, seed: np
 
 #: the leak locator doubles the wrap size up to this many times (never past half the smallest opening)
 LEAK_STEPS = 4
-#: WRAP-7, A SMALL GAP IS CLOSED BY A COARSER WRAP: a way out by an unmarked gap at most this share of the smallest
-#: confirmed opening is closed by wrapping coarser - never past ESCALATE_PER_OPENING x that opening (the lab's own
-#: wrap size, at which the smallest opening is still 4 wrap sizes across) - and said; a wider gap is a hole the
-#: flow could take (half the smallest opening's width is a quarter of its area and more), the user's to mark
+#: the widest gap the wrap may close, against the smallest opening (INT-tmp20's bound on its size)
 SMALL_GAP_SHARE = 0.5
-ESCALATE_PER_OPENING = 0.25
 #: INT-tmp20: a wrap the face limit holds coarser than ESCALATE_PER_OPENING x the smallest opening goes coarser ONCE,
 #: told, up to this share of it (the widest gap the wrap may close, SMALL_GAP_SHARE); past it it is refused as before
 RULE_COARSEN = "INT-tmp20"

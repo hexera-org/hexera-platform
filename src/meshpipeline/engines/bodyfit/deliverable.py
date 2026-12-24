@@ -101,9 +101,9 @@ def _way(route) -> str:
 
 
 def no_mesh_why(record: dict) -> str:
-    """LAD-cfd-tmp70 + tmp74: why no mesh was written, in plain words: the reason first (the run's own memory stop, the
-    wall, the wrap, the triangle file on the ground, the fill test, else the first way's why), then what was tried
-    next. Never empty, never a wrong reason when nothing was tried."""
+    """LAD-cfd-tmp70 + tmp74: why no mesh was written, in plain words: the build's own stop, the run's memory stop, the
+    wall, the wrap, a surface that is not closed, else the step that stopped. Never empty, never a wrong reason when
+    nothing was built."""
     if record.get("out_of_memory") and record.get("no_mesh_why"):
         return str(record["no_mesh_why"])
     lead = ""
@@ -113,32 +113,17 @@ def no_mesh_why(record: dict) -> str:
     wrap = record.get("wrap") or {}
     if not lead and isinstance(wrap, dict) and wrap.get("refused"):
         lead = f"the wall could not be wrapped ({plain(wrap['refused'])})"
-    if not lead and record.get("wrap_not_run"):
-        lead = f"the file's own surface could not be used and it was not wrapped ({plain(record['wrap_not_run'])})"
     nc = record.get("not_closed") or {}
     if not lead and isinstance(nc, dict) and (nc.get("loose_faces") or nc.get("open_edges")):
         lead = (f"the part's surface is not closed ({int(nc.get('loose_faces') or 0)} loose faces, "
                 f"{int(nc.get('open_edges') or 0)} open edges)")
-    probe = record.get("fill_probe") or {}
-    tried = []
     for r in record.get("routes") or []:
-        if isinstance(r, dict) and r.get("route"):
+        if not lead and isinstance(r, dict) and r.get("route"):
             why = r.get("why") or ("its mesh had broken cells" if r.get("fatal") else "it stopped without saying why")
-            tried.append(f"{_way(r['route'])} ({plain(why)})")
-    rung = record.get("last_rung") or {}
-    if isinstance(rung, dict) and rung.get("tries") and not rung.get("delivered") and not any(
-            str((r or {}).get("route", "")).lstrip("i").startswith("T") for r in record.get("routes") or []):
-        tried.append("plain tetrahedra with no layers (no sound fill either)")
-    if isinstance(probe, dict) and probe.get("ok") is not True and probe.get("why"):
-        tried.insert(0, f"a quick fill test of the bare wall ({plain(probe['why'])})")
-    if not lead and tried:
-        lead, tried = f"every way was tried and none gave sound cells; first, {tried[0]}", tried[1:]
+            lead = f"{_way(r['route'])}: {plain(why)}"
     if not lead:
-        lead = "the run stopped before any way of meshing was started"
-    out = lead[0].upper() + lead[1:] + "."
-    if tried:
-        out += " Then tried: " + "; ".join(tried) + "."
-    return out[:1500]
+        lead = "the run stopped before the mesh was started"
+    return (lead[0].upper() + lead[1:] + ".")[:1500]
 
 
 def _outcome_words(ws: Path) -> str:

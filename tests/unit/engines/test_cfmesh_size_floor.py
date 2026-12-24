@@ -65,8 +65,8 @@ def test_the_applied_row_says_the_wall_cell_the_case_was_written_with():
     applied: list = []
     route.strategy([{"id": "C1", "op": "size", "size_mm": 20.0, "where": ["all"]}], {"parts": [{"id": "P1"}]}, {},
                    applied, [])
-    assert applied[0]["done"] and applied[0]["note"].startswith("wall cells of 20 mm")
+    assert applied[0]["done"] and applied[0]["note"].startswith("cells of 20 mm on the body")
     route.configured_rows({"wall_cell_size": 0.02}, applied)
-    assert applied[0]["note"].startswith("wall cells of 20 mm (")
+    assert applied[0]["note"].startswith("cells of 20 mm on the body, ")
     route.configured_rows({"wall_cell_size": 0.025}, applied)
     assert applied[0]["note"].startswith("wall cells of 25 mm written, not the 20 mm commanded")

@@ -49,26 +49,26 @@ FIRST, GROWTH, N = 0.3, 1.2, 5
 
 
 def _kept(V, T, **kw):
-    plan = PL.local_plan_scale(V, T, first=FIRST, growth=GROWTH, n=N, mean_width=True)
-    return PL.build(V, T, first=FIRST, growth=GROWTH, n=N, plan_scale=plan, keep_count=True, **kw)
+    return PL.build(V, T, first=FIRST, growth=GROWTH, n=N, keep_count=True, **kw)
 
 
-def test_tmp36_every_spot_keeps_the_asked_count_its_heights_scaled_to_fit():
-    V, T = _graded_box()
-    st = _kept(V, T)
+def test_tmp36_every_spot_keeps_the_asked_count_and_first_layer_and_stops_growing_where_the_cells_are_small():
+    V, T = _graded_box(power=1.5)
+    st = PL.build(V, T, first=0.05, growth=1.5, n=N, keep_count=True)
     assert st.record["keep_count_rule"] == PL.RULE_KEEP_COUNT == "LAD-cfd-tmp36"
     k = st.counts()
     assert set(k[st.s > 0].tolist()) == {N}                        # every column holds every asked layer
-    fc = PL.first_cells(st, FIRST)
+    fc = PL.first_cells(st, 0.05)
     assert fc["by_count"].get(N, 0.0) > 0.9                         # ...over nearly all the wall
     hz = st.heights(np.arange(len(V)))
     live = st.s > 0
-    assert hz[live, 1].min() < 0.5 * FIRST                          # the first layer thinner where the cells are small
-    top = hz[live, -1] - hz[live, -2]
-    assert (top <= PL.FLAT_TOP * PL.node_width(V, T)[live] * (1 + 1e-9)).all()   # the top layer flat on its spot
+    assert np.median(hz[live, 1]) == pytest.approx(0.05, rel=1e-6)   # the first layer the one asked
+    top, width = hz[live, -1] - hz[live, -2], PL.node_width(V, T)[live]
+    assert (top <= np.maximum(PL.FLAT_TOP * width, 0.05) * (1 + 1e-6)).all()   # no taller than the first cell on it
+    small = PL.FLAT_TOP * width < 0.05 * 1.5 ** (N - 1)
+    assert small.any() and hz[live, -1][small].max() < hz[live, -1].max()        # ...so lower where the cells are small
     # the same wall counted the tmp25 way: one thin layer where the first asked layer is taller than the room
-    st25 = PL.build(V, T, first=FIRST, growth=GROWTH, n=N, stepped=True,
-                    plan_scale=PL.local_plan_scale(V, T, first=FIRST, growth=GROWTH, n=N, stepped=True))
+    st25 = PL.build(V, T, first=FIRST, growth=GROWTH, n=N, stepped=True)
     assert 1 in set(st25.counts()[st25.s > 0].tolist())
 
 
@@ -100,7 +100,7 @@ def test_tmp37_the_cut_stands_on_the_local_stack():
     spec = {"wrapped": True, "layers": N, "first_m": FIRST / 1000.0, "layer_growth": GROWTH}
     t = BM.planned_tops(V, T, spec)
     total = float(PL.stack_heights(FIRST, GROWTH, N)[-1])
-    assert t.shape == (len(V),) and np.allclose(t, total)          # a room-capped wall: the planned stack (tmp40)
+    assert t.shape == (len(V),) and np.allclose(t, total)          # the planned stack is the tallest a column can be
     st = _kept(V, T)
     built = st.heights(np.arange(len(V)))[:, -1]
     assert (built <= t + 1e-9).all()                                # never under the real stack: the cut stays clear
@@ -145,6 +145,41 @@ def test_tmp38_the_census_counts_the_extrusions_own_layer_cells(tmp_path):
     assert per1["body"]["layer_count_basis"] == "shape"
 
 
+def test_two_spaces_put_side_by_side_keep_the_layers_of_both(tmp_path):
+    """22 Dec, a block with two bores: only the first space's record was left beside the mesh of both, and the count said half
+    the wall had no layers with all five on it."""
+    from meshpipeline.engines import layer_census as LC
+    from meshpipeline.engines.bodyfit import cell_join as CJ
+    a, b = _tall_plate(tmp_path / "a"), _tall_plate(tmp_path / "b")
+    V, T = _grid(6, 6, lambda x, y: [5.0 * x, 5.0 * y, 0.0])
+    V, T = np.concatenate([V, V + [40.0, 0.0, 0.0]]), np.concatenate([T, T + len(V)])
+    st = PL.LayerStack(V=V, T=T, D=np.tile([0.0, 0.0, 1.0], (len(V), 1)), s=np.ones(len(V)), H=PL.stack_heights(2.0, 1.2, 3),
+                       layered=np.ones(len(T), bool))
+    both, nv = tmp_path / "both", len(V)
+    P, cells = st.points(), st.step_cells()["prisms"]
+    left = P[cells[:, 0], 0] < 20.0
+    PL.write_polymesh(both, P, np.zeros((0, 4)), np.concatenate([cells[left], cells[~left]]), st.split_sides(),
+                      lambda rows: np.where((rows[:, :3] < nv).all(axis=1), 0, 1), ["body", "open"], ["wall", "patch"], scale=1.0)
+    n = int(left.sum())
+    rb = json.loads((b / LC.LAYER_CELLS_FILE).read_text())
+    assert n == json.loads((a / LC.LAYER_CELLS_FILE).read_text())["count"] == rb["count"]
+    rb["samples"] = {k: [v[0] + 40.0, *v[1:]] for k, v in rb["samples"].items()}
+    (b / LC.LAYER_CELLS_FILE).write_text(json.dumps(rb))
+    (both / LC.LAYER_CELLS_FILE).write_text((a / LC.LAYER_CELLS_FILE).read_text())          # (what mergeMeshes leaves)
+    assert LC.census(both, 3, ["body"])[0]["body"]["area_without_layers"] == pytest.approx(0.5)
+    CJ.record_side_by_side(both, [(a, n), (b, n)])
+    rec = json.loads((both / LC.LAYER_CELLS_FILE).read_text())
+    assert [(r["first"], r["count"]) for r in rec["blocks"]] == [(0, n), (n, n)]
+    assert all(r["first"] <= int(k) < r["first"] + r["count"] for r in rec["blocks"] for k in r["samples"])
+    assert LC.census(both, 3, ["body"])[0]["body"]["area_with_full_layers"] == pytest.approx(1.0)
+    assert CJ.layer_range(both, 2 * n) is None
+    # one of them with no record: none is left, and the count goes by the cells
+    (b / LC.LAYER_CELLS_FILE).unlink()
+    CJ.record_side_by_side(both, [(a, n), (b, n)])
+    assert not (both / LC.LAYER_CELLS_FILE).exists()
+    assert LC.census(both, 3, ["body"])[0]["body"]["area_with_full_layers"] == pytest.approx(1.0)
+
+
 def test_tmp39_a_thin_stack_is_said_as_a_problem():
     from meshpipeline.engines import layer_census as LC
     from meshpipeline.engines.bodyfit import plan as P
@@ -157,59 +192,6 @@ def test_tmp39_a_thin_stack_is_said_as_a_problem():
     good = LC.built_layers({"body": {"area_m2": 1.0, "layers_by_area": {3: 0.7, 1: 0.3}}}, 3)
     assert good["median_built"] == 3 and P.thin_layers_words(good) == ""
     assert P.thin_layers_words({}) == ""
-
-
-def test_tmp40_the_room_holds_the_stack_not_the_cell_width():
-    V, T = _graded_box()
-    width = PL.node_width(V, T)
-    st_w = _kept(V, T)                                              # tmp36: the width cap
-    st_r = PL.build(V, T, first=FIRST, growth=GROWTH, n=N, keep_count=True, room_cap=True)
-    assert st_r.record["cap_rule"] == PL.RULE_ROOM_CAP == "LAD-cfd-tmp40"
-    assert set(st_r.counts()[st_r.s > 0].tolist()) == {N}          # the count kept
-    total = float(PL.stack_heights(FIRST, GROWTH, N)[-1])
-    top_r = st_r.heights(np.arange(len(V)))[:, -1]
-    top_w = st_w.heights(np.arange(len(V)))[:, -1]
-    small = (V[:, 0] < 0.2) & (st_r.s > 0)
-    assert small.any() and (top_r[small] > 2.0 * PL.FLAT_TOP * width[small]).any()   # taller than the width allows
-    fr, fw = PL.first_cells(st_r, FIRST), PL.first_cells(st_w, FIRST)
-    assert fr["stack_planned_mm"] == pytest.approx(total)
-    assert fr["stack_half_height_share"] > fw["stack_half_height_share"]
-    assert fr["stack_built_p50_mm"] >= fw["stack_built_p50_mm"]
-    assert top_r.max() <= total + 1e-9                              # never over the plan
-    assert st_r.record.get("prisms_failed_pass_0", 0) >= 0 and st_r.prism_live().any()
-
-
-def test_tmp40_room_capped_walls_have_no_width_plan():
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    V, T = _graded_box()
-    spec = {"wrapped": True, "layers": N, "first_m": FIRST / 1000.0, "layer_growth": GROWTH}
-    assert BM.room_capped(spec) and BM.layer_mode(spec) == (False, True)
-    assert not BM.room_capped({**spec, "wrapped": False})
-    t = BM.planned_tops(V, T, spec)
-    assert np.allclose(t, float(PL.stack_heights(FIRST, GROWTH, N)[-1]))
-
-
-def test_tmp41_a_bad_place_bares_only_the_column_it_is_in(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import bad_cells
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    from meshpipeline.engines.bodyfit import wrapped_run as WR
-    V, T = _grid(11, 11, lambda a, b: [10.0 * a, 10.0 * b, 0.0])     # a flat wall of 1 mm cells, the fluid over it
-    tops = np.full(len(V), 0.5)                                      # 0.5 mm built everywhere
-    np.save(tmp_path / BM.STACK_TOPS_FILE, tops)
-    in_layers = [5.0, 5.0, 0.3]                                      # in the layers over the middle node
-    in_band = [2.0, 2.0, 4.0]                                        # in the band 4 mm up (the planned stack is 20 mm)
-    monkeypatch.setattr(bad_cells, "bad_places", lambda ws: (np.array([in_layers, in_band]) / 1000.0, {"x": 2}))
-    monkeypatch.setattr(BM, "_read_wall", lambda ws: (V, T))
-    spec = {"first_m": 0.002, "layer_growth": 1.2, "layers": 6}       # a 20 mm planned stack
-    pts, rec = WR.bare_points(tmp_path, spec, ring=WR.bare_ring(1))
-    assert rec["rule"] == WR.RULE_BARE_LOCAL and rec["near_wall"] == 1
-    assert len(pts) and np.abs(pts[:, :2] - [5.0, 5.0]).max() <= 1.0 + 1e-9   # the column and one ring round it
-    assert not (np.abs(pts[:, :2] - [2.0, 2.0]).max(axis=1) < 0.5).any()      # the band place took nothing
-    # with no built tops, the planned stack's reach as before: both places bare their columns
-    (tmp_path / BM.STACK_TOPS_FILE).unlink()
-    _p0, rec0 = WR.bare_points(tmp_path, spec, ring=WR.bare_ring(1))
-    assert rec0["near_wall"] == 2 and "rule" not in rec0
-    assert [WR.bare_ring(k) for k in (1, 2, 3, 9)] == [1, 2, 3, WR.BARE_RING + 1]
 
 
 def test_tmp40_the_census_tells_the_stack_height_and_the_words_say_a_thin_one():

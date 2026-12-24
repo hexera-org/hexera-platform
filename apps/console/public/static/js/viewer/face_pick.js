@@ -40,6 +40,24 @@ export function isClick(down, up) {
   return !!down && Math.hypot(up[0] - down[0], up[1] - down[1]) <= CLICK_PX;
 }
 
+/** WHERE A CLICK WAS, as the message carries it beside the face: the point (metres in the part's own frame) and how wide
+ *  the view was there. A face is often far bigger than the spot meant: the point says where, the view about how much. */
+export const PLACE = "A place on the part";
+export function clickOf(point, view) {
+  return { point_m: Array.from(point, Number), ...(view > 0 && isFinite(view) ? { view_m: view } : {}) };
+}
+
+/** How wide the view is at a point (the view's own unit). */
+export function viewWidth(host, cam, p) {
+  const r = host.getBoundingClientRect(), q = cam.getPosition(), d = cam.getDirectionOfProjection();
+  const deep = (p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1] + (p[2] - q[2]) * d[2];
+  const tall = cam.getParallelProjection() ? 2 * cam.getParallelScale() : 2 * deep * Math.tan(cam.getViewAngle() * Math.PI / 360);
+  return tall * r.width / Math.max(r.height, 1);
+}
+
+/** A hit with how wide the view was there. */
+export const seenAt = (hit, host, cam) => hit && { ...hit, view: viewWidth(host, cam, hit.point) };
+
 /** The stage the faces are picked on (geometry_stage's scene, CFD and FEA): picking is on once its box is settled.
  *  `skin()`: the stage's surfaces (vtkPolyData, metres) - the frame every other view is put in (toStageFrame). */
 export function bindStage(sessionId, box, skin) { stage = { sessionId, box, skin: skin || null }; }
@@ -73,7 +91,7 @@ function frameOf(view) {
 /** A hit on `view` ({point, normal} in the view's own frame) in the stage skin's frame (metres). */
 export function toStage(view, hit) {
   const f = hit && frameOf(view);
-  return f ? { point: hit.point.map((v, k) => f.s * v + f.o[k]), normal: hit.normal } : hit;
+  return f ? { point: hit.point.map((v, k) => f.s * v + f.o[k]), normal: hit.normal, view: f.s * hit.view } : hit;
 }
 
 // the server's face (metres) in a view's own frame
@@ -133,13 +151,14 @@ function chipOf(id) {
   return it ? { box: "chat", key: it.key } : null;
 }
 
-/** A click at `hit` (the point on the drawn part, metres): the face there is picked, or dropped when it already was.
- *  Resolves to {picked: id} | {dropped: id} | {full: true} | null (no face there, or not ready). */
+/** A click at `hit` (the point on the drawn part, metres): the face there is picked, or dropped when it already was. A
+ *  part with no face map is still clicked: the point goes by itself. Resolves to {picked: id} | {dropped: id} |
+ *  {place: point} | {full: true} | null (no face there, or not ready). */
 export async function pickAt(hit) {
   if (!ready() && delivered && delivered.live()) return delivered.pick(hit);
   if (!ready() || !hit || asking) return null;
   asking = true;
-  let f = null;
+  let f = null, failed = false;
   try {
     f = await faceAt(stage.sessionId, hit.point, hit.normal);
     // NOTE-17b (render first): the part is drawn a moment before its faces are read - a click in that moment
@@ -149,15 +168,18 @@ export async function pickAt(hit) {
       f = await faceAt(stage.sessionId, hit.point, hit.normal);
     }
   }
-  catch (e) { console.warn("face pick: the face could not be read", e && e.message); }
+  catch (e) { failed = true; console.warn("face pick: the face could not be read", e && e.message); }
   finally { asking = false; }
-  if (!f || !f.id || !ready()) return null;
-  const had = chipOf(f.id);
+  const at = clickOf(hit.point, hit.view);
+  if (f === null && !failed && ready()) f = { id: "", label: PLACE };
+  if (!f || f.id == null || !ready()) return null;
+  const had = f.id && chipOf(f.id);
   if (had) { chips.remove(had.box, had.key); return { dropped: f.id }; }
   const box = chips.active();
   if (chips.items(box).filter((i) => i.kind === "face").length >= MAX_FACES) { say(box, TOO_MANY_FACES); return { full: true }; }
   const label = String(f.label || f.id).slice(0, 80);
-  const key = chips.add(box, { kind: "face", label, title: label, value: { id: f.id, label }, onRemove: (it) => unlight(it.key) });
+  const key = chips.add(box, { kind: "face", label, title: label, value: { id: f.id, label, ...at }, onRemove: (it) => unlight(it.key) });
+  if (!f.id) return { place: at.point_m };
   light(key, box, f);
   return { picked: f.id };
 }

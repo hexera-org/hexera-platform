@@ -45,6 +45,30 @@ def _occ_to_metres(prepared):
     return occ_scale_transform(prepared)
 
 
+def read_cad_shape(geom_path):
+    """The whole shape of a STEP, IGES or OpenCASCADE BREP file, in the file's own numbers. (Every inside route handed a
+    .brep file to the STEP reader and stopped, "could not read CAD file": mesh hunt, 22 Dec.)"""
+    geom_path = Path(geom_path)
+    if geom_path.suffix.lower() in (".brep", ".brp"):
+        from OCP.BRep import BRep_Builder
+        from OCP.BRepTools import BRepTools
+        from OCP.TopoDS import TopoDS_Shape
+
+        shape = TopoDS_Shape()
+        if not BRepTools.Read_s(shape, str(geom_path), BRep_Builder()) or shape.IsNull():
+            raise RuntimeError(f"OpenCASCADE could not read CAD file: {geom_path.name}")
+        return shape
+    from OCP.IFSelect import IFSelect_RetDone
+    from OCP.STEPControl import STEPControl_Reader
+
+    from meshpipeline.cad.iges_read import iges_reader
+    reader = iges_reader() if is_iges(geom_path) else STEPControl_Reader()
+    if reader.ReadFile(str(geom_path)) != IFSelect_RetDone:
+        raise RuntimeError(f"OpenCASCADE could not read CAD file: {geom_path.name}")
+    reader.TransferRoots()
+    return reader.OneShape()
+
+
 def tessellate_to_stl(geom_path, out_stl, *, prepared=None, angular_deflection: float = 0.2,
                       linear_deflection: float | None = None,
                       stage_timeout_s: float | None = None) -> Path:
@@ -64,17 +88,10 @@ def tessellate_to_stl(geom_path, out_stl, *, prepared=None, angular_deflection: 
             _sh.copy2(geom_path, out_stl)
         return out_stl
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
-    from OCP.IFSelect import IFSelect_RetDone
-    from OCP.STEPControl import STEPControl_Reader
     from OCP.StlAPI import StlAPI_Writer
 
-    from meshpipeline.cad.iges_read import iges_reader
     from meshpipeline.cad.occ_box import mesh_to_size
-    reader = iges_reader() if is_iges(geom_path) else STEPControl_Reader()
-    if reader.ReadFile(str(geom_path)) != IFSelect_RetDone:
-        raise RuntimeError(f"OpenCASCADE could not read CAD file: {geom_path.name}")
-    reader.TransferRoots()
-    shape = reader.OneShape()
+    shape = read_cad_shape(geom_path)
     trsf = _occ_to_metres(prepared)
     shape = BRepBuilderAPI_Transform(shape, trsf, True).Shape()
     # the deflection follows the part's REAL size (cad/occ_box.mesh_to_size), not OpenCascade's
@@ -172,6 +189,69 @@ def centre_body_face(port: dict, area: float, centroid, opening) -> bool:
     if math.dist(near, tuple(float(v) for v in centroid)) > r_body:
         return False
     return float(area) <= CENTRE_FACE_AREA_HI * math.pi * r_body ** 2
+
+
+class PortOnNoFace(ValueError):
+    """A declared port that no flat face can be: what was measured, and where the port says it is (`at_mm`)."""
+
+    def __init__(self, words: str, near_m=None) -> None:
+        super().__init__(words)
+        self.at_mm = [[round(float(v) * 1000.0, 3) for v in near_m]] if near_m else []
+
+
+def _one_each(options: dict) -> int:
+    """How many of the keys can each have one of its own options (a maximum matching)."""
+    taken: dict = {}
+
+    def give(k, seen: set) -> bool:
+        for o in options[k]:
+            if o not in seen:
+                seen.add(o)
+                if o not in taken or give(taken[o], seen):
+                    taken[o] = k
+                    return True
+        return False
+    return sum(give(k, set()) for k in options)
+
+
+def _off_axis(at: tuple, hole: dict) -> float:
+    """How far a point stands off the axis through a hole's middle (its `normal`)."""
+    v = [a - b for a, b in zip(at, hole["centroid"], strict=True)]
+    n = hole["normal"]
+    along = sum(a * b for a, b in zip(v, n, strict=True))
+    return math.hypot(*(a - along * b for a, b in zip(v, n, strict=True)))
+
+
+def ports_through_one_face(declared: list, holes: dict[int, list[dict]], areas: dict[int, float], *,
+                           nearest: bool = False) -> list[str]:
+    """INS-25, WHICH KIND OF PART THIS IS, measured before any face is chosen: the declared ports that go through holes of
+    one and the same flat face (two bores side by side in a block), [] when every port can have a flat face of its own.
+    All ports are held against all holes at once. `holes`: every hole of each flat face ({area_m2, centroid, wh_m, normal});
+    `areas`: each face's own area. A port that says where it is may be any hole its place lies in, seen along the hole's axis
+    (the step inside a counterbore has a flat face of its own), or with `nearest` the nearest of them alone; one that gives a
+    size alone may be any hole, or whole face, of that size. The CAD's faces hold one lid each, so such a part is read from its triangles."""
+    at: dict[str, list[tuple[int, int]]] = {}
+    for p in declared:
+        fits: list[tuple[int, int]] = []
+        if p.get("near_m"):
+            near = tuple(p["near_m"])
+            by = sorted((math.dist(near, tuple(h["centroid"])), (i, k)) for i, hs in holes.items() for k, h in enumerate(hs)
+                        if _off_axis(near, h) <= math.sqrt(float(h["area_m2"]) / math.pi))
+            fits = [slot for _d, slot in by][:1 if nearest else None]
+        elif p.get("area_m2"):
+            sizes = [float(p["area_m2"]), *([bore] if (bore := _ring_bore_area(p)) else [])]
+            fits = [(i, k) for i, hs in holes.items() for k, h in enumerate(hs)
+                    if _shape_agrees(h, p) and any(_band_ok(float(h["area_m2"]), a) for a in sizes)]
+            fits += [(i, -1) for i, a in areas.items() if _band_ok(a, sizes[0])]
+        if fits:
+            at[str(p.get("name"))] = fits
+    faces = {n: list(dict.fromkeys(i for i, _k in fits)) for n, fits in at.items()}
+    if _one_each(faces) == len(at) or _one_each(at) < len(at):
+        return []
+    of: dict[int, list[str]] = {}
+    for n, fs in faces.items():
+        of.setdefault(fs[0], []).append(n)
+    return max(of.values(), key=len)
 
 
 def select_declared_openings(candidates: list, declared: list) -> list:
@@ -281,7 +361,7 @@ def select_declared_openings(candidates: list, declared: list) -> list:
             # LOCATED_RATIO_*): a port that says where it is binds the face THERE when the face is
             # within 2x of its stated size. Held to 25% alone, a port whose size was a quarter off
             # skipped the face its hint sat on and took the nearest face that matched the number -
-            # a wall 2 m away (s_duct_001, job 0a5ffe8e). A face inside the 25% band still wins
+            # a wall 2 m away (s_duct_001). A face inside the 25% band still wins
             # when it sits at the hint as well (half the port's size): of a concentric ring stack
             # the ring that matches the size, not a smaller one a micrometre nearer.
             loose = _best(port, located=True)
@@ -301,10 +381,9 @@ def select_declared_openings(candidates: list, declared: list) -> list:
                             + (f", {w * 1e3:.0f} x {h * 1e3:.0f} mm" if w and h else "")
                             + ")")
                 rows.append(row)
-            raise ValueError(
+            raise PortOnNoFace(
                 f"declared port {port.get('name')!r} matches none of the remaining flat "
-                f"faces - measured: {'; '.join(rows)}. State the port's size or rough "
-                "location so the opening can be identified, or correct the declaration.")
+                f"faces - measured: {'; '.join(rows)}", port.get("near_m"))
         chosen.append(best[1])
         del remaining[best[1]]
     return chosen
@@ -870,7 +949,12 @@ OFF_PLANE_WIDTHS = 0.15
 MOUTH_REACH = 0.5
 
 
-class FlatFacesMissPort(RuntimeError):
+class ReadFromTriangles(RuntimeError):
+    """WHICH KIND OF PART THIS IS: its CAD faces can hold no lids for its openings (no closed solid in the file, no flat
+    mouths), so its fluid is read from its triangles, as every surface's is (cad/internal_surface.stage_internal)."""
+
+
+class FlatFacesMissPort(ReadFromTriangles):
     """INS-19: the B-rep staging's flat faces hold no opening where (and as big as) a declared port says;
     not the user's to settle - the drivers stage the part's surface instead, which reads every loop."""
 
@@ -1101,7 +1185,7 @@ def _with_perforation_sleeve(shape, declared_ports: list):
     return sleeved
 
 
-def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflection: float = 0.2,
+def tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflection: float = 0.2,
                         linear_deflection: float | None = None,
                         opening_faces: list[int] | None = None,
                         declared_ports: list | None = None,
@@ -1118,7 +1202,6 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
     from OCP.GeomAbs import GeomAbs_Plane
     from OCP.gp import gp_Dir, gp_Lin, gp_Pnt
     from OCP.GProp import GProp_GProps
-    from OCP.IFSelect import IFSelect_RetDone
     from OCP.StlAPI import StlAPI_Writer
     from OCP.TopAbs import (
         TopAbs_FACE,
@@ -1137,14 +1220,7 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
     geom_path = Path(geom_path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    from OCP.STEPControl import STEPControl_Reader
-
-    from meshpipeline.cad.iges_read import iges_reader
-    reader = iges_reader() if is_iges(geom_path) else STEPControl_Reader()
-    if reader.ReadFile(str(geom_path)) != IFSelect_RetDone:
-        raise RuntimeError(f"OpenCASCADE could not read CAD file: {geom_path.name}")
-    reader.TransferRoots()
-    shape = reader.OneShape()
+    shape = read_cad_shape(geom_path)
     trsf = _occ_to_metres(prepared)
     shape = BRepBuilderAPI_Transform(shape, trsf, True).Shape()
     if declared_ports and fluid_solid is not True:
@@ -1170,7 +1246,7 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
         if staged is not None:
             return staged
     if not solids:
-        raise RuntimeError(
+        raise ReadFromTriangles(
             "internal-flow input is not a watertight SOLID - the fluid volume must be a "
             "closed solid (a loose surface/shell is the pipe skin, not the flow passage)")
     interface: list = []
@@ -1244,24 +1320,20 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
             pts.pop()
         return pts
 
+    def _hole_wires(f) -> list:
+        """(wire, measure) of every inner wire of a planar face that is measurable on the triangulation."""
+        wires = _wires_of(f)
+        if len(wires) < 2:
+            return []
+        outer_w = BRepTools.OuterWire_s(f)
+        got = [(w, _rim_measure(_rim_polyline(f, w))) for w in wires if not w.IsSame(outer_w)]
+        return [(w, m) for w, m in got if m is not None]
+
     def _mouth_wire(f):
         """(wire, measure) of the inner wire of a planar face that rims its OPENING - the largest, because the
         biggest hole of a flanged end face is the bore and the small ones round it are bolt holes; (None, None)
         for a single-wire face and when no inner rim is measurable on the triangulation."""
-        wires = _wires_of(f)
-        if len(wires) < 2:
-            return None, None
-        outer_w = BRepTools.OuterWire_s(f)
-        best: tuple = (None, None)
-        for wire in wires:
-            if wire.IsSame(outer_w):
-                continue
-            measured = _rim_measure(_rim_polyline(f, wire))
-            if measured is None:
-                continue
-            if best[1] is None or measured["area_m2"] > best[1]["area_m2"]:
-                best = (wire, measured)
-        return best
+        return max(_hole_wires(f), key=lambda wm: wm[1]["area_m2"], default=(None, None))
 
     def _inner_opening(f):
         """What the largest inner wire of a planar face encloses - the OPENING an
@@ -1328,7 +1400,7 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
         # A FLAT PIECE OF THE WALL is no opening, however well its size matches a declared port: the
         # top and bottom of a square exit section blend into the round-to-square transition along an
         # edge, and with a declared size off by a quarter they out-scored the real end faces and were
-        # opened as the ports (s_duct_001, job 0a5ffe8e: the mesh filled a different region). Only a
+        # opened as the ports (s_duct_001: the mesh filled a different region). Only a
         # single-wire face can be one: a ring's metal is never the flow's wall run on.
         from meshpipeline.cad.flat_cut import edge_faces, is_wall_flat
         neighbours = edge_faces(shape)
@@ -1340,23 +1412,35 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
             wall_idx.extend(flat_walls)
             open_idx = [i for i in open_idx if i not in flat_walls]
 
+    def own_face_each(*, nearest: bool) -> None:
+        axes = {i: BRepAdaptor_Surface(faces[i]).Plane().Axis().Direction() for i in open_idx}
+        holes = {i: [{**m, "normal": (axes[i].X(), axes[i].Y(), axes[i].Z())} for _w, m in _hole_wires(faces[i])] for i in open_idx}
+        shared = ports_through_one_face(declared_ports or [], holes, {i: _face_props(faces[i])[0] for i in open_idx}, nearest=nearest)
+        if shared:
+            raise FlatFacesMissPort(f"{NO_FACE_NEAR_RULE}: the declared ports {', '.join(shared)} go through holes of one and "
+                                    "the same flat face, which can hold one lid: the part's surface is staged instead")
+
+    if declared_ports and opening_faces is None and fluid_solid is not True:
+        own_face_each(nearest=False)
+
     if (declared_ports and opening_faces is None
             and len(open_idx) > len(declared_ports) >= 2):
         # More flat faces than declared ports: a box duct's walls are as planar as its ends,
         # and calling them all openings left the wall with zero triangles. The DECLARATION
         # says which ones are real - select those, wall the rest.
         cands = [(i, *_face_props(faces[i]), _with_filled(i, _inner_opening(faces[i]))) for i in open_idx]
-        keep = set(select_declared_openings(cands, declared_ports))
+        try:
+            keep = set(select_declared_openings(cands, declared_ports))
+        except PortOnNoFace:
+            own_face_each(nearest=True)
+            raise
         wall_idx.extend(i for i in open_idx if i not in keep)
         open_idx = [i for i in open_idx if i in keep]
         logger.info("tessellate_internal: declaration selected %d of %d planar faces as "
                     "openings; %d fold to the wall", len(open_idx), len(cands),
                     len(cands) - len(open_idx))
     if len(open_idx) < 2:
-        raise RuntimeError(
-            f"internal-flow geometry needs >=2 flat openings (inlet+outlet); found "
-            f"{len(open_idx)}. If the walls are planar (box duct), pass opening_faces "
-            f"explicitly.")
+        raise ReadFromTriangles(f"internal-flow geometry needs >=2 flat openings (inlet+outlet); found {len(open_idx)}")
     # EVERY flat opening is a port. Keeping only the two largest and folding the rest into the wall
     # SEALS them, and nothing downstream can tell: a Y-junction manifold came back with one branch
     # capped shut, meshed 1,659,660 cells, and was reported production-grade. The mesh was
@@ -1533,8 +1617,8 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
         ANNULAR end ring: its inner wire bounds the bore hole, and writing only the ring
         leaves that hole OPEN in the port STL - the channel then connects to the exterior
         void through the mouth, the snappy carve keeps channel+exterior as ONE region,
-        and the delivered mesh grows a spurious 'outer' (blockMesh-skin) patch (jobs
-        95bd0197, 0de57541). Every inner wire is closed with a planar face built on the
+        and the delivered mesh grows a spurious 'outer' (blockMesh-skin) patch.
+        Every inner wire is closed with a planar face built on the
         ring's own plane and tessellated like the rest, so the port STL spans the whole
         opening. A single-wire face yields no caps - solid-model inputs (the y_duct
         class) come out byte-identical.
@@ -1615,7 +1699,7 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
     # (c) it sees the exterior DIRECTLY, not through a declared port's mouth. An orifice
     # plate's bore is a hole in a wall face whose axial ray runs down the pipe and out
     # of the open end: void all the way, so (a) and (b) both pass, and every orifice
-    # shape in the corpus had its bore capped shut (jobs 848d9dba, 6edbafb2, 1b20782b -
+    # shape in the corpus had its bore capped shut (its
     # mesh a 7 mm slab, real ports sealed over). A ray that exits by crossing a mouth
     # disc is the passage the fluid is meant to take; the mouth is a patch, not a leak.
     # #
@@ -2176,8 +2260,7 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
         # RING PORTS. The centroid of an annular port face is the centre of the hole it rims -
         # for a blade-row passage that is the hub bore, which is not fluid. So every ring port
         # also offers points ON the ring: mid-radius, four in-plane directions, nudged inward
-        # along the port normal. Blade-row passages 001/003/005 (jobs 9bf37dd8, f69eb843,
-        # db9e64e1) were "delivered" as a mesh of the hub bore - the port caps sealed the bore
+        # along the port normal. Blade-row passages 001/003/005 were "delivered" as a mesh of the hub bore - the port caps sealed the bore
         # at both ends, the seed sat inside it, and snappyHexMesh kept it. NOT for a solid
         # declared a body (fluid_solid is False, which is what the driver passes for every
         # non-fluid input): a metal tube's end face is an annulus too, and there the ring IS
@@ -2323,12 +2406,3 @@ def _triangles_of(shape) -> list:
     return out
 
 
-def tessellate_internal(geom_path, out_dir, **kwargs) -> dict:
-    """The fluid of a CAD solid, staged for internal flow (_tessellate_internal). INT-tmp28: a declared opening already left as wall on this
-    run (cad/internal_surface.openings_left_as_wall, beside the staging's folder) is no port to stage."""
-    from meshpipeline.cad.internal_surface import openings_left_as_wall
-    gone = set(openings_left_as_wall(Path(out_dir).parent))
-    if gone and kwargs.get("declared_ports"):
-        kwargs["declared_ports"] = [p for p in kwargs["declared_ports"]
-                                    if not (isinstance(p, dict) and str(p.get("name") or "") in gone)]
-    return _tessellate_internal(geom_path, out_dir, **kwargs)

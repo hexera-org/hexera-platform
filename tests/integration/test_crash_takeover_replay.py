@@ -49,8 +49,18 @@ from meshpipeline.contracts.event_stream import publisher
 from meshpipeline.pipeline.geometry_state import geometry_path
 
 DIE_AT = os.environ.get("DIE_AT", "")
+DIE_ALONE = os.environ.get("DIE_ALONE") == "1"
 CONFLICT = os.environ.get("CONFLICT") == "1"
 LEDGER = Path(os.environ["LEDGER"])
+
+
+def _machine_gone():
+    # THE WHOLE MACHINE, not this process alone: a worker that dies by itself leaves its lease keeper
+    # (application/lease_keeper), which ends the claim and has the job picked up at once. A machine that
+    # is taken away takes the keeper with it, and the job is found by its lease. `_run` gives the
+    # worker a process group of its own, so this reaches the two of them and nothing else.
+    import signal
+    os.killpg(0, signal.SIGKILL)
 
 
 class _S(TypedDict, total=False):
@@ -91,7 +101,10 @@ def _effectful(name):
         publisher(job_id, agent="geometry_admission").note(f"{name} running", op_id=f"phase:{name}")
         LEDGER.open("a").write(json.dumps({"node": name, "path": geometry_path(state)}) + "\n")
         if DIE_AT == name:
-            await _wait_durable(); os._exit(9)
+            await _wait_durable()
+            if DIE_ALONE:                  # the worker process only: its lease keeper lives on
+                os._exit(9)
+            _machine_gone()
         return {"hops": int(state.get("hops", 0)) + 1}
     return _f
 
@@ -121,7 +134,7 @@ print("RESULT " + json.dumps({"pid": os.getpid(), "result": run_pipeline(**json.
 
 async def _seed(marker: str, tmp_path, *, size: int = 4096,
                 unit: LengthUnit = LengthUnit.millimetre,
-                basis: ResolutionBasis = ResolutionBasis.file_declared):
+                basis: ResolutionBasis = ResolutionBasis.file_declared, launched: bool = False):
     from meshpipeline.adapters.object_storage.factory import build_object_store
     from meshpipeline.contracts import object_storage
     from meshpipeline.persistence.models import SimulationJob
@@ -133,30 +146,37 @@ async def _seed(marker: str, tmp_path, *, size: int = 4096,
         geom = await persisted_geometry(db, tmp_path=tmp_path / f"seed-{marker}", owner_id=_OWNER,
                                         filename="duct.step", marker=marker, size=size,
                                         unit=unit, basis=basis)
-        db.add(SimulationJob(id=jid, owner_id=_OWNER,
-                             geometry_source_id=uuid.UUID(geom.source_id)))
+        job = SimulationJob(id=jid, owner_id=_OWNER, geometry_source_id=uuid.UUID(geom.source_id))
+        if launched:                       # as pipeline_run.dispatch leaves it: with what it was launched with
+            job.dispatch_payload = _kwargs(str(jid), geom)
+        db.add(job)
         await db.commit()
     await dispose_engine()
     return str(jid), geom
 
 
+def _kwargs(job_id: str, geom) -> dict:
+    return {"job_id": job_id, "owner_id": _OWNER, "geometry_source": geom.ref.to_payload(),
+            "geometry_interpretation": geom.interpretation_snapshot.to_payload(),
+            "request_txt": "mesh it", "mesh_engine": "cfmesh"}
+
+
 def _run(job_id, geom, workspace: Path, data_root: Path, ledger: Path, *, execution_id,
-         die_at="", conflict=False):
+         die_at="", die_alone=False, conflict=False):
     workspace.mkdir(parents=True, exist_ok=True)
     (data_root / "jobs").mkdir(parents=True, exist_ok=True)
     (data_root / "corpus").mkdir(parents=True, exist_ok=True)
-    kwargs = {"job_id": job_id, "owner_id": _OWNER, "geometry_source": geom.ref.to_payload(),
-              "geometry_interpretation": geom.interpretation_snapshot.to_payload(),
-              "request_txt": "mesh it", "mesh_engine": "cfmesh"}
+    kwargs = _kwargs(job_id, geom)
     env = {**os.environ, "PIPELINE_EXECUTION_ID": execution_id,
            "WORKSPACE_BASE": str(workspace), "LEDGER": str(ledger),
-           "DIE_AT": die_at, "CONFLICT": "1" if conflict else "0",
+           "DIE_AT": die_at, "DIE_ALONE": "1" if die_alone else "0", "CONFLICT": "1" if conflict else "0",
            "DATA_ROOT": str(data_root),
            "JOBS_DIR": str(data_root / "jobs"), "CORPUS_DIR": str(data_root / "corpus"),
            "DATA_COLLECTION_ENABLED": "true"}
     proc = subprocess.run([sys.executable, "-c", _CHILD, job_id, str(workspace),
                            json.dumps(kwargs)],
-                          cwd=workspace, capture_output=True, text=True, timeout=300, env=env)
+                          cwd=workspace, start_new_session=True, capture_output=True, text=True,
+                          timeout=300, env=env)
     lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("RESULT ")]
     return (json.loads(lines[-1][len("RESULT "):]) if lines else {}), proc
 
@@ -195,7 +215,8 @@ async def _job(job_id):
 
     from meshpipeline.persistence.session import dispose_engine, get_db
     async with get_db() as db:
-        row = (await db.execute(text("select status::text as status, execution_generation "
+        row = (await db.execute(text("select status::text as status, execution_generation, "
+                                     "active_worker_token, pipeline_dispatch_state "
                                      "from simulation_jobs where id = :j"),
                                 {"j": uuid.UUID(job_id)})).mappings().first()
     await dispose_engine()
@@ -204,7 +225,6 @@ async def _job(job_id):
 
 # the harness
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_crash_takeover_and_replay_keep_one_of_each_logical_effect(tmp_path):
     job_id, geom = await _seed("crash-takeover", tmp_path)
     exec_id = f"e-{uuid.uuid4()}"
@@ -261,7 +281,33 @@ async def test_crash_takeover_and_replay_keep_one_of_each_logical_effect(tmp_pat
     assert len(notes) == 1, notes
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
+async def test_a_worker_that_dies_alone_has_its_job_started_again_at_once(tmp_path):
+    # THE OTHER DEATH (dev, 3 Dec: a segfault left the user watching a dead run for forty minutes). The machine
+    # is still there, and so is the lease keeper beside the worker: it ends the claim and the job goes back on
+    # the queue within seconds - never failed, and no lease has to run out first.
+    from meshpipeline.application.maintenance.cleanup import RERUN_MARK
+    job_id, geom = await _seed("dies-alone", tmp_path, launched=True)
+    root, ledger = tmp_path / "root", tmp_path / "l.jsonl"
+
+    # (the keeper holds the worker's stderr, so this returns once its recovery is over)
+    _, proc_a = _run(job_id, geom, tmp_path / "wsA", root, ledger, execution_id=f"e-{uuid.uuid4()}",
+                     die_at="work", die_alone=True)
+    assert proc_a.returncode == 9, proc_a.stderr[-1500:]
+    lost = await _job(job_id)
+    assert lost["status"] == "pending" and lost["active_worker_token"] is None, (lost, proc_a.stderr[-1500:])
+    assert lost["pipeline_dispatch_state"] == RERUN_MARK, lost
+    # (the user is told once a broker has the message, and this tier runs none:
+    # tests/unit/application/test_worker_loss_rerun.py has the words)
+
+    # the next worker takes it, as a run of its own, to the end
+    _, proc_b = _run(job_id, geom, tmp_path / "wsB", root, ledger, execution_id=f"e-{uuid.uuid4()}")
+    assert proc_b.returncode == 0, proc_b.stderr[-2500:]
+    row = await _job(job_id)
+    assert row["execution_generation"] == lost["execution_generation"] + 1, row
+    assert row["status"] in ("succeeded", "failed"), row
+    assert len([ln for ln in ledger.read_text().splitlines() if '"work"' in ln]) == 2, "the step did not run again"
+
+
 async def test_a_conflicting_replay_does_not_create_a_second_record(tmp_path):
     job_id, geom = await _seed("conflict", tmp_path)
     exec_id = f"e-{uuid.uuid4()}"

@@ -109,15 +109,21 @@ def test_build_with_a_bare_patch_says_the_share():
     assert said["full_share"] <= said["half_share"] <= said["covered_share"]
 
 
-# ----------------------------------------------------------------------- fewer layers, never none ----
-def test_prefer_fewer():
-    first = {"covered_share": 0.3, "half_share": 0.3}
-    assert BM.prefer_fewer(first, {"covered_share": 0.95, "half_share": 0.6})
-    assert not BM.prefer_fewer(first, {"covered_share": 0.32, "half_share": 0.32})     # under FEWER_GAIN
-    assert not BM.prefer_fewer(first, {"covered_share": 0.9, "half_share": 0.2})       # loses half-count wall
-    note = BM.fewer_note(first, {"covered_share": 0.95, "half_share": 0.6, "words": "4 layers asked"}, True)
-    assert note["kept"] == "per_spot" and "fewer layers" in note["words"] and note["rule"] == BM.RULE_FEWER
+# ----------------------------------------------------------------------- the stack that was asked, built once ----
+def test_the_stack_is_built_once_with_the_layers_asked(tmp_path, monkeypatch):
+    """Where the layers do not fit is measured and told; no second stack with fewer layers is made in its place."""
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    V, T = _icosphere()
+    BM._write_stl(tmp_path / "bodyfit_surface.stl", V[T])
+    asked, real = [], PL.build
 
-
-def test_fewer_layers_threshold_is_a_share():
-    assert 0.0 < BM.FEWER_TRY_BELOW <= 1.0
+    def thin(Vw, Tw, *, first, growth, n, rec=None, **k):       # a wall with hardly any room: one node in ten holds layers
+        asked.append(n)
+        return real(Vw, Tw, first=first, growth=growth, n=n, rec=rec, bare_nodes=np.arange(len(Vw)) % 10 > 0)
+    monkeypatch.setattr(PL, "build", thin)
+    monkeypatch.setattr(SF, "shape", lambda *a, **k: None)
+    monkeypatch.setattr(SF, "note_heights", lambda *a, **k: None)
+    rec: dict = {}
+    stack = BM.layered_wall(tmp_path, {"wall_m": 0.01, "layers": 8, "first_m": 0.0005, "layer_growth": 1.2}, rec)
+    assert asked == [8] and stack is not None
+    assert rec["layers_said"]["covered_share"] < 0.5 and not [k for k in rec if "fewer" in k]

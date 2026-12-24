@@ -11,8 +11,8 @@ from meshpipeline.adapters.pipeline_execution import celery_app as app_mod
 
 REPO = Path(__file__).resolve().parents[3]
 
-# THE DEFECT THIS PINS. Shared dev, 2026-09-29: job e5289e02 (ahmed_variant_001) was created at
-# 05:24:32 UTC and started at 06:27:59; job ee8267b6 (tee_wye_003) was created at 06:27:06 and
+# THE DEFECT THIS PINS. Shared dev, 2026-09-29: a job (ahmed_variant_001) was created at
+# 05:24:32 UTC and started at 06:27:59; a job (tee_wye_003) was created at 06:27:06 and
 # started at 07:28:18. An hour each, with idle workers up for part of it and the published queue
 # depth reading 0 the whole time. Early acknowledgement acks a task when it STARTS, which frees the
 # worker's one prefetch slot, so a worker busy with a mesh job reserved the next job at once and sat

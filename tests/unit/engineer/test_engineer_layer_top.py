@@ -10,6 +10,7 @@ import numpy as np
 from tests.unit.engineer.recorded import reply
 
 from meshpipeline.engineer import picture_set as PS
+from meshpipeline.engineer.reach import Reach
 from meshpipeline.engineer.routes.hexcore import layer_top_fix
 from meshpipeline.engineer.session import Caps, EngineerSession
 from meshpipeline.engines import layer_census as LC
@@ -47,25 +48,26 @@ def test_a_cell_with_no_single_opposite_face_keeps_the_farthest_one():
     faces = [[0, 1, 2], [0, 1, 3], [1, 2, 3], [2, 0, 3]]
     offs = np.r_[0, np.cumsum([3, 3, 3, 3])]
     geo = LC._Geometry(P, offs, np.concatenate(faces))
-    out = LC._opposite(geo, np.array([[0, 1, 2, 3]]), np.ones((1, 4), bool), np.array([0]))
-    assert out[0] == -1
+    row = np.array([[0, 1, 2, 3]])
+    out, column = LC._opposite(geo, row, np.ones((1, 4), bool), np.array([0]), geo.of(row[0])[1][None])
+    assert out[0] == -1 and not column[0]                  # (and is no cell a stack is made of)
 
 
 def test_a_jump_past_the_warning_comes_with_the_stack_that_closes_it():
     # the Ahmed body, local lab 16 Dec: 5 layers growing 1.2 from 0.5 mm (last 1.04 mm), the jump 5.4 against 5
     plan = {"layers": 5, "layer_growth": 1.2, "first_m": 5e-4}
     fix = layer_top_fix(plan, 5.4, 5.0, cells=556295, prisms=179530)
-    assert fix["past_the_warning"] and fix["aim"] == 3.33
+    assert fix["past_the_warning"] and fix["aim"] == 2.0
     assert abs(fix["last_layer_mm"] - 1.0368) < 1e-3
-    assert abs(fix["last_layer_needed_mm"] - 1.0368 * 5.4 * 0.30) < 1e-3       # aimed at our floor: 1 / 0.30
-    assert fix["layers_needed"] == 8 and abs(fix["growth_needed"] - 1.354) < 2e-3
-    assert fix["layers_needed_adds_cells_pct"] == 19.4                         # 3 more layers of 35,906 prisms
+    assert abs(fix["last_layer_needed_mm"] - 1.0368 * 5.4 / 2.0) < 1e-3        # aimed at the step between two cubes
+    assert fix["layers_needed"] == 11 and abs(fix["growth_needed"] - 1.538) < 2e-3
+    assert fix["layers_needed_adds_cells_pct"] == 38.7                         # 6 more layers of 35,906 prisms
     words = fix["closes_it"]
-    assert words.index("5 layers growing 1.354 (no more cells)") < words.index("about 8 layers growing 1.2, about +19.4%")
+    assert words.index("5 layers growing 1.538 (no more cells)") < words.index("about 11 layers growing 1.2, about +38.7%")
     # eased under the warning but over the aim (the missile's 3.9x): still said, with what closes it
     eased = layer_top_fix({"layers": 5, "layer_growth": 1.3, "first_m": 2e-4}, 3.9, 5.0)
-    assert not eased["past_the_warning"] and eased["layers_needed"] == 6
-    assert layer_top_fix(plan, 3.3, 5.0) == {}                                  # within the aim: nothing
+    assert not eased["past_the_warning"] and eased["layers_needed"] == 8
+    assert layer_top_fix(plan, 1.9, 5.0) == {}                                  # within the aim: nothing
     assert layer_top_fix({**plan, "layers": 0}, 9.0, 5.0) == {}                 # no stack: nothing to grow
 
 
@@ -101,8 +103,9 @@ def _bare_session(builds: dict, lines: list | None = None, **t) -> EngineerSessi
     return s
 
 
-LINES = [{"id": "L1", "says": "evenness at most 0.45"}, {"id": "L2", "says": "growth at most 1.7"},
-         {"id": "L3", "says": "no inverted elements"}]
+LINES = [{"id": "L1", "says": "evenness at most 0.45", "kind": "asked", "quote": "evenness at most 0.45"},
+         {"id": "L2", "says": "growth at most 1.7", "kind": "asked", "quote": "growth at most 1.7"},
+         {"id": "L3", "says": "no inverted elements", "kind": "quality"}]
 
 
 class _Review:
@@ -119,8 +122,12 @@ def _reporting(review) -> EngineerSession:
     b = {"b11": {"ok": True, "elements": 1200, "verdicts": {"L1": False, "L2": False, "L3": True},
                  "measured": {"L1": 0.616, "L2": 2.25, "L3": 0}, "review": {"notes": {"L1": "worst on the flange"}}}}
     s = _bare_session(b, LINES, best="b11", phase="must_report")
+    s.s["said"] = ["evenness at most 0.45 and growth at most 1.7"]
     s.caps = Caps()
     s.checker = review
+
+    async def quiet(*_a): ...
+    s.reach = Reach(left=lambda: False, line=quiet, said=quiet, keep=lambda: None, ready=lambda: True, job=lambda: "")
     s._allowed_numbers = lambda *a: [1200, 0.616, 2.25, 0.62, 0.45, 1.7]
     s._user_meshes = lambda also=None: {"b11": 1}
     s._median_moved = lambda bid: ""

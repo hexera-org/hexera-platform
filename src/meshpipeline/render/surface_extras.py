@@ -16,11 +16,13 @@
 * `size`: each drawn face's mean edge length (an FEA solid: the element behind it, its mean corner edge - the array
   the FEA heatmap already ships). In the mesh's own length unit, as today's FEA array is; `metrics.size.unit` says
   which. Every other new measure is in millimetres by its name.
-* `cad_gap_mm` (every drawn face of a solid or of a flow mesh's walls; an internal flow's openings too): the distance
-  from the face's centre to the CAD surface. The CAD is the staged B-rep drawn finely when there is one - its chords
-  within GAP_SHARE of the mesh's own typical gap, so the drawing's error stays under 2 % of what is measured
-  (`metrics.cad_gap_mm.resolution_mm` says the drawing's tolerance) - else the surface the CAD check holds the mesh to
-  (engines/cad_fidelity.cad_reference).
+* `cad_gap_mm` (every drawn face of a solid or of a flow mesh's walls; an internal flow's openings too): the largest
+  distance to the CAD surface over the face's corners, edge middles and centre (a flat face over a curve sags most at an
+  edge's middle; by centres alone it reads about a third too small). The CAD is the staged B-rep drawn finely
+  when there is one - its chords within GAP_SHARE of the mesh's own typical gap, so the drawing's error stays under 2 %
+  of what is measured (`metrics.cad_gap_mm.resolution_mm` says the drawing's tolerance) - else the surface the CAD check
+  holds the mesh to (engines/cad_fidelity.cad_reference). The summary's largest gap is the one Opus was given for this
+  mesh (engineer/cad_gap, kept in the mesh's quality file) when there is one: one mesh, one figure, wherever it is read.
 * `first_layer_mm` (a flow mesh's walls): the height of the wall's first cell above each wall face, layer or not - the
   layer census's own first step (engines/layer_census._far_face).
 * `y_plus_est` (a flow mesh's walls, only where the run holds a viscous length): `y_plus_height` inverted at the wall
@@ -58,6 +60,9 @@ LABELS = {"size": "cell size", "first_layer_mm": "first layer", "y_plus_est": "y
 SUMMARY_KEYS = ("size_min_mm", "size_median_mm", "size_max_mm", "first_layer_mm", "y_plus_est_max",
                 "layer_cover_pct", "cad_gap_max_mm", "cells_across_min")
 
+#: `quality_fields`' record of the measures that should be there and are not: {measure: one line, in words}
+NOT_MEASURED = "not_measured"
+
 #: millimetres per one of each length unit a payload may be in
 MM_PER = {"m": 1000.0, "cm": 10.0, "mm": 1.0, "um": 1.0e-3, "in": 25.4, "ft": 304.8}
 
@@ -72,13 +77,11 @@ GAP_FLOOR_OF_DIAG = 1.0e-7
 GAP_FLOOR_M = 2.0e-7
 #: the first drawing's chord tolerance, as a share of the mesh's median boundary face (cad_fidelity's own)
 GAP_FIRST_OF_CELL = 0.005
-#: past this many triangles the drawing is made coarser (each step doubles the tolerance), as cad_fidelity does
+#: the drawing is made coarser where it would have more triangles than this (cad_fidelity.drawn_within)
 GAP_MAX_TRIANGLES = 3_000_000
-#: past this many drawn faces the distance is not measured (VTK's implicit distance is ~20 us a point: a minute)
+#: past this many places the distance is taken at the face centres only, and past this many faces not at all (VTK's
+#: implicit distance is ~20 us a point: a minute)
 GAP_MAX_FACES = 3_000_000
-#: past this many faces the wall walk (first cell, layers) is not run for the view: it holds the cell -> face table
-#: beside the heatmap's own arrays (~32 bytes a face), and face_quality's own cap leaves room for little more
-WALL_WALK_MAX_FACES = 25_000_000
 
 
 # ------------------------------------------------------------------------------------------------ small helpers ----
@@ -176,13 +179,26 @@ def _summary(fields: dict) -> dict:
     return fields.setdefault("summary", {})
 
 
-def size_summary(fields: dict, sizes_mm: np.ndarray) -> None:
-    """size_min_mm / size_median_mm / size_max_mm over every cell or element (mm)."""
-    v = _finite(sizes_mm)
-    v = v[v > 0]
+def size_summary(fields: dict, sizes_mm: np.ndarray, amount: np.ndarray | None = None) -> None:
+    """size_min_mm / size_median_mm / size_max_mm over every cell or element (mm), the middle by how much of the mesh each
+    is (`amount`: their volumes)."""
+    from meshpipeline.engines.cell_size import middle
+    v = np.asarray(sizes_mm, dtype=np.float64).ravel()
+    w = np.ones(len(v)) if amount is None else np.abs(np.asarray(amount, dtype=np.float64)).ravel()
+    ok = np.isfinite(v) & (v > 0)
+    v, w = v[ok], w[ok]
     if not len(v):
         return
-    _summary(fields).update(size_min_mm=_r(v.min()), size_median_mm=_r(np.median(v)), size_max_mm=_r(v.max()))
+    _summary(fields).update(size_min_mm=_r(v.min()), size_median_mm=_r(middle(v, w)), size_max_mm=_r(v.max()))
+
+
+def area_of(P: np.ndarray, polys: Sequence[Sequence[int]] | np.ndarray) -> np.ndarray:
+    """Each polygon's area."""
+    out = np.zeros(len(polys))
+    for i, p in enumerate(polys):
+        q = P[np.asarray(p, dtype=np.int64)]
+        out[i] = 0.5 * float(np.linalg.norm(np.cross(q - q[0], np.roll(q, -1, axis=0) - q[0]).sum(axis=0)))
+    return out
 
 
 def mean_edge(points: np.ndarray, polys: Sequence[Sequence[int]] | np.ndarray) -> np.ndarray:
@@ -244,29 +260,87 @@ def face_gaps_mm(centres_m: np.ndarray, reference) -> np.ndarray:
     return 1000.0 * _distance(c, reference)
 
 
-def _drawn_solid(path: Path, deflection: float):
-    """The staged CAD solid drawn with chords within `deflection` (metres): (Surface, deflection used), coarser by
-    doubling past GAP_MAX_TRIANGLES. None when it cannot be drawn."""
+def _drawn_solid(path: Path, deflection: float, *, size_m: float, room_bytes: float | None = None):
+    """The staged CAD solid (about `size_m` across) drawn with chords within `deflection` (metres), coarser where that
+    would take too much (cad_fidelity.drawn_within): (Surface in metres, deflection used). None when it cannot be drawn."""
     from meshpipeline.engines import cad_fidelity as CF
     try:
         shape = CF._read_shape(path)
-        s = None
-        for _ in range(8):
-            s = CF._brep_drawn(shape, deflection)
-            if s.n <= GAP_MAX_TRIANGLES:
-                break
-            deflection *= 2.0
-        return (s, deflection) if s is not None and s.n else None
+        unit = CF.unit_m(path.parent, shape)
+        s, chord = CF.drawn_within(shape, deflection / unit, size=size_m / unit, most=GAP_MAX_TRIANGLES,
+                                   room_bytes=room_bytes)
+        if not s.n:
+            return None
+        s.points = s.points * unit
+        return s, chord * unit
     except Exception:  # noqa: BLE001 - the next reading's turn
         logger.warning("cad gap: the CAD solid could not be drawn", exc_info=True)
         return None
 
 
-def cad_gaps(centres_m: np.ndarray, workspace, *, flow: str = "", cell_m: float = 0.0) -> tuple[np.ndarray, dict]:
-    """(gap per point in mm, metadata) - the distance from each face centre (metres) to the CAD. A B-rep on disk is
-    drawn finely, then again finer when its first drawing's tolerance is more than GAP_SHARE of the mesh's own 90th
-    percentile gap; an internal flow is held to its fluid boundary (lids included), as the CAD check holds it.
-    (all-NaN, {}) when no CAD is on disk."""
+def face_places(points: np.ndarray, flat: np.ndarray, off: np.ndarray, ids: np.ndarray,
+                centres: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Where a mesh's faces are held to the CAD: every corner, edge middle and centre once - (places (k, 3), and the pairs
+    (face, place) that say which are whose)."""
+    ids = np.asarray(ids, dtype=np.int64)
+    size = off[ids + 1] - off[ids]
+    face = np.repeat(np.arange(len(ids)), size)
+    first = np.repeat(np.cumsum(size) - size, size)
+    k = np.arange(len(face)) - first
+    start = np.repeat(off[ids], size)
+    a, b = flat[start + k], flat[start + (k + 1) % np.maximum(size[face], 1)]
+    corner, ic = np.unique(a, return_inverse=True)
+    n = len(points)
+    edge, ie = np.unique(np.minimum(a, b).astype(np.int64) * n + np.maximum(a, b), return_inverse=True)
+    X = np.concatenate([points[corner], 0.5 * (points[edge // n] + points[edge % n]), np.asarray(centres, float).reshape(-1, 3)])
+    return X, np.concatenate([face, face, np.arange(len(ids))]), np.concatenate(
+        [ic.reshape(-1), len(corner) + ie.reshape(-1), len(corner) + len(edge) + np.arange(len(ids))])
+
+
+def gaps_of_faces(points_m: np.ndarray, flat: np.ndarray, off: np.ndarray, ids: np.ndarray, centres_m: np.ndarray,
+                  workspace, *, flow: str = "", cell_m: float = 0.0) -> tuple[np.ndarray, dict]:
+    """(each face's largest gap to the CAD in mm, metadata), over its corners, edge middles and centre (cad_gaps, in a
+    process of its own: render/cad_distance). A mesh with too many of them is measured at its face centres, and the metadata
+    says so."""
+    from meshpipeline.render.cad_distance import measured
+    X, face, place = face_places(points_m, flat, off, ids, centres_m)
+    if len(X) > GAP_MAX_FACES:
+        gaps, info = measured(centres_m, workspace, flow=flow, cell_m=cell_m)
+        return gaps, {**info, "measured_at": "the face centres"} if info else info
+    got, info = measured(X, workspace, flow=flow, cell_m=cell_m)
+    out = np.full(len(ids), np.nan)
+    np.fmax.at(out, face, got[place])
+    return out, info
+
+
+def _gap_given(ws: Path) -> float | None:
+    """The largest gap to the CAD Opus was given for this mesh (engineer/cad_gap), from the mesh's quality file (a flow
+    mesh's mesh_quality.json, an FEA mesh's quality.json)."""
+    for name in ("mesh_quality.json", "quality.json"):
+        try:
+            q = json.loads((Path(ws) / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        gap = q.get("gap_to_cad") if isinstance(q, dict) else None
+        if isinstance(gap, Mapping) and _num(gap.get("max_mm")) is not None:
+            return float(gap["max_mm"])
+    return None
+
+
+def _not_measured(fields: dict, info: dict) -> None:
+    """A distance that did not come, told: one line for the plots and the mesh report (NOT_MEASURED)."""
+    why = info.pop("not_measured", None)
+    if why:
+        fields.setdefault(NOT_MEASURED, {})["cad_gap_mm"] = str(why)
+
+
+def cad_gaps(centres_m: np.ndarray, workspace, *, flow: str = "", cell_m: float = 0.0,
+             room_bytes: float | None = None) -> tuple[np.ndarray, dict]:
+    """(gap per point in mm, metadata) - the distance from each point (metres) to the CAD. A B-rep on disk is drawn finely,
+    then again finer when its first drawing's tolerance is more than GAP_SHARE of the mesh's own 90th percentile gap (of
+    the gaps larger than that tolerance: most of a part is often flat); an internal flow is held to its fluid boundary
+    (lids included), as the CAD check holds it. (all-NaN, {}) when no CAD is on disk. `room_bytes`: the
+    memory the drawing may take (cad_fidelity.drawn_within)."""
     from meshpipeline.engines import cad_fidelity as CF
     c = np.asarray(centres_m, dtype=np.float64).reshape(-1, 3)
     none = np.full(len(c), np.nan)
@@ -281,15 +355,17 @@ def cad_gaps(centres_m: np.ndarray, workspace, *, flow: str = "", cell_m: float 
     if solid is not None:
         first = max(float(cell_m) * GAP_FIRST_OF_CELL if cell_m > 0 else diag * 1e-4, diag * GAP_FLOOR_OF_DIAG,
                     GAP_FLOOR_M)
-        got = _drawn_solid(solid, first)
+        got = _drawn_solid(solid, first, size_m=diag, room_bytes=room_bytes)
         if got is not None:
             ref, tol = got
             gaps = face_gaps_mm(c, ref)
             live = _finite(gaps)
-            p90_m = float(np.percentile(live, 90)) / 1000.0 if len(live) else 0.0
-            want = max(GAP_SHARE * p90_m, diag * GAP_FLOOR_OF_DIAG, GAP_FLOOR_M)
-            if p90_m > 0 and tol > want * 1.0001:
-                again = _drawn_solid(solid, want)
+            seen = live[live > 1000.0 * tol] if (live > 1000.0 * tol).any() else live
+            p90_m = float(np.percentile(seen, 90)) / 1000.0 if len(seen) else 0.0
+            # (a finer drawing has at most as many more triangles as its chords are closer: never past the most drawn)
+            want = max(GAP_SHARE * p90_m, tol * ref.n / GAP_MAX_TRIANGLES, diag * GAP_FLOOR_OF_DIAG, GAP_FLOOR_M)
+            if p90_m > 0 and tol > want * 1.0001 and tol <= first * 1.0001:     # (coarser than asked: as fine as it may be)
+                again = _drawn_solid(solid, want, size_m=diag, room_bytes=room_bytes)
                 if again is not None and again[1] < tol:
                     ref, tol = again
                     gaps = face_gaps_mm(c, ref)
@@ -349,23 +425,15 @@ def first_cells(mesh, wall_ids: np.ndarray) -> np.ndarray:
     """The height of the first cell above each wall face (the mesh's unit): the layer census's own first step out
     (engines/layer_census._far_face, the cell's face farthest in from the wall, or its opposite face), on a mesh
     already read (render/face_quality._Mesh). Negative or missing heights read NaN."""
+    from meshpipeline.engines import cfd_cell_measures as CM
     from meshpipeline.engines import layer_census as LC
-    owner = np.asarray(mesh.owner, dtype=np.int64)
-    neigh = np.asarray(mesh.neighbour, dtype=np.int64)
-    nF, nI = mesh.n_faces, len(neigh)
-    n_cells = mesh.n_cells
-    geo = LC._Geometry(np.asarray(mesh.points, dtype=np.float64), np.asarray(mesh.face_off, dtype=np.int64),
-                       np.asarray(mesh.face_flat, dtype=np.int64))
-    cf_cell = np.concatenate([owner, neigh])
-    cf_face = np.concatenate([np.arange(nF, dtype=np.int64), np.arange(nI, dtype=np.int64)])
-    order = np.argsort(cf_cell, kind="stable")
-    cf_cell, cf_face = cf_cell[order], cf_face[order]
-    cstart = np.searchsorted(cf_cell, np.arange(n_cells + 1))
+    geo = LC._Geometry(mesh.points, mesh.face_off, mesh.face_flat)
+    at, faces = CM.cell_faces(mesh.read or {"owner": mesh.owner, "neighbour": mesh.neighbour, "n_cells": mesh.n_cells})
     wall = np.asarray(wall_ids, dtype=np.int64)
     wc, wa = geo.of(wall)
     A = np.linalg.norm(wa, axis=1)
     n0 = wa / np.maximum(A, 1e-300)[:, None]
-    _f, h, _par, _c = LC._far_face(owner, cstart, cf_face, geo, owner[wall], wc, n0, wall)
+    _f, h, _par, _c = LC._far_face(mesh.owner, at, faces, geo, mesh.owner[wall], wc, n0, wall)
     h = np.asarray(h, dtype=np.float64)
     return np.where(np.isfinite(h) & (h > 0), h, np.nan)
 
@@ -394,13 +462,12 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
                      if isinstance(p, Mapping) and p.get("encloses_domain")}
         drawn = {name: _patch_faces(mesh, p) for p in mesh.patches
                  if (name := p.name) in (fields.get("patches") or {})}
-        # SIZE: every drawn face's mean edge (the mesh's unit, as the page measures it) - and every cell's size for the
-        # summary (the cube root of its volume, mm)
+        # SIZE: every drawn face's mean edge (the mesh's unit, as the page measures it) - and the cells' for the summary
+        # (engines/cell_size, by volume, mm)
         _put(fields, "size", {n: _flat_mean_edge(mesh.points, mesh.face_flat, mesh.face_off, ids)
                               for n, (ids, _own) in drawn.items()}, unit)
-        vols = extras.get("cell_volumes")
-        if vols is not None:
-            size_summary(fields, np.cbrt(np.abs(np.asarray(vols, dtype=np.float64))) * k_mm)
+        if extras.get("cell_sizes") is not None:
+            size_summary(fields, np.asarray(extras["cell_sizes"], dtype=np.float64) * k_mm, extras.get("cell_volumes"))
         flow = str(manifest.get("flow_topology") or "")
         # the part's walls: wall-typed, not the box around the domain and not one of its sides (a ground plane is a
         # wall in the solver's words, but no part of the CAD: no distance to it, no y+ of the part)
@@ -414,7 +481,9 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
         if fc is not None and gap_on:
             ids_all = np.concatenate([drawn[n][0] for n in gap_on])
             cell_m = float(np.median(_flat_mean_edge(mesh.points, mesh.face_flat, mesh.face_off, ids_all))) * k_mm * 1e-3
-            gaps, info = cad_gaps(np.asarray(fc)[ids_all] * k_mm * 1e-3, ws, flow=flow, cell_m=cell_m)
+            gaps, info = gaps_of_faces(mesh.points * k_mm * 1e-3, mesh.face_flat, mesh.face_off, ids_all,
+                                       np.asarray(fc)[ids_all] * k_mm * 1e-3, ws, flow=flow, cell_m=cell_m)
+            _not_measured(fields, info)
             if np.isfinite(gaps).any():
                 at, per = 0, {}
                 for n in gap_on:
@@ -422,15 +491,15 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
                     per[n] = gaps[at:at + m]
                     at += m
                 if _put(fields, "cad_gap_mm", per, "mm", **info):
-                    _summary(fields)["cad_gap_max_mm"] = _r(np.nanmax(gaps))
+                    _summary(fields)["cad_gap_max_mm"] = _r(_gap_given(ws) or np.nanmax(gaps))
         # THE WALL: the first cell, its y+ estimate, the layers on it
+        from meshpipeline.engines import layer_census as LC
         from meshpipeline.engines import place_index_cfd as PIC
-        n_asked, _first_plan, visc = PIC._layers_asked(manifest, ws)
+        n_asked, visc = PIC.layers_asked((manifest or {}).get("quality"), ws), LC.wall_visc_of(ws)
         wall_ids = {n: drawn[n][0] for n in walls}
         heights: dict[str, np.ndarray] = {}
-        if wall_ids and mesh.n_faces > WALL_WALK_MAX_FACES:
-            logger.info("wall measures not taken for the view: %d faces past the %d cap", mesh.n_faces,
-                        WALL_WALK_MAX_FACES)
+        if wall_ids and (why := LC.too_big_to_walk(mesh.n_cells)):
+            logger.info("wall measures not taken for the view: %s", why)
             wall_ids = {}
         if wall_ids:
             allw = np.concatenate(list(wall_ids.values()))
@@ -452,7 +521,7 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
         # (the mesh is let go before the census reads its own copy: two copies of a big mesh are not held at once)
         drawn_counts = {n: len(ids) for n, ids in wall_ids.items()}
         extras.clear()
-        del mesh, fc, vols
+        del mesh, fc
         if wall_ids:
             _layers(fields, pm, wall_ids, drawn_counts, n_asked, q, k_mm)
     except Exception:  # noqa: BLE001 - the workspace's measures are never worth the heatmap
@@ -501,17 +570,27 @@ def _layers(fields: dict, pm: Path, wall_ids: Mapping[str, np.ndarray], counts: 
         s["first_layer_mm"] = _r(float(wl["layer_first_layer_m"]) * 1000.0)
     cov = _num((quality or {}).get("layer_coverage_pct"))
     if cov is None and n_asked:
-        area = sum(float(v.get("area_m2") or 0.0) for v in per.values())
-        full = sum(float(v.get("area_with_full_layers") or 0.0) * float(v.get("area_m2") or 0.0) for v in per.values())
-        cov = 100.0 * full / area if area > 0 else None
+        from meshpipeline.engines.ground_plane import is_ground
+        from meshpipeline.engines.layer_walls import shares
+        cov = shares({n: v for n, v in per.items() if not is_ground(n, "wall")}, int(n_asked)).get("layer_coverage_pct")
     if cov is not None and n_asked:
         s["layer_cover_pct"] = _r(cov, 4)
 
 
 # ------------------------------------------------------------------------------------------------ an FEA mesh ----
 
+def _middles(P: np.ndarray, polys) -> np.ndarray:
+    """Every polygon's middle: the mean of its corners, the polygons of one size together."""
+    out = np.zeros((len(polys), 3))
+    sides = np.fromiter((len(p) for p in polys), dtype=np.int64, count=len(polys))
+    for k in np.unique(sides[sides > 0]):
+        rows = np.flatnonzero(sides == k)
+        out[rows] = P[np.asarray([polys[i] for i in rows], dtype=np.int64)].mean(axis=1)
+    return out
+
+
 def fea(fields: dict, mesh: Mapping, workspace, *, shell: bool, unit: str = "m",
-        element_sizes: np.ndarray | None = None) -> None:
+        element_sizes: np.ndarray | None = None, element_volumes: np.ndarray | None = None) -> None:
     """Add the size-type measures to an FEA view's quality_fields: the size metric (a solid's existing per-element
     array, or each shell element's mean edge), the summary sizes, and on a solid every drawn face's distance to the
     CAD. `mesh`: read_msh's by-face form (points in metres). Never raises."""
@@ -530,26 +609,29 @@ def fea(fields: dict, mesh: Mapping, workspace, *, shell: bool, unit: str = "m",
         else:
             _put(fields, "size", {n: mean_edge(P, polys) for n, polys in drawn}, unit)
         if element_sizes is not None:
-            size_summary(fields, np.asarray(element_sizes, dtype=np.float64) * k_mm)
+            size_summary(fields, np.asarray(element_sizes, dtype=np.float64) * k_mm, element_volumes)
         else:
-            vals = [unb64f32(patches[n]["size_b64"]) for n, _p in drawn if "size_b64" in (patches.get(n) or {})]
-            if vals:
-                size_summary(fields, np.concatenate(vals).astype(np.float64) * k_mm)
+            sized = [(unb64f32(patches[n]["size_b64"]), area_of(P, p)) for n, p in drawn if "size_b64" in (patches.get(n) or {})]
+            if sized:
+                size_summary(fields, np.concatenate([v for v, _a in sized]).astype(np.float64) * k_mm, np.concatenate([a for _v, a in sized]))
         if shell or not drawn:
             return      # a shell lies on the mid-surface: half a wall off the solid's skin by construction
-        cen, at, spans = [], 0, {}
+        at, spans, every = 0, {}, []
+        middles = mesh.get("middles") or {}      # (a curved element's own middle, not its corners': read_msh)
         for n, polys in drawn:
-            c = np.asarray([P[np.asarray(p, dtype=np.int64)].mean(axis=0) for p in polys]) if len(polys) else \
-                np.zeros((0, 3))
-            cen.append(c)
-            spans[n] = (at, at + len(c))
-            at += len(c)
-        C = np.concatenate(cen) if cen else np.zeros((0, 3))
+            spans[n] = (at, at + len(polys))
+            at += len(polys)
+            every += [np.asarray(p, dtype=np.int64) for p in polys]
+        off = np.concatenate([[0], np.cumsum([len(p) for p in every])]).astype(np.int64)
+        flat = np.concatenate(every) if every else np.zeros(0, np.int64)
+        C = np.concatenate([middles[n] if len(polys) and len(middles.get(n, ())) == len(polys) else _middles(P, polys) for n, polys in drawn])
         cell_m = float(np.median(np.concatenate([mean_edge(P, polys) for _n, polys in drawn]))) * (k_mm / 1000.0)
-        gaps, info = cad_gaps(C * (k_mm / 1000.0), workspace, flow="", cell_m=cell_m)
+        gaps, info = gaps_of_faces(P * (k_mm / 1000.0), flat, off, np.arange(len(every)), C * (k_mm / 1000.0), workspace,
+                                   cell_m=cell_m)
+        _not_measured(fields, info)
         if np.isfinite(gaps).any() and _put(fields, "cad_gap_mm", {n: gaps[a:b] for n, (a, b) in spans.items()}, "mm",
                                             **info):
-            _summary(fields)["cad_gap_max_mm"] = _r(np.nanmax(gaps))
+            _summary(fields)["cad_gap_max_mm"] = _r(_gap_given(workspace) or np.nanmax(gaps))
     except Exception:  # noqa: BLE001 - the workspace's measures are never worth the heatmap
         logger.warning("workspace measures not added to the FEA view", exc_info=True)
 
@@ -621,5 +703,5 @@ def with_regions(surface: Mapping) -> dict:
 
 
 __all__ = ["LABELS", "NEW_FACE_METRICS", "SUMMARY_KEYS", "WS_METRICS", "cad_gaps", "cells_across_min", "cfd",
-           "face_gaps_mm", "fea", "first_cells", "for_workspace", "mean_edge", "mm_per", "regions_of", "size_summary",
+           "face_gaps_mm", "face_places", "fea", "first_cells", "for_workspace", "gaps_of_faces", "mean_edge", "mm_per", "regions_of", "size_summary",
            "summary_facts", "tag_families", "with_regions", "y_plus_of_height"]

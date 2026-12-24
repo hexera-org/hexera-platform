@@ -67,8 +67,9 @@ def narrowest_width(tris: np.ndarray, *, samples: int = WIDTH_SAMPLES, seed: int
     normal either way to the next wall (through the solid: its thickness; out of it: a gap to another of its
     parts), the WIDTH_PERCENTILE by area. Either way a narrow width needs small wall cells, so the two are not
     told apart. None when no chord meets a wall."""
-    import vtk
-    from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+    from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+    from vtkmodules.vtkCommonCore import reference, vtkPoints
+    from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData, vtkStaticCellLocator
     t = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
     if not len(t):
         return None
@@ -80,15 +81,15 @@ def narrowest_width(tris: np.ndarray, *, samples: int = WIDTH_SAMPLES, seed: int
         return None
     n = n / (2.0 * area)[:, None]
     pts = t.reshape(-1, 3)
-    vp = vtk.vtkPoints()
+    vp = vtkPoints()
     vp.SetData(numpy_to_vtk(pts.copy(), deep=True))
     ids = np.arange(len(pts), dtype=np.int64).reshape(-1, 3)
-    ca = vtk.vtkCellArray()
+    ca = vtkCellArray()
     ca.SetCells(len(ids), numpy_to_vtkIdTypeArray(np.hstack([np.full((len(ids), 1), 3), ids]).ravel(), deep=True))
-    pd = vtk.vtkPolyData()
+    pd = vtkPolyData()
     pd.SetPoints(vp)
     pd.SetPolys(ca)
-    loc = vtk.vtkStaticCellLocator()
+    loc = vtkStaticCellLocator()
     loc.SetDataSet(pd)
     loc.BuildLocator()
     rng = np.random.default_rng(seed)
@@ -101,16 +102,17 @@ def narrowest_width(tris: np.ndarray, *, samples: int = WIDTH_SAMPLES, seed: int
     x = a + r1[:, None] * (b - a) + r2[:, None] * (c - a)
     diag = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0)))
     eps, reach = 1e-7 * diag, diag
-    tt = vtk.reference(0.0)
+    tt = reference(0.0)
     hit = [0.0, 0.0, 0.0]
     pc = [0.0, 0.0, 0.0]
-    sub = vtk.reference(0)
-    cid = vtk.reference(0)
+    sub = reference(0)
+    cid = reference(0)
     width = np.full(k, np.inf)
     for i in range(k):
         for s in (-1.0, 1.0):
             d = s * n[pick[i]]
-            if loc.IntersectWithLine(x[i] + eps * d, x[i] + reach * d, 1e-12, tt, hit, pc, sub, cid):
+            # (vtk's stubs type the out-parameters as plain numbers; at run time vtk fills each reference)
+            if loc.IntersectWithLine(x[i] + eps * d, x[i] + reach * d, 1e-12, tt, hit, pc, sub, cid):  # type: ignore[call-overload]
                 w = float(np.dot(np.asarray(hit) - x[i], d))
                 if w > 10 * eps:
                     width[i] = min(width[i], w)

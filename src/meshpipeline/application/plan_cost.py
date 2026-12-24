@@ -204,20 +204,6 @@ def zones_kept(plan: Mapping) -> dict:
                if whole and whole.get("min_m") is not None and whole.get("max_m") is not None else {})}
 
 
-def keep_notes_plan(session_id: str, zones: Mapping | None) -> None:
-    """CHAT-F4: keep the plan with the notes beside the check (application/mesh_lookup.kept_plan reads it while the
-    reading it was costed for is the latest). Never raises."""
-    if not session_id or not isinstance(zones, Mapping) or not zones.get("zones"):
-        return
-    try:
-        from meshpipeline.application.geometry_check import _store_json, check_object_key
-        from meshpipeline.application.mesh_lookup import NOTES_PLAN_FILE
-        _store_json(check_object_key(session_id, NOTES_PLAN_FILE), {"rule": "CHAT-F4", "at": time.time(), **zones})
-    except Exception as exc:  # noqa: BLE001 - the lookups read the check's own plan
-        logger.info("plan cost: the plan with the notes was not kept (%s) - session=%s", type(exc).__name__,
-                    session_id)
-
-
 #: NOTE-xx: the element as the plan hands it to the mesher, in plain words
 _ELEMENT_WORDS = {1: "4-node (linear) tetrahedra", 2: "10-node (quadratic) tetrahedra"}
 
@@ -334,69 +320,11 @@ def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], sec
             **({"base": base} if base is not None else {})}
 
 
-#: NOTE-xx: a shell's elements in the plan step's words (engines/shell_writers: linear plates, a few triangles)
-SHELL_ELEMENT_WORDS = "4-node quads, a few 3-node triangles"
-
-
-def shell_planned(session_id: str, requirements: Mapping | None = None, target: Mapping | None = None) -> dict | None:
-    """NOTE-xx: THE SHELL PLAN'S COUNT, by the one function the shell mesh plans with and the part check's card
-    shows (engines/gmsh/shell_adapter.planned_elements on the inputs the check kept, application/shell_check
-    .plan_inputs_of) - so the check card, the plan card and the plan step can never say three numbers. {"elements",
-    "size_mm" (a size typed for the whole part), "user_size"} or None: the inputs are not kept, or this build has no
-    such function (said as no count, never the solid's). Never raises."""
-    try:
-        from meshpipeline.application import shell_check as SC
-        from meshpipeline.engines.gmsh import shell_adapter as SA
-        inputs_of, count = getattr(SC, "plan_inputs_of", None), getattr(SA, "planned_elements", None)
-        inputs = inputs_of(session_id) if callable(inputs_of) and callable(count) else None
-        got = count(inputs, requirements=dict(requirements) if requirements else None,
-                    target=dict(target) if target else None) if inputs and callable(count) else None
-        return dict(got) if isinstance(got, Mapping) and int(got.get("elements") or 0) > 0 else None
-    except Exception as exc:  # noqa: BLE001 - no shell count said
-        logger.warning("plan cost: no shell count (%s) - session=%s", type(exc).__name__, session_id)
-        return None
-
-
-def shell_facts(planned: Mapping | None, asked: Mapping | None = None) -> dict:
-    """The plan facts (plan_facts' fields) of a shell plan: its count, its plates, the size typed for the whole part
-    and whether the user's words set it; the phrases no setting matches. Pure."""
-    out: dict[str, Any] = {"shell": True, "element": SHELL_ELEMENT_WORDS}
-    if planned:
-        out["elements"] = int(planned.get("elements") or 0)
-        if planned.get("size_mm"):
-            out["base_mm"] = float(f"{float(planned['size_mm']):.3g}")
-        out["from_you"] = (["sizes"] if planned.get("size_mm") else ["count"]) if planned.get("user_size") else []
-    if isinstance(asked, Mapping) and asked.get("status") == "used":
-        out["not_applied"] = [str(q) for q in asked.get("not_applied") or [] if str(q or "").strip()]
-    return out
-
-
-def shell_side(got: dict, session_id: str, *, asked: Mapping | None, user_notes) -> dict:
-    """NOTE-xx: the cost of a shell run's reading - the shell plan's count with nothing typed (`before`) against its
-    count with what the user typed, sizes and a count (`after`) - never the solid planner's (a shell bracket: 548
-    elements at the default size, 2,114 at 3 mm; the plan step said 132,103). With no shell count held, no count is
-    said - only what cannot be held. Never raises."""
-    from meshpipeline.engines import mesh_requirements as MR
-    target = None
-    try:
-        from meshpipeline.engines import fea_driver as FD
-        target = FD.element_target({"user_notes": list(user_notes or [])}, {}, dict(asked) if asked else None)
-    except Exception:  # noqa: BLE001 - no count read: the sizes alone
-        target = None
-    target = target if isinstance(target, Mapping) and target.get("elements") else None
-    req = MR.requirements_of(dict(asked)) if isinstance(asked, Mapping) else None
-    before, after = shell_planned(session_id), shell_planned(session_id, req, target)
-    n0, n1 = int((before or {}).get("elements") or 0), int((after or {}).get("elements") or 0)
-    return {**{k: v for k, v in got.items() if k not in ("before", "after", "factor", "bigger_machine", "floor")},
-            "before": {"elements": n0} if n0 else None, "after": {"elements": n1, "plan": shell_facts(after, asked)},
-            "factor": round(n1 / n0, 2) if n0 and n1 else None, "bigger_machine": False, "floor": False}
-
-
 #: NOTE-57: a model that shells some bodies and keeps others solid is costed as the run builds that mix
 RULE_MIX = "NOTE-57"
 #: NOTE-57: a mix's elements in the plan step's words (engines/body_treatment: plates on the shells, tetrahedra on the
 #: solids, quadratic as the solid path makes them)
-MIX_ELEMENT_WORDS = f"{SHELL_ELEMENT_WORDS} on the shell parts; 10-node (quadratic) tetrahedra on the solid parts"
+MIX_ELEMENT_WORDS = "4-node quads, a few 3-node triangles on the shell parts; 10-node (quadratic) tetrahedra on the solid parts"
 
 
 def mix_of(session_id: str) -> dict[str, list[str]] | None:
@@ -622,11 +550,6 @@ def for_reading(session_id: str, section: Mapping | None, user_notes, *, asked: 
             got = costed(record, surface, diag_m, before=before, section=section, asked=asked, user_notes=user_notes,
                          base_asked=base_asked, ai_state=dict(ai_state or {}), state=state,
                          kept=FC._kept_plans(session_id), key=key, job_id=f"cost-{session_id}", owner=session_id)
-        # A PART THE STAGE SIZED AND NO MIX IS THE KEPT SHELL (geometry_check.rule_sizing_due: only a shell or shell +
-        # solid off Opus's part is sized): its count is the shell plan's own (shell_side), never the solid plan above -
-        # whose AI step's decision (`ai_args`) still rides to the run. Before (wave 13 decision 7) a shell the stage
-        # settled with no shell word in the check's facts was said as the solid plan's count, a mesh no kept run makes.
-        got = shell_side(got, session_id, asked=asked, user_notes=user_notes)
         base = got.pop("base", None)
         if base is not None:
             # planned here first: the card shows it too from now on (and a run started with nothing typed uses its AI
@@ -672,7 +595,7 @@ def _measured(session_id: str, stored: Mapping, work: Path) -> tuple[dict, Any, 
 def _measure(session_id: str, stored: Mapping, work: Path) -> tuple[dict, Any, float, str]:
     """The uploaded part staged and measured as the run stages it (fea_plan_options.plan_staged: read at the check's
     unit, closed shells as solids, an assembly prepared with the user's answers), and the key the stage's kept plans
-    must have been made for (fea_plan_options.plans_key, as fea_driver.drive reads it before anything restages)."""
+    must have been made for (fea_plan_options.plans_key)."""
     from meshpipeline.application.geometry_check import _fetch
     from meshpipeline.cad.ingest import canonicalise
     from meshpipeline.contracts.geometry_source import GeometrySourceRef

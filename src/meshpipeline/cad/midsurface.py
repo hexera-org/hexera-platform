@@ -32,13 +32,14 @@ import logging
 import math
 import os
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 
 from meshpipeline.cad import shell_pairs as sp
 from meshpipeline.cad.fea_measure import listed as _listed
-from meshpipeline.cad.fork_map import LATE, fork_map
+from meshpipeline.cad.fork_map import ASLEEP, FAILED, LATE, STILL_S, Stuck, beat, fork_map, still_limit
 from meshpipeline.cad.fork_map import workers as fork_workers
 from meshpipeline.cad.shell_words import num as _num
 from meshpipeline.cad.shell_words import short_wall_words
@@ -4223,12 +4224,17 @@ def unsound_faces(images: list[list]) -> int:
 #: extraction's own stop. fr018's "never ends" (past 40 minutes) was a 60 mm tolerance on one face (true_tolerances).
 JOIN_DEADLINE_S = 60.0
 
+#: what a stop says a body's joins were at
+JOINING = "joining the walls of a body"
+
 #: SHELL-18, NO CLOCK ENDS AN EXTRACTION THAT MOVES. Where the system can start a process it runs in its own (one
 #: OpenCASCADE call cannot be stopped from inside), stopped only when nothing has moved for EXTRACT_DEADLINE_S seconds: a
 #: piece of work made, a stage reached, a join found to be moving (fork_map.beat). EXTRACT_BUDGET_S is the work budget a
-#: caller may still give (0: none), read between the stages.
+#: caller may still give (0: none), read between the stages. EXTRACT_DEADLINE_S grows with the part's own slowest
+#: stretch (fork_map.still_limit) and always ends before the caller's own watch, which would lose the place and every piece
+#: (22 Dec, a plastic adapter: that watch ended the build after 20 quiet minutes, 10 before this one).
 EXTRACT_BUDGET_S = 0.0
-EXTRACT_DEADLINE_S = 1800.0
+EXTRACT_DEADLINE_S = STILL_S
 #: BODY BY BODY AT THE BUDGET'S END: the bodies of a part of several that are still being joined when the work budget
 #: runs out are given back unshelled (verdict solid, "out_of_time"); every body joined by then keeps its shell. A
 #: 10-plate assembly whose bodies were joined one after another ran past the deadline and the whole part went solid.
@@ -4247,7 +4253,7 @@ def out_of_time_words(late: list[str], done: int, minutes: float) -> str:
 def whole_part_out_of_time(limit_s: float) -> str:
     """The plain words for a part the extraction's deadline stopped whole."""
     took = f"{limit_s / 60.0:.0f} min" if limit_s >= 60.0 else f"{limit_s:.0f} s"
-    return f"the mid-surface stood still for {took}; meshing the part as solid instead"
+    return f"the mid-surface stood still for {took}"
 #: SHELL-61 (TIME-1): a general join is started whenever it is called for and stopped only at its own JOIN_DEADLINE_S,
 #: never by what is left of the work budget (that made a loaded machine skip it or cut it sooner, and so make another
 #: shell); the same holds for the closing passes and the plate passes
@@ -4319,9 +4325,9 @@ def _kill_tree(proc) -> None:
 def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float, fuzzy: float,
                           remake: bool, patch_alone: bool, deadline_s: float | None = None, said: list | None = None):
     """_join_general, run in a forked child for as long as it moves (SHELL-11): after `deadline_s` seconds its pairs of
-    faces are timed one by one beside it; when each ends the fuse does too, and it is waited for; when one never ends the
-    join is made again round it (shell_fuse.mended_fuse; `said` takes what was done, in words). TimeoutError when it
-    stands still again. The child hands back
+    faces are timed one by one beside it; when each ends the fuse should too, and it is waited for as long as any quiet
+    piece of work is (fork_map.still_limit), then Stuck; when one never ends the join is made again round it
+    (shell_fuse.mended_fuse; `said` takes what was done, in words). TimeoutError when it stands still again. The child hands back
     the fused shape (a binary BRep file: every number exact), each mid-face's faces as indices into it with their orientation, and the
     extensions each mid-face kept. Without fork (not Linux), the join runs here, unbounded."""
     import multiprocessing as mp
@@ -4374,8 +4380,11 @@ def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, 
         proc.start()
         send.close()
         try:
-            while not recv.poll(limit):
-                stuck = [] if looked else held_up()
+            while not recv.poll(still_limit(0.0) if looked else limit):
+                if looked:
+                    raise Stuck(limit + still_limit(0.0), "the general join of its walls stood still, though every pair of its faces "
+                                "joins on its own")
+                stuck = held_up()
                 looked = True
                 FM.beat()
                 if not stuck:
@@ -5882,6 +5891,14 @@ def _split_self_seams(sewn, free: list, tol: float) -> list | None:
 SEW_VOIDS = True
 
 
+def outward_solids(solids: list) -> list:
+    """The solids, each with its skin turned out (a positive volume): a closed shell comes from the sewing either way."""
+    from OCP.BRepLib import BRepLib
+    for s in solids:
+        BRepLib.OrientClosedSolid_s(s)
+    return solids
+
+
 def _with_voids(made: list) -> list:
     """SHELL-15h: the solids sewn from loose faces, each one that lies inside another (a point of its skin inside it,
     its box inside its box) put into that one as a void - a closed box with a sealed cavity is one body with two
@@ -6502,9 +6519,9 @@ def _wall_regions(pairs: list, mids: list, faces: list, neighbours: list[set[int
                                 f"({size:.3g} mm across, {width:.3g} mm wide)")
 
 
-def has_slivers(record: dict) -> bool:
-    """SHELL-59: did the extraction drop sliver faces and sew across them (SHELL-16)?"""
-    return any("(SHELL-16)" in str(n) for n in record.get("notes") or [])
+def sliver_notes(record: dict) -> list[str]:
+    """What the extraction said of the sliver faces it dropped and sewed across (SHELL-16)."""
+    return [str(n) for n in record.get("notes") or [] if "(SHELL-16)" in str(n)]
 
 
 def has_plates(record: dict) -> bool:
@@ -6695,11 +6712,15 @@ def _rr_map(stage: str, fn, items: list, keys: list, *, refs: list | None = None
         return got is not None and (refs is None or got[0].IsSame(refs[i]))
 
     todo = [i for i in range(len(items)) if not kept(i)]
+    lost = set()
     if todo:
         for i, got in zip(todo, fork_map(fn, [items[i] for i in todo], **kw), strict=True):
-            memo[keys[i]] = (None if refs is None else refs[i], got if copy is None else copy(got))
-    out = [memo[keys[i]][1] for i in range(len(items))]
-    return out if copy is None else [copy(x) for x in out]
+            if got is FAILED:
+                lost.add(i)                             # (named in the caller's `failed`; every other piece is kept)
+            else:
+                memo[keys[i]] = (None if refs is None else refs[i], got if copy is None else copy(got))
+    out = [FAILED if i in lost else memo[keys[i]][1] for i in range(len(items))]
+    return out if copy is None else [x if x is FAILED else copy(x) for x in out]
 
 
 def _rr_pair(got: tuple) -> tuple:
@@ -6707,6 +6728,13 @@ def _rr_pair(got: tuple) -> tuple:
 
     pair, facing = got
     return dataclasses.replace(pair, mids=list(pair.mids)), facing
+
+
+def _own_mid(g: tuple) -> tuple:
+    """One wall's mid-faces as made, the caller's own to change: the shapes are the same ones."""
+    import dataclasses
+
+    return dataclasses.replace(g[0], mids=list(g[0].mids)), None if g[1] is None else list(g[1]), *g[2:]
 
 
 def _rr_state(m) -> dict:
@@ -6777,6 +6805,10 @@ def _extract_passes(shape, *, mm_per_unit: float, names: list[str] | None = None
                             f"{b}: its short plates would leave {opened[b]} edge(s) open where they meet its other "
                             f"walls ({left.get(b, 0)} without them), so they are read as thick metal, as before "
                             "(SHELL-23).")
+            except WallsFailed as exc:
+                # (the first reading is a good one: a second that stands still loses nothing of it)
+                record["notes"].append(f"Its bodies with open edges were read again without their short plates, and that stopped "
+                                       f"({exc}); the first reading stands, its open edges as they are (SHELL-23).")
             except OutOfBudget:
                 # no time to read it again: the first reading stands, its open edges said
                 record["notes"].append("The work budget left no time to read the bodies with open edges again "
@@ -6806,6 +6838,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         shape, sew_notes, fmap, faces, body_of, solids, names = reading["v"]     # RE-READ
     else:
         # SHELL-15: an IGES file's loose surfaces sewn into solids first
+        _at("reading the part's faces")
         shape, sew_notes = solidify(shape, mm)
         fmap = _map(shape, TopAbs_FACE)
         faces = _faces(shape)
@@ -6820,6 +6853,37 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         if reading is not None:
             reading["v"] = (shape, sew_notes, fmap, faces, body_of, solids, names)
     body_names = [f"Part_{b + 1}" for b in range(len(solids))] or ["Part_1"]
+    middle: dict[int, list[float]] = {}
+
+    def faces_at(ks) -> dict:
+        # these CAD faces, as a stop is told of them: names, parts, middles
+        for k in ks:
+            if k not in middle:
+                middle[k] = [round(float(v) * mm, 4) for v in 0.5 * np.add(*_box(faces[k]))]
+        return {"cad_faces": [names[k] for k in ks], "parts": sorted({body_names[body_of[k]] for k in ks if body_of[k] >= 0}),
+                "at_mm": [middle[k] for k in ks]}
+
+    def each(step: str, make, items: list, place, run, **kw) -> list:
+        """The pieces of one stage (`run`: fork_map, or a kept stage's), each saying where it is while it is made. One that
+        stands still stops the reading there: its place is told, and every piece that was made is kept for the next one."""
+        def one(x):
+            _at(step, place(x))
+            try:
+                return make(x)
+            finally:
+                _at_left()
+        lost: list = []
+        _at(None)
+        got = run(one, items, failed=lost, still_s=STILL_S, **kw)
+        still = [(x, exc) for x, exc in lost if isinstance(exc, Stuck)]
+        if still:
+            raise WallsFailed(f"{step}: {len(still)} of {len(items)} stood still ({still[0][1]})", _together(
+                [place(x) for x, _e in still], step=step, still_s=round(max(e.seconds for _x, e in still), 1),
+                made=len(items) - len(lost), of=len(items)))
+        if lost:
+            raise lost[0][1]
+        return got
+
     if ALL_BODIES in no_plate:
         no_plate = dict.fromkeys(body_names, no_plate[ALL_BODIES])
     notes: list[str] = list(sew_notes)
@@ -6829,6 +6893,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         restored: set[tuple[int, int]] = set(kept_restored)
         partners = dict(kept_partners)
     else:
+        _at("finding the faces that lie opposite each other")
         surface, _f, kinds = fm._brep_surface(shape, mm)
         restored = set()
         partners = sp.ray_partners(surface, restored)
@@ -6872,14 +6937,25 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                 facing = hi <= lo * (1.0 + sp.EVEN_SHARE) and _turn <= sp.PAIR_DEG
         return pair, facing
 
-    readable = [((a, b), rays) for (a, b), rays in partners.items() if body_of[a] == body_of[b] and body_of[a] >= 0]
     out_pairs = [set(map(str, w)) for w in walls_out or []]
-    for pair, facing in _rr_map("pairs", read_pair, readable, [(a, b, rays) for (a, b), rays in readable],
-                                copy=_rr_pair, what="wall pairs"):
+    opposite = [((a, b), rays) for (a, b), rays in partners.items() if body_of[a] == body_of[b] and body_of[a] >= 0]
+    # (a pair left out is not read at all: it may be the very one that stood still)
+    readable = [r for r in opposite if {names[r[0][0]], names[r[0][1]]} not in out_pairs]
+
+    def pair_at(item) -> dict:
+        (a, b), _rays = item
+        return {"walls": [[names[a], names[b]]], **faces_at((a, b))}
+
+    read = iter(each("reading a wall pair", read_pair, readable, pair_at, partial(_rr_map, "pairs"),
+                     keys=[(a, b, rays) for (a, b), rays in readable], copy=_rr_pair, what="wall pairs"))
+    for (a, b), rays in opposite:
+        if {names[a], names[b]} in out_pairs:
+            pairs.append(sp.Pair(a=a, b=b, thickness=float("nan"), spread=float("nan"), rays=rays, even=False,
+                                 why="left out as a wall by the meshing engineer"))
+            continue
+        pair, facing = next(read)
         if facing is not None:
             facing_even[len(pairs)] = facing
-        if (pair.even or pair.tapered) and {names[pair.a], names[pair.b]} in out_pairs:
-            pair.even, pair.tapered, pair.why = False, False, "left out as a wall by the meshing engineer"
         pairs.append(pair)
 
     # SHELL-2b: each even or tapered pair's WALL - the pairs of one thickness whose faces meet (as a sheet, before
@@ -6912,7 +6988,6 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
         # its mid-faces or None for none, fitted, thinnest, thickest, mean, flat datum, wall - own units)
         p = pairs[i]
         clock.check("making the mid-faces")
-        _at("making the mid-face of a wall", walls_at([i]))
         t_u = p.thickness / mm
         got: list = []
         skins = offset_skins(faces[p.a], faces[p.b])
@@ -7015,25 +7090,46 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                                                      and body_names[body_of[pairs[i].a]] in no_plate))
                     for i in walled)
     if kept_mids is None or mid_key not in kept_mids:
+        def piece(i: int) -> tuple:
+            # (all one wall's mid-faces are made from, beside its faces)
+            p = pairs[i]
+            return (p.a, p.b, p.thickness, p.t_min, p.t_max, p.even, p.tapered, facing_even.get(i),
+                    p.tapered and FLAT_TAPER and body_names[body_of[p.a]] not in no_plate,
+                    wall_width.get(i, 0.0) >= p.thickness / mm / fit_width_ratio())
+
+        def whole_mid(i: int) -> tuple:
+            _at(step, walls_at([i]))
+            try:
+                return make_mid(i)
+            finally:
+                _at_left()
+
+        # (the walls made before a stop: used again when nothing they are made from has changed since)
+        made_before = _rr_stage("mid pieces")
+        have = made_before if made_before is not None else {}
+        step = "making the mid-face of a wall"
         lost: list = []
-        made_mids = fork_map(make_mid, walled, what="mid-faces", n_workers=1 if _PLACED[0] else None, failed=lost)
+        own = {i: piece(i) for i in walled}             # (before they are made: a wall is told as it then reads)
+        todo = [i for i in walled if own[i] not in have]
+        _at(None)
+        new = dict(zip(todo, fork_map(whole_mid, todo, what="mid-faces", n_workers=1 if _PLACED[0] else None, failed=lost,
+                                      still_s=STILL_S), strict=True))
         if lost:
             for _i, err in lost:
                 if isinstance(err, OutOfBudget):
                     raise err
+            have.update({own[i]: _own_mid(g) for i, g in new.items() if g is not FAILED})
             raise WallsFailed(f"the mid-face of {len(lost)} wall(s) could not be made ({_join_failure(lost[0][1])})",
-                              walls_at([i for i, _exc in lost])) from lost[0][1]
+                              {**walls_at([i for i, _exc in lost]), "step": step, "made": len(walled) - len(lost), "of": len(walled),
+                               **({"still_s": round(max(waits), 1)} if (waits := [e.seconds for _i, e in lost if isinstance(e, Stuck)])
+                                  else {})}) from lost[0][1]
+        made_mids = [new[i] if i in new else _own_mid(have[own[i]]) for i in walled]
+        have.clear()
         _at(None)
         if kept_mids is not None:
-            import dataclasses
-
-            kept_mids[mid_key] = [(dataclasses.replace(g[0], mids=list(g[0].mids)),
-                                   None if g[1] is None else list(g[1]), *g[2:]) for g in made_mids]
+            kept_mids[mid_key] = [_own_mid(g) for g in made_mids]
     if kept_mids is not None:
-        import dataclasses
-
-        made_mids = [(dataclasses.replace(g[0], mids=list(g[0].mids)), None if g[1] is None else list(g[1]), *g[2:])
-                     for g in kept_mids[mid_key]]
+        made_mids = [_own_mid(g) for g in kept_mids[mid_key]]
     for i, (p, got, fitted, lo_u, hi_u, mean_u, flat_datum, t_u) in zip(walled, made_mids, strict=True):
         pairs[i] = p
         if got is None:
@@ -7061,7 +7157,8 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                else 2.0 * _area(f) / per * mm if per > 0 else float("inf"))
         return width, arc, None if kinds[k] == "plane" else fm.face_radius(f, mm)
 
-    sizes = _rr_map("sizes", face_sizes, list(range(len(faces))), list(range(len(faces))), what="face sizes")
+    sizes = each("measuring a face", face_sizes, list(range(len(faces))), lambda k: faces_at([k]), partial(_rr_map, "sizes"),
+                 keys=list(range(len(faces))), what="face sizes")
     widths = [s[0] for s in sizes]
     arcs = [s[1] for s in sizes]
     radii = [s[2] for s in sizes]
@@ -7149,9 +7246,11 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
             except Exception as exc:  # noqa: BLE001 - raised again where it is asked for
                 return False, f"{type(exc).__name__}: {exc}"
 
-        read_ahead = {id(f): got for f, got in zip(ahead, _rr_map("widest", widest_of, ahead, [hash(f) for f in ahead],
-                                                                  refs=ahead, what="widest places"),
-                                                   strict=True)}
+        owner_of = {id(f): pairs[m.pair] for m in mids for f in (m.face, m.true_face)}
+        read_ahead = {id(f): got for f, got in zip(ahead, each(
+            "finding the widest place of a wall", widest_of, ahead,
+            lambda f: faces_at((owner_of[id(f)].a, owner_of[id(f)].b)) if id(f) in owner_of else {},
+            partial(_rr_map, "widest"), keys=[hash(f) for f in ahead], refs=ahead, what="widest places"), strict=True)}
 
         def widest_place(f) -> float:
             # the read-ahead answer, else read here
@@ -7287,6 +7386,11 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
     seen = TopTools_IndexedMapOfShape()
     sewn_rows = []
 
+    def body_at(b: int) -> dict:
+        # a body's walls, as a stop in its joins is told of them
+        walls = [pairs[m.pair] for m in mids if m.body == b and pairs[m.pair].shell]
+        return {"parts": [body_names[b]], "walls": [[names[p.a], names[p.b]] for p in walls], "cad_faces": [], "at_mm": []}
+
     def join_one(b: int) -> dict:
         # ONE BODY'S JOINS (FORK MAP: the bodies are joined on several cores at once, each exactly as here): its sewn
         # faces, census and notes, and its mid-faces as the joins left them
@@ -7363,8 +7467,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                 m.__dict__.update({k: (list(v) if isinstance(v, list) else v) for k, v in st.items()})
         else:
             _FUSE_FAILED[0] = False
-            _at("joining the walls of a body", {"parts": [body_names[b]], "walls": [
-                [names[pairs[m.pair].a], names[pairs[m.pair].b]] for m in mine][:40], "cad_faces": [], "at_mm": []})
+            _at(JOINING, body_at(b))
             straight = _join_straight(mine, solid, fuzzy, notes, body_names[b])
             census = census_of(*straight)
             chosen, method, ext_straight = straight, "straight", [list(m.extended) for m in mine]
@@ -7410,6 +7513,8 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                         general = _join_general_bounded(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
                                                         patch_alone=alone, deadline_s=deadline, said=did)
                         census_g = census_of(*general)
+                    except Stuck:
+                        raise
                     except TimeoutError as exc:
                         notes.append(f"{body_names[b]}: {exc} (SHELL-11); the joins already made stand.")
                         _clock_decided("the general join was stopped; the joins already made stand", body=body_names[b],
@@ -7455,6 +7560,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
             if method == "general":
                 _FUSE_FAILED[0] = False         # SHELL-34's shortcut is for the straight join's surface only
             # SHELL-35: the passes that close what the joins left open, square corners first
+            _at("closing what the joins of a body left open", body_at(b))
             fused, images, census = _closing_passes(fused, images, census, mine, solid, fuzzy, mm=mm,
                                                     census_of=census_of, notes=notes, body=body_names[b], t_min=t_min,
                                                     clock=clock)
@@ -7495,10 +7601,40 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
     join_by = (clock.started + clock.budget if clock.budget > 0 and len(joined_bodies) > 1 and not _PLACED[0]
                else None)
     late_bodies: list[int] = []
-    for b, got in zip(joined_bodies, fork_map(join_one, joined_bodies, what="bodies", min_items=2,
-                                              worker_mb=JOIN_WORKER_MB, n_workers=1 if _PLACED[0] else None,
-                                              deadline=join_by),
-                      strict=True):
+
+    def body_kept(b: int) -> tuple:
+        # (all one body's joins are made from: its mid-faces, their walls and what every face is)
+        return (b, tuple(m.k for m in mids if m.body == b and pairs[m.pair].shell), tuple(sorted(no_plate.items())), slivers,
+                tuple(roles[k]["role"] for k in range(len(faces)) if body_of[k] == b))
+
+    def same_mids(b: int, refs: list) -> bool:
+        now = [m.true_face for m in mids if m.body == b and pairs[m.pair].shell]
+        return len(now) == len(refs) and all(x.IsSame(y) for x, y in zip(now, refs, strict=True))
+
+    # (the bodies joined before another one stood still: used again when nothing they are made from has changed since)
+    bodies_before = _rr_stage("body pieces")
+    have_bodies = bodies_before if bodies_before is not None else {}
+    joined = {b: g[1] for b in joined_bodies if (g := have_bodies.get(body_kept(b))) is not None and same_mids(b, g[0])}
+    to_join = [b for b in joined_bodies if b not in joined]
+    lost_bodies: list = []
+    refs_of = {b: [m.true_face for m in mids if m.body == b and pairs[m.pair].shell] for b in to_join}
+    keys_of = {b: body_kept(b) for b in to_join}
+    _at(None)
+    joined.update(zip(to_join, fork_map(join_one, to_join, what="bodies", min_items=2, worker_mb=JOIN_WORKER_MB,
+                                        n_workers=1 if _PLACED[0] else None, deadline=join_by, failed=lost_bodies,
+                                        still_s=STILL_S), strict=True))
+    _at(None)
+    if lost_bodies:
+        waits = [e.seconds for _b, e in lost_bodies if isinstance(e, Stuck)]
+        if not waits:
+            raise lost_bodies[0][1]
+        have_bodies.update({keys_of[b]: (refs_of[b], joined[b]) for b in to_join if joined[b] is not FAILED and joined[b] is not LATE})
+        raise WallsFailed(f"{JOINING}: {', '.join(body_names[b] for b, _e in lost_bodies)} stood still ({lost_bodies[0][1]})", _together(
+            [body_at(b) for b, _e in lost_bodies], step=JOINING, still_s=round(max(waits), 1),
+            made=len(joined_bodies) - len(lost_bodies), of=len(joined_bodies)))
+    have_bodies.clear()
+    for b in joined_bodies:
+        got = joined[b]
         if got is LATE:
             late_bodies.append(b)
             continue
@@ -7562,10 +7698,10 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
 
     check_keys = [(hash(m.true_face), pairs[m.pair].a, pairs[m.pair].b, m.t, m.fitted, m.flat, m.t_min, m.t_max)
                   for m in mids]
-    for m, (err, rel, npts, samples) in zip(mids, _rr_map("checks", read_mid, list(range(len(mids))), check_keys,
-                                                          refs=[m.true_face for m in mids],
-                                                          what="mid-face checks"),
-                                            strict=True):
+    for m, (err, rel, npts, samples) in zip(mids, each(
+            "checking a mid-face against its wall", read_mid, list(range(len(mids))),
+            lambda k: walls_at([mids[k].pair]), partial(_rr_map, "checks"), keys=check_keys,
+            refs=[m.true_face for m in mids], what="mid-face checks"), strict=True):
         p = pairs[m.pair]
         worst_rel = max(worst_rel, rel)
         t_lo, t_hi = p.span()
@@ -7681,12 +7817,17 @@ def extract_file(path: Path | str, out_dir: Path | str | None = None, *, mm_per_
             return got
         from meshpipeline.cad.scout import read_cad
 
-        why = (whole_part_out_of_time(limit) if status == "timeout"
-               else f"the mid-surface could not be extracted ({str(got).split(':')[0]})")
+        at = _at_read(out_dir)
+        if status == "timeout":
+            still_s = max(limit, time.time() - at["since"]) if at else limit
+            why, said = whole_part_out_of_time(still_s), f"{at.get('step') or 'reading the part'}: it stood still for {still_s:.0f} s"
+            at = {**at, "still_s": round(still_s, 1)}
+        else:
+            why = said = f"the mid-surface could not be extracted ({str(got).split(':')[0]})"
         logger.warning("shell: %s; the part is meshed solid", why)
         shape = read_cad(Path(path))
         record = solid_record(shape, why)
-        _stopped_at(record, shape, out_dir, why, _at_read(out_dir), mm_per_unit)
+        _stopped_at(record, shape, out_dir, said, at, mm_per_unit)
         _at_clear(out_dir)
         _write(record, _compound([]), out_dir)
         return record
@@ -7778,6 +7919,13 @@ def _extract_and_write(shape, out_dir, *, mm_per_unit: float, budget_s: float | 
     finally:
         _at_clear(out_dir)
         _AT[0] = None
+    try:
+        from meshpipeline.cad.shell_aside import aside
+
+        if got := aside(shape, mm_per_unit=mm_per_unit):
+            record["aside"] = got
+    except Exception as exc:  # noqa: BLE001 - what is only told never costs the shell
+        logger.info("shell: what the file holds beside its bodies was not read (%s)", type(exc).__name__)
     _write(record, surface, out_dir)
     return record, made
 
@@ -7799,6 +7947,8 @@ PART_FILE = "part.brep"
 
 
 def _at(step: str | None, where: dict | None = None) -> None:
+    if step is not None:
+        beat()
     if _AT[0] is None:
         return
     p = Path(_AT[0]) / f"{_AT_FILE}{os.getpid()}.json"
@@ -7809,6 +7959,24 @@ def _at(step: str | None, where: dict | None = None) -> None:
             p.write_text(json.dumps({"step": step, "since": time.time(), **(where or {})}))
     except OSError:
         pass
+
+
+def _at_left() -> None:
+    """This process is done with the piece it was on."""
+    if _AT[0] is not None:
+        (Path(_AT[0]) / f"{_AT_FILE}{os.getpid()}.json").unlink(missing_ok=True)
+
+
+def _together(places: list[dict], **more) -> dict:
+    """The places of several pieces as one stop tells them: each list's entries once, in order; anything else the first's."""
+    out: dict = {}
+    for where in places:
+        for k, v in where.items():
+            if isinstance(v, list):
+                out[k] = [*out.get(k, []), *(x for x in v if x not in out.get(k, []))]
+            else:
+                out.setdefault(k, v)
+    return {**out, **more}
 
 
 def _at_read(out_dir) -> dict:
@@ -7855,22 +8023,33 @@ def child_environment() -> dict[str, str]:
 
 class _Quiet:
     """How long an extraction has stood still: the seconds since its processes last said they moved (fork_map.beat, a
-    file they touch), or since it was started. Without `quiet`, simply since it was started."""
+    file they touch), or since it was started; over once that is past fork_map.still_limit, or fork_map.ASLEEP of the least
+    one when its processes do not work either. Without `quiet`, simply since it was started."""
 
     def __init__(self, path: str, limit_s: float, quiet: bool):
         self.path, self.limit, self.quiet = path, float(limit_s), quiet
-        self.since = time.monotonic()
+        self.since, self.longest = time.monotonic(), 0.0
         self.seen: int | None = None
+        from meshpipeline.sandbox.liveness import Stillness
+        self.sleep = Stillness(ASLEEP * self.limit)
 
-    def over(self) -> bool:
+    def over(self, pid: int | None) -> bool:
         if self.quiet:
+            idle = self.sleep.over(pid)
             try:
                 at = os.stat(self.path).st_mtime_ns
             except OSError:
                 at = None
             if at != self.seen:
+                if self.seen is not None:
+                    self.longest = max(self.longest, time.monotonic() - self.since)
                 self.seen, self.since = at, time.monotonic()
-        return time.monotonic() - self.since >= self.limit
+            if idle and self.still() >= ASLEEP * self.limit:
+                return True
+        return self.still() >= (still_limit(self.longest, self.limit) if self.quiet else self.limit)
+
+    def still(self) -> float:
+        return time.monotonic() - self.since
 
 
 def run_bounded(entry: str, kwargs: dict, deadline_s: float, *, quiet: bool = False) -> tuple[str, object]:
@@ -7894,7 +8073,7 @@ def run_bounded(entry: str, kwargs: dict, deadline_s: float, *, quiet: bool = Fa
         proc = subprocess.Popen([sys.executable, "-c", _CHILD, entry, args, res], stdin=subprocess.DEVNULL,
                                 env=child_environment())
         still = _Quiet(beat, deadline_s, quiet)
-        while proc.poll() is None and not still.over():
+        while proc.poll() is None and not still.over(proc.pid):
             try:
                 proc.wait(timeout=min(1.0, max(0.01, deadline_s)))
             except subprocess.TimeoutExpired:
@@ -8015,7 +8194,7 @@ def run_warm(entry: str, kwargs: dict, deadline_s: float, *, quiet: bool = False
         if proc.poll() is not None:
             _warm_stop()
             return "error", f"ChildExit: the extraction process ended ({proc.returncode}) without a result"
-        if still.over():
+        if still.over(proc.pid):
             _warm_kill(proc)
             _warm_stop()
             return "timeout", None

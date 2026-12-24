@@ -71,8 +71,8 @@ def test_a_trip_is_replayed_once_then_the_run_ran_out_of_time():
 def _kept_run(**over) -> dict:
     """A kept route's run (re-audit 8 tests ROUTE 23): a 2D external flow round a section on cfMesh, with its upload -
     its only rung is its own engine - the owner read by opus_run.owner_of, never a kind-less state."""
-    s = {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
-         "dimensionality": "2D", "geometry": {"ref": KP.upload_ref("section.step")},
+    s = {"job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "input_kind": "body-surface",
+         "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("section.ecxml")},
          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"},
                             {"name": "frontAndBack", "type": "empty"}], **over}
     assert OR.owner_of(s) == OR.OWNER_KEPT
@@ -89,7 +89,8 @@ def _tripped(**over) -> dict:
 
 def _opus_tripped(**over) -> dict:
     """The same trip on Opus's run: a 3D external flow round a hull on snappyHexMesh, with its upload."""
-    s = {**_tripped(**over), "engine": "snappy", "dimensionality": "3D", "geometry": {"ref": KP.upload_ref("hull.step")},
+    s = {**_tripped(**over), "engine": "snappy", "purpose": "external_cfd", "dimensionality": "3D",
+         "geometry": {"ref": KP.upload_ref("hull.step")},
          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
          "executor_failure_facts": {"engine": "snappyHexMesh", "guard": {"where": "snappy", "guard_s": 4000.0}}}
     s.pop(OR.RUN_OWNER)
@@ -187,11 +188,11 @@ def test_the_executor_reads_a_native_run_stopped_at_its_guard(tmp_path):
 
 def test_a_tripped_attempt_is_never_judged_whatever_is_on_disk(tmp_path, monkeypatch):
     from meshpipeline.pipeline import executor as X
-    # a valid-looking mesh is there (a rescue cut short kept "as built"): it is not judged
+    # a valid-looking mesh is there (the mesher wrote one before it was stopped): it is not judged
     (tmp_path / "constant" / "polyMesh").mkdir(parents=True)
     (tmp_path / "constant" / "polyMesh" / "owner").write_text("x")
     (tmp_path / det.STAMP_FILE).write_text(json.dumps(
-        {"guard_trips": [{"where": "cfmesh.rescue", "rule": "TIME-3", "step": "optimised"}]}))
+        {"guard_trips": [{"where": "cfmesh", "rule": "TIME-3", "step": "optimised"}]}))
 
     class _Pub:
         async def astage(self, *a, **k): pass
@@ -207,7 +208,7 @@ def test_a_tripped_attempt_is_never_judged_whatever_is_on_disk(tmp_path, monkeyp
                                        "openfoam_workspace": str(tmp_path)}))
     assert out["executor_success"] is False
     assert out["executor_failure_cause"] == FailureCause.ENGINE_TIMED_OUT.value
-    assert out["executor_failure_facts"]["guard"]["where"] == "cfmesh.rescue"
+    assert out["executor_failure_facts"]["guard"]["where"] == "cfmesh"
     assert G.route_after_executor({**_kept_run(), **out, "retry_count": 1}) == "node_guard_replay"
 
 
@@ -220,27 +221,20 @@ def test_the_waits_are_guards_far_above_the_work_they_wait_for():
     assert engine_fallback.ORDER_WAIT_S >= 900.0
 
 
-# TIME-13: a step its own guard stopped does the same planned work on the same mesh when run again
-
-def test_a_trip_that_would_repeat_on_a_replay_is_not_replayed():
-    """abc 99768: the passage optimiser tripped its own 316 s guard, was run again unchanged and tripped at 316 s
-    again (~12 minutes spent on a replay that could not end otherwise)."""
-    assert W.after_trip({"replays": 0, "same_on_replay": True}) == (W.RAN_OUT_OF_TIME, "TIME-13")
-    assert W.after_trip({"replays": 0, "same_on_replay": False}) == (W.REPLAY, "TIME-3")
-    same = _tripped(executor_failure_facts={"engine": "cfmesh", "guard": {
-        "where": "cfmesh.rescue", "step": "optimised", "guard_s": 316.0, "planned_s": 105.6, "same_on_replay": True}})
-    assert G.route_after_executor(same) == G.END
-    # a trip that says nothing of the kind (an infrastructure stop as before) is replayed once, as before
-    assert G.route_after_executor(_tripped()) == "node_guard_replay"
-
-
-# TIME-14: a trip inside one passage's rescue belongs to that step, not the attempt
-
-def test_a_passage_rescue_trip_does_not_stop_the_attempt_s_finished_mesh_being_judged(tmp_path):
-    """abc 99768 (c2e13_p34d): the passage optimiser's trip sat in the record; the attempt went on, finished its mesh
-    (worst cell 85.4 degrees) and the executor threw it away as "an infrastructure stop, nothing judged"."""
-    from meshpipeline.pipeline import executor as X
-    det.note_guard_trip("cfmesh.rescue", workspace=tmp_path, rule=W.TIME_PASSAGE_STEP, step="optimised",
-                        guard_s=316.0, same_on_replay=True)
-    assert X._guard_trip({"engine": "cfmesh"}, tmp_path) == {}
-    assert not W.ends_attempt({"rule": "TIME-14"}) and W.ends_attempt({"rule": "TIME-3"})
+def test_a_trip_that_kept_a_valid_mesh_does_not_end_the_attempt():
+    # TIME-3 where nothing valid is in hand, TIME-8 where a valid mesh was kept: that attempt goes on to its checks
+    from meshpipeline.contracts.work_limits import (
+        TIME_JOB_GUARD,
+        TIME_KEEP_VALID,
+        TIME_TRIP,
+        TIME_WAIT,
+        ends_attempt,
+    )
+    from meshpipeline.pipeline.executor import _attempt_ending
+    assert ends_attempt({"where": "passage.flow", "rule": TIME_TRIP})
+    assert ends_attempt({"where": "builder", "rule": TIME_JOB_GUARD})
+    assert ends_attempt({"where": "snappy"})
+    assert not ends_attempt({"where": "engine_ladder", "rule": TIME_WAIT}) and not ends_attempt(None)
+    kept = {"where": "passage.flow", "rule": TIME_KEEP_VALID, "kept": "as built"}
+    ending = {"where": "passage.flow", "rule": TIME_TRIP}
+    assert not ends_attempt(kept) and _attempt_ending([kept]) == [] and _attempt_ending([kept, ending]) == [ending]

@@ -245,7 +245,7 @@ async def node_reviewer(state: PipelineState) -> dict:
                                workspace=workspace, spec=spec)
                  if state.get("executor_success") is True else "")
     # THE SAME MESH, SHOWN THE SAME EVIDENCE, IS NEVER JUDGED TWICE. A second look could only re-roll
-    # the verdict (job 4d8b318d failed 59.6% layer coverage on attempt 1 and passed the same 59.6% on
+    # the verdict (a job failed 59.6% layer coverage on attempt 1 and passed the same 59.6% on
     # attempt 3). A rerun after a review that reached no verdict, and a dispute, are judged afresh.
     _reused = (None if rerun or state.get("user_dispute") or not _evidence else
                next((h for h in reversed(_history) if h.get("evidence_key") == _evidence
@@ -443,7 +443,6 @@ async def node_reviewer(state: PipelineState) -> dict:
                 provider_call=llm_router.call_reviewer_with_tools,
                 max_rounds=rcfg.REVIEWER_MAX_ROUNDS, # budget, -capped at pipeline in-loop
                 total_timeout_s=rcfg.REVIEWER_TOTAL_TIMEOUT_SECONDS,
-                pipeline_deadline_epoch=state.get("pipeline_deadline_epoch"),
                 job_id=job_id, user_id=inputs.user_id, publish=_publish, obligations=obligations,
                 attempt=inputs.retry_count, rerun=inputs.rerun,
                 user_dispute=inputs.user_dispute, dispute_phase=inputs.dispute_phase,
@@ -604,7 +603,7 @@ def _history_entry(*, attempt: int, workspace: Path, evidence_key: str, verdict:
                    engine: str = "", engine_params=None) -> dict:
     # THE ENGINE THAT BUILT THIS MESH, and its parameters: a run that switched engines and then
     # delivers this attempt (application/review_delivery) must deliver it under its own engine -
-    # job 0d0fc370 delivered snappy's attempt 1 under cfMesh's name and every upload was refused.
+    # a job delivered snappy's attempt 1 under cfMesh's name and every upload was refused.
     return {"attempt": int(attempt), "workspace": str(workspace), "evidence_key": evidence_key,
             "verdict": verdict, "findings": findings, "feedback": feedback[:4000],
             "requirement_caveats": list(requirement_caveats or []),

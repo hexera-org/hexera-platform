@@ -204,3 +204,75 @@ def test_a_pool_whose_children_are_all_killed_still_gives_the_answer_and_forks_n
     assert fmod.workers(1000) == 1
     again = fmod.fork_map(lambda x: (x, os.getpid()), list(range(30)), n_workers=4)
     assert again == [(x, parent) for x in range(30)]   # the second attempt: no pool, no fork
+
+
+def test_a_piece_that_stands_still_is_stopped_alone_and_every_other_one_is_kept():
+    import time
+
+    def one(x):
+        if x == 5:
+            time.sleep(60)
+        return x + 1
+
+    failed: list = []
+    t0 = time.monotonic()
+    got = fmod.fork_map(one, list(range(30)), n_workers=4, failed=failed, still_s=0.5)
+    assert time.monotonic() - t0 < 20
+    assert [x for x, _why in failed] == [5] and isinstance(failed[0][1], fmod.Stuck) and failed[0][1].seconds >= fmod.ASLEEP * 0.5
+    assert got[5] is fmod.FAILED and [g for i, g in enumerate(got) if i != 5] == [x + 1 for x in range(30) if x != 5]
+    assert not fmod.pool_off()                          # (stopped here, not killed for memory: the next stage still forks)
+
+
+def test_a_slow_piece_that_moves_is_waited_for():
+    import time
+
+    def one(x):
+        for _ in range(8 if x == 2 else 1):
+            time.sleep(0.2)
+            fmod.beat()
+        return x
+
+    assert fmod.fork_map(one, list(range(6)), n_workers=3, failed=[], still_s=0.7) == list(range(6))
+
+
+def test_a_busy_quiet_piece_is_given_more_time_than_one_that_does_nothing():
+    """Both quiet for as long, after a slow stretch the work came back from: the busy one ends its work, the sleeping one is
+    stopped at the least wait, before the watch that ends the whole build at it."""
+    import time
+
+    def one(x):
+        t0 = time.monotonic()
+        if x == 0:
+            while time.monotonic() - t0 < 0.9:          # (a slow stretch: the wait grows to 3 x it)
+                sum(range(1000))
+            fmod.beat()
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 1.6:
+                sum(range(1000))
+        elif x == 1:
+            time.sleep(1.0)
+            fmod.beat()
+            time.sleep(60)
+        return x
+
+    failed: list = []
+    t0 = time.monotonic()
+    got = fmod.fork_map(one, [0, 2, 3, 4], n_workers=2, failed=failed, still_s=1.0)
+    assert got == [0, 2, 3, 4] and not failed
+    got = fmod.fork_map(one, [1, 2, 3, 4], n_workers=2, failed=failed, still_s=1.5)
+    assert [x for x, _why in failed] == [1] and failed[0][1].seconds < 2.5 and got[1:] == [2, 3, 4]
+    assert time.monotonic() - t0 < 20
+
+
+def test_without_a_place_for_failed_ones_a_piece_that_stands_still_is_raised_with_its_time():
+    import time
+
+    with pytest.raises(fmod.Stuck, match="stood still for"):
+        fmod.fork_map(lambda x: time.sleep(60 if x == 1 else 0), list(range(4)), n_workers=2, still_s=0.3)
+
+
+def test_the_quiet_a_work_may_have_grows_with_its_own_slowest_stretch_and_ends_before_the_builds_watch():
+    from meshpipeline.engineer.routes.base import STALL_S
+
+    assert fmod.still_limit(0.0) == fmod.STILL_S and fmod.still_limit(200.0) == fmod.STILL_TIMES * 200.0
+    assert fmod.still_limit(1e9) == fmod.MOST_STILL_S < STALL_S

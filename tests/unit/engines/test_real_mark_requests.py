@@ -114,19 +114,6 @@ def test_c3_a_reading_that_says_finer_for_the_coarser_button_is_overruled():
     assert e["what"] == "coarser"
 
 
-def test_c4_better_quality_is_no_size_anywhere():
-    req, _na, notes = _read("c4")
-    assert req["local"] == []                                           # nothing sized at the mark
-    assert not any(r.get("field") == "local" for r in req["rows"])
-    assert [(e["mark"], e["kind"]) for e in req[MR.MARK_UNSIZED]] == [(1, "quality")]
-    (line,) = MR.unsized_words(req)
-    assert "better element shapes" in line and "no element size was set" in line and "anywhere else" not in line
-    # nor may the parts reader size a part from those words
-    ps = {"status": "used", "entries": [{"parts": ["Part_1"], "ask": "refine", "quote": "better quality here"},
-                                        {"parts": ["Part_2"], "ask": "size", "quote": "3 mm on the bracket"}]}
-    assert [e["quote"] for e in PS.without_unsized_marks(ps, notes)["entries"]] == ["3 mm on the bracket"]
-
-
 def test_c4_a_size_read_for_the_whole_mesh_from_a_quality_mark_is_dropped():
     bad = _blank(sizes=[{"what": "global", "value": 9.2, "unit": "mm", "quote": "better quality here"}])
     from meshpipeline.contracts.user_notes import clean, own_notes
@@ -149,5 +136,3 @@ def test_a_change_counts_only_when_measured_far_enough_the_way_asked():
     assert MM.judge(1.9, 9.2, "finer") == "other_way"
     # a size not measured on either mesh is never said as a change
     assert MM.judge(None, 2.1, "finer") == "unknown"
-
-

@@ -77,15 +77,15 @@ def test_no_picture_no_picture_parts(monkeypatch):
     assert UP.TOLD not in json.dumps(content)
 
 
-def test_at_most_four_pictures_the_newest(monkeypatch):
+def test_at_most_one_message_s_pictures_the_newest(monkeypatch):
     _store(monkeypatch, range(1, 7))
     state = _state(UN.make("old", source=UN.SOURCE_CONSOLE, attachments=[_pic(1), _pic(2)]),
                    UN.make("mid", source=UN.SOURCE_CONSOLE, attachments=[_pic(3)]),
                    UN.make("new", source=UN.SOURCE_CONSOLE, attachments=[_pic(4), _pic(5), _pic(6)]))
     _out, content = _ask(monkeypatch, state)
     shown = [_decoded(p) for p in content if p["type"] == "image_url"]
-    assert len(shown) == UP.MAX_PICTURES == 4
-    assert shown == [b"PNG-3", b"PNG-4", b"PNG-5", b"PNG-6"]          # the newest four, in the notes' order
+    assert len(shown) == UP.MAX_PICTURES
+    assert shown == [b"PNG-1", b"PNG-3", b"PNG-4", b"PNG-5", b"PNG-6"]          # the newest, in the notes' order
 
 
 def test_a_picture_that_cannot_be_read_or_has_no_session_is_left_out_and_the_reading_goes_on(monkeypatch):

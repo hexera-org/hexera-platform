@@ -3,7 +3,7 @@
 # chat, never found by the engine after the user has approved it.
 # Boundaries: pure over the submission's args, the check's stored facts and the confirmed form. It
 # reads no store and calls no model; the executor hands it what it read. Nothing measured: nothing said.
-"""What this catches (real path on dev-areen, 2026-10-28, and job dce77409 before it):
+"""What this catches (real path on dev-areen, 2026-10-28, and a job before it):
 
 - A SYMMETRY PLANE ON A WHOLE BODY. The user asked for symmetry, the chat agreed, and the run
   stopped before meshing: "the geometry is not a half-model - it has no coplanar cut face".

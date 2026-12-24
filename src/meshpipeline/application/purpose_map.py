@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from meshpipeline.contracts.element_words import HEX_WORDS
@@ -203,14 +203,6 @@ def analysis_of(text: str) -> str:
     return ""
 
 
-#: SHSTAGE-1: HOW THE PART IS MESHED, when the user's words say it ("Mesh as" on the FEA stage). A shell
-#: is the part's mid-surface meshed with plate elements; a solid is the part's volume meshed with
-#: tetrahedra. Said words set the choice with no follow-up question; "" when the words do not say.
-MESH_SHELL, MESH_SOLID = "shell", "solid"
-#: MIXED-4: shell where thin, solid where thick - never read from words, offered or recommended (a shell is meshed only
-#: when the user's words ask for one); kept for confirmations stored before it left the stage
-MESH_MIXED = "mixed"
-MESH_AS_SAID = (MESH_SHELL, MESH_SOLID)
 #: Words for a shell model (an FEA engineer's: "2D elements", Femap's CQUAD4, a plate model).
 #: Only words that ASK for elements or a mesh type count: "a thin plate part" or "a thin sheet metal bracket" describe
 #: the part and say nothing about how to mesh it.
@@ -230,96 +222,6 @@ _SOLID_WORDS = _rx(
     r"\bsolid\b(?! (mechanics|part\b))(?!works)", r"\bsolid (mesh|model|elements?)\b",
     r"\b3-?d (mesh|elements?|tets?|tetra\w*|hex\w*|bricks?|solid)\b", r"\btets?\b", r"\btetra(s|hedral?|hedra|hedrons?)?\b",
     HEX_WORDS, r"\bc3d\d+\w*\b", r"\bctetra\b", r"\bsolid ?18[57]\b")
-#: A word that takes the next one back ("no tets", "not a solid mesh"): the words are then left to
-#: the paraphrase reading, never read as the word they deny.
-_NEGATED = _rx(r"\b(no|not|without|never|don'?t|do not|instead of|rather than|avoid)\b(\s+\w+){0,3}?\s+"
-               r"(shells?|2-?d|mid-?surfaces?|plates?|solids?|3-?d|tets?|tetra\w*|" + HEX_WORDS + r")\b")
-
-
-@dataclass(frozen=True)
-class MeshAsReading:
-    """What the words say about meshing the part as a shell or a solid. `value` is "shell", "solid"
-    or "" (nothing said); `by` is "table" (the fixed word table), "model" (a paraphrase the model
-    read, checked against the allowed values) or ""; `unsure` marks words the table could not read
-    alone (both kinds, or a word taken back) - the only words handed to the model."""
-
-    value: str = ""
-    by: str = ""
-    why: str = ""
-    unsure: bool = False
-
-
-#: NOTE-spec7: A SHELL ASKED WITH SOME OF THE PART KEPT SOLID IS A SHELL. The house rule (22 Nov): a shell is
-#: asked, what can be shelled is shell and the thick regions (or the bodies the words name) stay solid in the same
-#: mesh. "Shell every panel, keep thick regions solid" named both kinds, so the table left it to the model, whose
-#: prompt answered "none" for both - and the customer got a 4.5 M-element solid with no word (9 Dec, satellite).
-#: A solid word is such a qualifier when its clause keeps something solid (keep, stay, remain, leave), says where
-#: (thick, the rest, except, what cannot be a shell), or binds it to a named body ("a hexa bottom plate", "CHEXA for
-#: the fittings") with no shell word in the same clause.
-_CLAUSES = re.compile(r"[.;,:\n()]|\s-\s|\b(?:and|but|while|with|whereas|then)\b", re.I)
-_KEEP_SOLID = _rx(
-    r"\b(keep|keeps|kept|keeping|leave|leaves|left|leaving|stay|stays|stayed|staying|remain|remains|remaining|"
-    r"retain|retains|retained|retaining)\b",
-    r"\b(thick|thicker|thickest|chunky|bulky|massive|stocky)\b",
-    r"\b(the rest|everything else|all (the )?others?|all other|otherwise|elsewhere|anything else)\b",
-    r"\b(except|apart from|other than|excluding|save for)\b",
-    r"\b(can'?t|cannot|can not|could ?n[o']t|unable|impossible|not possible|too)\b")
-#: bodies or regions a solid word may be bound to (never the whole part: "solid mesh of the part" is the part)
-_BODY_NOUNS = _rx(
-    r"\b(plates?|base|baseplate|bottom|top|lid|blocks?|brackets?|bolts?|screws?|fasteners?|nuts?|washers?|inserts?|"
-    r"bosses|boss|lugs?|hubs?|shafts?|pins?|frames?|fittings?|flanges?|ribs?|cores?|castings?|mounts?|housings?|"
-    r"regions?|areas?|sections?|features?|corners?|joints?|welds?|beams?|struts?|posts?|columns?|rails?|spacers?|"
-    r"standoffs?|brackets?|interfaces?|clamps?)\b")
-#: "what cannot be a shell" says where a shell stops, it takes no shell back
-_CANNOT_BE_SHELL = re.compile(r"\b(can'?t|cannot|can not|could ?n[o']t|won'?t|will not)\s+(be\s+)?(made\s+)?(into\s+)?"
-                              r"(an?\s+)?(shell\w*|mid-?surface\w*|plates?)\b", re.I)
-
-
-def _kept_solid_clause(clause: str) -> bool:
-    """Whether a clause's solid words keep something solid inside a shell ask (NOTE-spec7), never the whole part."""
-    if _KEEP_SOLID.search(clause):
-        return True
-    return bool(_BODY_NOUNS.search(clause)) and not _SHELL_WORDS.search(clause)
-
-
-def solid_is_kept(text: str) -> bool:
-    """NOTE-spec7: every solid word in the words sits in a clause that keeps part of the model solid inside a shell
-    ask ("keep thick regions solid", "the bottom plate as hex", "solid where thick") - the words ask for a shell."""
-    said = " ".join(str(text or "").split())
-    clauses = [c for c in _CLAUSES.split(said) if c and c.strip()]
-    hit = [c for c in clauses if _SOLID_WORDS.search(c)]
-    return bool(hit) and all(_kept_solid_clause(c) for c in hit) \
-        and any(_SHELL_WORDS.search(c) and not _SOLID_WORDS.search(c) for c in clauses)
-
-
-def mesh_as_of(text: str) -> MeshAsReading:
-    """SHSTAGE-1: THE FIXED WORD TABLE. Shell words alone set Shell, solid words alone set Solid; a shell asked with
-    some of the part kept solid is Shell (NOTE-spec7); both kinds otherwise, or a word taken back ("no tets"), leave
-    it to the paraphrase reading (`unsure`)."""
-    said = " ".join(str(text or "").split())
-    if not said:
-        return MeshAsReading()
-    shell, solid = _hits(_SHELL_WORDS, said), _hits(_SOLID_WORDS, said)
-    if _NEGATED.search(_CANNOT_BE_SHELL.sub(" ", said)):
-        return MeshAsReading(why="taken back: " + ", ".join(_hits(_NEGATED, said)), unsure=True)
-    if shell and not solid:
-        return MeshAsReading(value=MESH_SHELL, by="table", why="shell words: " + ", ".join(shell))
-    if solid and not shell:
-        return MeshAsReading(value=MESH_SOLID, by="table", why="solid words: " + ", ".join(solid))
-    if shell and solid and solid_is_kept(said):
-        return MeshAsReading(value=MESH_SHELL, by="table",
-                             why="a shell, with some kept solid: " + ", ".join(shell + solid))
-    if shell and solid:
-        return MeshAsReading(why="both: " + ", ".join(shell + solid), unsure=True)
-    return MeshAsReading(why="no mesh-as words")
-
-
-def mesh_as_answer(value) -> str:
-    """A model's or a form's answer, checked against the allowed values: "shell", "solid", or ""."""
-    v = str(value or "").strip().lower().strip(".\"' ")
-    return v if v in MESH_AS_SAID else ""
-
-
 def _topology(text: str) -> str:
     from meshpipeline.application.flow_kind import topology_of_words
 
@@ -467,8 +369,8 @@ def _answer_to(messages, asked: str) -> str:
     return ""
 
 
-#: THE ANALYSIS OPUS READ IN THE USER'S WORDS for a part it hands to an older route (its set_route with opus_meshes
-#: false), and for any part before the plan's record was kept (application/plan_record), on the user's own message under
+#: THE ANALYSIS OPUS READ IN THE USER'S WORDS for a part from before the plan's record was kept
+#: (application/plan_record), on the user's own message under
 #: this key: the route is then what Opus understood, whatever words said it - no pattern
 #: reads that message again. Each value's route, flow kind and the plain line the naming gets (it reads words only).
 ANALYSIS_SET = "analysis_set"
@@ -478,18 +380,6 @@ SET_ANALYSES = {
     "internal_cfd": (ROUTE_FLOW, "internal", "This is CFD: internal flow through it."),
     "cfd": (ROUTE_FLOW, "", "This is CFD."),
 }
-
-
-def with_analysis(messages, analysis: str) -> list:
-    """The conversation with `analysis` (a SET_ANALYSES key) kept on the user's latest message; as it was for ""."""
-    out = list(messages or [])
-    if analysis not in SET_ANALYSES:
-        return out
-    at = next((i for i in range(len(out) - 1, -1, -1) if isinstance(out[i], dict) and out[i].get("role") == "user"),
-              None)
-    if at is not None:
-        out[at] = {**out[at], ANALYSIS_SET: analysis}
-    return out
 
 
 def _set_reading(message: Mapping) -> PurposeReading | None:
@@ -585,9 +475,6 @@ def choices_for(reply: str) -> list[dict]:
     return []
 
 
-#: THE HOLD LINE an FEA part is checked under (after the drawing mark, which the intake never
-#: reads as declared and the console holds the chat box on).
-FEA_HOLD = "checking your part. It goes on by itself once the check is done; anything it needs from you is asked here."
 #: Said with the hold for heat in a solid part, which version 1 does not mesh as its own kind yet.
 HEAT_IN_SOLID_NOTE = ("Heat moving through a solid part is coming soon. For now it is meshed as for "
                       "static stress: the same solid mesh, with every face named.")
@@ -605,95 +492,33 @@ def coming_soon_note(analysis: str) -> str:
 
 
 #: THE HOLD LINE ON THE AI MESH ENGINEER'S FEA SOLID: only the state. The engineer talks next, so nothing "goes on by
-#: itself" and nothing "will show on the right" (live run 1, 15 Dec); a sentence the model wrote replaces it.
+#: itself" and nothing "will show on the right"; a sentence the model wrote replaces it.
 FEA_SOLID_HOLD = "checking your part."
 
 
-def fea_hold_text(reading: PurposeReading, *, solid: bool = False) -> str:
+def fea_hold_text(reading: PurposeReading) -> str:
     """What the chat says while an FEA part is checked, after the drawing mark: the hold line, and
-    a plain note when what the words ask for is not in V1 yet. `solid`: the engineer's FEA solid (the short line)."""
+    a plain note when what the words ask for is not in V1 yet."""
     note = HEAT_IN_SOLID_NOTE if reading.heat_in_solid else coming_soon_note(reading.analysis)
-    return (FEA_SOLID_HOLD if solid else FEA_HOLD) + (f" {note}" if note else "")
-
-
-def solid_fea(reading: PurposeReading | None, messages: Sequence | None) -> bool:
-    """Whether the words make this the AI mesh engineer's FEA solid: the FEA route, and no shell asked for."""
-    if reading is None or reading.route != ROUTE_FEA:
-        return False
-    words = " ".join(str(m.get("content") or "") for m in messages or ()
-                     if isinstance(m, Mapping) and m.get("role") == "user")
-    return mesh_as_of(words).value not in (MESH_SHELL, MESH_MIXED)
-
+    return FEA_SOLID_HOLD + (f" {note}" if note else "")
 
 
 # ----------------------------------------------------------------------------------- Opus's route, before the plan step
 #: OPUS SETS THE ROUTE (older-routes clean-out, 19 Dec; decision 3, 20 Dec): on an uploaded part the word patterns above
 #: never decide whose part it is, nor its route: Opus's set_route (engineer/ws_tools/route_set) keeps what it read on
-#: the plan's record (application/plan_record), and a part it hands over on the user's own message (ANALYSIS_SET): every
-#: reader of the route then agrees - the part check's stage, the intake, and who answers. OPUS_OFF
-#: beside it: Opus read a route it does not mesh (a shell or shell + solid, 2D plane stress, a 2D flow, a drawing, an
-#: ECXML model's electronics cooling); the older route answers, with the analysis Opus read, and reads the words by its
-#: own rules.
-OPUS_OFF = "opus_off"
-#: beside OPUS_OFF: the 2D case Opus read (set_route two_d, wave 4 decision 4) - a 2D flow or a 2D plane-stress model
-DIMENSIONALITY_SET, TWO_D = "dimensionality_set", "2D"
+#: the plan's record (application/plan_record); a session from before that record carries it on a message (ANALYSIS_SET).
 #: what the pre-filter says of a conversation before its plan step: Opus's FEA solid, Opus's CFD (through or around
-#: known), Opus with the purpose still open (it asks), or not Opus's (an older route answers)
-OPUS_FEA, OPUS_CFD, OPUS_UNSAID, OPUS_NOT = "fea", "cfd", "unsaid", "off"
-
-
-def _latest_user(messages) -> int | None:
-    return next((i for i in range(len(messages) - 1, -1, -1)
-                 if isinstance(messages[i], Mapping) and messages[i].get("role") == "user"), None)
-
-
-def with_route_set(messages, analysis: str, *, opus: bool = True, dimensionality: str = "") -> list:
-    """The conversation with Opus's set_route kept on the user's latest message: `analysis` (a SET_ANALYSES key) under
-    ANALYSIS_SET, and OPUS_OFF when Opus said the part is not its to mesh (cleared when it says it is). `dimensionality`
-    "2D": Opus read a 2D case (a 2D flow, a 2D plane-stress model) - kept under DIMENSIONALITY_SET, always with OPUS_OFF
-    (Opus makes no 2D mesh: the kept 2D route sets it up). As it was for an analysis that is not a SET_ANALYSES key."""
-    out = with_analysis(messages, analysis)
-    at = _latest_user(out) if analysis in SET_ANALYSES else None
-    if at is None:
-        return out
-    two_d = str(dimensionality or "").strip().upper() == TWO_D
-    row = {k: v for k, v in out[at].items() if k not in (OPUS_OFF, DIMENSIONALITY_SET)}
-    if two_d:
-        row = {**row, DIMENSIONALITY_SET: TWO_D}
-    out[at] = row if opus and not two_d else {**row, OPUS_OFF: True}
-    return out
-
-
-def two_d_set(messages) -> bool:
-    """Whether the route Opus set last is a 2D case it handed to the kept 2D route (set_route with two_d): the part
-    check's confirmation then leaves it to the older intake's own 2D questions (agents/intake/flow.owned), never the
-    questionnaire's 3D plan, so the part stays off Opus (engineer_chat.owns). False once a later message handed the part
-    back to Opus (_opus_set)."""
-    kept = _opus_set(messages)
-    return kept is not None and bool(kept.get(OPUS_OFF)) and kept.get(DIMENSIONALITY_SET) == TWO_D
-
-
-def _route_back_to_opus(text: str) -> bool:
-    """On a part an older route answers (Opus said OPUS_OFF), whether a later message of the user's asks for what Opus
-    meshes: a flow named outright, or a solid mesh ("make it a solid instead"). Read only off Opus's parts (the older
-    route reads words by rule there); the next message is then Opus's again, and Opus reads it. KEPT ON PURPOSE (wave 3,
-    re-audit #2 application R9): it never decides anything on Opus's part - it only hands a message back, and Opus
-    decides; without it a kept-route part whose user asks for a flow mesh would be answered by the older intake. A
-    word-free way back needs Opus to read every message on a kept route (owner's call)."""
-    return named_analysis(text).route == ROUTE_FLOW or mesh_as_of(text).value == MESH_SOLID
+#: known), or Opus with the purpose still open (it asks)
+OPUS_FEA, OPUS_CFD, OPUS_UNSAID = "fea", "cfd", "unsaid"
 
 
 def _opus_set(messages) -> Mapping | None:
-    """The user message carrying the route Opus set last (ANALYSIS_SET, with OPUS_OFF or not): None when Opus set none,
-    or when it said OPUS_OFF and a later message asks for what Opus meshes (_route_back_to_opus). A later message
-    never takes back a route Opus meshes: Opus reads every message on its part and sets the route again itself."""
+    """The user message carrying the route Opus set last (ANALYSIS_SET); None when Opus set none."""
     users = [m for m in messages or [] if isinstance(m, Mapping) and m.get("role") == "user"
              and str(m.get("content") or "").strip()]
     for i in range(len(users) - 1, -1, -1):
         if _set_reading(users[i]) is None:
             continue
-        if users[i].get(OPUS_OFF) and any(_route_back_to_opus(str(m.get("content") or "")) for m in users[i + 1:]):
-            return None
         return users[i]
     return None
 
@@ -702,15 +527,12 @@ def opus_route(messages) -> tuple[str, PurposeReading]:
     """THE ROUTE BEFORE THE PLAN STEP, AS OPUS SET IT (decision 3, 20 Dec): which of Opus's routes the conversation is
     on (OPUS_*), with the reading Opus kept (set_route: ANALYSIS_SET). No word table reads the
     user's words here: they are Opus's. Nothing set is OPUS_UNSAID (Opus reads the words, sets the route or asks);
-    OPUS_OFF on Opus's message is OPUS_NOT (the older route answers - a shell, shell + solid, 2D plane stress, a
-    drawing); FEA is Opus's FEA solid; a flow with its kind set is OPUS_CFD, a flow with through or around not set yet
+    FEA is Opus's FEA; a flow with its kind set is OPUS_CFD, a flow with through or around not set yet
     is OPUS_UNSAID (Opus asks). A whole thermal model or a drawing is told apart by its file, before this is read."""
     kept = _opus_set(messages)
     if kept is None:
         return OPUS_UNSAID, PurposeReading(why="nothing set by Opus yet")
     reading = _set_reading(kept) or PurposeReading()
-    if kept.get(OPUS_OFF):
-        return OPUS_NOT, reading
     return _kind(reading), reading
 
 
@@ -728,11 +550,8 @@ def set_route_of(analysis: str) -> tuple[str, PurposeReading]:
 
 
 __all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "ANALYSIS_QUESTION", "ASK_DOMAIN",
-           "ASK_THERMAL", "COMING_SOON", "DOMAIN_QUESTION", "ELECTRONICS_NOTE", "FEA_HOLD",
-           "HEAT_IN_SOLID_NOTE", "MESH_AS_SAID", "MESH_MIXED", "MESH_SHELL", "MESH_SOLID", "MeshAsReading",
-           "FEA_SOLID_HOLD", "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS", "ROUTE_FEA",
+           "ASK_THERMAL", "COMING_SOON", "DOMAIN_QUESTION", "ELECTRONICS_NOTE", "HEAT_IN_SOLID_NOTE", "FEA_SOLID_HOLD", "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS", "ROUTE_FEA",
            "ROUTE_FLOW", "THERMAL_QUESTION", "V1_ANALYSES", "analysis_of", "choices_for",
-           "coming_soon_note", "fea_hold_text", "mesh_as_answer", "mesh_as_of", "question_asked", "read_purpose",
-           "reading_for", "set_analysis_line", "solid_fea", "with_analysis",
-           "DIMENSIONALITY_SET", "OPUS_CFD", "OPUS_FEA", "OPUS_NOT", "OPUS_OFF", "OPUS_UNSAID", "TWO_D", "opus_route",
-           "set_route_of", "two_d_set", "with_route_set"]
+           "coming_soon_note", "fea_hold_text", "question_asked", "read_purpose",
+           "reading_for", "set_analysis_line", "OPUS_CFD", "OPUS_FEA", "OPUS_UNSAID", "opus_route",
+           "set_route_of"]

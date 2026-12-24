@@ -55,87 +55,6 @@ def previous_mesh(ws: Path, job_id: str) -> Path | None:
 #: the previous job's plan, read from its delivered case bundle (engines/gmsh/spec: gmsh_case.tar.gz)
 PLAN = "fea_plan.json"
 BUNDLE = "gmsh_case.tar.gz"
-#: the most of a bundle read to find the plan in it (compressed bytes; a bundle streamed in recipe order has the decks
-#: first) and the largest bundle downloaded whole when it cannot be streamed
-PLAN_READ_MAX = 768 * 1024 * 1024
-PLAN_FILE_MAX = 32 * 1024 * 1024
-
-
-def _plan_from_tar(fileobj) -> dict | None:
-    import json
-    import tarfile
-
-    with tarfile.open(fileobj=fileobj, mode="r|gz") as tar:
-        for m in tar:
-            if m.isfile() and m.name.rsplit("/", 1)[-1] == PLAN and m.size <= PLAN_FILE_MAX:
-                f = tar.extractfile(m)
-                got = json.loads(f.read().decode("utf-8")) if f is not None else None
-                return got if isinstance(got, dict) else None
-    return None
-
-
-class _Capped:
-    """A stream that ends after `cap` bytes."""
-
-    def __init__(self, raw, cap: int):
-        self.raw, self.left = raw, int(cap)
-
-    def read(self, n: int = -1) -> bytes:
-        if self.left <= 0:
-            return b""
-        n = self.left if n is None or n < 0 else min(n, self.left)
-        b = self.raw.read(n)
-        self.left -= len(b)
-        return b
-
-
-def previous_plan(ws: Path, job_id: str) -> dict | None:
-    """AI-fea-10: the fea_plan.json the job a change was asked on (`job_id`) was meshed from, read out of its delivered
-    case bundle (streamed and left as soon as the plan is read; else downloaded whole when small enough) and kept beside
-    its mesh in the workspace; None when it cannot be had (never raises)."""
-    import json
-
-    if not job_id:
-        return None
-    d = Path(ws) / PREV_DIR / str(job_id)[:64]
-    if (d / PLAN).is_file():
-        try:
-            got = json.loads((d / PLAN).read_text())
-            return got if isinstance(got, dict) else None
-        except (OSError, ValueError):
-            return None
-    key = f"jobs/{job_id}/{BUNDLE}"
-    got = None
-    try:
-        from meshpipeline.contracts.object_storage import get_object_store
-
-        store = get_object_store()
-        try:
-            import urllib.request
-            from datetime import timedelta
-
-            url = store.create_download_url(object_key=key, expires_in=timedelta(minutes=15))
-            with urllib.request.urlopen(url, timeout=60) as resp:  # noqa: S310 - the store's own signed URL
-                got = _plan_from_tar(_Capped(resp, PLAN_READ_MAX))
-        except Exception as exc:  # noqa: BLE001 - not streamable here: whole, when small enough
-            logger.info("mark measure: the bundle of %s was not streamed (%s)", job_id, type(exc).__name__)
-            if int(store.stat_object(object_key=key).size_bytes or 0) <= PLAN_READ_MAX:
-                import tempfile
-
-                with tempfile.TemporaryDirectory(prefix="prev_plan_") as tmp:
-                    dest = Path(tmp) / BUNDLE
-                    store.download_file(object_key=key, destination=dest)
-                    with dest.open("rb") as fh:
-                        got = _plan_from_tar(fh)
-        if got is not None:
-            d.mkdir(parents=True, exist_ok=True)
-            (d / PLAN).write_text(json.dumps(got))
-        return got
-    except Exception as exc:  # noqa: BLE001 - no previous plan: the run's own choices stand, said
-        logger.info("mark measure: the previous plan of %s was not read (%s)", job_id, type(exc).__name__)
-        return None
-
-
 def change_job_of(state: Mapping | None) -> str:
     """The job a change on this run was asked on, from the run's notes (application/change_request `change_of`); "".
     The latest such note: a change of a change carries the earlier change's notes first (change_payload merges)."""
@@ -303,7 +222,7 @@ def keys_of(s: Mapping | None, faces: Iterable[str]) -> list[str]:
 #: RUN-7 (engines/bucket_files): a big FEA mesh stays in the exchange bucket and only a surface-only copy of it comes
 #: home to the worker (bucket_files.REVIEW_SURFACE_FILE). Every size a change is judged by is a SURFACE measure, so that
 #: copy is measured in its place; the element count is then the run's own (quality.json "cells").
-#: dev, 14 Dec (job 54df4b16, 1.58 M elements): the change's own mesh.msh (305 MB) stayed in the bucket, nothing was
+#: dev, 14 Dec (1.58 M elements): the change's own mesh.msh (305 MB) stayed in the bucket, nothing was
 #: measured "after", and every face row said "the size the last mesh had there is not known" while both meshes were
 #: there to measure (0.084 -> 0.17 mm, twice as coarse, as asked)
 
@@ -360,7 +279,11 @@ def surface(mesh_dir: Path | str | None) -> dict | None:
         index = np.full(int(tags.max()) + 1 if len(tags) else 1, -1, dtype=np.int64)
         index[tags] = np.arange(len(tags))
         faces: dict[str, np.ndarray] = {}
+        from meshpipeline.engines.fea_assembly_msh import second_sides
+        twice = second_sides(gmsh)
         for _d, ent in gmsh.model.getEntities(2):
+            if int(ent) in twice:
+                continue
             rows = []
             types, _e, nodes = gmsh.model.mesh.getElements(2, ent)
             for et, nd in zip(types, nodes):
@@ -403,14 +326,14 @@ def surface(mesh_dir: Path | str | None) -> dict | None:
 
 
 def size_at(mesh_dir: Path | str | None, faces: Iterable[str], spot=None) -> float | None:
-    """The median distinct edge (mm) of the surface triangles on `faces` - only those whose centre is inside the spot's
+    """The size (mm; engines/cell_size) of the surface triangles on `faces` - only those whose centre is inside the spot's
     ball (`spot`: [x, y, z, radius] metres) for a spot marked by a click. None when nothing of them is there.
-    CHAT-N3 (dev, 12 Dec, job 7208969d): the change's row said Face_31 "went from about 1.77 mm" (the MEAN of every
+    CHAT-N3 (dev, 12 Dec): the change's row said Face_31 "went from about 1.77 mm" (the MEAN of every
     triangle's edges) while the size-here answer said 1.8501 mm (the MEDIAN distinct edge, engines/place_index) - two
-    measures of one face in one chat. A face's size is one measure: the median distinct edge, as the index takes it."""
+    measures of one face in one chat. A face's size is one measure (engines/cell_size), here and in the index."""
     import numpy as np
 
-    from meshpipeline.engines.place_index import edge_lengths
+    from meshpipeline.engines.cell_size import on_surface
 
     s = surface(mesh_dir)
     if not s:
@@ -424,7 +347,7 @@ def size_at(mesh_dir: Path | str | None, faces: Iterable[str], spot=None) -> flo
         rows = rows[np.linalg.norm(s["xyz"][rows].mean(axis=1) - c, axis=1) <= r]
     if not len(rows):
         return None
-    return float(np.median(edge_lengths(s["xyz"], rows))) * 1000.0
+    return on_surface(np.asarray(s["xyz"], float), rows) * 1000.0
 
 
 def judge(before: float | None, after: float | None, direction: str) -> str:
@@ -443,4 +366,4 @@ def _g(mm: float) -> str:
 
 
 __all__ = ["CHANGED_SHARE", "PREV_DIR", "by_origin", "change_job_of", "face_names", "judge", "keys_of",
-           "mesh_file", "previous_mesh", "previous_plan", "size_at", "skin_origin", "surface", "tie_names"]
+           "mesh_file", "previous_mesh", "size_at", "skin_origin", "surface", "tie_names"]

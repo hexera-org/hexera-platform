@@ -23,6 +23,12 @@ os.environ.setdefault("MESH_GMSH_THREADS", "1")
 # an earlier test kept for the same geometry; tests/unit/cad/test_shell_cache.py turns it on in a folder of its own.
 os.environ["HEXERA_SHELL_CACHE"] = "off"
 
+# AS IN THE IMAGE (Dockerfile): gmsh's PETSc leaves the signals alone, so a write to a closed pipe is an error in the
+# test that made it, never the end of the whole test process.
+os.environ.setdefault("PETSC_OPTIONS", "-no_signal_handler")
+# numpy's OpenBLAS keeps no threads of its own, so a fork beside a numpy product never waits on them forever
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+
 # THE RUNTIME DATA ROOTS, OFF THE CHECKOUT. settings/runtime.py defaults these to CWD-relative
 # ./data and ./workspaces, and `api/v1/upload.py` binds AND mkdirs its jobs dir at IMPORT time -
 # so merely importing the app under pytest created data/jobs/ in the repository, and the suite
@@ -711,6 +717,27 @@ def _no_live_step_ack():
         step_ack._ask = was
 
 
+@_pytest.fixture
+def compose():
+    """The process composed as production composes it (runtime/composition.install_adapters), for this test alone: every
+    port it bound is put back after. Left bound, each later test of the process reached for a real model and store, and
+    waited 30 s for each."""
+    import importlib
+    import pkgutil
+
+    from meshpipeline import contracts
+    from meshpipeline.application import build_mesh
+    from meshpipeline.runtime.composition import install_adapters
+
+    names = [m.name for m in pkgutil.walk_packages(contracts.__path__, "meshpipeline.contracts.")]
+    before = [(m, dict(vars(m))) for m in (build_mesh, *map(importlib.import_module, names))]
+    yield install_adapters
+    for module, was in before:
+        for name, value in was.items():
+            if vars(module).get(name) is not value:
+                setattr(module, name, value)
+
+
 from tests.capture_authority import CAPTURE_OWNER  # re-exported for the suites
 
 
@@ -740,15 +767,15 @@ def real_export_check():
 
 @_pytest.fixture(autouse=True)
 def _no_wait_for_opus():
-    """A session asks an Opus that cannot be reached again after a wait (engineer/session.REACH_AGAIN_S); a recorded one
-    is asked again at once. (Set by hand: `monkeypatch` asked for here is undone after a test's own fixtures.)"""
-    session = sys.modules.get("meshpipeline.engineer.session")
-    if session is None:
+    """A session asks an Opus that cannot be reached again after a pause (engineer/reach.AGAIN_S); a recorded one is asked
+    again at once. (Set by hand: `monkeypatch` asked for here is undone after a test's own fixtures.)"""
+    reach = sys.modules.get("meshpipeline.engineer.reach")
+    if reach is None:
         yield
         return
-    was, session.REACH_AGAIN_S = session.REACH_AGAIN_S, (0.0,) * len(session.REACH_AGAIN_S)
+    was, reach.AGAIN_S = reach.AGAIN_S, (0.0,) * len(reach.AGAIN_S)
     yield
-    session.REACH_AGAIN_S = was
+    reach.AGAIN_S = was
 
 
 # --------------------------------------------------------------------------- the composed ports go back
@@ -779,12 +806,30 @@ def _put_back(saved: list) -> None:
             setattr(mod, attr, old)
 
 
+def _load_what_composition_binds() -> None:
+    """The modules composition binds into, loaded before it runs: one that is loaded by composition itself has no value of
+    before to go back to, and its production adapter stayed bound for the whole shard."""
+    import ast
+    import importlib
+
+    from meshpipeline.runtime import composition
+    tree = ast.parse(Path(composition.__file__).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("meshpipeline"):
+            for name in (node.module, *(f"{node.module}.{a.name}" for a in node.names)):
+                try:
+                    importlib.import_module(name)
+                except ImportError:         # (a name of the module, no module of its own; or a library this tier has not)
+                    pass
+
+
 @_pytest.fixture(scope="session")
 def _composition_ports() -> list:
     try:
         from meshpipeline.runtime.composition import install_adapters
     except Exception:  # noqa: BLE001 - a tier that cannot import composition has nothing composed to put back
         return []
+    _load_what_composition_binds()
     before = _module_globals()
     try:
         install_adapters()
@@ -841,3 +886,16 @@ def _gmsh_closed_between_modules():
     _close_gmsh()
     yield
     _close_gmsh()
+
+
+# --------------------------------------------------------------------------- the STEP writer's unit goes back
+#
+# OpenCascade keeps the unit a STEP file is written in once per process. The fixtures that write a file in inches or feet
+# (tests/cad_fixtures) leave it so, and the next test that writes a STEP without naming a unit had a part 25.4 times too small.
+
+@_pytest.fixture(autouse=True)
+def _step_files_are_written_in_mm_again():
+    yield
+    static = sys.modules.get("OCP.Interface")
+    if static is not None and static.Interface_Static.CVal_s("write.step.unit") not in ("", "MM"):
+        static.Interface_Static.SetCVal_s("write.step.unit", "MM")

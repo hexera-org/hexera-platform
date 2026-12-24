@@ -87,8 +87,8 @@ KNOWN_CROSS_ENGINE_EDGES: set[str] = set()
 
 #: For an edge that cannot be removed yet, the exact SYMBOLS it is permitted to carry.
 # EMPTY as of. The one entry it held - multiregion → `snappy.snappy_runner` for
-#: `_write_case_skeleton` and `parse_layer_coverage` - is gone: both are snappyHexMesh mechanics
-#: rather than snappy policy, and they now live in `engines/snappy_hexmesh.py`, which both engines
+#: `_write_case_skeleton` - is gone: it is snappyHexMesh mechanics
+#: rather than snappy policy, and now lives in `engines/snappy_hexmesh.py`, which both engines
 #: import as peers. The mechanism stays because it is how a surviving edge is held to exactly the
 #: symbols it needs, and because it fails when a listed symbol is no longer used - so a pin cannot
 #: outlive its reason.

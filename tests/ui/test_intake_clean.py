@@ -169,7 +169,6 @@ def _open_stage(live, session: str, chat_reply: str) -> None:
     live.wait_for(f"window._vdbg && window._vdbg['gstage:{session}']", timeout=90, what="the stage to open")
 
 
-@pytest.mark.skip(reason="pre-existing on main: the UI suite never finished inside its old 20-min wall, so this failure was hidden; skipped to unblock ci-gate - see #663")
 def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_asked(live):
     session = "clean-stage"
     _open_stage(live, session, "I'll take inches - say ok, or name the unit.")
@@ -180,15 +179,15 @@ def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_as
     live.evaluate("(async () => { await (" + TYPED + ")('hello'); })()")
     live.wait_for("window.__bodies.length === 1", timeout=20, what="the message to be answered")
     assert live.evaluate("document.getElementById('chat-input').disabled") is False
-    # INFO-ONLY (17 Dec): a doubtful unit no longer stops the screen for a pick on the panel - it goes on by itself
-    # with the unit the check read, says the other reading beside it as information, and the chat corrects it
+    # INFO-ONLY (17 Dec), NO PANEL BESIDE THE PART (22 Dec): a doubtful unit no longer stops the screen for a pick - it
+    # goes on by itself with the unit the check read, keeps the other reading, and the chat corrects it
     info = live.evaluate(f"""(() => {{
       const root = document.getElementById('gstage-{session}');
-      return {{autoGo: root.classList.contains('info-tab'), unit: root.querySelector('.gc-unit-v').textContent,
+      return {{noPanel: !!root.querySelector('.gc-panel').hidden, unit: root.querySelector('.gc-unit-v').textContent,
                other: (root.querySelector('.gc-unit-other') || {{}}).textContent || '',
                controls: root.querySelectorAll('.gc-panel :is(.gc-proceed, .rc-go, .gc-unit, .gc-pick)').length}};
     }})()""")
-    assert info["autoGo"] is True and info["unit"] == "millimetres" and info["controls"] == 0, info
+    assert info["noPanel"] is True and info["unit"] == "millimetres" and info["controls"] == 0, info
     assert "inches" in info["other"] and "say so in the chat" in info["other"], info
     live.wait_for("window.__confirmed !== null", timeout=30, what="the screen to go on with the unit it read")
     assert live.evaluate("window.__confirmed.unit") == "mm"

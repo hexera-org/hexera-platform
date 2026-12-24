@@ -1,6 +1,6 @@
 # Responsibility: Verify a remote mesh whose result could not be collected is reported as exactly that,
 # with the remote's own summary and the repair that applies - never as a run that never started.
-# Job 3cd77f85: a 7 M-cell blade-row passage came back as a 557 MB archive, tripped the 512 MiB
+# A job: a 7 M-cell blade-row passage came back as a 557 MB archive, tripped the 512 MiB
 # extraction cap, and every attempt read "INFRASTRUCTURE failure - the mesh run never started".
 from __future__ import annotations
 

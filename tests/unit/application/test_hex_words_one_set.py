@@ -5,19 +5,11 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.contracts import element_words as EW
 
 HEX_ASKS = ["hex mesh, 4 mm", "brick mesh, 4 mm", "bricks, 4 mm", "brick elements, 4 mm", "mesh it with bricks",
             "hexa mesh", "hexes please", "hexahedral mesh", "CHEXA 4 mm", "C3D8 4 mm", "C3D8R, 3 mm",
             "hex 4 mm", "all hex"]
-
-
-@pytest.mark.parametrize("words", HEX_ASKS)
-def test_a_hex_word_alone_is_an_fea_solid_model(words):
-    reading = pm.read_purpose(words)
-    assert reading.route == pm.ROUTE_FEA, (words, reading)
-    assert pm.mesh_as_of(words).value == pm.MESH_SOLID
 
 
 @pytest.mark.parametrize("words", HEX_ASKS)
@@ -33,7 +25,3 @@ def test_every_reader_takes_the_same_words(words):
                                    "a hexagonal flange", "hex core mesh for the airflow"])
 def test_a_part_or_cfd_name_is_not_the_element(words):
     assert not EW.HEX_RX.search(words), words
-
-
-def test_bricks_taken_back_are_not_read():
-    assert pm.mesh_as_of("no bricks, tets are fine").unsure

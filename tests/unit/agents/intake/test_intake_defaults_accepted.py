@@ -35,7 +35,7 @@ def _run(state, responses):
 def _state(*messages, purpose="internal_cfd"):
     from tests.unit.agents.intake import kept_part as KP
     return {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(messages), "dimensionality": "2D",
-            "purpose": purpose, "geometry": {"ref": KP.upload_ref("section.step")}}
+            "purpose": purpose, "geometry": {"ref": KP.upload_ref("section.ecxml")}}
 
 
 # 1. the mixing tee: the check confirmed 1 inlet + 2 outlets; the user said two inlets feed one

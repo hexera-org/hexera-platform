@@ -1,6 +1,6 @@
 # Responsibility: Pin that every evidence obligation on the gmsh review path is producible by
 # what the gmsh finalize/manifest/render surface actually serves - an axis must never demand
-# evidence its engine cannot supply (job 63ff3d42: the manifest promised inspect_region slices
+# evidence its engine cannot supply (the manifest promised inspect_region slices
 # the gmsh session categorically refuses, and the review died of no-progress with 0 submissions).
 from __future__ import annotations
 
@@ -116,7 +116,7 @@ def test_the_gmsh_manifest_promises_no_interior_slices(tmp_path):
     manifest = _write(tmp_path, "gmsh")
     assert manifest["inspection_regions"] == [], (
         "the gmsh manifest promises inspect_region slices its review session refuses on "
-        "every call - the no-progress trap that dead-lettered job 63ff3d42")
+        "every call - the no-progress trap that dead-lettered a job")
 
 
 def test_engines_that_serve_slices_keep_their_region_promises(tmp_path):

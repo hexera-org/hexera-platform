@@ -88,11 +88,10 @@ def test_an_fea_part_is_never_measured_inside_the_api(monkeypatch):
     # the kept FEA shell route (re-audit 8 tests ROUTE 14): the stage's FEA declaration says "input_kind solid-body"
     # for a shell too (the shell is the stage's own choice, shell_check.stage_choice), so the kept shell's confirm
     # reaches this branch; on an FEA solid the turn is Opus's and never runs here
-    KP.settle_a_shell(monkeypatch)
     state = KP.turn_state([{"role": "user", "content": "This is for FEA, static stress, a shell mesh."},
                            {"role": "assistant", "content": FEA_DECLARATION},
                            {"role": "user", "content": gh.CONTINUE_TEXT}],
-                          analysis="fea", two_d=False, filename="bracket.step", session_id=str(SID))
+                          analysis="fea", filename="bracket.ecxml", session_id=str(SID))
     messages = state["messages"]
     assert asyncio.run(intake._measured_recommendation(state, messages)) is None
 
@@ -133,25 +132,21 @@ def _turn(model):
 
     # A MESSAGE THE MODEL MUST READ (a question): after the stage's plain Proceed the application
     # submits the FEA plan itself and no model runs (agents/intake/flow, test_standard_questionnaire)
-    from meshpipeline.application import purpose_map as pm
     # (Opus read the first message on the upload and handed the shell over: set_route with opus_meshes false)
-    messages = [*pm.with_route_set([{"role": "user", "content": "This is for FEA, static stress, a shell mesh."}],
-                                   "fea", opus=False),
+    messages = [*[{"role": "user", "content": "This is for FEA, static stress, a shell mesh."}],
                 {"role": "assistant", "content": FEA_DECLARATION},
                 {"role": "user", "content": "Will every face be kept for my solver?"}]
     ref = {"source_id": "s1", "owner_id": "u", "object_key": "k", "sha256": "a" * 64, "size_bytes": 10,
-           "original_filename": "bracket.step", "suffix_hint": ".step"}
+           "original_filename": "bracket.ecxml", "suffix_hint": ".ecxml"}
     state = {"job_id": "j", "session_id": str(SID), "user_id": "u", "messages": messages,
              "geometry": {"ref": ref}}
 
     async def _measured(state, msgs):
         return None
-    from meshpipeline.application import shell_check
     # (the kept FEA shell route: the stage settled the part as a shell. On an FEA solid the turn is Opus's, and the
     # chat never runs this intake turn - engineer_chat.owns, the real check, nothing patched over it)
     with patch.object(llm_router, "call_intake_model", model), \
             patch.object(intake, "_measured_recommendation", _measured), \
-            patch.object(shell_check, "stage_choice", lambda sid: "shell"), \
             patch.object(gc, "read_check", lambda sid: {}):
         return asyncio.run(intake.node_intake(state))
 

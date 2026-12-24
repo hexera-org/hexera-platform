@@ -5,7 +5,7 @@ from __future__ import annotations
 from meshpipeline.contracts.failure_cause import describe
 from meshpipeline.contracts.mesh_execution import RUN_NOT_STARTED_TAG
 
-# THE DEFECT (job bf863215, 26 Oct): every pass of an 11-part assembly came back "[CLOUD_RUN_FAILED] gmsh:
+# THE DEFECT (26 Oct): every pass of an 11-part assembly came back "[CLOUD_RUN_FAILED] gmsh:
 # HTTPError: 403 Client Error: Forbidden" and the user was told two faces of the CAD lay on top of each other.
 FORBIDDEN_TAIL = (f"{RUN_NOT_STARTED_TAG} gmsh: HTTPError: 403 Client Error: Forbidden for url: "
                   "https://run.googleapis.com/v2/projects/p/locations/r/jobs/dev-mesh")

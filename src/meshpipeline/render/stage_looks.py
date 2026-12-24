@@ -273,11 +273,13 @@ def keep(job_id: str, build_id: str, looks: Mapping[str, Mapping[str, Any]], fol
 
 
 def attach(nodes: Sequence[dict[str, Any]], looks: Mapping[str, Mapping[str, Any]] | None) -> None:
-    """Each node's `look` (in place): Opus's view of its own build's step, the part's for the CAD steps."""
+    """Each node's `look` (in place): Opus's view of its own build's step, else of the build that went through it; the part's
+    for the CAD steps."""
     of = {kind: step for step, kinds in STEPS.items() for kind in kinds}
     for n in nodes:
         step = of.get(str(n.get("kind")))
-        got = ((looks or {}).get(PART if step == "cad" else str(n.get("build") or "")) or {}).get(step or "")
+        builds = [PART] if step == "cad" else [str(n.get(k) or "") for k in ("build", "went_through")]
+        got = next((g for b in builds if (g := ((looks or {}).get(b) or {}).get(step or ""))), None)
         if got:
             n["look"] = got
 

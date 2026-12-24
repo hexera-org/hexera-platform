@@ -1,4 +1,4 @@
-# Responsibility: Verify CHAT-F2 (dev, 11 Dec, job afad3050, exercise_jion at 2 mm): after delivery the reply said "0.86
+# Responsibility: Verify CHAT-F2 (dev, 11 Dec, exercise_jion at 2 mm): after delivery the reply said "0.86
 # elements through the thinnest wall, versus 2 planned; target at least 1.8" with no place and no thickness. That is the
 # checks' row (fea.check.rows through_wall_min) and the result's caveat, which carry no place; the overview placed the
 # figure (the 1.68 mm thin spot on Face_7 at about (4.33, -31.82, 9.01)). Every copy of the figure in the chat's block
@@ -40,7 +40,7 @@ def _reader(index):
 
 
 def test_every_copy_of_the_thin_wall_figure_names_the_face_and_the_thickness():
-    block = asyncio.run(RC.for_chat("afad3050", "", reader=_reader(INDEX)))
+    block = asyncio.run(RC.for_chat("00000001", "", reader=_reader(INDEX)))
     at = block["thinnest_wall_is_at"]
     assert at["where"] == "a thin spot on Face_7" and at["face"] == "Face_7", at
     assert at["wall_mm"] == 1.6839 and at["at_mm"] == [4.329, -31.819, 9.014], at
@@ -53,7 +53,7 @@ def test_every_copy_of_the_thin_wall_figure_names_the_face_and_the_thickness():
 
 def test_an_unplaced_figure_is_left_as_it_was():
     bare = {**INDEX, "walls": [], "faces": {"Face_3": INDEX["faces"]["Face_3"]}}
-    block = asyncio.run(RC.for_chat("afad3050", "", reader=_reader(bare)))
+    block = asyncio.run(RC.for_chat("00000001", "", reader=_reader(bare)))
     assert "thinnest_wall_is_at" not in block
     row = next(r for r in block["asks"] if "thinnest wall" in r["label"])
     assert "where" not in row

@@ -47,8 +47,10 @@ def test_the_file_reads_back_as_written_with_every_face_knowing_its_neighbour():
     vals = {"aspect_ratio": np.linspace(1, 3, len(tets)), "scaled_jacobian": np.full(len(tets), 0.7)}
     v = SRB.unpack(FS.pack(pts, tets, patches, vals))
     assert v["header"]["n_tets"] == len(tets) and v["patches"] == [n for n, _p in patches]
-    assert np.allclose(v["points"][v["tets"]], pts[tets])                 # the same elements, corners compacted
-    assert np.allclose(v["values"]["aspect_ratio"], vals["aspect_ratio"])
+    # the same elements, each with its own figure (the file has its own order: mesh_wire.in_order)
+    def rows(corners, figure):
+        return sorted((np.sort(np.round(c, 4), axis=0).tolist(), round(float(x), 4)) for c, x in zip(corners, figure, strict=True))
+    assert rows(v["points"][v["tets"]], v["values"]["aspect_ratio"]) == rows(pts[tets], vals["aspect_ratio"])
     nbr = v["nbr"]
     inner = nbr >= 0
     t, f = np.nonzero(inner)
@@ -89,12 +91,21 @@ def test_the_cut_keeps_whole_elements_and_its_faces_move_with_the_plane():
     assert not a["keep"][other].any()
 
 
-def test_a_mesh_of_any_number_of_points_finds_its_neighbours():
-    """Past two million points three indices do not fit one number: the neighbours are the same found the other way."""
+def test_a_mesh_of_any_number_of_points_finds_its_skin():
+    """Past two million points three indices do not fit one number: the skin is the same found the other way."""
     pts, tets, patches = _block(3)
-    near = FS.neighbours(tets, len(pts), patches)
-    far = FS.neighbours(tets, 2 ** 31, patches)
-    assert np.array_equal(near, far) and (near >= 0).any() and (near <= -2).any()
+    near = FS.skin_of(tets, len(pts), patches[:5])
+    assert np.array_equal(near, FS.skin_of(tets, 2 ** 31, patches[:5])) and set(near.tolist()) == {-1, 0, 1, 2, 3, 4}
+
+
+def test_a_face_three_elements_claim_leaves_the_rest_of_the_skin_in_place():
+    pts, tets, patches = _block(3)
+    broken = np.concatenate([tets, tets[40:41]])                          # an element there twice
+    v = SRB.unpack(FS.pack(pts, broken, patches))                         # (the readback pairs faces as the page does)
+    face = np.array([v["tets"][t][list(FS.FACES[f])] for t, f in np.argwhere(v["nbr"] <= -2)])
+    side = [v["patches"][-2 - k] for k in v["nbr"][v["nbr"] <= -2]]
+    centre = v["points"][face].mean(axis=1)
+    assert all(np.isclose(c[int(n[5])], 0 if n.endswith("lo") else 10) for c, n in zip(centre, side, strict=True))
 
 
 def test_a_mesh_with_no_tetrahedra_packs_nothing_and_the_view_keeps_its_clip(tmp_path):
@@ -128,13 +139,13 @@ def test_a_gmsh_solid_ships_its_inside_with_the_heatmaps_own_figures(tmp_path):
     mesh = read_msh(tmp_path, by_face=True)
     kept: dict = {}
     fields = solid_fields(mesh["points"], mesh["tets"], mesh["patches"], {}, keep=kept)
-    # (each element's size rides along for "Colour by size", live run 3: it has no limit, so it is no metric)
+    # (each element's size rides along for "Colour by size", it has no limit, so it is no metric)
     assert fields and set(kept["values"]) == set(fields["metrics"]) | {"size"}
     assert FS.write(tmp_path, mesh, kept["values"])
     v = SRB.unpack((tmp_path / FS.SECTION_FILE).read_bytes())
     n = sum(len(b) for b in mesh["tets"])
     assert v["header"]["n_tets"] == n and set(v["values"]) == set(fields["metrics"]) | {"size"}
-    assert np.allclose(v["values"]["scaled_jacobian"], kept["values"]["scaled_jacobian"])
+    assert np.allclose(np.sort(v["values"]["scaled_jacobian"]), np.sort(kept["values"]["scaled_jacobian"]))
     # a box's six faces are its patches, and every skin face is on one of them
     assert len(v["patches"]) == 6 and not (v["nbr"] == -1).any()
     cut = SRB.crinkle(v["points"].astype(float), v["tets"].astype(np.int64), v["nbr"], 0, 10.0)

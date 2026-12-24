@@ -22,8 +22,8 @@ from meshpipeline.pipeline import opus_run
 # run on them is Opus's kind (engines/cfd_engineer.applies) and never reaches this reviewer: their spec-level
 # obligations are still checked below (cross-engine contract), with no reviewer run.
 _KEPT_KIND = {
-    "gmsh": ({"purpose": "structural", "dimensionality": "2D"}, "plate.step"),
-    "cfmesh": ({"purpose": "external_cfd", "dimensionality": "2D"}, "wing.step"),
+    "gmsh": ({"purpose": "conjugate_heat_transfer", "dimensionality": "3D"}, "plate.step"),
+    "cfmesh": ({"purpose": "conjugate_heat_transfer", "dimensionality": "3D"}, "wing.step"),
     "snappy_multiregion": ({"purpose": "conjugate_heat_transfer"}, "board.ecxml"),
 }
 

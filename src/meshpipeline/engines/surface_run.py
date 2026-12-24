@@ -38,30 +38,9 @@ GATE = "fea_surface"
 #: parts in four are at least this thick, and their own floor (half the wall) would be no finer. The wall is used
 #: for the sizes only (the floor, what counts as a panel, the sliver clean-up): no thickness is written.
 SIZING_DIVISIONS = 300.0
-#: ... and when the mesh sized so leaves elements past Nastran's own limits (the sliver clean-up works in walls: a
-#: thin wall cleans little), the sheet is sized again at each of these multiples of that wall, and the first mesh
-#: inside the limits is kept - else the one with the fewest elements past them. Measured on the lab's parts of known
-#: wall: 4 of 28 left 2 to 5 triangles past the limits at the thin wall.
-SIZING_AGAIN = (2.0, 4.0)
 #: SURF-4: a thickness past this share of its sheet's size is said (shell theory holds to about 1/10, SHELL-2);
 #: the user's number still stands
 THICK_SHARE = 0.1
-#: the run's time limit, seconds (sewing is seconds; the shell mesh is bounded by its own deadline, SHMESH-21) - its
-#: usual stop: SHMESH-21e moves it out to a shell mesh priced longer, up to RUN_CAP_S
-RUN_LIMIT_S = 1800
-#: SHMESH-21e: the most the surface run is given (no solid to fall back to: up to 0.8 of what the attempt has left,
-#: as the usual stop) - the Cloud Run job's wall less its margin (fea_driver.ceiling_for, 13,800 s)
-RUN_CAP_S = 13_800
-
-
-def run_limits(left_s: float | None) -> tuple[float, float]:
-    """SURF-3 / SHMESH-21e: (the surface run's usual stop, its hard cap), seconds: RUN_LIMIT_S and RUN_CAP_S, each at
-    most 0.8 of what the attempt has left (the usual stop at least 120 s, the cap never under it)."""
-    limit, cap = float(RUN_LIMIT_S), float(RUN_CAP_S)
-    if left_s is not None:
-        limit = max(120.0, min(limit, 0.8 * left_s))
-        cap = min(cap, 0.8 * left_s)
-    return limit, max(limit, cap)
 SURFACE_LINE = "This file is a surface, not a solid. It is meshed as a shell"
 #: with no thickness given: what the stage says before the run, and what the result says after it
 #: (plain facts: no typed phrase to send, no "add it to your notes" - re-audit 8 fea D5)
@@ -307,6 +286,27 @@ def clean_words(cleaned: dict | None, closing: dict | None = None) -> list[str]:
     return out
 
 
+def changed(rec: dict) -> list[str]:
+    """WHAT OUR CODE CHANGED OF THE USER'S SURFACE ON THE WAY TO THIS MESH, for Opus and the user: how many gaps and holes
+    were closed, the widest of them, then each place. [] when it is meshed as drawn."""
+    s = rec.get("surface") or {}
+    cleaned, closing = (s.get("cleaned") if isinstance(s.get("cleaned"), dict) else None,
+                        rec.get("mesh_close") if isinstance(rec.get("mesh_close"), dict) else None)
+    said = clean_words(cleaned, closing)
+    c = cleaned or {}
+    shut = [(float(r.get("moved_mm" if str(r.get("how") or "").startswith("filled") else "gap_mm") or 0.0), r.get("at_mm"))
+            for r in [*((c.get("mend") or {}).get("changes") or []), *(c.get("stitched_places") or []),
+                      *(r for r in (closing or {}).get("places") or [] if r.get("closed"))]]
+    if shut:
+        widest, at = max(shut, key=lambda g: g[0])
+        said.append(f"The widest gap closed was {_gap(widest)}, at {_at(at)}.")
+    if _told_by_place(c, closing):
+        said += place_words(cleaned, closing)
+    if rec.get("flat_absorbed"):
+        said.append(f"{_count(int(rec['flat_absorbed']), 'flat triangle')} at a seam became part of the element beside it.")
+    return said
+
+
 def smd_limit_min() -> float:
     """SURF-17: the clock on making the surfaces meet, in minutes."""
     from meshpipeline.cad.surface_mend import MEND_LIMIT_S
@@ -380,15 +380,6 @@ def _of(k: int, n: int) -> str:
     if k == n:
         return "both places" if n == 2 else f"all {n} places"
     return f"{k} of these {n} places"
-
-
-def stitch_for(state):
-    """SURF-8 / SURF-10: what the user's words say about the clean-up (contracts/surface_stitch): a stitch tolerance,
-    "do not stitch", a hole size - the latest word standing, a note over the intake's summary."""
-    from meshpipeline.contracts import shell_thickness as st
-    from meshpipeline.contracts import surface_stitch as ss
-
-    return ss.read(st.texts_of(state))
 
 
 def requirements_in(workspace: Path | str) -> dict | None:
@@ -494,13 +485,12 @@ def _after_close(out: Path, record: dict, applied: dict, closing: dict) -> None:
     (out / "shell_plan.json").write_text(json.dumps(applied, indent=1, sort_keys=True, default=float))
 
 
-def _mesh(out: Path, *, mm_per_unit: float, target: dict | None, requirements: dict | None):
-    """The shell mesher on the record in `out`, with the user's count and (when given) their notes' requirements."""
-    from meshpipeline.engines.gmsh import shell_adapter as sa
+def _mesh(step, out: Path, record: dict, rec: dict, *, mm_per_unit: float, target: dict | None, requirements: dict | None):
+    """The shell mesher on the record in `out`, with the user's count and (when given) their notes' requirements; where it
+    stops Opus is asked, as on any sheet (engines/shell_run.mesh_sheet)."""
+    from meshpipeline.engines import shell_run
 
-    # with no requirement the mesher is called exactly as before (no new keyword)
-    more: dict = {"requirements": requirements} if requirements else {}
-    return sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, **more)
+    return shell_run.mesh_of(step, out, record, rec, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
 
 
 def deck_notes(thickness_mm: float | None, *, two_skins: bool = False, measured: bool = False) -> list[str]:
@@ -518,14 +508,6 @@ def deck_notes(thickness_mm: float | None, *, two_skins: bool = False, measured:
         out += ["WALL THICKNESS NOT SET: the file is a surface and no thickness was given.",
                 "Every shell property below carries 0: set the real thickness on each before solving."]
     return out
-
-
-def _past(applied: dict) -> int:
-    """How many elements of a mesh are folded or past Nastran's own limits (the plan as applied, shell_adapter)."""
-    q = applied.get("quality") if isinstance(applied, dict) else None
-    if not isinstance(q, dict):
-        return 0
-    return int(q.get("invalid") or 0) + sum(int(v) for v in (q.get("nastran_past") or {}).values())
 
 
 def sizing_wall(size_mm: float) -> float:
@@ -811,8 +793,10 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, thicknes
     from meshpipeline.cad import midsurface as ms
     from meshpipeline.cad import surface_model as sm
     from meshpipeline.cad.scout import read_cad
+    from meshpipeline.engines import shell_mark as SM
     from meshpipeline.engines import shell_progress as PROG
     from meshpipeline.engines import shell_run
+    from meshpipeline.engines import shell_spot as SPOT
     from meshpipeline.engines import shell_writers as sw
     from meshpipeline.engines import surface_requirements as srq
 
@@ -903,31 +887,29 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, thicknes
                        open_edges=int(sum(int(r.get("open_edges") or 0) for r in record["sewn"])),
                        free_edges=int(sum(s["free_edges"] for s in sheets)))
             t1 = time.time()
-            mesh, applied = _mesh(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
-            if not given and by_size is None and _past(applied):
-                # SURF-5: sized again for a thicker sheet while elements are left past Nastran's own limits
-                best = (_past(applied), mesh, applied, record, walls)
-                for factor in SIZING_AGAIN:
-                    walls_k = {p: float(f"{w * factor:.6g}") for p, w in walls.items()}
-                    record_k, surface_k = sm.record(reading, sewn, mm_per_unit=mm_per_unit, walls_mm=walls_k,
-                                                    given=dict.fromkeys(walls_k, False))
-                    sm.write(record_k, surface_k, out)
-                    try:
-                        mesh_k, applied_k = _mesh(out, mm_per_unit=mm_per_unit, target=target,
-                                                  requirements=requirements)
-                    except ValueError:
-                        continue
-                    if _past(applied_k) < best[0]:
-                        best = (_past(applied_k), mesh_k, applied_k, record_k, walls_k)
-                    if not best[0]:
-                        break
-                _n, mesh, applied, record, walls = best
-                sm.write(record, surface, out)
-                (out / "shell_plan.json").write_text(json.dumps(applied, indent=1, sort_keys=True, default=float))
-                rec["surface"]["sizing_wall_mm"] = sorted(set(walls.values()))
+            SPOT.begin(out)
+            SPOT.STATE["drawn"] = True
+            SPOT.BACK[0] = shell_run._back(step, out)
+            # A PLACE CHANGED ON THE FINISHED SHEET (engines/shell_mark), the rest of it as it was
+            mark = SM.prepare(ws, out, record)
+            here = mark is not None
+            if mark is not None:
+                mesh, applied = mark["mesh"], mark["applied"]
+                from meshpipeline.engines.shell_requirements import measured_again
+                measured_again(applied, mesh, requirements)
+            else:
+                if shell_run.FIRST.get("how") == "script":
+                    # (Opus's own mesh of the surface as drawn, given after a build that failed)
+                    got = shell_run._done(shell_run.FIRST, {"stage": "mesh", "why": "an earlier build of it failed",
+                                                            "mm_per_unit": float(mm_per_unit)}, lambda: None, record, out)
+                    if isinstance(got, str):
+                        raise ValueError(f"the script for the whole sheet was not taken: {got}")
+                mesh, applied = _mesh(step, out, record, rec, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
             # SURF-13: what is still open, narrower than the reach, closed in the mesh
-            mesh, closing = _close_in_mesh(mesh, applied, reading, requirements=requirements, sew_mm=sew_mm,
-                                           wall_mm=wall if given else None)
+            # (a place changed on the finished sheet: its gaps are closed already, as that build's record has them)
+            was = SM.parent_record(SM.parent_dir(ws, str(mark["change"].get("job") or ""))) if mark is not None else {}
+            mesh, closing = (mesh, was.get("mesh_close")) if here else _close_in_mesh(
+                mesh, applied, reading, requirements=requirements, sew_mm=sew_mm, wall_mm=wall if given else None)
             if closing is not None:
                 rec["mesh_close"] = closing
                 if closing.get("closed"):
@@ -938,10 +920,10 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, thicknes
                                                                                     mm_per_unit=mm_per_unit))
             # SURF-13: a flat triangle past Nastran's limits at a seam (a node more on one side, zipped by a triangle
             # of no area) taken into the element across it
-            mesh, flat = _absorb_flat(mesh, applied, out)
+            mesh, flat = (mesh, int(was.get("flat_absorbed") or 0)) if here else _absorb_flat(mesh, applied, out)
             if flat:
                 rec["flat_absorbed"] = flat
-            rec["mesh_s"] = round(time.time() - t1, 1)
+            rec["mesh_s"] = round(time.time() - t1 - SPOT.STATE["waited_s"], 1)
             if requirements and isinstance(applied, dict) and applied.get("requirements"):
                 # SURF-7: asked against delivered, said as a surface file's (its thickness is the user's, applied)
                 # (a report with no rows to say is kept as the mesher gave it)
@@ -953,6 +935,9 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, thicknes
                 # SURF-5: the sizing wall sized the mesh; it is no thickness, and none is written
                 mesh.wall = np.zeros(mesh.n_elements, dtype=float)
                 mesh.node_wall, mesh.varies = None, None
+            if mark is not None:
+                SM.finish(rec, mark, mesh, applied)
+            SM.keep(out, mesh)
             # SHWRITE-1: each sheet named as a shell run names its parts (Part_k where the staging named none)
             shell_run.name_parts(mesh, ws)
             PROG.step("writing")
@@ -996,8 +981,13 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, thicknes
         logger.warning("surface run: no shell mesh (%s: %s)", type(exc).__name__, str(exc)[:300])
         from meshpipeline.engines.gmsh.shell_adapter import said_words
 
-        rec.update(made=False, why=said_words(exc)
-                   or f"the shell mesh could not be made ({type(exc).__name__}: {str(exc)[:200]})")
+        rec.update(made=False, stopped=f"{type(exc).__name__}: {exc}"[:2000], why=said_words(exc)
+                   or f"the shell mesh could not be made ({type(exc).__name__}: {exc})")
+    if SPOT.fixes():
+        rec["spots"] = SPOT.fixes()         # (what Opus did at each spot the mesh stopped at)
+    if SPOT.STATE["waited_s"]:
+        rec["opus_s"] = round(SPOT.STATE["waited_s"], 1)
+    SPOT.begin(None)
     rec["seconds"] = round(time.time() - started, 1)
     if (rec.get("surface") or {}).get("kind") == "surface":
         rec["words"] = words(rec)
@@ -1015,196 +1005,9 @@ def read(workspace: Path | str) -> dict:
         return {}
 
 
-#: SURF-14, A CLOSED SKIN WITH NO WALL IN IT IS THE PART'S SKIN: a file with no solid whose surfaces close is read
-#: as the solid they bound (MESH-1) and that solid's mid-surface is extracted (SHSTAGE-6). When the user asked for a
-#: shell and the extraction finds no wall a shell could stand for in any body (every body solid, "no wall of it is a
-#: plate": a boat hull 2 m long whose only "wall" is the 55 mm across its inside), the surfaces themselves are the
-#: part's skin: meshed as a surface part (SURF-3) at the user's thickness (SURF-4) or none (SURF-5), and told in one
-#: line. A closed skin whose solid has a shell wall (a solid written as its surfaces) keeps its extracted shell; a
-#: file whose surfaces do not close, or a run that did not ask for a shell, is read exactly as before.
-CLOSED_SKIN_NO_PLATE = "no wall of it is a plate"
-
-
-def closed_skin_no_wall(record: dict | None) -> bool:
-    """SURF-14: does the mid-surface extraction's record (cad/midsurface) say every body is solid with no wall a shell
-    could stand for?"""
-    bodies = (record or {}).get("bodies") or []
-    return bool(bodies) and all(str(b.get("verdict")) == "solid" and CLOSED_SKIN_NO_PLATE in str(b.get("why") or "")
-                                for b in bodies)
-
-
-#: TIME-10 (rulebook 77): THE CLOSED-SKIN CHECK STOPS AT THIS MANY SECONDS. It runs the whole mid-surface extraction
-#: before any meshing starts, and the shell run extracts again after it with its own limit: a public 1,220-face IGES
-#: cover kept it 1,968 s, to the extraction's own 1,800 s limit, and the answer was "not a skin". Stopped, the file is
-#: not read as a skin: it goes on to the shell run as the solid its surfaces close round, and the run says so
-CLOSED_SKIN_LIMIT_S = 300.0
-CLOSED_SKIN_UNFINISHED = ("The check of whether your file's surfaces are only a skin, with no wall inside, did not "
-                          f"finish in {CLOSED_SKIN_LIMIT_S / 60:g} minutes, so they are meshed as the solid they close "
-                          "round. The mesh goes ahead.")
-
-
-def closed_skin_check(ws: Path, told: dict | None = None) -> bool:
-    """SURF-14: the staged solid (made from the file's closed surfaces, MESH-1) read by the mid-surface extraction
-    alone, in a process of its own: True when no body has a wall a shell could stand for. TIME-10: the extraction is
-    stopped at CLOSED_SKIN_LIMIT_S; it is then False and `told` (when given) gets "unfinished"."""
-    from meshpipeline.cad import midsurface as ms
-    from meshpipeline.engines.fea_driver import staged_mm_per_unit
-    from meshpipeline.engines.fea_plan import STAGED_SOLIDS
-
-    step = next((ws / n for n in STAGED_SOLIDS if (ws / n).exists()), None)
-    if step is None:
-        return False
-    try:
-        record = ms.extract_file(step, None, mm_per_unit=staged_mm_per_unit(step), deadline_s=CLOSED_SKIN_LIMIT_S)
-    except Exception as exc:  # noqa: BLE001 - read as before: the solid route
-        logger.warning("surface run: the closed skin could not be read (%s)", type(exc).__name__)
-        return False
-    stopped = f"ran past {CLOSED_SKIN_LIMIT_S:.0f} s and was stopped"
-    if any(stopped in str(b.get("why") or "") for b in (record or {}).get("bodies") or []):
-        if told is not None:
-            told["unfinished"] = CLOSED_SKIN_LIMIT_S
-        return False
-    return closed_skin_no_wall(record)
-
-
-def closed_skin_words(rec: dict | None) -> str:
-    """SURF-14's one told line."""
-    t = ((rec or {}).get("surface") or {}).get("thickness_mm")
-    wall = f", {_mm(t)} thick" if t else ", with no thickness given (sized as a thin sheet)"
-    return f"The file's surfaces close round a space with no wall in it, so they were meshed as the part's skin{wall}."
-
-
 def is_surface(rec: dict | None) -> bool:
     """Whether a run's record (shell_run.json or surface_run.json) is a surface file's."""
     return isinstance(rec, dict) and (rec.get("surface") or {}).get("kind") == "surface"
-
-
-def said_shell(state) -> bool:
-    """Whether a shell was asked for: the choice settled on the stage from the user's words (SHSTAGE-5's
-    fea_mesh_as), which SURF-1 reads for a file whose faces nearly close."""
-    return str((state or {}).get("fea_mesh_as") or "").strip().lower() == "shell"
-
-
-def thickness_for(state):
-    """SURF-4: THE RUN'S THICKNESS, the latest word standing: a thickness in the user's notes (kept word for word,
-    a note can be added after the stage), else the one settled on the stage at Proceed from their messages (state
-    fea_shell_thickness_mm), else one in the intake's summary. A contracts/shell_thickness.ThicknessReading."""
-    from meshpipeline.contracts import shell_thickness as st
-
-    s = state or {}
-    notes = st.read([str(n.get("text") or "") for n in s.get("user_notes") or [] if isinstance(n, dict)])
-    if notes.given:
-        return notes
-    try:
-        settled = float(s.get("fea_shell_thickness_mm") or 0.0)
-    except (TypeError, ValueError):
-        settled = 0.0
-    if st.MIN_MM <= settled <= st.MAX_MM:
-        return st.ThicknessReading(mm=settled, quote="as said before the run", unread=notes.unread)
-    summary = st.read([str(s.get("request_txt") or "")])
-    return summary if summary.given or not notes.unread else st.ThicknessReading(unread=notes.unread)
-
-
-async def surface_pass(ws: Path, state, *, job_id: str, run=None, target: dict | None = None, cite=None,
-                       left_s: float | None = None, closed_skin: bool = False, env: dict | None = None) -> dict | None:
-    """SURF-3: the FEA driver's step for a file with no solid whose faces do not close. Reads the user's thickness
-    (SURF-4), runs the surface run in a process of its own and cites what it found. Returns the run's record when
-    the file IS a surface part (made or not - there is no solid to fall back to), None when it is not (the driver
-    carries on as before). `env`: the environment the run's process gets (fea_driver.shell_env; the run's stops are
-    added to it, SHMESH-31g/21e); None: this process's, no stops told."""
-    import asyncio
-    import subprocess
-
-    from meshpipeline.engines.fea_plan import STAGED_SOLIDS
-    from meshpipeline.engines.gmsh import shell_adapter as sa
-
-    step = next((ws / n for n in STAGED_SOLIDS if (ws / n).exists()), None)
-    if step is None:
-        return None
-    # SURF-7: the notes' mesh requirements, as the driver left them in the workspace (None: nothing asked), and
-    # the ONE thickness - the word table's, else the one in the notes' typed set; SURF-8..10: what the notes say of
-    # the clean-up
-    from meshpipeline.engines import surface_requirements as srq
-
-    req = requirements_in(ws)
-    got, how = srq.thickness(thickness_for(state), req)
-    sewing = stitch_for(state)
-    args = {"thickness_mm": got.mm, "others_mm": list(got.others_mm), "unread": got.unread,
-            **({"thickness_how": how} if req else {}),
-            "said_shell": said_shell(state), "target": {k: target[k] for k in ("elements", "mode", "low", "high")
-                                                         if k in target} if target and target.get("elements") else None,
-            "stitch": not sewing.off, "sew_mm": sewing.mm, "holes_mm": sewing.holes_mm,
-            "mend": not sewing.keep_surfaces, **({"closed_skin": True} if closed_skin else {})}
-    limit, cap = run_limits(left_s)
-    # AILOOP-11: the job and its owner, for the AI fix loop's decision record (written only while it is on)
-    from meshpipeline.engines import shell_ai_fix
-    shell_ai_fix.hand_over(ws, job_id=job_id, owner=str((state or {}).get("user_id") or ""))
-    try:
-        # (SHMESH-31g/21e: the shell mesh is told this run's stops; one priced longer moves the stop out, never past
-        # `cap`)
-        # (made on the mesh machine when one is bound: engines/shell_machine)
-        from meshpipeline.engines import shell_machine
-
-        proc, _allowed = await asyncio.to_thread(
-            shell_machine.run, [sys.executable, "-m", __name__, str(ws), str(step), "staged", json.dumps(args)],
-            base_s=limit, cap_s=cap, folder=ws, env=env)
-        rec = read(ws)
-        if not rec:
-            rec = {"made": False, "surface": {"kind": "unread"},
-                   "why": f"the surface run stopped (exit {proc.returncode})"}
-    except subprocess.TimeoutExpired as exc:
-        rec = {"made": False, "surface": {"kind": "surface"},
-               "why": sa.run_stopped_words(float(exc.timeout or limit), ws)}
-    except Exception as exc:  # noqa: BLE001 - not a surface run: the driver carries on as before
-        logger.warning("surface run: not started (%s)", type(exc).__name__)
-        return None
-    if not is_surface(rec):
-        return None
-    if not rec.get("words"):
-        rec["words"] = words(rec)
-    s = rec.get("surface") or {}
-    if cite is not None:
-        cite(job_id, [{"stage": GATE, "decided": "surface part", "value": s.get("sheets"), "rule": "SURF-1",
-                       "inputs": {k: s.get(k) for k in ("why", "faces", "open_share", "sheets", "sew_tolerance_mm")},
-                       "words": f"The file is a surface, not a solid: {s.get('why')}."},
-                      {"stage": GATE, "decided": "thickness", "value": s.get("thickness_mm"), "rule": "SURF-4",
-                       "inputs": {"quote": got.quote, "others_mm": list(got.others_mm), "unread": got.unread,
-                                  "sizing_wall_mm": s.get("sizing_wall_mm"),
-                                  **({"read_by": how["by"], "sizing_by": s.get("sizing_by")} if req else {})},
-                       "words": (f"The wall thickness is the user's: {_mm(s['thickness_mm'])} (\"{got.quote}\")."
-                                 if s.get("thickness_mm") else
-                                 "No thickness was given: the mesh is sized at the global size the notes ask for "
-                                 "and no thickness is written (SURF-7)." if s.get("sizing_by") else
-                                 "No thickness was given: the mesh is sized as for a thin sheet and no thickness is "
-                                 "written (SURF-5).")},
-                      *_clean_cites(s.get("cleaned"), sewing),
-                      {"stage": GATE, "decided": "shell mesh" if rec.get("made") else "no shell mesh",
-                       "value": rec.get("elements"), "rule": "SURF-3",
-                       "inputs": {k: rec.get(k) for k in ("open_edges", "free_edges", "seconds", "why", "target")},
-                       "words": rec["words"]}]
-             + ([{"stage": GATE, "decided": "notes applied", "value": len(req.get("rows") or []),
-                  "rule": srq.RULE,
-                  "inputs": {"sizes": req.get("sizes"), "thickness_by": how["by"], "thickness_set_mm": how["set_mm"],
-                             "sizing_by": s.get("sizing_by")},
-                  "words": s.get("notes") or srq.words(how, req, given=bool(s.get("thickness_mm")))}]
-                if req and rec.get("made") else []))
-    return rec
-
-
-def _clean_cites(cleaned: dict | None, sewing) -> list[dict]:
-    """SURF-8..10: the clean-up in the decision record - one entry, only when it did or was asked something."""
-    c = cleaned or {}
-    did = clean_words(c)
-    if not did and not c.get("left_open") and not getattr(sewing, "given", False):
-        return []
-    return [{"stage": GATE, "decided": "surface cleaned", "value": int(c.get("closed_places") or 0), "rule": "SURF-8",
-             "inputs": {"limit_mm": c.get("limit_mm"), "limit_from": c.get("limit_from"), "rung_mm": c.get("rung_mm"),
-                        "places_before": c.get("places_before"), "joined_edge_pairs": c.get("closed_edges"),
-                        "closed_widest_mm": c.get("closed_widest_mm"), "duplicates": c.get("duplicates"),
-                        "pinholes": c.get("pinholes"), "left_open": c.get("left_open"),
-                        "left_widest_mm": c.get("left_widest_mm"), "refused": c.get("refused"),
-                        "quote": getattr(sewing, "quote", ""), "holes_quote": getattr(sewing, "holes_quote", "")},
-             "words": " ".join(did) or "Nothing in the surface needed closing."}]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1262,6 +1065,6 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 
-__all__ = ["RUN_CAP_S", "run_limits", "CLOSED_SKIN_LIMIT_S", "CLOSED_SKIN_UNFINISHED", "GATE", "NO_THICKNESS", "NO_THICKNESS_YET", "READING", "SIZING_AGAIN", "SIZING_DIVISIONS", "clean_words",
-           "closed_skin_check", "closed_skin_no_wall", "closed_skin_words", "deck_notes", "gap_words", "is_surface", "line", "main", "read", "requirements_in", "run", "said_shell",
-           "sizing_wall", "stitch_for", "surface_pass", "thickness_for", "words"]
+__all__ = ["GATE", "NO_THICKNESS", "NO_THICKNESS_YET", "READING", "SIZING_DIVISIONS", "changed", "clean_words",
+           "deck_notes", "gap_words", "is_surface", "line", "main", "read", "requirements_in", "run",
+           "sizing_wall", "words"]

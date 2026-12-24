@@ -3,10 +3,8 @@
 # measured, in the same rules' order over the whole flow - never a fixed list.
 # Boundaries: pipeline/engine_fallback.py and pipeline/engine_select.py over a real STEP solid built here and a
 # synthetic fitness table; no mesher runs.
-# KEPT-ROUTE STATES (clean-out wave 3, 20 Dec, lead decisions 7 and 9): the ladder's measured order is seeded only on a
-# kept route's run - here a REAL kept 2D internal flow (the 'empty' front/back patch a 2D intake declares, the owner the
-# run's start records, never a forged one). On Opus's run (every 3D flow) no order is measured and no ladder is logged
-# (pipeline/engine_select._measured_ladder, _ladder_facts: pipeline R2), pinned below at the run's start.
+# The measured order is seeded only on a run the older path started (its owner recorded then). On Opus's run - every FEA
+# and CFD run starting now - no order is measured and no ladder is logged, pinned below at the run's start.
 from __future__ import annotations
 
 import asyncio
@@ -21,6 +19,7 @@ except Exception:  # noqa: BLE001
     pytest.skip("OCP not available", allow_module_level=True)
 
 from tests._geometry_support import interpretation_ref, source_ref
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.pipeline.engine_select as select_mod
 from meshpipeline.cad.shape_traits import TRAITS_VERSION
@@ -36,7 +35,7 @@ TUBE = {"flow": "internal", "form": "cad", "input_kind": "fluid-domain", "n_tria
         "closed": True, "genus": 0, "ports": 2, "gap_vs_port": 1.0, "slenderness": 9.0}
 
 
-def _tube_state(tmp_path, **kw) -> dict:
+def _tube_state(tmp_path, *, older: bool = True, **kw) -> dict:
     shape = BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(1, 0, 0)), 10.0, 200.0).Shape()
     path = tmp_path / "tube.step"
     w = STEPControl_Writer()
@@ -51,8 +50,8 @@ def _tube_state(tmp_path, **kw) -> dict:
          "request_txt": "Internal flow of water through a pipe section.", "review_brief_txt": "",
          "retry_count": 0, "engine_ladder": {}}
     s.update(kw)
-    # the owner the run's start records for this state (opus_run.owner_of), read - never set by hand
-    return {**s, opus_run.RUN_OWNER: opus_run.owner_of(s)}
+    # an older path's run, its owner recorded at its start; else the owner the start records for it now
+    return KP.older_run(s) if older else {**s, opus_run.RUN_OWNER: opus_run.owner_of(s)}
 
 
 @pytest.fixture
@@ -99,9 +98,9 @@ def test_a_run_with_no_geometry_or_no_flow_gets_no_order(tmp_path, gmsh_best):
     assert lad.measure_order({**_tube_state(tmp_path), "purpose": ""}) == {}
 
 
-def test_the_tube_is_a_kept_run_in_2d_and_opus_s_in_3d(tmp_path):
-    assert _tube_state(tmp_path)[opus_run.RUN_OWNER] == opus_run.OWNER_KEPT
-    assert _tube_state(tmp_path, dimensionality="3D")[opus_run.RUN_OWNER] == opus_run.OWNER_OPUS
+@pytest.mark.parametrize("dim", ["2D", "3D"])
+def test_the_tube_starting_now_is_opus_s(tmp_path, dim):
+    assert _tube_state(tmp_path, older=False, dimensionality=dim)[opus_run.RUN_OWNER] == opus_run.OWNER_OPUS
 
 
 def test_opus_s_run_starts_on_the_default_with_no_measured_order_and_no_ladder_logged(tmp_path, gmsh_best,
@@ -125,7 +124,7 @@ def test_opus_s_run_starts_on_the_default_with_no_measured_order_and_no_ladder_l
 
     monkeypatch.setattr(lad, "ladder", _no_ladder)
     monkeypatch.setattr(lad, "layer_request", _no_ladder)
-    st = _tube_state(tmp_path, dimensionality="3D")
+    st = _tube_state(tmp_path, older=False, dimensionality="3D")
     out = asyncio.run(select_mod.node_engine_select(st))
     assert out["engine"] == "bodyfit" and "engine_ladder" not in out
     assert events[0]["source"] == "default" and events[0]["chosen"] == "bodyfit"

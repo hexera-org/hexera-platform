@@ -142,30 +142,3 @@ def test_the_20_node_mirror_keeps_each_edge_node_between_its_corners():
     for k, (a, b) in enumerate(SPLIT.HEX_EDGE_NODES):
         old = SPLIT.HEX_EDGE_NODES[m[8 + k] - 8]
         assert {m[a], m[b]} == set(old)
-
-
-def test_a_split_that_fails_falls_back_to_gmshs_own_and_the_build_note_says_so(monkeypatch):
-    """Wave 12 decision 2: the never-fatal rail is said - the build is gmsh's own split, and its notes say what fell
-    back and why, so Opus reviews the build with that fact."""
-    import gmsh
-
-    from meshpipeline.engineer import split_hex as SPLIT
-    from meshpipeline.engineer.routes import gmsh_fea as GF
-
-    def broken(*a, **k):
-        raise RuntimeError("no seam map for volume 1")
-    monkeypatch.setattr(SPLIT, "split", broken)
-    gmsh.initialize(["-noenv"])
-    try:
-        gmsh.option.setNumber("General.Terminal", 0)
-        gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
-        gmsh.model.occ.synchronize()
-        gmsh.option.setNumber("Mesh.MeshSizeMax", 5.0)
-        gmsh.option.setNumber("Mesh.SubdivisionAlgorithm", 2)
-        notes: list[str] = []
-        GF._generate(gmsh, {}, None, 1.0, notes)
-        assert len(gmsh.model.mesh.getElementsByType(5)[0]) > 0, "the build still has its hexahedra"
-        assert notes == [GF.SPLIT_FELL_BACK.format(why="no seam map for volume 1")], notes
-        assert "gmsh's own split" in notes[0]
-    finally:
-        gmsh.finalize()

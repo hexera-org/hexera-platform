@@ -26,7 +26,7 @@ CRITERIA_ROWS: tuple[Criterion, ...] = (
     Criterion(
         key="rc", label="Netgen and the OpenFOAM conversion exit cleanly", op="==", threshold=0,
         gating=True,
-        rationale=("A nonzero exit means no rung of the ladder produced a volume that converts to a "
+        rationale=("A nonzero exit means the run left no volume that converts to a "
                    "valid polyMesh - what is on disk is absent or partial, not a usable mesh."),
         evidence_url=_NETGEN_DOC,
     ),
@@ -75,8 +75,7 @@ REVIEW_AXES: tuple[ReviewAxis, ...] = (
         guidance=("Judge the layers from the MEASURED figures in the mesh info - the layers counted "
                   "on the delivered mesh against the number the request asked for (coverage %, mean "
                   "layers, the share of the wall with all of them). Fewer than requested is a "
-                  "shortfall; the mesh info also says when the ladder had to build a thinner stack "
-                  "or none."),
+                  "shortfall."),
         concern="The near-wall cells needed to resolve flow at the surface are missing",
         failure_signals=("measured layers well short of the number the request asked for",
                          "no near-wall layers where the workflow expects them"),

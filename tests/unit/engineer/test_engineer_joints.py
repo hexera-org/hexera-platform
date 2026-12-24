@@ -166,7 +166,7 @@ def test_an_open_tie_is_named_and_one_bad_face_never_ends_the_plan(tmp_path):
         gmsh.finalize()
     controls = [{"id": "C1", "op": "joints", "how": "tie", "gap_mm": 0.5}]
     pl = J.plan(mesh, controls, mm_per_unit=1.0)
-    prep, _sc = J.prepared(mesh, pl)
+    prep, _sc, _loose = J.prepared(mesh, pl)
     # the reach cut to a tenth of the gap: no node is within it, the tie is OPEN and named
     prep.joints[0] = dataclasses.replace(prep.joints[0], tolerance=0.02)
     checked = J.open_check(prep)

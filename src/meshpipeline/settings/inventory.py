@@ -129,6 +129,13 @@ REMOVED: dict[str, str] = {
     # The older-routes clean-out (20 Dec). Each switched or tuned a path that is gone; a stale value is dropped at
     # deploy (create-api-service.sh OPT_IN_DROPPABLE) and named at startup (runtime/retired_names), never silently
     # ignored.
+    "SHELL_AI_FIX":
+        "deleted. Opus fixes the spot where a sheet mesh stops, always, wherever the worker holds the key of the model it "
+        "asks (engines/shell_ai_fix.no_key): there is nothing to switch.",
+    "SHELL_AI_FIX_MAX_SECONDS":
+        "deleted with the tidy of the finished mesh they held. Opus is asked at a stop for as long as it has something new to try.",
+    "SHELL_AI_FIX_MAX_CALLS":
+        "deleted with the tidy of the finished mesh they held. Opus is asked at a stop for as long as it has something new to try.",
     "DEEPSEEK_API_KEY":
         "deleted with the DeepSeek provider. No route can resolve to it; set the key of the provider your routes use.",
     "DEEPSEEK_BASE_URL":
@@ -200,7 +207,7 @@ ROUTE_MATRIX: list[tuple[str, str, str, str, str, str, str, str, str, str]] = [
      "60.0",   "2", "2.0",  "15.0",  "256", "10.0"),
     ("planner",    "PLANNER",           "openai",    "gpt-5.6-terra",
      "1800.0", "3", "15.0", "120.0", "256", "30.0"),
-    # AILOOP-11: the shell AI fix loop's eyes (engines/shell_ai_decide), its own role so it can be
+    # AILOOP-11: the model a sheet's run asks at a stop (engines/shell_ai_fix), its own role so it can be
     # pointed at another model without moving the visual reviewer. Shares terra's domain, so the same budget.
     ("shell_fixer", "SHELL_FIXER",      "openai",    "gpt-5.6-terra",
      "1800.0", "2", "5.0",  "60.0",  "256", "30.0"),
@@ -330,7 +337,7 @@ INVENTORY: list[Group] = [
         EnvVar("PLANNER_EFFORT", "high", help="the same for the planner"),
         EnvVar("ENGINEER_TALK_EFFORT", "medium", help="the AI mesh engineer's effort at the start of a session; the first planning, building or judging tool it calls raises the rest of the session to PLANNER_EFFORT (never lowered again: an effort change empties the prompt cache)"),
         EnvVar("PLANNER_CACHE_TTL", "1h", help="how long the planner route's prompt cache is kept: 1h, 5m, or empty for the provider's own (the AI mesh engineer runs on this route; its user reads a mesh for minutes between replies)"),
-        EnvVar("SHELL_FIXER_EFFORT", "medium", help="the same for the shell AI fix loop (SHELL_FIXER_PROVIDER=anthropic, SHELL_FIXER_MODEL=claude-opus-5-5)"),
+        EnvVar("SHELL_FIXER_EFFORT", "medium", help="the same for the model a sheet's run asks at a stop (SHELL_FIXER_PROVIDER=anthropic, SHELL_FIXER_MODEL=claude-opus-5-5)"),
     ]),
     Group("LLM: DeepInfra (supported, unused by the shipped routes)", note="Selectable, not selected: point a role's *_PROVIDER at deepinfra and this key becomes required. Leave it blank if none is.", vars=[
         EnvVar("DEEPINFRA_API_KEY", "", secret=True, help="required only when a route resolves to the deepinfra provider"),
@@ -719,12 +726,13 @@ INVENTORY: list[Group] = [
         EnvVar("FAILED_JOB_RETENTION_HOURS", "24", kind="int"),
         EnvVar("UPLOAD_RETENTION_DAYS", "30", kind="int"),
         EnvVar("STALLED_JOB_TIMEOUT_HOURS", "4", kind="int", help="a job with no progress for this long is reaped and failed truthfully"),
-        EnvVar("PIPELINE_TOTAL_TIMEOUT_SECONDS", "21600", kind="int", help="one absolute wall-clock ceiling for an ENTIRE job across every attempt, retry and restart"),
+        EnvVar("PIPELINE_TOTAL_TIMEOUT_SECONDS", "21600", kind="int", help="how long a job runs before silence can end it: past this, a job in which nothing has moved for 17 minutes ends and gives back the mesh it has; a job that is going on never does"),
     ]),
 
     Group("Worker lease and fencing", note="A claim is valid for the lease without a heartbeat; the owner heartbeats well inside it, and a takeover is only allowed once the lease has EXPIRED.", vars=[
         EnvVar("WORKER_LEASE_SECONDS", "900", kind="int"),
         EnvVar("WORKER_HEARTBEAT_SECONDS", "60", kind="int", help="must be well under WORKER_LEASE_SECONDS (validated at import)"),
+        EnvVar("WORKER_STOP_SECONDS", "25", kind="float", help="what the machine gives this worker to stop before it is killed (its container stop budget; the fleet startup script sets it); a running job is given back to the queue by half of it at the latest"),
         EnvVar("REQUIRE_DURABLE_CHECKPOINTER", "", kind="bool", help="forced on outside development; leave blank"),
         EnvVar("PIPELINE_BACKEND", "celery", help="how the pipeline is launched: celery (the worker) or deferred (payload kept for an explicit later launch)"),
         EnvVar("WORKER_WAKE_MINUTES", "8", kind="int", help="how long a worker takes to pick a job up when the fleet is scaled to zero (autoscaler reaction + VM boot + image pull); the console shows 'waiting for a worker to start (about N minutes)' while a job is pending. 0 hides the estimate"),
@@ -742,9 +750,6 @@ INVENTORY: list[Group] = [
                help="rebuild a sound mesh that is not the part (its boundary off the CAD, part of "
                     "the CAD surface missing, its volume far from the CAD's); off = those misses "
                     "are only said beside the delivered mesh - the numbers are recorded either way"),
-        EnvVar("CFD_RUN_TIME_CEILING_S", "5400", kind="int", exposure="internal",
-               help="the most a whole flow run is held to, every engine included (TIME-tmp1): the "
-                    "run's bound is set from its plan's cells and machine, never past this; each attempt gets a share"),
         EnvVar("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600", kind="int",
                help="the planned minutes of a hex core attempt on a WRAPPED surface the record gives at most, on top of "
                     "its 60% share of the job (LAD-cfd-30): information only, nothing is stopped or sized by it"),
@@ -758,12 +763,6 @@ INVENTORY: list[Group] = [
 
     Group("Opus's pictures", note="Opus draws its own pictures for the chat (engineer/ws_tools/pictures.py, brief item 6): it writes Python over this part's own data, run in the picture jail (sandbox/picture_jail.py: Landlock, seccomp, limits; no network, no secrets, no other session's files). Read by the chat's worker. FAIL CLOSED: even when on, the tools are offered only where the jail's self-test passes at the worker's start (the log says why when it does not).", vars=[
         EnvVar("OPUS_PICTURES", "off", help="off | on: offer Opus draw_picture / post_picture in the chat (only where the picture jail's self-test passes on this machine)"),
-    ]),
-
-    Group("Shell AI fix", note="The AI tidy of a finished shell mesh (engines/shell_ai_loop.py, AILOOP-11): areas with triangles, knots, size jumps or holes without rings are looked at by the shell_fixer model route, redone one at a time and kept only when they measure and look better. Off by default. When on, shell and surface runs are made on the worker (the mesh job holds no model key).", vars=[
-        EnvVar("SHELL_AI_FIX", "off", help="off | on: tidy every finished shell mesh with the AI fix loop before its files are written"),
-        EnvVar("SHELL_AI_FIX_MAX_SECONDS", "600", kind="int", help="the most one run's tidy may take, seconds; counted apart from the shell mesh's own time (the run's stop moves out by it)"),
-        EnvVar("SHELL_AI_FIX_MAX_CALLS", "60", kind="int", help="the most model calls one run's tidy may make (answers replayed from the decision record are free)"),
     ]),
 
     Group("FEA local change", note="The local re-mesh tools Opus uses for a change asked at marks on a delivered solid FEA mesh (engines/gmsh/fea_region_tools.py, docs/RULES.md VER-mark24): only the marked area is re-meshed and every other element stays as it was.", vars=[
@@ -795,8 +794,6 @@ INVENTORY: list[Group] = [
         EnvVar("DEEPINFRA_CONNECT_TIMEOUT", "15", kind="int"),
         EnvVar("DEEPINFRA_READ_TIMEOUT", "60", kind="int"),
         EnvVar("DEEPINFRA_WRITE_TIMEOUT", "30", kind="int"),
-        EnvVar("MAX_BUILDER_RETRIES", "1", kind="int",
-               help="mesh retries after a quality judgement; total build attempts = this + 2 (3 total)"),
         EnvVar("BUILDER_INFRA_RETRY_MAX", "2", kind="int",
                help="replays of a builder attempt killed by a TRANSIENT system failure; 0 disables"),
         EnvVar("BUILDER_INFRA_RETRY_BACKOFF_S", "90", kind="int",
@@ -825,7 +822,7 @@ INVENTORY: list[Group] = [
         EnvVar("MESH_THREADS", "8", kind="int", exposure="internal", help="OpenMP/BLAS/VTK threads of every native run (the Cloud Run mesh job's vCPUs), never the host's core count; a container with a bigger CPU quota (a mesh VM) uses its quota instead, at most 32"),
         EnvVar("MESH_GMSH_THREADS", "", kind="int", exposure="internal", help="an FEA solid's gmsh threads (the HXT volume fill, the optimiser, the curving); blank = every core the job has (production: the fill may differ slightly run to run, MESH-25). 1 = one thread, the same mesh to the byte: tests and sweep tools only. Every other gmsh step is on one thread whatever this says"),
         EnvVar("MESH_CFMESH_THREADS", "", kind="int", exposure="internal", help="cfMesh's OpenMP threads; blank = the machine's (MESH_THREADS, or a mesh VM's CPU quota, at most 32). 1 = strictly serial, the only bit-repeatable cfMesh, at several times the run time"),
-        EnvVar("MESH_SNAPPY_RANKS", "", kind="int", exposure="internal", help="snappyHexMesh MPI ranks; blank = the job's CPU quota (at most 64), else MESH_THREADS; memory may still lower it (recorded in the stamp)"),
+        EnvVar("MESH_SNAPPY_RANKS", "", kind="int", exposure="internal", help="snappyHexMesh MPI ranks; blank = one for each real core of the job's CPU quota (at most 32), else MESH_THREADS; memory may still lower it (recorded in the stamp)"),
         EnvVar("AI_DECISION_CACHE", "reuse", exposure="internal", help="off | record | reuse: reuse answers a model round asked before (same step, model, prompt hash, inputs, owner) from its record"),
     ]),
 
@@ -853,7 +850,7 @@ INVENTORY: list[Group] = [
         EnvVar("SEARCH_SUMMARIZER_MAX_TOKENS", "700", kind="int", exposure="internal"),
     ]),
 
-    Group("Advanced: per-role budgets", note="INTERNAL. Child budgets are each capped at the pipeline's remaining time; raising one cannot exceed PIPELINE_TOTAL_TIMEOUT_SECONDS.", vars=[
+    Group("Advanced: per-role budgets", note="INTERNAL. The older builder's and reviewer's own limits (the parked thermal route).", vars=[
         EnvVar("BUILDER_TOTAL_TIMEOUT_SECONDS", "9000", kind="int", exposure="internal"),
         EnvVar("BUILDER_AUTO_SUBMIT_AFTER", "2", kind="int", exposure="internal"),
         EnvVar("REVIEWER_TOTAL_TIMEOUT_SECONDS", "1800", kind="int", exposure="internal"),

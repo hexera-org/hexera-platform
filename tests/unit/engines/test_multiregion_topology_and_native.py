@@ -182,8 +182,7 @@ def _drive(tmp_path, monkeypatch, *, rc_for=None, timeout_on=None, preflight=Non
     monkeypatch.setattr(native, "_foam_env", lambda: {})
     result = native.run_native_build(
         ws, preflight=preflight or (lambda _w: None),
-        render_region_properties=lambda regs: "regions ( fluid ( fluid ) solid ( ) );\n",
-        parse_layer_coverage=lambda _log: {})
+        render_region_properties=lambda regs: "regions ( fluid ( fluid ) solid ( ) );\n")
     return ws, seen, result
 
 

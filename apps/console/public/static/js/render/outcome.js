@@ -73,7 +73,7 @@ export function parseOutcome(text) {
       continue;
     }
     list = null;
-    // a FACT is short: "Engine: cfmesh", "Attempts used: 2/3." - never a sentence that has a colon
+    // a FACT is short: "Engine: cfmesh", "Tries used: 2." - never a sentence that has a colon
     const fact = t.length <= 90 ? t.match(FACT) : null;
     if (fact && (t.length <= 40 || !/[.!?]$/.test(fact[2].replace(/\)$/, "")))) {
       out.facts.push([FACT_LABELS[fact[1]] || fact[1], fact[2].replace(/\.$/, "")]);
@@ -166,7 +166,17 @@ export function asksWords(asks) {
     : `${n} thing${n === 1 ? "" : "s"} you asked for ${verb} not met`;
 }
 
-/** The closing message as HTML. `opts.concerns` marks a delivered mesh with points to weigh; `opts.asks` one with a
+/** WHAT CAME OUT OTHERWISE THAN THE PLAN SAID, for a headline: a number Opus chose, on the card and not in the mesh. Named in the same breath, never
+ *  counted as an ask and never behind "with notes" (engineer/session._row_said writes the lines: "Not as planned: 1.2 mm on the tube; it came
+ *  out at 0.79 mm"). "" when nothing did. */
+export function offWords(lines) {
+  const off = (Array.isArray(lines) ? lines : []).map((t) => String(t)).filter((t) => /^Not as planned: /.test(t));
+  if (!off.length) return "";
+  const what = off[0].replace(/^Not as planned: /, "").split(/; it came out at | - /)[0].replace(/[.;,]+$/, "");
+  return `not as planned: ${what}${off.length > 1 ? ` and ${off.length - 1} more` : ""}`;
+}
+
+/** The closing message as HTML. `opts.off` (offWords) a planned number that came out otherwise; `opts.concerns` marks a delivered mesh with points to weigh; `opts.asks` one with a
  *  typed ask not met (never "with notes" over it); `opts.unreviewed` one delivered that no review passed; `opts.change` a change to a delivered mesh (its places are on the
  *  result panel's "Your change"). A delivered mesh reads lean (leanOutcome); every other ending as it always has. */
 export function outcomeHtml(text, opts = {}) {
@@ -202,7 +212,7 @@ const REVIEWER_LIST = /^Reviewer notes\b/;
 /* a verdict fact the headline already says in its own words: "Verdict: passed, with notes" under "Mesh ready, with
  *  notes" - said once, by the headline */
 const saidByHead = (v, opts) => { const t = String(v).trim().toLowerCase();
-  return t === "passed" ? !opts.concerns && !opts.asks : t === "passed, with notes" ? !!opts.notes
+  return t === "passed" ? !opts.concerns && !opts.asks : t === "passed, with notes" || t === "delivered, with notes" ? !!opts.notes
     : t === "delivered with concerns" ? !!opts.concerns
     : t === "delivered, not reviewed" || t === "not reviewed" ? !!opts.unreviewed : false; };
 
@@ -268,11 +278,12 @@ export function leanOutcome(text, opts = {}, o = parseOutcome(text)) {
   const marks = [], places = new Map();
   let tally = "", hint = "", size = null;
 
-  // THE COUNT, for the headline: "Size: 295,325 elements, built on the standard machine. <need>"
+  // THE COUNT, for the headline: "Size: 295,325 elements. <need>" (a result of before 22 Dec names its machine too:
+  // read, not shown)
   const paras = o.blocks.filter((b) => b.type === "para");
   for (const b of paras) {
     const m = b.text.match(/^Size: ([\d,]+) ([a-z][a-z -]*?)(?:, built on ([^.]+))?\.\s*(.*)$/);
-    if (m && !size) { size = { n: m[1], noun: m[2], machine: m[3] || "", rest: m[4] || "", text: b.text }; }
+    if (m && !size) { size = { n: m[1], noun: m[2], rest: m[4] || "", text: b.text }; }
   }
 
   // NEEDS A LOOK: a row that fell short, said on one line, with the next step the message gave it
@@ -335,8 +346,9 @@ export function leanOutcome(text, opts = {}, o = parseOutcome(text)) {
   const missed = asksWords(opts.asks);
   // a mesh delivered that no review passed never reads plain "Mesh ready" (wave 9 decision 4)
   const word = opts.concerns ? ", with concerns" : opts.unreviewed && !missed ? ", not reviewed"
-    : opts.notes && !missed ? ", with notes" : "";
+    : opts.off && !missed ? `, ${opts.off}` : opts.notes && !missed ? ", with notes" : "";
   const head = missed ? `Mesh ready${count ? `: ${count},` : ","} but ${missed}.`
+    : opts.off && word === `, ${opts.off}` ? `Mesh ready${count ? `: ${count}` : ""}, ${opts.off}.`
     : `Mesh ready${word}${count ? `: ${count}` : ""}.`;
 
   // IN VIEW, AT MOST LEAN_LINES: the headline, the rows to look at, the asks - what does not fit leads the Details
@@ -347,13 +359,13 @@ export function leanOutcome(text, opts = {}, o = parseOutcome(text)) {
   const asksShown = [];
   for (const a of [...asks, ...askLines]) { if (room > 0) { asksShown.push(a); room--; } else lookMore.push(a); }
 
-  // EVERYTHING ELSE, under Details, once: the standing words, the size and the machine, the part against the mesh
+  // EVERYTHING ELSE, under Details, once: the standing words, what the size needs, the part against the mesh
   const tail = [];
   for (const b of paras) {
     if (b.early || CHECKED.test(b.text) || WHOLE_PARA.test(b.text) || NOTES_PREFIX.test(b.text)) continue;
     let t = b.text;
     if (size && t === size.text) {
-      t = [size.machine ? `Built on ${size.machine}.` : "", size.rest].filter(Boolean).join(" ");
+      t = size.rest;
       if (!t) continue;
     }
     const part = t.match(/^Your part: (.+?); the mesh: (.+?)\.?$/);
@@ -403,6 +415,7 @@ function fullHtml(o, opts) {
   const head = o.kind === "done" && missed ? `Your mesh is ready, but ${missed}.`
     : o.kind === "done" && opts.concerns ? "Your mesh is ready, with concerns."
     : o.kind === "done" && opts.unreviewed ? "Your mesh is ready, not reviewed."
+    : o.kind === "done" && opts.off ? `Your mesh is ready, ${opts.off}.`
     : o.kind === "done" && opts.notes ? "Your mesh is ready, with notes."
     : HEADLINE[o.kind] || "";
   if (head) html += `<p class="oc-head">${esc(head)}</p>`;

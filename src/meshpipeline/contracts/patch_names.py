@@ -6,7 +6,7 @@ A person names a boundary however they like: "car wall", "Inlet-1", "2nd outlet"
 meshers do not: an OpenFOAM patch is a word (letters, digits, underscores, no spaces), gmsh physical
 names follow the same rule in practice, and a name the mesher cannot write is silently replaced by
 one it can. The manifest check then looks for the name the user approved, finds zero faces, and a
-good mesh fails as "did not meet the required quality checks" (job ac1daa3e, "car wall", 26 minutes).
+good mesh fails as "did not meet the required quality checks" ("car wall", 26 minutes).
 
 The same is true of the KIND of boundary. People say "velocity inlet", "pressure outlet", "no-slip
 wall", "far field", "symmetry plane", "fixed support"; the system routes on inlet, outlet, wall,

@@ -86,7 +86,6 @@ def test_the_plan_step_writer_looks_up_the_thinnest_wall_and_answers_in_its_own_
     seen = []
     monkeypatch.setattr(RW, "_round", _round([{"kind": "wall"}, "Planned: 0.6 mm there, 2 elements through it."],
                                              seen))
-    KP.settle_a_shell(monkeypatch, "mixed")
     said = [{"role": "user", "content": "FEA, static stress, the thin walls as shells and the clamp solid"},
             {"role": "user", "content": "how many through the thinnest wall?"}]
     session = KP.session(sid="s-1", messages=KP.opus_off(said[:1]) + said[1:])

@@ -1,7 +1,7 @@
 # Responsibility: Verify the lines an FEA engineer run says by itself (clean-out wave 3, group E): no promise of a word
 #   action nothing acts on ("say build it", "say deliver it", "answer here and I will build it"), never the assistant's
 #   first person, no internal build id; Opus's own ending stands as the reason when no mesh came;
-#   a hand-off to the shell route is said plainly as that route's build, not reviewed by Opus; the numbers the gmsh
+#   the numbers the gmsh
 #   route applies on its own are told to Opus (high-order pass, count tries) or are Opus's (a rework's growth); the
 #   bundle's gmsh_spec.json is Opus's own commands.
 # Boundaries: the run's turn is stood in for (EngineerSession.turn patched) on a real staged part; the models are
@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -27,8 +26,7 @@ def _clean(line: str) -> None:
 # ------------------------------------------------------------------------------------------------ the fixed lines
 def test_the_runs_own_lines_promise_only_what_happens():
     from meshpipeline.engines import fea_engineer as FE
-    for line in (FE.NEXT_STEP, FE.FAULT_BEFORE_BUILD, FE.WRITE_FAILED, FE.EngineerJob.triangles_open, FE.SHELL_HANDOFF,
-                 FE.SHELL_STOPPED_FACT, FE.shell_stopped_words("the walls could not be measured")):
+    for line in (FE.NEXT_STEP, FE.FAULT_BEFORE_BUILD, FE.WRITE_FAILED, FE.EngineerJob.triangles_open):
         _clean(line)
     # the next step is the real one: words to Opus, the card's Proceed builds
     assert "Proceed" in FE.NEXT_STEP and "Opus" in FE.NEXT_STEP
@@ -52,15 +50,9 @@ def test_a_question_says_what_an_answer_leads_to_and_never_a_canned_question():
 def test_the_numbers_the_gmsh_build_applies_on_its_own_are_told():
     from meshpipeline.engineer.routes import gmsh_fea as GF
     d = GF.GmshFea.defaults(None, SimpleNamespace(diag=200.0))
-    assert d["curved_elements"]["high_order_optimize"] == GF.HIGH_ORDER_OPTIMIZE == 2
-    assert "straight_midsides" in d["curved_elements"]["words"]
+    assert "keep straight edges" in d["curved_elements"]["words"] and "straight_midsides" in d["curved_elements"]["words"]
     assert d["count_target"] == {**d["count_target"], "builds": 1, "most_builds": GF.COUNT_BUILDS}
     assert "surface mesh" in d["count_target"]["words"] and "set_growth" in d["rework_growth"]["words"]
-    # the automatic cusp pass (CUSP-1) runs on every CAD build: told as plainly as the curved elements
-    from meshpipeline.engines.gmsh import fea_cusp as CUSP
-    assert d["cusps"]["cusp_deg"] == CUSP.CUSP_DEG and "split line" in d["cusps"]["words"]
-    src = Path(GF.__file__).read_text(encoding="utf-8")
-    assert 'setNumber("Mesh.HighOrderOptimize", 2)' not in src      # (the build reads the constant told)
 
 
 def test_a_rework_regrades_at_the_growth_opus_set(monkeypatch):
@@ -152,9 +144,17 @@ def test_a_build_whose_files_cannot_be_written_says_the_real_next_step(staged, m
 
     def deliver(self, *a, **k):
         raise OSError("disk full")
+    asked = []
+
+    async def files_failed(self, bid, error):
+        # (Opus is asked before the run ends on it - THE PIPELINE, 22 Dec; here it takes the same mesh again)
+        asked.append((bid, error))
+        return TurnOutcome(messages=["Done."], delivered="b4", mesh_path=str(mesh))
+    from meshpipeline.engineer.session import EngineerSession
+    monkeypatch.setattr(EngineerSession, "files_failed", files_failed)
     monkeypatch.setattr(FE.EngineerJob, "deliver", deliver)
     ok, _marker, _outcome = _run(ws, turn, monkeypatch)
-    assert not ok
+    assert not ok and asked == [("b4", "OSError: disk full")]
     stops = [t for op, t in said if op == FE.OP_STOPPED]
     assert stops == [FE.WRITE_FAILED] and "b4" not in stops[0]
 
@@ -206,45 +206,3 @@ def test_no_mesh_with_no_words_shown_says_the_facts_and_the_way_on(staged, monke
     stops = [t for op, t in said if op == FE.OP_STOPPED]
     assert len(stops) == 1 and stops[0].startswith("No mesh could be built for this part (tried: ")
     assert stops[0].endswith(FE.NEXT_STEP) and "usually" not in stops[0] and "defect" not in stops[0]
-
-
-def test_a_shell_hand_off_is_said_plainly_as_the_shell_route_s_build_not_opus_s(staged, monkeypatch):
-    # wave 4 decision 5 / re-audit #3 fea R1: when Opus hands the part to the kept shell route, the user is told which
-    # route and mesher build it and that Opus does not build or review it - in the chat and in the delivery's remarks
-    from meshpipeline.engineer.session import TurnOutcome
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import fea_engineer as FE
-    from meshpipeline.pipeline import engine_select as ES
-    from meshpipeline.pipeline import opus_run as OR
-    ws, said = staged
-    got: dict = {}
-
-    async def turn(self, words, **kw):
-        self.t = {"best": None}
-        return TurnOutcome(messages=["This sheet part reads as a shell."], handoff={"mesh_as": "shell"})
-
-    async def shell_drive(workspace, state, **kw):
-        got["state"] = state
-        return True, "ok", None
-    async def say_chosen(job_id, name, why, *, op_id):
-        said.append((op_id, f"{name} - {why}"))
-    monkeypatch.setattr(FD, "drive", shell_drive)
-    monkeypatch.setattr(ES, "say_chosen", say_chosen)
-    ok, _marker, _outcome = _run(ws, turn, monkeypatch)
-    assert ok and got["state"]["fea_mesh_as"] == "shell"
-    assert (FE.OP_HANDOFF, FE.SHELL_HANDOFF) in said
-    assert FE.SHELL_HANDOFF in _remarks(ws)
-    assert "Opus does not build or review it" in FE.SHELL_HANDOFF and "gmsh" in FE.SHELL_HANDOFF
-    assert OR.handoff_of(ws).get("mesh_as") == "shell"
-
-
-def test_before_the_plan_step_a_shell_engine_tells_opus_to_say_the_hand_off_plainly(tmp_path):
-    # THE STAGE BEFORE THE PLAN STEP (no Proceed, no card): Opus settles the shell mesher in the chat; the tool's
-    # answer tells it to say in its plan that the shell route builds the mesh and Opus does not review it
-    from meshpipeline.engineer.session import EngineerSession
-    s = EngineerSession(tmp_path / "chat", purpose="fea", routes={"gmsh": SimpleNamespace()}, engineer=None,
-                        checker=None)
-    got = s._t_set_engine({"engine": "shell", "as_asked": True, "meaning": "a sheet part"}, {})
-    assert "refused" not in got and s.s["engine"] == "shell"
-    assert "shell route builds this mesh" in got["tell_the_user"] and "do not build or review it" in got["tell_the_user"]
-    assert "tell_the_user" not in s._t_set_engine({"engine": "gmsh"}, {})

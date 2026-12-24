@@ -1,22 +1,19 @@
-# Responsibility: For flow round a body (LAD-cfd-tmp63), a room inside the body that reaches the outside air only through
-# openings narrower than OPENING_CELLS wall cells is not meshed: its cells are taken out of the built mesh, the cut faces
-# join the wall, and the result says so with the openings' size.
+# Responsibility: For flow round a body (LAD-cfd-tmp63), the rooms inside the body that the outside air reaches only through
+# openings a few wall cells wide: measured and told (how many, where, their volume, the openings' width). Never cut out.
 # Owns: the voxel reading of the air round the wall (rooms behind narrow necks, never a thin slot without a room), the
-# cells taken out (and any island of cells left cut off), and the record and words.
-# Boundaries: runs on the delivered external mesh only; the cut is subsetMesh's; the wall surface is not changed. The
-# wrap gate's WALL-tmp12 (pieces wholly inside another, cad/alpha_wrap/gate) is the wall-side rule for sealed pieces.
-# Collaborates with: engines/bodyfit/runner.py (one call after the pick, then the cells are checked again).
+# record and its words.
+# Boundaries: reads the wall surface only; no cell is taken out of the mesh here (22 Dec: a room's cells were taken out of
+# a finished, sound mesh - 148,669 of a blower's 1,805,800, the air between half of its blades - and nobody was told).
+# Collaborates with: engines/bodyfit/runner.py (one call on a finished mesh).
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
 RULE = "LAD-cfd-tmp63"
-#: openings narrower than this many wall cells do not carry the flow into a room behind them (a few cells across an
-#: opening do not resolve flow through it). Probed on the CAD at the run's wall cell (lab, 5 Dec): a hollow blade with
+#: an opening narrower than this many wall cells has too few cells across it to resolve the flow through it. Probed on the CAD at the run's wall cell (lab, 5 Dec): a hollow blade with
 #: holes in its tip 8 rooms (4 cm3) at 2 cells, 11 (30 cm3) at 3; a hollow truck body 0 at 2, 1 (4 cm3) at 3; three
 #: solid controls (a heat sink's fins, a manifold, a body model) none at 2 or 3
 OPENING_CELLS = 3.0
@@ -26,6 +23,8 @@ VOXEL_SHARE = 0.5
 VOXELS_MAX = 60_000_000
 #: a room counts when its core (past the necks' closing) holds at least this many voxels
 ROOM_MIN_VOXELS = 8
+#: at most this many rooms are named with their place
+PLACES = 8
 
 
 def _surface_voxels(tris: np.ndarray, lo: np.ndarray, h: float, shape: tuple) -> np.ndarray:
@@ -48,10 +47,9 @@ def _surface_voxels(tris: np.ndarray, lo: np.ndarray, h: float, shape: tuple) ->
 
 
 def sealed_width_mm(wrap_rec: dict | None) -> float | None:
-    """The width under which an opening does not let the flow in, on a wrapped wall: the wrap's sealed gap (its stage
+    """The width an opening is told under, on a wrapped wall: the wrap's sealed gap (its stage
     record's "sealed_gap_mm", 2 x the wrap size; the smallest-gap step's when it held finer); None when not wrapped.
-    The same reading as the wall stage's cad/alpha_wrap/enclosed.sealed_width_mm (to be joined there at merge), so the
-    wall and the fill agree on what the flow reaches."""
+    The same reading as the wall stage's cad/alpha_wrap/enclosed.sealed_width_mm."""
     if not isinstance(wrap_rec, dict):
         return None
     g = wrap_rec.get("gap")
@@ -63,9 +61,10 @@ def sealed_width_mm(wrap_rec: dict | None) -> float | None:
 
 
 def rooms(tris_mm: np.ndarray, wall_mm: float, floor: tuple | None = None, opening_mm: float | None = None) -> dict:
-    """The voxel reading: {"h", "lo", "enclosed" (bool grid), "rooms", "opening_mm", "volume_mm3"}. `floor`: (axis, mm,
+    """The voxel reading: {"h", "lo", "enclosed" (bool grid), "rooms", "opening_mm", "volume_mm3",
+    "places": [{"at_mm", "volume_mm3"}], the largest first}. `floor`: (axis, mm,
     up) of a body on the ground - the floor is a wall too, and nothing under it is air. `opening_mm`: the width under
-    which an opening lets no flow in (a wrapped wall's sealed width); else OPENING_CELLS wall cells."""
+    which an opening is told (a wrapped wall's sealed width); else OPENING_CELLS wall cells."""
     from scipy import ndimage
     lo0, hi0 = tris_mm.reshape(-1, 3).min(0), tris_mm.reshape(-1, 3).max(0)
     r_mm = 0.5 * (float(opening_mm) if opening_mm else OPENING_CELLS * wall_mm)
@@ -102,8 +101,8 @@ def rooms(tris_mm: np.ndarray, wall_mm: float, floor: tuple | None = None, openi
     in_air = np.bincount(lab1[A0].ravel(), minlength=n1 + 1) > 0
     outer = set(b1.tolist())
     room_ids = [i for i in range(1, n1 + 1) if i not in outer and in_air[i] and sizes[i] >= ROOM_MIN_VOXELS]
-    out = {"h": h, "lo": lo, "wall": S, "rooms": len(room_ids), "opening_mm": round(2 * r * h, 3), "enclosed": None,
-           "volume_mm3": 0.0}
+    out = {"h": h, "lo": lo, "rooms": len(room_ids), "opening_mm": round(2 * r * h, 3), "enclosed": None,
+           "volume_mm3": 0.0, "places": []}
     if not room_ids:
         return out
     R = np.isin(lab1, room_ids)
@@ -111,95 +110,26 @@ def rooms(tris_mm: np.ndarray, wall_mm: float, floor: tuple | None = None, openi
     grow_out = ndimage.binary_dilation(outside1, ball, iterations=r + 1)
     E = A0 & grow_room & ~grow_out
     out.update(enclosed=E, volume_mm3=round(float(E.sum()) * h ** 3, 1))
+    # each room's place: the voxel of it farthest from its walls (a point in the air, never in the metal between)
+    deep = ndimage.distance_transform_edt(R)
+    at = ndimage.maximum_position(deep, lab1, room_ids)
+    rows: list[dict] = [{"at_mm": [round(float(x), 3) for x in lo + (np.array(p) + 0.5) * h],
+             "volume_mm3": round(float(sizes[i]) * h ** 3, 1)} for i, p in zip(room_ids, at, strict=True)]
+    out["places"] = sorted(rows, key=lambda x: -x["volume_mm3"])[:PLACES]
     return out
 
 
-def _sides(a: np.ndarray, b: np.ndarray, room: np.ndarray, sure: np.ndarray) -> np.ndarray:
-    """THE CELLS ALONG A ROOM'S WALL GO WITH THE ROOM (mesh hunt, 22 Dec: a tube closed off by its two bolts lost the air
-    in its middle and kept the thin cells on its wall, 28,000 mm2 of cut faces a few millimetres off the wall counted as
-    wall): a cell in a voxel the wall passes through is on no side by its voxel (a thin wall has air on both), so it
-    takes the side it is nearest to through the cells' own faces a[i]-b[i]; between the two, the outside keeps it.
-    `room`: the cells in a room by their voxel; `sure`: the cells whose voxel says. Returns the room's cells."""
-    side = np.where(sure, np.where(room, 2, 1), 0).astype(np.int8)
-    while True:
-        moved = False
-        now = side.copy()
-        for k in (2, 1):                           # (the outside written last: a cell both reach stays)
-            for p, q in ((a, b), (b, a)):
-                to = q[(side[p] == k) & (side[q] == 0)]
-                if len(to):
-                    now[to] = k
-                    moved = True
-        if not moved:
-            return now == 2
-        side = now
-
-
-def leave_out(ws: Path, spec: dict, *, foam: Callable, bashrc: str, deadline: float,
-              wrap_rec: dict | None = None) -> dict:
-    """LAD-cfd-tmp63 on the built external mesh in constant/polyMesh: the cells of rooms behind narrow openings taken
-    out (and islands cut off by it), the cut faces made wall. Returns the record ({"changed": False, ...} when nothing
-    was taken out)."""
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-
-    from meshpipeline.engines import cfd_cell_measures as CM
+def measure(ws: Path, spec: dict, wrap_rec: dict | None = None) -> dict:
+    """LAD-cfd-tmp63: the rooms of this external mesh's wall that the outside air reaches only through narrow openings, as
+    facts: {"rooms", "opening_mm", "width_from", "volume_mm3", "places", "words"}. The mesh keeps every cell of them."""
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    from meshpipeline.engines.bodyfit import hexcore_block as HB
     t0 = time.monotonic()
-    rec: dict = {"rule": RULE, "changed": False, "opening_cells": OPENING_CELLS}
     V, T = BM._read_wall(ws)
-    wall_mm = float(spec["wall_m"]) * BM.MM
     sealed = sealed_width_mm(wrap_rec) if spec.get("wrapped") else None
-    got = rooms(V[T], wall_mm, BM.floor_mm(spec) if spec.get("ground") else None, sealed)
-    rec.update(rooms=got["rooms"], opening_mm=got["opening_mm"], voxel_mm=round(got["h"], 4),
-               width_from="the wrap's sealed width" if sealed else f"{OPENING_CELLS:g} wall cells")
-    if got["enclosed"] is None:
-        rec["seconds"] = round(time.monotonic() - t0, 1)
-        return rec
-    m = CM.read(ws)
-    if m is None:
-        rec["why"] = "the mesh could not be read"
-        return rec
-    centre, _edge = HB.cell_boxes(m)
-    c = centre * BM.MM
-    E = got["enclosed"]
-    ijk = np.floor((c - got["lo"]) / got["h"]).astype(np.int64)
-    ok = ((ijk >= 0) & (ijk < np.array(E.shape))).all(axis=1)
-    out = np.zeros(len(c), bool)
-    out[ok] = E[ijk[ok, 0], ijk[ok, 1], ijk[ok, 2]]
-    sure = np.ones(len(c), bool)
-    sure[ok] = ~got["wall"][ijk[ok, 0], ijk[ok, 1], ijk[ok, 2]]
-    if not out.any():
-        rec["seconds"] = round(time.monotonic() - t0, 1)
-        return rec
-    # the kept cells' islands: only the part joined to the far field stays (a layer of cells along a room's wall would
-    # otherwise stand alone)
-    own, nei, nc = m["owner"], m["neighbour"], int(m["n_cells"])
-    a_, b_ = own[:len(nei)], nei
-    if out.any() and not sure.all():
-        was = int(out.sum())
-        out = _sides(a_, b_, out, sure)
-        rec["cells_along_its_wall"] = int(out.sum()) - was
-    both = ~out[a_] & ~out[b_]
-    g = coo_matrix((np.ones(int(both.sum())), (a_[both], b_[both])), shape=(nc, nc))
-    ncomp, lab = connected_components(g, directed=False)
-    pm = ws / "constant" / "polyMesh"
-    far = [p for p in HB.read_boundary(pm) if p["name"] != spec["wall_name"] and p["nFaces"]]
-    far_cells = np.unique(np.concatenate([own[p["startFace"]:p["startFace"] + p["nFaces"]] for p in far])) if far else []
-    keep_lab = np.unique(lab[np.asarray(far_cells, np.int64)][~out[np.asarray(far_cells, np.int64)]]) if len(far_cells) else []
-    keep = ~out & np.isin(lab, keep_lab)
-    rec.update(cells_out=int((~keep).sum()), cells_in_rooms=int(out.sum()), islands_out=int((~keep & ~out).sum()),
-               volume_mm3=got["volume_mm3"])
-    HB.write_cell_set(pm, "enclosed_keep", np.flatnonzero(keep))
-    rc = foam(ws, f"subsetMesh enclosed_keep -patch {spec['wall_name']} -overwrite", "log.subsetMesh.enclosed",
-              bashrc=bashrc, timeout=deadline - time.monotonic())
-    import shutil
-    shutil.rmtree(pm / "sets", ignore_errors=True)
-    if rc != 0:
-        rec["why"] = f"the cut stopped (exit {rc})"
-        return rec
-    rec["changed"] = True
+    got = rooms(V[T], float(spec["wall_m"]) * BM.MM, BM.floor_mm(spec) if spec.get("ground") else None, sealed)
+    rec = {"rule": RULE, "rooms": got["rooms"], "opening_mm": got["opening_mm"], "opening_cells": OPENING_CELLS,
+           "voxel_mm": round(got["h"], 4), "volume_mm3": got["volume_mm3"], "places": got["places"],
+           "width_from": "the wrap's sealed width" if sealed else f"{OPENING_CELLS:g} wall cells"}
     rec["words"] = words(rec)
     rec["seconds"] = round(time.monotonic() - t0, 1)
     return rec
@@ -210,9 +140,9 @@ def words(rec: dict) -> str:
     n = int((rec or {}).get("rooms") or 0)
     if not n:
         return ""
-    return (f"{n} space{'s' if n != 1 else ''} inside the body, reached only through openings narrower than "
-            f"{float(rec['opening_mm']):.3g} mm, {'were' if n != 1 else 'was'} left out of the mesh; the flow cannot "
-            f"get in.")
+    return (f"{n} space{'s' if n != 1 else ''} inside the body {'are' if n != 1 else 'is'} reached only through openings "
+            f"narrower than {float(rec['opening_mm']):.3g} mm ({rec.get('width_from') or 'a few wall cells'}); "
+            f"{'they are' if n != 1 else 'it is'} meshed like the rest of the air.")
 
 
-__all__ = ["OPENING_CELLS", "RULE", "leave_out", "rooms", "sealed_width_mm", "words"]
+__all__ = ["OPENING_CELLS", "RULE", "measure", "rooms", "sealed_width_mm", "words"]

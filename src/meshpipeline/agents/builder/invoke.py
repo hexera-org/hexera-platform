@@ -30,6 +30,8 @@ class TurnOutcome:
     messages_out: list = field(default_factory=list)
     api_failure: str = ""
     timed_out: bool = False
+    #: ...and how long nothing had moved in it, when that is what ended it (contracts/job_silence)
+    quiet_s: float | None = None
     #: an engine driver's declared STOP (driver_run.STOP_*): it built nothing on purpose, and
     #: says why. Empty on every ordinary turn.
     driver_stop: str = ""
@@ -53,16 +55,14 @@ _DRIVER_STOPS = frozenset({STOP_ASKED_USER})
 
 
 async def _run_engine_driver(driver, attempt: BuilderAttempt, state, *, job_id: str,
-                             publish: ExecutionEventPublisher,
-                             timeout_s: int) -> tuple[bool, str, str]:
+                             publish: ExecutionEventPublisher) -> tuple[bool, str, str]:
     from meshpipeline.application import execution_fence as fence
     from meshpipeline.contracts.execution_guard import JobGivenUp
 
     run = BuilderDriverRun(
         job_id=job_id, engine=attempt.engine, mode=attempt.mode,
         pipeline_attempt=int(state.get("retry_count", 0) or 0),
-        agent_attempt=int(state.get("retry_count", 0) or 0),
-        deadline_s=float(timeout_s))
+        agent_attempt=int(state.get("retry_count", 0) or 0))
     exit_reason, marker = LoopExit.policy_abort, ""
     try:
         spec_authored, final_text, outcome = await driver(
@@ -263,7 +263,7 @@ async def _read_flow_requirements(attempt: BuilderAttempt, state, *, job_id: str
 
 async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
                       publish: ExecutionEventPublisher,
-                      timeout_s: int, driver_timeout_s: int | None = None) -> TurnOutcome:
+                      timeout_s: int) -> TurnOutcome:
     from meshpipeline.application import execution_fence as fence
 
     try:
@@ -278,11 +278,8 @@ async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
             logger.info("Builder: %s's deterministic driver (%s.%s) takes this attempt - no model loop "
                         "- job_id=%s", attempt.engine, getattr(driver, "__module__", "?"),
                         getattr(driver, "__name__", "?"), job_id)
-            # A DETERMINISTIC DRIVER plans its own work and guards each pass by it (the FEA driver,
-            # PLAN-fea-13): it may use what the builder has left, not the model loop's per-turn slice
             spec_authored, final_text, stop = await _run_engine_driver(
-                driver, attempt, state, job_id=job_id, publish=publish,
-                timeout_s=int(driver_timeout_s) if driver_timeout_s else timeout_s)
+                driver, attempt, state, job_id=job_id, publish=publish)
             return TurnOutcome(spec_authored=spec_authored, final_text=final_text,
                                driver_stop=stop)
         from meshpipeline.engines import rules_plan as rb
@@ -345,11 +342,9 @@ async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
             why = ("the AI builder ended its rounds without submitting a mesh"
                    if _ran_a_mesher(attempt) else "the AI builder ended its rounds without running a mesher")
         if why:
-            # TIME-27: no later than the kept mesh's hand-back time - the AI builder already spent part of it
-            from meshpipeline.contracts.native_time import within_handback
             try:
                 return await _run_rules_plan(attempt, state, job_id=job_id, publish=publish,
-                                             timeout_s=within_handback(attempt.workspace, timeout_s), why=why)
+                                             timeout_s=timeout_s, why=why)
             except (fence.StaleWorkerFenced, StaleExecutionPublish, asyncio.CancelledError, TimeoutError):
                 raise
             except Exception:  # noqa: BLE001 - LOOP-tmp1: the rules plan's own crash is no provider outage

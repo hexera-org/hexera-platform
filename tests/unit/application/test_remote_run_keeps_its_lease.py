@@ -1,6 +1,6 @@
 """RUN-4, 28 Oct: a job whose mesh runs elsewhere keeps its lease, and its remote work is never thrown away.
 
-The cyclone (job adf9412b, a 34 M-element FEA mesh on a VM) meshed for 7 hours while its worker
+The cyclone (a 34 M-element FEA mesh on a VM) meshed for 7 hours while its worker
 waited, rightly idle. Its gmsh fill wrote no log for long stretches, so the worker saw no progress,
 the job's deadline passed, the lease was lost and the VM was deleted while it was sending the
 result back - minutes before delivery, with no output saved.

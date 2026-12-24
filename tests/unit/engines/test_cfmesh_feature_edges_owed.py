@@ -1,5 +1,5 @@
 # Responsibility: Pin LAD-cfd-33 - cfMesh's sharp-edge step runs where OpenFOAM is (the mesh machine when the worker
-# has none), and a mesh built without its sharp edges says so.
+# has none), and the run stops there, in the program's own words, when it fails.
 from __future__ import annotations
 
 import subprocess
@@ -31,7 +31,6 @@ def test_a_worker_with_no_openfoam_owes_the_step_to_the_mesh_machine(tmp_path, m
     monkeypatch.setattr(R, "run_guarded", _runner(1, []))
     assert R._to_fms(ws, 30.0, str(tmp_path / "no-openfoam" / "bashrc")) == "geom.stl"
     assert F.read(ws)["state"] == "owed" and F.read(ws)["angle"] == 30.0
-    assert F.told(ws) == ""                                            # owed is not failed: nothing to tell yet
 
 
 def test_the_mesh_machine_runs_the_owed_step_and_meshes_off_its_edge_file(tmp_path, monkeypatch):
@@ -45,23 +44,27 @@ def test_the_mesh_machine_runs_the_owed_step_and_meshes_off_its_edge_file(tmp_pa
     assert F.features_on_the_mesher(ws, bashrc="/x") is None          # done once: never run again
 
 
-def test_a_step_that_fails_on_the_mesh_machine_too_is_told(tmp_path, monkeypatch):
+def test_a_step_that_fails_on_the_mesh_machine_stops_the_run_before_the_mesher(tmp_path, monkeypatch):
     ws = _ws(tmp_path)
     F.write(ws, angle=30.0, state="owed")
-    monkeypatch.setattr(N, "run_guarded", _runner(1, []))
-    assert F.features_on_the_mesher(ws, bashrc="/x")["state"] == "failed"
-    assert 'surfaceFile "geom.stl";' in (ws / "system" / "meshDict").read_text()
-    told = N._with_told(ws, {"cells": 10}, None)["told"]
-    assert told == [F.FAILED_WORDS] and "surfaceFeatureEdges" not in told[0]
+    calls: list = []
+    monkeypatch.setattr(N, "run_guarded", _runner(1, calls))
+    out = N._run_cartesian_mesh_local(ws, bashrc="/x")
+    assert out["rc"] != 0 and out["stage"] == out["stop"]["step"] == F.PROGRAM and "exit code 1" in out["stop"]["why"]
+    assert len(calls) == 1 and "cartesianMesh" not in calls[0], "no mesh is made off the plain surface by itself"
 
 
-def test_a_machine_with_openfoam_whose_step_fails_tells_it_too(tmp_path, monkeypatch):
+def test_a_machine_with_openfoam_whose_step_fails_stops_the_run_too(tmp_path, monkeypatch):
     ws = _ws(tmp_path)
     bashrc = tmp_path / "bashrc"
     bashrc.write_text("")
     monkeypatch.setattr(R, "run_guarded", _runner(1, []))
     assert R._to_fms(ws, 30.0, str(bashrc)) == "geom.stl"
-    assert F.read(ws)["state"] == "failed" and F.told(ws) == F.FAILED_WORDS
+    assert F.read(ws)["state"] == "failed" and "exit code 1" in F.read(ws)["words"]
+    calls: list = []
+    monkeypatch.setattr(N, "run_guarded", _runner(0, calls))
+    out = N._run_cartesian_mesh_local(ws, bashrc=str(bashrc))
+    assert out["rc"] != 0 and out["stop"] == {"step": F.PROGRAM, "why": F.read(ws)["words"]} and not calls
 
 
 def test_a_step_that_ran_records_it(tmp_path, monkeypatch):

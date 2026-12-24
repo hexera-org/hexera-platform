@@ -1,6 +1,6 @@
 # Responsibility: Verify a malformed findings payload earns a repair round, and only repeating it stalls.
 # Boundaries: the loop policy's progress accounting alone; the parser and eligibility are covered elsewhere.
-# The live failure (bend_elbow_012_fluid, job 2d04696d): two inspect_region calls on a mesh with no
+# The live failure (bend_elbow_012_fluid): two inspect_region calls on a mesh with no
 # declared regions, then a submission with evidence_ids missing on ONE axis - the third round in a
 # row without progress, so the stall detector ended a review that held a valid mesh, with the
 # round budget nine-tenths unused and the model never allowed to fix a one-field slip.

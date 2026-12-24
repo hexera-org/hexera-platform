@@ -67,7 +67,7 @@ def patches_line(patch_names: list[str], renderable: list[str] | None) -> str:
 
     The manifest names every boundary - including the far-field box faces and a ground plane, which
     no review geometry ever reaches. Listed without that, they read as things to go and look at:
-    job 53bbce4b asked the viewer for 'farfield' three rounds running, was refused each time, and
+    a job asked the viewer for 'farfield' three rounds running, was refused each time, and
     the review ended without a verdict on a mesh that had passed every gate. When the renderable
     set is not known (None) the line is the plain list, as before."""
     line = f"Patches: {', '.join(patch_names)}"
@@ -260,19 +260,20 @@ def build_review_prompt(
         _per = _q.get("per_patch_layers", {}) or {}
         _pp = "; ".join(f"{n}: {v.get('coverage_pct')}% ({v.get('layers')}/{v.get('target')} layers)"
                         for n, v in _per.items()) or "n/a"
+        from meshpipeline.contracts.narration import layer_cover_words
         _meta.append(
-            f"Near-wall prism-layer coverage: {_lcov}% - MEASURED from the mesh (per wall patch: "
+            f"Near-wall prism layers: {layer_cover_words(_q)} (by the wall's area; {_lcov}% of the layers asked) - "
+            f"MEASURED from the mesh (per wall patch: "
             f"{_pp}). This is the AUTHORITATIVE figure for the prism-layer axis. The layer band is "
             f"~1e-4 of the body length, far too thin to resolve in a whole-body render, so DO NOT "
             f"conclude 'no layers' from a slice where the near-wall looks like a dense/black region "
             f"- judge coverage from THIS number. (Rough guide: >=70% is good, 40-70% partial, <40% "
             f"poor; weigh it against the workflow's y+ target.)")
         if _q.get("layer_coverage_source") == "census" and _q.get("layers_requested"):
-            # a mesher with no layer report of its own (cfMesh): counted on the mesh, and the
-            # target is what the REQUEST asked for, not only what the mesher was told
+            # the target is what the REQUEST asked for, not only what the mesher was told
             _told = _q.get("layers_in_meshdict")
             _meta.append(
-                f"These layers were COUNTED on the mesh itself (wall-adjacent cell stacks), against "
+                f"These layers were COUNTED on the mesh itself (the cells that grew from each wall face), against "
                 f"the {_q['layers_requested']} layers requested"
                 + (f" (the mesher was told {_told})" if _told and _told != _q["layers_requested"] else "")
                 + f": mean {_q.get('layers_mean')} layers per wall face, all {_q['layers_requested']} "

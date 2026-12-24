@@ -1,6 +1,6 @@
 # Responsibility: Verify an axis key filed under its category is read as the axis, and a key that
 # names no axis is called out by name in the rejection.
-# volute_scroll_005 (job 9188dc4b): the reviewer filed every axis as 'conformance/group_completeness'
+# volute_scroll_005: the reviewer filed every axis as 'conformance/group_completeness'
 # and so on; the keys matched nothing, the deficit check ignored them, and six identical rejections
 # named the same seven axes as missing without once saying the keys were wrong. A valid 662,004-cell
 # mesh ended with no verdict.

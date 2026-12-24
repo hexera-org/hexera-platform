@@ -298,7 +298,7 @@ def test_a_route_runs_in_the_one_format(live, route):
     assert len(mid["captions"]) == 1 and CAPTION.match(mid["captions"][0]), (route, mid["captions"])
     assert mid["steps"] and _in_order(mid["steps"]), (route, mid["steps"])
     if ROUTES[route].get("attempt"):
-        assert mid["heads"] and re.match(r"^Attempt \d of \d$", mid["heads"][-1]), (route, mid["heads"])
+        assert mid["heads"] and re.match(r"^Try \d$", mid["heads"][-1]), (route, mid["heads"])
         assert mid["why"] and "·" in mid["why"][-1], (route, mid["why"])
     # never a mesher's own words or an internal name on the card (the events carry the engines' ids); the engine's own
     # name as the run box says it (display_names.MESH_ENGINE_BUILDS, "Hex core (wall layers + cube core)") is the
@@ -323,7 +323,7 @@ def test_a_route_runs_in_the_one_format(live, route):
     assert end["cad"], route        # the CAD check's result, in its own row
     assert 2 <= len(end["design"]) <= 4, (route, end["design"])
     assert any(re.search(r"planned|up to", d) for d in end["design"]), (route, end["design"])
-    assert end["verdict"] == ["Passed with notes" if ROUTES[route].get("outcome") else "Passed"], end["verdict"]
+    assert end["verdict"] == ["Delivered with notes" if ROUTES[route].get("outcome") else "Passed"], end["verdict"]
     # notes say where, and come before the pictures
     assert end["notedBeforePics"], route
     if ROUTES[route].get("notes"):

@@ -67,7 +67,7 @@ def test_two_picks_and_make_these_coarser_reach_the_engineer_and_the_plan_names_
     assert len(images) == 1 and images[0]["image_url"]["url"].startswith("data:image/png;base64,")
     assert "highlighted" in seen["content"][0]["text"]
     # the plan names those two faces
-    # (the places said in words: the user never sees a face id - live run 4)
+    # (the places said in words: the user never sees a face id)
     assert out.messages == ["I'll make the two holes you picked coarser, about 4 mm there."]
     assert s.s["controls"][-1]["where"] == want and want[0] in s.s["card_plan"]
     # the record keeps the picks and the picture with the message

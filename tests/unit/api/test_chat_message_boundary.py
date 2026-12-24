@@ -120,15 +120,6 @@ async def test_a_deferred_approval_returns_the_authoritys_question_awaiting_conf
     assert "intake_calls" not in seen, "a deferral spent a model call"
 
 
-async def test_a_unit_question_returns_awaiting_confirmation_and_runs_no_model():
-    outcome = msg.MessageOutcome(status=msg.MessageStatus.unit_question,
-                                 reply="What unit is this file in?", awaiting_confirmation=True)
-    resp, seen = await _post(outcome, card=PLAN_CARD)
-    assert resp.json()["reply"] == "What unit is this file in?"
-    assert resp.json()["awaiting_confirmation"] is True
-    assert "intake_calls" not in seen
-
-
 async def test_an_already_dispatched_session_reports_its_job_and_is_done():
     job = uuid.uuid4()
     outcome = msg.MessageOutcome(status=msg.MessageStatus.already_dispatched,
@@ -166,12 +157,6 @@ async def test_a_message_that_invalidated_an_approval_still_runs_the_turn():
     resp, seen = await _post(outcome)
     assert resp.status_code == 200
     assert seen["intake_calls"] == 1, "an invalidating message never reached intake"
-
-
-async def test_a_recorded_unit_continues_to_the_turn():
-    outcome = msg.MessageOutcome(status=msg.MessageStatus.unit_recorded, session=_session())
-    resp, seen = await _post(outcome)
-    assert resp.status_code == 200 and seen["intake_calls"] == 1
 
 
 async def test_awaiting_confirmation_follows_the_session_not_the_turn():
@@ -217,7 +202,7 @@ async def test_a_classified_provider_failure_is_reported_not_answered_as_an_empt
 #: scoping it to one branch is how mutation E11 slipped past - it leaked from the settled-reply
 #: branch, which the single-status version never exercised.
 LEAKY_STATUSES = [msg.MessageStatus.approval_invalidated, msg.MessageStatus.approval_deferred,
-                  msg.MessageStatus.unit_question, msg.MessageStatus.unit_recorded, msg.MessageStatus.proceed]
+                  msg.MessageStatus.proceed]
 
 
 @pytest.mark.parametrize("status", LEAKY_STATUSES, ids=lambda x: getattr(x, "value", x))

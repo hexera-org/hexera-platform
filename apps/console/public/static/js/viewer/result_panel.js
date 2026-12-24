@@ -13,10 +13,8 @@ const attr = (s) => esc(s).replace(/"/g, "&quot;");
 
 const ICON = {
   pass: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>',
-  // a pass with notes is still a pass: the same tick, in a quieter tone (no warning mark)
-  notes: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>',
   fail: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"/></svg>',
-  // not a pass: an exclamation mark in the warning tone (a repair that left problems, or a part some meshers refuse)
+  // a repair that left problems, or a part some meshers refuse: an exclamation mark in the warning tone, never on a mesh
   warn: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 2.8v4"/><path d="M6 9.2v.01"/></svg>',
   // nothing to judge: a neutral dash, never a tick
   info: '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3.5 6h5"/></svg>',
@@ -26,8 +24,10 @@ const ICON = {
   chev: '<svg class="rp-chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 2l3 3-3 3"/></svg>',
 };
 
-/** The one-line verdict: {cls: pass|notes|warn|fail, head, sub}. Read from what the run said, never guessed: the
- *  run's own outcome (`opts.outcome`, the API's review_outcome) is the same word the chat and the run box say. */
+/** The one-line verdict: {cls: pass|fail, head, sub}. Read from what the run said, never guessed: the
+ *  run's own outcome (`opts.outcome`, the API's review_outcome) is the same word the chat and the run box say.
+ *  A DELIVERED MESH IS GREEN, ONE THAT WAS NOT IS RED, never yellow (Areen, 22 Dec): what is off in a delivered mesh is
+ *  in the head's words, and `short` says the head already tells it. */
 export function verdictOf(opts = {}, fea = null) {
   const outcome = fea && fea.check ? fea.check.outcome : "";
   // CLEAN SCREEN (14 Dec): the head is the verdict; a second line only when there is something to do about it - a
@@ -37,34 +37,40 @@ export function verdictOf(opts = {}, fea = null) {
   // REVIEW_OUTCOMES): a fail, whatever else the run carries
   if (opts.outcome === "wrong_problem")
     return { cls: "fail", head: "Failed.", sub: "The review found this mesh is not for the problem you described." };
-  if (outcome === "fail" || (opts.metrics && opts.metrics.pass === false))
+  // (a mesh the run delivered is whole: a broken one is never delivered. What a sheet's own list of limits calls a fail is then
+  // what the delivery says is off, never "Failed" beside a green row - 22 Dec)
+  const delivered = !!(opts.metrics && opts.metrics.pass === true);
+  if ((outcome === "fail" && !delivered) || (opts.metrics && opts.metrics.pass === false))
     return { cls: "fail", head: "Failed.", sub: "This mesh did not pass its checks." };
-  // A MESH DELIVERED WITH CONCERNS is not a pass (the car of 3 Dec read "Passed with notes" here, "with concerns"
+  // A MESH DELIVERED WITH CONCERNS is not a pass (the car of 3 Dec read "Delivered with notes" here, "with concerns"
   // in the chat): the same words as the chat and the review row
   // the concerns and the figures past a limit are listed once, in the chat's closing message: the verdict points there
   if ((opts.concerns || []).length || opts.outcome === "delivered_with_concerns")
-    return { cls: "warn", head: "Delivered with concerns.", sub: "Read them in the chat before you rely on it." };
+    return { cls: "pass", short: true, head: "Delivered with concerns.", sub: "Read them in the chat before you rely on it." };
   // WORD-tmp1: A TYPED ASK THE MESH MISSED is never a pass: the count in the words the chat and the run box say
   if (opts.outcome === "asks_not_met" || asksWords(opts.asks)) {
     const missed = asksWords(opts.asks) || "something you asked for was not met";
-    return { cls: "warn", head: `Delivered, but ${missed}.`, sub: "" };
+    return { cls: "pass", short: true, head: `Delivered, but ${missed}.`, sub: "" };
   }
   // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive" / "delivered_not_reviewed", or no
-  // outcome at all): the mesh is valid and delivered, but no review passed it - never a tick, never "Passed."
+  // outcome at all): the mesh is valid and delivered, but no review passed it - never "Passed."
   // ...and Opus's own FEA block that says nobody reviewed the mesh (engines/fea_engineer: `reviewed: false`)
   if (notReviewed(opts.outcome) || (fea && fea.reviewed === false))
-    return { cls: "warn", head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
+    return { cls: "pass", short: true, head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
       ? "The review could not finish; check the mesh before you rely on it." : "Check the mesh before you rely on it." };
   // A CHECK THAT MEASURED NOTHING IS NEVER PUBLISHED AS PASSED (wave 7 decision 2): the FEA block's "unmeasured"
-  // (engines/fea_results: "Not fully checked: some figures were not measured") is a warning, never a tick
+  // (engines/fea_results: "Not fully checked: some figures were not measured") says so, never "Passed."
   if (outcome === "unmeasured")
-    return { cls: "warn", head: "Not fully checked.", sub: "Some figures were not measured on this mesh." };
+    return { cls: "pass", short: true, head: "Not fully checked.", sub: "Some figures were not measured on this mesh." };
   // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here; Opus's
   // FEA "note" (engines/fea_engineer: the element floor not met) is a non-deciding limit past its mark
+  // a number on the card that came out otherwise is named in the head itself, never behind "with notes" (engineer/session._row_said)
+  const off = (opts.withNotes || []).filter((t) => /^Not as planned: /.test(String(t)));
+  if (off.length)
+    return { cls: "pass", short: true, head: `Delivered. ${String(off[0]).replace(/\.$/, "")}${off.length > 1 ? `, and ${off.length - 1} more` : ""}.`, sub: "" };
   const notes = (opts.withNotes || []).length || opts.outcome === "passed_with_notes"
     || outcome === "concerns" || outcome === "note" || Number(opts.pageNotes) > 0;
-  if (notes) return { cls: "notes", head: "Passed with notes.", sub: "" };
-  return { cls: "pass", head: "Passed.", sub: "" };
+  return { cls: "pass", head: notes ? "Delivered with notes." : "Passed.", sub: "" };
 }
 
 export function verdictHtml(v) {
@@ -435,8 +441,8 @@ export const LAYER_RGB = { 2: [120, 160, 150], 1: [236, 180, 92], 0: [226, 44, 4
 const n0 = (n) => Number(n).toLocaleString("en-US");
 const dot = (k) => `<i style="background:rgb(${LAYER_RGB[k].join(",")})"></i>`;
 
-/** The wall layers' row: the run box's own figure in its own words (contracts/narration.layer_cover_words: snappy's
- *  "98% of the wall-layer cells asked were built" is no share of the walls), then the wall faces with none and with
+/** The wall layers' row: the run box's own words (contracts/narration.layer_cover_words: the wall's area with every layer
+ *  asked, with fewer and with none), then the wall faces with none and with
  *  fewer than asked OUT OF the wall faces counted, so the numbers add up on the row; null when the result holds no
  *  layer per face. A click colours the walls and frames the largest place without layers. */
 export function layerRow(surf = {}) {
@@ -445,7 +451,6 @@ export function layerRow(surf = {}) {
   const f = L.faces, asked = Number(L.asked) || 0;
   const said = String(L.coverage_words || "");
   const text = said ? said.charAt(0).toUpperCase() + said.slice(1)
-    : typeof L.coverage_pct === "number" ? `Wall layers on ${Math.round(L.coverage_pct)}% of the walls`
     : `Every layer asked on ${Math.round((L.area_pct && L.area_pct.all) || 0)}% of the walls`;
   const total = (Number(f.none) || 0) + (Number(f.fewer) || 0) + (Number(f.all) || 0);
   // "171 of 49,709 wall faces have none, 1,632 have fewer than the 8 asked" - the first count names the total

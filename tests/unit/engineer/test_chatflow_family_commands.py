@@ -1,7 +1,7 @@
-# Responsibility: Verify the family fix of shared dev a4bc4847 (20 Dec: a "coarse, medium and fine" turn took ~3 min with
+# Responsibility: Verify the family fix of shared dev (20 Dec: a "coarse, medium and fine" turn took ~3 min with
 #   Opus unsure "whether the op field wants an object rather than a plain string"): a lead tool's build commands are
 #   read in one place (engineer/ws_tools/_commands) - the shapes that say one command only are read flat, anything else
-#   is refused BEFORE the family's count probe runs, with the exact shape and an example - and propose_family,
+#   is refused before the family is made, with the exact shape and an example - and propose_family,
 #   fix_family and study_round hand the service flat commands.
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ async def test_propose_family_hands_the_service_flat_commands(monkeypatch):
     assert seen["commands"] == [SIZE, {"op": "growth", "rate": 1.3}]
 
 
-async def test_propose_family_refuses_an_unreadable_command_before_the_service_or_its_probe(monkeypatch):
+async def test_propose_family_refuses_an_unreadable_command_before_the_service(monkeypatch):
     from meshpipeline.application import version_service as VS
     from meshpipeline.engineer.ws_tools import versions as V
     called = []
@@ -115,9 +115,10 @@ async def test_fix_family_hands_the_service_flat_fix_commands(monkeypatch):
 
 def test_study_round_and_propose_study_read_each_point_s_commands():
     from meshpipeline.engineer.ws_tools import study_lead as SL
-    points, bad = SL._points([{"commands": [{"op": {"size": {"where": ["all"], "size_mm": 3}}}], "parent": 9}])
+    points, bad, kept = SL._points(_session(), [{"commands": [{"op": {"size": {"where": ["all"], "size_mm": 3}}}], "parent": 9}])
     assert bad == "" and points == [{"commands": [{"op": "size", "where": ["all"], "size_mm": 3}], "parent": 9}]
-    _p, bad = SL._points([{"commands": [SIZE]}, {"commands": [{"op": "nope"}]}])
+    assert not kept                     # (the user set nothing in this one)
+    _p, bad, _kept = SL._points(_session(), [{"commands": [SIZE]}, {"commands": [{"op": "nope"}]}])
     assert bad.startswith('points[1].commands[0] was not read: "nope" is not a command\'s op')
 
 

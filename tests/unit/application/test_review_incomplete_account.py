@@ -1,6 +1,6 @@
 # Responsibility: Prove a review that did not finish delivers a validated mesh with that stated, and is otherwise told in plain words - never as a bare "something went wrong".
 # Boundaries: the final result, its status, its rendered message and the terminal closing; no run, no database.
-# The live failure (Windsor body, job 53bbce4b, 2026-09-30): the mesh passed every gate and a trial
+# The live failure (Windsor body, 2026-09-30): the mesh passed every gate and a trial
 # solve, the review stalled, and the user read "Something went wrong on our side while running the
 # job." with failure_cause and failed_gate both empty. The chat's closing said a third thing.
 # A good mesh is never an internal failure: where it may be delivered it is, with the review's
@@ -25,7 +25,7 @@ _GENERIC = "Something went wrong on our side while running the job."
 
 def _fr(api_failure="reviewer_stalled", *, executor_success=True, reruns=0, verdict=""):
     return build_final_result(
-        job_id="53bbce4b", owner_id="o", status=TerminalStatus.failed, engine="snappy",
+        job_id="00000001", owner_id="o", status=TerminalStatus.failed, engine="snappy",
         purpose="external_cfd", dimensionality="3D", approved_snapshot_id="",
         executor_success=executor_success, reviewer_verdict=verdict, failed_gate="",
         api_failure=api_failure, attempts=1, attempts_max=3, required_ready=False,
@@ -88,7 +88,7 @@ def test_the_chat_closing_and_the_job_page_say_the_same_thing():
     )
     from meshpipeline.persistence.models import FailedReason, JobStatus
     out = build_terminal_result(TerminalAssembly(
-        job_id="53bbce4b", owner_id="o", status=JobStatus.failed,
+        job_id="00000001", owner_id="o", status=JobStatus.failed,
         failed_reason=FailedReason.api_failure, engine="snappy", purpose="external_cfd",
         dimensionality="3D", executor_success=True, api_failure="reviewer_stalled",
         attempts=1, attempts_max=3, review_reruns=2,
@@ -118,7 +118,7 @@ class _Log:
 
 
 def _windsor_state(**over):
-    # the terminal graph state of job 53bbce4b, after two reruns that also stalled
+    # the terminal graph state of a job, after two reruns that also stalled
     state = {"api_failure": "reviewer_stalled", "executor_success": True, "retry_count": 1,
              "executor_failed_gate": "", "engine": "snappy", "flow_topology": "external",
              "review_rerun_count": 2, "reviewer_verdict": ""}
@@ -135,13 +135,13 @@ def test_the_windsor_mesh_is_delivered_with_the_review_stated():
     )
     from meshpipeline.persistence.models import JobStatus
     outcome = RunOutcome.from_graph_state(_windsor_state())
-    decision = derive_terminal_status(outcome, job_id="53bbce4b", jlog=_Log())
+    decision = derive_terminal_status(outcome, job_id="00000001", jlog=_Log())
     assert decision.status == JobStatus.succeeded and decision.failed_reason is None
     caveat = review_inconclusive_caveat(outcome)
     assert caveat == {"kind": REVIEW_INCONCLUSIVE, "marker": "reviewer_stalled", "reruns": 2}
 
     fr = build_final_result(
-        job_id="53bbce4b", owner_id="o", status=TerminalStatus.succeeded, engine="snappy",
+        job_id="00000001", owner_id="o", status=TerminalStatus.succeeded, engine="snappy",
         purpose="external_cfd", dimensionality="3D", approved_snapshot_id="",
         executor_success=True, reviewer_verdict="", failed_gate="",
         api_failure="reviewer_stalled", attempts=1, attempts_max=3, required_ready=True,
@@ -197,7 +197,7 @@ def test_a_failure_note_never_closes_a_delivered_run():
     )
     from meshpipeline.persistence.models import JobStatus
     out = build_terminal_result(TerminalAssembly(
-        job_id="53bbce4b", owner_id="o", status=JobStatus.succeeded, failed_reason=None,
+        job_id="00000001", owner_id="o", status=JobStatus.succeeded, failed_reason=None,
         engine="snappy", purpose="external_cfd", dimensionality="3D", executor_success=True,
         api_failure="reviewer_stalled", attempts=1, attempts_max=3, review_reruns=1,
         requirement_caveats=[{"kind": "review_inconclusive", "marker": "reviewer_stalled",

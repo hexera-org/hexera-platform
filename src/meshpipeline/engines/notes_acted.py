@@ -223,7 +223,7 @@ def _only_kind(quote: str, topology: str, covered: list[str]) -> bool:
     return bool(rest) and any(w in _KIND_CORE for w in rest) and all(w in vocab for w in rest)
 
 
-# NOTE-spec25 (dev, 11 Dec, job f7e474b9: "FEA, static stress, hex mesh, 2 mm on the whole part" ended "1 other thing
+# NOTE-spec25 (dev, 11 Dec: "FEA, static stress, hex mesh, 2 mm on the whole part" ended "1 other thing
 # your notes say about the mesh could not be applied: "hex mesh" - no mesh setting of ours matches it yet"): WHAT TO
 # MESH A PART AS (bricks, a shell, left out) IS THE MODEL'S. The model reader set it as the part's treatment and it has
 # a row of its own among the asks (met, or met differently with why - engines/promises); the notes' reader holds no

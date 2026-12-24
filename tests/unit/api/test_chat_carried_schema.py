@@ -37,3 +37,19 @@ def test_an_inbound_message_carries_its_rows():
     m = msg.InboundMessage(session_id=SID, owner_id="o", content="", attachments=({"id": "a1"},), faces=(FACE,))
     assert m.carried() == {"attachments": [{"id": "a1"}], "faces": [FACE]}
     assert msg.InboundMessage(session_id=SID, owner_id="o", content="hi").carried() == {}
+
+
+def test_every_picture_of_a_message_reaches_opus_and_the_page_has_the_same_number(tmp_path):
+    """A message took five files and Opus was shown four; nobody was told."""
+    import re
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from meshpipeline.contracts.user_pictures import MAX_PICTURES
+    from meshpipeline.engineer.session import EngineerSession
+    page = Path(__file__).parents[3] / "apps/console/public/static/js/shell/attach.js"
+    assert MAX_ATTACHMENTS == MAX_PICTURES == int(re.search(r"MAX_FILES = (\d+)", page.read_text(encoding="utf-8"))[1])
+    sent = [{"name": f"{i}.png", "mime": "image/png", "data": b"PNG"} for i in range(MAX_ATTACHMENTS)]
+    session = SimpleNamespace(s={"turns": []}, dir=tmp_path)
+    names, urls = EngineerSession._keep_pictures(session, [], sent, None)
+    assert len(names) == len(urls) == MAX_ATTACHMENTS

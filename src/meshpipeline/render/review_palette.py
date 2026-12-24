@@ -50,7 +50,7 @@ REVIEW_CATEGORICAL_COLORS: tuple[tuple[int, int, int], ...] = (
 REVIEW_EDGE_VISIBLE = True
 # VER-look1: ONE PIXEL, AND LIT. A one-group body (a model route's solid skin, a single "free" surface) is drawn in one
 # saturated colour: with half-pixel black edges and no light it came back as a flat dark-blue shape - the element
-# edges lost at review size, every side the same shade (dev, 11 Dec, job 7e97c3eb). Whole-pixel edges in the colour
+# edges lost at review size, every side the same shade (dev, 11 Dec). Whole-pixel edges in the colour
 # that contrasts most with the fill (edge_rgb_for), and a light mostly ambient so the sides differ while the fill
 # keeps the colour the legend names.
 REVIEW_LINE_WIDTH = 1.0

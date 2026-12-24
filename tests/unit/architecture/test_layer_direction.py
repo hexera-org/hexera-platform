@@ -15,7 +15,6 @@ SRC = Path(__file__).resolve().parents[3] / "src" / "meshpipeline"
 #: module is most of the real fix. Issue #661 holds the plan and this list is done when it is empty.
 #: An entry that no longer occurs FAILS below: a licence nobody uses is a licence to reintroduce the edge.
 ALLOWED_ENGINE_TO_APPLICATION = {
-    ("cfd_engineer.py", "meshpipeline.application.card_form"),
     ("cfd_requirements.py", "meshpipeline.application"),
     ("fea_driver.py", "meshpipeline.application"),
     ("fea_engineer.py", "meshpipeline.application"),

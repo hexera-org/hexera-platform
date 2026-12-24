@@ -15,7 +15,6 @@ from meshpipeline.agents.intake import flow
 from meshpipeline.agents.intake import message as msg
 from meshpipeline.agents.intake import plan_talk as PT
 from meshpipeline.agents.intake import reply_writer as RW
-from meshpipeline.agents.intake import unit_clarification as uc
 from meshpipeline.agents.intake.agent import NO_VISION_LINE
 from meshpipeline.agents.intake.brief_reader import NOT_PLACED_WHY, PART_PLACED_WHY
 from meshpipeline.application.unit_change import FileUnitKept, UnitChange, UnitFixed
@@ -42,13 +41,13 @@ def _flow_case(kept):
 
 # --- D4 / wave 11 D1-D3: no flow-conditions question, no scripted 3D flow plan ---------------------------------------
 
-@pytest.mark.parametrize("kept", [KP.opus_off_2d, lambda m: KP.opus_off(m, "cfd")], ids=["2d", "3d_handed_off"])
+@pytest.mark.parametrize("kept", [KP.opus_off, lambda m: KP.opus_off(m, "cfd")], ids=["2d", "3d_handed_off"])
 def test_a_kept_flow_part_gets_no_scripted_plan_and_no_conditions_question(kept):
     """The stage writes "the fluid flows through it" for a 2D case and for a 3D flow Opus handed off alike. The
     questionnaire owns neither turn (flow.owned): the 2D case is the intake model's own, and a 3D flow is Opus's
     (wave 11, lead decision 1) - the older intake plans no 3D flow and asks no fixed conditions question."""
     case = _flow_case(kept)
-    KP.assert_kept(KP.session(messages=case, dimensionality="2D" if kept is KP.opus_off_2d else "3D"))
+    KP.assert_kept(KP.session(messages=case, dimensionality="2D" if kept is KP.opus_off else "3D"))
     assert not flow.owned(case)
     assert flow.turn_mode(case, approval_live=False) == flow.MODE_FREE
     assert flow.return_line(case, approval_live=False) == ""
@@ -92,14 +91,8 @@ def test_a_yes_with_no_plan_is_told_plainly_even_after_the_old_plan_line(last):
     _plain(msg.NO_PLAN_REPLY)
 
 
-def test_the_unit_lines_before_the_plan_are_plain():
+def test_the_unit_line_before_the_plan_is_plain():
     _plain(msg.UNIT_CHANGE_FAILED.format(unit="metres"))
-    for line in (uc.QUESTION, uc.ON_STAGE, uc.question_for((1040.0, 300.0, 200.0), LengthUnit.metre,
-                                                           {"unit": "m", "words": "A car-like body.",
-                                                            "confidence": "medium"}),
-                 uc.before_run(None, LengthUnit.millimetre), uc.holding(None),
-                 uc.holding((1040.0, 300.0, 200.0), LengthUnit.metre)):
-        _plain(line)
 
 
 # --- D12: the unit change's own reply ----------------------------------------------------------------------------

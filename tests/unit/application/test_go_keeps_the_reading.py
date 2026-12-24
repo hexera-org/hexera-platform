@@ -1,6 +1,6 @@
 # Responsibility: Verify NOTE-48's one reading at "go": a message that only starts the run ("Proceed", "go", "yes do it")
 #       adds no ask, so the card, the cost and the run keep the model reading of the last message that said something.
-#       Dev, 11 Dec, build 46e485737, job 19ec1c38 (boss_two_sides, "hex mesh, 5 mm"): the typed "Proceed" moved the
+#       Dev, 11 Dec, build 46e485737, a job (boss_two_sides, "hex mesh, 5 mm"): the typed "Proceed" moved the
 #       words on from the reading's key, the card read for it held no model (model_kinds [], engine "tetrahedral or
 #       shell mesh / Tetrahedra, 10-node") and the run then went the brick route.
 # Boundaries: the real card read (application/card_read.read_shared) and model spec (application/model_spec) over an

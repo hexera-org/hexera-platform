@@ -17,7 +17,7 @@ SID = "bbbb1111-2222-4333-8444-555566667777"
 
 
 @pytest.mark.parametrize("t,refusal", [
-    ({"words": "Study round 1 has finished. (Started by Hexera, not typed by the user.)"}, "not typed by the user"),
+    ({"words": "Study round 1 has finished. (Started by Hexera, not typed by the user.)"}, "a message they typed"),
     ({"words": "check it again", "running": True}, "press Stop"),
     ({"words": "check it again"}, "set_route"),               # (it finished: nothing to run again)
 ])

@@ -64,8 +64,10 @@ def test_the_job_is_delivered(route):
 
 
 def test_the_engineer_loop_and_the_executor_agree():
-    # the engineer's own final check gates validity only; the executor's quality refusal of the same mesh is a concern
-    assert ce.final_check({}, {"quality": MEASURED}) == []
+    # the engineer's own final check gates validity only: its steep faces are a catch that is told, never a reason to keep the
+    # mesh back; the executor's quality refusal of the same mesh is a concern
+    (steep,) = ce.final_check({}, {"quality": MEASURED})
+    assert (steep["measured"], steep["floor"], steep["said_only"]) == (76.5, 70.0, True)
     facts = {"checks": [{"key": "max_non_ortho", "label": "non-orthogonality", "measured": 76.5, "op": "<=",
                          "threshold": 70.0}]}
     assert lad.deliverable_refusal("quality_floor", MEASURED, facts) is not None

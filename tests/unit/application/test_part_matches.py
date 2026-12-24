@@ -166,7 +166,7 @@ def test_the_model_down_shows_nothing_and_the_run_reads_again(world, monkeypatch
 def test_on_a_part_opus_owns_the_checklist_reads_no_word(world):
     # the same notes on an FEA solid from CAD (no route said off Opus): the real owns is True, Opus reads the notes,
     # so the checklist neither shows, queues nor counts anything from them (part_matches.opus_reads)
-    owned = kept_part.session(sid=SID, user_notes=world.session.user_notes, request_txt=world.session.request_txt,
+    owned = kept_part.opus_session(sid=SID, user_notes=world.session.user_notes, request_txt=world.session.request_txt,
                               owner_id="o1", purpose="structural", dimensionality="3D")
     from meshpipeline.application import engineer_chat as EC
     assert EC.owns(owned)

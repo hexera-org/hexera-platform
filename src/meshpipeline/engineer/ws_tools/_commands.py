@@ -1,9 +1,10 @@
-# Responsibility: THE BUILD COMMANDS A LEAD TOOL IS GIVEN, READ OR REFUSED IN ONE PLACE (shared dev a4bc4847, 20 Dec: a
+# Responsibility: THE BUILD COMMANDS A LEAD TOOL IS GIVEN, READ OR REFUSED IN ONE PLACE (shared dev, 20 Dec: a
 #   "coarse, medium and fine" turn took about 3 minutes with Opus unsure "whether the op field wants an object rather
 #   than a plain string"): the shapes Opus may write by mistake that say one thing only are read as the command they
 #   say (op under an object, the fields nested in args, set_size for size, a lone place for a list), and anything else
 #   is refused with the exact shape wanted and an example for that op.
-# Owns: read(items, field) -> (commands, refusal).
+# Owns: read(items, field) -> (commands, refusal); for_builds(session, lists) -> (the lists with what the user set, what Opus
+#   is told of it).
 # Boundaries: shape and field types only; what a command asks is checked where it is built (engineer/controls.py by
 #   the worker, application/version_service.py by the family). A command already in the engineer's shape goes through
 #   as it is. Not a tool module: ws_registry.load_all skips names starting with "_".
@@ -126,4 +127,23 @@ def read(items: Any, field: str = "commands") -> tuple[list[dict[str, Any]], str
     return out, ""
 
 
-__all__ = ["read"]
+KEPT = "kept_from_the_user"
+
+
+def for_builds(session: Any, lists: list[list[dict[str, Any]]]) -> tuple[list[list[dict[str, Any]]], dict[str, Any]]:
+    """Each build's commands with what the user set in the plan and they leave out (engineer/controls.with_the_users), and
+    what the tool's answer says of it. A build that reworks a mesh keeps that mesh's own."""
+    from meshpipeline.engineer.controls import with_the_users
+    plan = (getattr(session, "s", None) or {}).get("controls")
+    out, kept = [], {}
+    for commands in lists:
+        if not any(c.get("op") == "rework" for c in commands):
+            commands, mine = with_the_users(plan, commands)
+            kept.update({str(c.get("id")): c for c in mine})
+        out.append(commands)
+    return out, {KEPT: {"commands": list(kept.values()), "means": "The user set these and your commands left them out, so the "
+                        "builds have them, and the card says so. If the user took one back, take it out with remove_commands "
+                        "and propose again."}} if kept else {}
+
+
+__all__ = ["KEPT", "for_builds", "read"]

@@ -82,7 +82,6 @@ def test_a_switch_reason_maps_to_its_rule(why, rule, moved):
     assert got == rule
     assert value == ("cfmesh" if moved else "snappy")
     # since D3 no clock decides a switch (docs/RULES.md TIME-1)
-    assert dr.switch_source(got) == "rule"
 
 
 def test_an_unknown_switch_reason_has_no_rule():

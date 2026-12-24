@@ -51,18 +51,22 @@ def test_a_place_with_no_size_holds_nothing():
     assert got[0]["surfaces"] == [1] and "target_mm" not in got[0] and not MKS.Sizer(got, 0.3).active
 
 
-def test_finer_grows_back_and_coarser_grows_from_the_rim():
+def test_a_named_face_is_the_size_asked_finer_or_coarser_and_only_a_finer_one_beside_grows_into_it():
     X, per = _two_faces()
     got = MKS.match([{"id": "a", "what": "size", "mm": 0.5, "pts_m": _dense(0).tolist()},
                      {"id": "b", "what": "size", "mm": 2.0, "pts_m": _dense(10.05).tolist()}], per, X, 1.0)
     s = MKS.Sizer(got, 0.3)
+    for m in got:
+        s.hold(None, m["id"], m["target_mm"], surfaces=m["surfaces"])
     t_fine = got[0]["target_mm"]
     assert abs(s(2, 1, 5, 5, 0, 1.0) - t_fine) < 1e-9            # on the finer face: the target
     assert s(2, 3, 40, 5, 0, 1.0) == 1.0                         # far away: the engine's own size
     assert s(2, 3, 25, 5, 0, 1.0) == 1.0                         # a face beside the coarser one: untouched
-    inside = s(2, 2, 15, 5, 0, 1.0)
-    assert inside > 1.0 and inside <= got[1]["target_mm"] + 1e-9    # inside the coarser face: coarser
-    assert s(2, 2, 10.0, 5, 0, 1.0) < 1.0                        # the shared edge: the finer side wins, graded
+    for own in (0.2, 1.0, 9.0):                                  # whatever the engine's own rules want there
+        assert s(2, 2, 18, 5, 0, own) == got[1]["target_mm"]
+    assert s(2, 2, 11.9, 5, 0, 1.0) < 1.3 and s(2, 2, 10.0, 5, 0, 1.0) < 1.0    # beside the finer face: grown from it
+    s.beside([("curvature", 0.4, np.array([[19.0, 5.0, 0.0]])), ("curvature", 0.4, np.array([[90.0, 5.0, 0.0]]))])
+    assert s(2, 2, 18, 5, 0, 1.0) == 0.4 + 0.3 and len(s.near) == 1     # a neighbour's own finer cells too, those in reach
 
 
 def test_no_place_on_the_wall_sizes_nothing():
@@ -217,3 +221,24 @@ def test_the_result_has_one_row_per_mark_of_this_change(tmp_path):
     assert rows[0]["status"] == "done" and "coarser elements at Face 2" in rows[0]["said"]
     assert rows[1]["status"] == "done" and rows[1]["measured"][0]["after"] == 3
     assert rows[1]["asked"]["metric"] == "skewness"
+
+
+def test_the_size_near_a_marked_place_is_its_true_distance_times_the_rate():
+    # the mesher asks a point at a time, a million times: the short way must give the full search's answer
+    from scipy.spatial import cKDTree
+
+    from meshpipeline.engines.bodyfit import mark_sizing as MKS
+    rng = np.random.default_rng(3)
+    a = rng.uniform(0, 2 * np.pi, 3000)
+    pts = np.c_[40 * np.cos(a), 40 * np.sin(a), rng.uniform(0, 60, 3000)]
+    q = np.concatenate([rng.uniform(-90, 120, (1500, 3)), pts[:500] + rng.normal(0, 0.5, (500, 3)), pts[:20]])
+    d = cKDTree(pts).query(q)[0]
+    finer = MKS.Sizer([{"id": "C1", "target_mm": 1.5, "pts_mm": pts, "surfaces": [4]}], 0.2)
+    assert np.allclose([finer(2, 9, *p, 3.0) for p in q], np.minimum(3.0, 1.5 + 0.2 * d), rtol=0, atol=1e-12)
+    assert finer(2, 9, *pts[0], 1.0) == 1.0                                       # never coarser than what is there
+    # a face held at a coarser size: finer only beside a place the rules keep finer, growing back over the same true distance
+    coarser = MKS.Sizer([{"id": "C2", "target_mm": 5.0, "pts_mm": q, "surfaces": [4]}], 0.2)
+    coarser.hold(None, "C2", 5.0, surfaces=[4])
+    coarser.beside([("a hole's edge", 3.0, pts)])
+    assert np.allclose([coarser(2, 4, *p, 1.0) for p in q], np.minimum(5.0, 3.0 + 0.2 * d), rtol=0, atol=1e-12)
+    assert coarser(2, 9, *q[0], 3.0) == 3.0 == coarser(1, 4, *q[0], 3.0)          # only on its own faces

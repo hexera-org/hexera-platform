@@ -9,7 +9,7 @@ in `symmetryPlane`, a processor boundary in `processor`) and then REMOVES any gr
 name as a patch (polyBoundaryMesh::calcGroupIDs: "Removed group 'wall' which clashes with patch 1 of
 the same name"). snappyHexMesh v2412 looks the group `wall` up when it traces a leak into a sealed
 space (meshRefinement::writeLeakPath), so a body patch the user named `wall` stopped every rank, serial
-too (job 531a257b; reproduced on testlab-4). The leak closure needs that step, so the patch gets a
+too (reproduced on testlab-4). The leak closure needs that step, so the patch gets a
 private name for the run and its own name back after it: the sealed space stays closed and empty, and
 the delivered mesh carries exactly the names it always did.
 

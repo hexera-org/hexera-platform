@@ -20,7 +20,7 @@ def _session(tmp_path, spot):
 
 
 def test_a_wall_stop_takes_the_walls_ways_and_no_layers(tmp_path):
-    s, kept = _session(tmp_path, {"stage": "wall surface", "kind": "open", "why": "w", "ways": ["remesh", "wrap"], "faces": ["F1"]})
+    s, kept = _session(tmp_path, {"stage": "wall surface", "kind": "open", "why": "w", "faces": ["F1"]})
     assert "here one of size, again" in s._t_fix_spot({"how": "layers", "count": 0, "why": "x"}, [])["refused"]
     assert s._t_fix_spot({"how": "again", "by": "meshadapt", "why": "x"}, []).get("next") == "build"
     assert kept[0]["op"] == "fix_wall" and kept[0]["base"] == "b1" and kept[0]["faces"] == ["F1"]

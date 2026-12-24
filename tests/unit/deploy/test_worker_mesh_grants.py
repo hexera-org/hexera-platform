@@ -10,7 +10,7 @@ FLEET = (REPO / "deploy" / "gcp" / "scripts" / "create-worker-fleet.sh").read_te
 
 # THE DEFECT. The worker hands every mesh to the environment's Cloud Run job. apply-iam.sh grants
 # that caller only when MESH_INVOKER is set, which no deploy does, so a personal environment's fleet
-# (the default compute account) could start nothing: dev-areen job c337ad32 failed in 6 s with no
+# (the default compute account) could start nothing: dev-areen job failed in 6 s with no
 # execution created (2026-10-11). Shared dev's two bindings had been made by hand.
 
 
@@ -78,7 +78,7 @@ def test_no_mesh_executor_grants_nothing():
 # THE BIG-MACHINE ROUTE (RUN-4): a plan too big for the job runs on a VM that runs the job's image AS the
 # job's identity. The fleet must READ the job (run.viewer), ACT AS its identity, and that identity must PULL
 # the image - none of which jobsExecutorWithOverrides gives. Shared dev answered every such pass "403
-# Forbidden ... jobs/dev-mesh" (job bf863215, 26 Oct).
+# Forbidden ... jobs/dev-mesh" (26 Oct).
 
 def _run_vm(env: dict, fail: str = "", describe: str = "") -> tuple[list[str], str]:
     calls = Path("/tmp") / f"gc_vm_calls_{abs(hash(str(env) + fail + describe))}.txt"

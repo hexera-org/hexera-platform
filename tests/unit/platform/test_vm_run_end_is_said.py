@@ -10,7 +10,7 @@ from meshpipeline.contracts import mesh_execution as ME
 from meshpipeline.contracts.failure_cause import FailureCause, describe
 from meshpipeline.pipeline import executor as X
 
-# dev-areen job 4ee9e54f (10 Dec): a true-size propeller's hex core worked 55 minutes on a c2d-standard-32, its
+# dev-areen job (10 Dec): a true-size propeller's hex core worked 55 minutes on a c2d-standard-32, its
 # beacon then stopped with no result; the worker waited 20 minutes of silence and the stop read "the service that
 # runs the mesher failed to take the job or to return its result" - for a mesher that had worked an hour.
 VM = {"where": "gce", "machine": "c2d-standard-32"}

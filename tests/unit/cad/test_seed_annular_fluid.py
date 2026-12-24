@@ -1,6 +1,6 @@
 # Responsibility: Verify the internal carve seeds an annular FLUID solid inside the fluid, never in
 # the hole it surrounds, and refuses a declared fluid domain it cannot seed.
-# Blade-row passages 001/003/005 (jobs 9bf37dd8, f69eb843, db9e64e1) were "delivered" as a mesh of
+# Blade-row passages 001/003/005 were "delivered" as a mesh of
 # the hub bore: the volume centroid and both ring-port centroids sit on the axis, the port caps
 # sealed the bore at both ends, the hollow-wall fallback accepted that void point, and
 # snappyHexMesh kept the bore. Passages 002/004 kept the exterior the same way.

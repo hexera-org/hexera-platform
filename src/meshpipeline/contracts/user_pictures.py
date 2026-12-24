@@ -20,8 +20,10 @@ from meshpipeline.contracts.user_notes import _where
 logger = logging.getLogger(__name__)
 
 # NOTE-16: the rule this module is the code of (docs/RULES.md)
-#: the most of the user's pictures one model call is shown (the newest; already downscaled by the store)
-MAX_PICTURES = 4
+#: THE MOST FILES ONE MESSAGE CARRIES (api/schemas/chat.MAX_ATTACHMENTS; the page's own, shell/attach.js MAX_FILES), and so
+#: the most of the user's pictures one model call is shown (the newest; already downscaled by the store): every picture of a
+#: message is seen (it took five and showed four, and told nobody)
+MAX_PICTURES = 5
 #: the picture types the store keeps (it re-encodes every picture to one of these)
 MIMES = ("image/png", "image/jpeg", "image/webp")
 _ID = re.compile(r"^[0-9a-f]{16}$")

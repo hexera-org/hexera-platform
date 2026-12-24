@@ -183,7 +183,7 @@ async def test_with_no_stage_confirmed_the_engine_is_ranked_on_the_words_and_the
     monkeypatch.setattr(mc, "rank", _rank)
     # the kept 2D flow route's turn (re-audit 8 tests ROUTE 14): the tail plane section's upload, Opus's set_route with
     # the 2D case handed over - the real check says not Opus's (kept_part.turn_state asserts it)
-    state = KP.turn_state([{"role": "user", "content": WORDS}], analysis="external_cfd", filename="tail_plane.step",
+    state = KP.turn_state([{"role": "user", "content": WORDS}], analysis="external_cfd", filename="tail_plane.ecxml",
                           session_id=str(SID))
     rec = await agent._measured_recommendation(state, state["messages"])
     assert rec.engine == "bodyfit"

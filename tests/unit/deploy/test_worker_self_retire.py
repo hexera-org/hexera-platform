@@ -13,7 +13,7 @@ import pytest
 REPO = Path(__file__).parents[3]
 SCRIPTS = REPO / "deploy" / "gcp" / "scripts"
 
-# THE DEFECT THIS PINS. Shared dev, 2026-09-30, rehearsal job bc5ddb08 moved three times:
+# THE DEFECT THIS PINS. Shared dev, 2026-09-30, rehearsal a job moved three times:
 #   08:29:52  autoscaler 3 -> 2 deleted the VM running it (solver check)
 #   08:57:57  a fleet deploy's PROACTIVE roll replaced the VM running it (meshing)
 #   09:00:13  autoscaler 2 -> 1 deleted the VM that had picked it up two minutes earlier

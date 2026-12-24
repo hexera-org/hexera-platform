@@ -127,6 +127,18 @@ def test_a_watcher_that_raises_is_dropped_and_the_call_goes_on():
         live_reply.thinking("x")
 
 
+def test_words_before_a_tool_never_stop_the_reply_from_streaming():
+    """The model may write plain text before it calls a tool: the watcher stays, and the reply still streams."""
+    sent = []
+    live = LiveReply(sent.append, lambda: [])
+    with live_reply.watching(live):
+        live_reply.started()
+        live_reply.text("I look at the part first.")
+        live_reply.tool_input("reply", {"message": "The part is a bracket."})
+    assert sent[-1]["text"] == "The part is a bracket." and live.reply_text == "The part is a bracket."
+    assert "I look at the part first." not in json.dumps(sent)     # (plain text outside a tool is not the reply)
+
+
 def test_the_live_push_carries_only_the_fields_the_socket_forwards_and_writes_tool_names_out():
     p = chat_push.live_payload("k1", {"text": "I set_size to 4 mm.", "lines": ["Reading"], "thought_s": 7.04,
                                       "secret": "no"})

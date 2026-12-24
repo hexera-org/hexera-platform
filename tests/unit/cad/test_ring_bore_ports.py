@@ -1,7 +1,7 @@
 # A flanged thin-wall duct's declared ports must bind to the duct wall's END RINGS by
 # what their inner wires enclose (the bore), never to the flange annuli rimming the same
 # mouths - and the flange bores at a bound mouth must NOT be sealed as undeclared
-# openings (job 11b50253, duct_circ_bend_red: wall 2 mm, bore 796 mm - the end ring
+# openings (duct_circ_bend_red: wall 2 mm, bore 796 mm - the end ring
 # measures 5014 mm² of metal around the 497,644 mm² bore the declaration states, so
 # area-only matching found nothing and the job died pre-mesh).
 import math

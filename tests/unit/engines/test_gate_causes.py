@@ -242,7 +242,7 @@ def test_a_passing_run_records_no_cause(monkeypatch, tmp_path, _execution_publis
 
 def test_no_snappy_module_calls_its_mesh_a_cfmesh_mesh():
     # the snappy finalize summary is the first line a retry's planner reads: it said "[CFMESH]",
-    # and a snappy run's reasoning talked about "CFMESH quality" (job ac1daa3e)
+    # and a snappy run's reasoning talked about "CFMESH quality"
     for name in ("finalize.py", "solvability.py"):
         text = (SRC / "engines" / "snappy" / name).read_text(encoding="utf-8")
         assert "[CFMESH]" not in text and "valid cfMesh volume mesh" not in text

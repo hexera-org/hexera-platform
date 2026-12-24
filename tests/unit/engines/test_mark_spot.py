@@ -60,26 +60,6 @@ def test_a_finer_spot_on_a_solid_is_a_ball_on_its_face_and_the_face_keeps_its_si
     assert not any(z["kind"] == "mark_spot" for z in P.user_sized(zones, sizes))
 
 
-def test_a_marks_ask_is_reported_once_in_its_own_row():
-    rep = {"rows": [
-        {"id": "mark_1", "field": "local", "asked": "finer at the spot", "applied": True, "met": None,
-         "measured": 0.62, "target_mm": 0.6, "before_mm": 1.2, "at_spot": True, "mark": 1, "spot": True,
-         "delivered": "made about 0.6 mm at the spot you marked, half the 1.2 mm the last mesh had there"},
-        {"id": "g", "field": "global", "asked": "elements about 2 mm", "applied": True, "met": True,
-         "measured": 2.0, "delivered": "elements are about 2 mm"}]}
-    assert MR.summary(rep, kind="solid").startswith("Of the 1 thing you asked for: 1 met")
-    assert "spot you marked" not in MR.asks_said(rep)
-    rows = MR.mark_rows(rep, spot_kinds=("size",))
-    assert rows[0]["status"] == "done" and rows[0]["measured"][0]["before"] == 1.2
-    # a spot a route made on the whole face: partly, and said
-    rep["rows"][0].pop("at_spot")
-    rows = MR.mark_rows(rep)
-    assert rows[0]["status"] == "partly" and "whole face, not only the spot" in rows[0]["said"]
-    # built well short of the aim: partly, with the aim
-    rep["rows"][0].update(at_spot=True, measured=1.1)
-    assert MR.mark_rows(rep, spot_kinds=("size",))[0]["status"] == "partly"
-
-
 def test_faces_are_named_in_plain_words():
     assert plain_label("Face 27 · round Ø6.35 mm") == "the round face, Ø6.35 mm"
     assert plain_label("Part 2 face 5 · flat 40 × 25 mm") == "the flat face, 40 × 25 mm"

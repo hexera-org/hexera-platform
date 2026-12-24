@@ -54,7 +54,6 @@ def test_a_passage_cut_in_two_is_refused_in_words():
     read = {"cells": [2, 1], "openings": {"inlet": [1], "outlet_2": [2]}}
     refusal, _ = native.regions_judged(read, [["inlet", "outlet_2"]])
     assert "passage 1 came out as 2 separate pieces (region 1: inlet; region 2: outlet_2)" in refusal
-    assert native.PORT_REGION_WAY_OUT in refusal
 
 
 def test_a_region_with_no_opening_is_named():

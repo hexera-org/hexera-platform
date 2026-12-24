@@ -21,7 +21,7 @@ from meshpipeline.engines.bodyfit import plan as P
 SCENE = {"parts": [{"id": "P1"}], "faces": [{"id": "F1", "parts": ["P1"]}], "edges": []}
 
 
-def test_a_count_above_the_default_ceiling_lifts_the_ceiling_so_the_retry_never_undoes_it(monkeypatch):
+def test_a_count_above_the_default_ceiling_lifts_the_ceiling(monkeypatch):
     monkeypatch.setattr(HC, "_wall_for_count", lambda plan, target, npz=None: 0.001)
     big = P.cell_aim() * 2
     plan = HC.plan_overrides({"wall_m": 0.006, "far_m": 0.2, "min_m": 1e-4, "estimated_cells": 1_000_000,
@@ -39,7 +39,7 @@ def test_the_engineer_is_told_the_ceiling_and_the_rework_defaults_before_it_deci
     assert told["cell_ceiling"]["value"] == P.cell_aim() and "count_target" in told["cell_ceiling"]["rule"]
     assert told["rework"]["reach_wall_cells"] == HC.REWORK_REACH_WALL_CELLS
     assert told["rework"]["non_ortho_limit_deg"] == HC.REWORK_NON_ORTHO_DEG
-    assert "builder" in HI.internal_defaults()["layer_routes"]
+    assert "builder" in HI.internal_defaults()["layer_builders"]
 
 
 def test_the_cells_note_follows_the_ceiling_not_a_fixed_20_million(monkeypatch):
@@ -51,33 +51,32 @@ def test_the_cells_note_follows_the_ceiling_not_a_fixed_20_million(monkeypatch):
     assert res["notes"] and str(P._cells(P.cell_aim())) in res["notes"][0]
 
 
-def test_the_build_facts_say_the_wall_the_layer_route_and_the_ceiling_retry(tmp_path):
+def test_the_build_facts_say_the_wall_the_layer_route_and_a_count_past_the_ceiling(tmp_path):
     (tmp_path / "native.json").write_text(json.dumps({"bodyfit": {
-        "pick": {"route": "A2", "why": "route P missed a check", "rule": "LAD-cfd-18",
+        "pick": {"route": "P", "why": "the way the plan asked, built once", "rule": "LAD-cfd-18",
                  "skew_words": "a few skewed cells were mended"},
-        "ceiling_retry": {"cells": 30_000_000, "ceiling": 20_000_000, "coarser": 1.35, "words": "made coarser"}}}))
-    q = {"bodyfit": {"route": "A2"}, "wrap": {"wrapped": True, "reason": "not one closed solid",
+        "past_cell_ceiling": {"cells": 30_000_000, "ceiling": 20_000_000, "wall_mm": 2.0, "wall_mm_at_ceiling": 2.45}}}))
+    q = {"bodyfit": {"route": "P"}, "wrap": {"wrapped": True, "reason": "not one closed solid",
                                               "sealed_gap_mm": 0.4, "words": "the wall is a wrap"}}
     got = HC.build_choices(tmp_path, q)
-    assert got["layer_route"]["route"] == "A2" and got["layer_route"]["why"] == "route P missed a check"
-    assert got["layer_route"]["skew_words"] and got["layer_route"]["is"] == P.ROUTE_WORDS["A2"]
+    assert got["layer_route"]["route"] == "P" and "built once" in got["layer_route"]["why"]
+    assert got["layer_route"]["skew_words"] and got["layer_route"]["is"] == P.ROUTE_WORDS["P"]
     assert got["wall"]["wrapped"] and got["wall"]["why"] == "not one closed solid"
-    assert got["ceiling_retry"]["coarser"] == 1.35 and got["ceiling_retry"]["words"] == "made coarser"
+    past = got["past_cell_ceiling"]
+    assert past["cells"] == 30_000_000 and "30,000,000" in past["words"] and "2.45 mm" in past["words"]
     plain = HC.build_choices(tmp_path / "none", {})
     assert plain["wall"]["wrapped"] is False and "own surface" in plain["wall"]["is"]
-    assert "ceiling_retry" in HC.HexCore.native_keys
 
 
 def test_a_layer_builder_through_a_part_is_honoured_and_said(tmp_path):
     applied: list = []
     cmd = HI.commands([{"id": "L1", "op": "layers", "count": 4, "builder": "grown_on_wall", "where": ["all"]}],
                       SCENE, tmp_path / "none.npz", applied)
-    assert cmd["layer_route"] == "A" and applied[0]["done"] and "grown on wall first" in applied[0]["note"]
+    assert cmd["layer_route"] == "A" and applied[0]["done"] and "grown on the wall" in applied[0]["note"]
 
 
-def test_the_grown_layers_run_first_inside_when_the_engineer_asks(tmp_path, monkeypatch):
-    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": _ok(), "iP1": _ok(), "iA": _ok(), "iB": _ok()},
-                                       layer_route="A")
+def test_the_grown_layers_run_inside_when_the_engineer_asks(tmp_path, monkeypatch):
+    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iA": _ok()}, layer_route="A")
     out = IR.run(tmp_path, spec, bashrc="")
     assert started == ["iA"] and out["bodyfit"]["pick"]["route"] == "iA"
 
@@ -97,7 +96,7 @@ def test_a_fluid_not_found_goes_to_the_engineer_not_to_fixed_words(tmp_path, mon
     (tmp_path / "input.stl").write_text("solid x\nendsolid x\n")
     assert asyncio.run(job.find(tmp_path, {}, publish=None, job_id="j")) == ""
     facts = job.turn_facts(tmp_path)
-    assert "could NOT be found" in facts and "two_fluids" in facts and "Openings" in facts
+    assert "was NOT found" in facts and "two_fluids" in facts and "Openings" in facts
     route = HI.HexCoreInternal.__new__(HI.HexCoreInternal)
     route.base, route.state = str(tmp_path), {}
     base, why = route._staged_base(tmp_path / "run")

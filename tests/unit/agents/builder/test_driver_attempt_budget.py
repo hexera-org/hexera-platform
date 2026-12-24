@@ -1,4 +1,4 @@
-# Responsibility: Verify a deterministic driver's attempt may use what the builder has left (PLAN-fea-13), while the model loop keeps its per-turn slice.
+# Responsibility: Verify a driver's attempt is given no time limit, while the older model loop keeps its per-turn slice.
 from __future__ import annotations
 
 import asyncio
@@ -9,11 +9,11 @@ from tests.unit.agents.intake import kept_part
 from meshpipeline.agents.builder import invoke
 
 
-def test_a_driver_gets_the_builders_remaining_budget_and_the_loop_its_slice(monkeypatch):
+def test_a_driver_gets_no_time_limit_and_the_loop_its_slice(monkeypatch):
     seen = {}
 
-    async def fake_driver_run(driver, attempt, state, *, job_id, publish, timeout_s):
-        seen["driver"] = timeout_s
+    async def fake_driver_run(driver, attempt, state, **given):
+        seen["driver"] = set(given)
         return True, "", None
 
     async def fake_loop(attempt, state, *, job_id, publish, timeout_s):
@@ -29,8 +29,8 @@ def test_a_driver_gets_the_builders_remaining_budget_and_the_loop_its_slice(monk
     # a kept route's run (gmsh 2D with its upload): the builder model loop is the kept routes' (an Opus run with no
     # driver takes the rules plan)
     state = kept_part.kept_run("gmsh")
-    asyncio.run(invoke.run_attempt(attempt, state, job_id="t", publish=None, timeout_s=3600, driver_timeout_s=9000))
-    assert seen["driver"] == 9000
+    asyncio.run(invoke.run_attempt(attempt, state, job_id="t", publish=None, timeout_s=3600))
+    assert seen["driver"] == {"job_id", "publish"}
     monkeypatch.setattr(invoke, "_driver_for", lambda _spec, _state: None)
-    asyncio.run(invoke.run_attempt(attempt, state, job_id="t", publish=None, timeout_s=3600, driver_timeout_s=9000))
+    asyncio.run(invoke.run_attempt(attempt, state, job_id="t", publish=None, timeout_s=3600))
     assert seen["loop"] == 3600

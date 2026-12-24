@@ -1,7 +1,7 @@
 # Responsibility: Verify every tool Opus is given (the engineer's own list, every workspace package's registered tool for
 #   the lead and the worker, the checker's): every field is typed, a string-or-object field is one of the few that truly
 #   are both, every required field is a property, and each tool carries exactly ONE example that validates against its
-#   own schema (shared dev a4bc4847, 20 Dec: a family turn of ~3 min with Opus unsure of a command's op).
+#   own schema (shared dev, 20 Dec: a family turn of ~3 min with Opus unsure of a command's op).
 from __future__ import annotations
 
 import json
@@ -131,7 +131,7 @@ def test_the_validator_catches_a_wrong_shape():
 
 
 def test_a_command_s_op_is_a_plain_string_and_its_fields_are_its_set_tool_s():
-    """THE AMBIGUITY OF a4bc4847: the old item typed only op, and op's own description held a whole object."""
+    """THE AMBIGUITY: the old item typed only op, and op's own description held a whole object."""
     op = TL.COMMAND["properties"]["op"]
     assert op["type"] == "string" and "{" not in op["description"] and set(op["enum"]) == set(TL.COMMAND_OPS)
     assert {"size", "graded_size", "layers", "growth", "mesh_faces_as_one", "auto_refinement"} <= set(TL.COMMAND_OPS)

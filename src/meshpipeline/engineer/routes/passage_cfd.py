@@ -12,13 +12,13 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts import fix_spot as FX
-from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, exit_words, run_child, write_json
+from meshpipeline.engineer import fluid_skin as SKIN
+from meshpipeline.engineer.routes import stands as ST
+from meshpipeline.engineer.routes.base import STALL_S, BuildResult, write_json
 from meshpipeline.engineer.routes.foam_cfd import FIX, FoamCfd, _rows
 from meshpipeline.engines.cfd_engineer import CfdJob
 
 MODULE = "meshpipeline.engineer.routes.passage_cfd"
-#: the run result's keys kept in a build's native.json (the passage meshers' own result blocks among them)
-_NATIVE_KEYS = ("rc", "timed_out", "stalled", "log_tail", "repair_note", "openfoam_case", "netgen")
 #: what a command that needs a box round the body does inside a part
 NO_BOX = ("inside a part there is no far-field box: the fluid is the part's inside between its openings, so this has "
           "nothing to set")
@@ -100,18 +100,45 @@ class PassageCfd(FoamCfd):
         for d in self.staged_dirs:
             if (base / d).is_dir():
                 shutil.copytree(base / d, case / d, dirs_exist_ok=True)
+        from meshpipeline.engines.registry import get_spec
+        get_spec(self.name).scaffold_workspace(case)        # (the case setup its converter to OpenFOAM reads: routes/foam_cfd too)
         commands_only(case, None)
         return ""
 
+    def try_rework(self, run_dir: Path, c: dict[str, Any], controls: list[dict[str, Any]], *,
+                   stall_s: float = STALL_S) -> dict[str, Any] | None:
+        from meshpipeline.engineer.routes.hexcore import try_rework
+        return try_rework(self, run_dir, c, controls, stall_s=stall_s)
+
+    def in_place(self, run_dir: Path, bid: str) -> dict[str, Any]:
+        from meshpipeline.engineer.routes.hexcore import flow_in_place
+        return flow_in_place(run_dir / "builds" / bid)
+
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:
-        r = self._build_once(run_dir, build_id, controls, stall_s=stall_s)
-        if not self.spots:
-            return r
+        if any(c.get("op") == "rework" for c in controls):
+            from meshpipeline.engineer.routes.hexcore import rework_build
+            return rework_build(self, run_dir, build_id, controls, stall_s=stall_s)
         from meshpipeline.engineer import surface_fix as SF
+        made = SF.finished(run_dir, controls)
+        if made:
+            r = SF.on_the_mesh(self, run_dir, build_id, controls, made, stall_s=stall_s)
+        else:
+            r = self._build_once(run_dir, build_id, controls, stall_s=stall_s)
+        if r.ours or SKIN.stopped(r):
+            return r
         case = run_dir / "builds" / build_id / "case"
         return SF.stopped(run_dir, build_id, r, makes=self.makes, surface=case / self.skin, cell_mm=self.cell_mm(case),
-                          fixes=bool(self._fixes), rims=self.rims)
+                          fixes=any(c.get("op") == FIX for c in controls), rims=self.rims, kept_so=SF.keeps(controls))
+
+    def surface_handed(self, case: Path, controls: list[dict[str, Any]]) -> tuple[dict[str, Path], str, Any] | None:
+        """The staged fluid's one closed file, its patches named in it, and the staging's point in the fluid. One the mesher
+        closes itself (rims: its openings are open rims) is no closed surface yet: none."""
+        if self.rims or not (case / self.skin).is_file() or not (case / self.staged_record).is_file():
+            return None
+        rec = json.loads((case / self.staged_record).read_text(encoding="utf-8"))
+        at = rec.get("interior_point")
+        return {"": case / self.skin}, str(rec.get("wall_name") or "wall"), [1e3 * float(v) for v in at] if at else None
 
     def cell_mm(self, case: Path) -> float | None:
         """The wall cell at the narrowest place of this build's plan, None when the plan does not say."""
@@ -127,15 +154,23 @@ class PassageCfd(FoamCfd):
         case.mkdir(parents=True, exist_ok=True)
         t0 = time.monotonic()
         scene_path = run_dir / "scene" / "scene.json"
-        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k}
+        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k,
+               "controls": list(controls), "polymesh": str(self.polymesh(case))}
+        self._fixes = [c for c in controls if c.get("op") == FIX]
+        if (stood := ST.standing(out, job)) is not None:
+            ST.go_on(stood, out, job)               # (this very mesh stands: only its measuring stopped)
+            return ST.measured(self, out, t0, stall_s)
         applied: list[dict[str, Any]] = []
         notes: list[str] = []
 
-        def failed(why: str) -> BuildResult:
+        def failed(why: str, *, ours: bool = False) -> BuildResult:
             write_json(out / "result.json", {"ok": False, "engine": self.name, "applied": applied, "notes": notes,
                                              "error": why})
             return BuildResult(build_id=build_id, ok=False, seconds=round(time.monotonic() - t0, 1),
-                               engine=self.name, applied=applied, notes=notes, error=why)
+                               engine=self.name, applied=applied, notes=notes, error=why, ours=ours)
+
+        def refused(why: str) -> BuildResult:           # (a hole in the surface is often why: the stop is then at the hole)
+            return failed(self.surface_stop(run_dir, out, case, self._fixes, None, applied, notes, why) or why)
 
         said = self.makes.split(":")[0]
         try:
@@ -146,7 +181,6 @@ class PassageCfd(FoamCfd):
             why = self._stage(case, job)
             if why:
                 return failed(why)
-            self._fixes = [c for c in controls if c.get("op") == FIX]
             controls = [c for c in controls if c.get("op") != FIX]
             self._scripts(run_dir, case / self.skin, applied)
             scene = json.loads(scene_path.read_text(encoding="utf-8"))
@@ -156,18 +190,17 @@ class PassageCfd(FoamCfd):
                 elif c.get("op") == "exports":
                     from meshpipeline.engineer.routes.hexcore import LEFT_OUT
                     _rows(applied, c, True, LEFT_OUT)
-                elif c.get("op") == "rework":
-                    _rows(applied, c, False, f"{said} remeshes the whole fluid: a rework of one area inside a kept "
-                                             "mesh is the hex core's")
             why = self.plan(case, controls, scene, applied, notes)
             if why:
-                return failed(why)
+                return refused(why)
             self.fix(run_dir, case, self._fixes, {}, applied, notes)
             from meshpipeline.engineer.routes.gmsh_cfd import unused_rows
             unused_rows(controls, applied, said)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
-            return failed(f"the {said} plan could not be written: {type(exc).__name__}: {exc}")
+            return refused(f"the {said} plan could not be written: {type(exc).__name__}: {exc}")
         write_json(out / "plan.json", {"engine": self.name, "domain_min": [], "domain_max": []})
+        if why := self.surface_stop(run_dir, out, case, controls + self._fixes, self.cell_mm(case), applied, notes):
+            return failed(why)
         try:
             members = [m for m in self.payload(case) if (case / m).exists()]
             if members:
@@ -178,26 +211,21 @@ class PassageCfd(FoamCfd):
             cfd_exports.ask(case, controls)
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
-            return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
-        write_json(out / "native.json", {k: v for k, v in ran.items()
-                                         if k in _NATIVE_KEYS})
+            return failed(ST.not_run(exc), ours=True)
+        if fault := ST.machine_fault(ran):
+            return failed(ST.not_run(fault), ours=True)
+        write_json(out / "native.json", ran)        # all the runner said: a stop is written from it
+        # what the run did by itself or could not measure, told with the build (as routes/foam_cfd tells cfMesh's)
+        notes += [str(x) for x in (ran.get("quality") or {}).get("told") or [] if str(x).strip()]
         if int(ran.get("rc", 1)) != 0 or not (self.polymesh(case) / "owner").exists():
             tail = FX.ends(ran.get("log_tail"))
-            return failed("the mesher stopped making progress, so it was stopped" if ran.get("stalled") else
+            return failed(str(ran["stop"]["why"]) if ran.get("stop") else
+                          "the mesher stopped making progress, so it was stopped" if ran.get("stalled") else
                           f"{said} made no OpenFOAM mesh of this fluid: {tail}")
         write_json(out / "result.json", {"ok": False, "engine": self.name, "applied": applied, "notes": notes,
                                          "error": ""})
-        write_json(out / "job.json", {**job, "polymesh": str(self.polymesh(case))})
-        code, _s, tail = run_child(self.module, ["measure", str(out / "job.json")], stall_s=stall_s,
-                                   log=out / "measure.log", watch=out)
-        from meshpipeline.engineer.routes.hexcore import _result
-        res = _result(out)
-        r = BuildResult.from_dict({**res, "build_id": build_id, "seconds": round(time.monotonic() - t0, 1)})
-        if code != 0 and r.ok:
-            r.ok, r.error = False, f"the mesh was built but could not be measured ({exit_words(code)}): {tail}"
-        if code == STALLED and not r.error:
-            r.error = "measuring the mesh made no progress, so it was stopped"
-        return r
+        write_json(out / "job.json", job)
+        return ST.measured(self, out, t0, stall_s)
 
 
 def case_of(mesh_path: str | Path) -> Path:

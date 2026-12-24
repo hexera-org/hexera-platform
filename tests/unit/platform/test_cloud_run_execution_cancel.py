@@ -1,6 +1,6 @@
 # Responsibility: Verify a Cloud Run execution nobody will collect is cancelled - on a given-up run and at the deadline.
 # Boundaries: the adapter's real request building and exchange path; only the sockets and the GCS client are doubles.
-"""Shared dev, 2026-10-01: job 470c3eb9 was cancelled at 08:56 UTC and its Cloud Run execution
+"""Shared dev, 2026-10-01: a job was cancelled at 08:56 UTC and its Cloud Run execution
 dev-mesh-796ll ran on for another 54 minutes. The worker's poll loop asked nothing while it waited,
 and nothing ever called the executions cancel API. These tests hold the adapter's half of the fix:
 the execution is named at acceptance, cancelled by that name, and cancelled whenever the run stops

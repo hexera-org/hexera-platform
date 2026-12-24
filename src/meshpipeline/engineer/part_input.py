@@ -322,12 +322,19 @@ def _unit_changed(scene: Path, facts: Mapping | None) -> bool:
     return bool(then and now and abs(now / then - 1.0) > 1e-9)
 
 
+#: how sure the check's guess of a unit has to be to stand on the card as assumed (contracts/unit_plausibility: "low" is
+#: when nothing says what the part is, or no unit makes it a believable size)
+SURE_ENOUGH = ("high", "medium")
+
+
 def unit_reading(facts: Mapping | None) -> dict[str, Any]:
     """THE UNIT OF A FILE THAT STATES NONE (17 Dec: an STL, OBJ, PLY or glTF has no unit): the geometry check's guess
     (contracts/unit_plausibility.infer_unit, kept as facts["unit_inference"]) - the unit, how sure, the part's longest
     side in it, the other reading and its length - and the unit the sizes are read in now (`in_effect`: the check's
-    scale, the user's unit once they set it). `say`: the line Opus says in its first reply, unless the user has given
-    the unit in the conversation already. {} for a file that states its unit."""
+    scale, the user's unit once they set it). `assumed`: the guess stands on the card as assumed and Proceed takes it -
+    it is at least fairly sure, and every size is read in it already; otherwise Proceed waits for the user's word. `say`:
+    the line Opus says in its first reply, unless the user has given the unit in the conversation already. {} for a file
+    that states its unit."""
     f = dict(facts or {})
     guess = f.get("unit_inference")
     if not f.get("unit_assumed") or not isinstance(guess, Mapping) or not guess.get("unit"):
@@ -362,19 +369,24 @@ def unit_reading(facts: Mapping | None) -> dict[str, Any]:
         # (the user gave the unit: it is the one in force, said as theirs and never asked again)
         out["set_by_user"] = True
         return out
-    if out["confidence"] != "high" or in_effect != unit:
-        other = ""
-        if out.get("alternative"):
-            try:
-                other = (f"; in {UNIT_WORDS[LengthUnit(out['alternative'])]} it would be "
-                         f"{out['alternative_longest_mm']:g} mm long")
-            except ValueError:
-                other = ""
-        now = (f"Its sizes are read in {UNIT_WORDS[in_effect]} now" + (f", {now_mm:g} mm long" if now_mm else "")
-               + "; the geometry check's" if in_effect != unit else "The geometry check's")
-        out["say"] = (f"The file states no unit. {now} guess is {UNIT_WORDS[unit]}, {longest_mm:g} mm long "
-                      f"({out['confidence']} confidence{other}). Unless the user has said the unit already, say this "
-                      "in your first reply in one plain sentence and ask them to tell you the unit.")
+    out["assumed"] = in_effect == unit and out["confidence"] in SURE_ENOUGH
+    other = ""
+    if out.get("alternative"):
+        try:
+            other = (f"; in {UNIT_WORDS[LengthUnit(out['alternative'])]} it would be "
+                     f"{out['alternative_longest_mm']:g} mm long")
+        except ValueError:
+            other = ""
+    now = (f"Its sizes are read in {UNIT_WORDS[in_effect]} now" + (f", {now_mm:g} mm long" if now_mm else "")
+           + "; the geometry check's" if in_effect != unit else "The geometry check's")
+    out["say"] = (f"The file states no unit. {now} guess is {UNIT_WORDS[unit]}, {longest_mm:g} mm long "
+                  f"({out['confidence']} confidence{other}). " + (
+                      "The card has it as assumed, and Proceed takes it unless the user changes it. Unless the user has "
+                      "said the unit already, say this in your first reply in one plain sentence, so they can put it right."
+                      if out["assumed"] else
+                      "It is not sure enough to go on, so Proceed stays closed until the unit is set. Unless the user has "
+                      "said the unit already, say this in your first reply in one plain sentence and ask them to tell you "
+                      "the unit."))
     return out
 
 

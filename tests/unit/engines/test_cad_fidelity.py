@@ -146,8 +146,7 @@ def test_a_shell_mesh_is_not_held_to_the_solids_outer_surface(tmp_path):
     (ws / "quality.json").write_text(json.dumps({"fea": {"shell": True}}))
     rec = F.measure(ws, intake_patches=PATCHES, flow="internal")
     assert rec["verdict"] == F.UNMEASURED and "mid-surface" in rec["why"]
-    ok, feedback = F.gate_cad_fidelity(GateCtx(workspace=ws, intake_patches=PATCHES))
-    assert ok and feedback == ""
+    _not_judged_as_a_shell(F.gate_cad_fidelity(GateCtx(workspace=ws, intake_patches=PATCHES)))
     assert F.concerns(rec) == []
     # a solid FEA delivery is still judged
     (ws / "quality.json").write_text(json.dumps({"fea": {"shell": False}}))
@@ -349,6 +348,13 @@ def _deliver_shell(ws: Path, rec: dict) -> None:
     assert rec.get("made") and SD.deliver(ws, rec), rec.get("why")
 
 
+def _not_judged_as_a_shell(got) -> None:
+    """The mesh stands, and nothing says it follows the CAD: the check judged nothing, and says why."""
+    from meshpipeline.engines.gates import was_judged
+    ok, feedback = got
+    assert ok and not was_judged(feedback) and "mid-surface" in str(feedback)
+
+
 def test_a_mid_surface_shell_delivered_by_the_shell_route_is_not_judged(tmp_path):
     """SHSTAGE-7: the shell route's own delivery marks the workspace a shell, so the gate leaves it alone - judged on
     the solid's skin, a shell half a wall inside it would read as off the CAD."""
@@ -365,7 +371,7 @@ def test_a_mid_surface_shell_delivered_by_the_shell_route_is_not_judged(tmp_path
     _write_cad(ws / "_internal_stls" / "fluid_boundary.stl")      # a skin the shell does not lie on
     got = F.measure(ws, intake_patches=PATCHES, flow="internal")
     assert got["verdict"] == F.UNMEASURED and "mid-surface" in got["why"]
-    assert F.gate_cad_fidelity(GateCtx(workspace=ws, intake_patches=PATCHES)) == (True, "")
+    _not_judged_as_a_shell(F.gate_cad_fidelity(GateCtx(workspace=ws, intake_patches=PATCHES)))
 
 
 def test_a_surface_files_shell_is_not_judged(tmp_path):
@@ -386,7 +392,7 @@ def test_a_surface_files_shell_is_not_judged(tmp_path):
     assert q["fea"]["shell"] is True and q["fea"]["surface"] is True
     got = F.measure(ws, intake_patches=PATCHES, flow="internal")
     assert got["verdict"] == F.UNMEASURED and "mid-surface" in got["why"]
-    assert F.gate_cad_fidelity(GateCtx(workspace=ws, intake_patches=PATCHES)) == (True, "")
+    _not_judged_as_a_shell(F.gate_cad_fidelity(GateCtx(workspace=ws, intake_patches=PATCHES)))
 
 
 def test_a_mixed_run_is_judged_on_its_delivered_solid_mesh_only(tmp_path):

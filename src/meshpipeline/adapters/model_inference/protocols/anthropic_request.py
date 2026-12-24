@@ -52,7 +52,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 #: matches the history before it. Sent so an edit somewhere in the product's history handling
 #: degrades to "that block is dropped" instead of "every later call is a 400" - see THINKING below.
 BINDING_BETA = "thinking-binding-controls-2026-08-01"
-#: PER-MESSAGE EFFORT (live run 4, 16 Dec): a `role: "system"` message with empty content and `output_config.effort`,
+#: PER-MESSAGE EFFORT: a `role: "system"` message with empty content and `output_config.effort`,
 #: right after a user turn, sets the effort from that reply on and keeps the prompt cache (a top-level effort change
 #: rebuilds it). The models that take it, with thinking on; any other model is sent no mark.
 PER_MESSAGE_EFFORT_BETA = "mid-conversation-output-config-2026-07-01"

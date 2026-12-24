@@ -1,6 +1,6 @@
-# Responsibility: Verify a cfMesh external case is timed before it runs - the run gets the guard its planned
-# cells give it up to a ceiling, a plan that cannot fit is made coarser or refused before it starts, and a
-# run its guard stopped is a guard trip whatever it was doing (docs/RULES.md TIME-2, TIME-3).
+# Responsibility: Verify a cfMesh external case is priced before it runs (its cells, and the time they take, which
+# only picks its machine: no plan is made coarser or refused for its time), and that a run stopped at its machine's wall
+# is a guard trip whatever it was doing (docs/RULES.md TIME-3).
 # Boundaries: engines/cfmesh (cfmesh_runner run plan, native.untangle_stall) and the run_mesh verdict; no
 # OpenFOAM runs.
 from __future__ import annotations
@@ -9,7 +9,6 @@ import json
 
 import pytest
 
-import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.engines.cfmesh import cfmesh_runner as R
 from meshpipeline.engines.cfmesh.native import untangle_stall
 from meshpipeline.engines.registry import get_spec
@@ -17,13 +16,13 @@ from meshpipeline.engines.registry import get_spec
 BODY = [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}]
 
 
-def _render(ws, *, area, wall, fit=True, domain=(14.0, 11.0, 11.0), layers=2):
+def _render(ws, *, area, wall, domain=(14.0, 11.0, 11.0), layers=2):
     return R.render_cfmesh_case(ws, surface_file="geom.fms", wall_patch="body", patches=BODY,
                                 body_bbox=None, L=1.0, domain_min=[0, 0, 0],
                                 domain_max=list(domain), strategy={"wall_cell": wall,
                                                                    "n_layers": layers},
                                 cell_budget=8_000_000, max_halvings=R.EXTERNAL_MAX_HALVINGS,
-                                snap_wall=True, wall_area=area, fit_run=fit)
+                                snap_wall=True, wall_area=area)
 
 
 def test_the_estimate_counts_the_background_and_the_walls_shell_and_layers():
@@ -33,41 +32,36 @@ def test_the_estimate_counts_the_background_and_the_walls_shell_and_layers():
                             n_layers=2) is None
 
 
-def test_a_planned_run_gets_the_guard_its_planned_cells_give_between_the_base_cap_and_the_ceiling(
-        monkeypatch):
-    # THE CEILING IS THE BIGGEST MACHINE'S WALL (a VM, contracts/native_time), not a guessed 50
-    # minutes: a long plan is never made coarser for time unless even a VM cannot hold it
-    from meshpipeline.contracts.native_time import VM_WALL_S
-    from meshpipeline.contracts.work_limits import FILL_RATES, GUARD_FACTOR
-    monkeypatch.setattr(rtcfg, "OPENFOAM_COMMAND_TIMEOUT", 1500)
-    assert R.base_run_cap_s() == 1200 and R.run_ceiling_s() == VM_WALL_S
-    assert R.run_cap_for(None) == 1200
-    assert R.run_cap_for(20.0) == 1200                   # a quick run keeps the base cap
-    # docs/RULES.md TIME-2: 3 x the planned cells at the slow rate, the rescue's runs counted
-    cells = 100.0 * R.CELLS_PER_SECOND
-    want = int(GUARD_FACTOR * cells / FILL_RATES["cfmesh"] * R.RESCUE_RUNS)
-    assert 1200 < want < VM_WALL_S and R.run_cap_for(100.0) == want
-    assert R.run_cap_for(1e9) == VM_WALL_S               # never past the ceiling
-    assert R.run_guard(cells).as_dict()["guard_s"] == want
-    # whether a plan FITS one run is still a planning rule, decided before the run
-    assert R.fits_one_run(VM_WALL_S / 1.25) and not R.fits_one_run(VM_WALL_S / 1.25 + 1)
-
-
-def test_the_render_records_the_plan_and_the_run_reads_its_cap(tmp_path):
+def test_the_render_records_the_plan(tmp_path):
     out = _render(tmp_path, area=1.6, wall=0.004)
     plan = out["run_plan"]
-    assert plan["estimated_cells"] > 0 and plan["fits"] is True
+    assert plan["estimated_cells"] > 0
     assert plan["estimated_seconds"] == pytest.approx(plan["estimated_cells"] / R.CELLS_PER_SECOND,
                                                       abs=0.1)
-    on_disk = json.loads((tmp_path / R.RUN_PLAN_FILE).read_text())
-    assert on_disk["run_cap_s"] == plan["run_cap_s"] == R.planned_run_cap(tmp_path)
-    # the run policy hands that cap to run_mesh
-    assert get_spec("cfmesh").run_policy.planned_timeout(tmp_path) == plan["run_cap_s"]
+    assert json.loads((tmp_path / R.RUN_PLAN_FILE).read_text()) == plan
     # a case rendered without a plan never runs on a plan written for another case
     R.render_cfmesh_case(tmp_path, surface_file="geom.fms", wall_patch="body", patches=BODY,
                          body_bbox=None, L=1.0, domain_min=[0, 0, 0], domain_max=[14, 11, 11],
                          strategy={"wall_cell": 0.004}, cell_budget=8_000_000)
-    assert not (tmp_path / R.RUN_PLAN_FILE).exists() and R.planned_run_cap(tmp_path) is None
+    assert not (tmp_path / R.RUN_PLAN_FILE).exists()
+
+
+def test_the_cells_of_a_region_with_its_own_size_are_in_the_plan_the_brake_reads(tmp_path):
+    # (lab, 22 Dec: 0.849 mm asked in a box round a bar was planned at 0.1 M cells, stopped at 0.78 M, and told as a mesher killed)
+    from meshpipeline.engineer.foam_spot import too_big
+    region = {"name": "C1_0", "type": "box", "centre": [7, 5, 5], "lengthX": 1.0, "lengthY": 0.5, "lengthZ": 0.5, "cellSize": 0.01}
+    got = {}
+    for name, features in (("without", []), ("with", [region])):
+        (tmp_path / name).mkdir()
+        out = R.render_cfmesh_case(tmp_path / name, surface_file="geom.fms", wall_patch="body", patches=BODY, body_bbox=None, L=1.0,
+                                   domain_min=[0, 0, 0], domain_max=[14, 11, 11], strategy={"wall_cell": 0.02, "features": features},
+                                   cell_budget=8_000_000, max_halvings=R.EXTERNAL_MAX_HALVINGS, wall_area=1.6)
+        got[name] = json.loads((tmp_path / name / R.RUN_PLAN_FILE).read_text())["estimated_cells"]
+    far = out["max_cell_size"]                                      # (with its steps back to the background, as it is built)
+    built = R._planned_total(base=0.0, narrow=[], wall_cell=0.02, max_cell=far, features=R._stepped([region], far))
+    assert got["with"] - got["without"] == pytest.approx(built, rel=1e-3) and built > 0.25 / R.octree_cell(far, 0.01) ** 3
+    said = too_big({"stage": "from the octree", "cells": 784_980, "budget": 113_272})
+    assert "stopped at 784,980 cells" in said and "113,272 it was planned for" in said
 
 
 def test_a_plan_past_the_cloud_run_wall_goes_to_a_vm_before_anything_is_made_coarser(tmp_path):
@@ -77,7 +71,7 @@ def test_a_plan_past_the_cloud_run_wall_goes_to_a_vm_before_anything_is_made_coa
     from meshpipeline.contracts.native_time import CLOUD_RUN_WALL_S
     out = _render(tmp_path, area=40.0, wall=0.002)
     plan = out["run_plan"]
-    assert "coarsened_levels" not in plan and plan["fits"] is True
+    assert "coarsened_levels" not in plan
     assert plan["estimated_seconds"] * MM.TIME_MARGIN > CLOUD_RUN_WALL_S
     decision = MM.read(tmp_path)
     assert decision["where"] == "gce" and decision["why"] == "time"
@@ -86,22 +80,12 @@ def test_a_plan_past_the_cloud_run_wall_goes_to_a_vm_before_anything_is_made_coa
     assert MM.read(tmp_path)["where"] == "cloud_run"
 
 
-def test_only_a_plan_past_even_a_vms_wall_is_made_coarser_one_octree_level_at_a_time(tmp_path):
-    # ~2,000 m2 of wall at 2 mm: past a VM's 20 hours - the wall steps up until the run fits it
+def test_no_plan_is_made_coarser_for_its_time(tmp_path):
+    # ~2,000 m2 of wall at 2 mm: at the cautious rate more than a VM's 20 hours. The wall stays as set
+    wall = R.snap_to_octree(14.0 / R.BACKGROUND_FACTOR, 0.002)
     out = _render(tmp_path, area=2000.0, wall=0.002)
-    plan = out["run_plan"]
-    assert plan["fits"] is True and plan["coarsened_levels"] >= 1
-    assert plan["cells_before"] > plan["estimated_cells"]
-    assert R.fits_one_run(plan["estimated_seconds"])
-    # a wall the BUILDER chose is never changed behind its back - only timed
-    kept = _render(tmp_path, area=2000.0, wall=0.002, fit=False)
-    assert "coarsened_levels" not in kept["run_plan"] and kept["run_plan"]["fits"] is False
-
-
-def test_a_plan_that_cannot_fit_even_the_coarsest_wall_says_so():
-    plan = R._plan_run(volume=1.0, max_cell=1e-4, wall_cell=0.05, wall_area=1.0, n_layers=2,
-                       coarsest=0.05, fit=True)
-    assert plan["fits"] is False and "more than one run may take" in plan["note"]
+    assert out["wall_cell_size"] == pytest.approx(wall, rel=1e-3) and "told" not in out
+    assert out["run_plan"]["estimated_seconds"] > 20 * 3600
 
 
 # a run that timed out still untangling broken cells (e2e sweep, 2026-10-17)

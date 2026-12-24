@@ -234,7 +234,7 @@ async def test_unknown_patch_preserves_the_exact_legacy_text(runtime, fake_backe
 
 async def test_framing_a_patch_with_no_review_geometry_is_refused_with_the_way_out(
         runtime, fake_backend, tmp_path):
-    # job 53bbce4b: the reviewer asked to frame 'farfield' - a boundary the manifest names and no
+    # a job: the reviewer asked to frame 'farfield' - a boundary the manifest names and no
     # review geometry reaches. The refusal names what CAN be shown and how to judge the rest,
     # and the renderer is never asked for a view it cannot draw.
     async with await _open(runtime) as rt:

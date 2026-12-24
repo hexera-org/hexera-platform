@@ -35,7 +35,7 @@ from typing import Any, TypeVar
 
 from meshpipeline.contracts import mesh_execution
 from meshpipeline.contracts.execution_guard import JobGivenUp, StaleWorkerFenced
-from meshpipeline.contracts.worker_drain import drain_requested
+from meshpipeline.contracts.worker_drain import drain_requested, release_in
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ async def _wait_until_given_up(poll_seconds: float) -> str:
         if drain_requested():
             return ""
         if mesh_execution.watched():
-            why = await asyncio.to_thread(mesh_execution.abandonment_reason)
+            why = await asyncio.to_thread(mesh_execution.job_given_up)
             if why:
                 return "" if drain_requested() else why
         await _pause(poll_seconds)
@@ -128,7 +128,8 @@ async def run_unless_draining(work: Awaitable[T], *, poll_seconds: float = DRAIN
     why = watch.result()
     logger.warning("%s - stopping the run", why or "worker is draining: its job is handed back")
     task.cancel()
-    await asyncio.wait({task}, timeout=cancel_grace_seconds)
+    # (a worker going away has only what its machine gives it: a reclaimed one 25 s in all, not the grace and more)
+    await asyncio.wait({task}, timeout=cancel_grace_seconds if why else min(cancel_grace_seconds, release_in()))
     if task.done() and not task.cancelled():
         task.exception()          # retrieved, so an unwinding error is not reported as unhandled
     if why:

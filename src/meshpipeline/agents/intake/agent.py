@@ -1,7 +1,7 @@
 # Responsibility: Run the intake conversation and produce a typed, approved job.
 # Owns: system-prompt composition, the conversation turn, and the node's state patch.
 # Boundaries: it establishes intent; it never meshes, and it never proceeds past an unconfirmed geometry scale.
-# Collaborates with: agents/intake/approval.py, engine_selection.py and unit_clarification.py.
+# Collaborates with: agents/intake/approval.py and engine_selection.py.
 
 from __future__ import annotations
 
@@ -805,7 +805,7 @@ def _previous_run_block(state: Mapping[str, Any]) -> str:
     )
 
 
-#: CHAT-llm13 (dev, 11 Dec, db73348c: a chip on "what's the element size on this face?" after delivery was answered
+#: CHAT-llm13 (dev, 11 Dec: a chip on "what's the element size on this face?" after delivery was answered
 #: "Which face do you mean? Click it on the model"): THE PICK IS PART OF WHAT THE USER SAID. The faces or bodies a
 #: message carries are named in brackets after its words, in the model's own copy of the turn - "this face" and
 #: "here" then point at them - and on the newest turn after a run, where that place's measured numbers are

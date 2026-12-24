@@ -23,7 +23,7 @@ def _workspace(tmp_path: Path) -> Path:
 
 
 def test_each_revised_run_in_an_attempt_is_its_own_pass(tmp_path, monkeypatch):
-    # jobs 73cce02e / 65081ced: the second run in an attempt, with a revised spec, was refused as
+    # jobs: the second run in an attempt, with a revised spec, was refused as
     # a conflicting replay of the first - because no pass was ever recorded. A revised payload
     # claims a pass of its own; an unchanged retry keeps the one it had (replay-deduplicated).
     ws = _workspace(tmp_path)

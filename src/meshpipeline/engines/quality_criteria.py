@@ -150,7 +150,7 @@ def _drop_unservable_evidence_hints(ax, spec):
     the session's REGION inspection targets. A purpose axis composed onto an engine that
     declares no REGION target (gmsh, vmtk) would render "evidence to weigh: inspect_region"
     into the brief and send the reviewer to a tool every call of which is refused - the
-    no-progress death of job 63ff3d42. An axis must never demand evidence its engine cannot
+    no-progress death of a job. An axis must never demand evidence its engine cannot
     supply, so composition drops the hint; engines that serve slices keep it verbatim.
     """
     import dataclasses

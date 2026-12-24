@@ -138,23 +138,20 @@ def test_a_tetgen_exception_logged_with_rc0_fails(tmp_path):
     assert q["mesh_ok"] is False
 
 
-def test_layer_coverage_is_measured_from_the_layer_block(tmp_path):
-    # the tet is the layer block (negative order); its faces are the wall (id 1) and one cap (id 2)
-    cells = np.hstack([[4, 1, 0, 2, 3]] + [[3, *f] for f in _TET_FACES]).astype(np.int64)
-    ctypes = np.array([vtk.VTK_TETRA] + [vtk.VTK_TRIANGLE] * 4, dtype=np.uint8)
-    g = pv.UnstructuredGrid(cells, ctypes, _BASE_PTS)
-    g.cell_data["CellEntityIds"] = np.array([0, 1, 1, 1, 2], dtype=np.int32)
-    g.save(str(tmp_path / "mesh.vtu"))
+def test_the_layers_are_counted_on_the_openfoam_case_against_those_asked(tmp_path):
+    from tests.unit.engines.test_layer_walls import _tets
+    _write_tet_vtu(tmp_path / "mesh.vtu", [(0, 1, 2, 3)])
+    (tmp_path / "vmtk_spec.json").write_text(json.dumps({"boundary_layers": 3}))
+    q = check_mesh(tmp_path)                                  # (no case was written: said, never a number)
+    assert q["layer_coverage_pct"] is None and q["layer_coverage_source"] == "unmeasured" and q["layer_census_note"]
+    _tets(tmp_path / "openfoam_case", 3, 2)
     q = check_mesh(tmp_path)
-    assert q["mesh_ok"] is True and q["layer_tets"] == 1
-    assert q["layer_coverage"] == 100.0                 # every wall triangle sits on a layer tet
-    import json
-    rep = json.loads((tmp_path / "layer_report.json").read_text())
-    assert rep["coverage"] == 100.0 and rep["wall_triangles"] == 3 and rep["layer_tets"] == 1
-    # a layer-free mesh reads 0 %, never None - the reviewer needs a number to weigh
-    _write_mixed_vtu(tmp_path / "mesh.vtu", [(0, 1, 2, 3)], _TET_FACES, _BASE_PTS)
-    q2 = check_mesh(tmp_path)
-    assert q2["layer_coverage"] == 0.0 and q2["layer_tets"] == 0
+    assert q["layer_area_full_pct"] == q["layer_coverage_pct"] == pytest.approx(66.67, abs=0.01) and q["layers_requested"] == 3
+    # a mesh nobody asked layers of reads 0 %; one whose ask is not known reads nothing
+    (tmp_path / "vmtk_spec.json").write_text(json.dumps({"boundary_layers": 0}))
+    assert check_mesh(tmp_path)["layer_coverage_pct"] == 0.0
+    (tmp_path / "vmtk_spec.json").unlink()
+    assert check_mesh(tmp_path)["layer_coverage_pct"] is None
 
 
 def test_a_negative_tet_nowhere_near_the_wall_is_an_inversion_not_a_layer(tmp_path):
@@ -175,19 +172,6 @@ def test_a_negative_tet_in_a_layer_free_run_is_an_inversion(tmp_path):
     q = check_mesh(tmp_path)
     assert q["mesh_ok"] is False
     assert any("no boundary layer" in f for f in q["fatal"])
-
-
-def test_layer_coverage_counts_faces_of_layer_tets_not_vertex_membership():
-    from meshpipeline.engines.vmtk.vmtk_runner import _layer_coverage
-    # two layer tets sharing the edge 1-2; the wall triangle (0, 1, 4) has every vertex in some
-    # layer tet but is a face of neither, so it is NOT covered; (0, 1, 2) is a face of the first
-    pts = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 1, 1]], float)
-    cells = np.hstack([[4, 0, 1, 2, 3], [4, 1, 4, 2, 5], [3, 0, 1, 4], [3, 0, 1, 2]]).astype(np.int64)
-    ctypes = np.array([vtk.VTK_TETRA, vtk.VTK_TETRA, vtk.VTK_TRIANGLE, vtk.VTK_TRIANGLE], np.uint8)
-    g = pv.UnstructuredGrid(cells, ctypes, pts)
-    pct, facts = _layer_coverage(g, np.array([True, True]))
-    assert facts["wall_triangles"] == 2 and facts["covered_wall_triangles"] == 1
-    assert pct == 50.0
 
 
 def test_the_narrowest_wall_gates_the_resolution_not_the_mesh_wide_median(tmp_path):
@@ -228,7 +212,6 @@ def test_passage_resolution_is_measured_and_a_coarse_fill_is_rejected(tmp_path):
     (tmp_path / "vmtk_staging.json").write_text(json.dumps({"radius_m": {"median": 10.0}}))
     q = check_mesh(tmp_path)
     assert 15 < q["passage_cells_across"] < 20 and q["mesh_ok"] is True
-    assert q["layer_coverage_pct"] == q["layer_coverage"]
     # nothing staged: no figure, no verdict
     (tmp_path / "vmtk_staging.json").unlink()
     assert check_mesh(tmp_path)["passage_cells_across"] is None

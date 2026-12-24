@@ -9,8 +9,6 @@ import asyncio
 import json
 
 from meshpipeline.agents.intake import reply_writer as RW
-from meshpipeline.application import geometry_confirmation as GC
-from meshpipeline.application import shell_check as SC
 
 DECL = ("GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA) (Bottom_Plate), input_kind "
         "solid-body: 6 bodies. An assembly of Block and 5 plates, meshed together as one shell model (each part's "
@@ -80,18 +78,6 @@ def test_the_intake_answer_leaves_a_quoting_paragraph_out():
     assert RW.without_internal(text) == "Here is what you confirmed:\n\nThe Block stays solid; the plates are shells."
     assert RW.leaks("The plates are shells.") == ""
     assert RW.leaks("a solid-body") and RW.leaks("input_kind")
-
-
-def test_the_declaration_says_the_mix_part_by_part():
-    line = SC.mix_declaration_words("Shell: 5 parts; solid: Block")
-    assert "each part as the user set it - Shell: 5 parts; solid: Block" in line and "You asked for" not in line
-    assert SC.mix_declaration_words("") == ""
-
-    class Body:
-        part, bodies, parts_summary, fea_connection, fea_mesh_as = "Bottom_Plate", 6, "Block and 5 plates", "bonded", "shell"
-        fea_mix_summary, mesh_as_summary = "Shell: 5 parts; solid: Block", line
-    said = GC.fea_confirmation_message(Body())
-    assert "one shell model" not in said and "each part as the user set it (Shell: 5 parts; solid: Block)" in said
 
 
 def test_the_plan_is_the_plan_as_it_stands_now():

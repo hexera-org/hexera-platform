@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import json
 import pathlib
 from dataclasses import dataclass, field
@@ -36,9 +37,21 @@ SRC = _production_package()
 NOT_SEMANTIC = frozenset({"emit", "publish_terminal"})
 
 
+#: Every node under one, in ast.walk's order, looked up once: the questions below ask the same trees again and again
+#: (a scan took minutes). The key is the node itself, which keeps it alive, so no other can take its place.
+_WALKS: dict[ast.AST, list[ast.AST]] = {}
+
+
+def _walk(node: ast.AST) -> list[ast.AST]:
+    got = _WALKS.get(node)
+    if got is None:
+        got = _WALKS[node] = list(ast.walk(node))
+    return got
+
+
 def _protocol_methods(class_name: str) -> set[str]:
     tree = ast.parse((SRC / "contracts" / "event_stream.py").read_text())
-    for node in ast.walk(tree):
+    for node in _walk(tree):
         if isinstance(node, ast.ClassDef) and node.name == class_name:
             return {n.name for n in node.body
                     if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -169,7 +182,7 @@ def _module_dotted(path: pathlib.Path) -> str:
 def _collect_names(tree: ast.AST, dotted: str) -> dict:
     # Imports and module-level assignments give every module-scope name a resolved meaning.
     names: dict = {}
-    for node in ast.walk(tree):
+    for node in _walk(tree):
         if isinstance(node, ast.Import):
             for a in node.names:
                 names[a.asname or a.name.split(".")[0]] = ("module", a.name)
@@ -223,7 +236,7 @@ def _index() -> dict[str, ModuleFacts]:
 class _Resolver:
     def __init__(self, facts: ModuleFacts) -> None:
         self.f = facts
-        self.classes = {n.name: n for n in ast.walk(facts.tree) if isinstance(n, ast.ClassDef)}
+        self.classes = {n.name: n for n in _walk(facts.tree) if isinstance(n, ast.ClassDef)}
         self._enclosing_class: ast.ClassDef | None = None
 
     # what a CALLABLE hands back, resolved where it is defined - the wrapper case: a module's own
@@ -234,7 +247,7 @@ class _Resolver:
         facts = _index().get(dotted)
         if facts is None:
             return None
-        for node in ast.walk(facts.tree):
+        for node in _walk(facts.tree):
             if isinstance(node, ast.ClassDef) and node.name == name:
                 bases = {ast.unparse(b) for b in node.bases}
                 if any("LoggerAdapter" in b or "Protocol" in b for b in bases):
@@ -242,7 +255,7 @@ class _Resolver:
                 return (NOT_A_PUBLISHER, f"instance of {dotted}.{name}")
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
                 inner = _Resolver(facts)
-                for ret in ast.walk(node):
+                for ret in _walk(node):
                     if not (isinstance(ret, ast.Return) and ret.value is not None):
                         continue
                     val = ret.value
@@ -294,7 +307,7 @@ class _Resolver:
         scopes = list(fn) if isinstance(fn, list) else ([fn] if fn is not None else [])
         scopes.append(self.f.tree)
         for scope in scopes:
-            for node in ast.walk(scope):
+            for node in _walk(scope):
                 if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) \
                         and node.target.id == name and node.annotation is not None:
                     ann = ast.unparse(node.annotation)
@@ -311,7 +324,7 @@ class _Resolver:
         scopes = list(fn) if isinstance(fn, list) else ([fn] if fn is not None else [])
         scopes.append(self.f.tree)
         for scope in scopes:
-            for node in ast.walk(scope):
+            for node in _walk(scope):
                 if not (isinstance(node, ast.Assign) and len(node.targets) == 1):
                     continue
                 tgt = node.targets[0]
@@ -332,7 +345,7 @@ class _Resolver:
                 if isinstance(node.value.func, ast.Attribute):
                     return (NOT_A_PUBLISHER, f"result of {ast.unparse(node.value)}")
         for scope in scopes:
-            for node in ast.walk(scope):
+            for node in _walk(scope):
                 if not (isinstance(node, ast.Assign) and len(node.targets) == 1
                         and isinstance(node.targets[0], ast.Name)
                         and node.targets[0].id == name
@@ -376,10 +389,10 @@ class _Resolver:
                     and node.target.id == attr:
                 return ast.unparse(node.annotation)
         # constructor forwarding: `self.<attr> = <param>` picks up the parameter's annotation
-        for node in ast.walk(cls):
+        for node in _walk(cls):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            for a in ast.walk(node):
+            for a in _walk(node):
                 if isinstance(a, ast.Assign) and len(a.targets) == 1 \
                         and isinstance(a.targets[0], ast.Attribute) \
                         and a.targets[0].attr == attr and isinstance(a.value, ast.Name):
@@ -503,10 +516,10 @@ class _Resolver:
     # function. A field is rarely named the same as the parameter that fills it.
     @staticmethod
     def _field_source(cls, attr: str):
-        for node in ast.walk(cls):
+        for node in _walk(cls):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            for a in ast.walk(node):
+            for a in _walk(node):
                 if isinstance(a, ast.Assign) and len(a.targets) == 1 \
                         and isinstance(a.targets[0], ast.Attribute) \
                         and a.targets[0].attr == attr and isinstance(a.value, ast.Name):
@@ -546,7 +559,7 @@ class _Resolver:
 
     def _loop_binding(self, fn, name: str) -> str:
         for scope in (list(fn) if isinstance(fn, list) else [fn] if fn else []):
-            for node in ast.walk(scope):
+            for node in _walk(scope):
                 # a `for` statement's target, or a comprehension's (`any(p.search(s) for p in PATTERNS)`)
                 if not isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
                     continue
@@ -661,7 +674,7 @@ class _Resolver:
                 assigned = self._assigned_authority(None, ast.unparse(recv))
                 if assigned:
                     return (assigned[0], assigned[0], assigned[1])
-                for node in ast.walk(cls):
+                for node in _walk(cls):
                     if isinstance(node, ast.Assign) and len(node.targets) == 1 \
                             and isinstance(node.targets[0], ast.Attribute) \
                             and node.targets[0].attr == recv.attr \
@@ -743,6 +756,7 @@ def _call_index() -> dict:
 # -> (positional index, is keyword-only) for a parameter of `fn`
 # Every local spelling a callee is reached by, so `await _finalize_crash(...)` is found when
 # looking for callers of `finalize_crash`.
+@functools.lru_cache(None)
 def _callers_of(name: str) -> list:
     out = list(_call_index().get(name, []))
     for facts in _index().values():
@@ -809,10 +823,11 @@ def _from_constructions(cls_name: str, field: str) -> tuple[str, str, str] | Non
     return None
 
 
+@functools.lru_cache(None)
 def _all_classes() -> dict:
     out: dict = {}
     for facts in _index().values():
-        for n in ast.walk(facts.tree):
+        for n in _walk(facts.tree):
             if isinstance(n, ast.ClassDef):
                 out.setdefault(n.name, n)
     return out
@@ -824,13 +839,8 @@ def _qualname(stack: list[str]) -> str:
 
 def scan() -> list[Site]:
     sites: list[Site] = []
-    for path in sorted(SRC.rglob("*.py")):
-        rel = path.relative_to(SRC).as_posix()
-        try:
-            tree = ast.parse(path.read_text())
-        except SyntaxError:                                   # pragma: no cover
-            continue
-        facts = ModuleFacts(rel, tree, _collect_names(tree, _module_dotted(path)))
+    for facts in _index().values():                           # (the files in order, each read and parsed once)
+        rel, tree = facts.path, facts.tree
         resolver = _Resolver(facts)
         counters: dict[tuple[str, str], int] = {}
 

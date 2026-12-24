@@ -225,12 +225,15 @@ def test_a_blank_public_endpoint_falls_back_to_the_process_endpoint():
 # artifact_uploader: ordering + no-orphan-duplicate
 class _FakeStore:
     def __init__(self, fail=False):
-        self.fail = fail; self.uploaded = []
+        self.fail = fail; self.uploaded = []; self.held = {}
+    def stat_object(self, *, object_key):
+        return StoredObject(object_key=object_key, size_bytes=self.held[object_key], content_type=None, checksum=None)
     def upload_file(self, *, local_path, object_key, content_type=None, metadata=None):
         if self.fail:
             raise StorageError("boom")
         self.uploaded.append(object_key)
-        return StoredObject(object_key=object_key, size_bytes=Path(local_path).stat().st_size,
+        self.held[object_key] = Path(local_path).stat().st_size
+        return StoredObject(object_key=object_key, size_bytes=self.held[object_key],
                             content_type=content_type, checksum="ck")
     def delete_object(self, *, object_key):
         self.deleted = getattr(self, "deleted", [])

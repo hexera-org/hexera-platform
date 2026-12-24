@@ -68,8 +68,8 @@ def test_a_tool_name_in_a_sentence_becomes_what_it_builds():
 def _step_aside(reason: str) -> dict:
     """A kept 2D flow run round a section (re-audit 3 tests R10: a 3D flow run is Opus's and never switches engine):
     cfMesh stepped aside with the mesher's own words; the ladder's switch is to gmsh."""
-    return {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "solid-body",
-            "dimensionality": "2D", "engine_params": {}, "request_txt": "2D external CFD mesh.", "retry_count": 1,
+    return {"job_id": "j", "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "input_kind": "solid-body",
+            "dimensionality": "3D", "engine_params": {}, "request_txt": "2D external CFD mesh.", "retry_count": 1,
             "executor_success": False, "executor_failed_gate": "finalize", "executor_failure_cause": "engine_crashed",
             "executor_failure_facts": {"engine": "cfmesh", "stepped_aside": True, "reason": reason,
                                        "meshers_started": 1}}

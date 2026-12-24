@@ -6,7 +6,7 @@ import numpy as np
 
 from meshpipeline.cad import fea_features as ff
 
-# THE DEFECT (job bf863215, 26 Oct). An 11-part bolted assembly's 1.2 mm tube carried four patches of its own
+# THE DEFECT (26 Oct). An 11-part bolted assembly's 1.2 mm tube carried four patches of its own
 # bore written again with the opposite side out - membranes lying ON the inner wall, sharing no edge
 # with it. Rays from the wall met them 0.00002 to 0.006 mm away: most under the 0.0054 mm floor and
 # passed through, the rest just over it read as a 0.0055 mm wall. The plan held 2.8 um elements over

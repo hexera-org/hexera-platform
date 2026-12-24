@@ -4,26 +4,17 @@ gmsh meshes the surfaces one by one and says so in its log ("Meshing surface 15 
 surface that never finishes leaves the log quiet on that line, and nothing inside gmsh can be stopped from Python, so
 the build ran into the job's wall (21 Dec, real FIND Mixer_1_stage.stl, 1268 triangles: one discrete surface in
 MeshAdapt past 1800 s). This module watches the log from the parent process, says which surfaces were being meshed
-when it went quiet, and gives each of those surfaces the next step of a short ladder for the build that follows:
+when it went quiet; the build then stops there and Opus is asked (engineer/spot).
 
-1. ``refine``    - its boundary curves get twice the nodes they had (a coarse loop is the usual trap in MeshAdapt);
-2. ``algorithm`` - it is meshed with another 2D algorithm (Delaunay for a surface stuck in MeshAdapt or
-                   Frontal-Delaunay, Frontal-Delaunay for one stuck in Delaunay);
-3. ``compound``  - it is meshed as one compound with the surfaces that share a curve with it (gmsh reparametrizes
-                   the patch and meshes it whole).
+How a route uses it (engineer/routes/gmsh_fea): ``watch = SurfaceWatch(log, threads=n)``, wrapped round the route's own log
+reader with ``WatchedReader(reader, watch, floor_s)`` and the build run with ``stall_s=watch.quiet_s``; when the child is
+stopped, ``watch.fired`` lists the quiet surfaces.
 
-The ladder is bounded: each surface gets each step at most once, and a build gets at most MAX_REBUILDS rebuilds from
-here; past that the build fails with what was tried. Only the quiet surfaces get a step; every other surface is meshed
-as before.
-
-How a route uses it (engineer/routes/gmsh_fea is the first caller):
-
-* parent: ``watch = SurfaceWatch(log, threads=n)``, wrapped round the route's own log reader with
-  ``WatchedReader(reader, watch, floor_s)`` and the build run with ``stall_s=watch.quiet_s``; when the child is
-  stopped, ``watch.fired`` lists the quiet surfaces and ``next_steps(done, watch.fired)`` the steps for the next build
-  (None: the ladder is used up), passed to the child in its job;
-* child: ``apply(gmsh, steps)`` after the part is set up and before the mesh is generated;
-* Opus: ``words(steps, quiet_s)`` is the one line said with the build.
+OUTSIDE THE FACE BY FACE STEP (22 Dec: a build that went quiet while it read the part, spaced the edges, filled a volume or
+curved its elements was stopped by nothing) the rule is the one the CFD fill has (engines/progress_watch, signs_of_life): a
+new line in the log, memory that grows, or our own code getting to a line it had not been at is movement; none of them for
+the window measured on healthy builds, and for STOP_MULTIPLE times this build's own longest silence so far (a big assembly is
+slow at everything), is a build that is stuck. No clock: what moves runs on.
 """
 from __future__ import annotations
 
@@ -31,19 +22,33 @@ import time
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.engines.mesher_log import END_2D_LINE, START_2D_LINE, SURFACE_LINE
+from meshpipeline.engines.gmsh.gmsh_log import unrolled
+from meshpipeline.engines.mesher_log import (
+    AT_ONCE,
+    STOP_MULTIPLE,
+    SURFACE_LINE,
+    SURFACES_DONE,
+    SURFACES_START,
+    VOLUME_DONE,
+    VOLUME_START,
+)
+from meshpipeline.engines.progress_watch import STAGE_KINDS
+from meshpipeline.engines.signs_of_life import FILE as MARKS
 
-#: how long one surface may keep gmsh's log quiet before it is judged stuck. Measured 21 Dec on the pinned FEA FIND
-#: baseline: the WHOLE surface stage ("Done meshing 2D (Wall ...)") took at most 25.5 s over 211 builds that reached
-#: it, so 300 s on one surface is past 10x the slowest whole surface stage seen
+#: the kind of step a solid's build is outside its faces, with its window (progress_watch.LONGEST_HEALTHY_QUIET_S)
+KIND = "solid"
+
+#: how long one surface may go with nothing moving, neither gmsh's log nor its memory, before it is judged stuck. Measured
+#: 21 Dec on the pinned FEA FIND baseline: the WHOLE surface stage ("Done meshing 2D (Wall ...)") took at most 25.5 s over
+#: 211 builds that reached it, so 300 s on one surface is past 10x the slowest whole surface stage seen
 SURFACE_QUIET_S = 300.0
-#: the most rebuilds the ladder gives one build
-MAX_REBUILDS = 3
-STEPS = ("refine", "algorithm", "compound")
+#: gmsh writes no line while it fills one face, however long (22 Dec: a plate of one face, 1,000 mm at 0.35 mm, still
+#: going at 495 s), but every point it adds is kept: memory that grew by this share since it last moved is movement (that
+#: plate never went 15 s without). Then it swaps and smooths what it made, and nothing grows: 190 s after 95 s of growing
+#: by MeshAdapt, over 150 s after 345 s by Delaunay. So a face that grew that long is given that much longer, by the
+#: multiple of its own pace every other stage is stopped at (engines/mesher_log.STOP_MULTIPLE)
+GROWS = 0.01
 
-#: gmsh's 2D algorithm numbers by the name its log gives them
-ALGORITHMS = {"MeshAdapt": 1, "Automatic": 2, "Delaunay": 5, "Frontal-Delaunay": 6, "BAMG": 7,
-              "Frontal-Delaunay for Quads": 8, "Packing of Parallelograms": 9, "Quasi-structured Quad": 11}
 
 
 class SurfaceWatch:
@@ -60,24 +65,59 @@ class SurfaceWatch:
         self.buf = ""
         self.in_2d = False
         self.started: list[tuple[int, str]] = []
+        self.copies: dict[int, int] = {}
         self.last = time.monotonic() if now is None else now
+        #: the mesher's process, and the memory it held (MB) when it last moved
+        self.pid: int | None = None
+        self.held = 0.0
+        #: when the log last had a new line, and which
+        self.lined = self.last
+        self.said = ""
+        #: how much our own code had written of where it stands (signs_of_life)
+        self.marked = 0
+        #: outside the faces: the longest silence so far and the line before it; the line before the one that stopped it
+        self.longest: tuple[float, str] = (0.0, "")
+        self.silent_after: str | None = None
         #: the quiet surfaces, as (tag, algorithm name), once the watch has fired
         self.fired: list[tuple[int, str]] = []
         self.quiet_for = 0.0
+        self.volume_began: float | None = None
 
     def line(self, text: str, now: float) -> None:
-        self.last = now
-        if END_2D_LINE.search(text):
+        self._moved(now)
+        self.lined, self.held = now, 0.0
+        if m := AT_ONCE.match(text):
+            self.threads = max(1, int(m.group(1)))
+            return
+        self.said = text.strip() or self.said
+        if VOLUME_START.search(text):
+            self.volume_began = now
+        if VOLUME_DONE.search(text):
+            self.volume_began = None
+        if SURFACES_DONE.search(text):
             self.in_2d = False
             return
-        if START_2D_LINE.search(text):
+        if SURFACES_START.search(text):
             self.in_2d = True
+        self.copies.update(unrolled(text))
         m = SURFACE_LINE.search(text)
         if m:
             self.in_2d = True
             alg = m.group(2).split(",")[-1].strip()
-            tag = int(m.group(1))
+            tag = self.copies.get(int(m.group(1)), int(m.group(1)))
             self.started = [s for s in self.started if s[0] != tag] + [(tag, alg)]
+
+    def _moved(self, now: float) -> None:
+        if not (self.in_2d and self.started) and now - self.last > self.longest[0]:
+            self.longest = (now - self.last, self.said)
+        self.last = now
+
+    def stopped(self) -> str:
+        """Why the watch stopped a build that was on no face, for Opus; "" when it was a face, or nothing."""
+        if self.silent_after is not None:
+            return (f"nothing moved for {self.quiet_for:g} s (no new line in its log, no more memory, none of our own code "
+                    f"getting any further) after: {self.silent_after[:160] or 'its start'}")
+        return ""
 
     def poll(self, now: float | None = None) -> None:
         now = time.monotonic() if now is None else now
@@ -94,17 +134,62 @@ class SurfaceWatch:
                 *lines, self.buf = self.buf.split("\n")
                 for ln in lines:
                     self.line(ln, now)
+            try:
+                size = (self.log.parent / MARKS).stat().st_size
+            except OSError:
+                size = 0
+            if size > self.marked:
+                self.marked = size
+                self._moved(now)
+        self.memory(_held_mb(self.pid), now)
+
+    def memory(self, mb: float, now: float) -> None:
+        """What the mesher holds now: grown by GROWS since the last movement, it is still filling its surface."""
+        if not self.held:
+            self.held = mb
+        elif mb > self.held * (1.0 + GROWS):
+            self.held = mb
+            self._moved(now)
 
     def due(self, now: float | None = None) -> bool:
-        """Whether a surface has kept the log quiet past quiet_s (and so the build should be stopped); records which."""
+        """Whether nothing has moved on a surface past quiet_s, and past STOP_MULTIPLE times as long as it took to fill
+        it (and so the build should be stopped); records which. Nothing that moves is stopped, by a clock or by a count: HXT
+        improved one volume for 15 minutes, its counts going up and down, and then delivered it (22 Dec, 350,286 elements)."""
         now = time.monotonic() if now is None else now
         if self.fired:
             return True
-        if not self.in_2d or not self.started or now - self.last < self.quiet_s:
+        window = (max(self.quiet_s, STOP_MULTIPLE * (self.last - self.lined)) if self.in_2d and self.started else
+                  max(STAGE_KINDS[KIND].window_s, STOP_MULTIPLE * self.longest[0]))
+        if now - self.last < window:
             return False
-        self.fired = list(self.started[-self.threads:])
-        self.quiet_for = round(now - self.last, 1)
+        self.silent(now)
         return True
+
+    def silent(self, now: float) -> None:
+        """What was going on when the build was stopped for its silence, by this watch or by routes/base.run_watched (a program
+        that does nothing at all is stopped sooner)."""
+        if self.fired:
+            return
+        self.quiet_for = round(now - self.last, 1)
+        if self.in_2d and self.started:
+            self.fired = list(self.started[-self.threads:])
+        else:
+            self.fired, self.silent_after = [(0, "its " + self.stage())], self.said
+
+    def stage(self) -> str:
+        """Where a build that is on no face is, in a word: its volume, or the step before or after the mesh."""
+        return "volume" if self.volume_began is not None else "step"
+
+
+def _held_mb(pid: int | None) -> float:
+    """The memory a process holds (MB), 0 when it cannot be read (no such process, no /proc)."""
+    if pid is None:
+        return 0.0
+    try:
+        with open(f"/proc/{pid}/status", encoding="ascii", errors="replace") as fh:
+            return next((float(ln.split()[1]) / 1024.0 for ln in fh if ln.startswith("VmRSS:")), 0.0)
+    except (OSError, ValueError, IndexError):
+        return 0.0
 
 
 class _Pace:
@@ -115,10 +200,8 @@ class _Pace:
         return getattr(self.owner.inner.pace, name)
 
     def stop_due(self, now: float, floor_s: float) -> bool:
-        # only the watch stops the build here. (The route's own stall rule never stopped a gmsh build with a reader:
-        # the reader rewrites progress.json in the watched build folder on every poll, so the folder never looked
-        # quiet - measured 21 Dec, a child asleep 30 s under stall_s=5 ran to its end. Turning that rule on is a
-        # change of its own, not made here.)
+        # (a build that is quiet but busy is stopped by the watch alone; one in which nothing moves, in any step, by
+        # routes/base.run_watched)
         return self.owner.watch.due(now)
 
 
@@ -132,96 +215,17 @@ class WatchedReader:
         self.watch = watch
         self.floor_s = float(floor_s)
         self.pace = _Pace(self)
+        #: the mesher's process, told by routes/base.run_watched once it runs
+        self.pid: int | None = None
 
     def poll(self, now: float | None = None) -> Any:
         now = time.monotonic() if now is None else now
+        self.watch.pid = self.pid
         self.watch.poll(now)
         return self.inner.poll(now)
 
+    def silent(self, now: float) -> None:
+        self.watch.silent(now)
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self.inner, name)
-
-
-def next_steps(done: dict[int, dict[str, Any]], quiet: list[tuple[int, str]]) -> dict[int, dict[str, Any]] | None:
-    """The steps for the next build: each quiet surface gets the next ladder step it has not had. `done` is kept by
-    the caller across rebuilds and updated here ({surface: {"steps": [...], "stuck_in": algorithm name}}). Returns
-    every surface's steps so far (a surface keeps the steps it had), or None when no quiet surface has a step left -
-    the ladder is used up and the build is not made again."""
-    new = False
-    for tag, alg in quiet:
-        row = done.setdefault(int(tag), {"steps": [], "stuck_in": alg})
-        step = next((s for s in STEPS if s not in row["steps"]), None)
-        if step is None:
-            continue
-        if step == "algorithm":
-            row["stuck_in"] = alg          # (the algorithm it was stuck in this time)
-        row["steps"].append(step)
-        new = True
-    if not new:
-        return None
-    return {t: {"steps": list(r["steps"]), "stuck_in": r["stuck_in"]} for t, r in done.items()}
-
-
-def _other_algorithm(stuck_in: str) -> int:
-    return 6 if ALGORITHMS.get(stuck_in) == 5 else 5
-
-
-def _neighbours(gmsh, tag: int) -> list[int]:
-    curves = {abs(int(c)) for _d, c in gmsh.model.getBoundary([(2, tag)], oriented=False)}
-    out = []
-    for _d, s in gmsh.model.getEntities(2):
-        if s != tag and curves & {abs(int(c)) for _d2, c in gmsh.model.getBoundary([(2, s)], oriented=False)}:
-            out.append(int(s))
-    return out
-
-
-def _curve_nodes(gmsh) -> dict[int, int]:
-    """How many nodes each curve gets with the build's own sizes: a 1D pass, then cleared."""
-    gmsh.model.mesh.generate(1)
-    got = {}
-    for _d, c in gmsh.model.getEntities(1):
-        got[int(c)] = len(gmsh.model.mesh.getNodes(1, c, includeBoundary=True)[0])
-    gmsh.model.mesh.clear([(1, c) for _d, c in gmsh.model.getEntities(1)] + list(gmsh.model.getEntities(0)))
-    return got
-
-
-def apply(gmsh, steps: dict[Any, dict[str, Any]] | None) -> list[str]:
-    """In the child, after the part is set up and before generate: each surface's steps set as gmsh controls on that
-    surface alone. Returns what was done, one phrase per surface. Never raises: a step gmsh refuses is said."""
-    if not steps:
-        return []
-    said = []
-    counts: dict[int, int] | None = None
-    for key, row in steps.items():
-        tag = int(key)
-        done = []
-        for step in row.get("steps") or []:
-            try:
-                if step == "refine":
-                    if counts is None:
-                        counts = _curve_nodes(gmsh)
-                    for _d, c in gmsh.model.getBoundary([(2, tag)], oriented=False):
-                        n = counts.get(abs(int(c)), 2)
-                        gmsh.model.mesh.setTransfiniteCurve(abs(int(c)), max(3, 2 * (n - 1) + 1))
-                    done.append("its curves refined x2")
-                elif step == "algorithm":
-                    alg = _other_algorithm(str(row.get("stuck_in") or ""))
-                    gmsh.model.mesh.setAlgorithm(2, tag, alg)
-                    done.append("meshed with " + next(k for k, v in ALGORITHMS.items() if v == alg))
-                elif step == "compound":
-                    group = [tag, *_neighbours(gmsh, tag)]
-                    gmsh.model.mesh.setCompound(2, group)
-                    done.append(f"meshed as one compound with surfaces {', '.join(map(str, group[1:])) or 'none'}")
-            except Exception as exc:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the step is said as not taken
-                done.append(f"{step} not taken ({type(exc).__name__}: {str(exc)[:80]})")
-        said.append(f"surface {tag}: {', '.join(done)}")
-    return said
-
-
-def words(steps: dict[Any, dict[str, Any]], quiet_s: float, stuck: list[tuple[int, str]] | None = None) -> str:
-    """The one line Opus reads with a build the watch stopped and rebuilt."""
-    where = ", ".join(f"{t} ({a})" for t, a in (stuck or [])) or ", ".join(map(str, steps))
-    last = "; ".join(f"surface {t}: {r['steps'][-1]}" for t, r in steps.items())
-    return (f"the surface mesher went quiet for {quiet_s:g} s on surface {where}, so that build was stopped and built "
-            f"again with only those surfaces changed ({last}); every other surface as before")
-

@@ -1,6 +1,6 @@
 # Responsibility: Verify a parallel snappyHexMesh starts its ranks when the mesh machine hands it an unwritable TMPDIR,
 # that a run whose ranks never started is told as that and stops its passes at once, and that the job's held VM gives
-# each run its own claim reference (job c06bb745, 27 Nov: the big-machine route lost "the wall" on every pass).
+# each run its own claim reference (27 Nov: the big-machine route lost "the wall" on every pass).
 # Boundaries: the native runner with a stand-in OpenFOAM whose mpirun makes its session folder in TMPDIR exactly as
 # OpenMPI 4 does; the VM route with Compute Engine stood in for. No OpenFOAM, no cloud.
 from __future__ import annotations
@@ -13,7 +13,7 @@ import pytest
 from meshpipeline.engines.snappy import native as N
 from meshpipeline.engines.snappy import parallel_stages as ps
 
-#: The site's own log of pass 1 (job c06bb745, attempt_1/snappyHexMesh.log, first lines)
+#: The site's own log of pass 1 (attempt_1/snappyHexMesh.log, first lines)
 SITE_LOG = """--------------------------------------------------------------------------
 A call to mkdir was unable to create the desired directory:
 
@@ -66,7 +66,6 @@ def _case(tmp_path: Path) -> tuple[Path, Path]:
 def quiet_native(monkeypatch):
     monkeypatch.setattr(N, "_rank_count", lambda **_k: 4)
     monkeypatch.setattr(N, "_measure", lambda *_a, **_k: None)
-    monkeypatch.setattr(N, "_export_volume_timed", lambda *_a, **_k: 0.0)
 
 
 def _unwritable(tmp_path: Path) -> Path:
@@ -144,7 +143,7 @@ def test_each_run_on_the_jobs_held_vm_has_its_own_claim_reference(monkeypatch):
     refs = [G.trigger_vm(input_uri="gs://b/in", output_uri=f"gs://b/out{k}", engine="snappy", timeout=60,
                          operation_key=f"op{k}", decision={"machine": "c2d-standard-32"}, holder="job-1").operation_name
             for k in (1, 2, 2)]
-    assert refs[0] != refs[1], "two runs of one held VM were one claim reference (UniqueViolation, job c06bb745)"
+    assert refs[0] != refs[1], "two runs of one held VM were one claim reference (UniqueViolation)"
     assert refs[1] == refs[2], "the same run handed over again keeps its reference"
     assert all(r.startswith(f"gce:{vm}") for r in refs)
     # a VM of its own (no holder) keeps the reference the sweep looks its claim up by

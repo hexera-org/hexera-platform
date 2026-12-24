@@ -132,7 +132,8 @@ def test_a_flow_build_has_its_far_field_and_layers_as_steps_of_their_own():
                   {"key": "writing", "start": R.at(240), "end": R.at(255)}]
     b["numbers"]["layer_groups"] = [{"faces": ["F2"], "asked": 5, "cover": 0.93}]
     b["cfd"] = {"engine": "snappy", "patches": ["inlet", "outlet", "farfield", "wall"],
-                "box_mm": [-360, -120, -90, 1080, 160, 120], "layer_coverage_pct": 94.1}
+                "box_mm": [-360, -120, -90, 1080, 160, 120], "layer_coverage_pct": 94.1,
+                "layer_shares": {"asked": 5, "every_pct": 91.2, "fewer_pct": 4.3, "none_pct": 4.5}}
     b["layers_built"] = 4.6
     t["builds"] = [b]
     t.pop("delivered")
@@ -147,6 +148,7 @@ def test_a_flow_build_has_its_far_field_and_layers_as_steps_of_their_own():
     assert by["far_field"]["detail"]["asked"][0]["sources"][0]["quote"] == "air comes along x"
     assert by["layers"]["detail"]["found"] == [{"faces": ["F2"], "asked": 5, "cover": 0.93}]
     assert by["layers"]["detail"]["cover_pct"] == 94.1 and by["layers"]["detail"]["built"] == 4.6
+    assert by["layers"]["detail"]["shares"]["none_pct"] == 4.5
     assert by["far_field"]["detail"]["box_mm"] == [-360, -120, -90, 1080, 160, 120]
     assert by["far_field"]["detail"]["patches"] == ["inlet", "outlet", "farfield", "wall"]
     wires = {(e["from"], e["to"]) for e in g["edges"]}

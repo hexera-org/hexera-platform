@@ -22,12 +22,16 @@ class _Store:
             set(fail_keys), fail_all, corrupt, delete_fails
         self.uploaded: list[str] = []
         self.deleted: list[str] = []
+        self.held: dict[str, int] = {}
+
+    def stat_object(self, *, object_key):
+        return StoredObject(object_key=object_key, size_bytes=self.held[object_key], content_type=None, checksum=None)
 
     def upload_file(self, *, local_path, object_key, content_type=None, metadata=None):
         if self.fail_all or object_key in self.fail_keys:
             raise StorageError(f"boom {object_key}")
         self.uploaded.append(object_key)
-        size = Path(local_path).stat().st_size
+        size = self.held[object_key] = Path(local_path).stat().st_size
         # corrupt => report a size that does not match the local file (truncation)
         return StoredObject(object_key=object_key, size_bytes=(size + 1 if self.corrupt else size),
                             content_type=content_type, checksum=None)
@@ -251,7 +255,76 @@ def test_deterministic_key_means_a_retry_overwrites_the_same_object(tmp_path):
     _deliver(_ws(tmp_path, mesh=False), store, repo, job_id=jid)
     store2, repo2 = _Store(), _Repo()
     _deliver(_ws(tmp_path, mesh=False), store2, repo2, job_id=jid)
-    assert store.uploaded == store2.uploaded              # same deterministic key both attempts
+    assert store.uploaded and sorted(store.uploaded) == sorted(store2.uploaded)      # the same keys both attempts
+
+
+def test_every_file_is_on_its_way_at_once_and_registered_in_the_plans_order(tmp_path):
+    """Every upload waits here for all the others: one after another, the first would wait for ever."""
+    import threading
+    ws = _ws(tmp_path)
+    meet = threading.Barrier(len(_deliver(ws, _Store(), _Repo()).planned), timeout=20)
+
+    class _Together(_Store):
+        def upload_file(self, **k):
+            meet.wait()
+            return super().upload_file(**k)
+    store, repo = _Together(), _Repo()
+    report = _deliver(ws, store, repo)
+    assert len(report.delivered) == len(store.uploaded) == meet.parties > 1 and report.required_all_delivered()
+    assert [r["type"] for r in report.delivered] == report.planned
+
+
+def test_a_delivery_that_stops_hands_what_else_it_stored_to_the_reconciler_and_deletes_none_of_it(tmp_path):
+    """The rows after the one that stopped it were stored beside it. A key is the same on every attempt: a row of an
+    earlier delivery may own what lies there, so the reconciler decides, never a delete on the spot."""
+    jid = uuid.uuid4()
+    first = f"jobs/{jid}/gmsh_case.tar.gz"
+    store = _Store(fail_keys=[first])
+    with pytest.raises(au.RequiredArtifactDeliveryError) as ei:
+        _deliver(_ws(tmp_path), store, _Repo(), job_id=jid)
+    assert store.uploaded and store.deleted == []
+    told = {o.object_key for o in ei.value.orphans}
+    assert told and told <= set(store.uploaded)
+
+
+def test_no_more_streams_together_than_the_memory_that_is_free(monkeypatch):
+    import threading
+    import time
+
+    from meshpipeline.cad import fork_map
+    monkeypatch.setattr(fork_map, "limits", lambda: {"cpus": 4, "free_mb": 1000.0, "known": True})
+    now, most, lock = [0], [0], threading.Lock()
+
+    def send(_row):
+        with lock:
+            now[0] += 1
+            most[0] = max(most[0], now[0])
+        time.sleep(0.02)
+        with lock:
+            now[0] -= 1
+        return "sent"
+    got = au.at_once(range(9), send, holds=lambda _r: 240 * 2 ** 20)
+    assert got == ["sent"] * 9 and most[0] == 2          # half of 1,000 MB holds two of 240
+    boom = ValueError("no")
+
+    def fails(row):
+        if row == 1:
+            raise boom
+        return row
+    ended = []
+    assert au.at_once(range(3), fails, ended=ended.append) == [0, boom, 2] and ended == [1, 2, 3]
+    assert au.at_once([], fails) == []
+
+
+def test_the_run_says_what_it_does_with_a_finished_mesh(tmp_path):
+    from meshpipeline.contracts import mesh_progress
+    said = []
+    with mesh_progress.relaying(said.append):
+        _deliver(_ws(tmp_path), _Store(), _Repo())
+    keys = [s["key"] for s in said]
+    assert keys[0] == "view" and set(keys[1:]) == {"packing"}
+    counts = [(s["n"], s["of"]) for s in said[1:]]
+    assert counts == [(i, len(counts) - 1) for i in range(len(counts))]
 
 
 def test_the_bundle_is_reproducible_gzip_mtime_is_zero(tmp_path):

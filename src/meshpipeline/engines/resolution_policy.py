@@ -393,8 +393,7 @@ def rung_left(state: Mapping) -> bool:
 
 def retry_can_change(caveats, state: Mapping) -> bool:
     """Whether a retry can change any of these caveats: a domain-extent near-miss (as always), a
-    resolution note while a rung is left and a rebuild reaching the floor fits the limit, or the thin
-    parts' full rule (CFDREQ-46: the caveat is made only when it fits one job). A cell limit note
+    resolution note while a rung is left and a rebuild reaching the floor fits the limit. A cell limit note
     never: a retry could only shrink a mesh the rules asked for (LAD-cfd-4)."""
     for c in caveats or ():
         if not isinstance(c, Mapping):
@@ -548,12 +547,10 @@ GATES_THAT_ARE_ROWS = frozenset({"layer_stack"})
 
 def near_misses(caveats) -> int:
     """The stated requirements a delivered mesh near-missed, as the verdict counts them (requirement_near_misses):
-    every caveat but our own notes (NOTE_KINDS), a refusal whose measure is already a verdict row
-    (GATES_THAT_ARE_ROWS) and CFDREQ-46's thin-parts retry (its measure is the CAD-fidelity row) - one shortfall is
-    one missed row, never two."""
-    from meshpipeline.engines.thin_body import THIN_SHORT
+    every caveat but our own notes (NOTE_KINDS) and a refusal whose measure is already a verdict row
+    (GATES_THAT_ARE_ROWS) - one shortfall is one missed row, never two."""
     return sum(1 for c in caveats or () if isinstance(c, Mapping) and c.get("kind") not in NOTE_KINDS
-               and c.get("kind") != THIN_SHORT and str(c.get("gate") or "") not in GATES_THAT_ARE_ROWS)
+               and str(c.get("gate") or "") not in GATES_THAT_ARE_ROWS)
 
 
 def _row_miss(row: Mapping) -> float:
@@ -641,8 +638,7 @@ def _by_verdict(a: Mapping, b: Mapping, ctx: Mapping | None) -> int | None:
     same = str(a.get("engine") or "") == str(b.get("engine") or "")
     pa, pb = _past_hard(a), _past_hard(b)
     if pa != pb:
-        # LAD-cfd-11 first: a flow mesh past the solver's hard non-orthogonality is solver-unsafe and never kept
-        # (engine_fallback.solver_unsafe); should one reach a ranking, it ranks under every other
+        # LAD-cfd-11 first: a flow mesh past the solver's hard non-orthogonality ranks under every other
         return -1 if pa else 1
     sa = a.get("standing") or verdict_standing(a, **ctx)
     sb = b.get("standing") or verdict_standing(b, **ctx)

@@ -1,16 +1,17 @@
 // Responsibility: Give the meshing engineer the full-screen review of a parked repair run - the
 //                 groups of unsure defects as a rail, one defect per screen with the part pinned
-//                 and framed on it, three ways to answer, and "Run it" to resume the run.
+//                 and framed on it, three ways to answer, and "Put it on the card" when done.
 // Owns: the review's screen state (which group, which item, which phase), its reduced 3D view,
 //       and the words on every screen.
-// Boundaries: it decides nothing about a defect and starts no run itself - every answer is a
-//             POST the API judges, and "Run it" hands the ending back to the page that opened it.
+// Boundaries: it decides nothing about a defect and starts no run - every answer is a POST the
+//             API judges, and the answers go on the part's one card, where Proceed is.
 
 /* THE REVIEW. The repair run parked itself because the rules were unsure about some defects. The
  * engineer sees them a group at a time: the first few of a group (its sample) one by one, then -
  * if the rest could be treated the same way - one question: fix all N the same way, or keep going.
- * Nothing is applied without an answer, and "Run it" is always there: whatever is unanswered
- * goes through unreviewed, and the screen says how many.
+ * Nothing is applied without an answer, and "Put it on the card" is always there: whatever is
+ * unanswered is left as it is, and the screen says how many. The run goes on from the card's Proceed;
+ * until then the review opens again, with every answer in it to change.
  *
  * WHAT THE API FORCES ON A REDIRECT. The route records a redirect the moment it is interpreted,
  * in the same call that returns the playback, so "confirm before it records" cannot be built
@@ -18,10 +19,10 @@
  * not move on until the engineer says "that's right"; "change it" reopens the box (a new redirect,
  * "Leave it" or "Do that" each overwrite the recorded one).
  */
-import { getReview, postReviewDecision, postReviewRun } from "../api/endpoints.js";
+import { getReview, postReviewCard, postReviewDecision } from "../api/endpoints.js";
 import { getGeometrySkin } from "../api/endpoints.js";
 import { esc } from "../core/format.js";
-import { CHANGE_WORDS, PROBLEM_WORDS, changeGroupWords, changeRunSaid, deviationLegend, isChangeReview, isPlain }
+import { CHANGE_WORDS, PROBLEM_WORDS, changeGroupWords, deviationLegend, isChangeReview, isPlain }
   from "../core/repair_words.js";
 import { deviationColour } from "../viewer/repair_view.js";
 import { getRepairSurfaces } from "../api/endpoints.js";
@@ -38,11 +39,16 @@ const BACKGROUND = [0.02, 0.02, 0.02], BODY = [0.77, 0.76, 0.72], SEL = "#e22c2c
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /* A REPAIR CHANGE WAITING FOR APPROVAL (CRS v5 beta, Decision 2, review row): its words and its test live in
-   core/repair_words.js (CHANGE_WORDS, isChangeReview, changeRunSaid); this screen draws them. */
-export { CHANGE_WORDS, changeRunSaid, isChangeReview };
+   core/repair_words.js (CHANGE_WORDS, isChangeReview); this screen draws them. */
+export { CHANGE_WORDS, isChangeReview };
+
+/** The review's one button, and what the run's page says once its answers wait on the card. */
+export const ON_CARD = { put: CHANGE_WORDS.finish, waits: "Your answers are on the card. Press Proceed there to go on.",
+  open: "Change my answers" };
 
 /** What the parked run's page says: how many defects wait, and the promise. */
 export function parkedCopy(review) {
+  if ((review || {}).on_card) return ON_CARD.waits;
   if (isChangeReview(review)) return CHANGE_WORDS.parked;
   const open = Number((review || {}).open || 0);
   const groups = ((review || {}).groups || []).length;
@@ -153,7 +159,7 @@ function changeUnansweredLine(n) {
 }
 
 function unansweredLine(n) {
-  return n ? `${plural(n, "defect", "defects")} still unanswered - they go through unreviewed.`
+  return n ? `${plural(n, "defect", "defects")} still unanswered - left as they are.`
     : "every defect is answered.";
 }
 
@@ -314,13 +320,15 @@ async function mountView(host, sessionId, jobId) {
 /* ---------- the review ---------- */
 
 /** Open the full-screen review for a job. Resolves to a controller once the review is drawn.
- *  `opts.onRun({ok, unanswered, said})` hears "Run it" succeed; `opts.onLost({said})` hears that the
+ *  `opts.onCard()` hears that the answers are on the part's card; `opts.onLost({said})` hears that the
  *  repair being approved is no longer stored (the caller offers a fresh run); `opts.onClose()` the way back to
  *  the run page. An `offered` review (the run was delivered) is read, not decided. */
 export async function openReview(jobId, opts = {}) {
   document.getElementById("rv-" + jobId)?.remove();
   const review = await getReview(jobId);
   const readonly = review.status !== "open";
+  // its answers wait on the card: every one is shown again, to be changed
+  const again = !readonly && !!review.on_card;
   const groups = review.groups || [];
   const itemById = new Map(groups.flatMap((g) => g.items.map((i) => [i.id, i])));
   const change = isChangeReview(review);
@@ -334,7 +342,7 @@ export async function openReview(jobId, opts = {}) {
       <span class="rv-unanswered"></span>
       ${truncatedCopy(review) ? `<span class="rv-truncated">${esc(truncatedCopy(review))}</span>` : ""}
       <button type="button" class="rv-back">Back to the run</button>
-      ${readonly ? "" : `<button type="button" class="rv-run">${change ? esc(CHANGE_WORDS.finish) : "Run it"}</button>`}
+      ${readonly ? "" : `<button type="button" class="rv-run">${esc(ON_CARD.put)}</button>`}
     </header>
     <aside class="rv-rail"><ol></ol></aside>
     <main class="rv-main"><div class="rv-view"></div><section class="rv-panel"></section></main>
@@ -386,7 +394,7 @@ export async function openReview(jobId, opts = {}) {
     phase = "done"; paintRail(); frame(null);
     panel.innerHTML = change ? `<h2>That is every change</h2><p>${esc(CHANGE_WORDS.done)}</p>`
       : `<h2>that is every group</h2><p>${esc(unansweredLine(unanswered(groups)))}
-      ${readonly ? "" : "run it whenever you are ready."}</p>`;
+      ${readonly ? "" : "put it on the card, then press Proceed there."}</p>`;
   }
   function enterGroup(i) {
     gi = i;
@@ -394,11 +402,11 @@ export async function openReview(jobId, opts = {}) {
     const g = groups[gi];
     // a read-only review (offered, closed) asks nothing, so it shows EVERY member - the sample
     // first, then the rest - or most leftovers could never be opened
-    const ids = readonly
+    const ids = readonly || again
       ? [...g.sampled_item_ids, ...g.items.map((i) => i.id).filter((id) => !sampleIds(g).has(id))]
       : g.sampled_item_ids;
     queue = ids.map((id) => itemById.get(id))
-      .filter((it) => it && (readonly || it.state === "open"));
+      .filter((it) => it && (readonly || again || it.state === "open"));
     phase = "sample"; shownIdx = 0; shownTotal = queue.length;
     advance();
   }
@@ -408,7 +416,7 @@ export async function openReview(jobId, opts = {}) {
   function advance() {
     const g = groups[gi];
     // a defect answered meanwhile (a group redirect covered it) is not asked again
-    if (!readonly) while (queue.length && queue[0].state !== "open") queue.shift();
+    if (!readonly && !again) while (queue.length && queue[0].state !== "open") queue.shift();
     if (queue.length) { shownIdx += 1; return itemScreen(queue[0]); }
     if (phase === "sample" && !readonly && restOf(g).length) return applyAllScreen();
     enterGroup(gi + 1);
@@ -427,7 +435,7 @@ export async function openReview(jobId, opts = {}) {
         ${meas ? `<ul class="rv-meas">${meas}</ul>` : ""}
         ${prop ? `<p class="rv-prop">the repair would ${esc(prop)}</p>`
           : "<p class=\"rv-prop\">nothing was proposed for this one.</p>"}
-        ${seen ? `<p class="rv-history">${esc(seen)}</p>` : ""}
+        ${seen ? `<p class="rv-history">${esc(seen)}</p>` : ""}${answerNow(item)}
         ${partner ? `<p class="rv-paired">this defect is paired with another; its answer changes what the other means. <span class="rv-partner">${esc(partner.line)}</span></p>` : ""}
       </article>
       ${readonly ? '<div class="rv-controls"><button type="button" class="rv-next">Next</button></div>'
@@ -446,6 +454,13 @@ export async function openReview(jobId, opts = {}) {
     if (item.state === "redirected") panel.querySelector(".rv-playback-slot").innerHTML = STANDING;
   }
 
+  /* the answer an item has, when the review is opened again to change it */
+  function answerNow(item) {
+    const said = change ? { accepted: "you approved this change", left: "you kept your original" }
+      : { accepted: "you said to do that", left: "you left it as it is", redirected: "you said what to try instead" };
+    return again && said[item.state] ? `<p class="rv-recorded">${esc(said[item.state])}</p>` : "";
+  }
+
   /* ONE CHANGE, ONE QUESTION: approve it, or keep the original. No "try this instead": the change is the repair's own,
      and the only answers that mean anything here are yes and no. */
   function changeScreen(item) {
@@ -457,7 +472,7 @@ export async function openReview(jobId, opts = {}) {
         <h2>${esc(changeName(item.defect_code))}</h2>
         <p class="rv-msg">${esc(isPlain(item.message) ? item.message : "This fix changes your part.")}</p>
         ${meas ? `<ul class="rv-meas">${meas}</ul>` : ""}
-        <p class="rv-prop">${esc(CHANGE_WORDS.item)}</p>
+        <p class="rv-prop">${esc(CHANGE_WORDS.item)}</p>${answerNow(item)}
       </article>
       ${readonly ? '<div class="rv-controls"><button type="button" class="rv-next">Next</button></div>'
         : `<div class="rv-controls">
@@ -578,8 +593,8 @@ export async function openReview(jobId, opts = {}) {
   document.addEventListener("keydown", onKey);
   $(".rv-back").onclick = () => { close(); opts.onClose?.(); };
 
-  /* AFTER A 410 the one answer left is KEEP MY ORIGINAL: every approved change is answered "keep" and the review
-     finishes - the run goes on with the original, nothing is repaired again. */
+  /* AFTER A 410 the one answer left is KEEP MY ORIGINAL: every approved change is answered "keep" and goes on the
+     card - the run goes on with the original from there, nothing is repaired again. */
   function lostScreen(text) {
     phase = "done"; paintRail(); frame(null);
     panel.innerHTML = `<h2>The repaired part is no longer stored</h2><p class="rv-lost">${esc(text)}</p>
@@ -595,16 +610,9 @@ export async function openReview(jobId, opts = {}) {
   }
 
   async function finish() {
-    const left = unanswered(groups);
-    const r = await postReviewRun(jobId).catch(() => ({ ok: false, status: 0, data: {} }));
-    if (r.ok) {
-      const said = change ? changeRunSaid(groups)
-        : `running it. ${left ? plural(left, "defect", "defects") + " unanswered went through unreviewed."
-        : "every defect was answered."} nothing was changed without you.`;
-      close();
-      return opts.onRun?.({ ok: true, unanswered: left, said });
-    }
-    if (r.status === 503) return say("the run could not be resumed just now. your answers are kept - try again in a moment.");
+    const r = await postReviewCard(jobId).catch(() => ({ ok: false, status: 0, data: {} }));
+    if (r.ok) { close(); return opts.onCard?.(); }
+    if (r.status === 503) return say("that did not go on the card just now. your answers are kept - try again in a moment.");
     /* THE REPAIR THEY APPROVED IS GONE (missing or expired): said plainly, and a fresh run offered -
        never started for them. The review stays open on one answer: keep the original. */
     if (r.status === 410) {
@@ -612,9 +620,8 @@ export async function openReview(jobId, opts = {}) {
       say(text); lostScreen(text);
       return opts.onLost?.({ said: text });
     }
-    if (r.status === 409) return say(((r.data || {}).detail || "this run is not waiting for a review")
-      + " - if it was delivered, run it again from the chat.");
-    say("the run could not be started. try again.");
+    if (r.status === 409) return say((r.data || {}).detail || "this run is not waiting for a review.");
+    say("that did not go on the card. try again.");
   }
   const runBtn = $(".rv-run");
   if (runBtn) runBtn.onclick = () => guarded(finish);
@@ -646,7 +653,8 @@ export async function offerReview(jobId, anchorEl, opts = {}) {
   return el;
 }
 
-/** The parked run's page: the count and the promise, with the way into the review. */
+/** The parked run's page: the count and the promise, with the way into the review; once its answers wait on the card
+ *  (el.dataset.onCard), that, with the way to change them. */
 export async function openParked(jobId, anchorEl, opts = {}) {
   if (!anchorEl) return null;
   document.getElementById("rv-parked-" + jobId)?.remove();
@@ -655,8 +663,9 @@ export async function openParked(jobId, anchorEl, opts = {}) {
   if (!review || review.status !== "open") return null;
   const el = document.createElement("div");
   el.className = "rv-parked"; el.id = "rv-parked-" + jobId;
+  if (review.on_card) el.dataset.onCard = "";
   el.innerHTML = `<p>${esc(parkedCopy(review))}</p><button type="button" class="rv-parked-open">`
-    + `${isChangeReview(review) ? esc(CHANGE_WORDS.open) : "Review them"}</button>`;
+    + `${esc(review.on_card ? ON_CARD.open : isChangeReview(review) ? CHANGE_WORDS.open : "Review them")}</button>`;
   el.querySelector("button").onclick = () => openReview(jobId, opts);
   anchorEl.appendChild(el);
   return el;

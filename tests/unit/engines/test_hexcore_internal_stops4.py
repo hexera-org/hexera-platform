@@ -2,8 +2,6 @@
 heavy steps - the wrap program, gmsh, the mesher - faked or not reached). INT-tmp32 is in test_bodyfit_leak_close."""
 from __future__ import annotations
 
-import json
-
 import pytest
 
 
@@ -85,110 +83,4 @@ def test_the_meshs_surface_step_tells_faces_with_one_centre_apart_by_area():
     assert cap_of_face(at, lambda: pytest.fail("area read with none recorded"), old, 2.0) == "a"
 
 
-# ---------------------------------------------------------------- INT-tmp35: a short clock still meshes ----
-def test_no_route_waits_on_a_floor():
-    # INT-tmp35 as amended by INT-tmp48: no floor, no slice - the order is the plan's, from counts
-    from meshpipeline.engines.bodyfit import runner as R
-    from meshpipeline.engines.bodyfit.internal_run import ladder_order
-    assert not hasattr(R, "B_MIN_SECONDS") and not hasattr(R, "ROUTES_SHARE") and not hasattr(R, "PROBE_SECONDS")
-    assert ladder_order({"layers": 2}) == ("iP", "iP1", "iB", "iA")
-
-
-def _fake_routes(monkeypatch, probe_s: float):
-    from meshpipeline.engines.bodyfit import internal_run as IR
-    from meshpipeline.engines.bodyfit import plan as P
-    from meshpipeline.engines.bodyfit import runner as R
-    ran: list[str] = []
-    monkeypatch.setattr(R, "_write_system", lambda ws: None)
-    monkeypatch.setattr(R, "_keep", lambda ws, route: None)
-    monkeypatch.setattr(R, "_restore", lambda ws, route: None)
-    monkeypatch.setattr(IR, "_stage", lambda ws, stage, **kw: (0, {"ok": True, "seconds": 0.1}))
-    monkeypatch.setattr(IR, "gate_changed_wall", lambda surf: False)
-    monkeypatch.setattr(IR, "cubes_inside", lambda *a, **kw: None)
-    monkeypatch.setattr(IR, "cubes_settle", lambda *a, **kw: None)
-    monkeypatch.setattr(IR, "fill_probe", lambda ws, **kw: {"hxt": True, "seconds": probe_s})
-
-    def route(ws, name, spec, **kw):
-        ran.append(name)
-        return {"route": name, "mesh_ok": True, "fatal": [], "quality": {"cells": 10}}
-    monkeypatch.setattr(IR, "_route", route)
-    monkeypatch.setattr(P, "clean", lambda r: False)
-    monkeypatch.setattr(P, "pick", lambda a, b, c, p: ("B", "the fill") if b else (None, "none"))
-    return IR, ran
-
-
-@pytest.mark.parametrize("probe_s", [4.0, 60.0])
-def test_with_little_time_left_the_planned_route_runs_and_meshes(tmp_path, monkeypatch, probe_s):
-    # INT-tmp43 / 48: whatever the probe measured, iP and then iB are tried for their counted reasons
-    IR, ran = _fake_routes(monkeypatch, probe_s)
-    spec = {"layers": 2, "wall_name": "wall"}
-    out = IR._run_one(tmp_path, spec, bashrc="/dev/null", finish=False)
-    assert ran[:2] == ["iP", "iB"]
-    assert (out["bodyfit"].get("built") or {}).get("route") == "iB"
-
-
-def test_the_hex_core_named_or_not_runs_the_same_ladder(tmp_path, monkeypatch):
-    # INT-tmp35 / 48: no share of a clock is kept for another mesher either way - the same planned routes run
-    IR, ran = _fake_routes(monkeypatch, 4.0)
-    out = IR._run_one(tmp_path, {"layers": 2, "wall_name": "wall", "routes_alone": True}, bashrc="/dev/null",
-                      finish=False)
-    first = list(ran)
-    ran.clear()
-    out2 = IR._run_one(tmp_path, {"layers": 2, "wall_name": "wall"}, bashrc="/dev/null", finish=False)
-    assert ran == first and out["bodyfit"]["ladder"]["order"] == out2["bodyfit"]["ladder"]["order"]
-    assert "clock" not in out["bodyfit"]
-
-
 # ----------------------------------------- INT-tmp36: a triangle wall whose passages refuse tries the inside wrap ----
-def _stage_after_triangle_wall(tmp_path, monkeypatch, *, wrap_settles: bool):
-    import asyncio
-
-    import numpy as np
-
-    from meshpipeline.cad.stl_io import _box_triangles, write_stl_binary
-    from meshpipeline.engines.bodyfit import driver as D
-    from meshpipeline.engines.bodyfit import internal as I
-    from meshpipeline.engines.bodyfit import triangle_wall as TW
-    from meshpipeline.engines.bodyfit.staging import CAD_RECORD
-    ws = tmp_path / "ws"
-    (ws / "_internal_stls").mkdir(parents=True)
-    write_stl_binary(ws / "input.stl", [tuple(map(tuple, t)) for t in np.asarray(_box_triangles((0, 0, 0), (1, 1, 1)))])
-    (ws / CAD_RECORD).write_text("{}")
-    rec = {"openings": {"inlet": {}, "outlet": {}}, "roles": {"inlet": "inlet", "outlet": "outlet"}, "stls": {}}
-    said, wrapped = [], []
-
-    async def tell(publish, text, op):
-        said.append(op)
-    monkeypatch.setattr(D, "_tell", tell)
-    monkeypatch.setattr(I, "stage", lambda *a, **kw: rec)
-    monkeypatch.setattr(I, "fluid_job", lambda ws_, r: {"cad": "x"})
-    monkeypatch.setattr(I, "build_fluid", lambda ws_, job: {"ok": False, "code": "cap_failed"})
-    monkeypatch.setattr(I, "triangle_wall_staging", lambda ws_, state, r: (r, {"ok": True, "triangle_wall": True}))
-
-    def wrap(ws_, state, why):
-        wrapped.append(why)
-        (ws_ / "inside_wrap_report.json").write_text(json.dumps({"built": wrap_settles}))
-        return {**rec, "source": "inside_wrap"} if wrap_settles else None
-    monkeypatch.setattr(I, "_inside_wrap_staging", wrap)
-    lone = "a confirmed opening opens into nothing the mesh can fill: 'inlet': its lid stands on its own"
-    monkeypatch.setattr(TW, "split_passages", lambda ws_, rec_, patches: {
-        "rec": rec_, "refusal": "" if rec_.get("source") == "inside_wrap" else lone})
-    from meshpipeline.engines.bodyfit import region_sanity as RS
-    monkeypatch.setattr(I, "seed_in_metal", lambda *a, **kw: None)
-    monkeypatch.setattr(RS, "check", lambda *a, **kw: {"ok": True})
-    monkeypatch.setattr(I, "keep_staged", lambda *a, **kw: None)
-    out = asyncio.run(I.stage_fluid(ws, {"intake_patches": []}, job_id="t", publish=None))
-    return I, ws, out, said, wrapped
-
-
-def test_a_triangle_walls_opening_into_nothing_is_settled_by_the_inside_wrap(tmp_path, monkeypatch):
-    I, ws, out, said, wrapped = _stage_after_triangle_wall(tmp_path, monkeypatch, wrap_settles=True)
-    assert wrapped == [I.WRAP_AFTER_PASSAGES_WHY] and I.RULE_WRAP_AFTER_PASSAGES == "INT-tmp36"
-    assert "bodyfit:inside-wrap" in said and "bodyfit:passages" not in said
-    assert out["ok"] and out["rec"]["source"] == "inside_wrap"                               # on to Opus's plan
-
-
-def test_when_the_wrap_does_not_settle_it_the_passage_refusal_stands(tmp_path, monkeypatch):
-    I, ws, out, said, wrapped = _stage_after_triangle_wall(tmp_path, monkeypatch, wrap_settles=False)
-    assert len(wrapped) == 1 and "bodyfit:inside-wrap" not in said      # the stop's words are the run's to say
-    assert "opens into nothing" in out["words"] and not out["ok"] and out["why"] == "into_nothing" and out["words"].endswith("Nothing was meshed.")

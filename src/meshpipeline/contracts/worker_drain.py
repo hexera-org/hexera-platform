@@ -1,6 +1,6 @@
 # Responsibility: Let a running job ask whether the worker it runs on is shutting down.
-# Owns: the drain probe binding, and the rule that an unanswerable question reads as "no".
-# Boundaries: a yes/no question only; the runtime decides how the answer is known, the application what to do with it.
+# Owns: the drain probe binding, the rule that an unanswerable question reads as "no", and by when the job must be given back.
+# Boundaries: a question only; the runtime decides how the answer is known, the application what to do with it.
 """Is this worker going away?
 
 A worker VM is deleted on purpose all the time: the autoscaler scales in, a fleet deploy rolls the
@@ -17,18 +17,48 @@ worker - the API, a one-shot `run_job`, a test - installs nothing, and the answe
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+import os
+import time
+from collections.abc import Callable, Iterable
+
+import meshpipeline.settings.runtime as rtcfg
 
 logger = logging.getLogger(__name__)
 
 DrainProbe = Callable[[], bool]
 
 _probe: DrainProbe | None = None
+_marks: Callable[[], tuple[str, ...]] | None = None
 
 
-def set_drain_probe(probe: DrainProbe | None) -> None:
-    global _probe
-    _probe = probe
+def set_drain_probe(probe: DrainProbe | None, marks: Callable[[], tuple[str, ...]] | None = None) -> None:
+    """`marks` names the files whose appearance means yes, for a process beside this one that can only look
+    (application/lease_keeper)."""
+    global _probe, _marks
+    _probe, _marks = probe, marks
+
+
+def release_in(marks: Iterable[str] | None = None) -> float:
+    """Seconds left for the run's own stop before its job must be given back: half of what the machine gives this worker
+    to stop (settings.runtime.WORKER_STOP_SECONDS), counted from the shutdown's mark. The other half is the hand-back's
+    own - a few seconds, more on a machine that is still meshing."""
+    told = []
+    for mark in drain_marks() if marks is None else marks:
+        try:
+            told.append(os.path.getmtime(mark))
+        except OSError:
+            continue
+    half = rtcfg.WORKER_STOP_SECONDS / 2
+    return min(half, max(0.0, half - (time.time() - min(told)))) if told else half
+
+
+def drain_marks() -> tuple[str, ...]:
+    """Where a process beside this one can see that this worker is shutting down; () when it cannot be seen."""
+    try:
+        return _marks() if _marks is not None else ()
+    except Exception as exc:  # noqa: BLE001 - the run's own look is still there
+        logger.warning("the worker's drain mark could not be named (%s)", type(exc).__name__)
+        return ()
 
 
 def drain_requested() -> bool:
@@ -47,4 +77,4 @@ def drain_requested() -> bool:
         return False
 
 
-__all__ = ["DrainProbe", "drain_requested", "set_drain_probe"]
+__all__ = ["DrainProbe", "drain_marks", "drain_requested", "release_in", "set_drain_probe"]

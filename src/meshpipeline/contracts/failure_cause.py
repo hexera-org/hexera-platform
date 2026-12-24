@@ -4,7 +4,7 @@
 """What stopped a run, said plainly.
 
 A failed gate used to reach the user as one sentence, whatever the gate was: "The mesh did not
-meet the required quality checks." Job ac1daa3e meshed a car body for 26 minutes over two attempts
+meet the required quality checks." A job meshed a car body for 26 minutes over two attempts
 and was told exactly that - but the gate that failed was a NAMING mismatch (the boundary approved
 as 'car wall' was written as 'car_wall'), knowable before any mesh ran, and no quality check had
 failed at all. A user who reads "quality" goes looking for a problem in their geometry that is not
@@ -65,7 +65,7 @@ class FailureCause(StrEnum):
     ENGINE_CRASHED = "engine_crashed"
     #: NO MESHER WAS STARTED in the attempt: the engine's own preparation stopped before the
     #: native run (the record of native runs says so - contracts/mesh_execution.native_runs). It
-    #: used to be told as a crash (job d20ad762). Facts: engine, deterministic (the engine's
+    #: used to be told as a crash. Facts: engine, deterministic (the engine's
     #: build is a deterministic driver, so the same inputs stop the same way again).
     NOT_BUILT = "not_built"
     #: The mesher RAN OUT OF TIME: its run did not come back within the run's time limit. Not a
@@ -77,7 +77,7 @@ class FailureCause(StrEnum):
     #: The input geometry was refused before any mesh was built. Facts: reason.
     GEOMETRY_REJECTED = "geometry_rejected"
     #: The review of the mesh stopped before it reached a verdict - our failure, never a statement
-    #: about the mesh. Job 53bbce4b built a mesh that passed every gate and a trial solve, the
+    #: about the mesh. A job built a mesh that passed every gate and a trial solve, the
     #: review stalled, and the user was told only "something went wrong on our side". Facts:
     #: marker (which way the review stopped), validated (the executor validated the mesh first),
     #: reruns (how many times the review was already started again on the same mesh).
@@ -90,7 +90,7 @@ class FailureCause(StrEnum):
 
 #: The causes another builder attempt cannot change. A contract mismatch is authored from the
 #: approval by deterministic code - the next attempt writes the same case - and a refused geometry
-#: is the same file next time. Retrying either only burns another run (job ac1daa3e burned two).
+#: is the same file next time. Retrying either only burns another run (a job burned two).
 _NOT_RETRYABLE = frozenset({FailureCause.CONTRACT_MISMATCH, FailureCause.GEOMETRY_REJECTED,
                             # UNIT-7: the same plan on the same engine builds the same wrong size
                             FailureCause.TRUE_SIZE})
@@ -148,11 +148,11 @@ def retry_can_help(cause: object, facts: Mapping | None = None) -> bool:
         return False
     if isinstance(facts, Mapping) and facts.get("deterministic") and facts.get("ladder_exhausted"):
         # a deterministic driver whose own ladder ran every pass it allows builds the same mesh
-        # from the same inputs (job ab20566f: a second identical 14-minute attempt)
+        # from the same inputs (a second identical 14-minute attempt)
         return False
     if c is FailureCause.NOT_BUILT:
         # a deterministic driver that stopped before its mesher stops the same way on the same
-        # inputs (job d20ad762 ran the identical refusal twice); a model-led build may not
+        # inputs (a job ran the identical refusal twice); a model-led build may not
         return not (isinstance(facts, Mapping) and facts.get("deterministic"))
     return c not in _NOT_RETRYABLE
 
@@ -642,6 +642,11 @@ def _describe(cause: object, facts: Mapping | None = None, *,
             # from the planned work says nothing about the work being too much (D3, dev-areen 2 Nov)
             from meshpipeline.contracts.work_limits import trip_words
             where = trip_words(trip if isinstance(trip, Mapping) else {"where": str(trip)})
+            if isinstance(trip, Mapping) and trip.get("quiet_s"):
+                return (f"The run stopped moving on our side: {where}. That says nothing about your part or your "
+                        "settings - the same attempt was run again once, unchanged, and stopped the same way, so no "
+                        "complete mesh came back.",
+                        f"Nothing needs to change. {GO_AGAIN} If it stops the same way, tell us - that is ours to fix.")
             return (f"The run ran out of time on our side: {where}. That is a stop on our side, "
                     "not a result about your part or your settings - the same attempt was run "
                     "again once, unchanged, and stopped the same way, so no complete mesh came "
@@ -653,7 +658,7 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                 f"Less detail (for example 'standard' instead of 'max') may let it finish. {GO_AGAIN}")
     if c is FailureCause.RUN_INFRASTRUCTURE:
         if f.get("launch_failed"):
-            # THE MESHER NEVER STARTED on the machine it was sent to (job c06bb745: told as "the mesher lost the
+            # THE MESHER NEVER STARTED on the machine it was sent to (told as "the mesher lost the
             # boundary 'wall'" after nine passes of an unstarted run)
             return (f"The mesh machine could not start the mesher ({f.get('launch_failed')}), so nothing was meshed. "
                     "Nothing about your part caused it.",
@@ -699,8 +704,8 @@ def _describe(cause: object, facts: Mapping | None = None, *,
         unrun = f.get("not_run")
         if isinstance(unrun, Mapping):
             # RUN-4: OUR SIDE NEVER RAN THE MESHER (engines/fea_driver.not_run): its machine could not be
-            # started or its result never came back - said as that, never as the part's geometry (job
-            # bf863215, 26 Oct: a refused permission on the big-machine route was told as "two faces lie
+            # started or its result never came back - said as that, never as the part's geometry (26
+            # Oct: a refused permission on the big-machine route was told as "two faces lie
             # on top of each other... thicken that detail in your CAD")
             kind = not_run_kind(unrun.get("error"))
             where = ("the larger machine this mesh needs" if unrun.get("where") == "gce"

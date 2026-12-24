@@ -73,11 +73,6 @@ def _planned_cells_on_record():
     return planned_cells_on_record
 
 
-def _planned_timeout(workspace):
-    from meshpipeline.engines.cfmesh.cfmesh_runner import planned_run_cap
-    return planned_run_cap(workspace)
-
-
 def _timed_out_defects(log_tail):
     from meshpipeline.engines.cfmesh.native import untangle_stall
     return untangle_stall(log_tail)
@@ -161,12 +156,14 @@ HOME_TURF = (
 SPEC = EngineSpec(
 
         name="cfmesh",
+        # the engineer's 2D flow (engineer/routes/foam_cfd.CfMeshCfd._flat): cartesian2DMesh on the part's section
+        flow_2d_route=True,
         validation_notes=(
             "body-surface→fluid-volume INTERNAL: full-pipeline e2e on the real elbow90 STEP "
             "(delivered mesh, 2026-07-11, current code). EXTERNAL: full-pipeline e2e on the "
             "same geometry (2026-07-07; topology plumbing re-validated 2026-07-11). "
             "2D EXTERNAL (native cartesian2DMesh): full-pipeline e2e on the real "
-            "NACA0012 STEP (delivered mesh, 2026-07-12, job c623c582 - boundary "
+            "NACA0012 STEP (delivered mesh, 2026-07-12, a job - boundary "
             "reconciles exactly: wall + farfield + merged empty planes). 2D internal "
             "profiles are REJECTED (outside the supported Cartesian envelope)."),
         descriptor=(
@@ -330,19 +327,9 @@ SPEC = EngineSpec(
                                      wake_refinement=True),
         run_policy=RunPolicy(
             required_files=("system/meshDict",),
-            # 20 MINUTES: at industry density (the passage caps put ~13 cells across every
-            # passage and the resolution_floor gate refuses less) a production fill can reach
-            # a few million hexes and 8-15 minutes of cartesianMesh; the old 420 s budget was
-            # for draft meshes, where a too-fine dict was meant to fail fast so the builder
-            # coarsens - coarsening is now bounded by the floor. Snappy's budget is 2400 s.
+            # (what the ladder reckons one run usually takes; the run itself is watched, and has no clock)
             run_timeout=lambda: min(1200, rtcfg.OPENFOAM_COMMAND_TIMEOUT),
             watched=True,
-            # A PLANNED CASE GETS THE TIME ITS PLAN NEEDS: configure_mesh times the external case
-            # from the cells it will make (cfmesh_runner.estimate_cells at a cautious fill rate)
-            # and records the cap - up to 50 minutes - or makes the wall coarser until it fits.
-            # The fixed 20 minutes timed out the soccer ball in its last step, and sized the
-            # DrivAer cars' 4.3M cells to finish with three minutes to spare (e2e, 2026-10-17).
-            planned_timeout=_planned_timeout,
             # a run that timed out while cartesianMesh was still untangling faces that point the
             # wrong way is a broken mesh, not a slow one: the BlendedNet wings ran out of time with
             # 43,771 bad faces left, the SAE notchback with 182 - on plans of 1-3M cells that fit

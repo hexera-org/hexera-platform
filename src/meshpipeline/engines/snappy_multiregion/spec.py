@@ -123,10 +123,10 @@ SPEC = EngineSpec(
 
         name="snappy_multiregion",
         validation_notes=(
-            "solid-assembly→multiregion-volume: CLEAN T5 2026-07-12 (job bb5c9179, plate+"
+            "solid-assembly→multiregion-volume: CLEAN T5 2026-07-12 (plate+"
             "derived-air): actual regions reconcile EXACTLY with the declared plan (no "
             "undeclared regions - enforced by the regions_split gate), conformal interface, "
-            "visual PASS, delivered attempt 1. Earlier delivery cf88cbe0 shipped an inert "
+            "visual PASS, delivered attempt 1. An earlier delivery shipped an inert "
             "domain0 (fixed: zero-pad enclosing-fluid background + reconciliation gate). "
             "19-solid as1 remains a stress fixture."),
         descriptor=(

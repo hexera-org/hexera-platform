@@ -166,9 +166,6 @@ class _Engine:
     def build_review_msh(self, ws, solids):
         return {}, (0.0,) * 6
 
-    def export_volume_vtk(self, ws):
-        return None
-
     def inspect_stl(self, ws):
         return {}
 

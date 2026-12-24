@@ -54,19 +54,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.contracts.native_time import STALL_WINDOW_S
+
 #: The rules this module makes (docs/RULES.md WATCH family).
 RULE = "WATCH-1"            # no clock ends a step that still makes progress; stalled / crawling only
 CRAWL_RULE = "WATCH-3"      # crawling: measured pace, counted plan, absolute floor
 STOP_RULE = "WATCH-4"       # the stuck child's whole process group is stopped, the user told in plain words
 
-#: Never a shorter window than this: the 15 minutes every native run was already given with no sign of life
-#: (contracts/native_time.STALL_WINDOW_S, RUN-5), so nothing that finished before is cut now.
+#: Never a shorter window than this for a step that works without a word: the 15 minutes every native run was given before
+#: its processor time was read (RUN-5), so nothing that finished before is cut now.
 FLOOR_S = 900.0
 #: Each window is this many times the longest quiet a healthy run of its kind showed.
 WINDOW_MULTIPLE = 3.0
 #: A tree that wrote nothing AND burned no CPU (under liveness.MIN_CPU_SHARE of one core) for this long is
 #: waiting on something that will not come (a dead rank, a lock): stalled even inside its stage window.
-IDLE_WINDOW_S = 900.0
+IDLE_WINDOW_S = float(STALL_WINDOW_S)
 
 #: CRAWLING (WATCH-3). The healthy spread of pace within one kind is at most 5.1x (internal plan: median 5,506,
 #: slowest 1,073 cells/s; plan 2.2x, layer probe 3.5x). A step projected to take more than 20 times what its
@@ -113,12 +115,16 @@ def _window(longest_quiet_s: float, fine: bool = False) -> float:
 #: come (signs_of_life.py, heard.py): their silences are what the builds of 22 Dec showed.
 LONGEST_HEALTHY_QUIET_S: dict[str, tuple[float, bool]] = {
     "cad_surface": (4040.0, False),   # child 'surface' 4,040 s; parent tessellation 819 s, inside-space wrap 949 s
+    "fluid": (301.3, True),           # the CAD kernel's cut of 28 bodies and 104 lids on 4 cores (31 parts, 22 Dec)
     "wrap": (1861.5, False),          # child 'wrap' tail 1,862 s; steps: smallest gap 1,802, wrap 1,726, gate 1,289
     "plan": (15.0, True),              # children 'P', 'iP', 'iP1': 15 s at 6.4 M cells, 5 s from 0.1 to 1.3 M
     "fill": (5.0, True),               # children 'A', 'A2' at 1.3 M cells
     "layers": (5.0, True),            # child 'iB' at 0.6 M cells
     "cubes": (261.2, False),          # snappyHexMesh: the layer stages' row of 4 Dec
     "check": (211.3, False),          # parent gates: layer stack 211 s, CAD check 185 s
+    # a solid's gmsh build outside its face by face step (engineer/surface_watch: gmsh's lines, its memory, our own code's
+    # marks): 105 builds of 22 Dec, the longest OpenCASCADE's fragment of 60 parts; the next, a volume being improved, 64 s
+    "solid": (90.0, True),
     # the wall stage's own kinds (cad/alpha_wrap/watched.py): the wrap program that prints its progress (version 3+),
     # the surface re-mesher with its passes printed, the wall's in-process loops ticked per move or round
     "wrap_fine": (1861.5, False),     # not measured yet: the wrap's row
@@ -128,12 +134,14 @@ LONGEST_HEALTHY_QUIET_S: dict[str, tuple[float, bool]] = {
 #: plain words and slowest healthy pace (cells a second, gaps.py "cells_per_s") per measured kind
 _MEASURED_WORDS: dict[str, tuple[str, float | None]] = {
     "cad_surface": ("surface preparation from your CAD", None),
+    "fluid": ("building of the fluid from your CAD", None),
     "wrap": ("wrapping of the part", None),
     "plan": ("growth of the wall layers and the cell fill", 1073.0),
     "cubes": ("cutting of the cubes", 2205.0),
     "fill": ("cell fill", 16262.0),
     "layers": ("wall layer growth", 2205.0),
     "check": ("mesh check", None),
+    "solid": ("meshing of the solid", None),
     "wrap_fine": ("wrapping of the part", None),
     "remesh": ("re-meshing of the wall", None),
     "wall": ("clean-up of the wall", None),

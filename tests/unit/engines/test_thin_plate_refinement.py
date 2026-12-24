@@ -2,14 +2,13 @@
 # difference is a thin plate: a 3-9 mm disc with a bore, sitting inside a 106-290 mm pipe.
 # The internal plan sizes its wall cell from the PIPE BORE (bore / cells_across ~ 4.4 mm),
 # so the cell is wider than the plate, castellation never captures it, the plate's faces
-# never become patches and the run dies at the manifest gate. The plate gets a LOCAL
-# refinement box (engines/thin_body plans it; the snappy case writer authors it).
+# never become patches and the run dies at the manifest gate. A thin region is found LOCALLY
+# (cad/thin_features), so only it is refined.
 from __future__ import annotations
 
 import numpy as np
 
 from meshpipeline.cad.thin_features import _cluster_boxes
-from meshpipeline.engines.snappy.snappy_runner import render_internal_case
 
 
 def _plate(thickness: float, half: float = 0.05, n: int = 14):
@@ -32,38 +31,7 @@ def _plate(thickness: float, half: float = 0.05, n: int = 14):
     return np.array(tris, dtype=float)
 
 
-def _render(tmp_path, thin_regions):
-    ws = tmp_path / "case"
-    (ws / "system").mkdir(parents=True)
-    names = {"wall": "wall", "inlet": "inlet", "outlet": "outlet"}
-    feats = {k: f"{k}.eMesh" for k in names}
-    summary = render_internal_case(
-        ws, names=names, features=feats, interior_point=(0, 0, 0),
-        bbox_min=(-0.2, -0.06, -0.06), bbox_max=(0.2, 0.06, 0.06),
-        base_cell=0.0044, surface_level=2, feature_level=3, n_layers=3,
-        wall_key="wall", thin_regions=thin_regions)
-    return (ws / "system" / "snappyHexMeshDict").read_text(), summary
-
-
-def test_renderer_authors_a_local_box_for_the_thin_region(tmp_path):
-    region = {"min": [-0.02, -0.05, -0.001], "max": [0.02, 0.05, 0.004],
-              "level_bump": 2, "thinnest_m": 0.003, "n_triangles": 120}
-    text, summary = _render(tmp_path, [region])
-    # a searchableBox in geometry, and a matching inside-mode refinement region
-    assert "thinZone0 { type searchableBox;" in text
-    assert "thinZone0 { mode inside; levels ((1e15" in text
-    # the level is the wall level plus the measured bump, and it is reported honestly
-    assert summary["thin_regions"][0]["level"] == summary["surface_level"][0] + 2
-    assert summary["thin_regions"][0]["thinnest_m"] == 0.003
-
-
-def test_no_thin_regions_leaves_the_case_exactly_as_before(tmp_path):
-    text, summary = _render(tmp_path, [])
-    assert "thinZone" not in text
-    assert summary["thin_regions"] == []
-
-
-# ---- local and bounded: the blade-row lesson (job 3cd77f85) ------------------------------------
+# ---- local and bounded: the blade-row lesson ------------------------------------
 # Five trailing-edge strips around an annulus are thin along their whole span. One hull over all
 # of them was the entire passage, refined to the finest level: 7 M cells for a 2 M budget.
 

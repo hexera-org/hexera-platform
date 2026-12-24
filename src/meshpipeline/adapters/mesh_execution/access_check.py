@@ -3,7 +3,7 @@
 # Collaborates with: cloud_run_client.py and gce_vm.py (the calls these permissions are for), runtime/celery_worker.py (runs it once at start), deploy/gcp/scripts/create-worker-fleet.sh (makes the grants).
 """THE MESH EXECUTOR'S ACCESS, CHECKED AT WORKER START.
 
-Job bf863215 (26 Oct) spent 39 minutes and five passes on shared dev, every one refused "403 Forbidden ...
+A job (26 Oct) spent 39 minutes and five passes on shared dev, every one refused "403 Forbidden ...
 jobs/dev-mesh": the VM route reads the mesh job before it starts a VM, and the fleet's identity could run
 the job but not read it. Nothing had checked; the first to find out was a customer's 11-part assembly.
 

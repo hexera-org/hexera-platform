@@ -1,24 +1,29 @@
 # Responsibility: FEA FROM A TRIANGLE FILE (STL, OBJ, GLB, PLY, a 3DM of meshes): the staged triangle surface
-# (input.stl, in metres) checked for closing, made to close when it does not (small holes filled, else the surface
-# wrapped), and built into the OpenCASCADE solid it bounds - faceted, one solid per body, a sealed cavity kept as a
-# void, flat triangles merged into the faces they lie on - written as geometry.brep, the staged solid every FEA path
-# reads (engines/fea_plan.STAGED_SOLIDS). What was found and done is kept in RECORD_FILE, with the sentences said.
-# Boundaries: geometry only, deterministic, no model call. It never touches a workspace that already holds a staged
-# CAD solid, and it writes only geometry.brep, RECORD_FILE and (when the surface was made to close) input.stl, the
-# upload's own surface kept as UPLOADED_STL.
-# Collaborates with: engines/fea_engineer.py (the engineer reads the triangle surface itself, as the chat did), engines/
-# fea_driver.drive (the shell routes read the solid), cad/surface_wrap.py (the wrap), cad/stl_io.py (the reading).
+# (input.stl, in metres) cleaned and checked for closing, and - when it closes - built into the OpenCASCADE solid it
+# bounds - faceted, one solid per body, a sealed cavity kept as a void, flat triangles merged into the faces they lie
+# on - written as geometry.brep, the staged solid every FEA path reads (engines/fea_plan.STAGED_SOLIDS). One that does
+# not close is told as facts (open_facts) and closed only the way Opus chose (close, closed_copy). What was found and
+# done is kept in RECORD_FILE, with the sentences said.
+# Boundaries: geometry only, deterministic, no model call, and no choice of its own: nothing is filled, wrapped or left
+# out unless the choice says so. It never touches a workspace that already holds a staged CAD solid, and it writes only
+# geometry.brep, RECORD_FILE and (when the surface was changed) input.stl, the upload's own surface kept as UPLOADED_STL.
+# Collaborates with: engines/fea_engineer.py (the engineer reads the triangle surface itself, as the chat did),
+# engineer/reread.py (Opus's choice), engineer/gmsh_facts.load_surface (the same facts in the talk), cad/surface_wrap.py
+# (the wrap), cad/stl_io.py (the reading).
 """A CLOSED TRIANGLE FILE IS A SOLID.
 
 Before this a structural run refused every triangle file ("export a STEP or IGES"): gmsh, the only FEA mesher, took a
 CAD solid only. A clean triangle file encloses a solid as surely as a STEP does; it only has no exact faces. So:
 
 * CLOSED: every edge, its corners welded, is shared by exactly two triangles.
-* NOT CLOSED: a hole whose rim lies flat is filled in its plane, whatever its size; a small rim that is not flat
-  (at most MEND_SHARE of the part across) gets a fan from its centre. A surface with bigger holes, or edges shared
-  by more than two triangles, is wrapped (cad/surface_wrap) at a distance that reaches across its widest rim - said
-  in plain words with how far the wrap lies off the upload. Never a refusal: only a wrap that holds less than the
-  triangles show stops the run, with that reason.
+* CLEANED, always and said: corners that miss each other by a rounding are joined (weld_measured), and closed pieces
+  that run into each other are joined along their real outer surface (cad/piece_union), which changes nothing of the
+  shape shown.
+* NOT CLOSED: A FACT, AND OPUS'S CHOICE (Areen, 22 Dec: code never works round a failure by itself). The record carries
+  where it is open; nothing is filled or wrapped. Opus may choose `fill` (a flat rim in its plane whatever its size, a
+  small one that is not flat by a fan from its centre, others across their own edge points), or `wrap` at the distance
+  it names (cad/surface_wrap), said with how far it lies off the upload. A choice that cannot be carried out changes
+  nothing and comes back with why.
 * THE SOLID: each closed piece's triangles become one OpenCASCADE shell, built straight from the mesh; a piece inside another is a sealed
   cavity of it (an island in that cavity a body again); coplanar triangles are merged into the faces they lie on.
   Its volume must equal the triangles' own within VOLUME_AGREE, or no solid is written (the engineer still reads the
@@ -29,6 +34,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -44,7 +50,11 @@ UPLOADED_STL = "input_as_uploaded.stl"
 SURFACE_FILE = "input.stl"
 #: the staged solid written here (engines/fea_plan.STAGED_SOLIDS reads it first)
 SOLID_FILE = "geometry.brep"
-VERSION = 1
+VERSION = 2
+#: the ways Opus may choose to close a surface (engineer/reread.py)
+FILL, WRAP = "fill", "wrap"
+#: holes written out for Opus, and for the user in a sentence, the widest first
+TOLD, NAMED = 20, 6
 #: the solid's volume and the triangles' own must agree to this share
 VOLUME_AGREE = 1e-3
 #: past this many triangles no OpenCASCADE solid is built (210k triangles take about a minute)
@@ -383,10 +393,6 @@ def mend_holes(xyz: np.ndarray, f: np.ndarray, *, diag: float) -> tuple[np.ndarr
         "holes": len(loops), "flat": flat, "largest_mm": round(max(spans) * 1000.0, 3)}
 
 
-#: the wrap reaches across a hole when its distance is at least this share of the hole's width
-WRAP_ACROSS = 0.6
-
-
 #: a wrap holds the part: less than this share of the volume the open triangles show means the outside reached in
 #: through a hole and the wrap is a skin round them
 WRAP_HOLDS = 0.98
@@ -397,19 +403,70 @@ def _signed_volume(xyz: np.ndarray, f: np.ndarray) -> float:
     return float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6.0)
 
 
-def wrap_closed(xyz: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
-    """The surface wrapped from outside (cad/surface_wrap) at a distance that reaches across its widest open rim (the
-    CFD wrap's own distance, LAD-cfd-6, when that is wider): always closed, said with how far it lies off."""
-    from meshpipeline.cad.surface_wrap import wrap_distance, wrap_surface
+def wrap_closed(xyz: np.ndarray, f: np.ndarray, distance: float) -> tuple[np.ndarray, np.ndarray, dict]:
+    """The surface wrapped from outside (cad/surface_wrap) at `distance` (the points' own unit): always closed."""
+    from meshpipeline.cad.surface_wrap import wrap_surface
 
-    diag = float(np.linalg.norm(xyz.max(axis=0) - xyz.min(axis=0)))
-    loops = _rims(f) or []
-    widest = max((float(np.linalg.norm(xyz[lp].max(axis=0) - xyz[lp].min(axis=0))) for lp in loops), default=0.0)
-    r = max(wrap_distance(diag), WRAP_ACROSS * widest)
     T = xyz[f]
-    w = wrap_surface(T, np.full(len(T), "wall", dtype=object), distance=r)
+    w = wrap_surface(T, np.full(len(T), "wall", dtype=object), distance=float(distance))
     return (np.asarray(w.verts, dtype=float), np.asarray(w.faces, dtype=np.int64),
-            {"offset_mm": round(r * 1000.0, 3), "widest_rim_mm": round(widest * 1000.0, 3)})
+            {"offset_mm": round(float(distance) * 1000.0, 3)})
+
+
+# ------------------------------------------------------------------------------------------ where it is open ----
+def open_facts(xyz: np.ndarray, f: np.ndarray, *, to_mm: float = 1000.0) -> dict[str, Any]:
+    """WHERE A SURFACE DOES NOT CLOSE, for Opus to read ({} when it closes): how many edges are on one triangle only and
+    on more than two, each hole's place, width and whether its rim lies flat, and how many separate pieces there are."""
+    keys, counts = np.unique(_edge_keys(f), axis=0, return_counts=True)
+    rim, over = keys[counts == 1], keys[counts > 2]
+    if not len(rim) and not len(over):
+        return {}
+    from meshpipeline.cad import fea_features as ff
+
+    def place(p: np.ndarray) -> list[float]:
+        return [round(float(v) * to_mm, 4) for v in p]
+
+    out: dict[str, Any] = {"triangles": int(len(f)), "open_edges": int(len(rim)),
+                           "edges_on_more_than_two_triangles": int(len(over))}
+    holes: list[dict[str, Any]] = []
+    if len(rim):
+        used, e = np.unique(rim, return_inverse=True)
+        e = np.asarray(e).reshape(-1, 2)
+        group = np.asarray(ff.components(len(used), e[:, 0], e[:, 1]))
+        ends = np.bincount(e.ravel(), minlength=len(used))
+        order = np.argsort(group, kind="stable")
+        for rows in np.split(order, np.flatnonzero(np.diff(group[order])) + 1):
+            p = xyz[used[rows]]
+            lo, hi = p.min(axis=0), p.max(axis=0)
+            width = float(np.linalg.norm(hi - lo))
+            off = _plane(p)[2] if len(p) > 2 else 0.0
+            holes.append({"at_mm": place((lo + hi) / 2), "width_mm": round(width * to_mm, 4),
+                          "flat": bool(off <= FLAT_RIM_SHARE * width), "off_flat_mm": round(off * to_mm, 4),
+                          "corners": int(len(p)), **({} if (ends[rows] == 2).all() else {"one_loop": False})})
+        holes.sort(key=lambda h: -h["width_mm"])
+    out["holes_in_all"], out["holes"] = len(holes), holes[:TOLD]
+    if len(over):
+        mid = xyz[over].mean(axis=1)
+        out["more_than_two_at_mm"] = [place(p) for p in mid[:TOLD]]
+    comp = pieces(xyz, f)[0]
+    n = int(comp.max()) + 1
+    if n > 1:
+        # (the pieces that are open, and how much of the surface they are)
+        area = 0.5 * np.linalg.norm(np.cross(xyz[f[:, 1]] - xyz[f[:, 0]], xyz[f[:, 2]] - xyz[f[:, 0]]), axis=1)
+        _k, eid, c = np.unique(_edge_keys(f), axis=0, return_inverse=True, return_counts=True)
+        lone = np.unique(np.tile(comp, 3)[c[np.asarray(eid).reshape(-1)] == 1])
+        out["pieces"] = n
+        out["open_pieces"] = int(len(lone))
+        out["open_pieces_share_of_area_pct"] = float(f"{100 * area[np.isin(comp, lone)].sum() / max(area.sum(), 1e-300):.3g}")
+    return out
+
+
+def open_words(facts: dict[str, Any]) -> str:
+    """The same in one line, for a log and a build's own error."""
+    said = [f"{facts['open_edges']} open edge(s) round {facts['holes_in_all']} hole(s)"] if facts.get("open_edges") else []
+    if facts.get("edges_on_more_than_two_triangles"):
+        said.append(f"{facts['edges_on_more_than_two_triangles']} edge(s) on more than two triangles")
+    return "the triangle surface does not close: " + " and ".join(said) if said else ""
 
 
 # --------------------------------------------------------------------------------------------- the solid ----
@@ -550,11 +607,20 @@ def _mm3(v: float) -> str:
     return f"{v * 1e9:,.0f} mm3"
 
 
+def places_said(facts: Mapping[str, Any]) -> str:
+    """Where a surface was open, for the user: each hole's width and middle, the widest first."""
+    holes = facts.get("holes") or []
+    said = "; ".join(f"{h['width_mm']:.4g} mm across at ({', '.join(f'{v:.4g}' for v in h['at_mm'])}) mm" for h in holes[:NAMED])
+    more = int(facts.get("holes_in_all") or 0) - len(holes[:NAMED])
+    return said + (f"; and {more} smaller" if said and more > 0 else "")
+
+
 def stage(ws: Path | str) -> dict | None:
     """Stage the workspace's triangle surface as the FEA solid (see the module). None when there is nothing to do: a
     CAD solid is already staged, or there is no staged surface. A workspace staged before returns its record. The
-    record: {"version", "triangles", "closed", "as_uploaded": {"open_edges", "overused_edges"}, "mended" | None,
-    "wrapped" | None, "bodies", "cavities", "volume_m3", "solid": {...} | None, "solid_note", "words": [...]}.
+    record: {"version", "triangles", "closed", "open": open_facts, "as_uploaded": {"open_edges", "overused_edges"},
+    "choice": what Opus chose | None, "mended" | None, "wrapped" | None, "bodies", "cavities", "volume_m3",
+    "solid": {...} | None, "solid_note", "words": [...]}. A surface that does not close is left as it is.
     Never raises: a surface that cannot be read is recorded with closed False and the reason."""
     from meshpipeline.engines.fea_plan import STAGED_SOLIDS
 
@@ -567,78 +633,188 @@ def stage(ws: Path | str) -> dict | None:
             pass
     if any((ws / n).exists() for n in STAGED_SOLIDS) or not (ws / SURFACE_FILE).exists():
         return None
-    rec: dict[str, Any] = {"version": VERSION, "mended": None, "wrapped": None, "solid": None, "solid_note": "",
-                           "words": []}
+    rec = _record()
     try:
-        _stage(ws, rec)
+        _staged(ws, rec, None)
     except Exception as exc:  # noqa: BLE001 - recorded: the run says it and goes on as far as it can
         logger.warning("triangle solid: the surface was not staged (%s)", exc, exc_info=True)
         rec["closed"] = False
         rec["error"] = f"{type(exc).__name__}: {exc}"[:300]
-    try:
-        rec_path.write_text(json.dumps(rec, indent=1))
-    except OSError:
-        logger.warning("triangle solid: the record was not written", exc_info=True)
+    _keep(ws, rec)
     return rec
 
 
-def _stage(ws: Path, rec: dict[str, Any]) -> None:
+def close(ws: Path | str, choice: Mapping[str, Any]) -> dict:
+    """The staged surface closed the way Opus chose ({"close": FILL | WRAP, "distance_mm", "leave_out_open"}), always from
+    the upload's own triangles: its new record. Raises ValueError with why, the workspace as it was, when that way does not
+    close it."""
+    ws, rec = Path(ws), _record()
+    _staged(ws, rec, choice)
+    _keep(ws, rec)
+    return rec
+
+
+def closed_copy(src: Path, out: Path, choice: Mapping[str, Any], *, to_mm: float) -> dict:
+    """The surface in `src` (its numbers `to_mm` millimetres each) closed the way Opus chose and written to `out` in the same
+    numbers, for a talk with no workspace: the record a run would keep. Raises ValueError with why."""
     from meshpipeline.cad.stl_io import write_stl_binary
 
-    surf = ws / SURFACE_FILE
-    xyz, f, welded = weld_measured(read_triangles(surf))
+    rec, k = _record(), float(to_mm) / 1000.0
+    xyz, f = _cleaned(read_triangles(src) * k, rec)
+    xyz, f = _closed(xyz, f, rec, choice)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_stl_binary(out, xyz[f] / k)
+    rec.update(triangles=int(len(f)), closed=True)
+    return rec
+
+
+def _record() -> dict[str, Any]:
+    return {"version": VERSION, "choice": None, "mended": None, "wrapped": None, "solid": None, "solid_note": "", "words": []}
+
+
+def _keep(ws: Path, rec: dict[str, Any]) -> None:
+    try:
+        (ws / RECORD_FILE).write_text(json.dumps(rec, indent=1))
+    except OSError:
+        logger.warning("triangle solid: the record was not written", exc_info=True)
+
+
+def _diag(xyz: np.ndarray) -> float:
+    return float(np.linalg.norm(xyz.max(axis=0) - xyz.min(axis=0)))
+
+
+def _cleaned(tris: np.ndarray, rec: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
+    """What is done to every triangle file, and said: corners a rounding apart joined, closed pieces that run into each other
+    joined along their real outer surface."""
+    from meshpipeline.cad.piece_union import join
+
+    xyz, f, welded = weld_measured(tris)
     if len(f) < 4:
-        raise ValueError("the surface holds too few triangles to enclose anything")
-    diag = float(np.linalg.norm(xyz.max(axis=0) - xyz.min(axis=0)))
+        raise ValueError(f"the surface holds {len(f)} triangle(s), too few to enclose anything")
+    diag = _diag(xyz)
     open_edges, over = edge_use(f)
     rec.update(triangles=int(len(f)), as_uploaded={"open_edges": open_edges + welded["cracks_closed"],
                                                    "overused_edges": over})
-    words = rec["words"]
     if welded["cracks_closed"]:
         # the surface every reader after this reads (the engineer's gmsh too) is the welded one, said once
         rec["welded"] = {"cracks_closed": welded["cracks_closed"],
                          "reach_mm": round(welded["reach"] * diag * 1000.0, 6)}
-        words.append(f"Your triangle file had {welded['cracks_closed']} open edge(s) where corners missed each other "
-                     f"by at most {rec['welded']['reach_mm']:g} mm; they were joined so the surface closes.")
-    if welded["cracks_closed"] and not (open_edges or over):
-        if not (ws / UPLOADED_STL).exists():
-            surf.replace(ws / UPLOADED_STL)
+        rec["words"].append(f"Your triangle file had {welded['cracks_closed']} open edge(s) where corners missed each other "
+                            f"by at most {rec['welded']['reach_mm']:g} mm; they were joined.")
+    return _joined(join(xyz, f, diag=diag), rec) or (xyz, f)
+
+
+def _joined(one: tuple[np.ndarray, np.ndarray, dict] | None, rec: dict[str, Any]) -> tuple[np.ndarray, np.ndarray] | None:
+    """What cad/piece_union made, when it closes, with what it did said; else None."""
+    if one is None:
+        return None
+    # (its points are the exact cuts, closer together than the file's own: welded as every reader after this welds)
+    p2, f2 = weld(one[0][one[1]])
+    if edge_use(f2) != (0, 0) or _signed_volume(p2, f2) <= 0:
+        return None
+    did = rec["joined"] = one[2]
+    if did["joined"]:
+        rec["words"].append(f"Your triangle file is made of {did['pieces']} pieces and {did['joined']} of them run into "
+                            "each other. Those were joined into one solid along their real outer surface, with no "
+                            "change to the shape you see.")
+    if did["holes"]:
+        rec["words"].append(f"Your triangle file had {did['holes']} hole(s) in its surface (the largest "
+                            f"{did['largest_mm']:g} mm across). They were closed straight across, so the part is solid.")
+    if did["apart_mm"]:
+        rec["words"].append(f"Where pieces only touched along an edge they were drawn {did['apart_mm']:g} mm back from "
+                            "each other, so each closes on its own.")
+    if did["left_out"]:
+        rec["words"].append(f"{did['left_out']} loose piece(s) of surface that enclose nothing were left out.")
+    return p2, f2
+
+
+def _closed(xyz: np.ndarray, f: np.ndarray, rec: dict[str, Any], choice: Mapping[str, Any]) -> tuple[np.ndarray, np.ndarray]:
+    """The surface closed the way Opus chose, as it is when it closes already. Raises ValueError with why it does not."""
+    if edge_use(f) == (0, 0):
+        return xyz, f
+    rec["choice"] = {k: choice[k] for k in ("close", "distance_mm", "leave_out_open") if choice.get(k)}
+    was = rec["was_open"] = open_facts(xyz, f)
+    if choice.get("close") == FILL:
+        xyz, f = _filled(xyz, f, rec, bool(choice.get("leave_out_open")))
+    elif choice.get("close") == WRAP:
+        xyz, f = _wrapped(xyz, f, rec, float(choice["distance_mm"]) / 1000.0)
+    else:
+        raise ValueError(f"close: {FILL} or {WRAP}")
+    if places := places_said(was):
+        rec["words"].append(f"Where it was open: {places}.")
+    return xyz, f
+
+
+def _filled(xyz: np.ndarray, f: np.ndarray, rec: dict[str, Any], leave_out: bool) -> tuple[np.ndarray, np.ndarray]:
+    from meshpipeline.cad.piece_union import join
+
+    diag = _diag(xyz)
+    why: list[str] = []
+    mended = mend_holes(xyz, f, diag=diag) if edge_use(f)[1] == 0 else None
+    if mended is not None and edge_use(mended[1]) != (0, 0):
+        mended = None
+    if mended is None or len(np.unique(pieces(xyz, f)[0])) > 1:
+        got = _joined(join(xyz, f, diag=diag, fill=True, leave_out=leave_out, why=why), rec)
+        if got is not None:
+            return got
+    if mended is None:
+        raise ValueError("filling its holes does not close it: " + ("; ".join(why) or "what fills them leaves edges open"))
+    xyz, f, rec["mended"] = mended
+    rec["words"].append(f"Your triangle file had {mended[2]['holes']} hole(s) in its surface (the largest "
+                        f"{mended[2]['largest_mm']:g} mm across). They were filled so the part closes"
+                        + (", each flat in the plane of its edge." if mended[2]["flat"] == mended[2]["holes"] else "."))
+    return xyz, f
+
+
+def _wrapped(xyz: np.ndarray, f: np.ndarray, rec: dict[str, Any], distance: float) -> tuple[np.ndarray, np.ndarray]:
+    open_edges, over = edge_use(f)
+    own = abs(_signed_volume(xyz, f))
+    at = f"wrapped at {distance * 1000:g} mm"
+    try:
+        xyz, f, rec["wrapped"] = wrap_closed(xyz, f, distance)
+    except Exception as exc:  # noqa: BLE001 - said as why this distance did not work
+        raise ValueError(f"{at} it gave no closed skin: {type(exc).__name__}: {exc}") from exc
+    if edge_use(f) != (0, 0):
+        raise ValueError(f"{at} the skin itself does not close")
+    got = enclosed_volume(xyz, f)[0]
+    rec["wrapped"]["volume_mm3"] = round(got * 1e9, 1)
+    if got < WRAP_HOLDS * own:
+        # the outside reached in: the wrap is a skin round the triangles, not the part they show
+        raise ValueError(f"{at} it holds {_mm3(got)}, less than the {_mm3(own)} the triangles show: the outside reached in "
+                         "through an opening wider than that")
+    off = rec["wrapped"]["offset_mm"]
+    why = " and ".join(w for w in (f"{open_edges} open edge(s)" if open_edges else "",
+                                   f"{over} edge(s) shared by more than two triangles" if over else "") if w)
+    rec["words"].append(f"Your triangle file does not close ({why}), so it was wrapped into a closed skin lying up to "
+                        f"{off:g} mm outside the triangles. The mesh fills that skin. For the exact shape, upload a "
+                        "closed file.")
+    return xyz, f
+
+
+def _staged(ws: Path, rec: dict[str, Any], choice: Mapping[str, Any] | None) -> None:
+    from meshpipeline.cad.stl_io import write_stl_binary
+
+    surf, kept = ws / SURFACE_FILE, ws / UPLOADED_STL
+    drawn = kept if kept.exists() else surf
+    xyz, f = _cleaned(read_triangles(drawn), rec)
+    if choice is not None:
+        xyz, f = _closed(xyz, f, rec, choice)
+    rec["triangles"] = int(len(f))
+    if rec["words"] or drawn is kept:                  # (something was done to it: the upload's own is kept beside)
+        if drawn is surf:
+            surf.replace(kept)
         write_stl_binary(surf, xyz[f])
-    if open_edges or over:
-        mended = mend_holes(xyz, f, diag=diag) if not over else None
-        if mended is not None and edge_use(mended[1]) == (0, 0):
-            xyz, f, rec["mended"] = mended
-            words.append(f"Your triangle file had {mended[2]['holes']} hole(s) in its surface (the largest "
-                         f"{mended[2]['largest_mm']:g} mm across). They were filled so the part closes"
-                         + (", each flat in the plane of its edge." if mended[2]["flat"] == mended[2]["holes"] else "."))
-        else:
-            own = abs(_signed_volume(xyz, f))
-            xyz, f, rec["wrapped"] = wrap_closed(xyz, f)
-            got = enclosed_volume(xyz, f)[0]
-            rec["wrapped"]["volume_mm3"] = round(got * 1e9, 1)
-            if got < WRAP_HOLDS * own:
-                # the outside reached in: the wrap is a skin round the triangles, not the part they show
-                raise ValueError(f"the wrap holds {_mm3(got)}, less than the {_mm3(own)} the triangles show: the "
-                                 "surface is too open to wrap into the part")
-            off = rec["wrapped"]["offset_mm"]
-            why = " and ".join(w for w in (f"{open_edges} open edge(s)" if open_edges else "",
-                                           f"{over} edge(s) shared by more than two triangles" if over else "") if w)
-            words.append(f"Your triangle file does not close ({why}), so it was wrapped into a closed skin lying up to "
-                         f"{off:g} mm outside the triangles. The mesh fills that skin. For the exact shape, upload a "
-                         "closed file.")
-        if not (ws / UPLOADED_STL).exists():
-            surf.replace(ws / UPLOADED_STL)
-        write_stl_binary(surf, xyz[f])
-        rec["triangles"] = int(len(f))
+    (ws / SOLID_FILE).unlink(missing_ok=True)          # (of the surface before this one)
     rec["closed"] = edge_use(f) == (0, 0)
+    if not rec["closed"]:
+        rec["open"] = open_facts(xyz, f)
+        rec["solid_note"] = open_words(rec["open"])
+        return
     vol, bodies, cavities = enclosed_volume(xyz, f)
     rec.update(volume_m3=vol, bodies=bodies, cavities=cavities)
     if len(f) > MAX_SOLID_TRIANGLES:
         rec["solid_note"] = (f"{len(f):,} triangles: past {MAX_SOLID_TRIANGLES:,} no OpenCASCADE solid is built; the "
                              "mesher reads the triangles")
-        return
-    if not rec["closed"]:
-        rec["solid_note"] = "the surface still does not close"
         return
     tmp = ws / (SOLID_FILE + ".part")
     try:
@@ -662,5 +838,6 @@ def reads_triangles(ws: Path | str) -> bool:
     return bool(rec.get("closed")) and (Path(ws) / SURFACE_FILE).exists()
 
 
-__all__ = ["MAX_SOLID_TRIANGLES", "MEND_SHARE", "RECORD_FILE", "SOLID_FILE", "UPLOADED_STL", "VOLUME_AGREE",
-           "build_solid", "edge_use", "enclosed_volume", "mend_holes", "reads_triangles", "stage", "weld"]
+__all__ = ["FILL", "MAX_SOLID_TRIANGLES", "MEND_SHARE", "RECORD_FILE", "SOLID_FILE", "UPLOADED_STL", "VOLUME_AGREE", "WRAP",
+           "build_solid", "close", "closed_copy", "edge_use", "enclosed_volume", "mend_holes", "open_facts", "open_words", "places_said",
+           "reads_triangles", "stage", "weld"]

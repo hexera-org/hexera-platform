@@ -156,7 +156,7 @@ def worst_faces(fields: Mapping | None) -> list[dict]:
     """CHAT-llm12: WHERE EACH MEASURE IS WORST, BY FACE. The quality fields hold each CAD face's elements' values
     (`patches`: face -> "<measure>_b64", the element behind each surface triangle); the worst of each measure is on the
     face holding its worst value - so "where is the mesh worst?" has a place even when no element is past its limit
-    (no hot spots: dev job 4bf3e81c, 11 Dec). Each measure: its name, the worst value, and the faces with the worst
+    (no hot spots: dev job, 11 Dec). Each measure: its name, the worst value, and the faces with the worst
     values (the worst first, at most WORST_FACES). [] when the fields hold no per-face values. Pure."""
     f = dict(fields or {})
     metrics = _map(f.get("metrics"))
@@ -529,7 +529,7 @@ _WALL_LABEL = "through the thinnest wall"
 
 
 def place_wall_figures(block: dict, seen: Mapping) -> None:
-    """CHAT-F2 (dev, 11 Dec, job afad3050, exercise_jion at 2 mm): the reply said "0.86 elements through the thinnest
+    """CHAT-F2 (dev, 11 Dec, exercise_jion at 2 mm): the reply said "0.86 elements through the thinnest
     wall, versus 2 planned; target at least 1.8" - the checks' row and the result's caveat - with no place and no
     thickness, though the overview placed it (the 1.68 mm thin spot on Face_7). Those copies carry no place of their
     own, so the overview's place is put on each of them, and the payload's "Not measured on this mesh." beside a

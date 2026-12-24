@@ -124,7 +124,7 @@ def test_the_history_route_serves_steps_cards_answers_and_contexts(monkeypatch):
     repo = _Repo([])
     # wave 6 I (re-audit 5 tests R13): the history of Opus's turn on a part with its upload (kept_part.session) - Opus's
     # part by the real engineer_chat.owns, as every session is from its upload on
-    repo.row = kept_part.session(sid=uuid.UUID(SID), owner_id="u1", messages=[
+    repo.row = kept_part.opus_session(sid=uuid.UUID(SID), owner_id="u1", messages=[
         {"role": "user", "content": "show me the worst build"},
         {"role": "assistant", "content": "#6 is the worst.", "reply_key": "k1", "by": "mesh_engineer"}])
     from meshpipeline.application import engineer_chat as EC

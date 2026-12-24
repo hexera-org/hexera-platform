@@ -9,8 +9,8 @@
 Without it the cells behind a body coarsen straight back to the background mesh a few surface
 cells downstream: the near-wall distance bands stop and nothing else asks for resolution. The
 review then reads "the wake behind the body is not resolved - drag and separation will be wrong",
-asks for a rebuild, and the rebuild cannot answer it because nothing in the case can change (job
-679ae2a9, an F1 front wing; the CRM high-lift demo before it).
+asks for a rebuild, and the rebuild cannot answer it because nothing in the case can change (an
+F1 front wing; the CRM high-lift demo before it).
 
 Standard external-aero practice is a set of nested boxes behind the body, each one level coarser
 and longer than the one inside it, so the wake is resolved where it is strong and the mesh grades
@@ -75,7 +75,7 @@ NEAR_BODY_CELLS = 50.0
 #: ... reaching this share of the wake length past the body's box on every side
 NEAR_BODY_PAD = 0.1
 
-_KNOBS = ("enabled", "length", "levels_below_surface", "tiers", "start")
+_KNOBS = ("enabled", "length", "levels_below_surface", "tiers", "start", "cell_m")
 
 
 def _is_num(v: object) -> bool:
@@ -107,6 +107,8 @@ def validate_wake(raw: object) -> list[tuple[str, str]]:
     if "tiers" in raw and not (isinstance(raw["tiers"], int) and not isinstance(raw["tiers"], bool)
                                and 1 <= raw["tiers"] <= MAX_TIERS):
         out.append(("wake.tiers", f"tiers must be an integer from 1 to {MAX_TIERS}"))
+    if "cell_m" in raw and not (_is_num(raw["cell_m"]) and float(raw["cell_m"]) > 0.0):
+        out.append(("wake.cell_m", "cell_m must be the finest wake cell in metres, above 0"))
     if "start" in raw and not (_is_num(raw["start"]) and 0.0 <= float(raw["start"]) <= MAX_START):
         out.append(("wake.start", f"start must be a number of body lengths from 0 to {MAX_START:g}"))
     return out
@@ -340,21 +342,23 @@ def plan_wake(*, body_min, body_max, domain_min, domain_max, flow_axis: str | No
     if not (_is_num(base_cell) and base_cell > 0.0 and scale > 0.0):
         plan.reason = "the body or the background cell has no size to scale it by"
         return plan
-    finest = int(surface_level) - int(kn["levels_below_surface"])
+    # (`cell_m`: the finest wake cell as the user or Opus set it - built as set, whatever it costs)
+    set_cell = float(kn["cell_m"]) if kn.get("cell_m") else 0.0
+    finest = level_for_cells(float(base_cell), set_cell, 1.0) if set_cell else int(surface_level) - int(kn["levels_below_surface"])
     # PLAN-cfd-7: THE NEAR WAKE IS PROTECTED. Its finest box keeps NEAR_WAKE_CELLS per wake length (finer than one
     # level under the wall where the wall's own cells are coarse for the body, never finer than the wall) and reaches
     # NEAR_WAKE_REACH wake lengths behind the body; budget cuts take the far wake first and never go past that floor.
     # Before, the cuts halved every box's reach first, so a budget-cut near wake ended short of one body length and the
     # wake there read the background (the CFD board's external sweep: 29 of 120 under 25 cells per body length 1 L
     # behind, 4.8-24). A wake level the plan or the user chose coarser keeps the old cuts.
-    protect = int(kn["levels_below_surface"]) == int(WAKE_DEFAULTS["levels_below_surface"])
+    protect = not set_cell and int(kn["levels_below_surface"]) == int(WAKE_DEFAULTS["levels_below_surface"])
     need = min(int(surface_level), level_for_cells(float(base_cell), scale, NEAR_WAKE_CELLS))
     near_reach = NEAR_WAKE_REACH if protect else 0.0
     if protect:
         finest = max(finest, need)
         plan.near = {"rule": NEAR_RULE, "level": need, "reach_wake_lengths": NEAR_WAKE_REACH, "cells_per_wake_length": NEAR_WAKE_CELLS}
     if finest < 1:
-        plan.reason = ("the wall is already within a level of the background mesh, so the far "
+        plan.reason = "the cells asked for are as coarse as the background mesh" if set_cell else ("the wall is already within a level of the background mesh, so the far "
                        "field is as fine as a wake box would be")
         return plan
     length, n = max(float(kn["length"]), near_reach), int(kn["tiers"])
@@ -366,8 +370,11 @@ def plan_wake(*, body_min, body_max, domain_min, domain_max, flow_axis: str | No
                        domain_max=domain_max, axis=axis, sign=sign, scale=scale,
                        base_cell=float(base_cell), grounded=grounded, floor=floor, near_reach=near_reach)
         cost = sum(t.cells for t in tiers)
-        if tiers and cost <= plan.allowance:
+        if tiers and (set_cell or cost <= plan.allowance):
             plan.tiers, plan.cells, plan.changes = tiers, cost, changes
+            if set_cell:
+                plan.near = {"rule": NEAR_RULE, "level": finest, "set_cell_m": set_cell}
+                plan.raised = max(0.0, cost - plan.allowance)
             return plan
         if not tiers:
             plan.reason = "the domain leaves no room behind the body for one"

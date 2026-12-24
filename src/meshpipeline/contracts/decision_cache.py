@@ -382,16 +382,16 @@ class CachingModelRouter:
             messages=messages, tools=tools, tool_choice=name, job_id=job_id, user_id=user_id)
 
     async def call_chat_model(self, messages, job_id="", user_id="", name="ChatReply", tools=None):
-        # CHAT-llm7: the chat writer's role, kept under its own step (its model may differ from the intake's).
-        # `tools` is part of the port (contracts/model_inference.ModelRouter) and is passed on only when this
-        # turn has any, so a wrapped router written before it is called exactly as it was.
+        # CHAT-llm7: the chat writer's role, kept under its own step (its model may differ from the intake's). Its
+        # look_up_mesh (CHAT-llm13) goes on to a router that takes tools
         inner = getattr(self._inner, "call_chat_model", None)
         if inner is None:
-            return await self.call_intake_model(messages, job_id=job_id, user_id=user_id, name=name)
-        kw = {"tools": tools} if tools else {}
-        return await self._round("chat",
-                                 lambda: inner(messages=messages, job_id=job_id, user_id=user_id, name=name, **kw),
-                                 messages=messages, tools=tools, tool_choice=name, job_id=job_id, user_id=user_id)
+            return await self.call_intake_model(messages, job_id=job_id, user_id=user_id, name=name, tools=tools)
+        tools = list(tools) if tools and accepts_tools(inner) else None
+        extra = {"tools": tools} if tools else {}
+        return await self._round("chat", lambda: inner(
+            messages=messages, job_id=job_id, user_id=user_id, name=name, **extra),
+            messages=messages, tools=tools, tool_choice=name, job_id=job_id, user_id=user_id)
 
     async def call_reviewer_with_tools(self, messages, tools, job_id="", user_id="",
                                        parallel_tool_calls=None, on_reasoning=None):
@@ -401,7 +401,7 @@ class CachingModelRouter:
             messages=messages, tools=tools, tool_choice="auto", job_id=job_id, user_id=user_id)
 
     async def call_shell_fixer(self, messages, tools, job_id="", user_id=""):
-        # AILOOP-11: kept and replayed like the reviewer's rounds, so the same file and mesh get the same tidy
+        # AILOOP-11: kept and replayed like the reviewer's rounds, so the same stop gets the same answer
         inner = getattr(self._inner, "call_shell_fixer", None)
         if inner is None:
             raise ToolsUnsupported("the wrapped router has no shell_fixer call kind")

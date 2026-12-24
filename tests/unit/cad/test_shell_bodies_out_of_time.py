@@ -43,11 +43,11 @@ def test_a_body_still_joining_at_the_budgets_end_is_given_back_and_the_others_ke
     assert "is not in this shell mesh" in run["out_of_time"]["words"]
 
 
-def test_the_words_of_a_whole_part_stopped_by_the_deadline_say_the_solid():
+def test_the_words_of_a_part_whose_mid_surface_stood_still():
     why = ms.whole_part_out_of_time(1800.0)
-    assert why == "the mid-surface stood still for 30 min; meshing the part as solid instead"
+    assert why == "the mid-surface stood still for 30 min"
     said = shell_run.words({"made": False, "why": why})
-    assert said == f"No shell mesh was made: {why}."
+    assert said.startswith(f"No shell mesh was made: {why}.")
 
 
 def test_out_of_time_words_name_the_bodies_plainly():

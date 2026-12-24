@@ -256,22 +256,26 @@ def _talk(r: FakeRedis, task_id: str, attempt: int, *, alive: bool) -> dict:
     return kwargs
 
 
-def test_a_lost_talk_turn_is_asked_again_once_and_its_old_message_refused():
-    r, asked, ended = FakeRedis(), [], []
+def test_a_lost_talk_turn_is_asked_again_each_time_and_its_old_message_refused():
+    r, asked = FakeRedis(), []
     kwargs = _talk(r, "engineer-talk-s1-k1", 1, alive=False)
     _talk(r, "engineer-talk-s1-k2", 1, alive=True)
-    got = lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a, t)), give_up=ended.append,
-                          client_factory=lambda: r, prefix="")
-    assert got == {"retried": ["engineer-talk-s1-k1"], "ended": []}
-    assert asked == [(kwargs, 2, "engineer-talk-s1-k1")] and not ended
+    got = lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a, t)), client_factory=lambda: r, prefix="")
+    assert got == {"retried": ["engineer-talk-s1-k1"]}
+    assert asked == [(kwargs, 2, "engineer-talk-s1-k1")]
     assert lost_talk.superseded("engineer-talk-s1-k1", 1, client_factory=lambda: r, prefix="")
     assert not lost_talk.superseded("engineer-talk-s1-k1", 2, client_factory=lambda: r, prefix="")
     assert "engineer-talk-s1-k2" in r.hgetall(lost_talk.CLAIMS_KEY)        # the live one is left alone
-    # the retry is lost too: ended plainly, not asked a third time
+    # the retry is lost too: asked a third time (Areen, 22 Dec: no message is lost); while the queue takes nothing it stays
+    # recorded, and the next sweep asks it
     _talk(r, "engineer-talk-s1-k1", 2, alive=False)
-    got = lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a, t)), give_up=ended.append,
-                          client_factory=lambda: r, prefix="")
-    assert got["ended"] == ["engineer-talk-s1-k1"] and ended == [kwargs] and len(asked) == 1
+
+    def no_queue(*_a):
+        raise RuntimeError("no queue")
+    assert lost_talk.sweep(enqueue=no_queue, client_factory=lambda: r, prefix="") == {"retried": []}
+    assert "engineer-talk-s1-k1" in r.hgetall(lost_talk.CLAIMS_KEY)
+    lost_talk.sweep(enqueue=lambda kw, a, t: asked.append((kw, a, t)), client_factory=lambda: r, prefix="")
+    assert asked[1:] == [(kwargs, 4, "engineer-talk-s1-k1")]
 
 
 def test_a_talk_turn_is_recorded_only_while_it_runs():
@@ -281,7 +285,7 @@ def test_a_talk_turn_is_recorded_only_while_it_runs():
     assert r.hgetall(lost_talk.CLAIMS_KEY) == {}
 
 
-def test_the_page_is_told_and_a_second_loss_is_said_plainly(monkeypatch):
+def test_the_page_is_told_and_the_message_waits_for_its_turn_again(monkeypatch):
     from meshpipeline.application import chat_extras as CX
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.contracts import chat_push
@@ -294,9 +298,7 @@ def test_the_page_is_told_and_a_second_loss_is_said_plainly(monkeypatch):
     monkeypatch.setattr(EC, "_write_doing", lambda sid, key, words: doing.append(words))
     EC.tell_lost("s1", "k1")
     assert pushed == [EC.LOST_TURN_LINE] and doing == [EC.LOST_TURN_LINE]
-    assert slots["k1"]["status"] == EC.QUEUED and not EC.overdue(slots["k1"])
-    EC.lost_twice("s1", "k1")
-    assert slots["k1"]["status"] == "failed" and slots["k1"]["reply"] == EC.LOST_TWICE_REPLY
+    assert slots["k1"]["status"] == EC.QUEUED and not EC.overdue("s1", slots["k1"])
 
 
 def test_the_talk_task_refuses_an_attempt_a_later_one_replaced(monkeypatch):
@@ -411,8 +413,7 @@ def test_a_re_asked_lost_turn_keeps_its_place_ahead_of_a_later_turn_waiting(monk
     time.sleep(0.6)                                    # three GONE_S: A's claim keeps its place
     assert not order and "A" in r.lrange(talk_order._line("s1"), 0, -1)
     asked: list = []
-    got = lost_talk.sweep(enqueue=lambda kw, at, t: asked.append(at), give_up=lambda kw: None,
-                          client_factory=lambda: r, prefix="")
+    got = lost_talk.sweep(enqueue=lambda kw, at, t: asked.append(at), client_factory=lambda: r, prefix="")
     assert got["retried"] == [a_id] and asked == [2]
     time.sleep(0.6)                                    # re-asked, waiting for a worker: still held
     assert not order and "A" in r.lrange(talk_order._line("s1"), 0, -1)
@@ -427,11 +428,7 @@ def test_a_re_asked_lost_turn_keeps_its_place_ahead_of_a_later_turn_waiting(monk
     assert order == ["A", "B"]
 
 
-def test_a_turn_lost_twice_stops_holding_the_line():
-    r = LineRedis()
-    a_id = "engineer-talk-s1-A"
-    r.hset(lost_talk.CLAIMS_KEY, a_id, json.dumps({"kwargs": {"session_id": "s1", "key": "A"}, "attempt": 2}))
-    assert lost_talk.holds_place(r, a_id, prefix="")
-    lost_talk.sweep(enqueue=lambda *a: pytest.fail("asked a third time"), give_up=lambda kw: None,
-                    client_factory=lambda: r, prefix="")
-    assert not lost_talk.holds_place(r, a_id, prefix="")
+def test_a_conversation_s_line_outlives_a_turn_that_waits_for_hours():
+    """It was kept an hour: a message sent later then ran beside the one still waiting for Opus."""
+    from meshpipeline.adapters.pipeline_execution import talk_order
+    assert talk_order.LINE_TTL_S == lost_talk.ATTEMPT_TTL_S >= 24 * 3600

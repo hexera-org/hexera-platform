@@ -19,17 +19,17 @@
  * the rest of the intake, and goes when the run starts (viewer/intake_view.js).
  */
 import { cardFlow, onCardFlow } from "../core/card_flow.js";
-import { amendGeometryCheck, getEdgeHealth, getGeometrySkin, getPlanSizes, getShellSurface, getThickness } from "../api/endpoints.js";
+import { amendGeometryCheck, getEdgeHealth, getGeometrySkin, getPlanSizes, getThickness } from "../api/endpoints.js";
 import { esc } from "../core/format.js";
 import { get as getState } from "../core/state.js";
 import { applyFlow, bindAxis, bindUnit, changedAnswers, chatOnly, CLOSED, extentAlong, followOpenings, followSuggestion,
   drawnFarField, followUnit, formHtml, goesOnLater, noteDrawn, markConfirmed, readExternal, readForm, rowHtml, shown, sizeWords, tableHead, unitOf } from "../render/geometry_form.js";
-import { bindFeaPanel, bindMeasure, effectiveMeshAs, feaHolds, feaPanelHtml, featureOf, followPartPanel, partPanelHtml, followAssembly, followClean, followMeasure,
-  followMeshAs, followReading, readFeaForm, interfaceMarks, lightSpotRow, shellLegendHtml, shellMarks, showsShell, wallColour } from "../render/fea_form.js";
+import { bindFeaPanel, bindMeasure, feaHolds, feaPanelHtml, featureOf, followPartPanel, partPanelHtml, followAssembly, followClean, followMeasure,
+  followSurface, followReading, readFeaForm, interfaceMarks, lightSpotRow } from "../render/fea_form.js";
 import { bindThermalPanel, partDetails, thermalPanelHtml, watts } from "../render/thermal_form.js";
 import { openingTools, plainName, rimOf, roleName } from "./openings.js";
 import { circleThrough, clickIndex, firstHit, snapAt } from "./open_ends.js";
-import { KEPT_TOKEN, attachView, bindStage, hitOn, isClick, pickAt, ready as facePickReady } from "./face_pick.js";
+import { KEPT_TOKEN, attachView, bindStage, hitOn, isClick, pickAt, ready as facePickReady, seenAt } from "./face_pick.js";
 import { b64f32, b64u32, loadVtk } from "./scene/vtk_load.js";
 import { mountCanvas } from "./scene/canvas.js";
 import { fitBounds } from "./scene/fit.js";
@@ -70,8 +70,6 @@ const body = () => themeRgb("--part-body", BODY_FALLBACK);
 const AMBIENT = 0.22, DIFFUSE = 0.76, SPECULAR = 0.06;
 const EDGE = [0.31, 0.31, 0.29];
 const SEL = [0.886, 0.173, 0.173];
-// SHSTAGE-4: where the plates do not meet, along the mid-surface's open edges (a muted red)
-const SHELL_OPEN = [0.85, 0.33, 0.29];
 
 /** One flat dot of a fixed size on screen at a point: a ruler's end, a rim point being traced. A
  *  dot, never a ball sized to the part, so it stays the same size at any zoom. */
@@ -91,13 +89,11 @@ function markWords(h) {
   return String(h.shape || h.type || "").replace(/_/g, " ");
 }
 /** A mark's kind, for its look: a hot spot, a join (where parts touch, or across a small gap), or a
- *  problem the user should see (parts that pass into each other, plates that do not meet), or a
- *  region the shell leaves out. */
+ *  problem the user should see (parts that pass into each other). */
 function markKind(type) {
   const t = String(type || "");
-  if (t === "interface_overlap" || t === "shell_open") return "k-problem";
+  if (t === "interface_overlap") return "k-problem";
   if (t.startsWith("interface_")) return "k-join";
-  if (t === "shell_solid") return "k-solid";
   return "k-spot";
 }
 
@@ -714,7 +710,7 @@ function initScene(sessionId, box, surf, p) {
      user zooms in. ONLY WHAT THE STEP IS ABOUT IS SHOWN: the openings of a flow part always (naming
      them is the step); an FEA part's marks only while their lines show in the panel - the joins and
      small gaps in their always-open section, the hot spots once their type is opened (they are
-     refined automatically: nothing to answer), what is not in the shell once its fold is opened - and
+     refined automatically: nothing to answer) - and
      any line pointed at or chosen. Pointing at a type's line shows that type's marks for as long. */
   const panel = box.querySelector(".gc-panel");
   const form = panel.querySelector(".gc-form");
@@ -803,9 +799,9 @@ function initScene(sessionId, box, surf, p) {
       if (on) { tr.scrollIntoView({ block: "nearest" }); const inp = tr.querySelector(".gc-name"); if (inp && !inp.disabled) inp.focus({ preventScroll: true }); } });
     rw.render();
   }
-  /* AN FEA PART'S MARKS (the server's fea.measure, FEA build step 3, with the assembly's joins and the
-     shell's regions in the same shape): a mark on every hole, fillet, notch and sharp inside corner
-     the mesh will be refined at, every place two parts meet, every region not in the shell. Shown
+  /* AN FEA PART'S MARKS (the server's fea.measure, FEA build step 3, with the assembly's joins
+     in the same shape): a mark on every hole, fillet, notch and sharp inside corner
+     the mesh will be refined at, every place two parts meet. Shown
      only - a mark lights its line in the panel and nothing more. Its tag and what it is show beside
      it when it is pointed at or chosen. */
   let spots = [];
@@ -821,8 +817,7 @@ function initScene(sessionId, box, surf, p) {
     const c = h.at_mm.map((v) => v / 1000);
     const type = String(h.type || "");
     const el = document.createElement("div");
-    el.className = "fea-spot " + markKind(type) + (type.startsWith("interface_") ? " fea-itf" : "")
-      + (type.startsWith("shell_") ? " fea-shell-pin " + type : "");
+    el.className = "fea-spot " + markKind(type) + (type.startsWith("interface_") ? " fea-itf" : "");
     el.dataset.spot = String(h.id);
     el.setAttribute("aria-label", `${h.id}: ${markWords(h)}`);
     const words = markWords(h) + (h.capped ? ", refinement capped" : "");
@@ -840,53 +835,6 @@ function initScene(sessionId, box, surf, p) {
     lightSpotRow(panel, id);
   }
   if (p.hot_spots) setSpots(p.hot_spots);
-
-  /* SHSTAGE-4: THE MID-SURFACE over the part (cad/shell_preview overlay.json), each triangle coloured by
-     the wall it stands for on the muted ramp the panel's legend shows, and the open edges as red marks.
-     Shown while the effective choice is Shell: the part turns see-through so the surface inside reads. */
-  let shellActors = [], shellOn = false;
-  function clearShell() { shellActors.forEach((a) => ren.removeActor(a)); shellActors = []; }
-  function setShell(ov, k) {
-    clearShell();
-    if (!ov || !ov.xyz) { rw.render(); return; }
-    const s = (Number(k) || 1) / 1000;
-    const xyz = b64f32(ov.xyz), tri = b64u32(ov.tri), wall = b64f32(ov.wall);
-    const pts = new Float32Array(xyz.length); for (let i = 0; i < xyz.length; i++) pts[i] = xyz[i] * s;
-    const nt = tri.length / 3, polys = new Uint32Array(nt * 4), cols = new Uint8Array(nt * 3);
-    for (let t = 0; t < nt; t++) {
-      polys[t * 4] = 3; polys[t * 4 + 1] = tri[t * 3]; polys[t * 4 + 2] = tri[t * 3 + 1]; polys[t * 4 + 3] = tri[t * 3 + 2];
-      const c = wallColour(wall[t], ov.t_min, ov.t_max);
-      cols[t * 3] = Math.round(c[0] * 255); cols[t * 3 + 1] = Math.round(c[1] * 255); cols[t * 3 + 2] = Math.round(c[2] * 255);
-    }
-    const pd = vtk.Common.DataModel.vtkPolyData.newInstance();
-    pd.getPoints().setData(pts, 3); pd.getPolys().setData(polys);
-    pd.getCellData().setScalars(vtk.Common.Core.vtkDataArray.newInstance({ name: "wall", values: cols, numberOfComponents: 3 }));
-    const mp = vtk.Rendering.Core.vtkMapper.newInstance(); mp.setInputData(pd);
-    mp.setScalarModeToUseCellData(); mp.setColorModeToDirectScalars();
-    const ac = vtk.Rendering.Core.vtkActor.newInstance(); ac.setMapper(mp); ac.setPickable(false);
-    const pr = ac.getProperty(); pr.setAmbient(0.35); pr.setDiffuse(0.7); pr.setSpecular(0.05);
-    ren.addActor(ac); shellActors.push(ac);
-    const open = (ov.open_at_mm || []).filter((q) => q && q.length === 3);
-    if (open.length) {
-      const opd = vtk.Common.DataModel.vtkPolyData.newInstance();
-      opd.getPoints().setData(Float32Array.from(open.flat().map((v) => v * s)), 3);
-      const verts = new Uint32Array(open.length * 2); open.forEach((_q, i) => { verts[i * 2] = 1; verts[i * 2 + 1] = i; });
-      opd.getVerts().setData(verts);
-      const omp = vtk.Rendering.Core.vtkMapper.newInstance(); omp.setInputData(opd);
-      const oac = vtk.Rendering.Core.vtkActor.newInstance(); oac.setMapper(omp); oac.setPickable(false);
-      // flat dots of a fixed size on screen, like every other mark (never shaded balls)
-      const op = oac.getProperty(); op.setColor(...SHELL_OPEN); op.setPointSize(4); op.setLighting(false);
-      ren.addActor(oac); shellActors.push(oac);
-    }
-    showShell(shellOn);
-  }
-  function showShell(on) {
-    shellOn = !!on;
-    const drawn = shellOn && shellActors.length > 0;
-    shellActors.forEach((a) => a.setVisibility(drawn));
-    skins.forEach((sk) => sk.actor.getProperty().setOpacity(drawn ? 0.22 : 1));
-    rw.render();
-  }
 
   /* LOOK INTO A MOUTH - the close-up the pictures had, now a camera move: from outside, straight
      down the opening's normal, framed on it */
@@ -1213,7 +1161,7 @@ function initScene(sessionId, box, surf, p) {
   host.addEventListener("pointerup", (e) => {
     if (toolAtDown || addMode || measuring || !facePickReady() || e.button > 0 || !isClick(downXY, [e.clientX, e.clientY])) return;
     if (e.target && e.target.closest && e.target.closest(".vm,.vm-group,.vt,.v-ov,.gs-legend")) return;
-    pickAt(hitOn(clicksNow(), rayAt(e.clientX, e.clientY)));
+    pickAt(seenAt(hitOn(clicksNow(), rayAt(e.clientX, e.clientY)), host, cam));
   }, true);
 
   /* MEASURING: two clicks on the part draw a thin line between them, a dot at each end and the
@@ -1686,7 +1634,7 @@ function initScene(sessionId, box, surf, p) {
   window._vdbg = window._vdbg || {};
   window._vdbg["gstage:" + sessionId] = {
     pins: () => pins.length, spots: () => spots.map((s) => s.id), selected: () => sel,
-    shell: () => ({ actors: shellActors.length, shown: shellOn && shellActors.length > 0 }), select, look, diag, add, addAt, rayAt, remove, iso,
+    select, look, diag, add, addAt, rayAt, remove, iso,
     tracing: () => (trace ? trace.length : null), adding: () => addMode, arm: (on) => setAddMode(!!on),
     measuring: () => measuring, measured: () => measuredNow(), measureAt, screenOf,
     openings: () => (p.openings || []).map((o) => Number(o.id)),
@@ -1738,7 +1686,7 @@ function initScene(sessionId, box, surf, p) {
   };
   return {
     stop: () => { clearTimeout(sizesTimer); clearTimeout(healthTimer); clearTimeout(thickTimer); detachPick(); watch.disconnect(); ports.stop(); marks.stop(); overlay.stop(); canvas.ro.disconnect(); clearDecor(); clearMeasure(); if (health) health.stop(); if (sizes) sizes.stop(); if (thick) thick.stop(); if (lit) lit.stop(); document.removeEventListener("keydown", onKey); delete window._vdbg["gstage:" + sessionId]; },
-    rebind, sayOpenings: (text) => ports.say(text, { ms: 8000 }), refresh: refreshExternal, setSpots, setShell, showShell, loadHealth, loadSizes,
+    rebind, sayOpenings: (text) => ports.say(text, { ms: 8000 }), refresh: refreshExternal, setSpots, loadHealth, loadSizes,
     hasSizes: () => !!sizes, loadThickness, hasThickness: () => !!thick, lightFaces,
   };
 }
@@ -1780,7 +1728,7 @@ export async function openPartView(sessionId, d, opts) {
   settleIntake(box);
   await drawWhenAble(box, sessionId, (surf) => { scene = initScene(sessionId, box, surf, p); }, "part", opts.drawAgainMs);
   return {
-    release, settle: () => settleIntake(box), awaitsShell: () => false,
+    release, settle: () => settleIntake(box), awaitsSurface: () => false,
     // VIEW-1: the part drawn before the check landed asks for its Health once the full reading is stored
     update: (d2) => {
       if (!d2) return;
@@ -1844,7 +1792,7 @@ async function openFeaStage(sessionId, d, confirm, opts) {
   const f = d.fea || {};
   // the scene draws stickers from the proposal's openings: an FEA part has none, but it has the
   // hot spots its measurement found (shown, never edited)
-  const marks = () => [...((f.measure && f.measure.hot_spots) || []), ...interfaceMarks(f.assembly), ...shellMarks(f.shell)];
+  const marks = () => [...((f.measure && f.measure.hot_spots) || []), ...interfaceMarks(f.assembly)];
   const p = { ...(d.proposal || {}), openings: [], hot_spots: marks() };
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
@@ -1865,22 +1813,6 @@ async function openFeaStage(sessionId, d, confirm, opts) {
   holdIntake(box, stopAll);
   const release = () => { if (intakeBox() === box) endIntake(); else stopAll(); };
   const panel = box.querySelector(".fea-panel");
-  /* SHSTAGE-4: the mid-surface is fetched once the shell check is ready, and shown only when the user's words
-     asked for a shell (the server's view says "shell"; a plain solid has no view and draws nothing). THE CHECK
-     TAKES MINUTES and the user may have pressed Proceed long before: the part stays in this one viewer until
-     the run starts, so the surface is drawn there whenever it lands - by the choice SETTLED at Proceed (the
-     confirmation's fea_mesh_as). Its legend is the panel's shell section. */
-  let overlay = null, fetching = false, missed = false, settledAs = "";
-  const effective = () => (closed && settledAs ? settledAs : effectiveMeshAs(f.shell));
-  const meshAsChanged = () => { if (scene) scene.showShell(showsShell(effective())); };
-  async function loadOverlay() {
-    const s = f.shell;
-    if (overlay || fetching || !s || s.state !== "ready" || !s.overlay) return;
-    fetching = true;
-    try { overlay = await getShellSurface(sessionId); } catch (e) { missed = true; console.warn("mid-surface not drawn:", e && e.message); }
-    fetching = false;
-    if (overlay && scene && box.isConnected) { scene.setShell(overlay, s.scale); meshAsChanged(); }
-  }
   const fea = bindFeaPanel(panel, f, p, {
     confirm: (body, edits) => confirm(body, edits),
     done: () => { closed = true; settleIntake(box); },
@@ -1896,7 +1828,6 @@ async function openFeaStage(sessionId, d, confirm, opts) {
   panel.addEventListener("fea-fold", (e) => { if (String((e.detail || {}).key || "").startsWith("spots:")) litFeatures(); });
   await drawWhenAble(box, sessionId, (surf) => {
     scene = initScene(sessionId, box, surf, p);
-    loadOverlay();
     // VIEW-2: a plan already made when the stage opens can be shown on the part at once
     if (f.plan && f.plan.state !== "sizing") scene.loadSizes();
     // VIEW-3: so can the walls of a part already measured (their face map also lights a Features row's faces)
@@ -1944,9 +1875,7 @@ async function openFeaStage(sessionId, d, confirm, opts) {
       // each line followed on its own: one that cannot be drawn never keeps the others stale (26 Oct: the
       // clean check was redrawn and the parts' joints were not)
       const follow = (fn) => { try { return !!fn(); } catch (e) { console.warn("FEA stage: not redrawn", e); return false; } };
-      // ANSWERED (here, on the card or in the chat): what was settled at Proceed is what the run meshes
-      const was = settledAs;
-      if (d2 && d2.confirmed) { closed = true; settledAs = String(d2.confirmed.fea_mesh_as || "") || settledAs; }
+      if (d2 && d2.confirmed) closed = true;             // answered (here, on the card or in the chat)
       if (d2 && d2.fea) { Object.assign(f, d2.fea); follow(() => followClean(panel, f)); }
       const movedA = !!a && follow(() => followAssembly(panel, a));
       // VIEW-2: the plan is ready - its sizes can be shown on the part, answered or not (the stage goes on by itself
@@ -1954,30 +1883,21 @@ async function openFeaStage(sessionId, d, confirm, opts) {
       if (scene && !scene.hasSizes() && d2 && d2.fea && d2.fea.plan && d2.fea.plan.state !== "sizing") scene.loadSizes();
       // VIEW-3: the part is measured - its walls can be shown on it, answered or not
       if (scene && !scene.hasThickness() && m && m.measured) scene.loadThickness();
-      // SHSTAGE-2: the shell check lands minutes after the stage opened (or a shell is asked for later) - the
-      // shell row and its marks follow
-      const movedS = !!(d2 && d2.fea && d2.fea.shell) && follow(() => followMeshAs(panel, d2.fea.shell, meshAsChanged));
+      // a surface file's line: it says it is being read, then what it is
+      if (d2 && d2.fea && d2.fea.surface) follow(() => followSurface(panel, d2.fea.surface));
       // (a unit the chat settled redraws the lengths too: the size, the wall and each feature's range)
       const movedM = follow(() => followMeasure(panel, m || f.measure, p, null));
       if (movedM) litFeatures();
-      const moved = movedM || movedA || movedS;
+      const moved = movedM || movedA;
       if (moved) {
         p.hot_spots = marks();
         if (scene) scene.setSpots(p.hot_spots);
       }
-      if (movedS) { loadOverlay(); meshAsChanged(); } else if (settledAs !== was) meshAsChanged();
       if (go) go.kick();
     },
     isNaming: () => false,
-    /** Whether the watch should go on once the check itself is done: a shell asked for, its check still at work (or
-     *  its surface still to fetch) and the viewer still on the page - while the panel is open, for the shell row to
-     *  follow it; after Proceed, only when the settled choice draws the mid-surface. */
-    awaitsShell: () => {
-      const s = f.shell;
-      if (!box.isConnected || !s || !showsShell(effectiveMeshAs(s))) return false;
-      const pending = s.state === "measuring" || (s.state === "ready" && !!s.overlay && !overlay && !missed);
-      return pending && (!closed || showsShell(effective()));
-    },
+    /** Whether the watch should go on once the check itself is done: the file is still being read as a surface. */
+    awaitsSurface: () => box.isConnected && !closed && (f.surface || {}).state === "measuring",
     /** Whether the watch should go on after Proceed for a view the stage cannot ask for yet: the Sizes view while the
      *  plan is still sizing, the Thickness view while the part's measurement is still to come, with the part still on the page -
      *  the stage asks once they land, and only the watch can tell it so (once asked, the stage keeps asking by itself

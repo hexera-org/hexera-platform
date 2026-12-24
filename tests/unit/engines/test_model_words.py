@@ -71,29 +71,6 @@ def test_an_ask_the_model_applied_is_not_told_not_applied():
     assert MRT.not_taken([rows], no) == [rows]
 
 
-def test_a_hex_ask_is_judged_on_the_delivered_model():
-    from meshpipeline.engines import mesh_requirements as MR
-    from meshpipeline.engines import promises as PK
-
-    (row,) = PK.treatment_rows(SPEC, REC)
-    assert row["met"] is True and MR.bucket(row) == MR.MET
-    assert row["delivered"] == "swept hex mesh: 60,452 hexahedra and 448 wedges (99% hexahedra)"
-    assert "10-node tetrahedra" not in MR.line(row) and "could not be made" not in MR.line(row)
-    allhex = {**REC, "bodies_made": {"Part_1": {"mesh": "swept hexahedra", "hexa": 69504, "penta": 0}}}
-    assert PK.treatment_rows(SPEC, allhex)[0]["delivered"] == "swept hex mesh: 69,504 hexahedra, no wedges"
-    part = {**REC, "bodies_made": {"Part_1": {"mesh": "hex + tet fallback", "hexa": 3000, "tetra": 9000,
-                                              "pyramids": 120}}}
-    (row,) = PK.treatment_rows(SPEC, part)
-    assert row["met"] is None and row["differently"] and MR.bucket(row) == MR.DIFFERENTLY
-    assert "3,000" in row["delivered"] and "9,000 tetrahedra" in row["delivered"]
-    tets = {**REC, "bodies_made": {"Part_1": {"mesh": "tetrahedra (fallback)", "tetra": 9000,
-                                              "fallback": "no prism part"}}}
-    (row,) = PK.treatment_rows(SPEC, tets)
-    assert row["differently"] and row["delivered"] == "meshed with tetrahedra instead: no prism part"
-    gone = {**REC, "bodies_made": {"Part_1": {"treatment": "solid_hex"}}}
-    assert PK.treatment_rows(SPEC, gone)[0]["met"] is False
-
-
 def test_the_sweeps_direction_is_said_in_plain_words():
     assert MRT.along_words({"sweep_axis": [0, 0, 1.0]}) == " The hexahedra are stacked along Z."
     turned = MRT.along_words({"sweep_axis": [1.0, 0, 0], "prism_notes": ["Swept along X, not along the largest ..."]})
@@ -135,7 +112,7 @@ def test_a_models_shell_named_copies_are_not_offered_and_its_plan_has_no_plate_d
 
 
 def test_a_brick_mesh_is_counted_in_bricks_on_the_review_and_the_viewer(tmp_path):
-    """NOTE-spec28 (dev, 11 Dec, jobs 992b5b19 / 5b31b186): "Passed - 69,504 shell elements" in the review panel and
+    """NOTE-spec28 (dev, 11 Dec): "Passed - 69,504 shell elements" in the review panel and
     "69,504 shell elements" under the viewer, on a mesh of bricks."""
     from meshpipeline.contracts.narration import count_noun, quality_facts
     from meshpipeline.engines import shell_delivery as SD
@@ -176,7 +153,7 @@ def test_the_engine_step_names_the_brick_engine_on_a_hex_ask():
 
 
 def test_the_reviewer_is_told_a_brick_model_is_a_solid_mesh_of_bricks(tmp_path):
-    """NOTE-spec29 (dev, 11 Dec, job 5b31b186): the reviewer was told "This is a SHELL mesh the user asked for: plate
+    """NOTE-spec29 (dev, 11 Dec): the reviewer was told "This is a SHELL mesh the user asked for: plate
     elements on the part's mid-surface" about 7,775 bricks, and its notes - shown to the user - said the delivery was
     "shell mid-surfaces rather than the requested solid mesh" and named "Model_Part_1_solid" and "Face_k groups"."""
     from meshpipeline.engines import fea_review

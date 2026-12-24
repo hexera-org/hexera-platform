@@ -42,6 +42,7 @@ import math
 import re
 import time
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 from meshpipeline.application import card_details as DETAILS
@@ -79,8 +80,14 @@ SETTINGS: dict[str, tuple[str, str, str, str, str, dict[str, Any] | None]] = {
     "part.file": ("Part", "File", "", "", "", None),
     "part.flow": ("Part", "Flow", "", "", "", None),
     "part.reference": ("Part", "Reference length", "", "", "mm", {"gt": 0}),
+    "part.up": ("Part", "Up", "", "", "", None),
+    "part.air": ("Part", "Air box", "", "", "", None),
+    "part.holes": ("Openings", "Plate holes", "", "", "", None),
     "part.opening": ("Openings", "Opening", "", "", "", None),
+    "part.gaps": ("Openings", "Close gaps up to", "", "", "mm", {"min": 0}),
     "mesher": ("Mesher", "Mesher", "", "", "", None),
+    "mesh_as": ("Mesher", "Mesh as", "mesh_as", "as", "", None),
+    "mesh_as.thickness": ("Mesher", "Sheet thickness", "mesh_as", "thickness_mm", "mm", {"gt": 0}),
     "volume_mesher": ("Mesher", "Volume mesher", "volume_mesher", "algorithm", "", None),
     "elements.kind": ("Elements", "Element type", "elements", "kind", "", None),
     "elements.order": ("Elements", "Order", "elements", "order", "", None),
@@ -107,7 +114,7 @@ SETTINGS: dict[str, tuple[str, str, str, str, str, dict[str, Any] | None]] = {
 #: the ways a flow can run, as set_flow takes them
 _FLOWS = ("+x", "-x", "+y", "-y", "+z", "-z")
 #: the per-place keys (a setting of a command that names its places)
-_PLACED = ("part.opening", "size.local", "refinement", "refinement.points_per_circle", "refinement.through_thickness",
+_PLACED = ("part.opening", "mesh_as", "mesh_as.thickness", "size.local", "refinement", "refinement.points_per_circle", "refinement.through_thickness",
            "layers.count", "layers.first", "layers.growth", "layers.total")
 #: a limit's metric -> (label, operator, unit, range). The quality ones are engineer/controls.QUALITY_LIMITS (each kept
 #: within what its check takes); "elements" is the count target (aimed at, never exact: "~").
@@ -122,8 +129,13 @@ LIMITS: dict[str, tuple[str, str, str, dict[str, Any]]] = {
 }
 COUNT = "elements"
 BASE = "size.base"
+#: what the base size is round a body: its cells grow away from it to the far field's own largest (in a part it is the
+#: size of every cell not asked finer, as in a solid)
+ON_THE_BODY = "Size on the body"
 #: a place that is the whole part, in words
 WHOLE = "Whole part"
+#: the two heights a stack of layers can be given by: the one set last is the one built
+_HEIGHTS = {"layers.first": "layers.total", "layers.total": "layers.first"}
 #: the words of a solver file the FEA route writes, by its suffix
 FILE_WORDS = {"inp": "Abaqus / CalculiX .inp", "bdf": "Nastran .bdf", "cdb": "Ansys .cdb", "msh": "gmsh .msh",
               "unv": "I-DEAS universal .unv", "k": "LS-DYNA .k", "med": "MED", "cgns": "CGNS"}
@@ -171,7 +183,7 @@ def _last(controls: list[dict[str, Any]], op: str, where: Any = None, *, any_whe
     return None
 
 
-def _group_names(controls: Any) -> dict[str, str]:
+def group_names(controls: Any) -> dict[str, str]:
     """The user's / Opus's group names: the places' key -> the name (op group)."""
     names: dict[str, str] = {}
     for c in controls or []:
@@ -216,6 +228,12 @@ def _setting(key: str, value: Any, *, editable: bool, allowed: list[dict] | None
     return row
 
 
+def base_label(form: dict[str, Any]) -> str:
+    """The base size's name on this card: round a body it is the size on the body alone."""
+    goal = form.get("goal") or {}
+    return ON_THE_BODY if goal.get("analysis") == "cfd" and goal.get("flow") == "external" else SETTINGS[BASE][1]
+
+
 def _limit(metric: str, value: Any, *, removable: bool = True, label: str = "", op: str = "", unit: str = "") -> dict:
     spec = LIMITS.get(metric)
     return {"metric": metric, "label": label or (spec[0] if spec else metric), "op": op or (spec[1] if spec else "<="),
@@ -252,12 +270,31 @@ def plan_line_off(text: str, controls: Any, was: Any, since: Any = ()) -> str:
     """WHAT THE PLAN'S LINE STILL SAYS THAT THE COMMANDS DO NOT, in words; "" when they agree. The line is Opus's text,
     written beside its commands (`was`: as they were then), and no code reads its words: only a number that was set when
     it was written and is set nowhere now, or a choice the user changed on the card after it (`since`: those Saves, in
-    words - 22 Dec, two openings changed on the part and the line above them still named the old ones), makes an older
+    words, and what is set otherwise about the part - 22 Dec, two openings changed on the part and the line above them
+    still named the old ones), makes an older
     line say one mesh while another is built."""
     if not str(text or "").strip():
         return ""
     gone = _gone(str(text), _set_numbers(was), _set_numbers(controls)) if was is not None else []
-    return "; ".join([*(f"{_clean(v)} is not set any more" for v in gone), *(f"changed on the card: {w}" for w in since or ())])
+    return "; ".join([*(f"{_clean(v)} is not set any more" for v in gone), *(f"changed since: {w}" for w in since or ())])
+
+
+def numbers_not_set(text: str, form: dict[str, Any], part: dict[str, Any] | None = None) -> list[str]:
+    """THE NUMBERS A PLAN'S LINE SAYS THAT ITS CARD DOES NOT (a wall size was in the line, among no command and
+    not on the card; the mesh had another there, and the run ended short of a thing nobody had set).
+    The card is every row, limit and closed line of `form`, and the part's and the far field's own (`part`); a length
+    counts in the unit the line gives it in."""
+    from meshpipeline.application import card_part as CARD
+    from meshpipeline.engineer import numbers as NUM
+    form = with_live(form, CARD.live_rows(None, form, part))
+    on: list[float] = []
+    for r in [*(form.get("settings") or []), *DETAILS.rows(form), *(form.get("limits") or [])]:
+        got = [*NUM.values(r.get("value"))]
+        on += [*got, *NUM.values(r.get("place")), *NUM.values(r.get("lengths_mm"))]
+        if r.get("unit") == "mm" or r.get("lengths_mm"):
+            on += [v * k for v in (*got, *NUM.values(r.get("lengths_mm"))) for k in (1e-3, 0.1, 1e3)]
+    on += [v for d in form.get("details") or [] for i in d["items"] for v in NUM.values(i.get("place"))]
+    return list(dict.fromkeys(NUM.unknown(str(text or ""), on)))
 
 
 def plan_line(s: dict[str, Any]) -> str:
@@ -265,6 +302,93 @@ def plan_line(s: dict[str, Any]) -> str:
     built)."""
     text = str(s.get("card_plan") or "").strip()
     return "" if plan_line_off(text, s.get("controls"), s.get("card_plan_controls"), s.get("card_plan_since")) else text
+
+
+#: the card's row that is Opus's own line about the plan; every other thing on the card is a row of its form
+PLAN_LINE = "Plan"
+#: the rows that say what makes the mesh, not what the mesh is
+ENGINES = ("mesher", "volume_mesher")
+
+
+def without_line(row: dict[str, Any]) -> dict[str, Any]:
+    """The card without Opus's line about it: what the line may speak of has changed, and the rows say the plan."""
+    form = row.get("form")
+    return {**row, "rows": [r for r in row.get("rows") or [] if not r or r[0] != PLAN_LINE],
+            "form": {**form, "goal": {**(form.get("goal") or {}), "text": ""}} if form else form}
+
+
+def said_rows(form: dict[str, Any] | None) -> list[list[str]]:
+    """THE FORM IN WORDS, a [label, value] row each: every setting with its place, the limits, the closed lines and the
+    files. What Opus is told the card says, and what the conversation keeps of a card that was started."""
+    form = form or {}
+    out = [[f"{r.get('label')}, {r['place']}" if r.get("place") and r["place"] != WHOLE else str(r.get("label")),
+            _choice_label(r, r.get("value")) + (f" ({r['assumed']})" if r.get("assumed") else "")]
+           for r in form.get("settings") or [] if r.get("value") not in (None, "")]
+    out += [[str(x.get("label")), f"{_OP_WORDS.get(str(x.get('op')), x.get('op'))} {_said_value(x.get('value'), str(x.get('unit') or ''))}"]
+            for x in form.get("limits") or []]
+    out += [[str(d.get("label")), str(d.get("says"))] for d in form.get("details") or []]
+    files = [str(o.get("label")) for o in form.get("outputs") or [] if o.get("ticked")]
+    return [*out, *([["Files", ", ".join(files)]] if files else [])]
+
+
+def told_rows(row: dict[str, Any] | None, session_id: str = "") -> list[list[Any]]:
+    """THE CARD AS ITS PAGE DRAWS IT, a [label, value, by_user] row each: Opus's line while it stands, then every row, the
+    part's own and a flow's direction, ground and far field among them (application/card_part.live_rows); of a card that was
+    started, what it said when its Proceed was pressed. `by_user`: the user set that value on the card and it still stands.
+    What Opus is told of the card in any turn, a build's too, is this. Never raises: the kept rows then."""
+    from meshpipeline.application import card_part as CARD
+    if not row:
+        return []
+    form = row.get("form") or {}
+    own = [[str(r[0]), str(r[1])] for r in row.get("rows") or [] if isinstance(r, list | tuple) and len(r) >= 2]
+    record = [list(r) for r in (row.get("record") or {}).get("rows") or [] if len(r) >= 2]
+    if not form.get("settings"):
+        return [[a, b, False] for a, b, *_ in record or own]
+    mine: set[str] = set()
+    try:
+        part = row.get("part") if row.get("kind") == "plan" else CARD.part_of(str(session_id)) if session_id else None
+        shown = with_live(form, CARD.live_rows(None, form, part))
+        mine = _set_by_user(shown, session_id)
+        if row.get("kind") in ("study", "family"):
+            from meshpipeline.application import card_builds as BUILDS
+            shown = BUILDS.page(form, CARD.live_rows(None, form, part))
+        form = shown
+    except Exception:  # noqa: BLE001 - the rows as they are kept, without the ones read beside them
+        logger.warning("card form: the card's rows were not read as drawn - session=%s", session_id, exc_info=True)
+    return [[a, b, a in mine] for a, b, *_ in record or [*own, *said_rows(form)]]
+
+
+def _set_by_user(form: dict[str, Any], session_id: str) -> set[str]:
+    """The labels of the rows whose value is the one the user's own Save gave them (the saved log): one Opus set anew since
+    is Opus's."""
+    last: dict[str, Any] = {}
+    for change in _log(session_id) if session_id else []:
+        for op in change.get("ops") or []:
+            at = f"limit:{op['metric']}" if op.get("metric") else setting_id(str(op["key"]), op.get("where")) if op.get("key") else ""
+            if at:
+                last[at] = op.get("value")
+
+    def stands(r: dict[str, Any]) -> bool:
+        said, now = last.get(str(r.get("id"))), r.get("value")
+        a, b = _num(said), _num(now)
+        return str(said) == str(now) if a is None or b is None else a == b
+    rows = [r for r in form.get("settings") or [] if r.get("id") in last and stands(r)]
+    limits = [x for x in form.get("limits") or [] if x.get("id") in last and stands(x)]
+    return {r[0] for r in said_rows({"settings": rows, "limits": limits})}
+
+
+def record_of(row: dict[str, Any], form: dict[str, Any] | None) -> dict[str, Any] | None:
+    """WHAT A CARD SAID WHEN ITS PROCEED WAS PRESSED, kept with it: Opus's line while it still holds (a Save takes it
+    off), then the form in words as it was on screen (`form`: with the rows read live). `short`: its one line, closed.
+    None for a card whose rows are not a form's."""
+    from meshpipeline.application.card_details import row_words
+    if form is None or not form.get("settings"):
+        return None
+    line = [r for r in row.get("rows") or [] if r and r[0] == PLAN_LINE]
+    # (what it is made of and how fine; which mesher makes it is in the rows)
+    own = [r for r in form["settings"] if not str(r.get("key")).startswith("part.") and r.get("key") not in ENGINES and not r.get("assumed")]
+    return {"rows": [*line, *said_rows(form)],
+            "short": line[0][1] if line else ", ".join(w for w in map(row_words, own[:6]) if w)}
 
 
 # ----------------------------------------------------------------------------------------------- the plan's form
@@ -303,10 +427,13 @@ def _outputs(engine: str, controls: list[dict[str, Any]]) -> list[dict[str, Any]
 
 def options(key: str, purpose: str, flow: str = "") -> list[dict[str, Any]]:
     """What a setting with a choice may be ([] for one that takes a number): `purpose` "fea" or "cfd", and a flow's way."""
+    from meshpipeline.engineer import mesh_as as MA
     from meshpipeline.engineer.routes.gmsh_fea import ELEMENT_KINDS, VOLUME_MESHERS
-    return {"mesher": lambda: _engines(purpose, flow),
+    return {"mesh_as": lambda: [_choice(k, v) for k, v in (MA.KINDS if purpose == "fea" else MA.FLOW_KINDS).items()],
+            "mesher": lambda: _engines(purpose, flow),
             "volume_mesher": lambda: [_choice(k, {"hxt": "HXT"}.get(k, k.capitalize())) for k in VOLUME_MESHERS],
-            "elements.kind": lambda: [_choice(k, k.replace("_", " ").capitalize()) for k in ELEMENT_KINDS],
+            # (a solid's and a sheet's: _as_meshed leaves the ones that what the part is meshed as has)
+            "elements.kind": lambda: [_choice(k, k.replace("_", " ").capitalize()) for k in (*ELEMENT_KINDS, *MA.SHEET_ELEMENTS)],
             "elements.order": lambda: [_choice(1, "Linear"), _choice(2, "Quadratic")],
             "refinement": lambda: [_choice(True, "On"), _choice(False, "Off")],
             "flow.direction": lambda: [_choice(d, d.replace("-", "\u2212")) for d in _FLOWS],
@@ -318,12 +445,93 @@ def _gmsh_rows(ctl: list[dict[str, Any]], facts: Any) -> list[dict[str, Any]]:
     route's own answers)."""
     from meshpipeline.engineer.routes.gmsh_fea import DEFAULT_ORDER, ELEMENT_KINDS, default_mesher
     vm, el = (_last(ctl, op, any_where=True) or {} for op in ("volume_mesher", "elements"))
-    return [_setting("volume_mesher", str(vm.get("algorithm") or default_mesher(facts)), editable=True,
-                     allowed=options("volume_mesher", "fea")),
+    return [{**_setting("volume_mesher", str(vm.get("algorithm") or default_mesher(facts)), editable=True,
+                        allowed=options("volume_mesher", "fea")), **({} if vm.get("algorithm") else {"unset": True})},
             _setting("elements.kind", str(el.get("kind") or ELEMENT_KINDS[0]), editable=True,
                      allowed=options("elements.kind", "fea")),
             _setting("elements.order", int(_num(el.get("order")) or DEFAULT_ORDER), editable=True,
                      allowed=options("elements.order", "fea"))]
+
+
+def _wall(facts: Any, part: str) -> float | None:
+    """A part's own wall, mm, when all of its walls are one thickness (the scene's measured faces); None when they differ
+    or none was measured."""
+    rows = [f for f in (facts.get("faces") or [] if isinstance(facts, dict) else [])
+            if _num(f.get("thickness_mm")) and (part == "all" or part in (f.get("parts") or []))]
+    if not rows:
+        return None
+    rows.sort(key=lambda f: float(f["thickness_mm"]))
+    area = [float(f.get("area_mm2") or 0.0) for f in rows]
+    half, at = sum(area) / 2, 0.0
+    mid = float(rows[-1]["thickness_mm"])
+    for f, a in zip(rows, area, strict=True):
+        at += a
+        if at >= half:
+            mid = float(f["thickness_mm"])
+            break
+    near = sum(a for f, a in zip(rows, area, strict=True) if abs(float(f["thickness_mm"]) - mid) <= 0.05 * mid)
+    return float(f"{mid:.4g}") if near >= 0.8 * sum(area) else None
+
+
+def _mesh_as_rows(ctl: list[dict[str, Any]], facts: Any, place: Any) -> list[dict[str, Any]]:
+    """WHAT THE PART IS MESHED AS (engineer/mesh_as): the whole part's row, one for every part set by itself, and the
+    sheet's thickness beside each that is a sheet - the one set, else the CAD's own wall."""
+    from meshpipeline.engineer import mesh_as as MA
+    mine = [c for c in ctl if c.get("op") == "mesh_as"]
+    if not any(c.get("where") == ["all"] for c in mine):
+        mine = [{"op": "mesh_as", "where": ["all"], "as": MA.SOLID}, *mine]
+    rows = []
+    for c in mine:
+        where = list(c.get("where") or ["all"])
+        rows.append(_setting("mesh_as", str(c.get("as") or MA.SOLID), editable=True, where=where, place=place(where),
+                             allowed=options("mesh_as", "fea")))
+        given = _num(c.get("thickness_mm"))
+        wall = given or (_wall(facts, where[0]) if len(where) == 1 else None)
+        if wall is not None:
+            rows.append({**_setting("mesh_as.thickness", wall, editable=True, where=where, place=place(where)),
+                         **({} if given else {"unset": True})})
+    return rows
+
+
+#: what a row keeps for the card's own use: `unset` - nobody set it, it says what is built with nothing set
+ROW_KEPT = ("set_value", "shown_for", "unset")
+
+
+def _within(row: dict[str, Any], allowed: Any) -> None:
+    """The row's value among those this kind of mesh has: the one set comes back with a kind that has it (nothing else on
+    the card changes when "Mesh as" does)."""
+    if "set_value" in row and row["value"] == row.get("shown_for"):
+        row["value"] = row["set_value"]
+    row.pop("set_value", None)
+    row.pop("shown_for", None)
+    if row["value"] not in allowed:
+        row["set_value"], row["shown_for"], row["value"] = row["value"], next(iter(allowed)), next(iter(allowed))
+
+
+def _as_meshed(rows: list[dict[str, Any]], held: list[dict[str, Any]]) -> None:
+    """The rows that follow what the part is meshed as, put right in place: a thickness beside a solid goes to `held`; an
+    all-sheet part has no volume mesher and its elements are quads or triangles, first order."""
+    from meshpipeline.engineer import mesh_as as MA
+    from meshpipeline.engineer.routes.gmsh_fea import ELEMENT_KINDS
+    kinds = {_where_key(r.get("where")): r["value"] for r in rows if r["key"] == "mesh_as"}
+    if not kinds:
+        return
+    flat = set(kinds.values()) <= {MA.SHEET, MA.LEAVE_OUT, *MA.PLANE}
+    for r in list(rows):
+        if r["key"] == "mesh_as" and r.get("where") == ["all"]:
+            r["allowed"] = [k for k in r["allowed"] if k["value"] != MA.LEAVE_OUT]
+        elif (r["key"] == "mesh_as.thickness" and kinds.get(_where_key(r.get("where"))) not in (*MA.THIN, *MA.PLANE)) \
+                or (r["key"] == "volume_mesher" and flat):
+            rows.remove(r)
+            held.append(r)
+        elif r["key"] == "elements.kind":
+            allowed = MA.SHEET_ELEMENTS if flat else ELEMENT_KINDS
+            r["allowed"] = [_choice(k, k.replace("_", " ").capitalize()) for k in allowed]
+            _within(r, allowed)
+        elif r["key"] == "elements.order":
+            linear = flat and not set(kinds.values()) & set(MA.PLANE)
+            r["allowed"] = [_choice(1, "Linear")] + ([] if linear else [_choice(2, "Quadratic")])
+            _within(r, [1] if linear else [1, 2])
 
 
 def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str = "") -> dict[str, Any]:
@@ -336,7 +544,7 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
     purpose = "cfd" if str(purpose or "").startswith("cfd") else "fea"
     engine = str(s.get("engine") or "")
     ctl = effective(one_size(list(s.get("controls") or []))[0])
-    names = _group_names(s.get("controls"))
+    names = {**(s.get("names") or {}), **group_names(s.get("controls"))}
     parts = {str(p.get("id")) for p in (facts.get("parts") or [] if isinstance(facts, dict) else []) if isinstance(p, dict)}
 
     def place(where: Any) -> str:
@@ -348,10 +556,18 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
                             "add_local_size": False, "variables": [], "outputs": []}
     el = _last(ctl, "elements", any_where=True) or {}
     if purpose == "fea":
+        settings += _mesh_as_rows(ctl, facts, place)
         settings += _gmsh_rows(ctl, facts)
     elif el.get("kind"):
         # (a flow mesh's cell shapes come with its engine: said where they are asked for, not changed here)
         settings.append(_setting("elements.kind", str(el["kind"]), editable=False))
+    if purpose == "cfd":
+        from meshpipeline.engineer.mesh_as import SOLID
+        flat = _last(ctl, "mesh_as", any_where=True) or {}
+        settings.append(_setting("mesh_as", str(flat.get("as") or SOLID), editable=True, where=["all"], place=place(["all"]),
+                                 allowed=options("mesh_as", "cfd")))
+        if _num(flat.get("thickness_mm")):
+            settings.append(_setting("mesh_as.thickness", _num(flat["thickness_mm"]), editable=True, where=["all"], place=place(["all"])))
     if purpose != "fea":
         # (set all the same: named as not used, `_fit`. Flow cells are linear)
         vm = _last(ctl, "volume_mesher", any_where=True) or {}
@@ -362,7 +578,7 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
         op, where = c.get("op"), c.get("where")
         if op == "size" and _num(c.get("size_mm")) is not None:
             if where == ["all"]:
-                settings.append(_setting("size.base", _num(c["size_mm"]), editable=True))
+                settings.append({**_setting(BASE, _num(c["size_mm"]), editable=True), "label": base_label(form)})
             else:
                 settings.append(_setting("size.local", _num(c["size_mm"]), editable=True, where=where,
                                          place=place(where), removable=True))
@@ -376,7 +592,7 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
                                ("refinement.through_thickness", "elements_through_thickness")):
                 if _num(c.get(field)) is not None:
                     settings.append(_setting(key, int(_num(c[field]) or 0), editable=True, where=w, place=place(w)))
-        elif op == "layers" and _num(c.get("count")) is not None:
+        elif op == "layers":
             for key in ("layers.count", "layers.first", "layers.growth", "layers.total"):
                 v = _num(c.get(SETTINGS[key][3]))
                 if v is not None:
@@ -408,15 +624,16 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
 
 
 def with_commands(form: dict[str, Any], s: dict[str, Any], facts: Any) -> dict[str, Any]:
-    """The form with everything else the plan's record holds (application/card_details)."""
+    """The form with everything else the plan's record holds (application/card_details); the ground's way up is the part's
+    row (card_part.ground_up)."""
     ctl = effective(list(s.get("controls") or []))
-    return _fit({**form, "commands": [copy.deepcopy(c) for c in ctl if DETAILS.shown(c)],
-                 "about": DETAILS.about(facts, _group_names(s.get("controls")))})
+    return _fit({**form, "commands": [copy.deepcopy(c) for c in ctl if DETAILS.shown(c) or c.get("op") == "ground"],
+                 "about": DETAILS.about(facts, {**(s.get("names") or {}), **group_names(s.get("controls"))})})
 
 
 # --------------------------------------------------------------------------- the rows of the mesher chosen
 #: kept on the card's record for a change of mesher, never sent to the page (page_form)
-KEPT = ("other", "places", "order", "earlier", "commands", "about")
+KEPT = ("other", "places", "order", "earlier", "commands", "about", "varies")
 #: what a card from an older version said that nothing takes now (application/card_older)
 NOT_USED_NOW = "Not used any more: {what}."
 #: how the ground names the far field's one distance up and down
@@ -425,7 +642,14 @@ ABOVE, ABOVE_AND_BELOW = "Above", "Above and below"
 
 def page_form(form: dict[str, Any]) -> dict[str, Any]:
     """The form as the page is sent it (contracts/workspace.CardForm)."""
-    return {k: v for k, v in form.items() if k not in KEPT}
+    out = {k: v for k, v in form.items() if k not in KEPT}
+    # (what a row had before "Mesh as" changed is the card's own memory: _within)
+    def sent(rows: Any) -> list[dict[str, Any]]:
+        return [{k: v for k, v in r.items() if k not in ROW_KEPT} for r in rows or []]
+    out["settings"] = sent(form.get("settings"))
+    if form.get("details"):         # (a study's and a family's builds say the same rows inside their lines)
+        out["details"] = [{**d, "items": [{**i, "rows": sent(i["rows"])} for i in d["items"]]} for d in form["details"]]
+    return out
 
 
 def _mesher(form: dict[str, Any]) -> tuple[str, str, Any]:
@@ -433,7 +657,11 @@ def _mesher(form: dict[str, Any]) -> tuple[str, str, Any]:
     from meshpipeline.engineer import settable as ST
     row = _row_of(form, "mesher", None) or {}
     engine = str(row.get("value") or "")
-    return engine, _choice_label(row, engine), ST.of(engine, str((form.get("goal") or {}).get("flow") or ""))
+    table = ST.of(engine, str((form.get("goal") or {}).get("flow") or ""))
+    if table is not None and "mesh_as.thickness" in table.rows:
+        rows = [*form["settings"], *((form.get("other") or {}).get("settings") or [])]
+        table = ST.meshed_as(table, (str(r["value"]) for r in rows if r["key"] == "mesh_as"))
+    return engine, _choice_label(row, engine), table
 
 
 def _kind_of(row: dict[str, Any], places: dict[str, str]) -> str:
@@ -475,10 +703,14 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     held = form.get("other") or {}
     places = form.get("places") or {}
     mine = [r for r in form["settings"] if r["key"] == "mesher" or r["key"].startswith("part.")]
+    from meshpipeline.engines.registry import builds_fea_solid
+    solid = builds_fea_solid(engine)
     rows = [*(r for r in form["settings"] if r not in mine), *(held.get("settings") or [])]
     limits = [*form["limits"], *(held.get("limits") or [])]
     if table is not None and "volume_mesher" in table.rows and not any(r["key"] == "volume_mesher" for r in rows):
         rows += _gmsh_rows([], None)
+    if solid and not any(r["key"] == "mesh_as" for r in rows):
+        rows += _mesh_as_rows([], None, lambda where: places.get(_where_key(where)) or place_words(where))
     # (the order the commands were set in, kept beside the rows: each layer command's rows stay together, and the last
     # one set is the one made on the whole wall)
     at = form["order"] = list(dict.fromkeys([*(form.get("order") or []), *(setting_id(r["key"], r.get("where")) for r in rows)]))
@@ -486,6 +718,13 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
                              at.index(setting_id(r["key"], r.get("where")))))
     out = [r for r in rows if table is None or _not_used(r, rows, table, places)]
     kept = [r for r in rows if r not in out]
+    # (a flow is 3D unless it was set 2D: nothing is left out on a mesher that makes 3D alone)
+    # (nor is what nobody set: it only says what would be built)
+    beside: list[dict[str, Any]] = []
+    if solid:
+        _as_meshed(kept, beside)
+    aside = [r for r in (*out, *beside) if r.get("unset") or r["key"].startswith("mesh_as") and r["value"] in ("solid", None)]
+    out = [r for r in (*out, *beside) if r not in aside]
     for r in kept:
         if r.get("where") is not None:
             r["place"] = WHOLE if SETTINGS[r["key"]][2] in table.whole \
@@ -502,7 +741,7 @@ def _fit(form: dict[str, Any]) -> dict[str, Any]:
     form["settings"] = [*mine, *kept]
     form["limits"] = [lim for lim in limits if keeps(lim)]
     gone = [lim for lim in limits if not keeps(lim)]
-    form["other"] = {"settings": out, "limits": gone}
+    form["other"] = {"settings": [*out, *aside], "limits": gone}
     form["details"], unused = DETAILS.lines(form.get("commands") or [], form.get("about"), table)
     form["left_out"] = " ".join(x for x in (_left_out(name, table, out, gone, places, unused), NOT_USED_NOW.format(
         what=", ".join(form["earlier"])) if form.get("earlier") else "") if x)
@@ -542,8 +781,8 @@ def _choices(form: dict[str, Any], table: Any) -> list[dict[str, Any]]:
     metrics = [m for m in LIMITS if m in table.limits or (m == COUNT and table.count)]
     out = [{**_limit_choice(m), "range": _limit_range(form, m)} for m in metrics if m not in have]
     if _row_of(form, BASE, None) is None:
-        _stage, label, _op, _field, unit, rng = SETTINGS[BASE]
-        out.append({"metric": BASE, "label": label, "op": "==", "unit": unit, "range": dict(rng or {})})
+        _stage, _label, _op, _field, unit, rng = SETTINGS[BASE]
+        out.append({"metric": BASE, "label": base_label(form), "op": "==", "unit": unit, "range": dict(rng or {})})
     return out
 
 
@@ -558,16 +797,25 @@ def with_live(form: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     mine = [*({**r, **beside.get(r["key"], {})} for r in form.get("settings") or []),
             *(r for r in rows if not r["key"].startswith("part."))]
     last = [r for r in mine if r["key"].startswith(("flow.", "ground", "domain."))]
-    settings = [*(r for r in rows if r["key"].startswith("part.")), *(r for r in mine if r not in last),
+    settings = [*(r for r in rows if r["key"].startswith("part.")), *_in_order([r for r in mine if r not in last]),
                 *sorted(last, key=lambda r: _nth(r["key"]))]
-    return finish({**form, "settings": copy.deepcopy(settings)})
+    # (a base size the card shows is not one more to add)
+    offered = [c for c in form.get("limit_choices") or [] if c["metric"] != BASE or not any(r["key"] == BASE for r in rows)]
+    return finish({**form, "limit_choices": offered, "settings": copy.deepcopy(settings)})
+
+
+def _in_order(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The plan's rows with the ones read beside them: each stack of layers together, its count first."""
+    stacks = list(dict.fromkeys(_where_key(r.get("where")) for r in rows if r["key"].startswith("layers.")))
+    return sorted(rows, key=lambda r: (_nth("layers.count"), stacks.index(_where_key(r.get("where"))), _nth(r["key"]))
+                  if r["key"].startswith("layers.") else (_nth(r["key"]), 0, 0))
 
 
 def _without_live(form: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
     """The form as kept on the card: the rows read live go, but a default the user changed is the plan's now."""
-    read = {setting_id(r["key"], r.get("where")): r["value"] for r in rows if "value" in r}
+    read = {setting_id(r["key"], r.get("where")): (r["value"], bool(r.get("assumed"))) for r in rows if "value" in r}
     return finish({**form, "settings": [r for r in form["settings"] if not r["key"].startswith("part.")
-                                        and not (r["id"] in read and read[r["id"]] == r.get("value"))]})
+                                        and read.get(r["id"], ()) != (r.get("value"), bool(r.get("assumed")))]})
 
 
 def setting_id(key: str, where: Any = None) -> str:
@@ -601,9 +849,11 @@ def finish(form: dict[str, Any]) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------------- a study's and a family's
-def study_form(study: dict[str, Any], *, points: int | None = None) -> dict[str, Any]:
+def study_form(study: dict[str, Any], *, points: Sequence[dict[str, Any]] = (), of: dict[str, Any] | None = None) -> dict[str, Any]:
     """A STUDY'S FORM, from its record: its aim, its limits (field, op, value), what it varies (from, to; count: the
-    first round's builds, when it has them)."""
+    first round's builds, when it has them), and what every build of that round uses (`points`: their briefs, `of`:
+    card_builds.plan_of)."""
+    from meshpipeline.application import card_builds as BUILDS
     from meshpipeline.application import study_lead as LEAD
     aim = study.get("aim") or None
     goal: dict[str, Any] = {"text": str(study.get("name") or "")}
@@ -624,14 +874,17 @@ def study_form(study: dict[str, Any], *, points: int | None = None) -> dict[str,
             continue
         label, unit = LEAD.label(str(v["field"]))
         variables.append({"name": str(v["field"]), "label": label, "from": _clean(lo), "to": _clean(hi),
-                          "count": int(points) if points else None, "unit": unit, "editable": False})
-    return finish({"version": 1, "goal": goal, "settings": [], "limits": limits, "limit_choices": [],
+                          "count": len(points) or None, "unit": unit, "editable": False})
+    form = finish({"version": 1, "goal": goal, "settings": [], "limits": limits, "limit_choices": [],
                    "add_local_size": False, "variables": variables, "outputs": []})
+    return BUILDS.with_builds(form, [(f"Mesh {n}", p.get("commands") or []) for n, p in enumerate(points, 1)], of)
 
 
-def family_form(pay: dict[str, Any]) -> dict[str, Any]:
+def family_form(pay: dict[str, Any], *, builds: Sequence[tuple[str, Any]] = (), of: dict[str, Any] | None = None) -> dict[str, Any]:
     """A FAMILY'S FORM, from its proposal (version_service.propose_family's payload): the size from the coarse to the
-    fine mesh (or, with no size set, every size's scale), and how many meshes."""
+    fine mesh (or, with no size set, every size's scale), how many meshes, and what each is built with (`builds`: a level's
+    name and its commands, `of`: card_builds.plan_of)."""
+    from meshpipeline.application import card_builds as BUILDS
     plan = [m for m in pay.get("plan") or [] if isinstance(m, dict) and _num(m.get("scale")) is not None]
     variables = []
     if plan:
@@ -643,8 +896,9 @@ def family_form(pay: dict[str, Any]) -> dict[str, Any]:
         else:
             variables.append({"name": "scale", "label": "Every size ×", "from": round(lo, 6), "to": round(hi, 6),
                               "count": len(plan), "unit": "", "editable": False})
-    return finish({"version": 1, "goal": {"text": str(pay.get("set") or pay.get("name") or "")}, "settings": [],
-                   "limits": [], "limit_choices": [], "add_local_size": False, "variables": variables, "outputs": []})
+    return BUILDS.with_builds(finish({
+        "version": 1, "goal": {"text": str(pay.get("set") or pay.get("name") or "")}, "settings": [], "limits": [],
+        "limit_choices": [], "add_local_size": False, "variables": variables, "outputs": []}), builds, of)
 
 
 # ------------------------------------------------------------------------------------------------ the edit ops
@@ -690,6 +944,8 @@ def _places(where: Any) -> list[str]:
 
 
 def _said_value(v: Any, unit: str = "") -> str:
+    if v is None:
+        return "automatic"
     if isinstance(v, bool):
         return "on" if v else "off"
     if isinstance(v, (int, float)):
@@ -757,7 +1013,9 @@ def edit_form(form: dict[str, Any], ops: Any, *, kind: str,
     bad: list[dict[str, Any]] = []
     ids = [_op_row_id(raw) for raw in ops]
     # (the mesher last: a value is checked against the rows the user saw)
-    for i, raw in sorted(enumerate(ops), key=lambda x: isinstance(x[1], dict) and x[1].get("key") == "mesher"):
+    for i, raw in sorted(enumerate(ops), key=lambda x: (
+            isinstance(x[1], dict) and x[1].get("key") == "mesher",
+            not isinstance(x[1], dict) or x[1].get("key") != "mesh_as" or x[1].get("where") != ["all"])):
         try:
             op = copy.deepcopy(_check_op(raw))
             words = {"set": _set, "add_limit": _add_limit, "remove_limit": _remove_limit,
@@ -776,18 +1034,25 @@ def edit_form(form: dict[str, Any], ops: Any, *, kind: str,
         if sets[key]:
             i, gone = sets[key][-1], _take_off(new, other)
             done[i] = (done[i][0] + (f" (instead of the {gone})" if gone else ""), done[i][1])
+    # (and of a stack's first layer and its whole height)
+    for i, op in [(i, op) for i, (_w, op) in done.items() if op["op"] == "set" and op["key"] in _HEIGHTS]:
+        other = _HEIGHTS[op["key"]]
+        if not any(o["op"] == "set" and o["key"] == other and o.get("where") == op["where"] for _w, o in done.values()):
+            op["instead"], gone = True, _take_off(new, other, op["where"])
+            done[i] = (done[i][0] + (f" (instead of the {gone})" if gone else ""), op)
     bad += _impossible(new, {setting_id(str(op.get("key")), op.get("where")) if op["op"] == "set" else ids[i]: i
                              for i, (_w, op) in done.items()}, ids, part or {})
     if bad:
         raise RowErrors(sorted(bad, key=lambda r: r["op"]))
-    new = _fit(new)
+    # (what nobody set is worked out again for the card as it is now)
+    new = _fit({**new, "settings": [r for r in new["settings"] if not r.get("assumed")]})
     for i, (words, op) in done.items():
         if op.get("key") == "mesher" and new["left_out"]:
             done[i] = (f"{words}. {new['left_out']}", op)
     said, norm = [done[i][0] for i in sorted(done)], [done[i][1] for i in sorted(done)]
     goal = new.get("goal") or {}
     was, now = (({r["id"]: float(r["value"]) for r in [*(f.get("settings") or []), *(f.get("limits") or []), *DETAILS.rows(f)]
-                  if r.get("id") and not isinstance(r.get("value"), bool) and _num(r.get("value")) is not None})
+                  if r.get("id") and not r.get("assumed") and not isinstance(r.get("value"), bool) and _num(r.get("value")) is not None})
                 for f in (form, new))
     if goal.get("text") and (_gone(str(goal["text"]), was, now) or any(map(DETAILS.in_words, norm))):
         goal["text"] = ""          # (it may say what the user just changed: the rows say the plan)
@@ -798,11 +1063,17 @@ def edit_form(form: dict[str, Any], ops: Any, *, kind: str,
 ONE_SIZE = "Set the base size or the element count, not both: they set the same thing."
 
 
-def _take_off(form: dict[str, Any], what: str) -> str:
-    """The base size (BASE) or the count (COUNT) off the form, in words; "" when it was not on it."""
-    held = [r for r in form["settings"] if r["key"] == what] + [lim for lim in form["limits"] if lim["metric"] == what]
-    form["settings"] = [r for r in form["settings"] if r["key"] != what]
+def _take_off(form: dict[str, Any], what: str, where: Any = None) -> str:
+    """The base size (BASE), the count (COUNT) or one height of a stack (`where`) off the form, in words; "" when nobody had
+    set it."""
+    def it(r: dict[str, Any]) -> bool:
+        return r["key"] == what and (where is None or r.get("where") == where)
+    held = [r for r in form["settings"] if it(r) and not r.get("assumed")] + [lim for lim in form["limits"] if lim["metric"] == what]
+    form["settings"] = [r for r in form["settings"] if not it(r)]
     form["limits"] = [lim for lim in form["limits"] if lim["metric"] != what]
+    aside = form.get("other") or {}
+    if aside.get("settings"):
+        form["other"] = {**aside, "settings": [r for r in aside["settings"] if not it(r)]}
     return " ".join(f"{r['label'].lower()} of {_said_value(r['value'], r.get('unit') or '')}" for r in held)
 
 
@@ -820,8 +1091,11 @@ def _stack_height(first: float, n: int, growth: float) -> float:
 def _impossible(form: dict[str, Any], set_now: dict[str, int], ids: list[str], part: dict[str, Any]) -> list[dict]:
     """THE VALUES NO MESH OF THIS PART CAN HAVE, each said on a row this Save set: a size as big as the part, layers
     taller than the cells they stand on or than the room there is, more cells than the biggest machine holds. `part`:
-    {"size_mm": [x, y, z], "opening_mm": the narrowest inlet or outlet}; what is not known is not checked."""
+    {"size_mm": [x, y, z], "opening_mm": the narrowest inlet or outlet}; what is not known is not checked, nor is a size the
+    mesher picks by itself (it follows what was set)."""
     from meshpipeline.contracts.mesh_machine import ceiling_cells
+    form = {**form, "settings": [r for r in form["settings"] if r.get("value") is not None and not (
+        r.get("assumed") and r["key"] in (BASE, *_HEIGHTS))]}
     out: list[dict[str, Any]] = []
     long = max((float(v) for v in part.get("size_mm") or []), default=0.0)
     flow = (form.get("goal") or {}).get("analysis") == "cfd"
@@ -890,6 +1164,18 @@ def _set(form: dict[str, Any], op: dict[str, Any]) -> str:
         form["order"] = [*(i for i in at if i not in mine), *(i for i in at if i in mine)]
     was = row.get("value")
     row["value"] = v
+    row.pop("unset", None)
+    row.pop("assumed", None)
+    count = _row_of(form, "layers.count", op.get("where")) if key.startswith("layers.") else None
+    if count is not None and count.pop("assumed", None):
+        # (a stack the mesher had made by itself is set now: as many layers as the card showed)
+        op["count"] = count["value"]
+    if key == "part.up":
+        for c in (c for c in form.get("commands") or [] if c.get("op") == "ground" and c.get("up")):
+            c["up"] = v
+    if key == "mesh_as" and op["where"] == ["all"]:
+        # (said of the whole part: what was set part by part goes, as in the commands: actions)
+        form["settings"] = [r for r in form["settings"] if not r["key"].startswith("mesh_as") or r.get("where") == ["all"]]
     return f"{what}: {_choice_label(row, was)} → {_choice_label(row, v)}"
 
 
@@ -977,11 +1263,11 @@ def _add_base(form: dict[str, Any], op: dict[str, Any]) -> str:
     """A base size where there was none (a count was in force, or neither): the op is the row's own from here on."""
     if not any(c.get("metric") == BASE for c in form.get("limit_choices") or []):
         raise EditError("That limit is not one this card offers.")
-    v = _in_range(SETTINGS[BASE][5] or {}, op.get("value"), SETTINGS[BASE][1])
+    v = _in_range(SETTINGS[BASE][5] or {}, op.get("value"), base_label(form))
     op.clear()
     op.update({"op": "set", "key": BASE, "value": v})
-    form["settings"].append(_setting(BASE, v, editable=True))
-    return f"Added {SETTINGS[BASE][1].lower()}: {_said_value(v, unit='mm')}"
+    form["settings"].append({**_setting(BASE, v, editable=True), "label": base_label(form)})
+    return f"Added {base_label(form).lower()}: {_said_value(v, unit='mm')}"
 
 
 def _remove_limit(form: dict[str, Any], op: dict[str, Any]) -> str:
@@ -1074,7 +1360,7 @@ def save(session_id: str, card_id: str, revision: int, ops: Any, *,
     if row.get("state") == CR.STARTING:
         return CR.BUSY, row, None, ""
     if row.get("state") != CR.WAITING:
-        return CR.OLD, row, None, ""
+        return CR.AGAIN, row, None, ""      # (this very card was started: it has not changed)
     try:
         form, said, ops = edit_form(with_live(row.get("form") or {}, live or []), ops, kind=str(row.get("kind")),
                                     part=part)
@@ -1092,12 +1378,11 @@ def save(session_id: str, card_id: str, revision: int, ops: Any, *,
               "from_revision": int(row.get("revision") or 1), "revision": int(row.get("revision") or 1) + 1,
               "title": str(row.get("title") or ""), "at": now, "ops": ops, "said": said}
     # (the record has not taken it yet: the next plan Opus's turn puts up is always written - card_rule.put_up)
-    new = {**row, "revision": change["revision"], "at": now, "form": form, "finger": f"saved:{change['id']}",
+    # (Opus's line was written about the values as they were: from here on the rows say it alone)
+    new = {**without_line({**row, "form": form}), "revision": change["revision"], "at": now, "finger": f"{CR.SAVED}{change['id']}",
            **({"part": holds} if holds else {})}
-    if not _write_log(sid, [*_log(sid), change]):
-        return CR.BUSY, row, None, ""
-    if not CR._write(sid, new):
-        return CR.BUSY, row, None, ""
+    if not _write_log(sid, [*_log(sid), change]) or not CR._write(sid, new):
+        return "refused", row, None, NOT_KEPT
     CR.push_changed(sid)
     logger.info("card form: card %s saved by the user as revision %s (%s) - session=%s", new["id"], new["revision"],
                 change["id"], sid)
@@ -1105,6 +1390,7 @@ def save(session_id: str, card_id: str, revision: int, ops: Any, *,
 
 
 # ----------------------------------------------------------------------------------------- what Opus is told
+NOT_KEPT = "The card could not be saved just now. Nothing changed. Save again."
 SAVED_TOLD = ("THE USER SAVED THE CARD (nobody typed this: they changed “{title}” on the card and pressed Save; it is "
               "revision {revision} now). What changed: {said}. It is set in your commands (source from card), and what is "
               "about the part itself on the part check's stage: keep it "
@@ -1159,6 +1445,10 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
             key, field = ROWS_WERE[key], SETTINGS[ROWS_WERE[key]][3]
             if (_last(ctl, SETTINGS[key][2], any_where=True) or {}).get(field) is not None:
                 return []                    # (that one is what is built, and the card says so)
+        ground = _last(ctl, "ground", any_where=True) if key == "part.up" else None
+        if ground is not None:              # (the ground lies under the body: it turns with it)
+            c = _base(ctl, "ground", None, any_where=True)
+            return [("add", {**c, "up": op.get("value"), "sources": {**c["sources"], "up": src}})]
         if key.startswith("part.") or key not in SETTINGS:
             return []                       # (the part check's stage has it already; a setting there is no more)
         _stage, _label, cop, field, _unit, rng = SETTINGS[key]
@@ -1181,9 +1471,17 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         c[field] = int(n) if rng and rng.get("whole") and n is not None else v
         if rng is not None or key == "flow.direction":
             c["sources"][field] = src
+        if cop == "mesh_as":
+            c.setdefault("as", "solid")
+        if cop == "layers" and c.get("count") is None and op.get("count") is not None:
+            c["count"], c["sources"]["count"] = int(op["count"]), src
+        if key in _HEIGHTS and op.get("instead"):
+            c.pop(SETTINGS[_HEIGHTS[key]][3], None)
+            c["sources"].pop(SETTINGS[_HEIGHTS[key]][3], None)
         if not c["sources"]:
             c.pop("sources")
-        return [("add", c)]
+        whole = key == "mesh_as" and where == ["all"]
+        return [*([("remove", (cop, None))] if whole else []), ("add", c)]
     if name == "add_local_size":
         return [("add", {"op": "size", "where": list(op["where"]), "size_mm": op["value"],
                          "sources": {"size_mm": src}})]
@@ -1229,15 +1527,6 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
 def _remove(s: dict[str, Any], op: str, where: Any) -> None:
     s["controls"] = [c for c in s.get("controls") or [] if not (
         c.get("op") == op and (where is None or _where_key(c.get("where")) == _where_key(where)))]
-
-
-def mesher_now(session_id: str, s: dict[str, Any]) -> str:
-    """THE MESHER ON THE CARD: the last one saved on it that this record has not taken yet, else the record's own. A run
-    picks its route by it, before its session can take the Saves (engines/cfd_engineer.card_engine)."""
-    have = s.get("card_changes") or {}
-    saved = [op.get("value") for c in (_log(str(session_id)) if session_id else []) if c["id"] not in have
-             for op in c.get("ops") or [] if op.get("op") == "set" and op.get("key") == "mesher"]
-    return str((saved[-1] if saved else s.get("engine")) or "")
 
 
 def _engine(session: Any, name: str) -> str:
@@ -1338,5 +1627,5 @@ def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None
 
 
 __all__ = ["ABOVE", "ABOVE_AND_BELOW", "BASE", "COUNT", "EditError", "LIMITS", "LOG", "OPS", "RowErrors", "SAID", "SETTINGS", "actions", "changes",
-           "edit_form", "effective", "family_form", "finish", "mesher_now", "next_turn_words", "options", "page_form", "place_words", "plan_form", "plan_line",
+           "edit_form", "effective", "family_form", "finish", "next_turn_words", "options", "page_form", "place_words", "plan_form", "plan_line",
            "plan_line_off", "save", "setting_id", "study_form", "take", "untaken", "with_commands", "with_live"]

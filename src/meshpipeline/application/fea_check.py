@@ -135,7 +135,7 @@ def declared_clean(facts: dict | None, messages=None, *, opus: bool = False) -> 
 
     if opus:
         messages = None
-    if surface_check.is_surface(facts, messages):
+    if surface_check.is_surface(facts):
         return str((surface_check.clean_view(facts) or {}).get("clean_summary") or surface_check.DECLARED_CLEAN)
     # THE STAGE'S OWN LINE LEADS (fea_view clean_short): the Confirmed card and the stage say the same
     # thing about the same part - a part the stage flagged is never declared "clean", and one the check
@@ -169,10 +169,6 @@ NOT_SOLID = ("This is a surface, not a closed solid: {why}, so no solid can be m
 WAY_OUT_SOLID = ("To go on, upload the part as one closed solid (a STEP from your CAD, or a watertight "
                  "STL). If it is for a fluid flowing around or through it (CFD), the next message here is read "
                  "for that.")
-#: ... and ON A PART OPUS OWNS (application R3): no word formula to type - the file to upload, then Opus's own way on
-#: (engines/fea_engineer.NEXT_STEP: it reads the next message and puts its plan on the card)
-WAY_OUT_SOLID_OPUS = "To go on, upload the part as one closed solid (a STEP from your CAD, or a watertight STL)."
-UNREAD_WAY_OUT_OPUS = "To go on, upload the part as one closed solid (a STEP from your CAD)."
 _BREP_FORMATS = ("step", "stp", "iges", "igs", "brep", "3dm")  # a Rhino model is read as CAD
 
 
@@ -221,6 +217,45 @@ def problem_codes(facts: dict | None) -> set[str]:
     errors = {str(r.get("code")) for r in v.get("reasons") or []
               if isinstance(r, dict) and str(r.get("severity") or "error") == "error"}
     return errors - assembly_codes(facts)
+
+
+def _read_as(v: dict, flat: bool) -> str:
+    """What a surface was read as, by what the check counted: "The part is read as a flat section: 1 face, 6 edges, 2 holes."."""
+    m = v.get("measured") or {}
+    outlines = next(((r.get("details") or {}).get("outlines") for r in v.get("reasons") or []
+                     if isinstance(r, dict) and r.get("code") == "open_shell"), None)
+    counts = [(m.get("faces"), "face"), (m.get("edges"), "edge")]
+    if flat and m.get("faces") == 1 and outlines:
+        counts.append((outlines - 1, "hole"))                 # (one flat face: its outer edge, and its holes)
+    elif outlines:
+        counts.append((outlines, "open outline"))
+    said = ", ".join(f"{n:,} {one}{'s' if n != 1 else ''}" for n, one in counts if n)
+    return f"The part is read as {'a flat section' if flat else 'a surface, not a solid'}{': ' + said if said else ''}."
+
+
+def check_said(facts: dict | None) -> tuple[frozenset[str], bool | None, str]:
+    """The clean check as the run's check step says it: (the codes that are what this part is and no fault of it, clean without
+    them, its sentence without them). The check judges closed solids. A part read as a surface - flat, or a CAD file with no solid
+    whose faces do not close - has open edges and no volume by what it is (real Opus, 22 Dec: "not clean" over a healthy 2D
+    section), and an assembly its interference (assembly_codes). Pure."""
+    from meshpipeline.application.surface_check import SURFACE_REASONS, cad_without_solid
+    from meshpipeline.cad.validity import not_clean
+
+    v = (facts or {}).get("validity") or {}
+    reasons = [r for r in v.get("reasons") or [] if isinstance(r, dict) and r.get("code")]
+    flat = any(r["code"] == "flat" for r in reasons)
+    surface = flat or (cad_without_solid(facts) and not has_solid(facts))
+    own = assembly_codes(facts) | (SURFACE_REASONS if surface else frozenset())
+    left = [str(r.get("message") or r["code"]) for r in reasons if r["code"] not in own]
+    clean = v.get("clean") if isinstance(v.get("clean"), bool) else None
+    if len(left) == len(reasons) or clean is None:
+        return own, clean, str(v.get("summary") or "").strip()
+    if not left and v.get("complete") is False:
+        left = ["The check did not finish."]
+    said = [_read_as(v, flat)] if surface else []
+    if left or not surface:
+        said.append(not_clean(left) if left else "The geometry is clean.")
+    return own, not left, " ".join(said)
 
 
 def not_solid_message(facts: dict | None) -> str:
@@ -311,17 +346,17 @@ def blocker(facts: dict | None, messages=None, *, live: bool = True, opus: bool 
     conversation, for a shell or a thickness said after the check. SURF-18: a CAD file with no solid whose surface
     reading is still to come (`live`: the check is still running) waits ("surface_reading", no way out to give);
     one whose measurement ended with no reading says what stopped it ("surface_unread") - never "coming".
-    `opus`: A PART OPUS OWNS (engineer_chat.owns; decision 1, 20 Dec) - no word rule reads shell or a thickness: the
-    file's shape alone decides, and the gap's way on says to tell Opus about the part, never a word formula to type."""
+    `opus`: A PART OPUS OWNS (engineer_chat.owns) is never stopped here: what it is meshed as (solid, thin sheet, a mix,
+    2D) is a setting of its plan (engineer/mesh_as), Opus reads the shape itself, and a build that cannot be made says why."""
     from meshpipeline.application import surface_check
 
     if opus:
-        messages = None
-    if surface_check.is_surface(facts, messages):
         return "", "", ""
-    if surface_check.is_gap(facts, messages) and not has_solid(facts):
+    if surface_check.is_surface(facts):
+        return "", "", ""
+    if surface_check.is_gap(facts) and not has_solid(facts):
         return (surface_check.GAP_WORDS, "gap",
-                surface_check.GAP_WAY_OUT_OPUS if opus else surface_check.GAP_WAY_OUT)
+                surface_check.GAP_WAY_OUT)
     # MESH-1 (Areen, 24 Oct): only a file no closed solid can be read from stops here - a surface, or
     # nothing at all. A face crossing another, a fold, an open or invalid patch on a readable solid are
     # warnings (warnings()): the mesh is tried, and only a mesh that fails at that spot says
@@ -331,11 +366,7 @@ def blocker(facts: dict | None, messages=None, *, live: bool = True, opus: bool 
         if surface_check.reading_pending(facts, live=live):
             return surface_check.PENDING_WORDS, surface_check.PENDING_KIND, ""
         unread = surface_check.unread_why(facts, live=live)
-        if opus:
-            from meshpipeline.engines.fea_engineer import NEXT_STEP
-            way = f"{UNREAD_WAY_OUT_OPUS if unread else WAY_OUT_SOLID_OPUS} {NEXT_STEP}"
-        else:
-            way = surface_check.UNREAD_WAY_OUT if unread else WAY_OUT_SOLID
+        way = surface_check.UNREAD_WAY_OUT if unread else WAY_OUT_SOLID
         if unread:
             return surface_check.UNREAD_WORDS.format(why=unread), surface_check.UNREAD_KIND, way
         return surface, "surface", way
@@ -442,12 +473,13 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, opus: bool
            "clean": clean, "clean_summary": said, "single_part_only": blocked, "blocked_kind": kind, "way_out": way_out,
            "can_proceed": not (blocked or waiting), "waiting": waiting, "warnings": found,
            "measure": None if waiting else measure_view(facts),
-           "clean_short": surface_check.PENDING_SHORT if waiting else clean_line(facts, clean, blocked, found),
+           "clean_short": surface_check.PENDING_SHORT if waiting else
+           surface_check.CLEAN_SHORT if opus and not_solid_message(facts) else clean_line(facts, clean, blocked, found),
            "clean_details": details,
            # THE PANEL'S TITLE: an assembly is named after its file - the first part's own name would read as the
            # whole (a bolt's name over an 11-part assembly); "" leaves the stage its own
            "title": str((facts or {}).get("file_name") or "") if (body_count(facts) or 0) > 1 else "",
-           # ...and a one-part file whose part has no real name (a STEP writer's "UNIDENTIFIED_PRODUCT", live run 4)
+           # ...and a one-part file whose part has no real name (a STEP writer's "UNIDENTIFIED_PRODUCT")
            # is named after its file too
            "file_name": str((facts or {}).get("file_name") or "")}
     sewn = sewn_body_count(facts)
@@ -458,7 +490,7 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, opus: bool
     said_notes = [_said(n) for n in list((facts or {}).get("file_notes") or [])[:4] if str(n).strip()]
     if said_notes:
         out["file_notes"] = said_notes
-    if surface_check.is_surface(facts, messages):
+    if surface_check.is_surface(facts):
         # SURF-6: A SURFACE'S OPEN EDGES ARE ITS OWN - the check row says what the file is, not that it is broken;
         # and the solid measurement (a thinnest wall, hot spots to refine) is not said of a sheet: it has no wall
         # to measure, and its sizes are the shell rules'
@@ -927,7 +959,7 @@ def measure_view(facts: dict | None) -> dict | None:
     thick = dict(rec.get("thickness") or {})
     tap = thick.get("tapered") or {}
     if tap.get("min_mm") is not None and (thick.get("min_mm") is None or tap["min_mm"] < thick["min_mm"]):
-        # THE PART'S THINNEST WALL, a blade's included (live run 2, 15 Dec: a propeller's panel said the hub's 3.17 mm
+        # THE PART'S THINNEST WALL, a blade's included (a propeller's panel said the hub's 3.17 mm
         # beside blade tips 0.12-0.27 mm thick): a face the taper rule leaves unread, by its median wall
         thick.update(min_mm=tap["min_mm"], face=tap.get("face"), at_mm=tap.get("at_mm"))
     counts = {str(k): int(v) for k, v in (rec.get("counts") or {}).items()}
@@ -972,6 +1004,6 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
 __all__ = ["TRY_ANYWAY", "assembly_codes", "problem_codes", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
            "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
            "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
-           "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "WAY_OUT_SOLID_OPUS", "UNREAD_WAY_OUT_OPUS", "assembly_view",
+           "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "assembly_view",
            "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "fea_view",
            "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "opus_stage", "stage_route"]

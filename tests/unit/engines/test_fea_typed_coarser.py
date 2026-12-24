@@ -126,7 +126,7 @@ def test_the_result_says_the_size_measured_never_the_plan_beside_it():
 
 
 def test_the_size_for_the_whole_mesh_is_said_as_measured_too():
-    """Dev, 11 Dec, job 19ec1c38 (boss_two_sides, "hex mesh, 5 mm", handed to tetrahedra): the remark said "its
+    """Dev, 11 Dec, a job (boss_two_sides, "hex mesh, 5 mm", handed to tetrahedra): the remark said "its
     elements are meshed at 5 mm, and nothing in them finer than 1.83 mm" beside the row "elements are about 2.93 mm,
     finer than the 5 mm asked"."""
     plan = {"user_sizes": {"Part_1": {"whole": True, "min_m": 5 * MM, "max_m": 5 * MM, "asked": "5 mm elements",
@@ -141,7 +141,7 @@ def test_the_size_for_the_whole_mesh_is_said_as_measured_too():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# FAULT 9 on the real path (dev, 11 Dec, job 9239ff89, panels.step: faces picked on two bodies of an assembly, "3 mm
+# FAULT 9 on the real path (dev, 11 Dec, panels.step: faces picked on two bodies of an assembly, "3 mm
 # here", came out at 1.02 mm): two separate sheets staged as an upload, the size read for the picked face, the plan
 # made, and the mesh made on another machine from the payload alone (test_hex_to_solid._drive_on_a_mesh_machine).
 # ---------------------------------------------------------------------------------------------------------------------

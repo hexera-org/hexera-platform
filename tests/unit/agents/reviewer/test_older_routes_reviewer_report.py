@@ -1,4 +1,4 @@
-# Responsibility: Verify wave-6 A2 (reviewer_render): the older reviewer never speaks on Opus's run when no validated mesh reached it (R1), its non-verdict notes promise no "try again" (D1), a delivered mesh nobody reviewed leaves its plain line for the Mesh report and the report says it (R2), the report never says "Passed", "Passed with notes" or "Checked" for an unreviewed mesh, a missed floor or ask, or a mesh nothing was measured on (decisions 1 and 2), and the rules plan adds no curvature number of its own (D2).
+# Responsibility: Verify wave-6 A2 (reviewer_render): the older reviewer never speaks on Opus's run when no validated mesh reached it (R1), its non-verdict notes promise no "try again" (D1), a delivered mesh nobody reviewed leaves its plain line for the Mesh report and the report says it (R2), the report never says "Passed", "Delivered with notes" or "Checked" for an unreviewed mesh, a missed floor or ask, or a mesh nothing was measured on (decisions 1 and 2), and the rules plan adds no curvature number of its own (D2).
 # Boundaries: node_reviewer is driven directly over a temp workspace; no model, no publisher (a stub records what would be said). The report is rendered from payloads shaped as the viewer payload writes them.
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import types
 from html import unescape
 
 from tests.unit.agents.intake import kept_part as KP
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.pipeline import opus_run
@@ -16,7 +17,7 @@ from meshpipeline.render.mesh_report import NOT_REVIEWED_FILE, mesh_report_html
 
 # the run's kind, named (never kept by an empty purpose): a 2D flow on cfMesh's native 2D workflow is a kept route's
 # run; a typed 3D flow round a body and a 3D FEA solid are Opus's (engines/cfd_engineer.applies, fea_driver.applies)
-KEPT_2D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D"}
+KEPT_2D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D", **KEPT_UPLOAD}
 OPUS_3D_FLOW = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "3D"}
 OPUS_FEA_SOLID = {"engine": "gmsh", "purpose": "structural", "dimensionality": "3D"}
 
@@ -45,7 +46,7 @@ def _state(tmp_path, kind, owner, **over):
     real check and asserted - never written by hand."""
     s = {"job_id": "j", "openfoam_workspace": str(tmp_path), **kind,
          "mesh_manifest": {}, "engine_params": {}, "retry_count": 0,
-         "geometry": {"ref": KP.upload_ref("duct.step")},
+         "geometry": {"ref": KP.upload_ref("duct.ecxml")},
          "request_txt": "r", "review_brief_txt": "b", "user_id": "u"}
     s.update(over)
     assert opus_run.owner_of(s) == owner
@@ -160,7 +161,7 @@ def test_a_cfd_mesh_with_a_limit_or_an_ask_not_met_says_what_is_open():
     # its own non-deciding limit past its mark: notes (WORD-tmp1), and which one
     soft = {"key": "skew", "label": "Skewed faces", "gating": False, "ok_when": "<= 4", "measured": 9, "passed": False}
     text = _text(mesh_report_html(_cfd([_ROW, soft])))
-    assert "Passed with notes" in text and "Not met: Skewed faces." in text
+    assert "Delivered with notes" in text and "Not met: Skewed faces." in text
     # an ask of the user's own not met is never a pass with notes (decision 1)
     asked = {"rows": [{"asked": "5 prism layers", "delivered": "3 layers", "met": False}]}
     text = _text(mesh_report_html(_cfd([_ROW], asked=asked)))

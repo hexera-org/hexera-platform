@@ -10,11 +10,15 @@ command 1,500 s; then VMTK 3,000 s, multi-region snappy 3,000 s, gmsh CFD 1,500 
 3,600 s), and a run that was merely slow was cut and re-planned smaller or moved to another engine."""
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
-from contextvars import ContextVar
+from pathlib import Path
 
-#: The quiet after which a native mesher is stopped as stuck: no new output, no new stage.
-STALL_WINDOW_S = 900
+#: ONE SILENCE FOR EVERY MESHER AND EVERY PROGRAM BESIDE IT: nothing at all moves - no output, no processor time, no memory
+#: (sandbox/liveness) - for this long. A mesher waits on nothing outside itself, so it has stopped; one that works without a
+#: word is never stopped by it. The longest a whole surface stage took over 211 builds was 25.5 s (engineer/surface_watch).
+#: Well under the lease keeper's own window (application/lease_keeper): the stop is told before the job is given away.
+STALL_WINDOW_S = 300
 
 #: THE CLOUD RUN MESH JOB'S WALL: Cloud Run stops every run at its task timeout (deploy/gcp
 #: MESH_TIMEOUT_SECONDS 14,400 s) - a platform limit - less this margin to hand the result back.
@@ -33,103 +37,10 @@ def wall_s(machine: dict | None = None) -> int:
     return VM_WALL_S if (machine or {}).get("where") == "gce" else CLOUD_RUN_WALL_S
 
 
-#: THE RULE (docs/RULES.md CFDREQ-28, rulebook 112): a run that already holds a kept mesh hands it back inside its
-#: own time - the next engine's native run ends by the run's anchored deadline less HANDBACK_RESERVE_S, never at a
-#: machine's wall past it (abc 00025560: cfMesh ran into the wall clock and the kept mesh was lost).
-HANDBACK_RULE = "CFDREQ-28"
-#: What handing the kept mesh back takes after the stop: the executor, the review, the exports and the upload.
-HANDBACK_RESERVE_S = 1800
-#: The least a held native run is given (it still starts, and is stopped as a guard trip if it cannot finish).
-HANDBACK_MIN_S = 60
-#: The workspace file that holds the hand-back time (written by the builder when the run holds a kept mesh).
-HANDBACK_FILE = "handback_by.json"
-
-
-def hold_for_handback(workspace, by_epoch: float | None) -> None:
-    """Write (or, with None, remove) the time by which this attempt's native runs must end so a kept mesh can be
-    handed back (CFDREQ-28). Never raises."""
-    import json
-    from pathlib import Path
-    try:
-        p = Path(workspace) / HANDBACK_FILE
-        if by_epoch is None:
-            p.unlink(missing_ok=True)
-        else:
-            p.write_text(json.dumps({"by_epoch": float(by_epoch), "rule": HANDBACK_RULE}), encoding="utf-8")
-    except (OSError, TypeError, ValueError):
-        pass
-
-
-def handback_cap(workspace, *, now: float | None = None) -> int | None:
-    """The seconds a native run started now may take so the kept mesh is still handed back (CFDREQ-28): None when
-    the run holds no kept mesh (no HANDBACK_FILE)."""
-    import json
-    import time
-    from pathlib import Path
-    try:
-        by = float(json.loads((Path(workspace) / HANDBACK_FILE).read_text(encoding="utf-8"))["by_epoch"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    return max(HANDBACK_MIN_S, int(by - (time.time() if now is None else now)))
-
-
-#: TIME-27: set while a builder attempt that holds a kept mesh runs (agents/builder/agent). A context variable, so the
-#: worker threads the attempt starts carry it and the executor's own runs after the attempt do not.
-IN_HELD_ATTEMPT: ContextVar[bool] = ContextVar("in_held_attempt", default=False)
-
-
-def handback_passed(workspace, *, now: float | None = None) -> bool:
-    """TIME-27: whether this is a builder attempt holding a kept mesh (IN_HELD_ATTEMPT, CFDREQ-28's hold beside the
-    case) whose hand-back time has come: no native run of it starts any more - a thread of a stopped attempt that is
-    still working must not start one (contracts/mesh_execution.run_mesh). False when there is no hold, and outside
-    the attempt. Never raises."""
-    import json
-    import time
-    from pathlib import Path
-    if not IN_HELD_ATTEMPT.get():
-        return False
-    try:
-        by = float(json.loads((Path(workspace) / HANDBACK_FILE).read_text(encoding="utf-8"))["by_epoch"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-    return by <= (time.time() if now is None else now)
-
-
-def within_handback(workspace, seconds: int) -> int:
-    """TIME-27: `seconds`, no later than the kept mesh's hand-back time when the run holds one (CFDREQ-28) - the guard
-    of a whole attempt, not only of its native runs, so work outside a mesher (staging, a check, a step in this
-    process) cannot carry the run past the time the kept mesh must be handed back by. Never raises."""
-    try:
-        held = handback_cap(workspace)
-    except Exception:  # noqa: BLE001 - a question about the hold never stops an attempt
-        return int(seconds)
-    return int(seconds) if held is None else min(int(seconds), int(held))
-
-
 def wall_for(workspace) -> int:
-    """The wall for the run written in `workspace` (its mesh_machine.json, if any) - no later than the kept mesh's
-    hand-back time when the run holds one (CFDREQ-28, handback_cap)."""
+    """The wall for the run written in `workspace` (its mesh_machine.json, if any)."""
     from meshpipeline.contracts import mesh_machine
-    wall = wall_s(mesh_machine.read(workspace))
-    held = handback_cap(workspace)
-    wall = wall if held is None else min(wall, held)
-    # TIME-tmp1: and no later than this attempt's share of the flow run's one clock (contracts/run_clock)
-    from meshpipeline.contracts import run_clock
-    return run_clock.within_share(workspace, wall)
-
-
-def held_short_of_the_wall(workspace) -> bool:
-    """The run's cap is the kept mesh's hand-back time, or the attempt's share of the run's clock (TIME-tmp1), not the
-    machine's wall: a run stopped there is out of the run's time, and moving it to a bigger machine would only spend
-    more (CFDREQ-28)."""
-    from meshpipeline.contracts import mesh_machine, run_clock
-    wall = wall_s(mesh_machine.read(workspace))
-    held = handback_cap(workspace)
-    try:
-        share = run_clock.share_cap(workspace)
-    except Exception:  # noqa: BLE001 - a clock question never moves a run
-        share = None
-    return any(c is not None and c < wall for c in (held, share))
+    return wall_s(mesh_machine.read(workspace))
 
 
 def stopped_at_the_wall(result) -> bool:
@@ -138,23 +49,46 @@ def stopped_at_the_wall(result) -> bool:
     return isinstance(result, dict) and bool(result.get("timed_out")) and not result.get("stalled")
 
 
-def run_off_the_wall(workspace, run_once: Callable[[int], dict], *, engine: str, job_id: str = "") -> dict:
+def _went_on(workspace, kept) -> str:
+    """The next run of this case started from what the last one kept: `kept` is the engine's own account of it - `words`,
+    and `plan` for the case's `file` when the case has to say where to start. Returned as a sentence."""
+    if not isinstance(kept, dict) or not kept.get("words"):
+        return "Nothing of it was kept, so it started again from the beginning."
+    if kept.get("file"):
+        (Path(workspace) / str(kept["file"])).write_text(json.dumps(kept.get("plan") or {}))
+    return _sentence(kept["words"])
+
+
+def _sentence(words) -> str:
+    said = str(words or "").strip()
+    return said if not said else said[0].upper() + said[1:] + ("" if said[-1] in ".!?" else ".")
+
+
+def run_off_the_wall(workspace, run_once: Callable[[int], dict], *, engine: str, job_id: str = "",
+                     kept_by: Callable[[], dict | None] | None = None) -> dict:
     """RUN-5 AFTER A RUN, for any watched engine: `run_once(cap)` runs the case written in `workspace`
     with the wall of the machine it is on as its cap; a run that comes back stopped at the Cloud Run
     job's wall still working runs again, the same case, on the smallest VM that holds it (a run of its
     own - the machine joins its identity, application/native_submission) - nothing coarsened. What
     comes back is then finished, STUCK (`stalled`: no sign of life for STALL_WINDOW_S), or stopped at
-    even a VM's wall - and only those are the caller's to answer (a coarser case, another engine)."""
+    even a VM's wall - and only those are the caller's to answer.
+
+    THE BIGGER MACHINE MAKES NOTHING GOOD AGAIN: it goes on from the last step the run before kept - its result's
+    `goes_on_from`, or `kept_by()` for a mesher that was stopped before it could say (_went_on). Every move, and where the
+    next run started, comes back in `stage_words` for the build's notes."""
     import logging
 
     from meshpipeline.contracts import mesh_machine as MM
     log = logging.getLogger(__name__)
+    told: list[str] = []
+
+    def back(result):
+        return {**result, "stage_words": " ".join(told)} if told and isinstance(result, dict) else result
+
     while True:
-        held = held_short_of_the_wall(workspace)
         result = run_once(wall_for(workspace))
-        if held and stopped_at_the_wall(result):
-            # CFDREQ-28: stopped at the kept mesh's hand-back time - the run's time, not the machine's wall
-            return result
+        if isinstance(result, dict) and result.get("stage_words"):
+            told.append(_sentence(result["stage_words"]))
         if isinstance(result, dict) and result.get("out_of_memory"):
             # RUN-3: stopped before the machine ran out of memory - the SAME case one machine up that
             # also holds what it used (nothing coarsened); None on the largest, and it is handed back
@@ -164,13 +98,15 @@ def run_off_the_wall(workspace, run_once: Callable[[int], dict], *, engine: str,
         elif stopped_at_the_wall(result):
             moved, rule, decided = MM.off_the_wall(MM.read(workspace)), "RUN-5", "off the wall"
         else:
-            return result
+            return back(result)
         if moved is None:
-            return result
+            return back(result)
+        went = _went_on(workspace, result.get("goes_on_from") or (kept_by() if kept_by else None))
         MM.write(workspace, moved)
-        log.warning("%s: %s - the same case runs again on a %s VM (%s)", engine,
+        told += [w for w in (_sentence(moved.get("words")), went) if w]
+        log.warning("%s: %s - the same case runs again on a %s VM (%s). %s", engine,
                     "out of memory" if rule == "RUN-3" else "still working at the Cloud Run wall",
-                    moved.get("machine"), rule)
+                    moved.get("machine"), rule, went)
         try:
             from meshpipeline.contracts import decision_record as _dr
             _dr.cite(str(job_id or ""), stage=f"{engine}_machine", decided=decided,
@@ -180,8 +116,5 @@ def run_off_the_wall(workspace, run_once: Callable[[int], dict], *, engine: str,
             log.debug("%s not cited", rule, exc_info=True)
 
 
-__all__ = ["CLOUD_RUN_MARGIN_S", "CLOUD_RUN_TASK_TIMEOUT_S", "CLOUD_RUN_WALL_S", "HANDBACK_FILE", "HANDBACK_MIN_S",
-           "HANDBACK_RESERVE_S", "HANDBACK_RULE", "STALL_WINDOW_S", "VM_WALL_S", "handback_cap",
-           "IN_HELD_ATTEMPT", "handback_passed", "held_short_of_the_wall", "hold_for_handback", "run_off_the_wall", "stopped_at_the_wall", "wall_for",
-           "within_handback",
-           "wall_s"]
+__all__ = ["CLOUD_RUN_MARGIN_S", "CLOUD_RUN_TASK_TIMEOUT_S", "CLOUD_RUN_WALL_S", "STALL_WINDOW_S", "VM_WALL_S",
+           "run_off_the_wall", "stopped_at_the_wall", "wall_for", "wall_s"]

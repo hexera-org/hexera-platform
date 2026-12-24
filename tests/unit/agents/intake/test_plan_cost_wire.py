@@ -125,7 +125,6 @@ def _world(monkeypatch, part, row):
 def test_the_card_s_count_on_a_kept_shell_runs_the_ai_step_without_a_trip(monkeypatch, part):
     row = KP.session(messages=KP.opus_off([{"role": "user", "content": "a shell model of this bracket"}]),
                      purpose="structural")
-    KP.settle_a_shell(monkeypatch)
     KP.assert_kept(row)
     _world(monkeypatch, part, row)
     got = PC.stand(str(row.id), standard=_standard(), owner_id="u1")
@@ -134,8 +133,8 @@ def test_the_card_s_count_on_a_kept_shell_runs_the_ai_step_without_a_trip(monkey
 
 
 def test_the_card_s_count_on_a_kept_2d_part_runs_the_ai_step_without_a_trip(monkeypatch, part):
-    row = KP.session(messages=KP.opus_off_2d([{"role": "user", "content": "a plane stress model of this plate"}],
-                                             "fea"), purpose="structural", dimensionality="2D")
+    row = KP.session(messages=KP.opus_off([{"role": "user", "content": "a plane stress model of this plate"}],
+                                             "fea"), purpose="conjugate_heat_transfer", dimensionality="3D")
     KP.assert_kept(row)
     _world(monkeypatch, part, row)
     got = PC.stand(str(row.id), standard=_standard(), owner_id="u1")
@@ -144,7 +143,7 @@ def test_the_card_s_count_on_a_kept_2d_part_runs_the_ai_step_without_a_trip(monk
 
 
 def test_the_card_s_count_on_opus_s_part_trips_the_ai_step(monkeypatch, part):
-    row = KP.session(messages=[{"role": "user", "content": "a stress check of this bracket"}], purpose="structural")
+    row = KP.opus_session(messages=[{"role": "user", "content": "a stress check of this bracket"}], purpose="structural")
     assert EC.owns(row)
     _world(monkeypatch, part, row)
     assert PC.stand(str(row.id), standard=_standard(), owner_id="u1") is None    # (stand never raises: logged)

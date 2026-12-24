@@ -166,28 +166,26 @@ def test_a_dropped_connection_is_not_cached_into_every_later_call(monkeypatch):
 
 # the seam itself
 
-def test_the_inference_telemetry_sink_is_bound_by_runtime_composition(monkeypatch):
+def test_the_inference_telemetry_sink_is_bound_by_runtime_composition(monkeypatch, compose):
     # The regression this exists to prevent: routing builds a fully costed InferenceCall for
     # EVERY model call, and with no sink bound contracts.record() returned immediately and threw
     # each one away. Pricing is measured resource cost, so that is lost revenue, not a lost graph.
     from meshpipeline.contracts import inference_telemetry
-    from meshpipeline.runtime.composition import install_adapters
 
     monkeypatch.setattr(inference_telemetry, "_sink", None)
-    install_adapters()
+    compose()
     assert inference_telemetry._sink is not None, "the inference-telemetry sink is not composed"
     assert isinstance(inference_telemetry._sink, sink_mod.RedisInferenceTelemetrySink), (
         f"production composed {type(inference_telemetry._sink).__name__}, not the durable sink")
 
 
-def test_a_composed_process_actually_writes_the_record_it_builds(monkeypatch, fake):
+def test_a_composed_process_actually_writes_the_record_it_builds(monkeypatch, fake, compose):
     # Binding is not enough: the composed sink has to reach storage through the contract's
     # module-level recorder, which is the only thing routing calls.
     from meshpipeline.contracts import inference_telemetry
-    from meshpipeline.runtime.composition import install_adapters
 
     monkeypatch.setattr(inference_telemetry, "_sink", None)
-    install_adapters()
+    compose()
     inference_telemetry.record(_call(job_id="job-9"))
     assert [r["job_id"] for r in sink_mod.RedisInferenceTelemetrySink().recent(10)] == ["job-9"]
 

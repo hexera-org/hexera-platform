@@ -55,9 +55,7 @@ def _run_stamped(runner, workspace: Any, *, engine: str, bashrc: str, timeout: i
     det.pin_process_environment(engine)
     with det.recording() as rec:
         out = runner(workspace, bashrc=bashrc, timeout=int(timeout))
-        # (a run that handed back the mesh it kept when its time stopped it - TIME-tmp1, the kept pass - is no trip: its
-        # mesh is judged as built)
-        if isinstance(out, dict) and out.get("timed_out") and not out.get("kept_pass") and not rec.guard_trips:
+        if isinstance(out, dict) and out.get("timed_out") and not rec.guard_trips:
             # the runner did not say which of its steps hit the guard: the run itself did
             det.note_guard_trip(engine, guard_s=float(timeout))
         try:
@@ -89,26 +87,18 @@ def run_engine_local(workspace: Any, *, engine: str, timeout: int) -> dict:
         return {"rc": -2, "timed_out": False, "log_tail": f"REJECTED: {reason}"}
     # a previous pass's record of files kept in the bucket, and its stand-ins, describe a mesh this
     # run replaces (engines/bucket_files, RUN-7)
+    from meshpipeline.engines import cfd_exports
     from meshpipeline.engines.bucket_files import clear
     from meshpipeline.engines.cfmesh.foam_exec import _DEFAULT_BASHRC  # identical across the clones
     clear(workspace)
+    cfd_exports.clear(workspace)        # (a flow mesh's solver files are written where it is delivered)
     import time
     started = time.monotonic()
     out = _run_stamped(runners[engine], workspace, engine=engine, bashrc=_DEFAULT_BASHRC,
                        timeout=int(timeout))
-    # A FLOW MESH FOR EVERY SOLVER (engines/cfd_exports.py): the OpenFOAM case as one zip, a Fluent mesh
-    # and an EnSight case, written here where OpenFOAM's converters are - the user picks at download.
-    # Inside what is left of the run's wall; a run that built nothing only loses a previous pass's files.
-    from meshpipeline.engines.cfd_exports import after_run as cfd_exports
     # THE STEPS AFTER THE MESHER, TIMED: a tube bank's run spent 12.8 minutes between its exports and
     # the driver's verdict with nothing logged (CFD board, 20 Nov) - each step's seconds now ride home
-    _t_mesh = time.monotonic()
-    exports = cfd_exports(workspace, engine=engine, result=out, bashrc=_DEFAULT_BASHRC,
-                          left_s=float(timeout) - (time.monotonic() - started))
-    _stamps = {"mesher_s": round(_t_mesh - started, 1),
-               "exports_s": round(time.monotonic() - _t_mesh, 1)}
-    if exports and isinstance(out, dict):
-        out["cfd_exports"] = exports
+    _stamps = {"mesher_s": round(time.monotonic() - started, 1)}
     _t_scope = time.monotonic()
     # WHAT RIDES HOME (engines/return_scope.py): the workspace is archived and extracted under a
     # size ceiling after this; scratch and, when it would not fit, the optional volume export stay

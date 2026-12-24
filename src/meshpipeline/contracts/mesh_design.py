@@ -166,7 +166,7 @@ def _notes_rows(workspace: Any, *, opus: bool = False) -> list[dict]:
         return rows
     if (Path(workspace) / NOTES_READING_FILE).exists():
         # the reading already said what the notes asked and what was done with them: "no step reported a change"
-        # beside "From your notes: global element size 4 mm" read as a contradiction (dev-areen job 735f7acb)
+        # beside "From your notes: global element size 4 mm" read as a contradiction
         return []
     said = "Your notes were read as guidance; no step reported a change for them."
     return [_row("Your notes", said)] if has_notes else []
@@ -202,10 +202,6 @@ async def apublish(publish: Any, *, job_id: str, workspace: Any, planned: tuple 
     since the attempt began; `opus` is Opus's run (no notes rows). False when nothing was published. A lost claim (EventStreamError) is
     raised, as at every fenced boundary; any other failure is swallowed."""
     send = getattr(publish, "areceipt", None) if publish is not None else None
-    # TIME-tmp1: a flow run's bound is said once, before its first mesher starts - every route calls this first
-    from meshpipeline.contracts import run_clock
-    if publish is not None and workspace is not None:
-        await run_clock.asay_plan(publish, workspace)
     if send is None or (unsaid_only and _SAID.get(str(job_id))):
         return False
     rows = design_rows(job_id, workspace, planned, extra, opus=opus)

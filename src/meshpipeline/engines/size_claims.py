@@ -63,7 +63,7 @@ MESH_NO = re.compile(r"\bmesh\s+(\d{1,3})\b", re.I)
 
 
 def extreme_misses(text: str, *, size_min: float | None, size_max: float | None) -> list[str]:
-    """Each figure said for the mesh's largest or smallest element that is not the measured one (live run 3, 15 Dec:
+    """Each figure said for the mesh's largest or smallest element that is not the measured one (15 Dec:
     "the largest elements ... are about 0.919 mm" - the 90th percentile - with a measured largest of 1.365 mm)."""
     out: list[str] = []
     for m in _EXTREME.finditer(str(text or "")):
@@ -109,7 +109,7 @@ def mesh_numbers(text: str) -> list[int]:
     return list(dict.fromkeys(int(m.group(1)) for m in MESH_NO.finditer(str(text or ""))))
 
 
-#: a face, edge or part id of the engineer's scene ("F23", "E12", "P1"): never in what the user reads (live run 4)
+#: a face, edge or part id of the engineer's scene ("F23", "E12", "P1"): never in what the user reads
 PLACE_ID = re.compile(r"\b([FEP])(\d{1,5})\b")
 
 

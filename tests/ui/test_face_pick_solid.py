@@ -76,7 +76,7 @@ def _open(live, sid: str) -> None:
       window.__stages['__S__'] = await openGeometryStage('__S__', CHECK,
         async (body) => { window.__confirmed['__S__'] = body; return {message: 'ok'}; },
         {anchorEl: document.getElementById('stage'), fallback: () => {}});
-    })()""".replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps(_check(None)))
+    })()""".replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps(_check()))
                   .replace("__FACES__", json.dumps(FACES)).replace("__S__", sid), timeout=60)
     live.wait_for(f"window._vdbg && window._vdbg['gstage:{sid}']", timeout=90, what="the stage to initialise")
 

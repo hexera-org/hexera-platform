@@ -246,5 +246,7 @@ def test_every_ledger_setting_is_compared_as_a_setting_never_as_a_number(env):
             "facts": {"element_order": 2, "volume_mesher": "hxt", "first_layer_mm": 0.2, "cells": 20}}}
     got = asyncio.run(env.mod.compare_builds(_session(), {"numbers": [1, 2]}))
     assert {s["field"] for s in got["settings"]} == {"engine", "element_order", "volume_mesher", "first_layer_mm"}
+    assert next(s for s in got["settings"] if s["field"] == "engine")["values"] == [
+        "Tetrahedral or shell mesh", "Tetrahedral mesh with wall layers"]                     # (words, never the key)
     assert [n["field"] for n in got["numbers"]] == ["cells"]
     assert env.mod._settings_keys() == {"engine"} | {k for k, v in FIELDS.items() if v[2] == "setting"}

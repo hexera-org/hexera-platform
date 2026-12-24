@@ -64,7 +64,7 @@ def test_the_estimate_comes_from_the_measured_progress_of_the_check_the_reading_
 
 
 def test_with_no_progress_and_no_past_readings_no_time_is_said(store):
-    """Live walk, 20 Dec (session b18633c2): a 596 kB five-plate STEP was said "about a minute" and read in 10.4 s.
+    """Live walk, 20 Dec: a 596 kB five-plate STEP was said "about a minute" and read in 10.4 s.
     That number was the check's generous "still working" threshold for the file's size (geometry_progress.soft_limit_s:
     20 + 2/MB + 30 + 4/MB = 53.6 s), not a measured time. With nothing measured, no time is given."""
     now = time.time()

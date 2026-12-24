@@ -117,13 +117,25 @@ def _opus_review(state: dict) -> dict | None:
             "reviewer_feedback": words, "review_not_done": words}
 
 
+async def _say_quiet(said: str, rescued: dict, jlog: Any) -> None:
+    """Why the run ended and that its finished mesh goes out, as one line of the run."""
+    try:
+        from meshpipeline.application.execution_publisher import execution_publisher
+        await execution_publisher(str(rescued.get("job_id") or ""), agent="executor").anote(
+            f"{said} The mesh it had finished is delivered.", op_id="went-quiet")
+    except Exception:  # noqa: BLE001 - a line not said never changes the delivery
+        jlog.warning("post-gate rescue: why the run ended was not said", exc_info=True)
+
+
 async def run_to_end(graph, graph_input, config, *, jlog: Any = logger) -> dict:
     """graph.ainvoke - and if a step raises after the executor passed the mesh, the run finishes
     from the latest state the graph saved (graph.aget_state: the checkpoint of the last step that
     completed, read through the retrying saver) instead of failing (see `rescue`). Otherwise, or
-    when that state cannot be read, the exception is raised unchanged."""
+    when that state cannot be read, the exception is raised unchanged. A graph nothing moves in any more
+    (contracts/job_silence) ends the same way."""
+    from meshpipeline.contracts.job_silence import JobSilent, unless_silent
     try:
-        return await graph.ainvoke(graph_input, config=config)
+        return await unless_silent(graph.ainvoke(graph_input, config=config))
     except Exception as exc:
         if _never_rescued(exc):
             raise
@@ -145,6 +157,8 @@ async def run_to_end(graph, graph_input, config, *, jlog: Any = logger) -> dict:
                else f"with its {rescued.get('reviewer_verdict')} verdict")
         jlog.error("A step after the executor passed the mesh failed (%s: %s) - the mesh is "
                    "delivered from the last saved state, %s", type(exc).__name__, exc, how)
+        if isinstance(exc, JobSilent):
+            await _say_quiet(exc.said, rescued, jlog)
         try:
             from meshpipeline.metrics import inc as _minc
             _minc("post_gate_rescue", "pipeline")

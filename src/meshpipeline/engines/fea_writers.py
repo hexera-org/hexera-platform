@@ -36,6 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.engines.deck_rows import bdf_card, bdf_elements, bdf_nodes, cdb_elements, cdb_nodes, cmblock
 from meshpipeline.engines.gmsh.abaqus_deck import (
     FACES,
     KINDS,
@@ -46,6 +47,7 @@ from meshpipeline.engines.gmsh.abaqus_deck import (
     non_tet,
     readable_face_name,
 )
+from meshpipeline.engines.number_text import write_lines
 
 #: The solvers the download offers, in order: (key, label, file, element type, real-solver tested)
 SOLVERS: tuple[tuple[str, str, str, str, bool], ...] = (
@@ -186,6 +188,24 @@ ANSYS_ORDER: dict[int, tuple[int, ...]] = {
 }
 
 
+def _runs(en: np.ndarray) -> list[tuple[int, int]]:
+    """The runs of elements of one kind, in their numbering: (first, one past the last), from 0."""
+    cuts = [0, *(np.flatnonzero(np.diff(en)) + 1).tolist(), len(en)]
+    return [(a, b) for a, b in zip(cuts[:-1], cuts[1:], strict=True) if b > a]
+
+
+def corner_grids(elements: np.ndarray, en: np.ndarray | None, f) -> np.ndarray:
+    """A face set as Nastran's BSURFS names it: each element face's element, then three of its corner grids (a
+    four-sided face's too), end to end."""
+    e, lab = np.asarray(f.elements, np.int64) - 1, np.asarray(f.labels, np.int64) - 1
+    at = np.asarray(TET_FACE_CORNERS)[lab] if en is None else np.zeros((len(e), 3), np.int64)
+    if en is not None:
+        for n in np.unique(en[e]).tolist():
+            of = en[e] == n
+            at[of] = np.array([c[:3] if c else (0, 0, 0) for c in FACES[KINDS[n].family]])[lab[of]]
+    return np.concatenate([e[:, None] + 1, np.take_along_axis(elements[e], at, axis=1)], axis=1).ravel()
+
+
 def _by_count(en: np.ndarray) -> dict[int, int]:
     """{node count: elements} in abaqus_deck.KINDS order."""
     n, c = np.unique(np.asarray(en, dtype=np.int64), return_counts=True)
@@ -260,43 +280,31 @@ def write_bdf(path: Path | str, prep: Prepared, *, cad_names: dict[str, str] | N
     ]
     for k, f in enumerate(prep.faces, start=1):
         lines.append(f"$   {k:>6} = {f.name}" + (f" ({cad_names[f.name]})" if f.name in cad_names else ""))
-    for i, (x, y, z) in zip(prep.node_ids.tolist(), prep.xyz.tolist(), strict=True):
-        lines.append(f"{'GRID*':<8}{int(i):>16d}{'':>16}{_f16(x)}{_f16(y)}*")
-        lines.append(f"{'*':<8}{_f16(z)}")
-    if en is None:
-        for e, conn in enumerate(prep.elements.tolist(), start=1):
-            lines.extend(_cards("CTETRA", [e, 1, *conn]))
-    else:
-        for e, (conn, n) in enumerate(zip(prep.elements.tolist(), en.tolist(), strict=True), start=1):
-            lines.extend(_cards(NASTRAN_CARD[KINDS[n].family], [e, 1, *(conn[i] for i in NASTRAN_ORDER[n])]))
-    lines.extend(_cards("PSOLID", [1, 1]))
-    def bsurfs(f) -> list:
-        tri = []
-        for el, lab in zip(f.elements.tolist(), f.labels.tolist(), strict=True):
-            conn = prep.elements[el - 1]
-            # three corner grids name the face, a four-sided one too (BSURFS)
-            corners = TET_FACE_CORNERS[lab - 1] if en is None else FACES[KINDS[int(en[el - 1])].family][lab - 1][:3]
-            tri.extend([el, *conn[list(corners)].tolist()])
-        return tri
-
-    for k, f in enumerate(prep.faces, start=1):
-        lines.append(f"$ {f.name}" + (f" ({cad_names[f.name]})" if f.name in cad_names else ""))
-        lines.extend(_cards("SET3", [k, "GRID", *f.nodes.tolist()]))
-        # BSURFS: ID, then (EID, G1, G2, G3) groups starting in field 6 (fields 3-5 blank)
-        lines.extend(_cards("BSURFS", [k, "", "", "", *bsurfs(f)]))
-    # the engineer's named groups: faces as one SET3 + BSURFS, parts as a SET1 of their element numbers
-    face_groups, element_groups = group_members(prep, groups)
-    k = len(prep.faces)
-    for name, members in face_groups.items():
-        k += 1
-        lines.append(f"$ group {name} = " + ", ".join(f.name for f in members))
-        lines.extend(_cards("SET3", [k, "GRID", *np.unique(np.concatenate([f.nodes for f in members])).tolist()]))
-        lines.extend(_cards("BSURFS", [k, "", "", "", *[v for f in members for v in bsurfs(f)]]))
-    for name, els in element_groups.items():
-        k += 1
-        lines.append(f"$ group {name}: its elements (SET1 {k})")
-        lines.extend(_cards("SET1", [k, *els.tolist()]))
-    Path(path).write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
+    with open(path, "wb") as fh:
+        write_lines(fh, lines)
+        bdf_nodes(fh, prep.node_ids, prep.xyz)
+        for a, b in [(0, len(prep.elements))] if en is None else _runs(en):
+            n = per if en is None else int(en[a])
+            bdf_elements(fh, NASTRAN_CARD[KINDS[n].family], a + 1, 1, prep.elements[a:b, list(NASTRAN_ORDER[n])])
+        write_lines(fh, _cards("PSOLID", [1, 1]))
+        for k, f in enumerate(prep.faces, start=1):
+            write_lines(fh, [f"$ {f.name}" + (f" ({cad_names[f.name]})" if f.name in cad_names else "")])
+            fh.write(bdf_card("SET3", [k, "GRID"], f.nodes).data)
+            # BSURFS: ID, then (EID, G1, G2, G3) groups starting in field 6 (fields 3-5 blank)
+            fh.write(bdf_card("BSURFS", [k, "", "", ""], corner_grids(prep.elements, en, f)).data)
+        # the engineer's named groups: faces as one SET3 + BSURFS, parts as a SET1 of their element numbers
+        face_groups, element_groups = group_members(prep, groups)
+        k = len(prep.faces)
+        for name, members in face_groups.items():
+            k += 1
+            write_lines(fh, [f"$ group {name} = " + ", ".join(f.name for f in members)])
+            fh.write(bdf_card("SET3", [k, "GRID"], np.unique(np.concatenate([f.nodes for f in members]))).data)
+            fh.write(bdf_card("BSURFS", [k, "", "", ""],
+                              np.concatenate([corner_grids(prep.elements, en, f) for f in members])).data)
+        for name, els in element_groups.items():
+            k += 1
+            write_lines(fh, [f"$ group {name}: its elements (SET1 {k})"])
+            fh.write(bdf_card("SET1", [k], els).data)
     return {"file": Path(path).name, "faces": len(prep.faces), "elements": int(len(prep.elements))}
 
 
@@ -325,14 +333,6 @@ def unique_ansys_name(raw: str, taken: set[str]) -> str:
         if nm not in taken:
             return nm
         k += 1
-
-
-def _cmblock(name: str, ids: np.ndarray, kind: str = "NODE") -> list[str]:
-    ids = np.unique(np.asarray(ids, dtype=np.int64))
-    out = [f"CMBLOCK,{name},{kind},{len(ids):>8d}", "(8i10)"]
-    for i in range(0, len(ids), 8):
-        out.append("".join(f"{v:>10d}" for v in ids[i:i + 8].tolist()))
-    return out
 
 
 def write_cdb(path: Path | str, prep: Prepared, *, cad_names: dict[str, str] | None = None,
@@ -367,50 +367,37 @@ def write_cdb(path: Path | str, prep: Prepared, *, cad_names: dict[str, str] | N
         f"NBLOCK,6,SOLID,{int(prep.node_ids.max()):>10d},{len(prep.node_ids):>10d}",
         "(3i9,6e21.13e3)",
     ]
-    for i, (x, y, z) in zip(prep.node_ids.tolist(), prep.xyz.tolist(), strict=True):
-        lines.append(f"{int(i):>9d}{0:>9d}{0:>9d}{x:21.13E}{y:21.13E}{z:21.13E}")
-    lines.append("N,R5.3,LOC,       -1,")
-    lines.append(f"EBLOCK,19,SOLID,{len(prep.elements):>10d},{len(prep.elements):>10d}")
-    lines.append("(19i9)")
-    for e, conn in enumerate(prep.elements.tolist(), start=1):
-        typ = 1
-        if en is not None and et_of is not None:     # (set together above)
-            n = int(en[e - 1])
-            typ, conn = et_of[n], [conn[i] for i in ANSYS_ORDER[n]]
-        k = len(conn) if en is not None else per
-        # material, type, real, section, esys, birth/death, solid-model ref, shape flag,
-        # number of nodes, (unused), element number, then up to 8 nodes; the rest on the next line
-        head = [1, typ, 1, 1, 0, 0, 0, 0, k, 0, e]
-        lines.append("".join(f"{v:>9d}" for v in head + conn[:8]))
-        if k > 8:
-            lines.append("".join(f"{v:>9d}" for v in conn[8:k]))
-    lines.append(f"{-1:>9d}")
-    names_used = set()
-    for f in prep.faces:
-        nm = ansys_name(f.name)
-        names_used.add(nm)
-        lines.extend(_cmblock(nm, f.nodes))
-    by_cad: dict[str, list] = {}
-    for f in prep.faces:
-        raw = readable_face_name(cad_names.get(f.name))
-        if raw:
-            by_cad.setdefault(raw, []).append(f.nodes)
-    for raw, members in by_cad.items():
-        nm = unique_ansys_name(raw, names_used)
-        names_used.add(nm)
-        lines.extend(_cmblock(nm, np.concatenate(members)))
-    # the engineer's named groups: faces as a node component, parts as an element component
-    face_groups, element_groups = group_members(prep, groups)
-    for name, fs in face_groups.items():
-        nm = unique_ansys_name(name, names_used)
-        names_used.add(nm)
-        lines.extend(_cmblock(nm, np.concatenate([f.nodes for f in fs])))
-    for name, els in element_groups.items():
-        nm = unique_ansys_name(name, names_used)
-        names_used.add(nm)
-        lines.extend(_cmblock(nm, els, "ELEM"))
-    lines.append("FINISH")
-    Path(path).write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
+    with open(path, "wb") as fh:
+        write_lines(fh, lines)
+        cdb_nodes(fh, prep.node_ids, prep.xyz)
+        write_lines(fh, ["N,R5.3,LOC,       -1,", f"EBLOCK,19,SOLID,{len(prep.elements):>10d},{len(prep.elements):>10d}",
+                         "(19i9)"])
+        if en is None or et_of is None:     # (set together above)
+            cdb_elements(fh, 1, prep.elements)
+        else:
+            for a, b in _runs(en):
+                n = int(en[a])
+                cdb_elements(fh, a + 1, prep.elements[a:b, list(ANSYS_ORDER[n])], kind=et_of[n])
+        write_lines(fh, [f"{-1:>9d}"])
+        names_used = set()
+        for f in prep.faces:
+            nm = ansys_name(f.name)
+            names_used.add(nm)
+            fh.write(cmblock(nm, f.nodes))
+        by_cad: dict[str, list] = {}
+        for f in prep.faces:
+            raw = readable_face_name(cad_names.get(f.name))
+            if raw:
+                by_cad.setdefault(raw, []).append(f.nodes)
+        # the engineer's named groups: faces as a node component, parts as an element component
+        face_groups, element_groups = group_members(prep, groups)
+        for raw, ids, kind in [*((r, np.concatenate(m), "NODE") for r, m in by_cad.items()),
+                               *((n, np.concatenate([f.nodes for f in fs]), "NODE") for n, fs in face_groups.items()),
+                               *((n, els, "ELEM") for n, els in element_groups.items())]:
+            nm = unique_ansys_name(raw, names_used)
+            names_used.add(nm)
+            fh.write(cmblock(nm, ids, kind))
+        write_lines(fh, ["FINISH"])
     return {"file": Path(path).name, "faces": len(prep.faces), "elements": int(len(prep.elements))}
 
 

@@ -111,7 +111,6 @@ a.ws-cr:hover{color:var(--text)}
 
 /* status colour: the word and the bar, nothing else */
 [data-role="ok"].bh-word{color:var(--ok)}
-[data-role="warn"].bh-word{color:var(--warn)}
 [data-role="bad"].bh-word{color:var(--danger)}
 [data-role="busy"].bh-word{color:var(--text-muted)}
 [data-role="idle"].bh-word{color:var(--text-faint)}

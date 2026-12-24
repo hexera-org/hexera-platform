@@ -1,7 +1,6 @@
 # Responsibility: Verify Opus's set_route (engineer/ws_tools/route_set): what the part is meshed for is on the plan's record at
 #   once, from the user's own words, before a plan, on one and after a run; it is refused in plain words for anything
-#   else; a part Opus does not mesh leaves the record empty and a note for the API; and its turn_context line tells Opus
-#   what is set, every turn.
+#   else; and its turn_context line tells Opus what is set, every turn.
 # Boundaries: the unit tier's in-memory object store; the turn is begun and ended as the worker does (chat_extras).
 from __future__ import annotations
 
@@ -56,7 +55,7 @@ def test_the_route_is_in_force_at_once_and_the_turn_goes_on_as_that_job(turn, an
     assert "in force now" in got["says"] and "same reply" in got["says"] and "card" in got["says"]
     assert PLAN.analysis(PLAN.read(turn.sid)) == analysis and not EC.purpose_unsaid(turn.sid)
     row = RS.pending(turn.sid, turn.key)
-    assert row["analysis"] == analysis and row["opus"] is True and RS.pending(turn.sid, "another-turn") is None
+    assert row["analysis"] == analysis and RS.pending(turn.sid, "another-turn") is None
     RS.settled(turn.sid, row, RS.DONE)
     assert RS.pending(turn.sid) is None
 
@@ -68,7 +67,7 @@ def test_a_flow_with_through_or_around_not_said_is_asked_and_plans_nothing(turn)
 
 
 def test_a_turn_follows_only_when_the_one_that_set_the_route_left_no_card_and_asked_nothing():
-    row = {"analysis": "external_cfd", "opus": True}
+    row = {"analysis": "external_cfd"}
     assert RS.follow_due(row, {"status": "done", "reply": "Here is the plan.", "plan": "Tets, 2 mm"}, asked=False) \
         is False
     assert RS.follow_due(row, {"status": "done", "reply": "Which way does it blow?"}, asked=True) is False
@@ -77,15 +76,6 @@ def test_a_turn_follows_only_when_the_one_that_set_the_route_left_no_card_and_as
     # begun while the part was being read: the chat flow's one continuation brings the plan instead
     assert RS.follow_due(row, {"status": "done", "reply": "Still reading.", "answered_unread": True},
                          asked=False) is False
-    assert RS.follow_due({**row, "opus": False}, {"status": "done"}, asked=False) is False
-
-
-def test_a_route_opus_does_not_mesh_is_off_the_record_with_no_follow_up_turn(turn):
-    _set(turn)
-    got = _set(turn, opus_meshes=False)
-    assert got["kept"] and "make no plan" in got["says"] and PLAN.analysis(PLAN.read(turn.sid)) == ""
-    row = RS.pending(turn.sid, turn.key)
-    assert row["opus"] is False and RS.follow_text(row) == ""
 
 
 @pytest.mark.parametrize(("args", "why"), [
@@ -110,7 +100,7 @@ def test_not_while_a_study_builds_on_the_part_as_it_is(turn, monkeypatch):
 def test_a_turn_nobody_typed_cannot_set_the_route(turn):
     CX.mark_unasked(turn.sid, turn.key, EC.PART_READ_KIND)            # (the part read: its words are ours)
     turn.session.t["text"] = EC.PART_READ_TEXT
-    assert "not typed" in _set(turn, said="Nobody typed this")["refused"] and PLAN.read(turn.sid) == {}
+    assert "a message they typed" in _set(turn, said="Nobody typed this")["refused"] and PLAN.read(turn.sid) == {}
 
 
 def test_every_turn_is_told_what_is_set(turn):

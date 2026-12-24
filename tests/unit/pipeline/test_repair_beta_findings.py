@@ -69,12 +69,12 @@ def test_a_change_left_on_the_review_is_not_applied_and_not_asked_again(monkeypa
     assert RR.without_acceptances(directives) == ()
 
 
-def test_the_rerun_route_sends_a_leave_for_every_change_not_accepted():
+def test_the_rerun_sends_a_leave_for_every_change_not_accepted():
     import inspect
 
-    from meshpipeline.api.v1 import repair_review
-    body = inspect.getsource(repair_review.run_review)
-    assert "LEAVE_OP" in body and 'i.state != "accepted"' in body and "REVIEW_ORIGIN" in body
+    from meshpipeline.application import repair_review_run
+    body = inspect.getsource(repair_review_run._directives)
+    assert "LEAVE_OP" in body and 'i.state != "accepted"' in body and "_is_change" in body
 
 
 # ---------------------------------------------------------------- 2. "Repair CAD only"
@@ -161,7 +161,7 @@ def test_the_engines_own_done_line_is_not_the_lanes(monkeypatch):
     assert said == []
 
 
-# ---------------------------------------------------------------- PR 3's real v5 job c8f5dc5b
+# ---------------------------------------------------------------- PR 3's real v5 job
 
 def test_a_change_past_the_allowance_waits_although_the_engine_said_no(monkeypatch):
     # 0.274 mm against 0.05 mm allowed came back needs_review false: the measured change decides

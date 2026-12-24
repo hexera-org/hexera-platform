@@ -189,7 +189,7 @@ def test_a_shell_stopped_by_its_clock_is_not_read_again(tmp_path, monkeypatch):
     monkeypatch.setattr(sa, "mesh_run", stopped)
     rec = sr.run(tmp_path / "ws", step, mm_per_unit=1.0)
     # read ONCE (the 8 Dec run read it three times, each stopped by the same clock)
-    assert len(reads) == 1 and rec["made"] is False and "plates_left_out" not in rec
+    assert len(reads) == 1 and rec["made"] is False
     assert rec["words"].startswith("No shell mesh was made: ") and "15 minutes" in rec["words"]
 
 

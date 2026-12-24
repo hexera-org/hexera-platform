@@ -9,7 +9,6 @@ import pytest
 from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer
 
 from meshpipeline.application import geometry_confirmation as gcf
-from meshpipeline.application import shell_check as sc
 from meshpipeline.contracts import model_inference as llm
 from meshpipeline.contracts import user_notes as un
 from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest
@@ -20,7 +19,7 @@ from meshpipeline.engines import mesh_requirements as MR
 SUMMARY = ("Generate a quadratic tetrahedral structural mesh with every face retained as a named group. The three "
            "edges with a gap of 0.037 mm from neighbouring faces are a known geometry issue and are meshed as given.")
 DECLARATION = (f"{gcf.CONFIRMED_MARK} {gcf.FEA_LEAD} (panel), input_kind solid-body: the part itself is meshed, with "
-               f"no fluid around it. {sc.SURFACE_HEAD} Part size: 400 x 300 x 2 mm.")
+               f"no fluid around it. Meshed as a shell of its surface. Part size: 400 x 300 x 2 mm.")
 
 
 class _Router:
@@ -123,20 +122,6 @@ def test_with_no_system_text_the_notes_are_kept_as_before():
     assert [n["text"] for n in notes] == ["FEA shell mesh", "Global Mesh Size = 10 mm"] and unmatched == []
 
 
-# ------------------------------------------------------------------ a shell run's summary --------------------
-def test_a_shell_is_read_from_the_declaration_and_shell_plus_solid_is_not_one():
-    def said(head: str) -> list[dict]:
-        return [{"role": "assistant", "content": f"{gcf.CONFIRMED_MARK} {gcf.FEA_LEAD}, {head}"}]
-
-    assert sc.declared_shell(said(sc.SURFACE_HEAD)) and sc.declared_shell(said(sc.SHELL_HEAD))
-    assert not sc.declared_shell(said(sc.MIXED_HEAD)) and not sc.declared_shell(said("Part size: 1 x 1 x 1 mm."))
-    assert not sc.declared_shell([]) and not sc.declared_shell([{"role": "user", "content": sc.SHELL_HEAD}])
-    assert sc.TET_WORDS.findall(SUMMARY) == ["quadratic", "tetrahedral"]
-    assert sc.TET_WORDS.findall(sc.SHELL_SUMMARY) == []
-    # the card parser's lead is unchanged: the console still reads the declaration (apps/console/public/static/js/render/geometry_form.js)
-    assert gcf.FEA_LEAD == "a solid part for structural analysis (FEA)"
-
-
 def _executor(conversation: list[dict], monkeypatch):
     from meshpipeline.agents.intake import executor as ex
 
@@ -152,25 +137,6 @@ def _submit(executor, request_txt: str):
             "mesh_engine": "gmsh", "request_txt": request_txt, "review_brief_txt": "every face a named group",
             "preview_token": "t"}
     return asyncio.run(executor._do_submit_requirements(args))
-
-
-def test_a_shell_runs_summary_that_promises_tetrahedra_is_sent_back_once(monkeypatch):
-    conversation = [{"role": "user", "content": "FEA shell mesh"}, {"role": "assistant", "content": DECLARATION}]
-    _ex, executor = _executor(conversation, monkeypatch)
-    first = _submit(executor, SUMMARY)
-    assert first.accepted is False and "meshed as a SHELL" in first.content and "quadratic, tetrahedral" in first.content
-    assert executor.state.submit_args is None
-    # once only: a second summary is taken whatever it says (the card's own rows say the shell)
-    second = _submit(executor, "A shell mesh of the panel: plate elements on the surface, every face named.")
-    assert second.content == "" or "meshed as a SHELL" not in second.content
-
-
-def test_a_solid_runs_summary_is_never_sent_back_for_saying_tetrahedra(monkeypatch):
-    solid = [{"role": "assistant", "content": f"{gcf.CONFIRMED_MARK} {gcf.FEA_LEAD}, input_kind solid-body: the part "
-                                              "itself is meshed. Part size: 10 x 10 x 10 mm."}]
-    _ex, executor = _executor(solid, monkeypatch)
-    got = _submit(executor, SUMMARY)
-    assert "meshed as a SHELL" not in (got.content or "") and executor.state.shell_words_sent_back is False
 
 
 @pytest.mark.parametrize("quote,read,want", [

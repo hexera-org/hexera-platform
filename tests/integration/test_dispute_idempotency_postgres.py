@@ -130,22 +130,22 @@ def _headers(owner: str) -> dict:
 
 
 def _kept_payload(job, session, source, interp, owner: str) -> dict:
-    """The parent's dispatch payload as the run was sent: a kept route's 2D flow (pipeline/opus_run.owns is False on
-    it), the fields a dispute child is rebuilt from (api/v1/simulation._rerun_base), built by the one producer."""
+    """The parent's dispatch payload as the run was sent: a whole thermal model's coupled run
+    (pipeline/opus_run.owns is False on it), the fields a dispute child is rebuilt from (api/v1/simulation._rerun_base), built by the one producer."""
     from meshpipeline.application.dispatch_contract import build
     from meshpipeline.contracts.geometry_source import GeometryInterpretationRef, GeometrySourceRef
     return build(job_id=str(job.id), owner_id=owner, session_id=str(session.id),
                  geometry_source=GeometrySourceRef.from_row(source).to_payload(),
                  geometry_interpretation=GeometryInterpretationRef.from_domain(interp).to_payload(),
-                 request_txt="mesh it", review_brief_txt="", intake_patches=[], dimensionality="2D",
-                 purpose="external_cfd", input_kind="", user_notes=[])
+                 request_txt="mesh it", review_brief_txt="", intake_patches=[], dimensionality="3D",
+                 purpose="conjugate_heat_transfer", input_kind="", user_notes=[])
 
 
 async def _parent(owner: str) -> uuid.UUID:
     # Built through the PRODUCTION authorities. A succeeded job always carries a geometry source and
     # its interpretation together - dispatch_contract refuses the pair split - so the fixture does
-    # too, or the dispute could never be dispatched at all. It is a KEPT ROUTE'S run (re-audit 9 tests R7): a 2D flow
-    # Opus handed to the kept 2D route (its set_route, opus_meshes false, on the first message), with the payload the
+    # too, or the dispute could never be dispatched at all. It is a KEPT ROUTE'S run (re-audit 9 tests R7): the
+    # coupled thermal run of a whole thermal model, the one file Opus has no path for, with the payload the
     # run was dispatched with, so the real ownership checks (engineer_chat.owns on the session, opus_run.owns on the
     # payload) send the dispute to the older route and not to Opus.
     from tests.unit.agents.intake import kept_part
@@ -163,8 +163,8 @@ async def _parent(owner: str) -> uuid.UUID:
 
     async with get_db() as db:
         sid = uuid.uuid4()
-        source = GeometrySource(id=sid, owner_id=owner, original_filename="parent.step",
-                                suffix_hint=".step", object_key=source_object_key(sid),
+        source = GeometrySource(id=sid, owner_id=owner, original_filename="parent.ecxml",
+                                suffix_hint=".ecxml", object_key=source_object_key(sid),
                                 sha256=uuid.uuid4().hex * 2, size_bytes=48)
         db.add(source)
         await db.flush()
@@ -179,9 +179,9 @@ async def _parent(owner: str) -> uuid.UUID:
         session.job_id = job.id
         session.geometry_source_id = sid
         session.request_txt = "mesh it"
-        session.purpose = "external_cfd"
-        session.dimensionality = "2D"
-        session.messages = kept_part.opus_off_2d([{"role": "user", "content": "a 2D flow over this section"}])
+        session.purpose = "conjugate_heat_transfer"
+        session.dimensionality = "3D"
+        session.messages = kept_part.opus_off([{"role": "user", "content": "the heat in this board and its air"}])
         job.dispatch_payload = _kept_payload(job, session, source, interp, owner)
         assert opus_run.owner_of(job.dispatch_payload) == opus_run.OWNER_KEPT
         await db.flush()

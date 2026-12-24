@@ -41,6 +41,7 @@ const PROCEED = "Proceed";
 const live = createLiveCard(() => document.getElementById("input-bar"), {
   press: async () => { let why = ""; await chat.press({}, (line) => { why = line; }); return why; },
   save: (edits) => chat.save(edits),
+  atWork: () => chat.atWork(),
   part: { away: chat.part.away, show: () => { openWindow("viewer"); chat.part.show(); } },
 });
 /* a mesh or the part taking the Viewer: the card offers the part while it is away */
@@ -80,7 +81,8 @@ function offerChange(card) {
   const was = _changes;
   _changes = null;
   if (card && card.can_change) {
-    const plans = () => [...document.querySelectorAll('#cc > .lc-record[data-card-state="approved"][data-card-kind="plan"]')];
+    // (a repair's review takes the plan's place on the card: its run is that plan's)
+    const plans = () => [...document.querySelectorAll('#cc > .lc-record[data-card-state="approved"]:is([data-card-kind="plan"], [data-card-kind="repair"])')];
     if (!plans().length) keepRecord(card);
     _changes = plans().pop() || null;
   }
@@ -88,7 +90,7 @@ function offerChange(card) {
 }
 const record = { render: (el, card) => drawRecord(el, card, { link: (c, at) => (at === _changes ? CHANGE
   : c.ref != null && LINKS[c.kind] ? LINKS[c.kind](c) : null) }) };
-for (const kind of ["plan", "family", "version", "change"]) registerCard(kind, record);      // (a study's: studies/install.js)
+for (const kind of ["plan", "family", "version", "change", "repair"]) registerCard(kind, record);      // (a study's: studies/install.js)
 
 /* the record of what was approved, where the conversation is now: once, however often it is said */
 function keepRecord(card) {

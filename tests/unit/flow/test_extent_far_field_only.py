@@ -150,7 +150,7 @@ async def test_the_executor_still_judges_an_external_flows_extent(monkeypatch, t
     # real gate (opus_run.owns), never a forged owner
     from meshpipeline.pipeline import opus_run
     _arm(monkeypatch, tmp_path, "external")
-    kept = _state(tmp_path, "external", purpose="external_cfd", dimensionality="2D")
+    kept = _state(tmp_path, "external", purpose="conjugate_heat_transfer", dimensionality="3D")
     assert not opus_run.owns(kept)
     out = await ex.node_executor(kept)
     assert out["executor_success"] is False
@@ -188,16 +188,7 @@ async def test_a_kept_run_is_still_held_to_its_typed_extents(monkeypatch, tmp_pa
     _arm(monkeypatch, tmp_path, "external")
     typed = {"requested_extents": {"downstream": 8}, "reference_length_m": 1.0, "flow_axis": "+x",
              "requirements_strict": True}
-    kept = _state(tmp_path, "external", purpose="external_cfd", dimensionality="2D", retry_count=0, **typed)
+    kept = _state(tmp_path, "external", purpose="conjugate_heat_transfer", dimensionality="3D", retry_count=0, **typed)
     assert not opus_run.owns(kept)
     out = await ex.node_executor(kept)
     assert out["executor_success"] is False and out["executor_failed_gate"] == "domain_extent"
-
-
-async def test_the_executor_puts_a_recorded_hand_off_on_the_run_s_state(monkeypatch, tmp_path):
-    # lead decision 3: the hand-off an attempt's driver recorded rides on the run from this judgement on
-    from meshpipeline.pipeline import opus_run
-    _arm(monkeypatch, tmp_path, "internal")
-    opus_run.note_handoff(tmp_path, mesh_as="solid", by="fea_solid_instead", why="no mid-surface")
-    out = await ex.node_executor(_state(tmp_path, "internal"))
-    assert out[opus_run.HANDOFF_KEY]["mesh_as"] == "solid" and out["fea_mesh_as"] == "solid"

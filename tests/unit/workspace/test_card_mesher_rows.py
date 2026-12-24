@@ -7,6 +7,8 @@
 # ruff: noqa: F811 - the fixtures `live`, `part` and `route` are imported from the harness
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from fastapi import HTTPException
 
@@ -72,14 +74,17 @@ def test_every_row_on_the_card_is_one_its_mesher_carries_out(mesher):
         assert "does not use: " in form["left_out"] and "Growth" in form["left_out"], form["left_out"]
 
 
-def test_snappy_round_a_body_shows_its_wall_size_its_layers_and_its_one_limit():
+def test_snappy_round_a_body_shows_its_sizes_its_layers_and_its_one_limit():
     form = _form("snappy")
-    assert _ids(form) == ["mesher", "size.base", "layers.count@F12"]          # (the layers set last are the wall's)
+    ids = _ids(form)
+    # (the layers set last are the wall's; a size at a face and in a region of the air are its own too)
+    assert [i for i in ids if not i.startswith("size.local")] == ["mesher", "size.base", "layers.count@F12"]
+    assert len(ids) == 5 and "size.local@F12" in ids and form["add_local_size"]
     assert form["settings"][-1]["place"] == "Whole part" and _metrics(form) == ["max_skewness"]
     for words in ("Growth", "Automatic refinement", "Elements round a circle", "Elements through thin walls",
-                  "Local size on F12", "Local size on A region", "Max non-orthogonality 65 °", "Max size ratio 1.3"):
+                  "Max non-orthogonality 65 °", "Max size ratio 1.3"):
         assert words in form["left_out"], (words, form["left_out"])
-    assert not form["add_local_size"]
+    assert "Local size" not in form["left_out"]
     # a skewness its strict checks do not reach is no limit of its
     loose = _form("snappy", controls=[{"id": "q", "op": "quality_limits", "max_skewness": 6}])
     assert _metrics(loose) == [] and "Max skewness 6" in loose["left_out"]
@@ -118,15 +123,6 @@ def test_the_layers_set_last_are_the_ones_a_whole_wall_mesher_lays():
     assert "Layers on F12" in new["left_out"]
 
 
-def test_the_shell_mesher_and_back():
-    solid = _form("gmsh", "", [FULL[0], FULL[3]], "fea")
-    shell, said, _ops = _save(solid, _set("mesher", "shell"))
-    assert _ids(shell) == ["mesher"] and "takes your words" in shell["left_out"] and "takes your words" in said[0]
-    assert shell["outputs"] == [] and shell["limit_choices"] == []
-    back, _said, _ops = _save(shell, _set("mesher", "gmsh"))
-    assert _ids(back) == _ids(solid) and back["left_out"] == "" and back["outputs"]
-
-
 # ---------------------------------------------------------------------------------- one of a size and a count
 @pytest.mark.parametrize("mesher", ST.MESHERS, ids=lambda m: "-".join(m).strip("-"))
 def test_on_every_mesher_one_of_a_base_size_and_a_count_is_on_the_card(mesher):
@@ -134,17 +130,18 @@ def test_on_every_mesher_one_of_a_base_size_and_a_count_is_on_the_card(mesher):
     purpose = "cfd" if mesher[1] else "fea"
     form = _form(*mesher, [FULL[0], count], purpose)
     assert "size.base" in _ids(form) and _metrics(form) == []
+    name = "size on the body" if mesher[1] == "external" else "base size"
     # the user sets a count: the size goes, and is offered again; and the other way round
     counted, said, _ops = _save(form, {"op": "add_limit", "metric": CF.COUNT, "value": 900000})
     assert "size.base" not in _ids(counted) and _metrics(counted) == [CF.COUNT]
-    assert said == ["Added limit: Elements about 900,000 (instead of the base size of 4 mm)"]
+    assert said == ["Added limit: Elements about 900,000 (instead of the " + name + " of 4 mm)"]
     assert CF.BASE in [c["metric"] for c in counted["limit_choices"]]
     sized, said, ops = _save(counted, {"op": "add_limit", "metric": CF.BASE, "value": 3})
     assert "size.base" in _ids(sized) and _metrics(sized) == []
-    assert said == ["Added base size: 3 mm (instead of the elements of 900,000)"]
+    assert said == ["Added " + name + ": 3 mm (instead of the elements of 900,000)"]
     assert ops == [_set("size.base", 3)]
     # a new value of the one there leaves nothing else to say
-    assert _save(sized, _set("size.base", 2))[1] == ["Base size: 3 mm → 2 mm"]
+    assert _save(sized, _set("size.base", 2))[1] == [name.capitalize() + ": 3 mm → 2 mm"]
 
 
 def test_both_in_one_save_is_refused_on_both_rows():
@@ -168,26 +165,33 @@ def test_the_record_takes_a_count_over_the_base_size_and_a_base_size_over_a_coun
 # ------------------------------------------------------------------------------------- the run's own mesher
 @pytest.mark.parametrize("flow", ["external", "internal"])
 @pytest.mark.parametrize("asked", [True, False], ids=["the_user_s", "opus_s_choice"])
-def test_the_run_builds_on_the_mesher_on_the_card_whoever_set_it(live, monkeypatch, flow, asked):
+def test_the_run_is_made_with_the_mesher_on_the_card_whoever_set_it(live, flow, asked):
     """Opus's mesher, then each other one saved on the card with no message after it (22 Dec: both were built on the hex
-    core), and back: the run starts on that mesher's route, and its session takes the Save and refuses none."""
-    from meshpipeline.engineer import record as REC
+    core, and the Builds list said "hex core" of a Snappy run), and back: what Proceed gives the run names it, the run
+    starts on its route, every screen has that name from the job, and the run's session takes the Save and refuses none."""
+    from meshpipeline.agents.intake.approval import engineer_payload
+    from meshpipeline.application.build_ledger_db import job_fields
+    from meshpipeline.application.card_part import mesher_of
     from meshpipeline.engines import cfd_engineer as CE
-    sid, state = str(SID), {"session_id": str(SID), "purpose": f"{flow}_cfd"}
+    sid, purpose = str(SID), f"{flow}_cfd"
     first = "snappy"
     s = {"engine": first, "engine_as_asked": asked, "controls": [dict(FULL[0])], "said": ["x"], "looks": [], "next_control": 9}
 
-    monkeypatch.setattr(REC, "read_session", lambda _sid, _into, **_k: s)
-
     def run():
-        return CE.start_engine(state["purpose"], None, CE.ROUTE_ENGINE, "suggested_confirmed",
-                               card=CE.card_engine(sid, state))[0]
+        """The mesher the run of the card as it is now is made with, once everything that reads it says the same."""
+        made = engineer_payload({"analysis": purpose, "mesher": mesher_of(CR.front(sid)["form"], purpose),
+                                 "input_kind": "fluid-domain", "patches": [{"name": "in", "type": "inlet"},
+                                                                           {"name": "out", "type": "outlet"}]})
+        got = CE.start_engine(purpose, None, made["mesh_engine"], made["engine_source"])[0]
+        job = SimpleNamespace(dispatch_payload=made, status="running", final_result=None)
+        assert job_fields(job)["engine"] == made["mesh_engine"] == got
+        return got
     CR.put_up(sid, "plan", None, "Single mesh", rows=[["Plan", "x"]], what="p",
               form=CF.plan_form(s, purpose="cfd", flow=flow))
     assert run() == first
     row = next(r for r in CR.front(sid)["form"]["settings"] if r["key"] == "mesher")
     others = [a["value"] for a in row["allowed"]]
-    assert set(others) == {e for e in CE.ROUTE_OF if CE.route_name(e, state)}        # (each one offered is one that builds it)
+    assert set(others) == {e for e in CE.ROUTE_OF if CE.route_name(e, {"purpose": purpose})}    # (each one offered builds it)
     for engine in [*(e for e in others if e != first), first]:
         card = CR.front(sid)
         assert CF.save(sid, card["id"], card["revision"], [_set("mesher", engine)])[0] == CR.OK
@@ -196,6 +200,15 @@ def test_the_run_builds_on_the_mesher_on_the_card_whoever_set_it(live, monkeypat
     rec.routes = {run(): object()}                   # (the run's own route, the only one it has)
     CF.take(rec, sid, for_next_turn=False)
     assert s["engine"] == first == run() and not s["card_changes"][CF.changes(sid)[-1]["id"]]["refused"]
+
+
+def test_a_mesher_on_the_card_that_cannot_make_the_mesh_starts_nothing_and_says_why():
+    from meshpipeline.application.card_part import mesher_of
+    form = {"settings": [{"key": "mesher", "value": "vmtk"}]}
+    assert mesher_of(form, "internal_cfd") == "vmtk"
+    with pytest.raises(ValueError, match="VMTK cannot mesh CFD, the flow around the part. Choose another mesher on the card"):
+        mesher_of(form, "external_cfd")
+    assert mesher_of(None, "external_cfd") == "bodyfit" and mesher_of({"settings": [{"key": "mesher", "value": "shell"}]}, "fea") == "gmsh"
 
 
 # ------------------------------------------------------------------------------- values the part cannot have

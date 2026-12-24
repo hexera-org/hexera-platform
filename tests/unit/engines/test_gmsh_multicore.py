@@ -159,8 +159,10 @@ def _threaded_fill(q) -> None:
 
 
 def test_an_hxt_fill_on_four_threads_after_the_surface_workers_is_valid():
-    """MESH-23's workers mesh the surfaces, then HXT fills on 4 threads: nothing hangs, every element valid."""
-    ctx = multiprocessing.get_context("fork")
+    """MESH-23's workers mesh the surfaces, then HXT fills on 4 threads: nothing hangs, every element valid. In a program of its
+    own, as the adapter is one: a forked copy of a process that has filled on threads before waits forever for the threads it
+    does not have (whichever test ran before this one)."""
+    ctx = multiprocessing.get_context("spawn")
     q = ctx.Queue()
     p = ctx.Process(target=_threaded_fill, args=(q,))
     p.start()

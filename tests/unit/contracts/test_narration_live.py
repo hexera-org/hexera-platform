@@ -110,7 +110,7 @@ def test_with_no_estimate_the_count_keeps_its_noun_and_claims_nothing():
 
 
 def test_the_built_count_is_said_in_the_routes_own_word():
-    # dev-areen job 735f7acb (4 Dec): a shell mesh was said "Mesh built: 1,344 cells." while its review said shell
+    # dev-areen job (4 Dec): a shell mesh was said "Mesh built: 1,344 cells." while its review said shell
     # elements - the count now travels with its word
     from meshpipeline.events import meshed
     assert N.count_noun({"cells": 1344, "min_sicn": 0.4, "fea": {"shell": True}}) == "shell elements"

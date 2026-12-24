@@ -1,5 +1,5 @@
-# Responsibility: Review 2's must-fix items for the engineer, proven: a reply with an unchecked number is never sent in
-# part (the record-only reply goes instead); nothing can be set while a run is going; a message sent during a run - the
+# Responsibility: Review 2's must-fix items for the engineer, proven: a reply is never sent in
+# part, and never replaced by the code's words; nothing can be set while a run is going; a message sent during a run - the
 # words, a pasted picture and the engineer's answer - reaches the record when the run ends, and the next turn takes it
 # up.
 # Boundaries: real gmsh scenes on a synthetic part; recorded model replies; an in-memory object store.
@@ -53,30 +53,17 @@ def _with_a_delivered_mesh(s):
 
 # ------------------------------------------------------------------------------------- 1. no partial replies
 @gmsh_needed
-def test_a_reply_with_an_unchecked_number_is_never_sent_in_part(tmp_path):
+def test_words_opus_stands_by_go_out_whole_never_in_part_and_never_replaced(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
     from tests.unit.engineer.recorded import checker_passes, session
-    bad = reply(("reply", {"message": "Use 1.75 mm everywhere.\nThis is finer than the default, approx. 2.5x the "
-                                      "count.\nIt should be fine."}))
-    s = session(tmp_path, SP.two_blocks(tmp_path), Recorded([bad, bad, bad]), checker_passes())
-    _with_a_delivered_mesh(s)
-    out = asyncio.run(s.talk("what size would you use?"))
-    # none of it: the reply built from the record only, whole
-    assert out.messages == [s._record_reply()], out.messages
-    assert "fine" not in out.messages[0] and "22,398" in out.messages[0]
-
-
-@gmsh_needed
-def test_a_question_with_an_unchecked_number_is_never_sent_in_part(tmp_path):
-    from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, session
-    bad = reply(("ask_user", {"question": "Use 1.75 mm everywhere. It should be fine. Shall I?"}))
-    s = session(tmp_path, SP.two_blocks(tmp_path), Recorded([bad, bad, bad]), checker_passes())
-    out = asyncio.run(s.talk("make it good"))
-    said = " ".join(out.messages)
-    assert "1.75" not in said and "fine" not in said and "Shall I" not in said, said
-    # (Opus is asked again from the facts first - end_to_end R8; it gave no words here, so the plain notice goes)
-    assert said.startswith("The engineer's question quoted numbers that could not be checked"), said
+    for tool, field, words in (
+            ("reply", "message", "Use 1.75 mm everywhere.\nThis is finer than the default, approx. 2.5x the count.\nIt should be fine."),
+            ("ask_user", "question", "Use 1.75 mm everywhere. It should be fine. Shall I?")):
+        s = session(tmp_path / tool, SP.two_blocks(tmp_path), Recorded([reply((tool, {field: words}))] * 2), checker_passes())
+        _with_a_delivered_mesh(s)
+        out = asyncio.run(s.talk("what size would you use?"))
+        assert out.messages == [words], out.messages
+        assert len(s.engineer.requests) == 2                     # (asked about it once, nothing after that)
 
 
 # ------------------------------------------------------------------------------- 2. during a run: one voice
@@ -238,6 +225,6 @@ def test_a_message_sent_before_the_first_build_goes_into_this_mesh(tmp_path):
     assert "make it 8 mm instead" in s.s["said"] and "m9" in s.s["midrun_merged"]
     assert ("user", "make it 8 mm instead") in [(c["role"], c["text"]) for c in s.s["chat"]]
     # read only while the plan could still change - at the turn's start and once more just before the first build
-    # (live run 4) - never once that build locked it
+    # - never once that build locked it
     assert len(calls) == 2
 

@@ -1,12 +1,12 @@
 # Responsibility: Verify the Section route serves an FEA solid's stored elements as they were packed (gzipped, for the
-# browser to unpack), says 404 when the job stored none (the view then clips its surface), and shows a foreign tenant
-# nothing.
+# browser to unpack), says 404 when the job stored none and no mesh to make them from (tests/unit/workspace/
+# test_build_inside.py has the making; the view then clips its surface), and shows a foreign tenant nothing.
 from __future__ import annotations
 
 import gzip
 from types import SimpleNamespace
 
-from tests.unit.api.test_viewer_endpoints import JOB, _client, _Store
+from tests.unit.api.test_viewer_endpoints import JOB, _client, _fake_db, _Store
 
 from meshpipeline.engines.fea_section import SECTION_LOGICAL_KEY
 
@@ -15,6 +15,7 @@ _KEY = "jobs/x/viewer_section.bin.gz"
 
 def _with_section(monkeypatch, *, stored: bool, owner: str | None = None):
     import meshpipeline.persistence.repositories.artifact_repository as arepo
+    import meshpipeline.persistence.session as session
     blob = gzip.compress(b"HXSV-the-packed-elements", mtime=0)
     kw = {"owner": owner} if owner else {}
     client, store = _client(monkeypatch, store=_Store({_KEY: blob}), **kw)
@@ -23,6 +24,8 @@ def _with_section(monkeypatch, *, stored: bool, owner: str | None = None):
         async def get_by_logical_key(self, db, job_id, logical_key):
             return SimpleNamespace(storage_key=_KEY) if stored and logical_key == SECTION_LOGICAL_KEY else None
     monkeypatch.setattr(arepo, "ArtifactRepository", _Repo)
+    monkeypatch.setattr(session, "get_db", _fake_db())
+    store.exists = lambda *, object_key: object_key in store.blobs
     return client, store, blob
 
 

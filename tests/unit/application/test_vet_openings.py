@@ -74,4 +74,4 @@ def test_a_flip_to_through_it_with_an_opening_into_nothing_is_stopped_before_any
 
     plan = PassagePlan(meshed=[], left_out=[], stranded={"outlet_2": "it closes no passage"},
                        reading=PassageReading(passages=[], labels=np.zeros(0), patch_of=[], triangles=np.zeros((0, 3, 3))))
-    assert "outlet_2" in plan.refusal() and "Mark it as not an opening" in plan.refusal()
+    assert "outlet_2" in plan.refusal() and "it closes no passage" in plan.refusal()

@@ -122,30 +122,14 @@ def test_the_fixed_conditions_question_is_gone_and_its_stored_words_still_read()
         assert flow.is_conditions_question(stored)
 
 
-def test_a_shell_asked_is_said_back_and_a_shell_not_asked_never_is():
-    """S05-12 / S06-01: "FEA shell mesh, static" was said back "Okay, an FEA mesh for a static stress analysis"."""
-    from meshpipeline.agents.intake import step_ack as SA
-    f = SA.facts(SA.PURPOSE, words="FEA shell mesh for static stress", route="fea", analysis="static",
-                 analysis_label="Static stress")
-    assert f["plain_version_that_is_exactly_right"] == "Okay, an FEA shell mesh for a static stress analysis."
-    assert SA.check("Okay, an FEA mesh for a static stress analysis.", f) == "the shell mesh asked for not said"
-    solid = SA.facts(SA.PURPOSE, words="static stress analysis of this bracket", route="fea", analysis="static",
-                     analysis_label="Static stress")
-    assert SA.check("Okay, an FEA shell mesh for a static stress analysis.", solid).startswith("a shell mesh said")
-    assert SA.check("Got it, an FEA mesh for a static stress analysis.", solid).startswith("filler")
-
-
-def test_the_change_and_unit_lines_carry_no_filler():
-    from meshpipeline.agents.intake import unit_clarification as UC
+def test_the_change_lines_carry_no_filler():
     from meshpipeline.application import change_request as CR
-    from meshpipeline.contracts.geometry_units import LengthUnit
-    assert UC.noted(LengthUnit.metre) == "The file is in metres."
     plain = CR.plain_reply(CR.ChangeFacts(kind=CR.KIND_CHANGE, words="make it nicer"))
     assert not plain.startswith(("Noted", "Got it")) and "kept as a requirement" in plain
 
 
-def test_the_hex_core_layer_words_round_the_growth(monkeypatch):
+def test_the_hex_core_layer_words_round_the_growth():
     """S09-19: "5 layers growing 1.2203, the first ..." in the hex core plan."""
     from meshpipeline.engines.bodyfit import plan as BP
-    monkeypatch.setattr(BP, "default_stack", lambda wall_m: (5, 0.0005, 1.2203))
-    assert "5 layers growing 1.22, the first" in BP.layer_plan(0.01)["words"]
+    got = BP.follow_wall({"wall_m": 0.01, "layers": 5, "first_m": 0.0005, "layer_growth": 1.2203})
+    assert got["layer_words"] == "5 layers growing 1.22, the first 0.5 mm high"

@@ -15,7 +15,6 @@ from meshpipeline.application import review_seed as RS
 from meshpipeline.artifact_keys import review_seed_key
 from meshpipeline.contracts import object_storage as OS
 from meshpipeline.errors import FailureClass
-from meshpipeline.pipeline import opus_run
 
 JOB = str(uuid.uuid4())
 PARENT = str(uuid.uuid4())
@@ -47,17 +46,22 @@ async def _anoop(_v=None) -> None:
 
 
 def _kept() -> dict:
-    """The run's initial state as the only caller (pipeline_run) passes it: the kept FEA shell route's bracket, with its
+    """The run's initial state as the only caller (pipeline_run) passes it: a whole thermal model's, with its
     upload (the older reviewer's second look is a kept route's; an Opus run's dispute goes to Opus)."""
-    state = {"purpose": "structural", "dimensionality": "3D", "fea_mesh_as": "shell", "engine": "gmsh",
-             "geometry": {"ref": kept_part.upload_ref("bracket.step")}}
-    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
-    return state
+    return kept_part.kept_run("snappy_multiregion")
 
 
 def _dispute():
     return {"of_job_id": PARENT, "mode": "rebuild", "flags": [{"x": 0.0, "y": 0.0, "z": 0.0}],
             "comment": "I think this looks bad, look again"}
+
+
+def _packed(ws: Path, dest: Path) -> bool:
+    """The seed as the delivery stores it."""
+    from meshpipeline.engines.bucket_files import bundle_chunks
+    entries = RS.entries(PARENT, ws)
+    dest.write_bytes(b"".join(bundle_chunks(entries)))
+    return bool(entries)
 
 
 def _delivered_attempt(base: Path) -> Path:
@@ -88,7 +92,7 @@ def two_workers(tmp_path, monkeypatch):
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(a))
     ws = _delivered_attempt(a)
     seed = tmp_path / "seed.tgz"
-    assert RS.pack(PARENT, ws, seed)
+    assert _packed(ws, seed)
     store = _Store()
     store.put(review_seed_key(PARENT), seed)
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(b))
@@ -135,7 +139,7 @@ def test_the_same_attempt_packs_to_the_same_bytes(two_workers, tmp_path, monkeyp
     import meshpipeline.settings.runtime as rtcfg
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(two_workers["a"]))     # packed where it was delivered
     again = tmp_path / "again.tgz"
-    assert RS.pack(PARENT, two_workers["parent_ws"], again)
+    assert _packed(two_workers["parent_ws"], again)
     assert again.read_bytes() == two_workers["seed"].read_bytes(), "a repeated delivery would trip the conflict guard"
 
 
@@ -208,6 +212,7 @@ def test_a_seed_that_escapes_its_place_is_refused(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("engine", engine_names())
 def test_every_delivery_keeps_a_seed_beside_the_mesh_never_as_a_download(tmp_path, engine):
+    import io
     import tarfile
 
     import meshpipeline.application.artifact_uploader as au
@@ -221,7 +226,7 @@ def test_every_delivery_keeps_a_seed_beside_the_mesh_never_as_a_download(tmp_pat
     assert len(seed) == 1 and not seed[0].required, "a seed that cannot be made must never cost the delivery"
     assert seed[0].artifact_type is ArtifactType.viewer_data, "the console must never offer it for download"
     assert seed[0].object_key == review_seed_key(str(job))
-    with tarfile.open(seed[0].local_path) as tar:
+    with tarfile.open(fileobj=io.BytesIO(b"".join(seed[0].chunks())), mode="r:gz") as tar:
         names = tar.getnames()
     assert "attempt/mesh_manifest.json" in names and RS.SEED_RECORD in names
     assert not any(n.startswith("attempt/viewer_") or n.endswith(".tar.gz") for n in names), names

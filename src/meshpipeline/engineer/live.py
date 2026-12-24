@@ -102,9 +102,7 @@ class LiveReply:
         self.lines: list[str] = []          # the turn's thinking lines, earlier calls' first
         self._call_lines: list[str] = []    # this call's
         self._pool: list[float] = []
-        #: the reply words this call has streamed so far. NOT `text`: that is the Watcher method below,
-        #: and an attribute of the same name shadowed it - contracts/live_reply._hand("text") then called
-        #: a string, the TypeError was swallowed, and the watcher was dropped for the rest of the call.
+        #: the reply as far as it is written (never `text`: that is the watcher's own hand-off, below)
         self.reply_text = ""
         self.plan = ""
         #: the reply text each earlier call streamed (a reply sent back for a number, then written again)

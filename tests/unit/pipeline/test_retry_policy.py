@@ -17,11 +17,11 @@ from meshpipeline.pipeline.graph import route_after_executor
 
 def _kept(**over) -> dict:
     """A kept 2D internal flow on gmsh (its only rung is its own engine), as the run's start records it."""
-    s = {"job_id": "j", "engine": "gmsh", "purpose": "internal_cfd", "input_kind": "fluid-domain",
-         "dimensionality": "2D", "engine_params": {"element_order": "2"},
+    s = {"job_id": "j", "engine": "gmsh", "purpose": "conjugate_heat_transfer", "input_kind": "fluid-domain",
+         "dimensionality": "3D", "engine_params": {"element_order": "2"},
          "intake_patches": [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"},
                             {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}],
-         "geometry": {"ref": KP.upload_ref("passage.step")}, "retry_count": 0}
+         "geometry": {"ref": KP.upload_ref("passage.ecxml")}, "retry_count": 0}
     s.update(over)
     assert opus_run.owner_of(s) == opus_run.OWNER_KEPT
     return {**s, opus_run.RUN_OWNER: opus_run.OWNER_KEPT}
@@ -34,7 +34,7 @@ def _failed(cause: str = "", attempt: int = 0, **facts) -> dict:
 
 @pytest.mark.parametrize("cause", [FailureCause.CONTRACT_MISMATCH, FailureCause.GEOMETRY_REJECTED])
 def test_a_failure_no_retry_can_change_ends_on_the_first_attempt(cause):
-    # job ac1daa3e spent a second 13-minute mesh on a naming mismatch
+    # a job spent a second 13-minute mesh on a naming mismatch
     assert route_after_executor(_failed(cause, attempt=0)) == END
 
 

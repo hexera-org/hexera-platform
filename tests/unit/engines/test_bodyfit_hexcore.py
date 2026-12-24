@@ -42,10 +42,10 @@ def test_each_cube_size_reaches_to_where_the_tetrahedra_are_twice_its_edge():
 
 
 def test_the_wake_keeps_cubes_no_larger_than_its_cell():
-    assert HX.wake_level(0.32, 0.02, 5) == 4                  # 0.32 / 2^4 = 0.02
-    assert HX.wake_level(0.32, 0.03, 5) == 4
-    assert HX.wake_level(0.32, 0.5, 5) == 0
-    assert HX.wake_level(0.32, 1e-9, 5) == 5
+    assert HX.region_level(0.32, 0.02) == 4                  # 0.32 / 2^4 = 0.02
+    assert HX.region_level(0.32, 0.03) == 4
+    assert HX.region_level(0.32, 0.5) == 0
+    assert HX.region_level(0.32, 0.004) == 7                   # finer than the wall's own cubes: they halve on
 
 
 def test_the_cut_leaves_a_band_its_first_cells_thick_at_its_thinnest():
@@ -106,13 +106,14 @@ def test_a_body_on_the_ground_takes_the_cubes():
     assert HX.choose(_spec(ground={"name": "ground", "axis": 2, "side": "min", "at_m": -0.5})) == (True, "")
 
 
-def test_the_floor_is_a_wall_face_of_the_cube_block():
+def test_the_floor_is_a_wall_of_the_box():
     g = {"name": "ground", "axis": 2, "side": "min", "at_m": -0.5}
     assert HB.ground_face(_spec(ground=g)) == (2, 0)
     assert HB.ground_face(_spec()) is None
-    text = HB.block_mesh_dict(_spec(ground=g), HX.plan_core(_spec()))
-    assert "ground { type wall; faces ((0 3 2 1)); }" in text
-    assert "(0 3 2 1)" not in text.split("ground {")[0]          # the floor is not also far field
+    six = [{"box": (d, s), "startFace": 0, "nFaces": 1} for d in range(3) for s in (0, 1)]
+    got = {p["box"]: (p["name"], p["type"]) for p in HB.box_patches(_spec(ground=g), six, internal=False)}
+    assert got[(2, 0)] == ("ground", "wall")                     # the floor is not also far field
+    assert {got[b] for b in got if b != (2, 0)} == {(_spec()["far_name"], "patch")}
 
 
 def test_a_face_that_is_not_open_far_field_steps_aside():
@@ -176,7 +177,6 @@ def test_the_words_for_each_filler():
     assert "250 thousand" in HX.filler_words({"why": HX.WHY_CUBES, "cells": 250_000})
     assert HX.filler_words({"why": HX.WHY_RULE, "words": "x"}).startswith("Plain tetrahedra fill the air: x")
     assert "could not be built" in HX.filler_words({"why": HX.WHY_STOP})
-    assert "clearly better" in HX.filler_words({"why": HX.WHY_WORSE})
     assert HX.filler_words(None) == ""
 
 
@@ -372,159 +372,8 @@ def test_wall_distance_is_exact_on_a_triangle():
     assert d == pytest.approx([0.5, 1.0, np.sqrt(2.0)])
 
 
-# ------------------------------------------------------------------------------------------- the fallback
-class _Routes:
-    def __init__(self, cubes: dict, tets: dict):
-        self.out = {HX.CUBES: cubes, HX.TETS: tets}
-        self.calls: list[str] = []
-
-    def __call__(self, ws, route, spec, *, filler, **_kw):
-        self.calls.append(filler)
-        pm = ws / "constant" / "polyMesh"
-        pm.mkdir(parents=True, exist_ok=True)
-        (pm / "which").write_text(filler)
-        return dict(self.out[filler], route=route)
-
-
 CLEAN = {"mesh_ok": True, "fatal": [], "failed_checks": 0, "severe_non_ortho_faces": 0, "layer_area_full_pct": 90.0}
 MISSED = {"mesh_ok": False, "fatal": [], "failed_checks": 1, "severe_non_ortho_faces": 0, "layer_area_full_pct": 90.0}
-
-
-def _filled(tmp_path, routes, route="A"):
-    (tmp_path / HX.CORE_DIR).mkdir(exist_ok=True)
-    return HB.filled(routes, tmp_path, route, _spec(), bashrc="", threads=1)
-
-
-def test_a_route_with_a_mesh_keeps_its_cubes_and_the_tetrahedra_never_run(tmp_path):
-    r = _Routes(MISSED, CLEAN)
-    e = _filled(tmp_path, r)
-    assert r.calls == [HX.CUBES] and e["filler"] == HX.CUBES and e["filler_why"] == HX.WHY_CUBES
-
-
-def test_a_stopped_hex_core_step_gives_the_tetrahedra_at_once(tmp_path):
-    r = _Routes({"why": "hex core: stitchMesh rc 1"}, CLEAN)
-    e = _filled(tmp_path, r)
-    assert r.calls == [HX.CUBES, HX.TETS]
-    assert e["filler"] == HX.TETS and e["filler_why"] == HX.WHY_STOP and "stitchMesh" in e["filler_words"]
-
-
-def test_broken_cubes_on_the_last_route_are_rebuilt_with_tetrahedra(tmp_path):
-    broken = dict(MISSED, fatal=["negative-volume cells"], failed_checks=3)
-    r = _Routes(broken, CLEAN)
-    e = _filled(tmp_path, r, route="B")
-    assert r.calls == [HX.CUBES, HX.TETS]
-    assert e["filler"] == HX.TETS and e["filler_why"] == HX.WHY_WORSE and e["other_filler"]["fatal"]
-    assert (tmp_path / "constant" / "polyMesh" / "which").read_text() == HX.TETS
-    r = _Routes(broken, CLEAN)
-    assert _filled(tmp_path, r, route="A")["filler"] == HX.CUBES and r.calls == [HX.CUBES]   # B still to come
-
-
-def test_an_a2_pass_keeps_its_thinning_for_the_weighing(tmp_path):
-    (tmp_path / "bodyfit_collapse.json").write_text("{}")
-    e = _filled(tmp_path, _Routes(MISSED, CLEAN), route="A2")
-    assert (tmp_path / HX.CORE_DIR / e["hexcore_collapse"]).exists()
-
-
-def _settle(tmp_path, entry, routes, route="A", oq_of=lambda ws: None):
-    (tmp_path / HX.CORE_DIR).mkdir(exist_ok=True)
-    pm = tmp_path / "constant" / "polyMesh"
-    pm.mkdir(parents=True, exist_ok=True)
-    (pm / "which").write_text(HX.CUBES)
-    record: dict = {"routes": []}
-    HB.settle(routes, tmp_path, route, entry, _spec(), record=record, bashrc="", threads=1, oq_of=oq_of)
-    return record
-
-
-def test_a_clean_delivered_cube_mesh_is_never_weighed(tmp_path):
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(CLEAN, filler=HX.CUBES)
-    _settle(tmp_path, entry, r)
-    assert r.calls == [] and entry["filler"] == HX.CUBES
-
-
-def test_clearly_better_tetrahedra_replace_the_delivered_cubes(tmp_path):
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(MISSED, filler=HX.CUBES, route="A")
-    rec = _settle(tmp_path, entry, r)
-    assert r.calls == [HX.TETS]
-    assert entry["filler"] == HX.TETS and entry["filler_why"] == HX.WHY_WORSE and entry["other_filler"]["failed_checks"] == 1
-    assert (tmp_path / "constant" / "polyMesh" / "which").read_text() == HX.TETS
-    assert rec["routes"][-1]["weighed"]
-
-
-def test_a_near_tie_keeps_the_cubes_and_their_mesh(tmp_path):
-    cubes = dict(MISSED, severe_non_ortho_faces=12, layer_area_full_pct=65.9, filler=HX.CUBES)
-    tets = dict(MISSED, severe_non_ortho_faces=10, layer_area_full_pct=66.6)
-    r = _Routes(CLEAN, tets)
-    _settle(tmp_path, cubes, r)
-    assert cubes["filler"] == HX.CUBES and "kept" in cubes["filler_compared"]
-    assert (tmp_path / "constant" / "polyMesh" / "which").read_text() == HX.CUBES
-
-
-def _oq(values):
-    return lambda ws: values[(ws / "constant" / "polyMesh" / "which").read_text()]
-
-
-def test_clean_cubes_with_slivers_lose_to_tetrahedra_without(tmp_path):
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(CLEAN, filler=HX.CUBES, route="A2")
-    _settle(tmp_path, entry, r, route="A", oq_of=_oq({HX.CUBES: 0.003, HX.TETS: 0.25}))
-    assert r.calls == [HX.TETS] and entry["filler"] == HX.TETS and entry["filler_why"] == HX.WHY_WORSE
-    assert entry["other_filler"]["fill_min_orthogonal_quality"] == 0.003
-
-
-def test_slivers_in_both_keep_the_cubes(tmp_path):
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(CLEAN, filler=HX.CUBES)
-    _settle(tmp_path, entry, r, oq_of=_oq({HX.CUBES: 0.003, HX.TETS: 0.005}))
-    assert entry["filler"] == HX.CUBES and "kept" in entry["filler_compared"]
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(CLEAN, filler=HX.CUBES)
-    _settle(tmp_path, entry, r, oq_of=_oq({HX.CUBES: 0.2, HX.TETS: 0.3}))
-    assert r.calls == []                     # clean and above the floor: never weighed
-
-
-def test_no_time_left_still_weighs_the_cubes(tmp_path):
-    # WATCH-1: no clock skips the weighing - with the run's clock all but gone it is still weighed (its re-run is
-    # stopped only stalled or crawling, by the child's watch)
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(MISSED, filler=HX.CUBES)
-    _settle(tmp_path, entry, r)
-    assert r.calls and "guard_tripped" not in entry
-
-
-def test_the_weighing_is_not_skipped_for_planned_work(tmp_path, monkeypatch):
-    # WATCH-1: a mesh whose re-run plans far past the job's stated time is weighed all the same
-    from meshpipeline.engines.bodyfit import hexcore_block as HBk
-    budget = 2100.0
-    big = int(HBk.REFILL_CELLS_PER_S * budget) + 1
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(MISSED, filler=HX.CUBES, cells=big)
-    (tmp_path / HX.CORE_DIR).mkdir(exist_ok=True)
-    (tmp_path / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
-    HB.settle(r, tmp_path, "A", entry, {**_spec(), "time_budget_s": budget}, record={"routes": []}, bashrc="",
-              threads=1, oq_of=lambda ws: None)
-    assert r.calls == [HX.TETS]
-
-
-def test_a_missed_cube_mesh_is_weighed_whatever_the_time(tmp_path):
-    # INT-tmp48 (#14): no "too little time" - the weighing runs for its counted reason; only a stall stops it
-    r = _Routes(CLEAN, CLEAN)
-    entry = dict(MISSED, filler=HX.CUBES)
-    _settle(tmp_path, entry, r)
-    assert r.calls == [HX.TETS] and "too little time" not in str(entry.get("filler_compared"))
-
-
-def test_near_tie():
-    base = {"fatal": [], "failed_checks": 0, "severe_non_ortho_faces": 100, "layer_area_full_pct": 60.0}
-    assert HX.near_tie(base, base)
-    assert HX.near_tie(dict(base, severe_non_ortho_faces=110), base)       # 10% above
-    assert not HX.near_tie(dict(base, severe_non_ortho_faces=111), base)
-    assert HX.near_tie(dict(base, severe_non_ortho_faces=4), dict(base, severe_non_ortho_faces=0))   # 5 faces
-    assert not HX.near_tie(dict(base, failed_checks=1), base)
-    assert not HX.near_tie(dict(base, fatal=["open cells"]), base)
-    assert not HX.near_tie(dict(base, layer_area_full_pct=58.9), base)
-    assert HX.near_tie(dict(base, layer_area_full_pct=59.1), base)
 
 
 def test_the_row_says_which_filler_delivered_and_why():
@@ -544,31 +393,26 @@ _TET = np.array([[0.0, 0.0, 0.0], [0.01, 0.0, 0.0], [0.0, 0.01, 0.0], [0.0, 0.0,
 _TET_FACES = ((0, 2, 1), (0, 1, 3), (1, 2, 3), (0, 3, 2))
 
 
-def _tet_case(case, pts, join):
-    pm = case / "constant" / "polyMesh"
-    pm.mkdir(parents=True)
-    HB.write_points(pm, pts)
-    for name, cls, rows in (("faces", "faceList", [f"3({a} {b} {c})" for a, b, c in _TET_FACES]),
-                            ("owner", "labelList", ["0"] * 4), ("neighbour", "labelList", [])):
-        (pm / name).write_text(HB._HDR.format(cls=cls, extra="", obj=name)
-                               + "\n".join([str(len(rows)), "(", *rows, ")"]) + "\n")
-    HB.write_boundary(pm, [{"name": join, "nFaces": 1, "startFace": 0, "body": " type patch; nFaces 1; startFace 0; "},
-                           {"name": "body", "nFaces": 3, "startFace": 1, "body": " type wall; nFaces 3; startFace 1; "}])
+def _tet(pts, join) -> dict:
+    return {"points": np.asarray(pts, float), "verts": np.array(_TET_FACES).ravel(), "size": np.full(4, 3),
+            "owner": np.zeros(4, int), "neighbour": np.zeros(0, int), "n_cells": 1,
+            "patches": [{"name": join, "type": "patch", "startFace": 0, "nFaces": 1},
+                        {"name": "body", "type": "wall", "startFace": 1, "nFaces": 3}]}
 
 
 def test_join_points_the_layer_shrink_slid_are_put_back_on_the_cubes(tmp_path):
     from meshpipeline.engines import cfd_cell_measures as CM
-    core = tmp_path / HX.CORE_DIR / "core"
-    _tet_case(core, _TET + 1e-13, HX.JOIN_CORE)
+    from meshpipeline.engines import foam_write
+    from meshpipeline.engines.bodyfit import cube_tree as CT
+    CT.save(tmp_path / HX.CORE_DIR / "core", _tet(_TET + 1e-13, HX.JOIN_CORE))
     slid = _TET.copy()
     slid[[0, 1, 2]] += [4e-5, -3e-5, 2e-5]
     slid[3] += 1e-3                                   # off the join: the shrink's own move stays
-    _tet_case(tmp_path, slid, HX.JOIN_BAND)
+    foam_write.write(tmp_path / "constant" / "polyMesh", _tet(slid, HX.JOIN_BAND))
     out = HB.pin_join(tmp_path, {HX.SPEC_KEY: {"cube_min_m": 0.01}})
     assert out["join_points_put_back"] == 3
     got = CM.read(tmp_path)["points"]
-    want = CM.read(core)["points"]
-    assert np.array_equal(got[:3], want[:3])
+    assert got[:3] == pytest.approx(_TET[:3] + 1e-13, abs=1e-14)
     assert got[3] == pytest.approx(slid[3])
 
 
@@ -585,32 +429,6 @@ def test_a_join_point_slid_too_far_or_two_onto_one_is_not_put_back():
 # ------------------------------------------------------------------- when the tetrahedra are worth building (LAD-cfd-24)
 def test_a_flagged_place_is_the_fills_from_the_layer_top_out():
     assert HX.in_fill([0.0005, 0.00095, 0.002], 0.001).tolist() == [False, True, True]
-
-
-def test_the_tetrahedra_are_built_only_for_a_miss_the_fill_could_cause():
-    missed = {"mesh_ok": True, "severe_non_ortho_faces": 3}
-    assert HX.fill_may_cause(missed, "A", True)
-    assert not HX.fill_may_cause(missed, "A", False)          # every flagged place inside the layers
-    assert HX.fill_may_cause(missed, "A", None)                # nothing could be read: weighed, as before
-    broken = {"mesh_ok": False, "fatal": ["negative volume"]}
-    assert not HX.fill_may_cause(broken, "B", False) and HX.fill_may_cause(broken, "B", True)
-    cover = {"mesh_ok": True, "severe_non_ortho_faces": 0, "layer_area_full_pct": 30.0}
-    assert not HX.fill_may_cause(cover, "A", None)             # gmsh's own layers: the same with either filler
-    assert HX.fill_may_cause(cover, "B", None)                 # snappy grows route B's layers on the band
-    slivers = {"mesh_ok": True, "min_orthogonal_quality": 0.003}
-    assert HX.fill_may_cause(slivers, "A", False)
-
-
-def test_a_miss_inside_the_layers_is_not_weighed(tmp_path, monkeypatch):
-    monkeypatch.setattr(HB, "fill_flagged", lambda ws, spec: False)
-    calls = []
-
-    def route_fn(ws, route, spec, *, filler, **kw):
-        calls.append(filler)
-        return {"route": route, "mesh_ok": True, "severe_non_ortho_faces": 0}
-    entry = {"route": "A", "filler": HX.CUBES, "mesh_ok": True, "severe_non_ortho_faces": 4}
-    HB.settle(route_fn, tmp_path, "A", entry, {}, record={}, bashrc="", threads=1, oq_of=lambda ws: 0.2)
-    assert calls == [] and "inside the layers" in entry["filler_compared"]
 
 
 # ------------------------------------------------------------------------- the floor under a body on the ground
@@ -666,52 +484,6 @@ def test_rims_chain_into_loops_and_nest_by_the_even_odd_rule():
     assert regions == [(0, [1, 2]), (3, [])]
 
 
-def test_route_b_layers_on_the_band_get_room_the_join_does_not_take():
-    from meshpipeline.engines.bodyfit import runner as R
-    spec = _spec(layers=5, first_m=0.001, layer_growth=1.2, wall_name="body")
-    assert "maxThicknessToMedialRatio 0.3;" in R.snappy_layers_dict(spec)
-    band = R.snappy_layers_dict(spec, band=True)
-    assert f"maxThicknessToMedialRatio {HX.BAND_MEDIAL_RATIO:g};" in band
-    assert f"slipFeatureAngle {HX.BAND_SLIP_ANGLE:g};" in band and "slipFeatureAngle 30;" in R.snappy_layers_dict(spec)
-
-
-def test_a_sliver_is_judged_in_the_fill_only():
-    assert HX.under_floor({"min_orthogonal_quality": 0.003})                       # nothing placed: the whole mesh
-    assert not HX.under_floor({"min_orthogonal_quality": 0.003, "fill_min_orthogonal_quality": 0.1})
-    assert HX.under_floor({"min_orthogonal_quality": 0.003, "fill_min_orthogonal_quality": 0.004})
-
-
-def test_a_build_stopped_by_memory_ends_that_build_only(tmp_path):
-    import subprocess
-
-    class Stop(subprocess.TimeoutExpired):
-        def __init__(self):
-            super().__init__(["x"], 1.0)
-            self.used_gib = 21.0
-    calls = []
-    # (LAD-cfd-tmp72: on the largest machine; with a bigger machine left the run ends instead, below)
-    from meshpipeline.contracts import mesh_machine as MM
-    MM.write(tmp_path, {"where": "gce", "machine": MM.CEILING.name})
-
-    def route_fn(ws, route, spec, *, filler, **kw):
-        calls.append(filler)
-        if filler == HX.TETS:
-            raise Stop()
-        return {"route": route, "why": "hex core: the join could not be put back"}
-    e = HB.filled(route_fn, tmp_path, "P1", _spec())
-    assert calls == [HX.CUBES, HX.TETS] and "mesh_ok" not in e and "out of memory" in e["why"]
-
-    def cubes_stop(ws, route, spec, *, filler, **kw):
-        calls.append(filler)
-        raise Stop()
-    calls.clear()
-    e = HB.filled(cubes_stop, tmp_path, "P", _spec())
-    assert calls == [HX.CUBES] and e["stopped"] == "memory"      # the same route with tetrahedra is not tried
-    MM.write(tmp_path, {"where": "cloud_run", "machine": None})
-    with pytest.raises(HB.OutOfMemoryStop):
-        HB.filled(cubes_stop, tmp_path, "P", _spec())
-
-
 def test_a_flat_or_inverted_band_tetrahedron_is_counted():
     from meshpipeline.engines.bodyfit import hexcore_band as HBand
     X = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0]], float)
@@ -730,25 +502,24 @@ def _band_gmsh():
     return g
 
 
-def test_the_band_fill_is_filled_again_where_gmsh_named_its_stop(tmp_path):
-    # LAD-cfd-23 on route P: the band's HXT stops on the layer stack's filler surface like the plain fill does; the
-    # stage's fill (LAD-cfd-19: columns lowered at the named point) answers False and the band asks for another fill
+def test_the_band_is_filled_once_by_the_stages_own_fill(tmp_path):
+    # a fill that stops is raised as it was, and nothing is filled in its place
     from meshpipeline.engines.bodyfit import hexcore_band as HBand
     np.savez(tmp_path / HX.JOIN_FILE, points=np.eye(3), tris=np.array([[0, 1, 2]]), cube_min_mm=np.array(20.0))
     asked = []
 
-    def stopped() -> bool:
+    def stopped() -> None:
         asked.append("fill")
-        return False
+        raise Exception("HXT 3D mesh failed")
     g, rec = _band_gmsh(), {}
-    rc = HBand.close_on_join(g, tmp_path, _spec(), "P", rec, base=[(2, 1)], inner=[1], layer_vols=[],
-                             generate=stopped)
-    assert rc == HBand.FILL_AGAIN and asked == ["fill"] and "volume_s" not in rec
+    with pytest.raises(Exception, match="HXT"):
+        HBand.close_on_join(g, tmp_path, _spec(), "P", rec, base=[(2, 1)], inner=[1], layer_vols=[], generate=stopped)
+    assert asked == ["fill"] and "volume_s" not in rec
     g.model.mesh.generate.assert_not_called()                     # the stage's fill is the only one tried
     # a fill that is made goes on as before (here written as a file, no stack)
     g, rec = _band_gmsh(), {}
     assert HBand.close_on_join(g, tmp_path, _spec(), "P", rec, base=[(2, 1)], inner=[1], layer_vols=[],
-                               generate=lambda: True) == 0
+                               generate=lambda: None) == 0
     assert rec["band_flat_tets"] == 0 and rec["band_cells"] == 1
     g.model.mesh.generate.assert_not_called()
     g.write.assert_called_once()
@@ -756,32 +527,6 @@ def test_the_band_fill_is_filled_again_where_gmsh_named_its_stop(tmp_path):
     g = _band_gmsh()
     assert HBand.close_on_join(g, tmp_path, _spec(), "B", {}, base=[(2, 1)], inner=[1], layer_vols=[]) == 0
     g.model.mesh.generate.assert_called_once_with(3)
-
-
-def test_the_stage_fills_the_band_again_when_it_asks(monkeypatch, tmp_path):
-    # bodyfit_mesh.volume(): a band that asks for another fill is filled again on a fresh gmsh model with tries + 1
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    from meshpipeline.engines.bodyfit import hexcore_band as HBand
-    seen = []
-
-    class Stack:
-        def filler_surface(self):
-            return np.eye(3), np.array([[0, 1, 2]])
-
-    def band(gmsh, ws, spec, route, rec, *, generate=None, **kw):
-        seen.append(generate is not None)
-        return HBand.FILL_AGAIN if len(seen) < 3 else 0
-    monkeypatch.setattr(HBand, "close_on_join", band)
-    monkeypatch.setattr(BM, "HEXCORE", [True])
-    monkeypatch.setattr(BM, "_start", lambda gmsh, n: None)
-    monkeypatch.setattr(BM, "_give_back_memory", lambda: None)
-    from unittest import mock
-
-    import gmsh as real_gmsh
-    monkeypatch.setattr(real_gmsh, "model", mock.MagicMock())
-    monkeypatch.setattr(real_gmsh, "finalize", lambda: None)
-    assert BM.volume(tmp_path, _spec(), "P", {}, stack=Stack()) == 0
-    assert seen == [True, True, True]
 
 
 def test_route_p1_fills_its_band_with_the_delaunay_filler_as_its_plain_fill(tmp_path):
@@ -840,11 +585,3 @@ def test_a_band_round_two_pieces_far_apart_is_one_volume_between_the_joins_two_s
     assert len(C) > 0 and not inside_wall.any() and in_join.all()
     assert (C[:, 0] < 5).any() and (C[:, 0] > 5).any()                       # both bands filled
     assert HB.BANDS_MAX >= 2
-
-
-def test_a_stopped_core_never_says_the_command_line():
-    import subprocess
-    t = HB.stop_reason(subprocess.TimeoutExpired(["bash", "-lc", "source /x/bashrc && mpirun -np 4 snappyHexMesh"], 812.0))
-    assert "bash" not in t and "mpirun" not in t and "812 s" in t
-    c = HB.stop_reason(subprocess.CalledProcessError(1, ["bash", "-lc", "mpirun snappyHexMesh"]))
-    assert "mpirun" not in c and "bash" not in c

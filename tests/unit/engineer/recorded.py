@@ -20,6 +20,10 @@ def reply(*calls: tuple[str, dict[str, Any]], text: str = "") -> ModelRoundResul
         assistant_text=text)
 
 
+#: how a plan set and handed over in one round comes back (engineer/ws_tools/plan_check)
+COMPARE_FIRST = "the plan was not compared with the part yet"
+
+
 class Recorded:
     """Plays back recorded model replies in order. An entry is a ModelRoundResult, or a function of the
     conversation so far that returns one (for replies that use numbers the tools returned). Every request is kept
@@ -33,18 +37,24 @@ class Recorded:
         #: each request's whole conversation as the provider would get it, serialized (the prefix tests read it)
         self.sent: list[str] = []
         self.when_empty = when_empty
+        self.last: ModelRoundResult | None = None
 
     async def __call__(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
                        effort: str = "") -> ModelRoundResult:
         self.requests.append(([dict(m) for m in messages], [t["function"]["name"] for t in tools]))
         self.efforts.append(effort)
         self.sent.append(json.dumps({"tools": tools, "messages": messages}, sort_keys=True, default=str))
+        since = next((i for i in range(len(messages), 0, -1) if messages[i - 1].get("role") == "assistant"), 0)
+        if self.last is not None and COMPARE_FIRST in str([m.get("content") for m in messages[since:]]):
+            return self.last        # (set and planned in one go: Opus reads the plan's numbers and gives the reply again)
         if not self.replies:
             if self.when_empty is not None:
                 return self.when_empty
-            return ModelRoundResult(failure_marker="no more recorded replies")
+            # (a request that is refused, not a service that is away: a run waits for that one without end - engineer/reach)
+            return ModelRoundResult(failure_marker="non_transient: no more recorded replies")
         nxt = self.replies.pop(0)
-        return nxt(messages) if callable(nxt) else nxt
+        self.last = nxt(messages) if callable(nxt) else nxt
+        return self.last
 
 
 QUALITY = [{"id": "Q1", "says": "no inverted elements", "kind": "quality", "measure": {"what": "inverted"},

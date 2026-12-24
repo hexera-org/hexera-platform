@@ -20,6 +20,10 @@ class ObjectNotFound(StorageError):
     pass
 
 
+class OutsideObject(StorageError):
+    """The bytes asked for are not all in the object."""
+
+
 @dataclass(frozen=True, slots=True)
 class StoredObject:
     object_key: str
@@ -66,8 +70,9 @@ class ObjectStore(Protocol):
 
     #: Read an object of ANY size a piece at a time, for a reply passed on as it is stored: nothing but the piece in
     #: hand is held. It is opened before this returns, so an object that is not there (ObjectNotFound) or a store that
-    #: cannot be reached is known before a reply has begun.
-    def open_pieces(self, *, object_key: str) -> Iterator[bytes]: ...
+    #: cannot be reached is known before a reply has begun. With `size`, only that many bytes from `start` on: all of
+    #: them, or OutsideObject.
+    def open_pieces(self, *, object_key: str, start: int = 0, size: int | None = None) -> Iterator[bytes]: ...
 
     #: A URL a browser can GET one object from until `expires_in` runs out (a resumed download is
     #: checked again, so the life must cover the whole transfer). With `download_name` the store

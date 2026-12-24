@@ -947,11 +947,6 @@ WORKER_METADATA=(
   || WORKER_METADATA+=("cad-repair-standalone-jobs=${CAD_REPAIR_STANDALONE_JOBS}")
 [ -z "${CAD_REPAIR_INVESTIGATION_TRACE:-}" ] \
   || WORKER_METADATA+=("cad-repair-investigation-trace=${CAD_REPAIR_INVESTIGATION_TRACE}")
-# The shell AI fix (AILOOP-11), stated on every deploy (NODE-5). With it on, shell and surface runs are made on the
-# worker (the mesh job holds no model key) and their finished mesh is tidied by the loop's model route.
-[ -z "${SHELL_AI_FIX:-}" ] || WORKER_METADATA+=("shell-ai-fix=${SHELL_AI_FIX}")
-[ -z "${SHELL_AI_FIX_MAX_SECONDS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-seconds=${SHELL_AI_FIX_MAX_SECONDS}")
-[ -z "${SHELL_AI_FIX_MAX_CALLS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-calls=${SHELL_AI_FIX_MAX_CALLS}")
 # Opus's pictures (engineer/ws_tools/pictures.py), stated on every deploy (NODE-5): read by the chat's worker, which
 # offers them only where the picture jail's self-test passes on this VM's kernel.
 [ -z "${OPUS_PICTURES:-}" ] || WORKER_METADATA+=("opus-pictures=${OPUS_PICTURES}")

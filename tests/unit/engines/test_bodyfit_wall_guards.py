@@ -77,7 +77,7 @@ def test_a_refit_starts_from_the_small_edges_when_the_size_floor_does_not_bind(t
     steps, small = rec["wall_min_steps_mm"], rec["wall_small_edges_mm"]
     assert steps[0][0] == pytest.approx(0.01) and small[0] > 10 * steps[0][0]
     assert steps[0][1] >= 2 * small[0]                                        # coarsened from the edges as meshed
-    assert steps[1][2] < steps[0][2] / 2                                      # 580,950 -> 164,262 triangles (lab)
+    assert rec["triangles"] < steps[0][2] / 2                                 # 580,950 -> 164,262 triangles (lab)
 
 
 def _plate_with_holes(occ):
@@ -87,21 +87,12 @@ def _plate_with_holes(occ):
     occ.cut([(3, plate)], [(3, h) for h in holes])
 
 
-def test_a_refit_that_makes_the_wall_cross_itself_is_undone(tmp_path, monkeypatch):
-    _case(tmp_path, _plate_with_holes, wall_m=0.02, min_m=0.00001, estimated_cells=1_000, budget=1_000,
-          wall_area_m2=0.13)
-    calls: list[int] = []
-
-    def fake(X, T, rec=None):
-        # the first wall crosses nothing, the first refit's wall crosses itself, the wall handed on nothing
-        calls.append(len(T))
-        return np.arange(3) if len(calls) == 2 else np.zeros(0, np.int64)
-    monkeypatch.setattr(BM, "wall_crossings", fake)
+def test_the_wall_corrects_its_own_size_once_and_says_so(tmp_path):
+    _case(tmp_path, _plate_with_holes, wall_m=0.02, min_m=0.00001, estimated_cells=10, budget=10, wall_area_m2=0.13)
     assert BM.main([str(tmp_path), "surface", "2"]) == 0
     rec = json.loads((tmp_path / "bodyfit_surface.json").read_text())
-    first = rec["wall_min_steps_mm"][0]
-    assert rec["wall_refit_undone"]["crossing_triangles"] == 3 and rec["wall_refit_undone"]["before"] == 0
-    assert rec["wall_refits"] == 0 and rec["triangles"] == first[2]          # the first wall, meshed again
+    assert rec["wall_refits"] == BM.WALL_REFITS == 1 and len(rec["wall_min_steps_mm"]) == 1      # still past its count
+    assert rec["wall_estimated_cells"] > 10 and "were meshed coarser" in rec["wall_refit_words"]
 
 
 def _grid(n, to3):

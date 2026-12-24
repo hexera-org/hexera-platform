@@ -873,6 +873,12 @@
      }
     ],
     "cover_pct": 94.1,
+    "shares": {
+     "asked": 5,
+     "every_pct": 91.2,
+     "fewer_pct": 4.3,
+     "none_pct": 4.5
+    },
     "built": 4.7,
     "top_jump": {
      "median": 1.6,

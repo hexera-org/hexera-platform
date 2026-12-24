@@ -176,8 +176,10 @@ def face_among(session_id: str, point_m, names) -> dict | None:
 
 def verify(session_id: str, faces: list) -> tuple[list[dict], list[str]]:
     """The picked faces sent with a message or note, re-read against the session's face map: (kept, dropped labels).
-    Kept faces carry the map's own label and signature (the client's words are never trusted for either)."""
+    Kept faces carry the map's own label and signature (the client's words are never trusted for either), and where on
+    them the click was. A place with no face is kept by its point alone, with a face map or without one."""
     from meshpipeline.cad import face_map as FM
+    from meshpipeline.contracts.user_notes import click_point
 
     fm, scale = current(session_id)
     kept: list[dict] = []
@@ -187,6 +189,8 @@ def verify(session_id: str, faces: list) -> tuple[list[dict], list[str]]:
     for f in list(faces or [])[:MAX_PICKS]:
         fid = str((f or {}).get("id") or "") if isinstance(f, dict) else str(getattr(f, "id", "") or "")
         said = str((f or {}).get("label") or fid) if isinstance(f, dict) else str(getattr(f, "label", "") or fid)
+        if not fid and (at := click_point(f)):
+            kept.append({"id": "", "label": said, **({"patch": str(f["patch"])} if f.get("patch") else {}), **at})
         if not fid or fid in seen:
             continue
         seen.add(fid)
@@ -194,7 +198,7 @@ def verify(session_id: str, faces: list) -> tuple[list[dict], list[str]]:
             dropped.append(said)
             continue
         k = fm.names.index(fid)
-        kept.append({"id": fid, "label": FM.label(fm, k, names), "sig": FM.signature(fm, k, scale=scale)})
+        kept.append({"id": fid, "label": FM.label(fm, k, names), "sig": FM.signature(fm, k, scale=scale), **click_point(f)})
     return kept, dropped
 
 

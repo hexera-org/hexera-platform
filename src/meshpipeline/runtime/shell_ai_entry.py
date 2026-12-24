@@ -1,9 +1,9 @@
-# Responsibility: Start a shell or surface run in its own process with the model router installed, so the AI fix loop
-# (engines/shell_ai_loop, AILOOP-11) can reach its model route and the decision cache from inside that run.
+# Responsibility: Start a shell or surface run in its own process with the model router installed, so that Opus
+# can be asked from inside that run at a stop (engines/shell_spot, AILOOP-11), through its model route and the decision cache.
 # Boundaries: composition only - it binds the router, a capacity controller and the decision store, then runs the
 # module named exactly as `python -m <module>` would. Nothing it binds can stop the run: a part that cannot be bound
-# is logged and left out (the loop then says the AI could not be reached and the mesh is delivered as made).
-# Collaborates with: engines/shell_machine (starts this in place of the run's module when SHELL_AI_FIX is on),
+# is logged and left out (Opus is then not asked from there, and a stop ends the run).
+# Collaborates with: engines/shell_machine (starts this in place of the run's module where Opus can be asked),
 # runtime/composition (_route_model: the decision cache's key names the route's model).
 from __future__ import annotations
 
@@ -14,22 +14,23 @@ import sys
 logger = logging.getLogger(__name__)
 
 #: the runs this entry may start - nothing else
-MODULES = frozenset({"meshpipeline.engines.shell_run", "meshpipeline.engines.surface_run"})
+MODULES = frozenset({"meshpipeline.engines.shell_run", "meshpipeline.engines.surface_run",
+                     "meshpipeline.engineer.routes.sheet_fea"})
 
 
 def install() -> str:
     """The real router behind the decision cache, a capacity controller and the decision store, in this process.
-    Returns "" when installed, else why not (said in the run's record by the loop, never raised)."""
+    Returns "" when installed, else why not (never raised)."""
     try:
         from meshpipeline.adapters.model_capacity.local import LocalCapacityController
         from meshpipeline.adapters.model_inference import router
         from meshpipeline.contracts import model_capacity, model_inference
         from meshpipeline.contracts.decision_cache import CachingModelRouter, MemoryDecisions, ObjectStoreDecisions
         from meshpipeline.runtime.composition import _route_model
-    except Exception as exc:  # noqa: BLE001 - the run goes on without the loop
+    except Exception as exc:  # noqa: BLE001 - the run goes on, Opus is not asked from it
         logger.warning("shell AI entry: the model router could not be loaded (%s)", type(exc).__name__)
         return "the model router could not be loaded"
-    # (the loop asks one question at a time, so this process's own controller is the whole of its admission)
+    # (a run asks one question at a time, so this process's own controller is the whole of its admission)
     model_capacity.set_capacity_controller(LocalCapacityController())
     store: ObjectStoreDecisions | MemoryDecisions | None = None
     try:

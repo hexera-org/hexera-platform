@@ -399,11 +399,12 @@ def propose(session_id: str, *, name: str, aim: dict[str, Any] | None, limits: l
             vary: list[dict[str, Any]], worker_mode: str, plan: str, budget: int, card_numbers: list[str],
             engine_name: str | None = None, kind: str = "study", meta: dict[str, Any] | None = None,
             user_cells: int | None = None, points: list[dict[str, Any]] | None = None,
-            as_set_said: str = "") -> dict[str, Any]:
+            as_set_said: str = "", of: dict[str, Any] | None = None) -> dict[str, Any]:
     """create_study, code's estimate added, the card put up. Nothing runs before the card's Proceed, which starts
     `points` as the first round (start_first_round). `user_cells`: the cell count
     the user typed, only when they typed one (04's cell ceiling lets builds past its own limit only then).
-    `worker_mode` left empty is "fix"; "as_set" needs `as_set_said` (the user's own words, checked by the tool)."""
+    `worker_mode` left empty is "fix"; "as_set" needs `as_set_said` (the user's own words, checked by the tool). `of`: the
+    plan it is proposed from, for the card (card_builds.plan_of)."""
     worker_mode = str(worker_mode or "").strip() or DEFAULT_MODE
     if worker_mode not in MODES:
         raise Refused(f"worker_mode must be one of {', '.join(MODES)}")
@@ -424,6 +425,9 @@ def propose(session_id: str, *, name: str, aim: dict[str, Any] | None, limits: l
     if len(first) > budget:
         raise Refused(f"the first round has {len(first)} builds, more than the budget of {budget}")
     eng = engine()
+    past = getattr(eng, "past_count", None)
+    if past is not None and (why_not := past(first, user_cells)):
+        raise Refused(why_not)
     aim_row = contract_rows([aim], AIM_KEYS)[0] if isinstance(aim, dict) and aim else None
     with engine_says():
         study = _dict(eng.create_study(str(session_id), kind=kind, name=str(name).strip(), aim=aim_row,
@@ -451,7 +455,7 @@ def propose(session_id: str, *, name: str, aim: dict[str, Any] | None, limits: l
     from meshpipeline.application import card_rule as CR
     from meshpipeline.application.card_form import study_form
     replaced = CR.put_up(str(session_id), "study", study["id"], card["title"], rows=card["rows"], what=CR.finger(first),
-                         form=study_form(study, points=len(first) or None))
+                         form=study_form(study, points=first, of=of))
     return {"study": study["id"], "status": study.get("status") or "waiting_proceed", "card": card,
             **({"estimate": study["estimate"]} if study.get("estimate") else {"estimate": "not measured"}),
             **({"replaced": [r.get("title") for r in replaced]} if replaced else {}),
@@ -1009,7 +1013,7 @@ def end(session: Any, study: dict[str, Any], best: Any, why: str) -> dict[str, A
     varied = [str(_dict(v).get("field")) for v in study.get("vary") or []]
     if study.get("kind") == "family":
         # THE FAMILY'S OWN MESHES are compared, after any rebuild - not the best two by aim, and not the first round's
-        # (live run 19 Dec: the closing named coarse #5, the grid showed #1, #2, #3)
+        # (the closing named coarse #5, the grid showed #1, #2, #3)
         members = _family_members(str(study["id"]))
         facts["compare"] = members
         facts["next"] = (f"The {len(members)} meshes are saved together and the family card shows the real cells, sizes and "

@@ -14,5 +14,6 @@
  "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/volume_cut": "v12.json",
  "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface": "v13.json",
  "/api/v1/simulation/4f1c0e2a-0000-4000-8000-000000000003/section.bin": "v14.bin",
- "/api/v1/simulation/9b2e5d10-0000-4000-8000-000000000007/repair/surfaces": "v15.json"
+ "/api/v1/simulation/9b2e5d10-0000-4000-8000-000000000007/repair/surfaces": "v15.json",
+ "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/stop": "stop.json"
 }

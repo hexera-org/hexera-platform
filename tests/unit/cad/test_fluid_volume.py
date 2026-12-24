@@ -69,6 +69,27 @@ def test_a_pipe_of_two_touching_parts_is_one_passage_with_its_two_ends():
     assert r < R_BORE and 0.0 < p.seed[0] < L                     # inside the bore, not the metal
 
 
+def test_a_body_written_twice_is_read_once():
+    x = fv.extract(_comp(_tube(0.0, L), _tube(0.0, L)))
+    assert x.found, x.reason
+    assert x.parts == 1 and len(x.passages) == 1 and len(x.passages[0].main_ports) == 2
+    halves = fv.extract(_two_halves())
+    assert halves.parts == 2, "two bodies of the same size in two places are two"
+
+
+def test_a_brep_file_is_read_by_its_own_reader(tmp_path):
+    from OCP.BRepTools import BRepTools
+
+    from meshpipeline.cad.cad_tessellate import read_cad_shape
+    p = tmp_path / "pipe.brep"
+    BRepTools.Write_s(_two_halves(), str(p))
+    assert fv.extract(read_cad_shape(p)).found
+    assert fv._load({"source": str(p), "scale": 1.0}) is not None
+    (tmp_path / "bad.brep").write_text("not a shape")
+    with pytest.raises(fv.ExtractionError, match="could not be read as CAD"):
+        fv._load({"source": str(tmp_path / "bad.brep")})
+
+
 def test_a_valve_drawn_shut_is_two_spaces_with_one_opening_each():
     disc = _cyl(L / 2 - 0.005, R_BORE, 0.01)                      # fills the bore: the valve is shut
     x = fv.extract(_comp(_tube(0.0, L), disc))
@@ -180,6 +201,38 @@ def test_a_step_assembly_is_staged_as_its_fluid_through_tessellate_internal(tmp_
     lo, hi = np.asarray(t["bbox_min"]), np.asarray(t["bbox_max"])
     assert hi[0] - lo[0] == pytest.approx(L, rel=1e-3)
     assert hi[1] - lo[1] == pytest.approx(2 * R_BORE, rel=0.02)   # the fluid, not the pipe's metal
+
+
+def test_a_mesher_that_fills_a_closed_surface_gets_the_fluid_cut_from_the_solids_first(tmp_path, monkeypatch):
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Trsf
+
+    from meshpipeline.cad import internal_surface as isf
+    from meshpipeline.contracts.coordinate_state import from_occ_transfer
+    from meshpipeline.contracts.geometry_units import GeometryInterpretation, LengthUnit, ResolutionBasis
+    tr = gp_Trsf()
+    tr.SetScaleFactor(1000.0)
+    path = tmp_path / "pipe.step"
+    w = STEPControl_Writer()
+    w.Transfer(BRepBuilderAPI_Transform(_two_halves(), tr, True).Shape(), STEPControl_AsIs)
+    assert w.Write(str(path)) == IFSelect_RetDone
+    prepared = from_occ_transfer(GeometryInterpretation(
+        interpretation_id="t", owner_id="t", geometry_source_id="t", unit=LengthUnit.millimetre, scale_to_metres=0.001,
+        basis=ResolutionBasis.file_declared, evidence="declared"), LengthUnit.millimetre)
+    read: list[str] = []
+    monkeypatch.setattr(isf, "stage_internal_surface", lambda p, *a, **k: read.append(str(p)) or {"source": "surface"})
+
+    def staged(outlet_x):
+        return isf.stage_wall_around_fluid(path, tmp_path, prepared=prepared, input_kind="body-surface", intake_patches=[
+            {"name": "inlet", "type": "inlet", "near_mm": [0.0, 0.0, 0.0], "diameter_mm": 2000 * R_BORE},
+            {"name": "outlet", "type": "outlet", "near_mm": [outlet_x, 0.0, 0.0], "diameter_mm": 2000 * R_BORE},
+            {"name": "wall", "type": "wall"}])
+
+    got = staged(1000 * L)
+    assert got["facts"]["fluid_volume"] and got["facts"]["open_edges"] == 0 and got["facts"]["nonmanifold_edges"] == 0
+    assert got["facts"]["volume_m3"] == pytest.approx(math.pi * R_BORE ** 2 * L, rel=0.02) and not read
+    # an opening the split does not have: the triangle reading is the way left
+    assert staged(900.0)["source"] == "surface" and len(read) == 1
 
 
 def test_a_bounded_run_that_runs_out_of_time_says_so(tmp_path):

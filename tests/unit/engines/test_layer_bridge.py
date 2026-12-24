@@ -1,5 +1,5 @@
-# Responsibility: Verify CFDREQ-9 - a first layer far thinner than the wall cells (a resolved wall, y+ about 1) is one snappyHexMesh keeps: its stack gets the layers that fill the thickness our own plan gives the wall, the layer stage's determinant bar sits under what so flat a cell reads, the rows say both, and a first layer the cells already keep (the rotor of job 9c638f7a) is left exactly as it was.
-# Boundaries: pure over dictionary text and a small staged wall written here; no OpenFOAM run (the replay on job f4019933's own mesh is in the commit message).
+# Responsibility: Verify CFDREQ-9 - a first layer far thinner than the wall cells (a resolved wall, y+ about 1) is one snappyHexMesh keeps: its stack gets the layers that fill the thickness our own plan gives the wall, the layer stage's determinant bar sits under what so flat a cell reads, the rows say both, and a first layer the cells already keep (the rotor of a job) is left exactly as it was.
+# Boundaries: pure over dictionary text and a small staged wall written here; no OpenFOAM run (the replay on the job's own mesh is in the commit message).
 from __future__ import annotations
 
 import json
@@ -35,7 +35,7 @@ meshQualityControls { maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewnes
   relaxed { maxNonOrtho 68; maxInternalSkewness 4; minTetQuality -1e30; } }
 """
 
-FIRST_MM = 0.0224          # job f4019933: y+ 1 for water at 1 m/s in a 1.66 m reducer
+FIRST_MM = 0.0224          # a job: y+ 1 for water at 1 m/s in a 1.66 m reducer
 CELL_M = 0.00436           # the near-wall band's cells it grew into
 
 
@@ -50,8 +50,8 @@ def _first(mm: float = FIRST_MM, count: int | None = None):
 
 
 @pytest.mark.parametrize(("first_mm", "cell_mm", "layers"), [
-    (1.348, 1.716, 1),        # the rotor (07fd516d): a y+ 50 first layer, 5 layers 10 mm deep, grew on 5.7% of the wall
-    (0.989, 2.352, 2),        # the diffuser plenum (c0b45ad1): 7.4 mm deep, 4.18%
+    (1.348, 1.716, 1),        # the rotor: a y+ 50 first layer, 5 layers 10 mm deep, grew on 5.7% of the wall
+    (0.989, 2.352, 2),        # the diffuser plenum: 7.4 mm deep, 4.18%
 ])
 def test_a_thick_first_layer_gets_the_layers_that_fit_our_own_stack(first_mm, cell_mm, layers):
     """Round 6: a first layer the user TYPED inside the wall-function band is an ask - its layers must still grow.
@@ -135,7 +135,7 @@ def test_the_users_own_count_is_kept_and_the_determinant_bar_still_follows_the_l
 
 
 def test_layers_the_cells_already_keep_are_left_exactly_as_they_were():
-    """Job 9c638f7a's rotor: a 0.027 mm first layer under 1.25 mm wall cells (46 times thinner) kept 81.6%."""
+    """A job's rotor: a 0.027 mm first layer under 1.25 mm wall cells (46 times thinner) kept 81.6%."""
     ask = _first(0.027)
     text = CR.snappy_dict(ask, DICT, wall_cell_m=0.00125, bridge={"faces": 50_000, "room": 3_000_000})
     assert _num(text, "nSurfaceLayers") == 5 and _num(text, "minDeterminant", inside="relaxed") is None

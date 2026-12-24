@@ -1,5 +1,5 @@
 # Responsibility: Verify the chat history route on a part whose run ended and whose next message got no answer (dev,
-#   18 Dec, session 4605dd21): job_id is released at the first message after a run ends, so the history also names the
+#   18 Dec): job_id is released at the first message after a run ends, so the history also names the
 #   conversation's latest run (last_job_id) for the page; a reply Opus wrote to a typed message the page never fetched
 #   is kept in the conversation on the next history read, once; while Opus still works its key comes back for the page
 #   to poll; and while a study card waits, the history still carries the plan card, without its Proceed.

@@ -108,8 +108,7 @@ def test_a_number_without_a_source_is_refused_and_the_quote_must_be_the_users(tm
     cad = SP.two_blocks(tmp_path)
     eng = Recorded([
         reply(("set_size", {"where": ["all"], "size_mm": 4, "sources": {"size_mm": user("4 mm please")}})),
-        reply(("set_size", {"where": ["all"], "size_mm": 4, "sources": {"size_mm": derived("20 mm block / 5")}}),
-              ("build", {})),
+        reply(("set_size", {"where": ["all"], "size_mm": 4, "sources": {"size_mm": derived("20 mm block / 5")}})),
         reply(("ask_user", {"question": "Fine like this?"})),
     ])
     s = session(tmp_path, cad, eng, checker_passes())
@@ -117,12 +116,11 @@ def test_a_number_without_a_source_is_refused_and_the_quote_must_be_the_users(tm
     first = [m for m in eng.requests[1][0] if m.get("role") == "tool"]
     assert "not in the user's words" in first[-1]["content"]
     second = [m for m in eng.requests[2][0] if m.get("role") == "tool"]
-    assert json.loads(second[-2]["content"])["set"] == "C1"
-    assert "state_plan" in json.loads(second[-1]["content"])["refused"]      # no build before the plan is said
+    assert json.loads(second[-1]["content"])["set"] == "C1"
     assert out.asked and out.messages == ["Fine like this?"]
 
 
-def test_a_checker_that_always_complains_still_ends_within_the_caps_and_keeps_the_best(tmp_path):
+def test_a_checker_that_always_complains_still_ends_once_nothing_gets_nearer_and_keeps_the_best(tmp_path):
     cad = SP.two_blocks(tmp_path)
     # (2.2 mm, 3%: none of the sizes tried lands on it - since 19 Dec a size asked lands, so 3 mm would pass at once)
     sizes = iter([6.0, 3.0, 5.0, 4.0, 2.5, 2.0])
@@ -130,7 +128,7 @@ def test_a_checker_that_always_complains_still_ends_within_the_caps_and_keeps_th
             "measure": {"what": "element_size", "where": ["all"]}, "target": 2.2, "tolerance_pct": 3}
 
     def rebuild(_messages):
-        size = next(sizes)
+        size = next(sizes, 2.0)
         return reply(("look_views", {"show": ["iso"]}), decide("rebuild", "the checker failed A1"),
                      ("set_size", {"where": ["all"], "size_mm": size, "sources": {"size_mm": derived(f"the last build missed 2.2 mm, so try {size} mm")}}),
                      ("build", {}))
@@ -142,21 +140,21 @@ def test_a_checker_that_always_complains_still_ends_within_the_caps_and_keeps_th
     for _ in range(12):
         script += [reply(("look_views", {"show": ["iso"]}), decide("deliver")), rebuild]
     eng = Recorded(script, when_empty=reply(("report", {"message": "Best I could do."})))
-    s = session(tmp_path, cad, eng, checker_always_fails(), rebuilds=4, checker_sendbacks=2)
+    s = session(tmp_path, cad, eng, checker_always_fails())
     out = asyncio.run(s.turn("blocks about 2.2 mm"))
     t = s.s["turns"][-1]
-    assert out.delivered is not None and t["rebuilds"] <= 4 and t["sendbacks"] <= 2
-    assert 3 <= len(t["builds"]) <= 5      # it really rebuilt, and stopped at the caps
+    # 6 mm, then 3 mm (nearer), then 5 mm (not): Opus's next deliver hands over b2, which its reviewer has already
+    # read, so the turn ends on Opus's word and on no number of rebuilds
+    assert out.delivered == "b2" and t["builds"] == ["b1", "b2", "b3"] and not t.get("stopped_by")
     # the delivered mesh is the best one seen: no build measured closer to 2.2 mm on A1
     misses = {b: s.s["builds"][b]["scores"]["A1"] for b in t["builds"] if s.s["builds"][b].get("scores")}
     assert misses[out.delivered] == min(misses.values())
     assert t["decisions"] and all(d.get("why") for d in t["decisions"])
 
 
-def test_a_question_asked_after_a_build_hands_over_the_best_mesh_as_not_reviewed(tmp_path):
-    """clean-out re-audit 8, end_to_end R2 (wave 9 decision 4): Opus builds, then asks the user a question before it
-    decides on the build. The best mesh is handed over, and it is recorded and said as NOT reviewed (the delivery's
-    files then never say "reviewed"), with the mesher that built it."""
+def test_a_question_asked_after_a_build_waits_for_the_look_and_hands_over_a_reviewed_mesh(tmp_path):
+    """Opus builds, then asks the user a question before it decides on the build. The best mesh is offered with the question,
+    so the look comes first (the pipeline's step 9): the question is refused until then, and the mesh is reviewed."""
     from meshpipeline.engines import fea_engineer as FE
     cad = SP.two_blocks(tmp_path)
     eng = Recorded([
@@ -166,12 +164,15 @@ def test_a_question_asked_after_a_build_hands_over_the_best_mesh_as_not_reviewed
                    "measure": {"what": "element_size", "where": ["all"]}, "target": 6.0, "tolerance_pct": 30}]}),
               ("build", {})),
         reply(("ask_user", {"question": "Should the blocks be finer at their corners or left as they are?"})),
+        reply(("look_views", {"build": "b1", "show": ["iso"]}),
+              ("ask_user", {"question": "Should the blocks be finer at their corners or left as they are?"})),
     ], when_empty=reply(("report", {"message": "Delivered."})))
     s = session(tmp_path, cad, eng, checker_passes())
     out = asyncio.run(s.turn("mesh the blocks"))
     assert out.asked and out.delivered == "b1"
     assert "Should the blocks be finer at their corners or left as they are?" in out.messages
-    assert s.t["unreviewed"]["build"] == "b1" and "not reviewed" in out.messages[-1]
-    assert s.reviewed("b1") is False
+    told = [str(m.get("content")) for msgs, _t in eng.requests for m in msgs if m.get("name") == "ask_user"]
+    assert "look at b1 first" in told[0]
+    assert s.reviewed("b1") is True and not s.t.get("unreviewed") and "not reviewed" not in " ".join(out.messages)
     floor = FE.delivery_floor(s, out.delivered, "report")
-    assert floor["reviewed"] is False and floor["unreviewed"]["build"] == "b1"
+    assert floor["reviewed"] is True and not floor.get("unreviewed")

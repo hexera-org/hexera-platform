@@ -14,7 +14,8 @@ SURFACE_MSH = "surface_mesh.msh"
 def _patch_files(ws: Path) -> list[Path]:
     """The .vtp files of ONE time directory - the latest.
 
-    foamToVTK writes one .vtp per boundary patch under VTK/<case>_<time>/boundary/. Globbing across
+    One .vtp per boundary patch is written under VTK/<case>_<time>/boundary/ (engines/boundary_files, and foamToVTK's
+    for a mesh the reviewer cuts). Globbing across
     the tree would collect every time step it wrote, and since patches are named by file stem the
     same patch would then be added twice under one physical name - a delivered surface with the
     boundary duplicated on top of itself. Only the newest time directory describes the mesh as

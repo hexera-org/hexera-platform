@@ -65,7 +65,7 @@ def _state(msg, gate=None):
     from meshpipeline.pipeline.geometry_state import geometry_ref
     s = {"job_id": "j", "session_id": "s", "user_id": "u",
          "geometry": {"ref": kept_part.upload_ref()},
-         "messages": kept_part.opus_off_2d([{"role": "user", "content": msg}], "internal_cfd")}
+         "messages": kept_part.opus_off([{"role": "user", "content": msg}], "internal_cfd")}
     if gate is not None:
         s["intake_gate"] = gate
     assert not intake._opus_part(s, geometry_ref(s)), "the fixture is a part Opus owns"
@@ -95,20 +95,6 @@ def test_only_a_confirmed_selection_authorizes_admission():
 
 # the explicit selection flow, end to end
 
-def test_an_engine_the_model_proposes_on_its_own_is_selected_with_no_question():
-    # the engine is chosen, not asked (Areen, 2026-11-13): no "I'd mesh this with ... OK?" turn
-    state = _state("2D internal flow through this pipe section - which engine would you suggest for this?")
-    out = _run(state, [_resp([_tc("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
-                       _resp(content="What is the flow speed?")])
-    reply = out["messages"][-1]["content"]
-    assert reply == "What is the flow speed?"
-    gate = out["intake_gate"]
-    assert gate["selection"]["state"] == es.CONFIRMED and gate["selection"]["engine"] == "gmsh"
-    assert gate["selection"]["via"] == es.VIA_AUTO
-    assert gate["admission"] is None
-    assert not out.get("request_txt")
-
-
 def test_an_engine_the_user_named_is_selected_without_asking_them_again():
     # "Use gmsh." answered "Do you want to select Gmsh?" before it was asked: the application reads
     # the user's own words, so the model needs no quote and the user no second question
@@ -118,22 +104,6 @@ def test_an_engine_the_user_named_is_selected_without_asking_them_again():
     assert gate["selection"]["state"] == es.CONFIRMED and gate["selection"]["engine"] == "gmsh"
     assert "I'd mesh this with" not in out["messages"][-1]["content"]
     assert gate["admission"] is None
-
-
-def test_the_selection_unlocks_a_fresh_admission_preview_with_no_confirm_step():
-    # the engine is chosen with no question (wave 10 decision 4): the selection the application makes in
-    # propose_engine_selection admits at once, in the same turn - there is no confirm tool any more
-    state = _state("2D internal flow through this pipe section, water")
-    out = _run(state, [
-        _resp([_tc("propose_engine_selection", json.dumps({"engine": "gmsh", "reason": "it fits the curved wall"}))]),
-        _resp([_tc("preview_selected_admission", json.dumps({"selected_engine": "gmsh", **_DECL}))]),
-        _resp(content="Admission is fine - now, what are the flow conditions?")])
-    gate = out["intake_gate"]
-    assert gate["selection"]["state"] == es.CONFIRMED
-    assert gate["admission"] and gate["admission"]["verdict"] == "supported"
-    assert gate["admission"]["selection_id"] == gate["selection"]["id"]
-    # a supported preview still does NOT submit or dispatch anything
-    assert not out.get("request_txt")
 
 
 def test_the_confirm_tool_is_gone():
@@ -214,5 +184,3 @@ def test_an_engine_correction_invalidates_the_previous_selection_and_its_admissi
     assert gate["selection"]["engine"] == "cfmesh" and gate["selection"]["state"] == es.CONFIRMED
     assert gate["selection"]["id"] != old_sel["id"]
     assert gate["admission"] is None, "the correction must void the previous admission preview"
-
-

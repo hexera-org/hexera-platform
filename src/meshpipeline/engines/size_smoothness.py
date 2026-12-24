@@ -191,9 +191,6 @@ def measure(case, *, skip=(), volume: bool = False) -> dict | None:
     case = Path(case)
     if not (case / "constant" / "polyMesh" / "owner").exists():
         return None
-    c = CM.counts(case)
-    if c is not None and not c.get("estimated") and c["cells"] > CM.MAX_CELLS:
-        return None
     ok, why = CM.fits(case)
     if not ok:
         logger.warning("size smoothness: %s", why)
@@ -201,7 +198,7 @@ def measure(case, *, skip=(), volume: bool = False) -> dict | None:
     rows = _wall_rows(case, skip)
     try:
         m = CM.read(case)
-        if m is None or m["n_cells"] > CM.MAX_CELLS:
+        if m is None:
             return None
         return measure_read(m, rows, volume=volume)
     except Exception:  # noqa: BLE001 - unmeasured, never a failed run

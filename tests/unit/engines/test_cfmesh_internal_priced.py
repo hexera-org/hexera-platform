@@ -53,7 +53,6 @@ def test_an_internal_plan_inside_its_budget_is_priced_and_left_as_planned(tmp_pa
     plan = json.loads((tmp_path / R.RUN_PLAN_FILE).read_text())
     assert "coarsened_levels" not in plan and "budget_note" not in out
     assert 0 < plan["estimated_cells"] <= 8_000_000
-    assert plan["run_cap_s"] >= R.base_run_cap_s(), "a priced plan never runs on less than the base cap"
 
 
 def test_the_estimate_reads_the_fluid_never_the_box():

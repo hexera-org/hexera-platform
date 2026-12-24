@@ -51,7 +51,7 @@ _CHAT_TARGET = {
                                    account="default", circuit_group="intake"),
     "summarizer":      RouteTarget(provider="deepinfra", model="zai-org/GLM-4.7-Flash",
                                    account="default", circuit_group="summarizer"),
-    # AILOOP-11: the shell AI fix's own role; it samples as the visual reviewer does
+    # AILOOP-11: the role a sheet's run asks at a stop; it samples as the visual reviewer does
     "shell_fixer":     RouteTarget(provider="deepinfra",
                                    model="Qwen/Qwen3-VL-235B-A22B-Thinking",
                                    account="default", circuit_group="shell_fixer"),

@@ -78,9 +78,9 @@ def test_notes_name_the_limits_past_their_mark():
     fr = _measured("concerns", [{"key": "max_skewness", "label": "Max skewness"},
                                 {"key": "layer_coverage", "label": "Layer coverage"}])
     status = R.status_of("succeeded", fr)
-    assert status == "notes" and R.STATUS_WORDS[status] == "Passed with notes"
+    assert status == "notes" and R.STATUS_WORDS[status] == "Delivered with notes"
     assert R.summary_of(status, {"cells": 3_400_000}, fr) == \
-        "Passed with notes at 3.4 M cells; open: Max skewness, Layer coverage."
+        "Delivered with notes at 3.4 M cells; open: Max skewness, Layer coverage."
 
 
 def test_a_mesh_held_under_its_need_is_notes_and_says_the_count():
@@ -99,7 +99,7 @@ def test_a_succeeded_job_with_no_review_outcome_is_never_passed():
 @pytest.mark.parametrize("outcome", ["delivered_not_reviewed", None])
 def test_a_run_nobody_reviewed_is_never_passed_in_the_projects_list(outcome):
     got = P.mark("succeeded", outcome)
-    assert got == {"tone": "warn", "status_words": "Ready", "verdict": "Delivered, not reviewed"}
+    assert got == {"tone": "ok", "status_words": "Ready", "verdict": "Delivered, not reviewed"}
 
 
 def test_a_reviewed_pass_is_still_passed_in_the_projects_list():

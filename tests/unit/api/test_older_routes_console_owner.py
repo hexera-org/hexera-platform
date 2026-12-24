@@ -7,22 +7,23 @@
 from __future__ import annotations
 
 import pytest
+from tests.unit.agents.intake import kept_part
 from tests.unit.api.test_geometry_flow_kind_question import BAR, SID, _named, served  # noqa: F401 - the fixture
+from tests.unit.said_route import said_route
 
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import engineer_chat as EC
-from meshpipeline.application import purpose_map as pm
 
 pytestmark = pytest.mark.asyncio
 
 
 @pytest.mark.parametrize("owns", [True, False])
 async def test_the_check_says_whose_part_it_is_before_the_plan_step(served, monkeypatch, owns):  # noqa: F811
-    session = served({"scout.json": _named(BAR)})                # the kept 2D flow (kept_part.assert_kept in the fixture)
+    session = served({"scout.json": _named(BAR)})                # a whole thermal model: the kept route's
     if owns:
         # the same upload, where Opus set a 3D internal flow it meshes itself
-        session.messages = pm.with_route_set([{"role": "user", "content": "CFD of the flow through it"}],
-                                             "internal_cfd")
+        session.geometry_source = kept_part.step_upload("part.step")
+        session.messages = said_route([{"role": "user", "content": "CFD of the flow through it"}], "internal_cfd")
     assert EC.owns(session) is owns                           # the real check decides, never a stub
     asked = []
     real = EC.owns

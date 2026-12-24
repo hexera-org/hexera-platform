@@ -35,9 +35,14 @@
 
 import { bindMouse } from "../view_controls.js";
 
-/* A key from the upper left, a fill from the right and a faint rim from behind, all riding with
-   the camera, so a turned part is always lit the way a CAD viewer lights it. */
-const LIGHT_RIG = [[-0.7, 0.9, 1.0, 0.62], [0.9, 0.25, 0.7, 0.28], [0.0, -0.4, -1.0, 0.14]];
+/* The light from where the user looks, a key from the upper left, a fill from the right and a faint
+   rim from behind, all riding with the camera, so a turned part is always lit the way a CAD viewer
+   lights it.
+   THE FIRST ONE IS OURS, not vtk's. vtk made it by itself at the first render, as a "head light", and
+   those it moves wrongly: at the first drag or wheel it takes the direction the camera looks in, in the
+   part's own axes, and shines along it as if they were the camera's. The shading jumped at the first
+   touch and then hung on which way the part was turned: seen from below, its underside was near black. */
+const LIGHT_RIG = [[0, 0, 1, 1], [-0.7, 0.9, 1.0, 0.62], [0.9, 0.25, 0.7, 0.28], [0.0, -0.4, -1.0, 0.14]];
 
 /* A press on an HTML overlay sitting over the canvas is a click on a control, not an orbit, so it
    must not count as the user taking the camera. Callers with more on-canvas furniture than the
@@ -51,11 +56,11 @@ const DEFAULT_IGNORE = ".vt,.v-ov";
  * @param {object} opts
  *   - `background`: the scene colour, as vtk's [r,g,b] in 0..1 (the foot of the gradient when `background2` is given).
  *   - `background2`: optional, the top of a vertical gradient.
- *   - `lights`: `false` to keep vtk's default headlight instead of the three-light rig.
+ *   - `lights`: `false` to keep vtk's default headlight instead of the rig.
  *   - `mouse`: `false` to skip `bindMouse` (nothing does this today).
  *   - `ignore`: selector for on-canvas HTML whose presses are not camera moves.
  *
- * The returned object carries `fit` and `touched` as plain MUTABLE fields: a caller assigns its
+ * The returned object carries `fit`, `resized` and `touched` as plain MUTABLE fields: a caller assigns its
  * own re-frame function to `canvas.fit` once it knows the part's bounds, and may set or clear
  * `canvas.touched` itself when it moves the camera on the user's behalf (the review view places
  * the camera on a defect, which is a deliberate framing that a resize must not undo).
@@ -65,6 +70,7 @@ export function mountCanvas(host, opts = {}) {
   const grw = vtk.Rendering.Misc.vtkGenericRenderWindow.newInstance({ background: sceneBg });
   grw.setContainer(host);
   const ren = grw.getRenderer(), rw = grw.getRenderWindow();
+  if (opts.lights !== false) { ren.setAutomaticLightCreation(false); ren.removeAllLights(); }
   // `background2`: the top of a vertical gradient (`background` is its foot) - the mesh viewport's charcoal
   // backdrop, the way pre-processors draw it (14 Dec)
   // (vtk.js draws no gradient: the scene is drawn clear and the host's own CSS gradient shows through it)
@@ -106,6 +112,8 @@ export function mountCanvas(host, opts = {}) {
     disposed: () => disposed,
     /** Assigned by the caller: re-frame the part. Called on resize while `touched` is false. */
     fit: null,
+    /** Assigned by the caller: the canvas has a new size, whoever holds the camera. */
+    resized: null,
     /** True once the user has taken the camera. Callers may set it themselves; see above. */
     touched: false,
     dispose,
@@ -141,6 +149,7 @@ export function mountCanvas(host, opts = {}) {
     if (disposed) return;
     setRenderScale();
     if (!canvas.touched && canvas.fit) canvas.fit(); else rw.render();
+    if (canvas.resized) canvas.resized();
   });
   ro.observe(host);
   // exposed because one caller (the review view) already tore its observer down on close and

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import numpy as np
+import pytest
 
 from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import mesh_requirements as MR
@@ -44,8 +45,15 @@ def _plan(**kw):
 
 
 def test_nothing_asked_the_netgen_plan_is_exactly_the_rules_own():
-    assert _plan() == _plan(size_lo=None, size_hi=None, soft_budget=None, user_budget=False, target_cells=None,
+    assert _plan() == _plan(size=None, soft_budget=None, user_budget=False, target_cells=None,
                             first_layer=None, layer_stack=None, growth=P.GROWTH)
+
+
+def test_one_size_everywhere_is_handed_to_netgen_as_it_is():
+    # (lab, 22 Dec: 2.29 mm asked on the whole wall was handed over 1.35 times smaller and built 1.73 mm)
+    p = _plan(size=0.00229)
+    assert set(p["sizes"]) == {0.00229} and p["maxh_m"] == 0.00229 and p["edge_per_h"] == 1.0
+    assert max(_plan()["sizes"]) == pytest.approx(0.02 / (P.CELLS_ACROSS * P.EDGE_PER_H), rel=0.05) and _plan()["edge_per_h"] == P.EDGE_PER_H
 
 
 def test_the_record_is_what_the_engine_did(tmp_path):

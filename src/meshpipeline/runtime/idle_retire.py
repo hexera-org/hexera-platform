@@ -6,7 +6,7 @@
 
 WHY THE AUTOSCALER NO LONGER REMOVES WORKERS. A Compute Engine autoscaler that scales IN picks the
 VM to delete itself, and it cannot be told which VMs are idle. Shared dev, 2026-09-30: one rehearsal
-job (bc5ddb08) was moved three times in 30 minutes. At 08:29:52 UTC the autoscaler went from 3 to 2
+job was moved three times in 30 minutes. At 08:29:52 UTC the autoscaler went from 3 to 2
 ("worker_demand was equal to 2") and deleted the VM running the job's solver check, not the idle
 one. At 09:00:13, 21 seconds after the 30-minute scale-in window from the first removal ran out, it went
 from 2 to 1 and deleted the VM that had picked the job up two minutes earlier. Sizing on queued +

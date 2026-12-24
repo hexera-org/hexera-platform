@@ -16,6 +16,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from meshpipeline.api.security import owner_dep
 from meshpipeline.api.v1.workspace.deps import Part, part_session
+from meshpipeline.application.run_facts import mesher_of_job
 from meshpipeline.persistence.session import get_db
 
 logger = logging.getLogger(__name__)
@@ -93,8 +94,7 @@ async def _outputs_and_result(part: Part, build: dict) -> tuple[list[dict], dict
         job = await svc.get_job(db, _job_id(build), part.owner_id, organization_id=part.organization_id)
         if job is None or SIM._is_cancelled(job):
             return [], None
-        fr = job.final_result if isinstance(job.final_result, dict) else {}
-        engine = str(fr.get("engine") or "")
+        fr, engine = job.final_result if isinstance(job.final_result, dict) else {}, mesher_of_job(job)
         rows = [(a.artifact_type, str(getattr(a, "logical_key", "") or ""), a.storage_key, a.size_bytes)
                 for a in sorted(job.artifacts or [], key=SIM._menu_rank)]
     return await _outputs(svc, engine, rows), fr
@@ -150,7 +150,7 @@ async def _job_records(part: Part, build: dict, *, links: bool = True) -> tuple[
         repair = fr.get("repair") if isinstance(fr.get("repair"), dict) else None
         if SIM._is_cancelled(job):
             return repair, [], set()
-        engine = str(fr.get("engine") or "")
+        engine = mesher_of_job(job)
         rows = [(a.artifact_type, str(getattr(a, "logical_key", "") or ""), a.storage_key, a.size_bytes)
                 for a in sorted(job.artifacts or [], key=SIM._menu_rank)]
     keys = {key for _t, key, _sk, _size in rows if key}

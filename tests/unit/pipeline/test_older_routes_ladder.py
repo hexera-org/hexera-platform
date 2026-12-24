@@ -3,6 +3,8 @@
 # over real run states (the owner read by opus_run, never forged); nothing meshes.
 from __future__ import annotations
 
+from tests.unit.agents.intake import kept_part as KP
+
 from meshpipeline.engines.registry import get_spec
 from meshpipeline.pipeline import engine_fallback as lad
 from meshpipeline.pipeline import engine_select as ES
@@ -20,12 +22,13 @@ def _refused(engine: str, dimensionality: str, gate: str, **facts) -> dict:
          "request_txt": "External flow around a body.", "retry_count": 1, "executor_success": False,
          "executor_failed_gate": gate, "executor_failure_cause": "mesh_quality",
          "executor_failure_facts": dict(facts), "engine_ladder": {}}
-    return {**s, opus_run.RUN_OWNER: opus_run.owner_of(s)}
+    # a 2D flow is one the older path started; the 3D one starts now
+    return KP.older_run(s) if dimensionality == "2D" else {**s, opus_run.RUN_OWNER: opus_run.owner_of(s)}
 
 
 def test_the_lever_tables_name_only_engines_a_kept_flow_run_can_be_on():
     # decision 9: every 3D flow run is Opus's, so a rule table column for a 3D-only engine (snappyHexMesh) is no run's
-    named = set(lad.RULES_PLANNED) | set(lad.HARD_NON_ORTHO_LEVERS)
+    named = set(lad.RULES_PLANNED)
     for row in lad.GATE_LEVERS.values():
         named |= set(row)
     assert named == {"cfmesh"}

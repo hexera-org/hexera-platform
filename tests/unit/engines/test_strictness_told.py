@@ -2,12 +2,10 @@
 """m484x A3 and A6, round 12."""
 from __future__ import annotations
 
-import asyncio
 import json
 
 import pytest
 
-from meshpipeline.contracts.user_notes import read_remarks, result_lines
 from meshpipeline.engines import mesh_requirements as MR
 
 NO_LIMIT_NOTE = "These limits are flexible."
@@ -41,22 +39,6 @@ def test_no_model_remark_is_kept_beside_a_strictness(tmp_path):
     assert not MR.ai_remark_kept_for(sec) and not MR.ai_remark_kept_for(sec, skip=("cells:",))
     assert MR.write(tmp_path, sec) and not MR.ai_remark_kept(tmp_path)
     assert any("how strict the limits are" in a for a in MR.decided_asks(sec))
-
-
-def test_the_fea_reading_records_the_fixed_line_once(tmp_path, monkeypatch):
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import meshing_standard as MS
-
-    async def _decide(*_a, **_k):
-        return _no_limit_section()
-
-    monkeypatch.setattr(MS, "decide", _decide)
-    asyncio.run(FD.read_requirements(tmp_path, {}, job_id="j", say=False))
-    asyncio.run(FD.read_requirements(tmp_path, {}, job_id="j", say=False))      # read again: still one line
-    remarks = read_remarks(tmp_path)
-    assert remarks == [MR.NO_LIMIT_WORDS]
-    assert result_lines(remarks) == ["From your notes: your note set no limit, so nothing in the mesh changed because "
-                                     "of it."]
 
 
 def test_a_note_that_names_its_limits_says_how_strict_they_are_and_no_fixed_line():

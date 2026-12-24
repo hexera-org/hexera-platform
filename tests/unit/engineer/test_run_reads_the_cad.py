@@ -53,6 +53,22 @@ def test_every_mesher_s_run_reads_the_cad(tmp_path, monkeypatch, engine, flow):
     assert got["to_metres"] == pytest.approx(1e-3)
 
 
+def test_a_reading_of_another_copy_is_never_taken_for_the_staged_files(tmp_path):
+    """A part in millimetres was meshed as one in metres: the record did not say which file its
+    reading was of (the user wrote while the part was still being read), and it was taken for the staged one, in metres."""
+    from meshpipeline.engines import fea_engineer as FE
+    (tmp_path / "scene").mkdir()
+
+    def record(unit, diag, **said):
+        (tmp_path / "scene" / "scene.json").write_text(json.dumps({"diag_mm": diag, "loaded": {"unit_to_mm": unit}}))
+        (tmp_path / "session.json").write_text(json.dumps(said))
+        return FE._read_of(tmp_path, "abc", 0.12)
+    assert record(1000.0, 120.0, scene_from={"file": "staged", "sha256": "abc"}) == 1000.0
+    assert record(1.0, 120.0) is None                                                   # nobody wrote down which file
+    assert record(1.0, 120.0, scene_from={"file": "upload", "sha256": "other"}) is None
+    assert record(1.0, 0.12, scene_from={"file": "staged", "sha256": "abc"}) is None    # this file, at another size
+
+
 def test_a_triangle_file_is_read_as_its_surface(tmp_path):
     stl = tmp_path / "part.stl"
     GF._write_stl(stl, np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], float))

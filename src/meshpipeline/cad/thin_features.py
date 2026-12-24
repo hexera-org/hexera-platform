@@ -174,7 +174,7 @@ def _cluster_boxes(tri_v: np.ndarray, bin_size: float, max_span_bins: int = 8) -
     Returns index arrays into tri_v. One hull over every thin triangle is what this replaces:
     on a blade row the trailing edges are thin along their whole span at five places around the
     annulus, so their common hull was the entire passage - refined to the finest level, 7 M
-    cells against a 2 M budget (job 3cd77f85)."""
+    cells against a 2 M budget."""
     cents = tri_v.mean(axis=1)
     keys = np.floor(cents / bin_size).astype(np.int64)
     by_bin: dict = {}
@@ -220,7 +220,7 @@ def _cluster_boxes(tri_v: np.ndarray, bin_size: float, max_span_bins: int = 8) -
 #: is two faces lying on each other - coincident sheets, a zero-thickness baffle, a membrane the
 #: staging laid over an undeclared opening beside the face around it - and the number the probe
 #: returns there is float noise (exactly 0 on flat sheets, microns elsewhere). The staged wall of
-#: a shell-and-tube exchanger's shell side (job 470c3eb9, 554 mm long: tube holes sealed at the end
+#: a shell-and-tube exchanger's shell side (554 mm long: tube holes sealed at the end
 #: face and at both baffles) carries over a thousand such triangles, read 0 to 0.04 mm; the
 #: thinnest was announced as "0.0 mm across", bought the biggest level bump, and the run ran out
 #: of time. No refinement can put cells across nothing. The same floor
@@ -253,8 +253,8 @@ def _tessellation_sag(T: np.ndarray) -> np.ndarray:
     the facet's width ACROSS the edge they share (its height over that edge). Two
     tessellations of the SAME curved face - a baffle rim lying on the shell it touches - can
     therefore disagree by up to the sum of their sags, and the opposing-normal probe reads that
-    disagreement as a "gap" between 0 and ~2 sags (0.05 - 0.5 mm on the 136 mm shell of job
-    470c3eb9). A reading inside it is not a thickness. Flat facets have zero sag, so a real plate
+    disagreement as a "gap" between 0 and ~2 sags (0.05 - 0.5 mm on the 136 mm shell of a
+    real part). A reading inside it is not a thickness. Flat facets have zero sag, so a real plate
     on flat faces is never discounted; sharp creases (beyond _SMOOTH_DIHEDRAL_RAD) are edges of
     the part, not curvature, and add nothing."""
     n = int(len(T))

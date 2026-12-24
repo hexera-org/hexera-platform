@@ -627,7 +627,7 @@
   "criteria": [
    "cells",
    "fatal",
-   "layer_coverage",
+   "layer_coverage_pct",
    "min_quality",
    "passage_cells_across",
    "rc",

@@ -1,8 +1,8 @@
 # Responsibility: Verify a finished run delivers its best VALID attempt by the fixed measured ranking, under the engine that built it, and that a review never moves a run to another engine.
-# Boundaries: application/review_delivery (candidates, ranking, the swap), the uploader's engine check, terminal status, the ladder's closing record and routing - replayed on job 0d0fc370's recorded facts.
+# Boundaries: application/review_delivery (candidates, ranking, the swap), the uploader's engine check, terminal status, the ladder's closing record and routing - replayed on a job's recorded facts.
 # KEPT-ROUTE STATES (clean-out wave 3, 20 Dec, lead decisions 7, 9 and 10): the best-attempt ranking runs here on a
 # REAL kept run - a 2D external flow on cfMesh (the 'empty' front/back patch a 2D intake declares, the owner the run's
-# start records, never a forged one). The replay of job 0d0fc370 (a 3D snappyHexMesh run the ladder moved to cfMesh,
+# start records, never a forged one). The replay of a job (a 3D snappyHexMesh run the ladder moved to cfMesh,
 # delivered under the engine that built its best attempt) went with decision 9: every 3D flow run is Opus's, and no
 # kept run changes engine.
 from __future__ import annotations
@@ -11,10 +11,11 @@ import json
 import logging
 from pathlib import Path
 
+from tests.unit.agents.intake import kept_part as KP
+
 from meshpipeline.application import final_result as fr
 from meshpipeline.application.review_delivery import candidates, rank_key, select
 from meshpipeline.pipeline import engine_fallback as lad
-from meshpipeline.pipeline import opus_run
 
 jlog = logging.getLogger(__name__)
 
@@ -27,9 +28,7 @@ PATCHES = [{"name": "car", "type": "wall"}, {"name": "farfield", "type": "farfie
 
 
 def _kept(s: dict) -> dict:
-    owner = opus_run.owner_of(s)
-    assert owner == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
-    return {**s, opus_run.RUN_OWNER: owner}
+    return KP.older_run(s)
 
 
 def _workspace(root: Path, n: int, *, engine: str, cells: int, quality: dict) -> str:
@@ -178,7 +177,7 @@ def test_no_valid_mesh_fails_with_each_attempts_reason_and_the_users_options():
 
 
 def test_a_passed_review_breaks_no_tie(tmp_path):
-    # job 35d86388: attempt 2 (55.79 deg) had a review concern, attempt 3 (55.80 deg) passed review.
+    # a job: attempt 2 (55.79 deg) had a review concern, attempt 3 (55.80 deg) passed review.
     # A review ranks nothing (DEL-6 retired): measured the same to the whole degree, then exactly,
     # the better-shaped mesh wins whatever either review said
     st = _cand_state(tmp_path, [dict(OK, max_non_ortho=55.7914), dict(OK, max_non_ortho=55.8017)],

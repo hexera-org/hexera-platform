@@ -15,8 +15,9 @@ from meshpipeline.engineer import prompts as PR
 from meshpipeline.engineer import tools as TL
 
 
-def _broken(rows: Any) -> list[dict[str, Any]]:
-    """Clearly broken things the list missed: kept only with a place and a number."""
+def _found(rows: Any) -> list[dict[str, Any]]:
+    """What the review found that no line covers (clearly broken, or worth a look): kept only with a place and a number. Whether the user
+    asked for it is not the review's to say (engineer/asked_by)."""
     out = []
     for r in rows or []:
         if not isinstance(r, dict):
@@ -24,8 +25,7 @@ def _broken(rows: Any) -> list[dict[str, Any]]:
         what, where, num = str(r.get("what") or "").strip(), str(r.get("where") or "").strip(), r.get("number")
         if not what or not where or not isinstance(num, int | float) or isinstance(num, bool):
             continue
-        out.append({"what": what, "where": where, "number": num, "unit": str(r.get("unit") or ""),
-                    **({"was_asked": True, "asked": str(r.get("asked") or "")} if r.get("was_asked") is True else {})})
+        out.append({"what": what, "where": where, "number": num, "unit": str(r.get("unit") or "")})
     return out
 
 
@@ -74,14 +74,14 @@ async def honest(port, *, report: str, delivering: dict[str, Any]) -> dict[str, 
 
 
 async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], measured: dict[str, Any],
-                look=None, pictures: list[str] | None = None) -> dict[str, Any]:
-    """{'verdicts': {line id: bool, None when not judged}, 'notes': {id: str}, 'broken': [...], 'measured': {...}, 'summary': str,
+                look=None, pictures: list[str] | None = None, where: dict[str, str] | None = None) -> dict[str, Any]:
+    """{'verdicts': {line id: bool, None when not judged}, 'notes': {id: str}, 'broken': [...], 'worth_a_look': [...], 'measured': {...}, 'summary': str,
     'by': 'checker'|'checker_part'|'numbers', 'not_judged': [ids]}. `review` is the record's facts for this build (the user's words, the plan said, the
     mesh's numbers, the worst elements, the bad spots measured on it); `lines` the locked checklist. THE REVIEW
     CHOOSES ITS OWN PICTURES (Areen, 16 Dec): `look(show)` draws the views it asks for ([data URL], {views...}) -
     it looks at least once before its verdict when it can."""
-    rows = [{**ln, "measured": measured.get(ln["id"]), "inside_its_bar": ACC.within(ln, measured.get(ln["id"]))}
-            for ln in lines]
+    rows = [{**ln, "measured": measured.get(ln["id"]), "inside_its_bar": ACC.within(ln, measured.get(ln["id"])),
+             **({"measured_where": where[ln["id"]]} if where and ln["id"] in where else {})} for ln in lines]
     content: list[dict[str, Any]] = [{"type": "text", "text": (
         "THE JOB RECORD for this review (read from the record, not from the engineer's thread):\n"
         + json.dumps(review, indent=1, default=str)
@@ -98,7 +98,7 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
     by_numbers = {ln["id"]: ACC.within(ln, measured.get(ln["id"])) for ln in lines}
     unmeasured = sorted(lid for lid, ok in by_numbers.items() if ok is None)
     fallback: dict[str, Any] = {
-        "verdicts": by_numbers, "notes": dict.fromkeys(unmeasured, NOT_MEASURED), "broken": [],
+        "verdicts": by_numbers, "notes": dict.fromkeys(unmeasured, NOT_MEASURED), "broken": [], "worth_a_look": [],
         "measured": measured, "by": "numbers", **({"not_judged": unmeasured} if unmeasured else {}),
         "summary": "The review could not be reached; the measured numbers against their bars stand in."}
     looks, seen_looks, stalled, nudged = 0, set(), False, False
@@ -157,6 +157,7 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
         verdicts: dict[str, bool | None] = {}
         notes: dict[str, str] = {}
         said_measured: dict[str, Any] = {}
+        wrong: dict[str, Any] = {}
         for row in args.get("lines") or []:
             lid = str(row.get("id") or "")
             if lid not in ids:
@@ -164,6 +165,8 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
             verdicts[lid] = bool(row.get("pass"))
             notes[lid] = str(row.get("note") or "")
             said_measured[lid] = row.get("measured")
+            if str(row.get("line_is_wrong") or "").strip():
+                wrong[lid] = str(row["line_is_wrong"]).strip()
         unjudged = sorted(ids - set(verdicts))
         for lid in unjudged:
             verdicts[lid] = by_numbers[lid]
@@ -174,8 +177,14 @@ async def judge(port, *, review: dict[str, Any], lines: list[dict[str, Any]], me
             if ACC.within(ln, measured.get(ln["id"])) is False and verdicts.get(ln["id"]):
                 verdicts[ln["id"]] = False
                 notes[ln["id"]] = (notes.get(ln["id"]) or "") + " (the measured number is outside its bar)"
-        return {"verdicts": verdicts, "notes": notes, "broken": _broken(args.get("broken")), "measured": measured,
-                "checker_said": said_measured, "summary": str(args.get("summary") or ""),
+        # A LINE THAT MEASURES SOMETHING ELSE THAN ITS WORDS judges nothing, whichever way its number fell; the product's floor is code's own
+        wrong = {ln["id"]: wrong[ln["id"]] for ln in lines if ln["id"] in wrong and not ln.get("product_floor")}
+        for lid, instead in wrong.items():
+            verdicts[lid] = None
+            notes[lid] = f"the line is written wrongly: it measures {instead}. Write it anew with correct_checklist"
+        return {"verdicts": verdicts, "notes": notes, "broken": _found(args.get("broken")), "worth_a_look": _found(args.get("worth_a_look")),
+                "measured": measured,
+                "checker_said": said_measured, **({"lines_wrong": sorted(wrong)} if wrong else {}), "summary": str(args.get("summary") or ""),
                 # (a verdict that left lines out is the checker's on the rest only: never the whole review)
                 "by": "checker_part" if unjudged else "checker", **({"not_judged": unjudged} if unjudged else {})}
     # (reached, but no verdict came in all its tries: said as that, not as "could not be reached")

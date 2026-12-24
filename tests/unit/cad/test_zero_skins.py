@@ -10,7 +10,7 @@ gmsh = pytest.importorskip("gmsh")
 from meshpipeline.cad import fea_assembly as A  # noqa: E402
 from meshpipeline.cad import zero_skins as Z  # noqa: E402
 
-# THE DEFECT (job bf863215, 26 Oct): a tube's four boss pockets were cut from outside down to exactly its
+# THE DEFECT (26 Oct): a tube's four boss pockets were cut from outside down to exactly its
 # inner radius, each floor left in the solid on top of the uncut inner wall. OpenCASCADE calls the solid
 # valid; gmsh answers "PLC Error: A segment and a facet intersect" at every size, alone and fused.
 

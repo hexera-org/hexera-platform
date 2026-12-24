@@ -8,15 +8,13 @@
 # asks a question and never refuses: a surface with no thickness given proceeds, and its line says how to set one.
 # A file with a solid, or whose faces close, has no reading here and is untouched.
 # Collaborates with: cad/surface_model.py (the reading), contracts/shell_thickness.py (the words), application/
-# fea_check.py (the stage's blocker and clean line), application/shell_check.py (the fold's shape, settle),
+# fea_check.py (the stage's blocker and clean line), the page's stage (the fold's shape),
 # api/v1/geometry.py (serves and settles it), application/pipeline_run.py (reads the settled thickness into the
 # run), engines/surface_run.py (the run and the line's words).
 from __future__ import annotations
 
-import json
 import logging
 
-from meshpipeline.application import purpose_map as pm
 from meshpipeline.contracts import shell_thickness as st
 
 logger = logging.getLogger(__name__)
@@ -39,10 +37,6 @@ GAP_WORDS = ("This file has no solid, and its faces nearly close into one but le
 #: (wave 6: no word formula to type - a shell and its thickness are read from the next message here)
 GAP_WAY_OUT = ("To go on, close the gaps in your CAD and upload it again. If it is a sheet meant to be meshed as a "
                "shell, the next message here is read for that and its thickness.")
-#: ... and ON A PART OPUS OWNS (engineer_chat.owns): no word formula for a rule to read - Opus reads what the user
-#: says, and a shell it does not mesh is its set_route (the part is then the older route's, which reads the words)
-GAP_WAY_OUT_OPUS = ("To go on, close the gaps in your CAD and upload it again, or tell the AI mesh engineer in the "
-                    "chat what this part is and how it should be meshed.")
 #: SURF-18: A CAD FILE WITH NO SOLID BEFORE ITS SURFACE READING IS MADE (the reading comes with the FEA measurement,
 #: minutes after the scout): the stage waits, it does not say the file cannot be meshed...
 PENDING_KIND = "surface_reading"
@@ -151,34 +145,24 @@ def thickness_of(messages) -> st.ThicknessReading:
     return st.read(_user_texts(messages))
 
 
-def said_shell(facts: dict | None, messages=None) -> bool:
-    """Whether the user's words asked for a shell: shell words (SHSTAGE-1), or a wall thickness."""
-    from meshpipeline.application import shell_check
-
-    return shell_check.wants_shell(facts, messages) or thickness_of(messages).given
-
-
-def is_surface(facts: dict | None, messages=None) -> bool:
-    """SURF-1 on the stage: the file is a surface part - by its shape, or (a file whose faces nearly close) because
-    the user's words asked for a shell."""
+def is_surface(facts: dict | None) -> bool:
+    """SURF-1 on the stage: the file is a surface part by its shape - open sheets, or both sides of one sheet (SURF-20:
+    two skins a wall apart, whose faces may nearly close)."""
     r = reading_of(facts)
-    if r is None:
-        return False
-    return r.get("kind") == SURFACE or (r.get("kind") == GAP and said_shell(facts, messages))
+    return r is not None and (r.get("kind") == SURFACE or isinstance(r.get("two_skins"), dict))
 
 
-def is_gap(facts: dict | None, messages=None) -> bool:
+def is_gap(facts: dict | None) -> bool:
     r = reading_of(facts)
-    return r is not None and r.get("kind") == GAP and not said_shell(facts, messages)
+    return r is not None and r.get("kind") == GAP and not is_surface(facts)
 
 
 def view(facts: dict | None, messages=None, *, live: bool = True) -> dict | None:
-    """SURF-6: the stage's shell fold for a surface file (the shape application/shell_check.shell_view gives, so the
-    stage draws it with what it has): its ONE line, and the thickness read from the user's words. SURF-18: while the
-    reading of a CAD file with no solid is still to come, the fold says it is being read (state "measuring"), so it
+    """SURF-6: the stage's fold for a surface file: its ONE line, and the thickness read from the user's words. SURF-18:
+    while the reading of a CAD file with no solid is still to come, the fold says it is being read (state "measuring"), so it
     never says "you can proceed now" beside a Proceed that waits. None for any other file."""
     pending = reading_pending(facts, live=live)
-    if not pending and not is_surface(facts, messages):
+    if not pending and not is_surface(facts):
         return None
     from meshpipeline.engines.surface_run import NO_THICKNESS_YET, line
 
@@ -194,13 +178,10 @@ def view(facts: dict | None, messages=None, *, live: bool = True) -> dict | None
         said = skins_line({"two_skins": {**two, "user_mm": got.mm if got.given else None}})
     else:
         said = line(got.mm)
-    return {"question": "Mesh as", "state": "measuring" if pending else "ready", "said": pm.MESH_SHELL,
-            "said_words": "", "mesh_as": pm.MESH_SHELL, "label": said,
+    return {"state": "measuring" if pending else "ready", "label": said,
             "reason": "" if got.given or pending or two else NO_THICKNESS_YET,
             "measuring_words": PENDING_MEASURING if pending else "",
-            "surface": True, "by": "surface file", "settle_why": said,
-            "thickness_mm": got.mm, "thickness_quote": got.quote, "sheets": r.get("sheets"),
-            "bodies": [], "not_shelled": [], "open_edges": 0, "open_at_mm": [], "overlay": False}
+            "thickness_mm": got.mm, "thickness_quote": got.quote, "sheets": r.get("sheets")}
 
 
 def clean_view(facts: dict | None) -> dict | None:
@@ -223,22 +204,6 @@ def clean_view(facts: dict | None) -> dict | None:
                                              tol=f"{float(r.get('sew_tolerance_mm') or 0.0):.2g}"))
     return {"clean": not details, "clean_short": short, "clean_details": details,
             "clean_summary": " ".join(details), "bodies_sewn": int(r.get("sheets") or 0)}
-
-
-def confirmed_thickness(session_id: str) -> float | None:
-    """The thickness settled on the stage at Proceed (the stored confirmation's fea_shell_thickness_mm), None when
-    there is none - no confirmation, no thickness said, a store that cannot be read."""
-    if not session_id:
-        return None
-    from meshpipeline.application.geometry_check import check_object_key
-    from meshpipeline.contracts.object_storage import get_object_store
-
-    try:
-        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-        t = float(record.get("fea_shell_thickness_mm") or 0.0) if isinstance(record, dict) else 0.0
-    except Exception:  # noqa: BLE001 - unknown is "not given", never a refusal
-        return None
-    return t if st.MIN_MM <= t <= st.MAX_MM else None
 
 
 #: SURF-20: WHAT THE CHAT IS TOLD OF A FILE WITH NO CLOSED SOLID (dev, 11 Dec, sample_hard_top.3dm: "FEA on this" was
@@ -273,7 +238,7 @@ def chat_fact(facts: dict | None, messages=None, *, live: bool = True) -> dict |
         out: dict = {"rule": CHAT_RULE, "no_closed_solid": True, "what_that_means": CHAT_MEANS}
         if kind in _CHAT_READING:
             out["surface_reading"] = _CHAT_READING[kind]
-            if kind == SURFACE or (kind == GAP and said_shell(facts, messages)):
+            if kind == SURFACE:
                 out["meshed_as"] = "shell"
         elif reading_pending(facts, live=live):
             out["surface_reading"] = "still being read as a surface, to mesh as a shell (it takes a few minutes)"
@@ -292,7 +257,7 @@ def chat_fact(facts: dict | None, messages=None, *, live: bool = True) -> dict |
         return None
 
 
-__all__ = ["CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WAY_OUT_OPUS", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
+__all__ = ["CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
            "PENDING_WORDS", "CHAT_MEANS", "CHAT_RULE", "chat_fact", "SURFACE", "UNREAD_KIND", "UNREAD_WAY_OUT", "UNREAD_WORDS",
-           "cad_without_solid", "clean_view", "confirmed_thickness", "is_gap", "is_surface", "measure", "reading_of",
-           "reading_pending", "said_shell", "summarise", "thickness_of", "unread_why", "view"]
+           "cad_without_solid", "clean_view", "is_gap", "is_surface", "measure", "reading_of",
+           "reading_pending", "summarise", "thickness_of", "unread_why", "view"]

@@ -200,7 +200,7 @@ MAX_HOPS = 4
 #: is the same coincidence seen through two different sets of chords, not material; it is passed
 #: through like the floor. A 536 mm 11-part bolted assembly's tube read 0.0055 mm "walls" that way, just
 #: past its 0.0054 mm floor, where its membranes lie on its 1.2 mm wall: 2.8 um elements, 138M of them,
-#: and a 961 GiB machine (job bf863215, 26 Oct). Faces with no measured deflection (a triangle file)
+#: and a 961 GiB machine (26 Oct). Faces with no measured deflection (a triangle file)
 #: keep the floor alone. The band is THIS PAIR's, so a thin wall anywhere else is read as before.
 COINCIDENT_BAND = 1.0
 #: A FACE'S OWN TESSELLATION FOLDED ON ITSELF: a ray that leaves the material through the SAME face it started from,
@@ -463,7 +463,7 @@ def wall_thickness(s: Surface, *, rays: int = THICKNESS_RAYS, seed: int = 0, pai
                                edges=face_edges(s, pairs, int(lab)))
             if found is not None:
                 spots[int(lab)] = found
-    # FACES THE TAPER RULE LEFT UNREAD (live run 2, 15 Dec: every blade face of a propeller meets the other at its sharp
+    # FACES THE TAPER RULE LEFT UNREAD (every blade face of a propeller meets the other at its sharp
     # edge, so none read a wall and "Thinnest wall" said the hub's 3.17 mm beside blade tips 0.12-0.27 mm thick): their
     # rays read again with tapers allowed, each face's MEDIAN reading - the wedge right at the sharp edge does not set
     # it. For what the part shows (`tapered`); the per-face walls the plans size from are unchanged.
@@ -1194,7 +1194,7 @@ def merge_coaxial(arcs: list[Arc]) -> list[Arc]:
 #: tube, a sleeve or a hollow shaft - the part's main wall, not a hole cut through a wall. A lug's hole beside
 #: its half-round end, an eye, a washer's or a ring's hole - short against their wall - stay holes. The wall rule sizes it (PLAN-fea-3); a stress raiser where something meets or crosses it
 #: is that feature's own zone. A tube's 533 mm bore sized as a hole (3 elements through its 1.2 mm wall along
-#: its whole length) was 2.6M of job bf863215's 3.9M elements; a 0.5 mm-walled cryostat liner's, 158M.
+#: its whole length) was 2.6M of a job's 3.9M elements; a 0.5 mm-walled cryostat liner's, 158M.
 BORE_OUTER_SPAN_DEG = HOLE_SPAN_DEG
 BORE_OVERLAP = 0.5
 BORE_LENGTH_WALLS = 5.0

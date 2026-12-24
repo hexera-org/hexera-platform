@@ -15,6 +15,8 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from meshpipeline.application.build_ledger_record import engine_words
+
 #: the most bars of one measure's histogram in the panel (the spreads keep up to 40; a panel's histogram is small)
 MAX_BARS = 24
 
@@ -156,7 +158,7 @@ def details_of(build: Mapping, *, others: Sequence[Mapping] = (), spreads: Mappi
 
     # (the mesher's version is not in the ledger: the build graph records it per step, ui/g2-build-graph)
     mesher: dict[str, Any] = {}
-    _put(mesher, "engine", str(build.get("engine") or ""))
+    _put(mesher, "engine", engine_words(build.get("engine")))        # (the user's words for it, as on the build's head)
     _put(mesher, "volume_mesher", facts.get("volume_mesher"))
     _put(out, "mesher", mesher)
 

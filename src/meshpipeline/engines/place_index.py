@@ -4,7 +4,7 @@ Built ONCE where the mesh is, when its view is built (engines/gmsh/spec.py's FEA
 carried home inside the viewer payload (`place_index`), the artifact the chat already reads (application/run_context) -
 so it travels with nothing new. Per CAD face (Face_k as the deck names it; Part_k_Face_j in an assembly):
 
-- `tris`: the surface elements on it; `edge_mm`: [smallest, median, largest] surface edge (the median is the size the
+- `tris`: the surface elements on it; `edge_mm`: [smallest edge, its size (engines/cell_size), largest edge] (the size the
   FEA checks measure a face by - engines/fea_checks.face_sizes); `behind_mm`: the same for the elements right behind
   the face (their corner edges); `area_mm2`, `centre_mm`, `box_mm`;
 - `quality`: per measure the view reports (engines/fea_view_quality: aspect ratio, scaled Jacobian, angle between
@@ -25,6 +25,8 @@ from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
+
+from meshpipeline.engines.cell_size import on_surface, plane_area
 
 logger = logging.getLogger(__name__)
 
@@ -50,15 +52,6 @@ def _stats(v: np.ndarray) -> list[float]:
     if not len(v):
         return []
     return [_r(v.min()), _r(np.median(v)), _r(v.max())]
-
-
-def edge_lengths(P: np.ndarray, t: np.ndarray) -> np.ndarray:
-    """CHAT-N3: the lengths of the distinct edges of triangles `t` (rows of node indices into `P`) - their median is THE
-    size of a face as built, said alike by the size-here answer (this index) and a change's before / after
-    (engines/mark_measure.size_at). Pure."""
-    t = np.asarray(t, dtype=np.int64).reshape(-1, 3)
-    ee = np.unique(np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1), axis=0)
-    return np.linalg.norm(P[ee[:, 1]] - P[ee[:, 0]], axis=1)
 
 
 def _decode(b64: Any) -> np.ndarray:
@@ -306,15 +299,16 @@ def build(mesh: Mapping | None, *, units: str, quality_fields: Mapping | None = 
         medians: dict[int, float] = {}
         for i, (name, t) in enumerate(named):
             n = len(t)
-            lengths = edge_lengths(P, t)
             x = P[t]
-            areas = 0.5 * np.linalg.norm(np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]), axis=1)
+            areas = plane_area(P, t)
+            sides = np.linalg.norm(x - np.roll(x, 1, axis=1), axis=2)
+            # (CHAT-N3: THE size of a face as built, as a change's before and after say it: engines/mark_measure.size_at)
+            medians[i] = on_surface(P, t) if n else 0.0
             cen = (x.mean(axis=1) * areas[:, None]).sum(axis=0) / max(float(areas.sum()), 1e-30)
-            row: dict[str, Any] = {"tris": int(n), "edge_mm": _stats(lengths), "area_mm2": _r(areas.sum(), 3),
+            row: dict[str, Any] = {"tris": int(n), "edge_mm": [_r(sides.min()), _r(medians[i]), _r(sides.max())] if n else [], "area_mm2": _r(areas.sum(), 3),
                                    "centre_mm": [_r(c, 3) for c in cen],
                                    "box_mm": [[_r(c, 3) for c in x.reshape(-1, 3).min(axis=0)],
                                               [_r(c, 3) for c in x.reshape(-1, 3).max(axis=0)]]}
-            medians[i] = float(np.median(lengths)) if len(lengths) else 0.0
             if T is not None:
                 b = np.unique(first[at:at + n][first[at:at + n] >= 0])
                 if len(b):

@@ -30,7 +30,9 @@ from meshpipeline.adapters.pipeline_execution.geometry_running import (
 logger = logging.getLogger(__name__)
 
 LINE_KEY_TEMPLATE = "chat:turns:{session_id}"
-LINE_TTL_S = 3600
+#: how long a line nobody joins any more is kept: as long as a turn lost with its machine can still come back (a turn waits for
+#: Opus as long as that takes, so an hour let a later message run beside one still waiting)
+LINE_TTL_S = lost_talk.ATTEMPT_TTL_S
 POLL_S = 0.2
 #: an earlier turn with no running mark for this long is gone
 GONE_S = 10.0

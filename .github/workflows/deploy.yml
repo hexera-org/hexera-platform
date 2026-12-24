@@ -1653,11 +1653,6 @@ jobs:
       # closed on a typo, a call that times out or returns nothing leaves the rule planner's choice
       # standing, and every directive still answers to the session caps and the progress rule.
       CAD_REPAIR_LLM_PLANNER: ${{ inputs.llm_planner != 'off' && inputs.llm_planner || (needs.target.outputs.deployment_id == 'prod' || needs.target.outputs.deployment_id == 'dev') && 'live' || '' }}
-      # THE SHELL AI FIX (AILOOP-11): 'on' on every environment, a slug, shared dev and prod (owner decision D10,
-      # NODE-5). A personal environment may still override it with repository variable SHELL_AI_FIX_<SLUG>
-      # (on | off), and move its model with SHELL_FIXER_PROVIDER_<SLUG> / SHELL_FIXER_MODEL_<SLUG> /
-      # SHELL_FIXER_EFFORT_<SLUG>. Shared dev reads the same names with the suffix _DEV; prod never reads one.
-      SHELL_AI_FIX: ${{ github.event.inputs.slug != '' && vars[format('SHELL_AI_FIX_{0}', github.event.inputs.slug)] || 'on' }}
       # OPUS'S PICTURES (brief item 6): Opus writes Python that draws a picture from the part's own data, run in the
       # picture jail on the chat's worker (sandbox/picture_jail.py). 'on' on a slug and shared dev, where the jail's
       # tests passed in the worker image (tests/unit/security/test_picture_jail.py, 21 Dec); 'off' on prod until the
@@ -1665,6 +1660,8 @@ jobs:
       # kernel at start (engineer/ws_tools/pictures.startup_self_test: FAIL CLOSED, logged). A slug may override with
       # repository variable OPUS_PICTURES_<SLUG> (on | off).
       OPUS_PICTURES: ${{ github.event.inputs.slug != '' && vars[format('OPUS_PICTURES_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'prod' && 'off' || 'on' }}
+      # THE MODEL A SHEET MESH ASKS at a bad spot (AILOOP-11): SHELL_FIXER_PROVIDER_<SLUG> / SHELL_FIXER_MODEL_<SLUG> /
+      # SHELL_FIXER_EFFORT_<SLUG>. Shared dev reads the same names with the suffix _DEV; prod never reads one.
       SHELL_FIXER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_PROVIDER_DEV || '' }}
       SHELL_FIXER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_MODEL_DEV || '' }}
       SHELL_FIXER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_EFFORT_DEV || '' }}

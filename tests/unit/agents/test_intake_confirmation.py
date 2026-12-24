@@ -62,8 +62,8 @@ def _run(state, responses):
 _SUBMITTED_RUN = {
     "request_txt": "NACA 0012 external aero. Far-field 20 chords.",
     "review_brief_txt": "check it",
-    "engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
-    "dimensionality": "2D", "engine_params": {"topology": "external"},
+    "engine": "cfmesh", "purpose": "conjugate_heat_transfer", "input_kind": "body-surface",
+    "dimensionality": "3D", "engine_params": {"topology": "external"},
     "intake_patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"},
                        {"name": "frontAndBack", "type": "empty"}],
 }
@@ -143,7 +143,7 @@ def test_a_question_does_not_dispatch():
 
 def test_confirmation_block_shows_the_standing_requirements():
     block = intake._confirmation_block(_SUBMITTED)
-    assert "cfmesh" in block and "external_cfd" in block and "2D" in block
+    assert all(_SUBMITTED_RUN[k] in block for k in ("engine", "purpose", "dimensionality"))
     assert "airfoil(wall)" in block
     assert "Far-field 20 chords" in block
     assert "submit_requirements" in block and "propose_engine_selection" in block
@@ -196,13 +196,12 @@ _BRIEF = (
 )
 
 _SUBMIT_ARGS = {
-    "domain": "NACA 0012 external aero",
+    "domain": "set-top box thermal mesh",
     "request_txt": _REQ,
     "review_brief_txt": _BRIEF,
-    "patches": [{"name": "airfoil", "type": "wall"}, {"name": "farfield", "type": "farfield"},
-                {"name": "frontAndBack", "type": "empty"}],
-    "dimensionality": "2D", "purpose": "external_cfd", "input_kind": "body-surface",
-    "mesh_engine": "cfmesh", "mesh_fidelity": "standard", "engine_source": "user_direct",
+    "patches": [],
+    "dimensionality": "3D", "purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly",
+    "mesh_engine": "snapgrid", "mesh_fidelity": "standard", "engine_source": "user_direct",
     "engine_params": {},
 }
 
@@ -213,8 +212,8 @@ _STANDING = KP.turn_state([
     {"role": "user", "content": "yes"},
 ], analysis="external_cfd",
     request_txt=_REQ, review_brief_txt=_BRIEF,
-    engine="cfmesh", purpose="external_cfd", input_kind="body-surface",
-    dimensionality="2D", engine_params={},
+    engine="cfmesh", purpose="conjugate_heat_transfer", input_kind="body-surface",
+    dimensionality="3D", engine_params={},
     intake_patches=[{"name": "airfoil", "type": "wall"},
                     {"name": "farfield", "type": "farfield"},
                     {"name": "frontAndBack", "type": "empty"}])
@@ -224,7 +223,7 @@ _STANDING = KP.turn_state([
 def test_confirmation_turn_resubmit_with_a_stale_token_is_rejected_no_loop():
     st = {**_STANDING, "awaiting_confirmation": True}
     # a token issued for the PRIOR revision (before the user's "yes" was appended)
-    _sel = es.select_from_structured_input("cfmesh", session_id="s", owner_id="u",
+    _sel = es.select_from_structured_input(_SUBMIT_ARGS["mesh_engine"], session_id="s", owner_id="u",
                                            revision=at.revision_of(st.get("messages", [])))
     prior = at.issue(session_id="s", owner_id="u", selection_id=_sel["id"],
                      revision=at.revision_of(_STANDING["messages"][:-1]),

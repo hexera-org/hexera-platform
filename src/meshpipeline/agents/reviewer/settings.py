@@ -37,7 +37,7 @@ if REVIEWER_TOTAL_TIMEOUT_SECONDS <= 0:
 # REVIEW RERUNS (pipeline/graph.node_review_retry). A review that ends WITHOUT a verdict on a mesh
 # the executor already validated - the conversation stalled or ran out of rounds, the renderer fell
 # over, or the provider browned out - is started again on the SAME mesh instead of failing the job.
-# A rerun rebuilds nothing and spends none of the mesh-retry ladder: job 53bbce4b lost a 28-minute
+# A rerun rebuilds nothing and spends none of the mesh-retry ladder: a job lost a 28-minute
 # mesh that had passed every gate and a trial solve to one review that stalled after seven rounds.
 # Counted per job. Kill switch: REVIEWER_RERUN_MAX=0. The backoff applies only to a transient
 # provider or dependency failure; a stalled review starts again at once.

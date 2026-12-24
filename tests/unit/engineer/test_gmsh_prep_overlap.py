@@ -1,7 +1,7 @@
 # Responsibility: BOLTS THROUGH A TUBE ARE A NORMAL ASSEMBLY (ASM9, 21 Dec): overlapping and touching bodies are
 #   fragmented into one conformal model and mesh; a fragment OpenCascade gets wrong (a body's pieces do not add up to the
-#   body) is undone and that body left as drawn, the rest bonded; a fragment that fails leaves every body as drawn;
-#   edges shorter than their own tolerance are dropped before meshing. Never fatal.
+#   body) is undone, and every body it gets wrong is told in one stop that Opus answers (left out of the join, another
+#   tolerance, each part on its own); edges shorter than their own tolerance are dropped before meshing.
 # Boundaries: a synthetic bolt / nut / washer / plate / tube assembly made here with gmsh's OpenCascade kernel (no
 #   customer part); gmsh in-process.
 # Collaborates with: meshpipeline.engineer.gmsh_prep, meshpipeline.engineer.gmsh_facts.load.
@@ -96,20 +96,49 @@ def test_bolt_through_tube_is_one_conformal_mesh(g, tmp_path):
     assert all(n > 0 for n in counts.values()), counts
 
 
-def test_a_body_the_fragment_gets_wrong_is_meshed_as_drawn(g, tmp_path, monkeypatch):
-    step = tmp_path / "bolted.step"
-    vols = _assembly(step)
+def _tube_misread(monkeypatch, vols):
     real = PREP._conserved
 
-    def tube_misread(before, pieces, gm):     # as OpenCascade did on ASM9's tube: its pieces did not add up
+    def misread(before, pieces, gm):          # as OpenCascade did on ASM9's tube: its pieces did not add up
         return False if abs(before - vols["tube"]) < 1e-6 * vols["tube"] else real(before, pieces, gm)
+    monkeypatch.setattr(PREP, "_conserved", misread)
 
-    monkeypatch.setattr(PREP, "_conserved", tube_misread)
+
+def _stop(loaded, reading=None):
+    from meshpipeline.engineer import spot as SPOT
+    with pytest.raises(SPOT.Stopped) as got:
+        PREP.stop_unjoined(gmsh, loaded, reading)
+    return got.value
+
+
+def test_a_body_the_join_gets_wrong_is_one_stop_with_every_place_and_no_answer_in_it(g, tmp_path, monkeypatch):
+    step = tmp_path / "bolted.step"
+    vols = _assembly(step)
+    _tube_misread(monkeypatch, vols)
     loaded = GF.load(gmsh, str(step))
-    assert loaded["bonded"] is True
-    (tube,) = loaded["apart"]
+    (row,), (tube,) = loaded["not_joined"], loaded["apart"]
+    assert row["part"] == f"P{tube}" and "mm3" in row["why"] and row["meets"]
+    assert "nobody has said" in loaded["bond_words"] and "as asked" not in loaded["bond_words"]
+    stop = _stop(loaded)
+    assert stop.kind == "join" and stop.parts == [tube] and stop.count == 1
+    assert len(stop.at) == len(stop.places) >= 3          # the bolt, the plate and the nut run into it
+    assert all(p["apart_mm"] == 0.0 for p in stop.places[:3])
+    assert f"P{tube}" in str(stop) and not any(w in str(stop).lower() for w in ("try ", "ask ", "should", "instead", "leave"))
+    assert stop.more["joined_now"] == {"bond": True, "apart": [], "join_within_mm": 0.0, "heal": False}
+
+
+def test_a_part_left_out_of_the_join_because_opus_said_so_is_no_stop(g, tmp_path, monkeypatch):
+    step = tmp_path / "bolted.step"
+    vols = _assembly(step)
+    _tube_misread(monkeypatch, vols)
+    (tube,) = GF.load(gmsh, str(step))["apart"]
+    gmsh.model.remove()
+    reading = {"apart": [f"P{tube}"]}
+    loaded = GF.load(gmsh, str(step), 1.0, reading)
+    assert loaded["bonded"] is True and loaded["apart"] == [tube] and "not_joined" not in loaded
+    PREP.stop_unjoined(gmsh, loaded, reading)                              # nothing to stop for
+    assert "as asked" in loaded["bond_words"]
     assert abs(gmsh.model.occ.getMass(3, tube) - vols["tube"]) < 1e-6 * vols["tube"]
-    assert f"P{tube}" in loaded["bond_words"] and "as drawn" in loaded["bond_words"]
     # the other bodies are still one conformal model among themselves; the tube shares no face with them
     tube_faces = {abs(s) for _d, s in gmsh.model.getBoundary([(3, tube)], oriented=False)}
     assert all(len(gmsh.model.getAdjacencies(2, s)[0]) == 1 for s in tube_faces)
@@ -118,7 +147,7 @@ def test_a_body_the_fragment_gets_wrong_is_meshed_as_drawn(g, tmp_path, monkeypa
     assert all(n > 0 for n in counts.values()), counts
 
 
-def test_a_fragment_that_fails_leaves_every_body_as_drawn(g, tmp_path, monkeypatch):
+def test_a_join_that_fails_outright_is_one_stop_for_every_part_and_never_a_mesh_of_parts_on_their_own(g, tmp_path, monkeypatch):
     step = tmp_path / "bolted.step"
     vols = _assembly(step)
 
@@ -128,20 +157,60 @@ def test_a_fragment_that_fails_leaves_every_body_as_drawn(g, tmp_path, monkeypat
     monkeypatch.setattr(gmsh.model.occ, "fragment", broken)
     loaded = GF.load(gmsh, str(step))
     assert loaded["bonded"] is False
-    assert loaded["volumes"] == len(vols) == len(loaded["apart"])
-    assert "Every part is meshed as drawn" in loaded["bond_words"]
+    assert loaded["volumes"] == len(vols) == len(loaded["apart"]) == len(loaded["not_joined"])
     got = sorted(gmsh.model.occ.getMass(3, t) for _d, t in gmsh.model.getEntities(3))
     assert got == pytest.approx(sorted(vols.values()), rel=1e-9)
+    stop = _stop(loaded)
+    assert stop.count == len(vols) and "BOPAlgo_AlertBuilderFailed" in str(stop)
+    # every part on its own is Opus's word (bond: false), and then no stop
+    gmsh.model.remove()
+    PREP.stop_unjoined(gmsh, GF.load(gmsh, str(step), 1.0, {"bond": False}))
 
 
-def test_a_join_that_leaves_a_face_of_no_width_is_not_made(g):
+def test_parts_a_hair_apart_are_joined_when_opus_says_how_far(g, tmp_path):
+    step = tmp_path / "gap.step"
+    gmsh.model.add("two")
+    gmsh.model.occ.addBox(0, 0, 0, 10, 10, 10)
+    gmsh.model.occ.addBox(0, 0, 10.01, 10, 10, 10)
+    gmsh.model.occ.synchronize()
+    gmsh.write(str(step))
+    gmsh.model.remove()
+    GF.load(gmsh, str(step))
+    assert _shared_faces() == 0
+    gmsh.model.remove()
+    loaded = GF.load(gmsh, str(step), 1.0, {"join_within_mm": 0.05})
+    assert loaded["bonded"] is True and _shared_faces() == 1
+    assert gmsh.option.getNumber("Geometry.ToleranceBoolean") == 0.0       # (as it was, for whatever comes after)
+
+
+def test_a_part_to_leave_out_that_the_file_does_not_have_is_refused_with_the_fact(g, tmp_path):
+    step = tmp_path / "bolted.step"
+    _assembly(step)
+    with pytest.raises(ValueError, match="P99 is no part of the file"):
+        GF.load(gmsh, str(step), 1.0, {"apart": ["P99"]})
+
+
+def test_healing_that_is_undone_is_told_to_whoever_asked(g, tmp_path, monkeypatch):
+    step = tmp_path / "bolted.step"
+    _assembly(step)
+    real = gmsh.model.occ.healShapes
+
+    def loses_a_body(*a, **k):
+        real(*a, **k)
+        gmsh.model.occ.remove([gmsh.model.occ.getEntities(3)[0]], recursive=True)
+    monkeypatch.setattr(gmsh.model.occ, "healShapes", loses_a_body)
+    said = " ".join(GF.load(gmsh, str(step), 1.0, {"heal": True})["read_words"])
+    assert "healing" in said and "undone" in said and "solid(s)" in said
+
+
+def test_a_join_that_leaves_a_face_of_no_width_is_told_and_not_made(g):
     """A folding chair (22 Dec): its rod joined to two legs left each a face 2e-13 mm wide between two edges, and the
     elements on it were inside out."""
     from pathlib import Path
     chair = Path(__file__).parents[2] / "fixtures/geometry/fea_fold/fc_folding_chair.step"
-    from meshpipeline.engineer import gmsh_facts as GF
     got = GF.load(g, str(chair))
-    assert got["bonded"] and got["apart"] == [2] and "no width" in got["bond_words"], got
+    assert got["apart"] == [2] and "no width" in got["not_joined"][0]["why"], got
+    assert _stop(got).parts == [2]
     assert PREP._no_width(g, [t for _d, t in g.model.getEntities(3)]) == 0
 
 
@@ -197,6 +266,15 @@ def test_a_clean_solid_is_left_alone():
     assert dropped == 0 and fixed is solid
 
 
+def test_an_edge_no_coordinate_of_the_model_can_tell_is_dropped():
+    # (a spray can's nozzle had edges of 0.00002 mm, longer than their stated tolerance, 22 Dec; the slab's is 0.0045)
+    solid = _slab_with_a_degenerate_edge(tol=1e-7)
+    assert PREP.fix_solid(solid, 1e3)[1] == 0
+    fixed, dropped = PREP.fix_solid(solid, 1e5)
+    assert dropped >= 1 and PREP._degenerate(fixed, 1e5)[0] == 0
+    assert PREP._volume(fixed) == pytest.approx(PREP._volume(solid), rel=1e-3)
+
+
 def test_the_load_drops_degenerate_edges_and_keeps_names(g, tmp_path):
     from OCP.BRepTools import BRepTools
 
@@ -234,36 +312,6 @@ def test_each_part_on_its_own_when_asked(g, tmp_path):
     assert len(tags) > 0
 
 
-def test_an_assembly_that_cannot_be_meshed_together_is_built_again_part_by_part(tmp_path, monkeypatch):
-    import json
-
-    from meshpipeline.engineer.routes.base import BuildResult
-    from meshpipeline.engineer.routes.gmsh_fea import GmshFea
-
-    (tmp_path / "scene").mkdir()
-    (tmp_path / "scene" / "scene.json").write_text(json.dumps({"parts": [{"id": "P1"}, {"id": "P2"}]}))
-    calls = []
-
-    def once(self, run_dir, build_id, controls, *, stall_s=0.0, each_part=False):
-        calls.append(each_part)
-        if each_part:
-            return BuildResult(build_id=build_id, ok=True, seconds=2.0, engine="gmsh", notes=["built"])
-        return BuildResult(build_id=build_id, ok=False, seconds=3.0, engine="gmsh",
-                           error="Exception: PLC Error: A segment and a facet intersect at point")
-
-    monkeypatch.setattr(GmshFea, "_build_once", once)
-    r = GmshFea("x.step").build(tmp_path, "b1", [{"id": "S1", "op": "size", "where": ["all"], "size_mm": 2.0}])
-    assert r.ok and calls == [False, True]
-    assert any("each part volume-meshed on its own" in n for n in r.notes)
-    assert r.seconds == 5.0
-
-    # one part: nothing to mesh apart, the failure stands as it was
-    (tmp_path / "scene" / "scene.json").write_text(json.dumps({"parts": [{"id": "P1"}]}))
-    calls.clear()
-    r = GmshFea("x.step").build(tmp_path, "b2", [])
-    assert not r.ok and calls == [False]
-
-
 def test_a_bolt_through_a_skinned_hole_is_bonded_and_meshes(g, tmp_path):
     """ASM9's defect, made here: the hole's floor left lying on the uncut wall (a zero-thickness skin, MESH-8), a bolt
     through the hole. The skin is left out of the mesh, the bolt and plate fragment correctly, and it meshes."""
@@ -293,22 +341,29 @@ def test_a_bolt_through_a_skinned_hole_is_bonded_and_meshes(g, tmp_path):
     assert all(n > 0 for n in counts.values()), counts
 
 
-def test_a_failed_volume_mesh_goes_straight_to_the_parts_on_their_own(tmp_path, monkeypatch):
-    import json
+def test_a_fragment_that_loses_a_face_is_undone_though_its_volumes_add_up(g, tmp_path, monkeypatch):
+    """Two pipe bends and a channel's leg: the kernel's volumes added up and its check passed, the faces were lost."""
+    step = tmp_path / "bolted.step"
+    vols = _assembly(step)
+    real, calls = PREP._solids_in_triangles, []
 
-    from meshpipeline.engineer.routes.base import BuildResult
-    from meshpipeline.engineer.routes.gmsh_fea import GmshFea
+    def tube_loses_a_face(gm):                # (the first look is at the parts as drawn, the second at the fragment)
+        rows = real(gm)
+        calls.append(len(rows))
+        most = max(abs(r[0]) for r in rows)
+        return [(r[0], r[1], 0.3 * r[2] if len(calls) == 2 and abs(r[0]) == most else r[2], r[3]) for r in rows]
 
-    (tmp_path / "scene").mkdir()
-    (tmp_path / "scene" / "scene.json").write_text(json.dumps({"parts": [{"id": "P1"}, {"id": "P2"}]}))
-    seen = []
+    monkeypatch.setattr(PREP, "_solids_in_triangles", tube_loses_a_face)
+    loaded = GF.load(gmsh, str(step))
+    assert loaded["bonded"] is True and len(calls) == 3
+    (apart,) = loaded["apart"]
+    assert "no longer close" in loaded["not_joined"][0]["why"]
+    assert abs(gmsh.model.occ.getMass(3, apart) - max(vols.values())) < 1e-6 * vols["tube"]
+    assert all(n > 0 for n in _meshes().values())
 
-    def once(self, run_dir, build_id, controls, *, stall_s=0.0, each_part=False):
-        merged = next(c for c in controls if c["op"] == "small_features").get("merge", True)
-        seen.append((merged, each_part))
-        return BuildResult(build_id=build_id, ok=each_part, seconds=1.0, engine="gmsh",
-                           error="" if each_part else "Exception: HXT 3D mesh failed")
 
-    monkeypatch.setattr(GmshFea, "_build_once", once)
-    r = GmshFea("x.step").build(tmp_path, "b1", [{"id": "M1", "op": "small_features", "merge": True}])
-    assert r.ok and seen == [(True, False), (True, True)]       # the merges kept: they were not the cause
+def test_sound_parts_and_their_fragment_are_never_called_broken(g, tmp_path):
+    step = tmp_path / "bolted.step"
+    _assembly(step)
+    loaded = GF.load(gmsh, str(step))
+    assert loaded["bonded"] is True and "apart" not in loaded and PREP._broken_pieces(gmsh) == set()

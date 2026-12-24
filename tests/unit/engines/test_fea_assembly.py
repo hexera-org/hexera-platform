@@ -85,13 +85,23 @@ def test_the_connection_is_bonded_unless_the_user_said_contact():
 
 def test_the_ansys_contact_faces_point_out_of_their_element():
     from meshpipeline.engines.fea_assembly_deck import _oriented
+    from meshpipeline.engines.gmsh.abaqus_deck import FaceSet
 
-    xyz = {1: np.array([0.0, 0, 0]), 2: np.array([1.0, 0, 0]), 3: np.array([0.0, 1, 0]), 4: np.array([0.0, 0, 1])}
-    conn = np.array([1, 2, 3, 4])
-    for lab in range(1, 5):
-        a, b, c = (xyz[n] for n in _oriented(conn, lab, lambda ids: np.array([xyz[int(i)] for i in ids])))
-        other = ({1, 2, 3, 4} - set(_oriented(conn, lab, lambda ids: np.array([xyz[int(i)] for i in ids])))).pop()
-        assert float(np.dot(np.cross(b - a, c - a), xyz[other] - a)) < 0
+    corners = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    # the four corners, then the middles of 1-2, 2-3, 3-1, 1-4, 2-4, 3-4 (a 10-node tet)
+    ends = np.array([[0, 1], [1, 2], [2, 0], [0, 3], [1, 3], [2, 3]])
+    xyz = np.concatenate([corners, corners[ends].mean(axis=1)])
+    every = FaceSet("Face_1", 1, np.ones(4, np.int64), np.arange(1, 5), np.arange(1, 5))
+    for conn in (np.arange(1, 5)[None], np.arange(1, 11)[None]):
+        faces = _oriented(conn, every, lambda ids: xyz[np.asarray(ids) - 1])
+        assert faces.shape == (4, 3 if conn.shape[1] == 4 else 6)
+        assert len({tuple(sorted(f[:3])) for f in faces.tolist()}) == 4                  # each of the four faces once
+        for f in faces:
+            a, b, c = xyz[f[:3] - 1]
+            (other,) = {1, 2, 3, 4} - set(f[:3].tolist())
+            assert float(np.dot(np.cross(b - a, c - a), xyz[other - 1] - a)) < 0
+            if len(f) == 6:                                                              # the middles of 1-2, 2-3, 3-1
+                assert np.allclose(xyz[f[3:] - 1], 0.5 * np.stack([a + b, b + c, c + a]))
 
 
 def test_the_stage_record_names_every_face_by_its_part_and_finds_the_joint(tmp_path):

@@ -30,7 +30,8 @@ from typing import Any
 
 import numpy as np
 
-from meshpipeline.engines.place_index import _TO_MM, RULE, VERSION, _decode, _r, _stats
+from meshpipeline.engines.cell_size import middle
+from meshpipeline.engines.place_index import _TO_MM, RULE, VERSION, _decode, _r
 
 logger = logging.getLogger(__name__)
 
@@ -247,10 +248,12 @@ def build(mesh: Mapping | None, *, units: str, quality_fields: Mapping | None = 
                 lengths = np.linalg.norm(P[e[:, 1]] - P[e[:, 0]], axis=1)
                 nodes = np.unique(np.concatenate([np.asarray(p) for p in rp]))
                 a = area[sel]
+                # (the size there: engines/cell_size, by area)
+                med = middle(np.array([np.linalg.norm(P[p] - np.roll(P[p], 1, axis=0), axis=1).mean() for p in map(np.asarray, rp)]), a)
                 c = (cen[sel] * a[:, None]).sum(axis=0) / max(float(a.sum()), 1e-30)
                 row: dict[str, Any] = {
                     "part": pname, "elements": int(len(sel)), "quads": sum(1 for p in rp if len(p) == 4),
-                    "trias": sum(1 for p in rp if len(p) == 3), "edge_mm": _stats(lengths),
+                    "trias": sum(1 for p in rp if len(p) == 3), "edge_mm": [_r(lengths.min()), _r(med), _r(lengths.max())] if len(lengths) else [],
                     "area_mm2": _r(a.sum(), 3), "centre_mm": [_r(v, 3) for v in c],
                     "box_mm": [[_r(v, 3) for v in P[nodes].min(axis=0)], [_r(v, 3) for v in P[nodes].max(axis=0)]]}
                 nn = n[sel]
@@ -258,7 +261,6 @@ def build(mesh: Mapping | None, *, units: str, quality_fields: Mapping | None = 
                 if float(np.linalg.norm(mean_n)) > 0.98:          # a flat region: which way it faces
                     row["normal"] = [_r(v, 3) for v in mean_n / np.linalg.norm(mean_n)]
                 rad = _round(P[nodes], nn)
-                med = float(np.median(lengths)) if len(lengths) else 0.0
                 if rad and med > 0:
                     # the FEA checks' own count round a hole or fillet: a quarter turn of the radius over the size
                     q = math.pi / 2.0 * rad / med

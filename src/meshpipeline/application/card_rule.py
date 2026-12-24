@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 #: every card's title starts with its kind's words
 KIND_WORDS = {"plan": "Single mesh", "family": "Mesh family", "study": "Study", "version": "Version",
-              "change": "Change"}
+              "change": "Change", "repair": "After the repair"}
 #: the object the card is kept in, beside the engineer's reply slot
 FRONT = "front_card.json"
 #: the words a turn nobody typed carries (study_lead.WAKE_TEXT / ENDED_TEXT): never the user's own
@@ -60,6 +60,8 @@ REPAIR_LOCKED = {
     # (a study's or family's builds read the uploaded file on the study workers: no repair runs there yet)
     "study": "Study builds mesh the file as uploaded.",
     "family": "The family's meshes are built from the file as uploaded.",
+    # (a run that waited for its repair's review: application/repair_review_run)
+    "repair": "The repair is done. The run goes on with your answers to it.",
 }
 
 
@@ -171,6 +173,14 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
         if turn and prev.get("turn") != turn or data is not None and prev.get("data") != data:
             _write(sid, {**prev, "turn": turn or prev.get("turn"), **({"data": data} if data is not None else {})})
         return []
+    if prev is not None and prev.get("state") == WAITING and same_repair and not prev.get("unread") \
+            and str(prev.get("finger")).startswith(SAVED) and _reads_the_same(prev, kind, ref, card_title, form, part):
+        # (the user's Save, taken into the plan by Opus's next turn: nothing on their card changed by it)
+        _write(sid, {**prev, "rows": rows, "finger": mark, "at": time.time(), "form": dict(form or {}),
+                     "last_plan": what if kind == "plan" else prev.get("last_plan") or "",
+                     **({"turn": turn} if turn else {}), "data": dict(data or {})})
+        push_changed(sid)
+        return []
     replaced = [prev] if prev is not None and prev.get("state") == WAITING and not _same(prev, kind, ref) \
         and prev.get("kind") != "plan" else []
     for st in _waiting_studies(sid):
@@ -199,14 +209,31 @@ def put_up(session_id: str, kind: str, ref: Any, card_title: str, *, rows: Any =
     return replaced
 
 
+def _reads_the_same(row: dict[str, Any], kind: str, ref: Any, card_title: str, form: dict[str, Any] | None,
+                    part: dict[str, Any] | None) -> bool:
+    """Whether a card made of these sets what the card in front already sets, row for row (Opus's line about it aside)."""
+    from meshpipeline.application.card_form import page_form
+
+    def rows(f: dict[str, Any]) -> dict[str, Any]:
+        got = page_form(f)
+        return {**got, "goal": {k: v for k, v in (got.get("goal") or {}).items() if k != "text"}}
+    return bool(form) and bool(row.get("form")) and _same(row, kind, ref) and row.get("title") == card_title \
+        and rows(row["form"]) == rows(form or {}) and (row.get("part") or {}) == (part or {})
+
+
 def hold_part(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> bool:
     """THE PART MOVED ON UNDER THE CARD (Opus set another flow, a role was set, the check measured more): the waiting card
-    holds it at its next revision, so a press is always of what is drawn. A card that held none yet (one from before the
+    holds it at its next revision, so a press is always of what is drawn, and Opus's line about the part as it was goes
+    (its rows say the plan). A card that held none yet (one from before the
     part was kept on it) takes it as it stands: nothing it showed changed. False when the card is not the one read."""
     row = front(str(session_id))
     if row is None or row.get("state") != WAITING or row.get("id") != card_id \
             or int(row.get("revision") or 0) != int(revision):
         return False
+    from meshpipeline.application import card_form as CF
+    from meshpipeline.application import card_part as CARD
+    if CARD.part_moved(CARD.part_said(row.get("part")), CARD.part_said(part)):
+        row = CF.without_line(row)
     if not _write(str(session_id), {**row, "part": part,
                                      "revision": int(revision) + (1 if (row.get("part") or {}).get("analysis") else 0)}):
         return False
@@ -281,6 +308,8 @@ def withdraw(session_id: str) -> None:
 
 # ------------------------------------------------------------------------------------------------------ the press
 #: what claim() found
+#: the finger of a card the user saved (card_form.save), until a plan goes up over it
+SAVED = "saved:"
 OK, AGAIN, OLD, BUSY, NONE = "ok", "again", "old", "busy", "none"
 #: what set_repair() found besides those: the card's repair is shown as text only
 LOCKED = "locked"
@@ -290,8 +319,8 @@ def set_repair(session_id: str, card_id: str | None, revision: int | None, choic
                by: str = "page") -> tuple[str, dict[str, Any] | None]:
     """THE CARD'S REPAIR CHOICE CHANGED (its own control on the page, or the user's words through Opus): the card waiting
     now takes it as its next revision, at once - no Opus turn. `card_id`/`revision` None: the card in front, whatever
-    its revision (Opus's set_repair). The same choice again changes nothing. OK, OLD, NONE, BUSY or LOCKED, with the
-    card as it stands."""
+    its revision (Opus's set_repair). The same choice again changes nothing. OK, OLD, NONE, BUSY, AGAIN (it was
+    started) or LOCKED, with the card as it stands."""
     if choice not in REPAIR_CHOICES:
         raise ValueError(f"the repair choice is {' or '.join(REPAIR_CHOICES)}, not {choice!r}")
     row = front(session_id)
@@ -302,7 +331,7 @@ def set_repair(session_id: str, card_id: str | None, revision: int | None, choic
     if row.get("state") == STARTING:
         return BUSY, row
     if row.get("state") != WAITING:
-        return OLD, row
+        return AGAIN, row
     if row.get("kind") in REPAIR_LOCKED:
         return LOCKED, row
     if repair_of(row)["choice"] == choice:
@@ -315,6 +344,10 @@ def set_repair(session_id: str, card_id: str | None, revision: int | None, choic
     logger.info("card rule: card %s revision %s repair is %s (%s) - session=%s", row["id"], row["revision"], choice, by,
                 session_id)
     return OK, row
+
+
+#: what a card holds of the run it started, and not of the plan
+OF_THE_RUN = ("started", "approved_at", "pressed_at", "repair_next", "record")
 
 
 def repair_when_over(session_id: str, why: str) -> bool:
@@ -334,7 +367,7 @@ def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, An
             or repair_of(row)["choice"] != DIRECT \
             or (job_id and str((row.get("started") or {}).get("job_id") or "") != str(job_id)):
         return None
-    row = {**{k: v for k, v in row.items() if k not in ("started", "approved_at", "pressed_at", "repair_next")}, "state": WAITING,
+    row = {**{k: v for k, v in row.items() if k not in OF_THE_RUN}, "state": WAITING,
            "revision": int(row.get("revision") or 1) + 1, "at": time.time(),
            "repair": {"choice": REPAIR, "why": str(why or ""), "by": "run"}}
     if not _write(session_id, row):
@@ -345,12 +378,44 @@ def repair_again(session_id: str, why: str, *, job_id: str = "") -> dict[str, An
     return row
 
 
+def is_starting(row: dict[str, Any]) -> bool:
+    """Whether a press is starting this card's work now."""
+    return row.get("state") == STARTING and time.time() - float(row.get("pressed_at") or 0.0) < STARTING_S
+
+
+def same_waiting(row: dict[str, Any] | None, seen: dict[str, Any]) -> bool:
+    """Whether the card in front (`row`) is still the one that was read (`seen`), waiting."""
+    return row is not None and row.get("state") == WAITING and row.get("id") == seen.get("id") \
+        and row.get("revision") == seen.get("revision")
+
+
+def put_back(session_id: str, seen: dict[str, Any]) -> None:
+    """THE REVIEW ON THIS CARD IS OVER some other way (its run was cancelled): the card it took the place of is in front
+    again, its started run's as it was, or the plan that waited, at the card's next revision. With none, no card is."""
+    row = front(session_id)
+    if row is None or not same_waiting(row, seen):
+        return
+    was = (row.get("data") or {}).get("was")
+    if not isinstance(was, dict):
+        withdraw(session_id)
+        return
+    _write(session_id, was if was.get("state") == APPROVED
+           else {**was, "id": row["id"], "revision": int(row.get("revision") or 1) + 1})
+    push_changed(session_id)
+
+
+def _planned(row: dict[str, Any]) -> dict[str, Any]:
+    """The card that says what a started card's run builds: itself, or the one a repair's review took the place of."""
+    was = (row.get("data") or {}).get("was") if row.get("kind") == "repair" else None
+    return was if isinstance(was, dict) else row
+
+
 def can_change(row: dict[str, Any] | None) -> bool:
     """Whether a started card can come back for the next run (again): a plan with its form. A study, a family, a version
     or a change is started from words again."""
     if not row:
         return False
-    return row.get("state") == APPROVED and row.get("kind") == "plan" and bool(row.get("form"))
+    return row.get("state") == APPROVED and _planned(row).get("kind") == "plan" and bool(_planned(row).get("form"))
 
 
 def again(session_id: str, card_id: str, revision: int, part: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
@@ -369,10 +434,10 @@ def again(session_id: str, card_id: str, revision: int, part: dict[str, Any]) ->
         return LOCKED, row
     # (`at` stays the plan's own: a message since then that Opus never read is still not on it. The next run is a mesh of
     # its own, never the change to a delivered mesh the last one may have been)
-    gone = ("started", "approved_at", "pressed_at", "repair_next")
-    row = {**{k: v for k, v in row.items() if k not in gone}, "id": f"c_{uuid.uuid4().hex[:12]}", "revision": 1,
-           "state": WAITING, "again_of": str(card_id), "part": dict(part),
-           "data": {k: v for k, v in (row.get("data") or {}).items() if k != OF_DELIVERED}}
+    plan = _planned(row)
+    row = {**{k: v for k, v in plan.items() if k not in OF_THE_RUN}, "id": f"c_{uuid.uuid4().hex[:12]}", "revision": 1,
+           "state": WAITING, "again_of": str(card_id), "part": dict(part), "at": row.get("at"),
+           "data": {k: v for k, v in (plan.get("data") or {}).items() if k != OF_DELIVERED}}
     if not _write(session_id, row):
         return BUSY, front(session_id)
     push_changed(session_id)
@@ -398,12 +463,15 @@ def claim(session_id: str, card_id: str, revision: int) -> tuple[str, dict[str, 
     return (OK, row) if _write(session_id, row) else (BUSY, row)
 
 
-def started(session_id: str, card_id: str, what: dict[str, Any]) -> dict[str, Any] | None:
-    """The pressed card's work has started: it is approved, with what it started ({"job_id"} or {"study_id"} ...)."""
+def started(session_id: str, card_id: str, what: dict[str, Any],
+            record: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """The pressed card's work has started: it is approved, with what it started ({"job_id"} or {"study_id"} ...) and
+    what it said then (`record`: card_form.record_of)."""
     row = front(session_id)
     if row is None or str(row.get("id")) != str(card_id):
         return row
-    row = {**row, "state": APPROVED, "approved_at": time.time(), "started": dict(what or {})}
+    row = {**row, "state": APPROVED, "approved_at": time.time(), "started": dict(what or {}),
+           **({"record": record} if record else {})}
     _write(session_id, row)
     push_changed(session_id)
     return row
@@ -426,6 +494,7 @@ def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "
         return None
     from meshpipeline.application.card_form import page_form
     approved = row.get("state") == APPROVED
+    record = (row.get("record") or {}) if approved else {}
     kept = repair_of(row)
     locked = REPAIR_LOCKED.get(str(row.get("kind")), "")
     suggested = bool(suggest[0]) and not locked
@@ -433,7 +502,8 @@ def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "
               "why": locked or kept["why"] or (str(suggest[1]) if suggested else ""), "locked": bool(locked) or approved}
     return {"id": str(row.get("id")), "revision": int(row.get("revision") or 1), "kind": row.get("kind"),
             "ref": row.get("ref"), "title": str(row.get("title") or title(str(row.get("kind")))),
-            "rows": list(row.get("rows") or []), "state": APPROVED if approved else WAITING,
+            "rows": list(record.get("rows") or row.get("rows") or []), "short": str(record.get("short") or ""),
+            "state": APPROVED if approved else WAITING,
             "can_approve": not approved and not missing, "missing": "" if approved else missing,
             **({"missing_row": missing_row} if missing_row and not approved else {}), "button": BUTTON,
             "note": "" if approved or missing else note, "can_change": approved and changeable,
@@ -443,17 +513,25 @@ def shown(row: dict[str, Any] | None, *, missing: str = "", missing_row: str = "
             **({"form": {**page_form(row["form"]), "revision": int(row.get("revision") or 1)}} if row.get("form") else {})}
 
 
+def older_plan(row: dict[str, Any]) -> bool:
+    """Whether a card of Opus's part holds a plan that is not Opus's as it is written now: one that could not be read, or
+    one the older intake made for a part that has since become Opus's (a plan of Opus's always has its form)."""
+    return bool(row.get("unread")) or (row.get("kind") == "plan" and not row.get("form"))
+
+
 def said_to_opus(session_id: str) -> str:
-    """THE CARD AS OPUS IS TOLD OF IT in every turn: what is on it, whether it waits, and that only its button starts
-    it. "" with no card."""
+    """THE CARD AS OPUS IS TOLD OF IT in every turn: what is on it as the user sees it (card_form.told_rows), whether it
+    waits, and that only its button starts it. "" with no card."""
+    from meshpipeline.application.card_form import told_rows
     row = front(session_id)
     if row is None or row.get("state") == WITHDRAWN:
         return ""
     name = f"“{row.get('title')}” (revision {row.get('revision')})"
     if row.get("state") == APPROVED:
         return f"THE CARD: {name} was approved with its Proceed button and has started. The next plan is a new card."
-    rows = "; ".join(f"{a}: {b}" for a, b in row.get("rows") or [])
-    if row.get("unread"):
+    rows = "; ".join(f"{a}: {b}" + (" (the user set this on the card)" if mine else "")
+                     for a, b, mine in told_rows(row, session_id))
+    if older_plan(row):
         return (f"THE CARD IN FRONT, not started: {name}{'. ' + rows if rows else ''}. It is from an older version and can't "
                 "start as it is: make the plan again, as the user asked for it.")
     kept = repair_of(row)
@@ -463,30 +541,15 @@ def said_to_opus(session_id: str) -> str:
         "set_repair.")
     form = (" The user can change its settings, limits and files on the card and Save them: what they saved is set in "
             "your commands (source from card) and told to you as THE USER SAVED THE CARD - keep it unless they take it "
-            "back." + _form_said(row["form"])) if row.get("form") and row.get("kind") == "plan" else ""
+            "back.") if row.get("form") and row.get("kind") == "plan" else ""
     return (f"THE CARD IN FRONT, not started: {name}{'. ' + rows if rows else ''}.{repair}{form} It starts only when the user "
             "presses Proceed on it. If this message says go in words, change nothing and answer in one short line that "
-            "Proceed on the card starts it. If it changes what should be built, change the card, and keep in the new "
+            "Proceed on the card starts it - or, where you are told PROCEED IS CLOSED, what it waits for. If it changes what should be built, change the card, and keep in the new "
             "plan everything on it that the user has not taken back.")
 
 
-def _form_said(form: dict[str, Any]) -> str:
-    """The card's form as saved, in one line for Opus: its settings, limits and the files ticked."""
-    def val(v: Any, unit: str) -> str:
-        return f"{v} {unit}".strip() if not isinstance(v, bool) else ("on" if v else "off")
-    rows = [f"{r.get('label')}{' on ' + str(r['place']) if r.get('place') and r.get('place') != 'Whole part' else ''}: "
-            f"{val(r.get('value'), str(r.get('unit') or ''))}" for r in form.get("settings") or []]
-    rows += [f"{lim.get('label')} {lim.get('op')} {val(lim.get('value'), str(lim.get('unit') or ''))}"
-             for lim in form.get("limits") or []]
-    rows += [f"{d.get('label')}: {d.get('says')}" for d in form.get("details") or []]
-    files = [str(o.get("label")) for o in form.get("outputs") or [] if o.get("ticked")]
-    if files:
-        rows.append("files: " + ", ".join(files))
-    return (" On the card as saved: " + "; ".join(rows) + ".") if rows else ""
-
-
 def repair_fact(session_id: str) -> str:
-    """THE GAPS FACT (Areen's run on shared dev, 20 Dec, job e20d1a11: a part with 238 gaps meshed directly cost an
+    """THE GAPS FACT (Areen's run on shared dev, 20 Dec: a part with 238 gaps meshed directly cost an
     hour): when the part check found gaps, open edges or overlapping bodies and the card's repair choice is "Mesh
     directly" (the default a new card starts with too), Opus is told it as a fact, with what to say once. It blocks
     nothing; the user decides on the card. "" otherwise. Never raises."""
@@ -540,15 +603,17 @@ def _nobodys_turn(session: Any) -> bool:
 
 
 def quoted(session: Any, said: Any) -> str:
-    """"" WHEN `said` IS IN THE USER'S OWN MESSAGE OF THIS TURN, else the refusal in words for Opus. A turn nobody typed
-    (its words are the app's: the part read, a study round, a route set) never has the user's words."""
+    """"" WHEN `said` IS IN A MESSAGE THE USER TYPED in this conversation, whichever turn it is now ("z is up" in the first
+    message holds in the third, and in a turn nobody typed), else the refusal in words for Opus. Which of their words still
+    hold is Opus's to judge. What the app wrote for a turn (the part read, a study round, a card's press) is never theirs."""
     from meshpipeline.application import study_lead as LEAD
-    text, _ctx = LEAD.turn_words(session)
-    if NOT_TYPED in str(text) or NOBODY_TYPED in str(text) or not _norm(text) or _nobodys_turn(session):
-        return "this turn was not typed by the user"
+    typed = [str(w) for w in (getattr(session, "s", None) or {}).get("said") or []]
+    text = str(LEAD.turn_words(session)[0])
+    if not _nobodys_turn(session):
+        typed.append(text)
     s = _norm(said)
-    if not s or s not in _norm(text):
-        return "`said` must be the user's own words from this message"
+    if not s or not any(s in _norm(w) for w in typed if NOT_TYPED not in w and NOBODY_TYPED not in w):
+        return "`said` must be the user's own words, from a message they typed in this chat"
     return ""
 
 
@@ -574,7 +639,8 @@ def part_again_settled(session_id: str, row: dict[str, Any], state: str, reply: 
 __all__ = ["AGAIN", "APPROVED", "BUSY", "BUTTON", "DIRECT", "FRONT", "KIND_WORDS", "LOCKED", "NOBODY_TYPED", "NONE",
            "NOT_TYPED", "OK",
            "OLD", "PRESS_ONLY", "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "WAITING",
-           "WITHDRAWN", "again", "ask_part_again", "can_change", "claim", "finger", "front", "hold_form", "hold_part", "not_started",
+           "WITHDRAWN", "again", "ask_part_again", "can_change", "claim", "finger", "front", "hold_form", "hold_part", "is_starting",
+           "not_started",
            "part_again", "part_again_settled",
-           "push_changed", "put_up", "quoted", "repair_again", "repair_fact", "repair_of", "said_to_opus", "set_repair",
+           "push_changed", "put_back", "put_up", "quoted", "same_waiting", "repair_again", "repair_fact", "repair_of", "said_to_opus", "set_repair",
            "shown", "started", "title", "waiting", "withdraw"]

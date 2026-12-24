@@ -37,7 +37,6 @@ class BuilderDriverRun:
     mode: str                                   # "initial" | "retry" | "rebuild"
     pipeline_attempt: int = 0
     agent_attempt: int = 0
-    deadline_s: float | None = None
     strategy: str = STRATEGY_ENGINE_DRIVER
 
     _acct: AgentRunAccountant = field(init=False)
@@ -51,8 +50,7 @@ class BuilderDriverRun:
 
     def __post_init__(self) -> None:
         self._acct = AgentRunAccountant(
-            role=AgentRole.builder, job_id=self.job_id,
-            limits=LoopLimits(total_timeout_s=self.deadline_s),
+            role=AgentRole.builder, job_id=self.job_id, limits=LoopLimits(),
             pipeline_attempt=self.pipeline_attempt, agent_attempt=self.agent_attempt)
 
     # ownership

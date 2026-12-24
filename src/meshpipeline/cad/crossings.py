@@ -244,6 +244,19 @@ def _narrow(T, C, lo, hi, geo, gmin, h, I, J, K, tol: float) -> np.ndarray:
     return np.stack([np.minimum(I[hit], J[hit]), np.maximum(I[hit], J[hit])], axis=1)
 
 
+def through(C: np.ndarray, T: np.ndarray, a: np.ndarray, b: np.ndarray, *, tolerance: float = 0.0) -> np.ndarray:
+    """The pairs (a, b) of triangles (corners C (n, 3, 3), their ids T) that share no corner and pass through each other, (k, 2),
+    by the test of `find_crossings`; a pair with all of one on one side of the other's plane, most of them, is out at once."""
+    from meshpipeline.engines.vec3 import cross, dot
+    k = np.flatnonzero(~(T[a][:, :, None] == T[b][:, None, :]).any(axis=(1, 2)))
+    for x, y in ((a, b), (b, a)):
+        n = cross(C[y[k], 1] - C[y[k], 0], C[y[k], 2] - C[y[k], 0])
+        d = np.stack([dot(C[x[k], i] - C[y[k], 0], n) for i in range(3)])
+        k = k[(d.max(axis=0) > 0) & (d.min(axis=0) < 0)]
+    k = k[_cross(C[a[k]], C[b[k]], tolerance)] if len(k) else k
+    return np.stack([a[k], b[k]], axis=1)
+
+
 def _cross(A: np.ndarray, B: np.ndarray, tol: float = 0.0) -> np.ndarray:
     """Whether triangles A and B (k, 3, 3) pass THROUGH each other, per pair.
 

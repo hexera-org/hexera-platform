@@ -22,6 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.engines.polymesh_edit import put_in_order
+
 RULE = "LAD-cfd-912"
 #: the approved patch names read as the box's sides and top (the application's own names, any case)
 SIDE_NAMES = frozenset({"sides", "side", "side_walls", "sidewalls"})
@@ -82,24 +84,25 @@ def face_keys(centres, lo, hi, flow_axis: int, flow_sign: int, ground: dict) -> 
 _ENTRY = re.compile(r"(\n[ \t]*)([\w.:-]+)\s*\{([^}]*)\}", re.S)
 
 
-def _int_of(pattern: str, text: str, flags: int = 0) -> int:
+def _int_of(pattern: str, text: str) -> int:
     """The first group of `pattern` in `text` as a number; ValueError when it is not there."""
-    m = re.search(pattern, text, flags)
+    m = re.search(pattern, text)
     if m is None:
         raise ValueError(f"no {pattern!r}")
     return int(m.group(1))
 
 
-def _list_lines(text: str, n: int) -> tuple[str, list[str], str] | None:
-    """(head, one line per item, tail) of an ascii OpenFOAM list of `n` items written one per line, else None."""
-    m = re.search(r"^\s*" + str(n) + r"\s*\n\s*\(\s*\n", text, re.M)
-    if not m:
-        return None
-    end = text.rfind(")")
-    body = text[m.end():end].rstrip("\n").split("\n")
-    if len(body) != n:
-        return None
-    return text[:m.end()], body, text[end:]
+def _face_centres(pm: Path, first: int, n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(the middle of each of the faces first .. first + n, the mesh's least corner, its greatest)."""
+    from meshpipeline.engines.cfd_cell_measures import lists_of
+    from meshpipeline.engines.polymesh_surface import boundary_faces, by_corner_count
+    m = lists_of(pm, "points")
+    if m is None:
+        raise ValueError("the mesh's points cannot be read")
+    P, out = m["points"], np.zeros((n, 3))
+    for at, corners in by_corner_count(*boundary_faces(pm, first, n)):
+        out[at] = P[corners].mean(axis=1)
+    return out, P.min(axis=0), P.max(axis=0)
 
 
 def split_far_patch(polymesh, spec: dict) -> dict:
@@ -121,24 +124,10 @@ def split_far_patch(polymesh, spec: dict) -> dict:
             return rec
         nf = _int_of(r"nFaces\s+(\d+)", far.group(3))
         sf = _int_of(r"startFace\s+(\d+)", far.group(3))
-        ftext, otext = (pm / "faces").read_text(), (pm / "owner").read_text()
-        nfaces = _int_of(r"^\s*(\d+)\s*\n\s*\(", ftext, re.M)
-        fl, ol = _list_lines(ftext, nfaces), _list_lines(otext, nfaces)
-        if fl is None or ol is None:
-            rec["why"] = "the mesh is not written one face per line in ascii"
-            return rec
-        from meshpipeline.engines.layer_census import _points
-        P = _points(pm / "points")
-        rows = fl[1][sf:sf + nf]
-        idx = [np.fromstring(r[r.index("(") + 1:r.rindex(")")], dtype=np.int64, sep=" ") for r in rows]
-        cen = np.array([P[i].mean(axis=0) for i in idx]) if idx else np.zeros((0, 3))
-        lo, hi = P.min(axis=0), P.max(axis=0)
+        cen, lo, hi = _face_centres(pm, sf, nf)
         keys = face_keys(cen, lo, hi, int(spec["flow_axis"]), int(spec.get("flow_sign") or 1), ground)
         order = [k for k in ("inlet", "outlet", "sides", "top") if (keys == k).any()]
         perm = np.concatenate([np.flatnonzero(keys == k) for k in order]) if order else np.zeros(0, np.int64)
-        fl[1][sf:sf + nf] = [rows[i] for i in perm]
-        orows = ol[1][sf:sf + nf]
-        ol[1][sf:sf + nf] = [orows[i] for i in perm]
         indent = far.group(1)
         blocks, start = [], sf
         for k in order:
@@ -151,8 +140,8 @@ def split_far_patch(polymesh, spec: dict) -> dict:
         cnt = re.search(r"^(\d+)\s*\n\(", new_b, re.M)
         if cnt:
             new_b = new_b[:cnt.start(1)] + str(int(cnt.group(1)) - 1 + len(order)) + new_b[cnt.end(1):]
-        (pm / "faces").write_text(fl[0] + "\n".join(fl[1]) + "\n" + fl[2])
-        (pm / "owner").write_text(ol[0] + "\n".join(ol[1]) + "\n" + ol[2])
+        if len(perm):
+            put_in_order(pm, sf, perm)
         (pm / "boundary").write_text(new_b)
         rec.update(split=True, faces={names[k]: int((keys == k).sum()) for k in order})
     except Exception as exc:  # noqa: BLE001 - the mesh as built stands; the record says why

@@ -100,7 +100,7 @@ def test_solid_rod_keeps_the_old_inside_the_solid_semantics(tmp_path):
 # PORT-MOUTH SEALING. A hollow part's declared port face is the metal's ANNULAR end
 # ring; writing only the ring leaves the bore hole open, the channel connects to the
 # exterior void through the mouths, and the snappy carve keeps channel+exterior as ONE
-# region (jobs 95bd0197 and 0de57541 delivered meshes with a spurious 'outer' patch).
+# region (jobs delivered meshes with a spurious 'outer' patch).
 # The bore hole is capped, and since INS-26 the cap alone is the port: the ring is the metal's end,
 # written into the wall, so the staged surface still spans the whole end and the port is the mouth.
 # #

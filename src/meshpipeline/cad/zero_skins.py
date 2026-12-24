@@ -3,7 +3,7 @@
 # Collaborates with: cad/fea_assembly.stage (meshes the opened parts, names every face for its origin), cad/fea_features (the measurement reads through the same skins: COINCIDENT_BAND).
 """ZERO-THICKNESS SKINS.
 
-An 11-part bolted assembly's tube (job bf863215, 26 Oct) had four pockets cut from outside down to exactly its
+An 11-part bolted assembly's tube (26 Oct) had four pockets cut from outside down to exactly its
 inner radius. Each pocket's floor - a patch of the inner cylinder - was left in the solid, lying ON the tube's
 inner wall with the other side out: no material between them, and the inner wall itself never cut. OpenCASCADE
 calls the solid valid; no mesher can fill it - gmsh answers "PLC Error: A segment and a facet intersect", alone

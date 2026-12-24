@@ -1,6 +1,7 @@
 # Responsibility: A build's viewer payloads for the workspace (contract workspace-v1, 8.1): `GET /parts/{sid}/builds/{n}
 #   /surface` (today's payload plus 8.6: the size-type measures and `regions`), `.../grid-surface` (the same shape
-#   thinned to about 300 k faces for the Compare grid, made once and cached), `.../quality` (every measure the mesh
+#   thinned to about 300 k faces for the Compare grid, made once and cached), `.../section.bin` (the inside of its
+#   solid, for Section), `.../quality` (every measure the mesh
 #   can be coloured by, and one measure's per-face values: render/quality_metrics); a comparison's picture of a build;
 #   and the pictures Opus posted in the part's chat (.../pictures/{name}.png).
 # Owns: those routes and their plain-word failures.
@@ -9,7 +10,7 @@
 #   taken on the worker, render/surface_extras; the grid is render/grid_payload's). The caller's part is checked by
 #   api/v1/workspace/deps.part_session, the same tenant rule as the chat.
 # Collaborates with: application/build_mesh (the build and where its mesh is), render/grid_payload (stored payloads and
-#   the grid), render/surface_extras (regions).
+#   the grid), render/surface_extras (regions), api/v1/mesh_reply (how a payload is sent).
 from __future__ import annotations
 
 import asyncio
@@ -86,14 +87,14 @@ async def _surface_of(m) -> dict:
 
 
 def _sent(request: Request, held, m, n: int, surface, **more):
-    """The build's payload as the workspace serves it, sent in pieces: its meshes go from the stored bytes as they are."""
-    from meshpipeline.api.middleware.pieces import in_pieces
+    """The build's payload as the workspace serves it, sent in pieces from the stored bytes."""
+    from meshpipeline.api.v1.mesh_reply import mesh_reply
     from meshpipeline.render.surface_extras import with_regions
     if not surface:
         raise HTTPException(404, NO_MESH)
     # (the place index is the chat's own)
     out = {"job_id": m.job_id, "build": int(n), **{k: v for k, v in surface.items() if k != "place_index"}, **more}
-    return in_pieces(request, held.pieces(with_regions(out)), media_type="application/json")
+    return mesh_reply(request, held, with_regions(out))
 
 
 @router.get("/parts/{sid}/builds/{n}/surface")
@@ -105,6 +106,14 @@ async def build_surface(request: Request, n: int, part=Depends(part_session)):
     held = await _read(m, aheld)
     up = await _up_axis(sid)
     return _sent(request, held, m, n, held.data.get("surface"), **({"up_axis": up} if up else {}))
+
+
+@router.get("/parts/{sid}/builds/{n}/section.bin")
+async def build_section(n: int, at: int | None = Query(None, ge=0), size: int | None = Query(None, alias="bytes", ge=1),
+                        part=Depends(part_session)):
+    """The inside of the build's mesh, for the viewer's Section (api/v1/inside_reply): a flow mesh's a piece at a time."""
+    from meshpipeline.api.v1.inside_reply import inside_reply
+    return await inside_reply(await _mesh_of(_sid_of(part), n), at, size)
 
 
 async def _up_axis(sid: str) -> str | None:

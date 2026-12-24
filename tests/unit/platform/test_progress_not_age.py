@@ -1,6 +1,6 @@
 # Responsibility: Verify that a job still making progress is never ended by a clock - the pipeline's
 # deadline moves on while progress is seen, the heartbeat renews past it only for a progressing job,
-# a deterministic driver's attempt is judged by the pipeline's time, the worker keeps waiting for a
+# only a driver's attempt runs without the builder's own clock, the worker keeps waiting for a
 # remote mesh whose beacon still moves, the remote's beacon pulses while its output moves, the local
 # watchdog notes progress, and the Cloud Run wall routes a pass to a VM (RUN-5) - while a job that has
 # STOPPED making progress is still ended as before.
@@ -48,9 +48,6 @@ def test_recent_progress_moves_the_deadline_a_stall_window_past_it():
     pb.extend(deadline, to)
     assert not pb.is_exhausted(deadline)
     assert pb.remaining_seconds(deadline, now=now) == pytest.approx(pb.PROGRESS_GRACE_S, abs=2)
-    # every child budget capped by the deadline sees the moved one
-    assert pb.cap_child_budget(600, deadline, now=now) == 600
-    assert pb.cap_child_deadline_epoch(now + 10_000, deadline) == pytest.approx(to)
 
 
 def test_progress_too_long_ago_extends_nothing(monkeypatch):
@@ -124,26 +121,9 @@ async def test_the_heartbeat_never_moves_a_deadline_back():
     assert row.pipeline_deadline_at == before
 
 
-# THE BUILDER'S BUDGET
+# WHO HAS A CLOCK
 
-def test_a_drivers_attempt_is_judged_by_the_pipelines_time_not_the_model_loops():
-    """An FEA retry after a long, progressing first pass: the model loop's aggregate budget is spent,
-    the pipeline still has time - the driver's attempt runs."""
-    from meshpipeline.agents.builder.budget import settle
-
-    now = time.time()
-    b = settle(carried_epoch=now - 10, pipeline_deadline_epoch=now + 3600, now=now)
-    assert b.exhausted and not b.driver_exhausted and b.driver_remaining_s == pytest.approx(3600, abs=2)
-    # and the pipeline's time is the time progress moved it to
-    gone = now - 30
-    pb.extend(gone, now + 600)
-    b = settle(carried_epoch=now - 10, pipeline_deadline_epoch=gone, now=now)
-    assert not b.driver_exhausted and b.driver_remaining_s == pytest.approx(600, abs=2)
-    b = settle(carried_epoch=now - 10, pipeline_deadline_epoch=now - 5, now=now)
-    assert b.driver_exhausted
-
-
-def test_only_an_engine_with_a_driver_for_this_run_is_held_to_the_pipelines_time(monkeypatch):
+def test_only_an_engine_with_a_driver_for_this_run_has_no_clock_of_the_builders(monkeypatch):
     # the engine's own choice of driver is stood in (the real gmsh one needs the CAD toolchain,
     # tests/unit/engines/test_fea_driver.py covers it): this pins how takes_driver reads it
     from meshpipeline.agents.builder import invoke
@@ -250,6 +230,13 @@ def _wait(monkeypatch, *, alive, moving=lambda t: True, deadline_s=600.0, pulses
 T0 = 1_000_000.0
 
 
+def test_a_machine_that_is_starting_is_the_job_going_on(monkeypatch):
+    # a big machine may take its time to come up, before its program says anything
+    out, _waited, touches, C = _wait(monkeypatch, alive=lambda t: False, deadline_s=2 * 3600.0)
+    assert out is None and touches and touches[-1] <= T0 + C.NEVER_HEARD_VM_S
+    assert max(b - a for a, b in zip([T0, *touches], touches, strict=False)) <= 60
+
+
 def test_a_remote_still_heard_from_is_waited_for_past_the_deadline(monkeypatch):
     out, waited, touches, C = _wait(monkeypatch, alive=lambda t: t < T0 + 5000)
     assert out is None
@@ -291,10 +278,10 @@ def test_the_beacon_pulses_while_the_runner_lives_and_says_when_the_output_last_
     t = threading.Thread(target=mesh_runner._beacon, args=(str(tmp_path), "gs://b/k/out.tar.gz", stop),
                          kwargs={"every_s": 0.02, "pulse_s": 0.1, "returning": returning})
     t.start()
-    for k in range(5):                                   # the mesher keeps printing, no new stage
+    for k in range(8):                                   # the mesher keeps printing, no new stage
         time.sleep(0.08)
         log.write_text(log.read_text() + f"line {k}\n")
-    time.sleep(0.05)
+    time.sleep(0.4)                                      # (a look at a busy machine's programs takes longer than a pulse)
     moving = list(written)
     time.sleep(0.4)                                      # the mesher goes quiet: pulses, no movement
     quiet = written[len(moving):]

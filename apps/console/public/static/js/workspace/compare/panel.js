@@ -6,6 +6,7 @@
 // out - never a dash, a zero or a guess. It fetches nothing and opens nothing itself: the window hands it the record
 // and the two actions.
 
+import { statusRole } from "../frame/format.js";
 import { fmtValue } from "../measures/ramp.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -140,8 +141,6 @@ export function mainFile(files) {
   return files.find((f) => f.kind === "bundle") || files.find((f) => f.kind === "mesh") || files[0];
 }
 
-const STATUS_TONE = { passed: "ok", notes: "warn", not_delivered: "bad", failed: "bad" };
-
 /**
  * Draw the panel for one build into `host` (the window's aside).
  * view: { n, label, name(n) (another build's short name, as its tile says it), details (the record, or null while
@@ -152,7 +151,7 @@ export function renderPanel(host, view, on = {}) {
   const d = view.details || null;
   const v = (d && d.verdict) || {};
   const words = v.words || "";
-  const tone = STATUS_TONE[(d && d.status) || v.status] || "";
+  const tone = statusRole((d && d.status) || v.status);
   const sub = d ? elementLine(d.elements) : "";
   const file = d ? mainFile(d.files) : null;
   host.dataset.n = String(view.n);

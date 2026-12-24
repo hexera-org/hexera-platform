@@ -1,1 +1,0 @@
-The source close-ups (and examples.json, what each shows) the two shipped reference sheets `src/meshpipeline/prompts/shell_ai_loop/examples/sheet_1.png` and `sheet_2.png` were built from; not shipped, not read at runtime.

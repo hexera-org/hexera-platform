@@ -537,7 +537,7 @@ def stage_declared(workspace, *, geometry_path, prepared, intake_patches: list,
 
 def _staging_error(ws: Path) -> str:
     """Why the lumen could not be prepared, so the run says THAT instead of whatever the unstaged
-    surface looks like (job a76e3ca1 burned two attempts on "lumen.vtp missing"; the faceted CAD
+    surface looks like (a job burned two attempts on "lumen.vtp missing"; the faceted CAD
     aorta was refused as "this surface is closed"). "" when staging did not fail. The one record
     of a staging failure (cad/internal_surface.staging_failure), not one of the engine's own."""
     from meshpipeline.cad.internal_surface import staging_failure
@@ -589,7 +589,7 @@ def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
     # builder may run the mesher several times in one attempt with a revised spec - remesh on,
     # coarser edge length, layers off - and without a recorded pass every run after the first
     # was refused as a conflicting replay of the first one's claim ("claimed for engine 'vmtk'
-    # with a different payload"; jobs 73cce02e and 65081ced, 8 Sep). Numbered from the workspace
+    # with a different payload", 8 Sep). Numbered from the workspace
     # so the count survives the tool being called from a fresh loop - and numbered BY PAYLOAD,
     # not by call: an unchanged retry keeps its identity (see _pass_for_payload).
     ws = Path(workspace)
@@ -881,7 +881,7 @@ def _run_vmtk_local(workspace, *, timeout: int, **_ignored) -> dict:
                 "log_tail": "vmtk_spec.json missing - call configure_mesh before run_mesh"}
     if not (ws / _LUMEN).exists() and not (ws / _LUMEN_OPEN).exists():
         # never launch the pype on nothing: it fails minutes later as "Error opening file" and
-        # reads as a mesher crash (job a76e3ca1)
+        # reads as a mesher crash
         return {"rc": 1, "timed_out": False,
                 "log_tail": f"{_LUMEN} missing - no lumen was staged for this upload; vmtk was "
                             "not started"}
@@ -1353,7 +1353,7 @@ def check_mesh(workspace) -> dict:
             f"{_MESH} carries no tetrahedra ({int(mesh.n_cells)} surface cells only) - vmtk exited "
             "0 but the volume fill did not complete; rc 0 alone never proves a mesh")
         return {"cells": 0, "fatal": fatal, "min_quality": None,
-                "layer_coverage": None, "mesh_ok": False}
+                "layer_coverage_pct": None, "mesh_ok": False}
     min_quality = None
     layer_min_quality = None
     passage_cells_across = None
@@ -1406,21 +1406,10 @@ def check_mesh(workspace) -> dict:
     # mesh's fatal defects (that read a coarse fill as a broken mesh and moved the run to another
     # engine at once). Recorded for the gate and the reviewer; gates/_gate_resolution_floor judges.
     under_resolved = bool(gate is not None and gate < PASSAGE_MIN_CELLS_ACROSS)
-    # LAYER COVERAGE is measured here, from the mesh: the share of wall triangles whose three
-    # vertices belong to boundary-layer tets. The reviewer REQUIRES this metric for its
-    # local_anatomical_fidelity axis (MetricRequirement("layer_coverage")) and nothing had
-    # ever written layer_report.json, so the first delivery through the product
-    # (straight_reducer_006, job 1d414282, 2026-09-11: 150,915 cells, every gate green) died
-    # at the reviewer with "required deterministic evidence missing ('metric:layer_coverage',)".
-    # A layer-free mesh reads 0 % - a number the reviewer can weigh, not a missing fact.
-    layer_coverage, layer_facts = _layer_coverage(mesh, layer_mask)
-    try:
-        (ws / "layer_report.json").write_text(json.dumps(
-            {"coverage": layer_coverage, **layer_facts,
-             "method": "wall triangles that are a face of a boundary-layer tet"},
-            indent=2))
-    except OSError as exc:
-        logger.warning("vmtk check_mesh: could not write layer_report.json: %s", exc)
+    # THE WALL LAYERS, counted on the OpenFOAM case beside the mesh by the one count every mesher has (engines/layer_walls;
+    # VMTK's prisms are cut into tetrahedra: layer_census._glued). A layer-free mesh reads 0 %, a number the reviewer can
+    # weigh; with no OpenFOAM case it is not measured, and that is said
+    layers = _layers(ws)
     ok = (not fatal) and cells > 0 and (min_quality is None or min_quality > QUALITY_FLOOR)
     # VER-2: THE SAME NON-ORTHOGONALITY EVERY ENGINE IS JUDGED BY - checkMesh's, measured on the tets (the
     # board read 00160152 at 86.5 degrees where this record had no such number at all)
@@ -1432,9 +1421,7 @@ def check_mesh(workspace) -> dict:
     return {"cells": cells, "fatal": fatal, "min_quality": min_quality,
             "max_non_ortho": non_ortho.get("max"), "non_ortho_mean": non_ortho.get("mean"),
             "non_ortho_faces_over_70": non_ortho.get("over_70"),
-            "layer_coverage": layer_coverage, "mesh_ok": ok,
-            # the reviewer's context reads the OpenFOAM engines' key for the same fact
-            "layer_coverage_pct": layer_coverage,
+            "mesh_ok": ok, "layer_coverage_pct": None, **layers,
             "passage_cells_across": passage_cells_across,
             "passage_cells_across_local": local,
             "under_resolved": under_resolved,
@@ -1571,35 +1558,14 @@ def _stray_inversions(grid, layer_mask) -> int:
     return int((~reached).sum())
 
 
-def _layer_coverage(grid, layer_mask) -> tuple[float, dict]:
-    """(coverage %, facts): the share of wall triangles (CellEntityIds == 1, or every boundary
-    triangle when the mesh carries no ids) that are a FACE of a boundary-layer tet. Vertex
-    membership alone overstated it: at a bifurcation, or where the layer collapses locally, a
-    wall triangle's three vertices can each sit in some nearby layer tet while no layer tet
-    stands on that triangle. 0.0 when the mesh has no layer block."""
-    import numpy as np
-    tris = _wall_triangles(grid)
-    if tris is None:
-        return 0.0, {"wall_triangles": 0, "covered_wall_triangles": 0, "layer_tets": 0}
-    n_wall = int(len(tris))
-    ct = np.asarray(grid.celltypes)
-    if layer_mask is None or not np.asarray(layer_mask).any() or not (ct == _VTK_TETRA).any():
-        return 0.0, {"wall_triangles": n_wall, "covered_wall_triangles": 0, "layer_tets": 0}
-    tets = np.asarray(grid.cells_dict[_VTK_TETRA], dtype=np.int64)[np.asarray(layer_mask)]
-    faces = np.sort(np.concatenate([tets[:, [0, 1, 2]], tets[:, [0, 1, 3]],
-                                    tets[:, [0, 2, 3]], tets[:, [1, 2, 3]]]), axis=1)
-    wall = np.sort(tris, axis=1)
-    n = int(grid.n_points)
-    if n < 2_000_000:             # three ids pack into one int64 below this
-        def key(f):
-            return (f[:, 0] * n + f[:, 1]) * n + f[:, 2]
-        covered = int(np.isin(key(wall), key(faces)).sum())
-    else:
-        have = {tuple(f) for f in faces.tolist()}
-        covered = sum(tuple(t) in have for t in wall.tolist())
-    pct = 100.0 * covered / n_wall if n_wall else 0.0
-    return round(pct, 2), {"wall_triangles": n_wall, "covered_wall_triangles": covered,
-                          "layer_tets": int(len(tets))}
+def _layers(ws: Path) -> dict:
+    """The layers of the finished mesh against those its spec asked, for its quality record."""
+    from meshpipeline.engines import layer_walls as LW
+    from meshpipeline.engines.layer_census import body_walls_of
+    asked, foam = _layers_in_spec(ws), ws / _OPENFOAM_CASE
+    if not asked:
+        return {"layer_coverage_pct": None if asked is None else 0.0}
+    return LW.record({foam / LW.POLYMESH: body_walls_of(foam, [])}, asked)
 
 
 def _overlap_fraction(grid, tet_volume: float) -> float | None:
@@ -1712,8 +1678,8 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
                    for p in (intake_patches or []) if p.get("name")}
     # THE REVIEW SURFACE. The reviewer requires mesh_paths.surface (a gmsh .msh, one physical
     # group per patch - engines/vmtk/_shared.py) and refused every vmtk delivery without it
-    # ("required artifact 'mesh_paths.surface' does not exist", straight_reducer_014, job
-    # 98ec197e, 2026-09-11). Written with the writer the OpenFOAM engines use, from the
+    # ("required artifact 'mesh_paths.surface' does not exist", straight_reducer_014,
+    # 2026-09-11). Written with the writer the OpenFOAM engines use, from the
     # delivered boundary under the DECLARED names (caps bound to their ports); cap_0 is the
     # tets' own outer faces, the same surface again, and is left out.
     patch_entities: dict = {n: [] for n in patch_types}

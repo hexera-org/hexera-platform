@@ -1,4 +1,4 @@
-# Responsibility: Verify CHAT-F1 (dev, 11 Dec, session 4ada626d, exercise_jion): after a change run delivered (Face_31
+# Responsibility: Verify CHAT-F1 (dev, 11 Dec, exercise_jion): after a change run delivered (Face_31
 # finer: 950 -> 3,741 triangles, median 1.85 -> 0.91 mm), "what changed on that face?" was answered from the FIRST run's
 # mesh, and the session's job stayed on the first run. The session's last run is the newest change run marked in the
 # conversation, the change run is linked to the session when it is kept, and the chat is given the picked face in both

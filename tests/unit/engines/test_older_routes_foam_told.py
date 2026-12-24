@@ -2,7 +2,7 @@
 #   decision 4): before the plan step Opus reads each mesher's own numbers and what it adds by itself from the runner
 #   that uses them; Opus's growth is the expansionRatio snappyHexMesh writes; Opus's cell count is never raised by the
 #   mesher's own refinement; what the mesher's plan and run decided by itself (wake, near-body box, budget raises, the
-#   cfMesh count drive and near-edge rescue) reaches the build's notes; a size Opus set is never rescaled by the drive.
+#   cfMesh count drive) reaches the build's notes; a size Opus set is never rescaled by the drive.
 # Boundaries: engineer/routes/foam_cfd (defaults, strategy, build's notes), engines/snappy/snappy_runner.render_snappy_case,
 #   engines/cfmesh/{count_drive,native}; no mesher runs, fakes only.
 from __future__ import annotations
@@ -16,6 +16,7 @@ from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.cfmesh import cfmesh_runner as C
 from meshpipeline.engines.cfmesh import count_drive as CD
 from meshpipeline.engines.cfmesh import native as N
+from meshpipeline.engines.size_brake import SIZE_BRAKE_MARGIN
 from meshpipeline.engines.snappy import snappy_runner as R
 from meshpipeline.engines.wake_region import WakeRequest
 
@@ -37,7 +38,7 @@ def test_before_the_plan_opus_reads_snappys_own_numbers_from_its_runner():
     from meshpipeline.engines.cell_need import build_without_asking
     assert d["cells"]["most_without_asking"] == build_without_asking()
     # what it adds by itself is said before the build, not found after it
-    assert "wake" in d["added_by_the_mesher"] and "a count set stands" in d["added_by_the_mesher"]
+    assert "wake" in d["added_by_the_mesher"] and "corrected by a first coarse cut" in d["added_by_the_mesher"]
     assert "far_field" in d
 
 
@@ -46,13 +47,13 @@ def test_before_the_plan_opus_reads_that_cfmesh_lays_no_layers_unless_set():
     assert d["layers"].startswith("no boundary layers unless set")
     assert f"{C.DEFAULT_LAYER_GROWTH:g}" in d["layers"]
     assert f"{C.EXTERNAL_MAX_HALVINGS} halvings" in d["sizes"]
-    assert "count driven to the plan" in d["added_by_the_mesher"] and "second tries" in d["added_by_the_mesher"]
+    assert "count driven to the plan" in d["added_by_the_mesher"]
 
 
 # ------------------------------------------------------------------------------------- Opus's growth, as written
 def _strategy(controls, monkeypatch):
     import meshpipeline.cad.analysis as A
-    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016, "afford_level": 2})
     applied: list = []
     s = _route("snappy").strategy(controls, SCENE, {}, applied, [])
     return s, {r["id"]: r for r in applied}
@@ -97,7 +98,8 @@ def test_opus_count_is_never_raised_by_the_meshers_own_refinement(monkeypatch, t
     s, rows = _strategy([{"id": "C1", "op": "count_target", "elements": 400_000}], monkeypatch)
     assert s[R.COUNT_SET] is True and s["max_cells"] == 400_000
     theirs, d = _render(tmp_path / "theirs", s, wake=WakeRequest(flow_axis="+x"))
-    assert theirs["max_cells"] == 400_000 and "maxGlobalCells 400000;" in d
+    # (the count sets the wall cell, engines/snappy/count_case; this is only where the mesher gives up cutting)
+    assert theirs["max_cells"] == 400_000 and f"maxGlobalCells {int(SIZE_BRAKE_MARGIN * 400_000)};" in d
     assert not any("budget was raised" in t for t in theirs["told"])
 
 
@@ -131,22 +133,13 @@ def test_a_size_opus_set_is_never_rescaled_by_the_count_drive(tmp_path):
     assert json.loads((ws / C.RUN_PLAN_FILE).read_text())["estimated_cells"] == 4_000_000
 
 
-def test_the_count_drive_and_the_near_edge_rescue_are_told_with_the_mesh(tmp_path):
+def test_the_count_drive_is_told_with_the_mesh(tmp_path):
     ws = tmp_path / "case"
     (ws / "system").mkdir(parents=True)
     from meshpipeline.engines.cfmesh import budgets as B
     B.record(ws, count_drive={"predicted": 1_000_000, "planned": 4_000_000, "factor": 0.5, "rule": CD.COUNT_RULE})
-    rescue = {"trigger": "worst non-orthogonality 82.4 degrees", "tried": [{"step": "re-mesh"}, {"step": "optimise"}],
-              "kept": "re-mesh"}
-    q = N._with_told(ws, {"cells": 3_900_000, "rescue": rescue}, 4_000_000)
+    q = N._with_told(ws, {"cells": 3_900_000}, 4_000_000)
     assert q["told"][0] == CD.driven_line(B.read_record(ws)["count_drive"])
     assert "scaled by 0.5" in q["told"][0] and "planned" in q["told"][0]
-    assert q["told"][-1] == N.rescue_line(rescue)
-    assert "quality limit (worst non-orthogonality 82.4 degrees)" in q["told"][-1] and "re-mesh mesh is kept" in q["told"][-1]
     # never a tool's name in these lines
     assert not any("cfMesh" in t or "cartesianMesh" in t for t in q["told"])
-
-
-@pytest.mark.parametrize("kept,words", [("as built", "the mesh as built is kept"), ("optimised", "optimised mesh")])
-def test_a_rescue_line_says_which_mesh_was_kept(kept, words):
-    assert words in N.rescue_line({"trigger": "x", "tried": [{"step": "optimise"}], "kept": kept})

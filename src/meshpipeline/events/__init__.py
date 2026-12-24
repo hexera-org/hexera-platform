@@ -15,7 +15,7 @@ STAGES: Final[tuple[str, ...]] = (
 
 # the closed set of event types
 STAGE:      Final = "stage"       # a stage became active
-ATTEMPT:    Final = "attempt"     # a rebuild opened attempt N of M
+ATTEMPT:    Final = "attempt"     # a rebuild opened attempt N
 NOTE:       Final = "note"        # a line written by a human, for a human
 CHECK:      Final = "check"       # a validation result + what it proves
 ACTION:     Final = "action"      # an agent took a step, in plain words (nothing writes it now: kept so stored logs replay)
@@ -108,8 +108,8 @@ def stage(name: str) -> UiEvent:
     return UiEvent(STAGE, name)
 
 
-def attempt(stage_: str, n: int, of: int) -> UiEvent:
-    return UiEvent(ATTEMPT, stage_, {"n": int(n), "of": int(of)})
+def attempt(stage_: str, n: int) -> UiEvent:
+    return UiEvent(ATTEMPT, stage_, {"n": int(n)})
 
 
 def note(stage_: str, text: str, tone: str = "info") -> UiEvent:

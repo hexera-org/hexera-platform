@@ -20,6 +20,43 @@ class GmshCfd(GmshFea):
     #: a route whose builds stop at a spot names its own (engineer/session.fix_spot): never the FEA route's
     fixer: Any = None
 
+    # THE LAYERS AND THE WALL CELL A MESHER PICKS BY ITSELF, known before anything is built (engineer/wall_stack)
+    #: what it does with a first layer nobody asked for, where only its build finds the number
+    layer_rule = ""
+    #: round a body a layers command is for the faces it names, and the wall none names has none
+    layers_by_face = False
+    #: in a passage its own stack is what the passage has room for, which the build measures all along it
+    layers_fit_the_passage = False
+    #: its build works the last layer out against the first cell outside it (routes/layer_fit)
+    fits_the_last_layer = False
+
+    @staticmethod
+    def own_wall_mm(*, inside: bool, extent_mm: float | None, width_mm: float | None, bore_mm: float | None) -> tuple[float | None, bool]:
+        """(the wall cell it picks by itself in mm, None when only its build finds it; whether the build is sure to take it)."""
+        return None, False
+
+    @staticmethod
+    def found_layers() -> tuple[int, float]:
+        """(the layers with none asked, their growth) where the build finds the heights itself."""
+        return 0, 0.0
+
+    @classmethod
+    def own_layers(cls, c: dict[str, Any], *, inside: bool, wall_mm: float | None, bore_mm: float | None) -> tuple[int, float | None, float | None]:
+        """(count, growth, first layer in mm or None) of one layers command ({} for none), as the build reads it."""
+        from meshpipeline.engines.bodyfit.plan import asked_first
+        first, total = (float(c[k]) if c.get(k) else None for k in ("first_mm", "total_mm"))
+        own, grown = cls.found_layers()
+        n = int(c.get("count") or 0) if c else own                # (their routes read a command with no count as none)
+        grows = float(c.get("growth") or grown)
+        if n > 0 and not first and total and grows:
+            first = asked_first(None, grows, n, total=total)[0]
+        return n, grows or None, first
+
+    @staticmethod
+    def told_by_the_mesher(ws: Path) -> list[str]:
+        """What the mesher's own log says it did by itself, in words for the build's notes."""
+        return []
+
     def defaults(self, scene) -> dict[str, Any]:
         raise NotImplementedError("each CFD route states its own defaults")
 

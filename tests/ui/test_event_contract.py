@@ -176,14 +176,14 @@ def test_a_pending_job_says_it_is_waiting_for_a_worker(live):
         waitingCopy(null),
       ];
     })()""")
-    assert out[0] == "Waiting for a mesh machine to start (this can take up to 8 minutes)."
-    assert out[1] == "Waiting for a mesh machine to start (this can take up to 1 minute)."
-    assert out[2] == "Waiting for a mesh machine to start.", "no estimate on the wire: no invented number"
+    assert out[0] == "Waiting for a free machine (this can take up to 8 minutes)."
+    assert out[1] == "Waiting for a free machine (this can take up to 1 minute)."
+    assert out[2] == "Waiting for a free machine.", "no estimate on the wire: no invented number"
     assert out[3] == "" and out[4] == "" and out[5] == "", "a worker has it: the line steps aside"
 
 
 def test_the_review_lane_never_shows_raw_json(live):
-    # dev-areen 2026-10-30 (job 94b8c76d): the open Review lane showed the reviewer's tool arguments,
+    # dev-areen 2026-10-30: the open Review lane showed the reviewer's tool arguments,
     # its tool results and its JSON drafts as they ran
     out = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');

@@ -34,7 +34,6 @@ logger = logging.getLogger(__name__)
 #: fea_quality.element_measures, so about a minute of the worker at the cap
 MAX_ELEMENTS_MEASURED = 5_000_000
 MAX_HOTSPOTS_PER_METRIC = 60
-_CHUNK = 50_000
 #: a regular tetrahedron's dihedral angle, the best the smallest one can be
 PERFECT_DIHEDRAL = math.degrees(math.acos(1.0 / 3.0))
 #: a tetrahedron's faces by corner (engines/gmsh/abaqus_deck.TET_FACE_CORNERS)
@@ -163,6 +162,39 @@ def _solid_specs(quality: Mapping, order: int) -> list[dict]:
     return specs
 
 
+def element_figures(points, tets: np.ndarray, quality: Mapping | None) -> dict[str, np.ndarray]:
+    """Every element's figure of each measure the heatmap colours the solid by, and its size: what solid_fields keeps
+    for the section view, for a mesh whose surface is drawn already (application/build_inside)."""
+    from meshpipeline.engines.fea_quality import HELD_BYTES, element_measures
+    from meshpipeline.engines.in_order import in_blocks
+    T, P = np.asarray(tets), np.asarray(points, dtype=np.float64)
+    specs = _solid_specs(quality or {}, 2 if T.shape[1] == 10 else 1)
+    out = {s["key"]: np.empty(len(T), dtype=np.float32) for s in specs}
+
+    def block(rows: slice) -> None:
+        m = element_measures(P[T[rows]])
+        for s in specs:
+            out[s["key"]][rows] = np.nan_to_num(np.asarray(m[s["figure"]], dtype=np.float64), nan=np.nan, posinf=ENDLESS,
+                                                neginf=-ENDLESS)
+    for _ in in_blocks(block, len(T), row_bytes=HELD_BYTES[T.shape[1]]):
+        pass
+    return {**out, "size": _sizes(P, T)}
+
+
+def _sizes(P: np.ndarray, T: np.ndarray) -> np.ndarray:
+    """Each element's size (engines/cell_size), in the mesh's unit."""
+    from meshpipeline.engines.cell_size import of_solids
+    from meshpipeline.engines.fea_quality import HELD_BYTES
+    from meshpipeline.engines.in_order import in_blocks
+    out = np.empty(len(T), dtype=np.float32)
+
+    def sizes(rows: slice) -> None:
+        out[rows] = of_solids(P, T[rows, :4])
+    for _ in in_blocks(sizes, len(T), row_bytes=HELD_BYTES[4]):
+        pass
+    return out
+
+
 def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Sequence[tuple[str, Sequence]],
                  quality: Mapping | None, patch_names: Sequence[str] | None = None,
                  keep: dict | None = None, unit_mm: float = 1000.0) -> dict | None:
@@ -170,7 +202,8 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
     (or a list of such blocks), `patches` the drawn surface [(name, triangles as point indices)] in drawn
     order. None when there is nothing to colour. `keep`: given, it gets every element's figure of each measure
     ("values", in the order of `tets`) - the section view colours the inside with them (engines/fea_section)."""
-    from meshpipeline.engines.fea_quality import element_measures
+    from meshpipeline.engines.fea_quality import HELD_BYTES, element_measures
+    from meshpipeline.engines.in_order import in_blocks
 
     blocks = [np.asarray(b, dtype=np.int64) for b in (tets if isinstance(tets, (list, tuple)) else [tets]) if len(b)]
     if not blocks:
@@ -223,26 +256,34 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
         largest = np.empty(len(T), dtype=np.float32)
         # (the largest angle between faces is `largest`, kept for its plot already)
         more_whole = {mk["key"]: np.empty(len(T), dtype=np.float32) for mk in more if mk["figure"] != "max_dihedral"}
-        for s0 in range(0, len(T), _CHUNK):
-            X = P[T[s0:s0 + _CHUNK]]
+
+        def block(rows: slice, largest=largest) -> list[tuple[str, int, list[dict]]]:
+            # (each block fills its own rows of the arrays above)
+            X = P[T[rows]]
             mm = element_measures(X)
             cen = X[:, :4].mean(axis=1)
-            largest[s0:s0 + len(X)] = mm["max_dihedral"]
+            largest[rows] = mm["max_dihedral"]
             for mk in more:
                 if mk["key"] not in more_whole:
                     continue
-                more_whole[mk["key"]][s0:s0 + len(X)] = np.nan_to_num(
+                more_whole[mk["key"]][rows] = np.nan_to_num(
                     np.asarray(mm[mk["figure"]], dtype=np.float64), nan=np.nan, posinf=ENDLESS, neginf=-ENDLESS)
             if ask_vals:
                 af = ask_figures(X)
                 for fig, arr in ask_vals.items():
-                    arr[s0:s0 + len(X)] = af[fig]
+                    arr[rows] = af[fig]
+            got = []
             for s in specs:
                 v = np.asarray(mm[s["figure"]], dtype=np.float64)
-                whole_vals[s["key"]][s0:s0 + len(v)] = np.nan_to_num(v, nan=np.nan, posinf=ENDLESS, neginf=-ENDLESS)
+                whole_vals[s["key"]][rows] = np.nan_to_num(v, nan=np.nan, posinf=ENDLESS, neginf=-ENDLESS)
                 past = v < s["limit"] if s["low"] else v > s["limit"]
-                counted[s["key"]] = counted.get(s["key"], 0) + int(np.count_nonzero(past))
-                cand[s["key"]].extend(_hot(s["key"], v, cen, s["limit"], s["low"], s.get("best", 0.0)))
+                got.append((s["key"], int(np.count_nonzero(past)),
+                            _hot(s["key"], v, cen, s["limit"], s["low"], s.get("best", 0.0))))
+            return got
+        for got in in_blocks(block, len(T), row_bytes=HELD_BYTES[T.shape[1]]):
+            for key, n, rows in got:
+                counted[key] = counted.get(key, 0) + n
+                cand[key].extend(rows)
         for s in specs:
             rows = cand[s["key"]]
             v = np.array([h["value"] for h in rows])
@@ -267,20 +308,25 @@ def solid_fields(points, tets: Sequence[np.ndarray] | np.ndarray, patches: Seque
             whole = np.concatenate([whole, whole_vals[s["key"]].astype(np.float64)])
         metrics[s["key"]] = _metric(s["label"], s["unit"], s["limit"], whole, n_over, len(T), low=s["low"],
                                     best=s.get("best"), floor=s.get("floor"), source=s["source"])
-    # EACH ELEMENT'S SIZE, the panel's own figure (its mean corner edge, engineer/gmsh_facts._edge_lengths), in the
+    # EACH ELEMENT'S SIZE, the panel's own figure (engines/cell_size), in the
     # mesh's unit: "Colour by size" colours the faces by the element behind them and the section's cut by the element
-    # itself, over the elements' range (live run 3, 15 Dec: size coloured nothing on a cut, and the faces' own edges
+    # itself, over the elements' range (size coloured nothing on a cut, and the faces' own edges
     # read 0.18-2.34 mm beside a panel saying 0.243-3.71)
     size_all = None
+    vol_all = np.zeros(len(T), dtype=np.float32)
     if len(T) <= MAX_ELEMENTS_MEASURED:
-        size_all = np.empty(len(T), dtype=np.float32)
-        pairs = ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))
-        for s0 in range(0, len(T), _CHUNK):
-            X = P[T[s0:s0 + _CHUNK, :4]]
-            size_all[s0:s0 + len(X)] = sum(np.linalg.norm(X[:, a] - X[:, b], axis=1) for a, b in pairs) / 6.0
+        size_all = _sizes(P, T)
+        from meshpipeline.engines.fea_quality import HELD_BYTES
+        from meshpipeline.engines.in_order import in_blocks
+
+        def volumes(rows: slice) -> None:
+            a, b, c, d = (P[T[rows, k]] for k in range(4))
+            vol_all[rows] = np.abs(np.einsum("ij,ij->i", np.cross(b - a, c - a), d - a)) / 6.0
+        for _ in in_blocks(volumes, len(T), row_bytes=HELD_BYTES[4]):
+            pass
         whole_vals["size"] = size_all
     if keep is not None and whole_vals:
-        keep["values"] = whole_vals
+        keep.update(values=whole_vals, volumes=vol_all)
     _spreads_of_solid(metrics, specs, whole_vals, per_face, P, T, tris)
     typed = _asks_of_solid(asks, ask_vals, specs, P, T)
     out_patches: dict[str, dict] = {}
@@ -973,7 +1019,7 @@ def attach(resp: dict, mesh: Mapping | None, workspace, *, shell: bool, keep: di
             # the workspace's size-type measures (render/surface_extras): new keys only, never a reason to lose the map
             from meshpipeline.render import surface_extras
             surface_extras.fea(fields, mesh, workspace, shell=shell, unit=str(resp.get("mesh_units") or "m"),
-                               element_sizes=(kept.get("values") or {}).get("size"))
+                               element_sizes=(kept.get("values") or {}).get("size"), element_volumes=kept.get("volumes"))
         if fields:
             # RESULT-7: the elements counted against each solver's own default limits, for "Check against"
             if "solver_checks" not in fields:

@@ -1,7 +1,7 @@
 # Undeclared openings of an internal-flow shell must be SEALED INTO THE WALL.
 #
-# The mouth-caps work (55f9491) seals the bore holes of DECLARED port faces. Job
-# 3ee48ebe (fda pump housing) showed the gap: an opening that is NOT a declared port -
+# The mouth-caps work (55f9491) seals the bore holes of DECLARED port faces. A job
+# (fda pump housing) showed the gap: an opening that is NOT a declared port -
 # an open bore, an undeclared stub, a hole the tessellator itself left - connects the
 # carved channel to the exterior void, snappy keeps channel+exterior as one region, and
 # the delivered mesh grows a spurious 'outer' patch. For an internal-flow carve the

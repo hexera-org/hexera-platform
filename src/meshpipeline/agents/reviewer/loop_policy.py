@@ -55,8 +55,8 @@ MARKER_EXHAUSTED = "reviewer_exhausted"
 # The review loop RAN and stopped making progress (the no-progress threshold). Its own marker,
 # not reviewer_evidence_missing: that one also names the pre-loop refusals (a malformed plan,
 # missing deterministic evidence, absent targets), which the same inputs repeat every time, while
-# a stalled conversation is exactly what a fresh look at the same mesh can get past (job
-# 53bbce4b stalled after seven rounds on a mesh that had passed every gate). The pipeline reruns
+# a stalled conversation is exactly what a fresh look at the same mesh can get past (one job
+# stalled after seven rounds on a mesh that had passed every gate). The pipeline reruns
 # the one and not the other, so they must be told apart.
 MARKER_STALLED = "reviewer_stalled"
 MARKER_RENDER_UNAVAILABLE = "reviewer_render_unavailable"
@@ -260,7 +260,7 @@ class ReviewLoopPolicy:
         # shown and what can, so the first time a given refusal is said, saying it IS the round's
         # progress. Only a refusal the model has already been given, asked for again, counts
         # toward the stall. Without this, three looks at a boundary the viewer cannot draw ended
-        # a review with its round budget almost untouched (job 53bbce4b: 'farfield' from the
+        # a review with its round budget almost untouched ('farfield' from the
         # front, the rear and the side, seven rounds of sixty, a mesh that had passed every gate).
         self.viewer_refusals += 1
         sig = _signature([_content_text(content)])
@@ -389,7 +389,7 @@ class ReviewLoopPolicy:
         # fix, and the round the model spends fixing it is the expected next step - so the first
         # time a given set of problems is named, that correction IS the round's progress. Only
         # the same malformed payload again, uncorrected, is a stall. Without this a one-field slip
-        # after two fruitless rounds was the third strike (job 2d04696d: evidence_ids missing on
+        # after two fruitless rounds was the third strike (evidence_ids missing on
         # one axis, review abandoned with a valid mesh in hand and nine rounds of budget unused).
         if signature != self._last_malformed_sig:
             self._mark_progress(f"malformed-corrected:{signature}")

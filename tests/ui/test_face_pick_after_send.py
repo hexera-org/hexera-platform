@@ -141,10 +141,12 @@ SETUP = """
       const row = {phrase: ROWS.length, quote: t, words: t, size: 'finer', parts: [], picked: true, faces: body.faces};
       if (/later/.test(t)) {
         // A READING SLOWER THAN THE SEND WAITS: "Reading…" stays, the reply comes with the poll
-        window.__parts = [{status: 'reading'}, {...done(), rows: [...ROWS, row], reply: 'Noted, finer there.'}];
+        // (the poll reads on until the test hands it the reply)
+        window.__parts = [{status: 'reading'}];
+        window.__late = {...done(), rows: [...ROWS, row], reply: 'Noted, finer there.'};
         return json({session_id: SID, reply: '', reply_later: true, awaiting_confirmation: true, brief: brief({...done(), status: 'reading'})});
       }
-      await sleep(window.__slow || 500);
+      await (window.__held || sleep(500));              // (held: answered when the test says so)
       ROWS.push(row);
       return json({session_id: SID, reply: 'Finer mesh is set on the faces you picked.', brief: brief(), awaiting_confirmation: true});
     }
@@ -193,7 +195,7 @@ SETUP = """
 
 
 def _setup() -> str:
-    return (SETUP.replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps({**_check(None), "opus": False}))
+    return (SETUP.replace("__SKIN__", json.dumps(_skin(_tube(R_OUT, R_IN)))).replace("__CHECK__", json.dumps({**_check(), "opus": False}))
             .replace("__FACES__", json.dumps(FACES)).replace("__MODEL__", json.dumps(_model()))
             .replace("__BRIEF__", json.dumps(BRIEF)).replace("__ORDER__", json.dumps(ORDER))
             .replace("__O__", json.dumps(list(ORIGIN))).replace("__L__", repr(LENGTH))
@@ -344,7 +346,6 @@ def _all(seen: dict, faces, kind: str) -> None:
         assert c and c[kind] > 20 and sum(c.values()) == c[kind], (f, kind, seen, [o for o in ODD if o[0] == f][:4])
 
 
-@pytest.mark.skip(reason="pre-existing on main: the UI suite never finished inside its old 20-min wall, so this failure was hidden; skipped to unblock ci-gate - see #663")
 def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live):
     _size(live, 1280, 860)
     live.evaluate("(async () => {" + _setup().replace("__S__", "pk-send") + "})()", timeout=90)
@@ -393,6 +394,7 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     live.wait_for("window.__t.state().pending === 1 && window.__t.state().chips.length === 0", timeout=10, what="Reading…")
     _pick(live, "Face_7")
     assert live.evaluate("window.__t.state().pending") == 1, "picked while Reading… stood"
+    live.evaluate("window.__parts.push(window.__late)")
     live.wait_for("window.__t.state().pending === 0", timeout=30, what="the reply with the poll")
     s = live.evaluate("window.__t.state()")
     assert s["chips"] == ["Face_7"] and sorted(s["marked"]) == ["Face_1", "Face_2", "Face_3"] and s["cards"] == 1, s
@@ -401,9 +403,10 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     _wait_view(live)
     _drag_into_view(live, "Face_6")
     _pick(live, "Face_6")
-    live.evaluate("window.__slow = 1500; window.__t.type('and finer on these two')")
+    live.evaluate("window.__held = new Promise(r => { window.__answer = r; }); window.__t.type('and finer on these two')")
     live.wait_for("window.__t.state().pending === 1", timeout=10, what="Reading…")
     _pick(live, "Face_2")                    # a marked face, picked again for the next message
+    live.evaluate("window.__held = null; window.__answer()")
     live.wait_for("window.__t.state().pending === 0", timeout=15, what="the third reply")
     s = live.evaluate("window.__t.state()")
     assert window_sent(live) == ["Face_7", "Face_6"], window_sent(live)
@@ -416,7 +419,7 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     _shot(live, "03_bar.png")
     # 5) A REQUIREMENT GONE: its faces' marks go with it (the reading no longer holds the first row)
     live.evaluate("document.querySelector('.box-chips[data-box=\"chat\"] .box-chip-face .box-chip-x').click()")
-    live.evaluate("window.__slow = 300; window.__t.type('drop the first one')")
+    live.evaluate("window.__t.type('drop the first one')")
     live.wait_for("window.__t.state().pending === 0 && window.__calls.length === 5", timeout=15, what="the reply")
     s = live.evaluate("window.__t.state()")
     assert sorted(s["marked"]) == ["Face_3", "Face_6", "Face_7"], s

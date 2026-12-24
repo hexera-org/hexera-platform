@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 #: and only where a face's rays agree (cad/fea_features.wall_reach); 1 read the first
 #: surface any ray met.
 VERSION = 8
-#: 8 (15 Dec, live run 3): `thickness.tapered`, the faces the taper rule leaves unread (a blade) by their median wall -
+#: 8 (15 Dec): `thickness.tapered`, the faces the taper rule leaves unread (a blade) by their median wall -
 #: the part's thinnest wall when it is under the read one. 7 did not have it, and a measurement kept under 7 was reused
 #: for the same file, so a propeller re-uploaded after the change still said the hub's 3.17 mm.
 #: 7 (10 Dec): thin spots are local pieces, every face's rays its own stream, and the junctions are listed

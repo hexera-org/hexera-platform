@@ -165,8 +165,8 @@ def test_an_area_asked_finer_after_delivery_is_asked_against_that_mesh():
     got = {"status": "used", "features": {"Feature_1": ["Face_3"]},
            "entries": [{"ask": "refine", "parts": ["Feature_1"], "quote": "make it finer around the bolt holes"}]}
     state = {"user_notes": [{"text": "make it finer around the bolt holes, about half the size there",
-                             "change_of": "4bf3e81c"}]}
-    assert PW.with_change_of(got, state)["entries"][0]["change_of"] == "4bf3e81c"
+                             "change_of": "00000001"}]}
+    assert PW.with_change_of(got, state)["entries"][0]["change_of"] == "00000001"
     plain = {"status": "used", "features": {"Feature_1": ["Face_3"]},
              "entries": [{"ask": "refine", "parts": ["Feature_1"], "quote": "finer at the holes"}]}
     assert "change_of" not in PW.with_change_of(plain, {"user_notes": [{"text": "finer at the holes"}]})["entries"][0]

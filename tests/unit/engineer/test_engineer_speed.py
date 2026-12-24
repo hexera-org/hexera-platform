@@ -166,7 +166,7 @@ def test_every_model_call_logs_its_tokens_and_seconds_without_prompt_text(tmp_pa
     assert set(rows[0]) == {"role", "effort", "round", "seconds", "input_tokens", "cache_read_tokens",
                             "cache_write_tokens", "output_tokens", "attempts", "ok", "job_id"}
     assert "SECRET" not in caplog.text
-    # live run 2: the worker's log never reaches Cloud Logging - the same lines are kept in the engineer's folder
+    # The worker's log never reaches Cloud Logging - the same lines are kept in the engineer's folder
     kept = [json.loads(ln) for ln in (s.dir / "timings.jsonl").read_text().splitlines()]
     assert [r["round"] for r in kept] == [1, 2] and kept[0]["input_tokens"] == 12001 and kept[0]["at"] > 0
     assert "SECRET" not in (s.dir / "timings.jsonl").read_text()

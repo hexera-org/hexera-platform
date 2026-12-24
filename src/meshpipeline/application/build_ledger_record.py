@@ -16,7 +16,7 @@ from meshpipeline.contracts.display_names import MESH_ENGINE_ALIASES, MESH_ENGIN
 from meshpipeline.contracts.workspace import ENGINEER_FILE
 
 #: the contract's status words (contracts/workspace.BuildStatus)
-STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Passed with notes",
+STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Delivered with notes",
                 "concerns": "Delivered with concerns", "not_reviewed": "Delivered, not reviewed",
                 "not_delivered": "Not delivered", "stopped": "Stopped"}
 #: the review outcomes (final_result.review_outcome_of) of a mesh delivered that nobody reviewed, or whose review did not
@@ -83,10 +83,10 @@ def _held(fr: Mapping) -> bool:
 
 
 def notes_of(final_result: Mapping | None) -> list[str]:
-    """What a "Passed with notes" build has open, plainly: each measured limit past its mark (the measured verdict's
+    """What a "Delivered with notes" build has open, plainly: each measured limit past its mark (the measured verdict's
     missed rows, by label), a surface that was wrapped, a mesh held under the cells the part needs."""
     fr = final_result if isinstance(final_result, Mapping) else {}
-    from meshpipeline.application.final_result import MEASURED_VERDICT, WRAPPED_SURFACE
+    from meshpipeline.application.final_result import MEASURED_VERDICT, OPUS_UNMET, WRAPPED_SURFACE
     out: list[str] = []
     for c in fr.get("requirement_caveats") or []:
         if not isinstance(c, Mapping):
@@ -94,6 +94,7 @@ def notes_of(final_result: Mapping | None) -> list[str]:
         if c.get("kind") == MEASURED_VERDICT:
             out += [str(r["label"]).strip() for r in c.get("missed") or []
                     if isinstance(r, Mapping) and str(r.get("label") or "").strip()]
+            out += [" ".join(str(x).split()).rstrip(".") for x in c.get(OPUS_UNMET) or []]
         elif c.get("kind") == WRAPPED_SURFACE:
             out.append("built on a wrapped surface")
     if _held(fr):
@@ -213,6 +214,8 @@ def measured_of(numbers: Mapping | None, summary: Mapping | None = None) -> dict
     _put(out, "size_max_mm", size.get("max"))
     g = _g if isinstance(_g := n.get("growth"), Mapping) else {}
     _put(out, "growth_max", g.get("max"))
+    gap = _gap if isinstance(_gap := n.get("gap_to_cad"), Mapping) else {}
+    _put(out, "cad_gap_max_mm", gap.get("max_mm"))
     lay = _lay if isinstance(_lay := s.get("layers"), Mapping) else {}
     _put(out, "layers_built", lay.get("all"))
     cfd = _cfd if isinstance(_cfd := s.get("cfd"), Mapping) else {}
@@ -355,7 +358,9 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
     run's own reason>." Never a number that is not in the record."""
     fr = final_result if isinstance(final_result, Mapping) else {}
     if status == "not_delivered":
-        why = " ".join(str(fr.get("failure_detail") or "").split())
+        # (Opus's own words, where it said why there is no mesh)
+        said = " ".join(str(x) for x in fr.get("lead") or []) if fr.get("lead_by") == "mesh_engineer" else ""
+        why = " ".join(str(fr.get("failure_detail") or said).split())
         return ("Not delivered: " + why[:240]) if why else "Not delivered."
     if status == "stopped":
         return "Stopped before it finished."

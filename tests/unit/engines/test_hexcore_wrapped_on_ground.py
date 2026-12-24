@@ -214,9 +214,7 @@ def test_the_box_floor_is_laid_round_the_cut_wall_and_closes_on_it_exactly(tmp_p
     assert (np.einsum("ij,ij->i", n, mid - c) > 0).all()
 
 
-def test_a_wrapped_body_on_the_ground_goes_to_the_wrap_and_the_delivered_line_says_where_it_meets_the_floor():
-    go, why = WRP.wanted({"wrap": {"allowed": True}, "ground": {"name": "ground"}}, BM.NOT_CLOSED)
-    assert go and not why
+def test_the_delivered_line_of_a_wrapped_body_says_where_it_meets_the_floor():
     rec = {"wrap": {"reason": "not_closed", "distances": {}, "floor_cut": {
         "rule": FC.RULE, "words": FC.words({"contact": {"contact_mm": 160.0, "angle_shallowest_deg": 88.0}}),
         "contact": {"contact_mm": 160.0}, "pockets": []}}}

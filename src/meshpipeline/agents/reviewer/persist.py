@@ -72,7 +72,7 @@ def save_review_artifacts(
         # A review that ended WITHOUT a verdict (verdict_result None: it stalled, ran out of time,
         # or its model provider refused the call) records NO verdict - never "FAIL". This file
         # feeds the viewer payload's `review` block, and the job status served it as the run's
-        # verdict: job 4f18812f was delivered with its review unfinished and read "FAIL".
+        # verdict: a job was delivered with its review unfinished and read "FAIL".
         _given             = verdict_result.get("verdict")             if verdict_result else None
         _vj_verdict        = _given if _given in ("PASS", "FAIL") else None
         verdict_json = {

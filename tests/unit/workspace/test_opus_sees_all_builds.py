@@ -23,7 +23,7 @@ STUDY = "st_3659d320a16a45f1879fd366"
 
 
 def _member(n, cells, *, rnd, base, smin, smax, summary):
-    return _b(n, study_id=STUDY, round=rnd, version="Shaft family v1.0", status="notes", status_words="Passed with notes",
+    return _b(n, study_id=STUDY, round=rnd, version="Shaft family v1.0", status="notes", status_words="Delivered with notes",
               engine="gmsh", worker_mode="as_set", parent=None, seconds=175.1, summary=summary, checks=[], fails=0,
               facts={"cells": cells, "growth": 1.3, "base_size_mm": base, "size_min_mm": smin, "size_max_mm": smax,
                      "worst_shape": 0.039})
@@ -99,7 +99,7 @@ def test_family_how_many_cells_did_4_and_5_come_to_gets_the_real_counts(tmp_path
     said = _inputs(eng, 0)
     # every member of the family was in the turn's input, with its measured numbers, before Opus answered
     for n, cells in ((2, 160050), (4, 83810), (5, 313279)):
-        assert f"#{n} · Passed with notes" in said and f'"cells": {cells}' in said
+        assert f"#{n} · Delivered with notes" in said and f'"cells": {cells}' in said
     assert "FAMILY “Shaft family v1”" in said and "coarse and fine at 1.30" in said
     assert "THE CARD: “Mesh family · Shaft” (revision 4, approved with its Proceed button" in said
     assert "Step: 1.30 per direction" in said
@@ -126,15 +126,14 @@ def test_numbers_read_with_look_build_are_accepted_even_without_the_turn_facts(t
 # ------------------------------------------------------------------------------------------------- still a real check
 def test_a_number_in_no_data_is_still_refused_and_a_refusal_never_makes_it_allowed(tmp_path, family):
     eng = Recorded([reply(("reply", {"message": "#4 came to 91,000 cells.", "about_run": "question"})),
-                    reply(("reply", {"message": "#4 came to 91,000 cells, as I said.", "about_run": "question"})),
-                    reply(("reply", {"message": ANSWER, "about_run": "question"}))])
+                    reply(("reply", {"message": "#4 came to 91,000 cells, as I said.", "about_run": "question"}))])
     s = _session(tmp_path, eng)
     out = asyncio.run(s.talk(QUESTION))
     first = _results(s, "reply")[0]["refused"]
     assert first.startswith("91,000 is not in the record") and "nor in anything a tool or this turn's input gave you" in first
-    # said again, it is still in no data (the refusal that named it gave it to nobody): Opus is asked afresh from the facts
+    # said again, it is still in no data (the refusal that named it gave it to nobody), and Opus stands by it: it goes
     assert s.t["tries"]["reply"] == [["number 91,000"]] * 2 and s.t["unchecked_numbers"][-1]["wrong"] == ["number 91,000"]
-    assert out.messages[-1] == ANSWER
+    assert out.messages[-1] == "#4 came to 91,000 cells, as I said."
 
 
 def test_a_ratio_between_two_family_members_is_accepted(tmp_path, family):

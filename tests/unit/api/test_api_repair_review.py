@@ -1,4 +1,6 @@
-# Responsibility: Verify the repair review routes: the grouped payload, recorded decisions, and the run that resumes a parked job.
+# Responsibility: Verify the repair review routes (the grouped payload, recorded decisions, the answers put on the card) and
+#   how the parked run goes on with them once the card's Proceed is pressed (application/repair_review_run.resume_reviewed).
+# Boundaries: the card, its press and the gate around it are tests/unit/workspace/test_live_card_repair_review.py's.
 import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -11,6 +13,7 @@ from httpx import ASGITransport, AsyncClient
 
 import meshpipeline.api.v1.repair_review as rr
 import meshpipeline.settings.cad_repair as rcfg
+from meshpipeline.application import repair_review_run as RUN
 from meshpipeline.persistence.job_state import TransitionResult
 from meshpipeline.persistence.models import JobStatus
 
@@ -78,17 +81,35 @@ class World:
         self.interpret = AsyncMock()
         self.logged = []
 
-    async def call(self, method, path, **kw):
-        stack = [
-            patch.object(rr, "get_db", _db), patch.object(rr, "repo", self.repo),
-            patch.object(rr, "job_repo", self.job_repo),
-            patch.object(rr, "lease_repo", self.lease_repo),
-            patch.object(rr.svc, "get_job", new=self.get_job),
+    def _patches(self):
+        return [
+            patch.object(rr, "get_db", _db), patch.object(rr, "repo", self.repo), patch.object(RUN, "repo", self.repo),
+            patch.object(RUN, "job_repo", self.job_repo),
+            patch.object(RUN, "lease_repo", self.lease_repo),
+            patch("meshpipeline.application.job_service.JobService.get_job", new=self.get_job),
             patch("meshpipeline.application.pipeline_run.dispatch", self.dispatch),
             patch("meshpipeline.agents.repair_review.interpreter.interpret", self.interpret),
             patch("meshpipeline.capture.logger.TrainingLogger.log",
                   lambda _s, ev, payload, **kw: self.logged.append((ev, payload, kw))),
         ]
+
+    async def proceed(self, answers=None):
+        """The card's Proceed on this review: its run goes on with the answers the card holds (`answers`: their mark,
+        those there are now when not given). The run's id, or the Refused it came to."""
+        stack = self._patches()
+        for p in stack:
+            p.start()
+        try:
+            card = {"ref": str(_JOB), "data": {"answers": answers or RUN.mark(self.items)}}
+            return await RUN.resume_reviewed(card, "u", organization_id="o", changed="the card changed", db_factory=_db)
+        except RUN.Refused as exc:
+            return exc
+        finally:
+            for p in stack:
+                p.stop()
+
+    async def call(self, method, path, **kw):
+        stack = self._patches()
         for p in stack:
             p.start()
         try:
@@ -138,9 +159,9 @@ async def test_every_route_scopes_the_job_by_owner_and_organization():
     calls = [("GET", "/review", {}),
              ("POST", "/review/decision",
               {"json": {"action": "leave", "item_id": str(uuid.UUID(int=1))}}),
-             ("POST", "/review/run", {})]
+             ("POST", "/review/card", {})]
     for method, path, kw in calls:
-        world = World(items)
+        world = World(items, job="running")
         await world.call(method, path, **kw)
         world.get_job.assert_awaited_once()
         args, kwargs = world.get_job.call_args
@@ -229,8 +250,7 @@ async def test_run_builds_replay_then_engineer_directives_in_order_and_skips_the
              _item(2, state="redirected", decided=10, decision={"directive": redirect}),
              _item(3, state="left", decided=5)]
     world = World(items, park=_park(kept))
-    r = await world.call("POST", "/review/run")
-    assert r.status_code == 202
+    assert await world.proceed() == str(_JOB)
     (_db_arg, job_id, payload), _ = world.dispatch.call_args
     assert job_id == str(_JOB) and payload["review_continuation"] is True
     directives = payload["repair_directives"]
@@ -248,7 +268,7 @@ async def test_run_builds_replay_then_engineer_directives_in_order_and_skips_the
 async def test_run_marks_unanswered_items_unreviewed():
     items = [_item(1, state="accepted", decided=1), _item(2), _item(3)]
     world = World(items)
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     marked = [c.args[1] for c in world.repo.record_decision.mock_calls
               if c.args[2] == "unreviewed"]
     assert marked == [uuid.UUID(int=2), uuid.UUID(int=3)]
@@ -265,15 +285,15 @@ async def test_a_park_with_no_proposals_still_serves_and_runs():
     accept = await world.call("POST", "/review/decision",
                               json={"action": "accept", "item_id": str(uuid.UUID(int=1))})
     assert accept.status_code == 409                      # nothing proposed, nothing to accept
-    run = await world.call("POST", "/review/run")
-    assert run.status_code == 202
+    assert await world.proceed() == str(_JOB)
     assert world.dispatch.call_args.args[2]["repair_directives"] == []
 
 
 async def test_a_delivered_run_is_told_to_run_it_again():
     world = World([_item(1)], job="succeeded")
-    r = await world.call("POST", "/review/run")
+    r = await world.call("POST", "/review/card")
     assert r.status_code == 409 and "run it again" in r.json()["detail"]
+    assert (await world.proceed()).status == 409
     world.dispatch.assert_not_called()
 
 
@@ -283,9 +303,10 @@ async def test_review_disabled_means_409_everywhere(monkeypatch):
     calls = [("GET", "/review", {}),
              ("POST", "/review/decision",
               {"json": {"action": "leave", "item_id": str(uuid.UUID(int=1))}}),
-             ("POST", "/review/run", {})]
+             ("POST", "/review/card", {})]
     for method, path, kw in calls:
         assert (await world.call(method, path, **kw)).status_code == 409
+    assert (await world.proceed()).status == 409
     world.dispatch.assert_not_called()
     world.repo.record_decision.assert_not_called()
 
@@ -294,8 +315,7 @@ async def test_a_failed_dispatch_puts_the_job_back_in_review_and_a_retry_works()
     items = [_item(1, state="accepted", decided=1), _item(2)]
     world = World(items)
     world.dispatch.side_effect = RuntimeError("broker down")
-    r = await world.call("POST", "/review/run")
-    assert r.status_code == 503
+    assert (await world.proceed()).status == 503
     # forward flip, then the compensation: back to pending_review, park reopened, items restored
     targets = [c.args[2] for c in world.job_repo.transition.mock_calls]
     assert targets == [JobStatus.pending, JobStatus.pending_review]
@@ -306,8 +326,7 @@ async def test_a_failed_dispatch_puts_the_job_back_in_review_and_a_retry_works()
 
     world.dispatch.side_effect = None                       # the retry
     world.dispatch.reset_mock()
-    retry = await world.call("POST", "/review/run")
-    assert retry.status_code == 202
+    assert await world.proceed() == str(_JOB)
     assert world.dispatch.call_args.args[2]["review_continuation"] is True
 
 
@@ -315,7 +334,7 @@ async def test_a_park_closed_under_the_unreviewed_marking_is_a_409():
     from meshpipeline.persistence.repositories.repair_review_repository import ParkClosedError
     world = World([_item(1)])
     world.repo.record_decision.side_effect = ParkClosedError("closed")
-    assert (await world.call("POST", "/review/run")).status_code == 409
+    assert (await world.proceed()).status == 409
     world.dispatch.assert_not_called()
 
 
@@ -325,7 +344,7 @@ async def test_run_resets_the_reused_row_beside_the_status_cas():
     world.job_repo.transition.side_effect = lambda *a, **k: order.append("cas") or \
         TransitionResult.applied
     world.job_repo.reset_for_review_rerun.side_effect = lambda *a, **k: order.append("reset")
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     assert order == ["cas", "reset"]
     kw = world.job_repo.reset_for_review_rerun.call_args.kwargs
     assert kw["started_at"] == _T0 and kw["ended_at"] == _T0 + timedelta(minutes=20)
@@ -334,7 +353,7 @@ async def test_run_resets_the_reused_row_beside_the_status_cas():
 async def test_the_compensation_can_only_pull_back_a_job_nobody_claimed():
     world = World([_item(1, state="accepted", decided=1)])
     world.dispatch.side_effect = RuntimeError("broker down")
-    assert (await world.call("POST", "/review/run")).status_code == 503
+    assert (await world.proceed()).status == 503
     back = world.job_repo.transition.mock_calls[-1]
     assert back.args[2] == JobStatus.pending_review
     assert set(back.kwargs["allow"]) == {JobStatus.pending}, "a running job could be pulled back"
@@ -397,7 +416,7 @@ async def test_the_covered_members_go_through_as_answered_not_unreviewed_and_add
              _item(2, group=g, state="redirected", decided=1,
                    decision={"covered_by": str(uuid.UUID(int=1))})]
     world = World(items)
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     assert [d["targets"] for d in directives] == [["edge:0001", "edge:0002"]]
     assert not [c for c in world.repo.record_decision.mock_calls if c.args[2] == "unreviewed"]
@@ -470,7 +489,7 @@ def test_an_approved_fill_survives_the_next_cycles_replay():
              "defect_code": "open_shell", "source": "engineer", "item_id": approved},
             {"name": "sew_faces", "status": "kept", "targets": ["edge:x"],
              "defect_code": "open_shell", "source": "directive"}]
-    replayed = rr._replay_directives(kept)
+    replayed = RUN._replay_directives(kept)
     assert [(d["source"], d["item_id"]) for d in replayed] == [("engineer", approved),
                                                                ("replay", "")]
     # and its outcome writes back onto the item that approved it
@@ -505,13 +524,13 @@ async def test_the_review_says_how_many_the_mint_cap_left_out():
     assert (plain["truncated"], plain["total"]) == (0, 1)
 
 
-async def test_run_it_writes_the_reruns_payload_with_the_cas_and_confirms_after_dispatch():
+async def test_the_press_writes_the_reruns_payload_with_the_cas_and_confirms_after_dispatch():
     world = World([_item(1, state="accepted", decided=1)])
     order = []
     world.job_repo.set_dispatch_payload.side_effect = lambda *a: order.append("payload")
     world.dispatch.side_effect = lambda *a: order.append("dispatch")
     world.lease_repo.confirm_requeued.side_effect = lambda *a: order.append("confirm") or True
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     assert order == ["payload", "dispatch", "confirm"]
     written = world.job_repo.set_dispatch_payload.call_args.args[2]
     assert written["review_continuation"] is True and written["repair_directives"]
@@ -522,11 +541,11 @@ async def test_run_it_writes_the_reruns_payload_with_the_cas_and_confirms_after_
 async def test_a_failed_dispatch_confirms_nothing():
     world = World([_item(1, state="accepted", decided=1)])
     world.dispatch.side_effect = RuntimeError("broker down")
-    assert (await world.call("POST", "/review/run")).status_code == 503
+    assert (await world.proceed()).status == 503
     world.lease_repo.confirm_requeued.assert_not_called()
 
 
-async def test_run_it_reads_the_answers_under_the_parks_lock():
+async def test_the_press_reads_the_answers_under_the_parks_lock():
     """The run reads the answers and closes the park in one transaction; without the park's row
     lock an approval saved in another tab between the two was dispatched without, or overwritten
     with `unreviewed`. The lock is taken BEFORE the answers are read."""
@@ -536,7 +555,7 @@ async def test_run_it_reads_the_answers_under_the_parks_lock():
         order.append(f"park lock={kw.get('lock')}"), world.park)[1])
     world.repo.items_for = AsyncMock(side_effect=lambda *_a: (
         order.append("items"), list(world.items))[1])
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     assert order[:2] == ["park lock=True", "items"]
 
 
@@ -570,7 +589,7 @@ async def test_a_group_fill_runs_as_one_fill_per_hole_each_owned_by_its_member(f
              _item(2, group=g, state="redirected", decided=1,
                    decision={"covered_by": str(uuid.UUID(int=1))})]
     world = World(items)
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     assert [(d["targets"], d["item_id"]) for d in directives] == [
         (["edge:0001"], str(uuid.UUID(int=1))), (["edge:0002"], str(uuid.UUID(int=2)))]
@@ -590,7 +609,7 @@ async def test_a_single_target_group_redirect_still_meets_the_rim_guard(fill):
     items = [_item(1, group=g, state="redirected", decided=1,
                    decision={"directive": redirect, "scope": "group"})]
     world = World(items)
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     assert [(d["op"], d["targets"], d.get("group")) for d in directives] == [
         (fill, ["edge:0001"], True)]
@@ -603,7 +622,7 @@ async def test_an_individual_single_target_redirect_stays_individual():
     items = [_item(1, group="open_shell:fill_nonplanar_hole", state="redirected", decided=1,
                    decision={"directive": redirect, "scope": "item"})]
     world = World(items)
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     assert [d.get("group") for d in directives] == [None]
 
@@ -635,7 +654,7 @@ async def test_accepting_a_proposed_heal_dispatches_engineer_directive(monkeypat
                            "rationale": "r", "provenance": "rules"})
     item.entity_type, item.fingerprint = "face", "face:0003"
     world = World([item])
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     assert [(d["op"], d["targets"], d["source"]) for d in directives] == [
         ("heal_self_intersections", ["face:0003"], "engineer")]
@@ -669,7 +688,7 @@ def _held_in_store(tmp_path) -> dict:
 async def test_an_approval_resumes_with_the_held_repair_it_approved(tmp_path):
     ref = _held_in_store(tmp_path)
     world = World([_change("accepted", ref)])
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     accepts = [d for d in directives if d["op"] == "accept_change"]
     assert accepts and all(d["candidate"] == ref for d in accepts)
@@ -685,8 +704,10 @@ async def test_an_approval_whose_held_repair_is_gone_is_a_plain_410_and_changes_
     # expired, and never held (a park from before the repair was held)
     for items in ([_change("accepted", ref)], [_change("accepted")]):
         world = World(items)
-        r = await world.call("POST", "/review/run")
+        r = await world.call("POST", "/review/card")            # said in the review, where the original can be kept
         assert r.status_code == 410 and r.json()["detail"] == LOST_TEXT
+        no = await world.proceed()                              # ...and again at the press, had it expired since
+        assert no.status == 410 and str(no) == LOST_TEXT
         world.job_repo.transition.assert_not_awaited()
         world.repo.close_park.assert_not_awaited()
         world.dispatch.assert_not_awaited()
@@ -700,8 +721,9 @@ async def test_a_store_that_cannot_be_asked_is_try_again_never_gone(tmp_path, mo
 
     monkeypatch.setattr(repair_held, "present", boom)
     world = World([_change("accepted", _held_in_store(tmp_path))])
-    r = await world.call("POST", "/review/run")
+    r = await world.call("POST", "/review/card")
     assert r.status_code == 503 and "try again" in r.json()["detail"]
+    assert (await world.proceed()).status == 503
     world.job_repo.transition.assert_not_awaited()
 
 
@@ -710,9 +732,27 @@ async def test_keeping_the_original_needs_no_held_repair_and_carries_its_referen
     ref = _held_in_store(tmp_path)
     get_object_store().delete_object(object_key=ref["step_key"])
     world = World([_change("left", ref)])
-    assert (await world.call("POST", "/review/run")).status_code == 202
+    assert await world.proceed() == str(_JOB)
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     leaves = [d for d in directives if d["op"] == "leave_change"]
     assert leaves and leaves[0]["candidate"] == ref
     from meshpipeline.pipeline.repair_result import KEPT_ORIGINAL, review_answer
     assert review_answer(directives) == KEPT_ORIGINAL
+
+
+async def test_a_press_of_answers_that_changed_since_the_card_changes_nothing():
+    world = World([_item(1, state="accepted", decided=1), _item(2)])
+    on_the_card = RUN.mark(world.items)
+    world.items[1].state, world.items[1].decision = "left", {"action": "leave"}
+    no = await world.proceed(on_the_card)
+    assert no.status == 409 and str(no) == "the card changed"
+    world.job_repo.transition.assert_not_awaited()
+    world.repo.close_park.assert_not_awaited()
+    world.dispatch.assert_not_awaited()
+
+
+async def test_a_job_that_is_not_the_users_never_goes_on():
+    world = World([_item(1, state="accepted", decided=1)], job=None)
+    assert (await world.proceed()).status == 409
+    assert world.get_job.call_args.args[2] == "u" and world.get_job.call_args.kwargs["organization_id"] == "o"
+    world.dispatch.assert_not_awaited()

@@ -245,10 +245,29 @@ def test_live_with_a_declining_model_matches_off_except_the_decline_log(
     assert {r[0] for r in rows} == {"repair_attempt", "repair_review"}
 
 
-@pytest.mark.skip(reason="the helper module it imports was removed by #628 - see #663")
-def test_a_rolled_back_llm_directive_never_touches_review_items():
-    from tests.unit.pipeline.test_review_outcome_capture import _Db, _Repo
+class _Db:
+    """The writer's session, as far as an outcome needs one: each write in a savepoint of its own."""
+    async def begin_nested(self):
+        return SimpleNamespace(commit=self._done, rollback=self._done)
 
+    async def _done(self): ...
+
+
+class _Repo:
+    """The review's rows: no item was decided before, and every outcome written is kept here."""
+    def __init__(self):
+        self.outcomes = []
+
+    async def record_outcome(self, db, item_id, outcome):
+        self.outcomes.append((item_id, outcome))
+
+    async def decided_items(self, db, job_id):
+        return []
+
+    async def add_items(self, db, job_id, park_id, items): ...
+
+
+def test_a_rolled_back_llm_directive_never_touches_review_items():
     from meshpipeline.application.repair_review_minting import directive_outcomes
     from meshpipeline.application.repair_review_park import ReviewPlan, write_review
     from meshpipeline.pipeline.repair_attempt import _outcome_state
@@ -261,10 +280,12 @@ def test_a_rolled_back_llm_directive_never_touches_review_items():
     assert outcomes[0]["outcome"] == "rolled_back" and outcomes[0]["directive_id"] == "llm:0"
     assert not _outcome_state(outcomes).get("repair_directive_outcomes")
     # even if one reached the writer, an absent / non-UUID item_id is skipped
-    repo = _Repo([])
-    plan = ReviewPlan(items=[], outcomes=outcomes + [{"item_id": "llm:0", "outcome": "kept"}])
+    repo = _Repo()
+    engineers = str(uuid.uuid4())           # an engineer's own item, beside them: the writer does write that one
+    plan = ReviewPlan(items=[], outcomes=[*outcomes, {"item_id": "llm:0", "outcome": "kept"},
+                                          {"item_id": engineers, "outcome": "kept"}])
     asyncio.run(write_review(_Db(), uuid.uuid4(), plan, repo))
-    assert repo.outcomes == []
+    assert [str(item) for item, _outcome in repo.outcomes] == [engineers]
 
 
 def test_a_replay_cannot_steal_an_llm_operations_row():

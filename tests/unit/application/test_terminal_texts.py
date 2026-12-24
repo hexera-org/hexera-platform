@@ -47,7 +47,7 @@ def test_every_other_gate_is_still_gate_failed():
     for gate in ("patch_contract", "sicn_floor", "solvability", "mesh_quality"):
         fr = _build(failed_gate=gate)
         assert fr.failure_category == FailureCategory.gate_failed.value, gate
-        # a gate is never told as "the required quality checks" any more (job ac1daa3e was a
+        # a gate is never told as "the required quality checks" any more (a job was a
         # naming mismatch reported that way): a recorded cause names itself, and without one
         # the fallback says only that a check failed
         assert "required quality checks" not in render_message(fr)

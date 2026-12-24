@@ -60,7 +60,7 @@ def test_every_quality_line_passes_the_guard():
 
 
 def test_the_worst_element_is_the_scaled_jacobian_the_result_screen_shows():
-    # dev-areen 2026-10-30 (job 94b8c76d): the live line said 0.33 (the SICN) while the result
+    # dev-areen 2026-10-30: the live line said 0.33 (the SICN) while the result
     # screen and the Mesh report said worst scaled Jacobian 0.198
     q = {"cells": 409108, "min_sicn": 0.3301, "fea_min_scaled_jacobian": 0.198, "fea_inverted": 0,
          "elements_under_floor": 0, "fea_rules_short": 0, "fea": {"through_wall_min": 2.0}}

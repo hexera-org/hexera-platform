@@ -87,7 +87,7 @@ def _on_screen(cam: dict) -> bool:
 
 
 def test_a_cfd_mesh_opens_on_the_part_and_fit_all_takes_in_the_ground(live):
-    # dev-areen 2026-10-30 (Ahmed body, job f5385d0f): the view opened on the ground plane and the
+    # dev-areen 2026-10-30 (Ahmed body): the view opened on the ground plane and the
     # body was a speck in the middle of it
     _open(live, _payload())
     cam = _camera(live)
@@ -104,7 +104,7 @@ def test_a_cfd_mesh_opens_on_the_part_and_fit_all_takes_in_the_ground(live):
 
 
 def test_the_whole_part_is_on_screen_in_a_tall_canvas(live):
-    # dev-areen 2026-10-30 (job c92c4240): in the result page's tall, narrow canvas the framed body ran
+    # dev-areen 2026-10-30: in the result page's tall, narrow canvas the framed body ran
     # off both sides - vtk fits the part's sphere to the view's height only
     try:
         _open(live, _payload(), width="380px")

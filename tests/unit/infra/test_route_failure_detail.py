@@ -24,7 +24,7 @@ from meshpipeline.contracts.model_routing import (
     RouteTarget,
 )
 
-#: DeepInfra's answer to every call once the account ran dry - job 4f18812f's review, 2026-09-30.
+#: DeepInfra's answer to every call once the account ran dry - a job's review, 2026-09-30.
 _BALANCE = "You need positive balance to do inference. Please add balance manually or setup top-up"
 
 
@@ -88,7 +88,7 @@ async def test_the_exhausted_route_carries_the_refusal_to_the_log(_routing):
         raise _status_error(402, _BALANCE)
 
     with pytest.raises(RouteExhausted) as ei:
-        await execute(route, _invoke, providers.classify, job_id="4f18812f")
+        await execute(route, _invoke, providers.classify, job_id="00000001")
     assert ei.value.category is FailureCategory.INSUFFICIENT_BALANCE
     assert calls == [1], "an empty account is terminal - retrying it only spends the budget"
     assert "402" in ei.value.detail and "positive balance" in ei.value.detail

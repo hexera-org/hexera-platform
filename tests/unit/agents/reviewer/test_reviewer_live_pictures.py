@@ -11,6 +11,7 @@ import re
 import pytest
 from tests.execution_publisher_double import RecordingExecutionPublisher
 from tests.unit.agents.intake import kept_part as KP
+from tests.unit.agents.intake.kept_part import KEPT_UPLOAD
 
 import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.agents.reviewer.visual_surface import OpeningContext
@@ -23,14 +24,14 @@ from meshpipeline.trace import policy as trace_policy
 
 # THE RUN UNDER REVIEW: a kept route's, by its kind and its upload - a 2D flow on cfMesh's native 2D workflow (the
 # older reviewer judges only a kept run; engines/cfd_engineer.applies is False on 2D). Never kept by an empty purpose.
-_PURPOSE = "external_cfd"
+_PURPOSE = "conjugate_heat_transfer"
 
 
 def _kept_run(tmp_path, **over) -> dict:
     """A kept 2D flow run's state at the review, read as kept by the real check (opus_run.owner_of)."""
-    state = {"job_id": "e2e", "engine": "cfmesh", "purpose": _PURPOSE, "dimensionality": "2D",
+    state = {"job_id": "e2e", "engine": "cfmesh", "purpose": _PURPOSE, "dimensionality": "2D", **KEPT_UPLOAD,
              "openfoam_workspace": str(tmp_path), "mesh_manifest": _MANIFEST, "engine_params": {},
-             "retry_count": 0, "review_rerun_count": 0, "geometry": {"ref": KP.upload_ref("wing.step")},
+             "retry_count": 0, "review_rerun_count": 0, "geometry": {"ref": KP.upload_ref("wing.ecxml")},
              "request_txt": "mesh it", "review_brief_txt": "check it", "user_id": "u",
              "executor_success": True, **over}
     assert opus_run.owner_of(state) == opus_run.OWNER_KEPT

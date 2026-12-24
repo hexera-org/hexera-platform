@@ -29,18 +29,16 @@ DECLARED_RUNTIME_SURFACE: dict[str, str] = {
     "write_manifest":              "cfmesh/finalize.py - publishes the measured facts",
     "read_stl_solids":             "cfmesh/finalize.py - review geometry",
     "build_review_msh":            "cfmesh/finalize.py - the reviewer's surface mesh",
-    "export_volume_vtk":           "cfmesh/finalize.py - the sliceable volume",
     "review_surface_is_body_only": "cfmesh/finalize.py - declares the manifest completion rule",
     "name":                        "builder tools + manifest mesh_mode",
     "external_defaults":           "engineer/routes/foam_cfd.py - the defaults Opus is shown before the plan",
 }
 
 #: Capability BY DECLARATION: `finalize.py` asks `hasattr`/`getattr` and changes behaviour on the
-#: answer. cfMesh must NOT declare these - it grows no prism layers, stages one geom.stl, and
+#: answer. cfMesh must NOT declare these - it stages one geom.stl, and
 #: body-fits no reference surface. Declaring one silently switches on a code path that has no
 #: cfMesh meaning; the absence is the signal, so it is asserted as firmly as the presences above.
 MUST_NOT_DECLARE: dict[str, str] = {
-    "parse_layer_coverage":      "cfMesh grows no prism layers - there is no layer log to parse",
     "review_geometry_stls":      "cfMesh assembles exactly one geom.stl; the default is correct",
     "surface_capture_reference": "cfMesh does not body-fit a snapped wall to a reference CAD",
     "stage_declared":            "cfMesh does not open a CAD body at the declared ports before the "

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from typing import Annotated, TypedDict
 
 import pytest
@@ -232,7 +233,8 @@ async def test_different_execution_takeover_starts_a_fresh_generation(SessionLoc
     res2, own2 = await _claim(SessionLocal, jid, exec_id="exec-B")
     assert res2 == ClaimResult.acquired_new_generation
     assert own2.execution_generation == own1.execution_generation + 1
-    assert own2.pipeline_deadline_at == own1.pipeline_deadline_at      # deadline still NOT reset
+    # it starts from the beginning, so it has the run's whole time again: the lost run's two hours do not count
+    assert own2.pipeline_deadline_at >= own1.pipeline_deadline_at + timedelta(hours=2)
 
     cfg2 = _cfg(jid, own2.execution_generation)
     async with AsyncPostgresSaver.from_conn_string(_pg_dsn()) as saver2:

@@ -158,9 +158,11 @@ class LeaseRepository:
         row.lease_expires_at = now + timedelta(seconds=lease_seconds)
         if row.started_at is None:
             row.started_at = now
-        # anchor the durable top-level deadline ONCE, at the FIRST execution start (not
-        # created_at - a delayed approval / deferred launch must not consume execution budget).
-        if row.pipeline_deadline_at is None:
+        # anchor the deadline when a worker TAKES the job (not created_at - a delayed approval or a
+        # deferred launch must not consume execution budget). A job whose machine went away starts from
+        # the beginning on the next one, so it gets its whole time there: neither the lost run nor the
+        # wait for a machine counts.
+        if row.pipeline_deadline_at is None or result is ClaimResult.acquired_new_generation:
             row.pipeline_deadline_at = now + timedelta(seconds=pipeline_total)
         await db.flush()
         return result, ExecutionOwnership(
@@ -346,8 +348,8 @@ class LeaseRepository:
         a job waiting for a worker is in, with no owner. The next worker's claim then sees no live
         lease (there is no token to hold one) and takes it as a new generation - a fresh checkpoint
         thread, the same takeover a lapsed lease has always led to, just without the half hour of
-        waiting for it. `started_at` and `pipeline_deadline_at` are left alone: the run's budget
-        keeps counting from its first start, however many machines it passes through.
+        waiting for it. `started_at` is left alone. `pipeline_deadline_at` starts again: here it bounds
+        only the wait for the next worker, whose claim gives the run its whole time (claim_execution).
 
         `lease_expires_at` is set to `now` and means, on an unowned pending job, "released, but not
         yet confirmed back on the queue". The message is published only after this commits, and a
@@ -376,7 +378,8 @@ class LeaseRepository:
                 SimulationJob.execution_generation == own.execution_generation,
                 SimulationJob.active_worker_token == own.worker_token,
             ).values(status=JobStatus.pending, active_worker_token=None,
-                     lease_expires_at=now, updated_at=now))
+                     lease_expires_at=now, updated_at=now,
+                     pipeline_deadline_at=now + timedelta(seconds=int(rtcfg.PIPELINE_TOTAL_TIMEOUT_SECONDS))))
         return bool(res.rowcount == 1)
 
     async def confirm_requeued(self, db: AsyncSession, job_id: uuid.UUID,

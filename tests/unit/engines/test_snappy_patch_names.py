@@ -88,8 +88,8 @@ _mesh() {
   _poly; for r in . processor0; do [ -d $r ] && for k in 1 2 3; do mkdir -p $r/$k; cp -r constant/polyMesh $r/$k/; done; done
   echo "Leak closed: closure faces written"; echo "Finished meshing without any errors"; return 0
 }
-blockMesh() { mkdir -p constant/polyMesh; echo "End"; }
-surfaceFeatureExtract() { echo "End"; }
+blockMesh() { _poly; echo "End"; }
+surfaceFeatureExtract() { for f in $(grep -o '[A-Za-z_]*[.]eMesh' system/snappyHexMeshDict); do echo x > constant/triSurface/$f; done; echo "End"; }
 decomposePar() { mkdir -p processor0; echo "End"; }
 reconstructParMesh() { _poly; echo "End"; }
 mpirun() { _mesh; }
@@ -101,7 +101,6 @@ snappyHexMesh() { _mesh; }
 def test_the_leak_is_closed_under_the_private_name_and_the_mesh_keeps_its_names(tmp_path, monkeypatch, ranks):
     monkeypatch.setattr(N, "_rank_count", lambda **_k: ranks)
     monkeypatch.setattr(N, "_measure", lambda *_a, **_k: None)
-    monkeypatch.setattr(N, "_export_volume_timed", lambda *_a, **_k: 0.0)
     ws = _case(tmp_path)
     (ws / "system" / "createPatchDict").unlink()
     (ws / "constant" / "triSurface").mkdir(parents=True)

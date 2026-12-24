@@ -60,31 +60,35 @@ def test_only_the_conversation_a_run_came_from_is_offered_to_run_it_again():
     # later upload opened a session for OTHER geometry (a "run again" would go to that part).
     main = (UI / "js" / "main.js").read_text()
     on_terminal = main.split("onTerminal(job, how) {", 1)[1].split("\n  },", 1)[0]
-    guard, _, rest = on_terminal.partition("if (!session || session !== own) {")
+    guard, _, rest = on_terminal.partition(
+        "if (!session || session !== own) {")
     assert rest, "the end of a run offers another run without asking whose run it was"
-    assert "const own = getState.runSessionId();" in guard
-    assert "const session = getState.sessionId();" in guard
-    assert "enableInput()" not in guard and "offerNewRun()" not in guard, (
+    assert "const own = getState.runSessionId();" in guard and "const session = getState.sessionId();" in guard
+    # the page takes up a conversation only when it has none, and only the run's own
+    assert "if (own && !getState.sessionId()) continueSession(own);" in guard
+    assert not any(f in guard for f in ("enableInput()", "offerNewRun()", "openForNext()")), (
         "the composer opens before the run's conversation is checked")
     not_ours = rest.split("\n    }\n", 1)[0]
     assert "return;" in not_ours
-    assert "enableInput()" not in not_ours and "offerNewRun()" not in not_ours
-    # no session at all: closed, and pointing at the upload that opens one
+    assert not any(f in not_ours for f in ("enableInput()", "offerNewRun()", "openForNext()"))
+    # no session at all: closed, and saying where talking about this run happens
     no_session = not_ours.split("if (!session) {", 1)[1].split("\n      }", 1)[0]
-    assert "disableInput()" in no_session and "NO_CONVERSATION_PROMPT" in no_session
+    assert "disableInput()" in no_session and "setPlaceholder(NO_CONVERSATION_PROMPT)" in no_session
+    assert 'const NO_CONVERSATION_PROMPT = "Open its part to talk about this run";' in main
     # the run records the conversation it came from; a run opened by link records none
     attach = main.split("function attachJob(", 1)[1].split("\n}", 1)[0]
-    assert 'origin = getState.sessionId()' in attach, (
+    assert "origin = getState.sessionId()," in attach.split(") {", 1)[0], (
         "a run the chat started no longer defaults to the page's own conversation")
     assert "openBox(id, { sessionId: origin })" in attach
     # one place opens a run's box and begins the run (main.js openBox), with the conversation it is given
     box = main.split("function openBox(", 1)[1].split("\n}", 1)[0]
     assert "beginRun(id, { sessionId });" in box
-    # ... and a run opened by link (a reload, the sidebar) gives none: showRun takes the conversation
-    # as an argument that defaults to null, and hands exactly that on
+    # ... and a run read back from the server (a link, a reload, the sidebar) gives its OWN one when the server sent that
+    # conversation with it, else none - never the page's, which may be a later upload's
     shown = main.split("async function showRun(", 1)[1].split("\n}", 1)[0]
-    assert shown.startswith("runId, job, sessionId = null)")
-    assert "openBox(runId, { sessionId });" in shown
+    assert "sessionId = null) {" in shown.split("\n", 1)[0] and "openBox(runId, { sessionId });" in shown
+    assert "const latest = !!(job.session_id && history);" in main
+    assert main.count("showRun(runId, job, latest ? job.session_id : null)") == main.count("showRun(") - 1
     state = (UI / "js" / "core" / "state.js").read_text()
     begin = state.split("export function beginRun(", 1)[1].split("\n}", 1)[0]
     assert "state.runSessionId = sessionId || null;" in begin

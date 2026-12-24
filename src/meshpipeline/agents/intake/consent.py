@@ -2,12 +2,11 @@
 # Owns: the consent vocabulary (phrases, fillers, hedges), the repair of a mistyped consent word,
 #       and the whole-message reading every asker uses.
 # Boundaries: pure text in, a reading out. What a yes binds to - the summary, the proposed engine,
-#       the proposed unit - is each asker's own business (approval, engine_selection,
-#       unit_clarification); none of them keeps a word list of its own any more.
+#       - is each asker's own business (approval, engine_selection); neither keeps a word list of its own.
 """One reading of consent for the whole intake.
 
-The intake asks for a yes in three places - the summary before a run, the engine it proposes, the
-unit it proposes - and each used to keep its own word list. They disagreed: "sounds good" was a
+The intake asks for a yes in two places - the summary before a run and the engine it proposes -
+and each used to keep its own word list. They disagreed: "sounds good" was a
 correction to the summary and not an answer to the engine question, "looks good" and "go for it"
 threw a summary away, "ok" alone was "ambiguous", and a yes with one typo ("yes go ahaed") was a
 change request. Every one of those put a user who had said yes back into another summary.

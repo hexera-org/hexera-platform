@@ -131,6 +131,9 @@ def install(monkeypatch, builds=None):
     from meshpipeline.contracts import chat_push
     from meshpipeline.engineer import ws_registry as WR
 
+    # (every tool file loaded before the state is copied: one loaded first inside the test would put its tools into the copy
+    # alone, and be missing from the registry of every test after it)
+    WR.load_all()
     monkeypatch.setattr(WR, "_tools", dict(WR._tools))
     monkeypatch.setattr(WR, "_prompts", list(WR._prompts))
     monkeypatch.setattr(WR, "_hooks", {k: list(v) for k, v in WR._hooks.items()})

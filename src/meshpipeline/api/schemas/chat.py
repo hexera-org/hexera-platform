@@ -5,19 +5,32 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, FiniteFloat, model_validator
+
+from meshpipeline.contracts.user_pictures import MAX_PICTURES
 
 #: The most files one message carries (NOTE-16): the chat says it in one line when more are attached.
-MAX_ATTACHMENTS = 5
+MAX_ATTACHMENTS = MAX_PICTURES
 #: The most faces picked on the model one message carries (NOTE-17).
 MAX_FACES = 20
 
 
 class FaceRef(BaseModel):
     """A face the user picked on the model, as the chip under the box shows it. Carried as sent here; the face pick
-    (application/face_pick) gives it its meaning."""
-    id: str = Field(pattern=r"^(Part_\d+_)?(Face|Region)_\d+$", max_length=40)
-    label: str = Field(default="", max_length=80)
+    (application/face_pick) gives it its meaning. `point_m`, `view_m`: where on it they clicked and how wide the view
+    was there, metres in the part's own frame (none on an older message). A place on no face, or on a part with no face
+    map, has no id: its point is enough, with the mesh's `patch` under it."""
+    id: str = Field(default="", pattern=r"^((Part_\d+_)?(Face|Region)_\d+)?$", max_length=40)
+    label: str = Field(default="", max_length=120)
+    point_m: list[FiniteFloat] | None = Field(default=None, min_length=3, max_length=3)
+    view_m: FiniteFloat | None = Field(default=None, gt=0)
+    patch: str = Field(default="", max_length=128)
+
+    @model_validator(mode="after")
+    def _a_face_or_a_point(self) -> FaceRef:
+        if not self.id and self.point_m is None:
+            raise ValueError("A picked place needs a face or a point.")
+        return self
 
 
 class _Carried(BaseModel):

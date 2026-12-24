@@ -63,6 +63,15 @@ OWNER = os.environ.get("F1_OWNER", "")
 DIE_BEFORE_FIRST_STEP = os.environ.get("DIE_BEFORE_FIRST_STEP", "")
 
 
+def _machine_gone():
+    # THE WHOLE MACHINE, not this process alone: a worker that dies by itself leaves its lease keeper
+    # (application/lease_keeper), which ends the claim and has the job picked up at once. A machine that
+    # is taken away takes the keeper with it, and the job is found by its lease. `_child` gives the
+    # worker a process group of its own, so this reaches the two of them and nothing else.
+    import signal
+    os.killpg(0, signal.SIGKILL)
+
+
 class _S(TypedDict, total=False):
     geometry: dict
     hops: int
@@ -187,7 +196,7 @@ def _mk(name, last=False):
         if DIE == name:
             await (_wait_for_completed_node(state, int(DIE_AFTER_HOPS))
                if DIE_AFTER_HOPS else _wait_for_checkpoint(state))
-            os._exit(9)
+            _machine_gone()
         LEDGER.open("a").write(json.dumps({"node": name, "path": geometry_path(state)}) + "\n")
         if EFFECTS:
             op_id = await _durable_effects(state, name)
@@ -203,7 +212,7 @@ def _mk(name, last=False):
                 await _wait_for_checkpoint(state)
                 LEDGER.open("a").write(json.dumps({"barrier": "effects_committed",
                                                    "node": name, "op_id": op_id}) + "\n")
-                os._exit(9)
+                _machine_gone()
         out = {"hops": int(state.get("hops", 0)) + 1}
         if last:
             out.update(reviewer_verdict="PASS", outcome_message="done")
@@ -218,7 +227,7 @@ async def _final(state):
     if DIE == "final":
         await (_wait_for_completed_node(state, int(DIE_AFTER_HOPS))
            if DIE_AFTER_HOPS else _wait_for_checkpoint(state))
-        os._exit(9)
+        _machine_gone()
     LEDGER.open("a").write(json.dumps({"node": "final", "path": geometry_path(state)}) + "\n")
     if DIE_AFTER_GRAPH:
         import asyncio as _a
@@ -266,7 +275,7 @@ if DIE_BEFORE_FIRST_STEP:
         if (metadata or {}).get("step", -1) >= 0:
             if DIE_BEFORE_FIRST_STEP == "input_and_start_writes":
                 await _wait_for_start_writes()
-            os._exit(9)
+            _machine_gone()
         return await _real_aput(self, config, checkpoint, metadata, new_versions)
 
     async def _aput_writes(self, config, writes, task_id, task_path=""):
@@ -286,7 +295,7 @@ if DIE_AFTER_GRAPH:
     _orig = _fr.build_final_result
 
     def _boom(*a, **k):
-        os._exit(9)
+        _machine_gone()
     _fr.build_final_result = _boom
 
 print("RESULT " + json.dumps({"pid": os.getpid(),
@@ -329,7 +338,8 @@ def _child(job_id, geom, workspace: Path, ledger: Path, *, execution_id, die_at=
            **(extra_env or {})}
     proc = subprocess.run([sys.executable, "-c", _CHILD, job_id, str(workspace),
                            json.dumps(kwargs)],
-                          cwd=workspace, capture_output=True, text=True, timeout=300, env=env)
+                          cwd=workspace, start_new_session=True, capture_output=True, text=True,
+                          timeout=300, env=env)
     lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("RESULT ")]
     return (json.loads(lines[-1][len("RESULT "):]) if lines else {}), proc
 
@@ -447,7 +457,6 @@ async def test_no_checkpoint_runs_the_whole_graph_from_start(tmp_path):
 
 # pending
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_a_durably_completed_node_does_not_replay(tmp_path):
     job_id, geom = await _seed("pending", tmp_path)
     ledger = tmp_path / "l.jsonl"
@@ -464,7 +473,6 @@ async def test_a_durably_completed_node_does_not_replay(tmp_path):
     assert _ledger(ledger) == ["first", "final"], "a durably completed node replayed"
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_a_crash_before_any_node_completes_replays_but_duplicates_no_durable_effect(tmp_path):
     job_id, geom = await _seed("pending", tmp_path)
     ledger = tmp_path / "l.jsonl"
@@ -611,7 +619,6 @@ async def _saver_reads(thread: str) -> bool:
 
 # generation isolation
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_a_new_generation_never_inherits_another_generations_position(tmp_path):
     job_id, geom = await _seed("generation", tmp_path)
     ledger = tmp_path / "l.jsonl"
@@ -658,7 +665,6 @@ async def test_a_new_generation_never_inherits_another_generations_position(tmp_
 _EFFECT_ENV = {"F1_EFFECTS": "1", "F1_OWNER": _OWNER, "DATA_COLLECTION_ENABLED": "true"}
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_a_pre_durable_crash_replays_the_node_without_duplicating_its_effects(tmp_path):
     job_id, geom = await _seed("pending", tmp_path)
     ledger = tmp_path / "l.jsonl"
@@ -792,7 +798,6 @@ async def test_every_authority_inside_the_node_uses_the_delivered_generation(tmp
         assert len(observation["token_fingerprint"]) <= 16, "a raw worker token was recorded"
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 async def test_a_restart_of_the_same_execution_keeps_its_generation_and_rotates_its_token(tmp_path):
     # THE PATH a pre-durable worker death actually takes. The lease is expired and the SAME backend
     # execution re-delivers: PostgreSQL keeps the generation and issues a new worker token. That
@@ -855,7 +860,6 @@ def _paths(ledger: Path, node: str) -> list[str]:
     return [r["path"] for r in rows if "barrier" not in r and r["node"] == node]
 
 
-@pytest.mark.skip(reason="pre-existing on main before #660, see #663")
 @pytest.mark.parametrize("window", ["input_only", "input_and_start_writes"])
 async def test_a_crash_before_the_first_step_is_saved_restarts_from_start(tmp_path, window):
     job_id, geom = await _seed("pending", tmp_path)

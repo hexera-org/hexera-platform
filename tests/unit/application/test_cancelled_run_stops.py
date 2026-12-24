@@ -161,7 +161,7 @@ def test_the_watch_asks_again_at_once_before_something_new_and_never_forgets(job
         assert ME.abandonment_reason() is None
         job.owned = False
         assert ME.abandonment_reason() is None                          # (within the period: not asked)
-        assert ME.abandonment_reason(fresh=True) == ME.CANCELLED_BY_OWNER
+        assert ME.job_given_up(fresh=True) == ME.CANCELLED_BY_OWNER
         asked = job.asked
         assert ME.abandonment_reason() == ME.CANCELLED_BY_OWNER          # what was learned is told to every other asker
         assert job.asked == asked
@@ -235,6 +235,31 @@ def test_a_running_program_is_stopped_with_all_it_started_and_no_other_starts(jo
         with pytest.raises(JobGivenUp):
             runner(argv, tmp_path)
         assert not pid_file.exists()
+
+
+RANKS = ("import subprocess,sys,time;p=subprocess.Popen([sys.executable,'-c','import time;time.sleep(300)'],start_new_session=True);"
+         "open('pids.txt','w').write(str(p.pid));time.sleep(300)")
+
+
+@posix
+@pytest.mark.parametrize("runner", [_fea, _sheet, _hexcore, _foam])
+def test_taking_a_ready_mesh_ends_that_build_alone_with_every_rank_of_it(job, tmp_path, runner):
+    """The user takes a mesh that is ready (contracts/build_stop): the running build ends as a failed one does, never as
+    a cancelled job; a program that leads a group of its own (an MPI rank) goes too."""
+    from meshpipeline.contracts import build_stop as BS
+    argv, pid_file = [sys.executable, "-c", RANKS], tmp_path / "pids.txt"
+
+    def run():
+        got = runner(argv, tmp_path)
+        assert got[0] == BS.STOPPED         # (Opus's own children answer with a code; the engines' steps raise)
+        raise BS.BuildStopped("as the others do")
+    with ME.abandonment_watch(abandonment_watch_for(OWN, recheck_seconds=0.1)), \
+            BS.watching(lambda: pid_file.exists() and bool(pid_file.read_text())):
+        with pytest.raises(BS.BuildStopped):
+            run()
+        assert gone(int(pid_file.read_text())) and ME.job_given_up() is None
+        with pytest.raises(BS.BuildStopped):        # (and nothing more is started for that build)
+            run()
 
 
 # ------------------------------------------------------------------------------------------ Opus's own run, real builds

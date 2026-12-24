@@ -44,7 +44,7 @@ FEA_COPY = "fea_measure.json"
 #: or False once it tried. A remembered scout from before the map was kept has no such key and is not reused: the
 #: scout runs once more and keeps one, so a re-uploaded part picks faces before the first word too.
 EARLY_FACES = "early_faces"
-#: LOOSE-2b (dev, 11 Dec, the yacht as external CFD, session bf9ec240 reused ff8c4899's scout): whether the scout
+#: LOOSE-2b (dev, 11 Dec, the yacht as external CFD, one session reused another's scout): whether the scout
 #: counted the faces in no solid (geometry_check._note_loose_faces) - True once it did, whatever it found. A CAD scout
 #: remembered from before the count has no such key and is not reused: the scout runs once more and counts them, so
 #: a model of loose surfaces is never shown as "solid body" from an older reading.

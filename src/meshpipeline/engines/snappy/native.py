@@ -10,14 +10,15 @@ import re
 import shutil
 import subprocess
 import time as _time
+from dataclasses import replace
 from pathlib import Path
 
+from meshpipeline.engines.mesher_cores import cores
 from meshpipeline.engines.snappy.foam_exec import (
     _DEFAULT_BASHRC,
     _foam_env,
     scan_case_dicts,
 )
-from meshpipeline.engines.snappy_hexmesh import parse_layer_coverage
 from meshpipeline.sandbox.safe_exec import (
     NativeOutcome,
     describe_native_result,
@@ -30,7 +31,7 @@ logger = logging.getLogger(__name__)
 _HDR = ("FoamFile{{ version 2.0; format ascii; class {cls}; object {obj}; }}\n")
 
 #: Wall seconds per native step (every stage, snappyHexMesh's own three phases, checkMesh, the
-#: passage measure, foamToVTK, total) and the rank count, written beside the mesh and carried in
+#: passage measure, total) and the rank count, written beside the mesh and carried in
 #: the result as `timing` - the record cfMesh and Netgen already keep under the same name.
 TIMING_FILE = "mesh_timing.json"
 
@@ -63,18 +64,20 @@ def stage_timing(stages: list, snappy_log: str, *, ranks: int) -> dict:
 
 def _measure(ws: Path, bashrc: str, out: dict, timing: dict) -> None:
     """checkMesh (+ the passage measure on internal flow) on the finished mesh, into
-    `out["quality"]` and mesh_quality.json beside it; seconds into `timing`. Never raises."""
+    `out["quality"]` and mesh_quality.json beside it; seconds into `timing`. A check that did not finish is said
+    (`out["not_checked"]`): the mesh stands and is not judged. Never raises."""
     # QUALITY IS MEASURED HERE, beside the mesh, and travels home in the result. The worker
     # carries no OpenFOAM, so a checkMesh there came back empty on every Cloud Run mesh (`cells=None`
     # in every log line, the reviewer refusing for missing `max_non_ortho` evidence after a mesh
     # had been built and paid for). The mesh is here, the binary is here.
     try:
         from meshpipeline.engines.snappy.foam_exec import check_mesh
+        (ws / "mesh_quality.json").unlink(missing_ok=True)          # (what an earlier run here measured is not this mesh's)
         t1 = _time.monotonic()
         q = check_mesh(ws, bashrc=bashrc)
         timing["checkMesh_s"] = round(_time.monotonic() - t1, 1)
         if not q:
-            return
+            raise RuntimeError("checkMesh said nothing of the mesh")
         # cells across the local passage at every wall point (internal flow):
         # flow_gates.resolution_floor holds 12 at the narrowest wall
         try:
@@ -89,56 +92,42 @@ def _measure(ws: Path, bashrc: str, out: dict, timing: dict) -> None:
                 timing["passage_measure_s"] = round(_time.monotonic() - t2, 1)
         except Exception:  # noqa: BLE001 - evidence, not a verdict
             logger.warning("passage measure after meshing failed; omitted", exc_info=True)
+        # THE WALL LAYERS, counted on the mesh itself (engines/layer_walls), here where the mesh and the memory are
+        from meshpipeline.engines.layer_walls import onto as layers_onto
+        from meshpipeline.engines.workspace_facts import contract_patches
+        t3 = _time.monotonic()
+        layers_onto(q, ws, contract_patches(ws))
+        timing["layer_census_s"] = round(_time.monotonic() - t3, 1)
         out["quality"] = q
         # Beside the mesh, not just in the return value: finalize, solvability and the judge
         # read it on the far side, and a file travels home with the mesh it describes.
         (ws / "mesh_quality.json").write_text(json.dumps(q, default=str))
-    except Exception:  # noqa: BLE001 - a measurement must never lose a finished mesh
-        logger.warning("checkMesh after meshing failed; quality omitted", exc_info=True)
-
-
-def _export_volume_timed(ws: Path, bashrc: str) -> float:
-    """foamToVTK's volume export beside the mesh (the reviewer slices it; the worker has no
-    OpenFOAM to write it); its wall seconds. Never raises."""
-    t0 = _time.monotonic()
-    try:
-        from meshpipeline.engines.snappy.foam_exec import export_volume_vtk
-        if export_volume_vtk(ws, bashrc=bashrc):
-            logger.info("volume VTK exported beside the mesh for review")
-    except Exception:  # noqa: BLE001 - an export must never lose a finished mesh
-        logger.warning("foamToVTK after meshing failed; the reviewer will have no volume to "
-                       "slice", exc_info=True)
-    return round(_time.monotonic() - t0, 1)
+    except Exception as exc:  # noqa: BLE001 - a measurement must never lose a finished mesh: a stop that keeps it
+        logger.warning("checkMesh after meshing did not finish", exc_info=True)
+        (ws / "mesh_quality.json").unlink(missing_ok=True)
+        out["not_checked"] = str(exc) or type(exc).__name__
 
 
 def run_snappy(workspace, *, context=None, bashrc: str = _DEFAULT_BASHRC,
                timeout: int = 1800) -> dict:
     reason = scan_case_dicts(workspace)
     if reason:
-        return {"rc": -2, "timed_out": False, "log_tail": f"REJECTED: {reason}",
-                "layer_coverage": 0.0, "per_patch_layers": {}}
+        return {"rc": -2, "timed_out": False, "log_tail": f"REJECTED: {reason}"}
     from meshpipeline.contracts.mesh_execution import run_mesh
-    result = run_mesh(workspace, engine="snappy", timeout=timeout)
-    # A cloud FAILURE dict carries only {rc, timed_out, log_tail}; guarantee the layer keys
-    # the snappy path reads so a dispatch failure degrades cleanly (no KeyError downstream).
-    result.setdefault("layer_coverage", 0.0)
-    result.setdefault("per_patch_layers", {})
-    return result
+    return run_mesh(workspace, engine="snappy", timeout=timeout)
 
 
 def _snappy_result(ws: Path, rc: int, timed_out: bool, snappy_log: str,
                    *, stages: list | None = None, stage_note: str = "",
                    benign: dict | None = None) -> dict:
     tail = "\n".join((snappy_log or "").splitlines()[-30:]) if snappy_log else ""
-    cov = parse_layer_coverage(snappy_log)
-    # The shared reading first, then this bundle's own layer facts on top. A signal is named
+    # The shared reading first, then this bundle's own facts on top. A signal is named
     # here exactly as it is for every other engine, because the seam does not know the engine.
     result = describe_native_result(
         returncode=rc, args=["bash", "-lc", "snappyHexMesh"],
         stage=stage_note or "snappyHexMesh", output=tail,
         outcome=NativeOutcome.timed_out if timed_out else None)
-    result.update({"layer_coverage": cov["overall_pct"], "per_patch_layers": cov["per_patch"],
-                   "stages": [s.to_dict() if hasattr(s, "to_dict") else s for s in (stages or [])],
+    result.update({"stages": [s.to_dict() if hasattr(s, "to_dict") else s for s in (stages or [])],
                    "stage_note": stage_note, "benign": benign})
     return result
 
@@ -201,42 +190,9 @@ def _container_mem_bytes() -> int:
     return 0
 
 
-#: The most MPI ranks one snappy run takes: the biggest mesh VM's cores (contracts/mesh_machine,
-#: n2-highmem-64). The Cloud Run job's quota (8) sets its own count far below it. It was 12, which
-#: left 52 of a 64-core VM's cores idle on the very meshes that were sent there for their size.
-RANKS_MAX = 64
-#: TIME-tmp1, THE KEPT PASS: a snappyHexMesh run stopped by its time after it wrote its SNAPPED mesh (the castellated
-#: cells snapped to the wall, no layers yet) hands that mesh back - a real, body-fitted mesh, its missing layers a note -
-#: instead of nothing. The castellated mesh alone (a staircase wall) and blockMesh's background box are never kept.
-#: Measured (fb8 lab, 4 Dec): both owner shapes' snapped meshes (4.28 M and 4.39 M cells) were on disk 10 and 15 min
-#: before the clock stopped their layer stage, and both runs ended with no mesh.
-RULE_KEPT_PASS = "TIME-tmp1"  # noqa: S105 - a rule id, not a password
-#: the time the kept mesh's reassembly may take after the stop (reconstructParMesh of a few million cells: about a minute)
-KEPT_PASS_S = 600
-
-
-def kept_snapped_phase(ws: Path, log_text: str, *, ranks: int) -> dict | None:
-    """The snapped mesh a stopped run left whole: {"time": where it is ("constant"), "cells": its
-    count, "phase": "snapped"} - when the log says the snapped mesh was written in full (every "Writing mesh to time"
-    has its "Wrote mesh in", and "Mesh snapped in" follows) and the layer stage did not finish. None otherwise."""
-    import re
-    if "Mesh snapped in" not in log_text or "Layers added in" in log_text:
-        return None
-    if log_text.count("Writing mesh to time") != log_text.count("Wrote mesh in"):
-        return None                                  # stopped while a mesh was being written: nothing whole to keep
-    m = re.findall(r"Snapped mesh : cells:(\d+)", log_text)
-    cells = int(m[-1]) if m else 0
-    if cells <= 0:
-        return None
-    # the last whole stage was moved to constant/ when the run ended (engines/snappy/stages.collect)
-    first = ws / "processor0" if ranks >= 2 else ws
-    if not (first / "constant" / "polyMesh" / "owner").exists():
-        return None
-    return {"rule": RULE_KEPT_PASS, "phase": "snapped", "time": "constant", "cells": cells}
-
-
-def _rank_count(*, hard_max: int = RANKS_MAX, gib_per_rank: float = 3.0) -> int:
-    """How many MPI ranks this container can afford - bounded by MEMORY, not just CPU.
+def _rank_count(*, gib_per_rank: float = 3.0) -> int:
+    """How many MPI ranks this container runs: one on each real core it has (RUN-21, engines/mesher_cores), fewer when
+    its MEMORY holds fewer.
 
     Two bugs lived in the one-liner this replaces (`min(os.cpu_count() or 1, 12)`):
 
@@ -254,16 +210,23 @@ def _rank_count(*, hard_max: int = RANKS_MAX, gib_per_rank: float = 3.0) -> int:
     # so it comes from the job's configuration (its CPU quota, or a pinned value), never from
     # the host it lands on; memory may only lower it, and the stamp says when it did.
     from meshpipeline.engines import determinism as det
-    ranks, basis = det.snappy_ranks(_container_cpus(0) or None, _container_mem_bytes(),
-                                    hard_max=hard_max, gib_per_rank=gib_per_rank,
+    quota = _container_cpus(0) or None
+    ranks, basis = det.snappy_ranks(quota, _container_mem_bytes(), gib_per_rank=gib_per_rank,
+                                    hard_max=cores("snappy", quota or os.cpu_count() or 1),
                                     host_cpus=os.cpu_count())
     det.note_setting("snappy_ranks", ranks, basis)
     det.note_setting("snappy_decomposition", det.SNAPPY_DECOMPOSITION if ranks >= 2 else "serial")
     return ranks
 
 
+#: snappyHexMesh as a stage of the run: which of its own stages it stopped in is read from what it wrote
+MESHER = "snappyHexMesh"
+
+
 def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                       timeout: int = 1800) -> dict:
+    from meshpipeline.contracts.execution_guard import BuildStopped
+    from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE
     from meshpipeline.contracts.native_time import STALL_WINDOW_S
     from meshpipeline.engines.snappy import parallel_stages as ps
     from meshpipeline.engines.snappy import stages as ST
@@ -295,16 +258,28 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     wall_at = _time.monotonic() + float(timeout)
     stalled: list[str] = []
     oom: list[float] = []      # stopped before the machine ran out of memory (GiB in use then)
-    kept_pass: list[dict] = []  # TIME-tmp1: the snapped mesh a run stopped by its time handed back
+    how: dict[str, str] = {}   # by the stage's log: why it was stopped, when it did not end by itself
 
     # THE SIZE BRAKE (engines/size_brake): an external body's snappyHexMesh is stopped as
     # soon as its own log says the mesh is headed far past its cell budget - after castellation, or
     # after snapping and before the layer stage - and the driver re-plans the pass smaller
     oversize: list[dict] = []
 
+    # A COUNT ASKED (engines/snappy/count_case): the sizes are set by it, corrected with the cells snappyHexMesh makes.
+    # A build that goes on from a kept stage, or carries fixes, keeps the sizes of the build before it
+    from meshpipeline.engines.snappy import count_case as CC
+    from meshpipeline.engines.snappy import patch_names as PN
+
+    def _as_this_run_needs(case: Path) -> None:
+        """The case the count wrote again: its names as this run set them before."""
+        PN.hide(case)
+    count = None if start or plan else CC.drive(ws, written=_as_this_run_needs)
+
     def _brake_for(logname: str):
         if not logname.startswith("snappyHexMesh"):
             return None
+        if count is not None:
+            return count.watch(ws / logname)
         from meshpipeline.engines.size_brake import SizeBrake, case_budget, layer_counts_of
         from meshpipeline.engines.workspace_facts import read_flow_topology
         budget = case_budget(ws)
@@ -333,9 +308,11 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
         except MemoryExpired as exc:
             rc, timed_out = -1, False
             oom.append(float(exc.used_gib))
-        except StalledExpired:
+            how[logname] = f"the machine's memory was used up ({exc.used_gib:.0f} of {exc.limit_gib:.0f} GiB), so it was stopped"
+        except StalledExpired as exc:
             rc, timed_out = -1, True
             stalled.append(name or cmd.split()[0])
+            how[logname] = f"no sign of life for {exc.silence_s / 60:.0f} minutes, so it was stopped"
         except subprocess.TimeoutExpired:
             rc, timed_out = -1, True
         present = {p: (ws / p).exists() and (ws / p).stat().st_size > 0 for p in expected}
@@ -348,7 +325,6 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
 
     def _finish() -> dict:
         ST.write_format(ws, "ascii")
-        ST.write_fields(ws, False)
         if authored:                      # (the case is left asking for the whole mesh, as it was written)
             (ws / "system" / "snappyHexMeshDict").write_text(authored)
         # RUN-15: the patches named like OpenFOAM groups get their own names back before anything reads the mesh
@@ -376,54 +352,51 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
         if _launch:
             # THE PARALLEL RUN NEVER STARTED (OpenMPI's own words): no snappyHexMesh ran, so constant/polyMesh is
             # blockMesh's background box - never sent home as a mesh to be judged ("the wall came out with no
-            # faces", job c06bb745), and the driver ends the attempt on this reason instead of re-planning it
+            # faces"), and the driver ends the attempt on this reason instead of re-planning it
             out["launch_failed"] = _launch
+            out.update(rc=RC_INFRASTRUCTURE, log_tail=_launch)      # (the machine's fault: it says nothing of the case)
             shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
             logger.error("snappy: %s", _launch)
-        if kept_pass:
-            # TIME-tmp1: the run was stopped by its time, and its snapped mesh is the mesh it hands back - a finished
-            # run for every reader after this (no guard trip, no replay), its missing layers said by `kept_pass`
-            out.update(kept_pass=dict(kept_pass[-1]), timed_out=False, rc=0, stopped_by_time=True)
-        # quality and the volume export are measured HERE, beside the mesh (see _measure)
+        # quality is measured HERE, beside the mesh (see _measure)
         timing = stage_timing(stages, snap_log, ranks=nproc)
-        # THE STAGES KEPT (engines/snappy/stages): of a run that failed or came out with invalid cells, the good stages go
-        # home for the build that fixes the spot; a sound mesh takes none with it
-        made = (ws / "constant" / "polyMesh" / "owner").exists()
+        # THE STAGES KEPT (engines/snappy/stages): the good stages go home with the run, for the build that fixes a spot of it
+        made = (ws / "constant" / "polyMesh" / "owner").exists() and out.get("rc") in (0, None)
         if made:
-            # THE VOLUME EXPORT RUNS BESIDE THE MEASUREMENT, not after it: foamToVTK and
-            # checkMesh are both serial readers of the same finished mesh and write to
-            # different places (VTK/ and constant/polyMesh/sets), so the slower one sets the
-            # wall instead of the two adding up - 34 s + 34 s on a 3.5 M-cell car at 8 ranks.
-            # The MEASURE stays on this thread: the passage measure's guard is a SIGALRM, which
-            # only arms on the main thread (engines/passage.measure_deadline).
-            from concurrent.futures import ThreadPoolExecutor
             t_m = _time.monotonic()
-            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="snappy-vtk") as pool:
-                vtk = pool.submit(_export_volume_timed, ws, bashrc)
-                _measure(ws, bashrc, out, timing)
-                timing["foamToVTK_s"] = vtk.result()
+            _measure(ws, bashrc, out, timing)
             timing["measure_wall_s"] = round(_time.monotonic() - t_m, 1)
         q = out.get("quality") or {}
         fatal, skewed = bool(q.get("fatal")), int(q.get("skew_faces") or 0)
         if (ws / ST.CLOSED).is_file():
             out["faces_closed"] = json.loads((ws / ST.CLOSED).read_text())
-        if fatal or skewed or out.get("rc") not in (0, None):
-            t_k = _time.monotonic()
-            if out.get("rc") not in (0, None):
-                fault, before = next((s for s in ST.STAGES if s not in whole and s not in skipped), ""), 0
-            elif start == ST.FINISHED:
-                _was = ST.record_of(ws)
-                fault, before = str(_was.get("fault") or "layered"), int(_was.get("skewed_before_layers") or 0)
+        t_k, fault, before = _time.monotonic(), "", 0
+        if out.get("rc") not in (0, None):
+            # TIME-tmp1: a stop with its good steps kept, never a mesh handed over without its layers
+            # (the program that stopped, by its own log; snappyHexMesh by the stage it was making)
+            stopped = next((s for s in stages if s.authoritative and not s.ok), None)
+            if stopped is None:
+                fault, out["said"] = "reconstructParMesh" if nproc >= 2 else MESHER, str(out.get("stage_note") or "")
             else:
-                fault, before = ST.at_fault(ws, lambda c, l: _sh(c, l, authoritative=False).ok, fatal=fatal,
-                                            skewed=skewed)
-            out["stages_kept"] = ST.pack(ws, ranks=nproc, fault=fault, skewed_before_layers=before)
+                fault = next((s for s in todo if s not in whole), MESHER) if stopped.name == MESHER else stopped.name
+                out["said"] = ST.said(ws / stopped.log, how.get(stopped.log, ""), rc=stopped.rc,
+                                      missing=[p for p, there in stopped.outputs_present.items() if not there])
+            # (what is left where a mesh lies is a background box or half a mesh; the good stages are kept beside it)
+            shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
+        elif start == ST.FINISHED:
+            _was = ST.record_of(ws)
+            fault, before = str(_was.get("fault") or ""), int(_was.get("skewed_before_layers") or 0)
+        elif fatal or skewed:
+            fault, before = ST.at_fault(ws, lambda c, l: _sh(c, l, name=ST.CHECK, authoritative=False).ok, fatal=fatal,
+                                        skewed=skewed, last=(whole or skipped)[-1])
+        # (kept whatever came of the run: a fix after this one, or after the reviewer's look, goes on from them)
+        out["stages_kept"] = ST.pack(ws, ranks=nproc, fault=fault, skewed_before_layers=before)
+        if fault:
             out["fault_stage"], out["skewed_before_layers"] = fault, before
-            if out.get("rc") not in (0, None) and start != ST.FINISHED:
-                out["said"] = ST.last_words(snap_log)
-            timing["keep_stages_s"] = round(_time.monotonic() - t_k, 1)
-        else:
-            ST.drop(ws)
+        if out["stages_kept"] and out.get("rc") not in (0, None) and start != ST.FINISHED:
+            # (the same run on a bigger machine starts from here: contracts/native_time.run_off_the_wall)
+            last = out["stages_kept"][-1]
+            out["goes_on_from"] = {"file": ST.PLAN, "plan": {**plan, "from": last}, "words": f"it went on from its {last} mesh"}
+        timing["keep_stages_s"] = round(_time.monotonic() - t_k, 1)
         if stage_words:
             out["stage_words"] = stage_words
         timing["total_s"] = round(_time.time() - attempt_started, 1)
@@ -435,20 +408,18 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
         logger.info("snappy native steps (s): %s", timing)
         return out
 
-    def _merge_class_patches():
+    def _merge_class_patches() -> bool:
         # The renderer authors system/createPatchDict only when the layer policy split the wall
         # into synthetic class regions (see render_snappy_case): fold them back into the declared
         # wall so the delivered boundary is exactly the one the user signed. Authoritative - a
         # merge that fails would leave the contract unmet, which is a failed run either way.
-        if (ws / "system" / "createPatchDict").exists():
-            _sh("createPatch -overwrite", "createPatch.log",
-                expected=("constant/polyMesh/boundary",))
+        return not (ws / "system" / "createPatchDict").exists() or _sh(
+            "createPatch -overwrite", "createPatch.log", expected=("constant/polyMesh/boundary",)).ok
 
     # RUN-15 (engines/snappy/patch_names): a patch named like an OpenFOAM group (a body wall named `wall`) is meshed
     # under a private name - OpenFOAM erases a group that shares a patch's name, and snappyHexMesh's leak-path step
     # needs the group `wall` - and gets its own name back in _finish
-    from meshpipeline.engines.snappy import patch_names as PN
-    if areas:
+    if areas and start != "layered":      # (a mesh kept with its layers is split into them: its own file puts them back)
         (ws / "system" / "createPatchDict").unlink(missing_ok=True)
     PN.hide(ws)
     _d = ws / "system" / "snappyHexMeshDict"
@@ -462,6 +433,9 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     def _snappy() -> ps.StageResult | None:
         """The stages still to make, each written to a time of its own; the wall split into the areas with their own
         layers between snapping and layers when the plan has them."""
+        if not todo:                          # (the kept stage is the whole mesh: only what follows it is made again)
+            ST.write_format(ws, "ascii")
+            return ps.StageResult(name=MESHER, command="", log="snappyHexMesh.log", rc=0, timed_out=False, dt_s=0.0)
         runs = ([[s for s in todo if s != "layered"], ["layered"]] if areas and "layered" in todo else [todo])
         cmd = "snappyHexMesh"
         if nproc >= 2:
@@ -475,89 +449,115 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                     out_areas = ST.split(ws, areas, lambda c, l: _sh(c, l).ok)
                     logger.info("snappy: the wall split into areas with their own layers: %s", out_areas)
                 except Exception as exc:  # noqa: BLE001 - said with the build
-                    with (ws / "snappyHexMesh.log").open("a") as fh:
-                        fh.write(f"\n{exc}\n")
-                    stages.append(ps.StageResult(name="split", command="split", log="snappyHexMesh.log", rc=1,
-                                                 timed_out=False, dt_s=0.0))
+                    if stages[-1].ok:                          # (else createPatch itself stopped, and says so)
+                        how["split.log"] = str(exc)
+                        stages.append(ps.StageResult(name="split", command="split", log="split.log", rc=1,
+                                                     timed_out=False, dt_s=0.0))
                     return stages[-1]
             if start or len(runs) > 1:
                 ST.flags(ws, castellate="castellated" in ran, snap="snapped" in ran, layers="layered" in ran)
             before = log.read_text(errors="replace").count("Wrote mesh in") if k and log.exists() else 0
-            last = _sh(cmd, "snappyHexMesh.log", append=bool(k))
+            last = _sh(cmd, "snappyHexMesh.log", name=MESHER, append=bool(k))
             wrote = log.read_text(errors="replace").count("Wrote mesh in") - before
-            got = ST.collect(ws, ran, len(ran) if last.ok else wrote, done=last.ok)
+            got, lost = ST.collect(ws, ran, len(ran) if last.ok else wrote, done=last.ok)
             whole.extend(got)
             if not last.ok:
                 return last
             if got != ran:
-                stages.append(ps.StageResult(name="snappyHexMesh", command=cmd, log="snappyHexMesh.log", rc=1,
+                how["snappyHexMesh.log"] = f"it ended as if done and left no whole mesh of this step: {lost}"
+                stages.append(ps.StageResult(name=MESHER, command=cmd, log="snappyHexMesh.log", rc=1,
                                              timed_out=False, dt_s=0.0))
                 return stages[-1]
         ST.write_format(ws, "ascii")
         return last
 
+    def _why_it_stopped(cmd: str, log: str) -> str:
+        s = _sh(cmd, log, authoritative=False)
+        return "" if s.ok else f"{s.name} did not finish: {ST.said(ws / log, how.get(log, ''), rc=s.rc)}"
+
     def _close() -> None:
         if plan.get("close"):
-            ST.close_faces(ws, lambda c, l: _sh(c, l, authoritative=False).ok)
+            ST.close_faces(ws, _why_it_stopped)
 
-    if start == ST.FINISHED:              # (nothing is made again: its flagged faces closed, or the mesh as it is)
-        _close()
-        (ws / "mesh_quality.json").unlink(missing_ok=True)          # (measured again, on what is handed over)
-        return _finish()
-    # background grid + feature edges (fast, serial). A pre-parallel failure short-circuits.
-    ST.write_format(ws, "binary")
-    if "layered" in todo:
-        ST.write_fields(ws, True)
-    if not start and not _sh("blockMesh", "blockMesh.log",
-                             expected=("constant/polyMesh/points",)).ok:
-        return _finish()
-    if not _sh("surfaceFeatureExtract", "surfaceFeatureExtract.log").ok:
-        return _finish()
+    def _background() -> ps.StageResult | None:
+        """The background grid, cut for the ranks: the stage that failed, else None."""
+        for old in () if start else (ws / "constant" / "polyMesh", *ws.glob("processor*")):
+            shutil.rmtree(old, ignore_errors=True)            # (an earlier run's: never taken for this one's)
+        for cmd, log, expected in ((() if start else (("blockMesh", "blockMesh.log", ("constant/polyMesh/points",)),))
+                                   + ((("decomposePar -force", "decomposePar.log", ("processor0",)),) if nproc >= 2 and not start else ())):
+            s = _sh(cmd, log, expected=expected)
+            if not s.ok:
+                return s
+        return None
 
-    if nproc >= 2:
-        (ws / "system" / "decomposeParDict").write_text(
-            _HDR.format(cls="dictionary", obj="decomposeParDict")
-            + f"numberOfSubdomains {nproc}; method scotch;\n")
-        sm = None
-        dp = None if start else _sh("decomposePar -force", "decomposePar.log", expected=("processor0",))
-        timed_out = bool(dp and dp.timed_out)
-        if dp is None or dp.ok:
-            sm = _snappy()
-        if sm is not None:
-            timed_out = timed_out or sm.timed_out
-            if sm.ok:
-                rp = _sh("reconstructParMesh -constant -mergeTol 1e-6",
-                         "reconstructParMesh.log",
-                         expected=("constant/polyMesh/owner", "constant/polyMesh/boundary"))
-                timed_out = timed_out or rp.timed_out
-                if rp.ok:
-                    _merge_class_patches()
-                    _close()
-            elif sm.timed_out and not oversize and not oom:
-                # TIME-tmp1, THE KEPT PASS: stopped by its time with its snapped mesh written whole - that mesh is
-                # put together and handed back (no layers, said), given KEPT_PASS_S past the stop to do it
-                _log = ws / "snappyHexMesh.log"
-                _kp = kept_snapped_phase(ws, _log.read_text(errors="replace") if _log.exists() else "",
-                                         ranks=nproc)
-                if _kp is not None:
-                    ST.write_format(ws, "ascii")
-                    wall_at = max(wall_at, _time.monotonic() + KEPT_PASS_S)
-                    rp = _sh("reconstructParMesh -constant -mergeTol 1e-6", "reconstructParMesh.log", name="kept_pass", authoritative=False,
-                             expected=("constant/polyMesh/owner", "constant/polyMesh/boundary"))
-                    if rp.ok:
-                        _merge_class_patches()
-                        kept_pass.append(_kp)
-                        logger.warning("snappy: stopped by its time after the snapped mesh was written - the snapped "
-                                       "mesh (%d cells, no layers) is kept (%s)", _kp["cells"], RULE_KEPT_PASS)
-        if not timed_out:                                   # keep the workspace / round-trip tar lean
-            for pd in ws.glob("processor*"):                # (preserve processor dirs on timeout as evidence)
-                shutil.rmtree(pd, ignore_errors=True)
-    else:
-        sm = _snappy()
-        if sm is not None and sm.ok:          # (None: no stage was left to run)
-            _merge_class_patches()
+    def _not_this_one() -> None:
+        """The cells just cut are another count's: what they left is gone, and nothing is judged on them."""
+        stages[:] = [replace(s, authoritative=False, timed_out=False) for s in stages]
+        for seen in (whole, stalled, oom, how):
+            seen.clear()
+        ST.drop(ws)
+        for d in [*ws.glob("processor*"), *(ws / s for s in ("1", "2", "3"))]:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def _hold_made() -> None:
+        """The mesh of the last stage held as it stands: what comes after it can be made again without it."""
+        last = (whole or skipped)[-1]
+        if last not in skipped:
+            ST.hold_current(ws, last)
+
+    def _make() -> None:
+        if start == ST.FINISHED:          # (nothing is made again: its flagged faces closed, or the mesh as it is)
             _close()
+            return
+        # background grid + feature edges (fast, serial). A pre-parallel failure short-circuits.
+        ST.write_format(ws, "binary")
+        if nproc >= 2:
+            (ws / "system" / "decomposeParDict").write_text(
+                _HDR.format(cls="dictionary", obj="decomposeParDict")
+                + f"numberOfSubdomains {nproc}; method scotch;\n")
+        # (every snappyHexMesh reads the sharp edges, whichever stages it runs: one that goes on from a kept stage too)
+        for old in ST.edge_files(ws) if todo else ():
+            (ws / old).unlink(missing_ok=True)                # (an earlier run's: never taken for this one's)
+        if todo and not _sh("surfaceFeatureExtract", "surfaceFeatureExtract.log", expected=ST.edge_files(ws)).ok:
+            return
+        if count is not None and count.look_first():
+            if _background() is None:
+                ST.flags(ws, castellate=True, snap=False, layers=False)
+                _sh(f"mpirun --allow-run-as-root --oversubscribe -np {nproc} snappyHexMesh -parallel" if nproc >= 2
+                    else "snappyHexMesh", "firstLook.log", name="first_look", authoritative=False)
+            count.looked(ws / "firstLook.log")
+            _not_this_one()
+        while True:
+            bad, sm = _background(), None
+            if bad is None:
+                sm = _snappy()
+            if count is None or not count.off_count:
+                break
+            count.set_again()
+            _not_this_one()
+        if sm is None or not sm.ok:
+            return
+        if nproc >= 2:
+            shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)     # (the background grid: never taken for the mesh)
+            if not _sh("reconstructParMesh -constant -mergeTol 1e-6", "reconstructParMesh.log",
+                       expected=tuple(f"constant/polyMesh/{n}" for n in ps.REQUIRED_POLYMESH)).ok:
+                _hold_made()
+                return
+        if not _merge_class_patches():
+            _hold_made()
+            return
+        _close()
 
+    try:
+        _make()
+    except BuildStopped:
+        raise
+    except Exception as exc:  # noqa: BLE001 - a step of our own that broke is a stop like any other, its good stages kept
+        logger.exception("snappy: a step of the run broke")
+        how["run.log"] = f"{type(exc).__name__}: {exc}"
+        stages.append(ps.StageResult(name=ST.OWN, command="", log="run.log", rc=1, timed_out=False, dt_s=0.0))
+    for pd in ws.glob("processor*"):                # keep the workspace / round-trip tar lean (the good stages are held)
+        shutil.rmtree(pd, ignore_errors=True)
     return _finish()
 
 

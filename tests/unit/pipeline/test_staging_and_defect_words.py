@@ -1,10 +1,10 @@
 # Responsibility: Pin that a staging failure and a self-intersecting surface each reach the user as what they are, where they are, and what to do.
 """TWO REFUSALS, SAID TRUTHFULLY.
 
-* Staging: job a76e3ca1 (VMTK) ran without its staged lumen because the staging error was logged
+* Staging: a job (VMTK) ran without its staged lumen because the staging error was logged
   and swallowed; the builder looked for the file for 15 minutes and the run ended as "the mesher
   stopped". A staging failure now carries its reason to the user and ends the attempt.
-* Self-intersection: jobs 85556ed8 / 108641cf were refused as a "defect in the CAD file" with no
+* Self-intersection: jobs were refused as a "defect in the CAD file" with no
   place named. The refusal now says where the surface crosses itself, how big the area is, and
   what to do about it."""
 from __future__ import annotations
@@ -214,7 +214,7 @@ def test_the_staging_reason_reaches_the_closing_message_and_is_not_retried(quiet
     assert out["executor_failure_cause"] == "not_built"
     # a vessel's flow through the part on VMTK is Opus's run: its own route ends it, never the ladder
     st = {**out, "retry_count": 1, "job_id": "t", "engine": "vmtk", "purpose": "internal_cfd",
-          "flow_topology": "internal", "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("vessel.stl")}}
+          "flow_topology": "internal", "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("vessel.ecxml")}}
     from meshpipeline.pipeline import opus_run
     assert opus_run.owner_of(st) == opus_run.OWNER_OPUS
     assert route_after_executor(st) == "__end__", "a deterministic staging failure was retried"
@@ -279,7 +279,7 @@ def test_a_part_with_no_wall_left_is_declined_at_the_staging_gate_and_never_retr
               "job_id": "t", "executor_failure_facts": refusal.facts}
     assert route_after_executor(kept_part.kept_run("gmsh", **failed)) == "__end__"
     opus = {**failed, "engine": "gmsh", "purpose": "internal_cfd", "flow_topology": "internal",
-            "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("duct.stl")}}
+            "dimensionality": "3D", "geometry": {"ref": kept_part.upload_ref("duct.ecxml")}}
     from meshpipeline.pipeline import opus_run
     assert opus_run.owner_of(opus) == opus_run.OWNER_OPUS
     assert route_after_executor(opus) == "__end__"

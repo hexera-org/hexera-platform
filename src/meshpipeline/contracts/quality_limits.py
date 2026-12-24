@@ -13,7 +13,7 @@ from __future__ import annotations
 #: mesh at 65.9 read "Quality looks good ... passed every measured limit" beside "65.9, limit 65, past a limit"
 NON_ORTHO_LIMIT = 70.0
 #: past this a solver's non-orthogonal correction no longer holds the solution (degrees): the hard bar the gates,
-#: the fallbacks and the rescue read
+#: the fallbacks read
 NON_ORTHO_SOLVER_CEILING = 85.0
 #: the worst cell skewness a flow mesh is held to: checkMesh's "Max skewness" bar (it flags past 4)
 SKEWNESS_LIMIT = 4.0

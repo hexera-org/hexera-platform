@@ -24,23 +24,24 @@ REASONS = ("sources", "why", "even_so")
 PLACES = ("where", "from", "within", "faces", "parts", "pairs")
 #: commands shown whole by the card's limits, files and mesher row
 ELSEWHERE = ("quality_limits", "count_target", "exports", "engine")
-#: a field said with another row: the far field's unit is its rows' own, and it reaches the same way above and below
-SAID_WITH = {("domain", "unit"): "domain.upstream", ("domain", "bottom"): "domain.top"}
-#: ... that a tool asks for only when it means something (which way is up: with the ground on)
-NEEDED = (("ground", "up"),)
+#: a field said with another row: the far field's unit is its rows' own, it reaches the same way above and below, and the
+#: ground lies under the part, whichever way is up in it
+SAID_WITH = {("domain", "unit"): "domain.upstream", ("domain", "bottom"): "domain.top", ("ground", "up"): "part.up"}
 #: "not set": the mesher's own answer
 AUTO = {"value": "", "label": "Automatic"}
 YES_NO = [{"value": True, "label": "Yes"}, {"value": False, "label": "No"}]
 KIND_WORDS = {
     "graded_size": "Fine zones", "expression_size": "Size formula", "small_features": "Tiny features",
     "structured": "Structured mesh", "group": "Named groups", "optimise": "Shape pass", "auto_refinement": "Refinement",
-    "domain": "Far field", "fix_spot": "Spot fixes", "fix_wall": "Wall fixes", "rework": "Local changes",
+    "domain": "Cells in the air", "fix_spot": "Spot fixes", "fix_split": "Split fixes", "fix_curving": "Curving fixes", "fix_wall": "Wall fixes", "rework": "Local changes",
     "script": "Opus's own script"}
 FIELD_WORDS = {
     "near_mm": "Size there", "far_mm": "Size away", "over_mm": "Reach", "expression": "Size in mm", "how": "Joined",
-    "gap_mm": "Gap closed", "far_cell_mm": "Cell size far out", "split_box": "Own inlet and outlet", "size": "Own size",
-    "builder": "Method", "merge": "Merge", "width_mm": "Narrower than", "what": "Covers", "code": "Script"}
-VALUE_WORDS = {"auto": AUTO["label"], "tie": "Tied", "curvature": "Curved faces", "thin": "Thin walls"}
+    "gap_mm": "Gap closed", "far_cell_mm": "Cell size far out", "wake_cell_mm": "Cell size behind the part", "split_box": "Own inlet and outlet", "size": "Own size",
+    "builder": "Method", "merge": "Merge", "width_mm": "Narrower than", "what": "Covers", "code": "Script",
+    "folded": "Elements that fold on a curve"}
+VALUE_WORDS = {"auto": AUTO["label"], "tie": "Tied", "curvature": "Curved faces", "thin": "Thin walls",
+               "straight": "Straight edges", "stop": "Stop the build"}
 #: "+ ..." under a line whose other places can each be set on their own
 ADD_WORDS = {"joints": "One pair"}
 #: how parts that touch are joined with no command (engines/fea_engineer_joints.kind_of)
@@ -71,7 +72,7 @@ def fields(op: str) -> list[str]:
 
 def required(op: str) -> list[str]:
     """The fields the mesher has no answer of its own for."""
-    return [*_schema(op)[1], *(f for o, f in NEEDED if o == op)]
+    return _schema(op)[1]
 
 
 def member(row: Mapping[str, Any]) -> bool:
@@ -187,7 +188,7 @@ def _untooled(at: str, c: Mapping[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def _says(row: Mapping[str, Any]) -> str:
+def row_words(row: Mapping[str, Any]) -> str:
     """A row in a closed line; "" for one that is not set."""
     from meshpipeline.application.card_form import _said_value
     v = row.get("value")
@@ -195,8 +196,11 @@ def _says(row: Mapping[str, Any]) -> str:
         return ""
     for a in row.get("allowed") or []:
         if a["value"] == v and type(a["value"]) is type(v):
-            return str(a["label"]) if isinstance(v, str) else f"{row['label'].lower()} {str(a['label']).lower()}"
-    return f"{row['label'].lower()} {_said_value(v, row.get('unit') or '')}" if not isinstance(v, str) else v
+            said = str(a["label"]) if isinstance(v, str) else f"{row['label'].lower()} {str(a['label']).lower()}"
+            break
+    else:
+        said = f"{row['label'].lower()} {_said_value(v, row.get('unit') or '')}" if not isinstance(v, str) else v
+    return f"{said} ({row['assumed']})" if row.get("assumed") else said
 
 
 def _item(c: Mapping[str, Any], about: Mapping[str, Any], only: Sequence[str]) -> dict[str, Any]:
@@ -213,6 +217,9 @@ def lines(commands: Sequence[Mapping[str, Any]], about: Mapping[str, Any] | None
     for op in dict.fromkeys(order):
         mine = [c for c in _last_of_each(commands) if c.get("op") == op and shown(c)]
         only = used(table, op)
+        if not mine and only and table is not None and op in table.own:
+            # (the mesher does this by itself: said, and set from here)
+            mine = [next((c for c in _last_of_each(commands) if c.get("op") == op), {"op": op})]
         for c in mine if op in _tools() else []:
             place, kind = str(c.get("name") or "") or _names(c, about)[1], kind_words(op)
             rest = [f for f in fields(op) if c.get(f) is not None and f not in (only or [])]
@@ -231,26 +238,26 @@ def lines(commands: Sequence[Mapping[str, Any]], about: Mapping[str, Any] | None
         else:
             items = [i for i in (_item(c, about, only) for c in mine) if i["rows"] or i["removable"]]
         if items:
-            out.append({"id": op, "label": kind_words(op), "says": _line(op, items), "items": items, "others": others,
+            out.append({"id": op, "label": kind_words(op), "says": line_words(op, items) or AUTO["label"], "items": items, "others": others,
                         "add": ADD_WORDS.get(op, "One more") if others else ""})
     return out, unused
 
 
-def _line(op: str, items: list[dict[str, Any]]) -> str:
+def line_words(op: str, items: list[dict[str, Any]]) -> str:
     if _pairs(op):
         rows = [r for i in items for r in i["rows"] if r["key"] == f"{op}.how"]
         rest = rows[0]
         count: dict[str, int] = {}
         for r in (r for r in rows[1:] if r["value"] != rest["value"]):
-            count[_says(r)] = count.get(_says(r), 0) + 1
+            count[row_words(r)] = count.get(row_words(r), 0) + 1
         return ", ".join([*(f"{k} on {n} {'pair' if n == 1 else 'pairs'}" for k, n in count.items()),
-                          f"{_says(rest)}{' elsewhere' if count else ' where parts meet'}"])
+                          f"{row_words(rest)}{' elsewhere' if count else ' where parts meet'}"])
     if len(items) == 1:
-        said = ", ".join(x for x in map(_says, items[0]["rows"]) if x)
+        said = ", ".join(x for x in map(row_words, items[0]["rows"]) if x)
         place = items[0]["place"]
         return " \u00b7 ".join(x for x in ((said, place) if "name" in fields(op) else (place, said)) if x)
     named = [next((str(r["value"]) for r in i["rows"] if r["key"] == f"{op}.name"), "") or i["place"]
-             or ", ".join(x for x in map(_says, i["rows"]) if x) for i in items]
+             or ", ".join(x for x in map(row_words, i["rows"]) if x) for i in items]
     return ", ".join(x for x in named if x)
 
 
@@ -328,7 +335,7 @@ def named(form: Mapping[str, Any], item: Mapping[str, Any], op: str) -> dict[str
     if _pairs(op):
         return {"op": op, **({"pairs": [list(item["where"])]} if item["where"] else {})}
     # (`now`: what an edit before this one in the same Save made of it)
-    c = next(c for c in _last_of_each(form.get("commands") or []) if _id(c) == item.get("now", item["id"]))
+    c = next((c for c in _last_of_each(form.get("commands") or []) if _id(c) == item.get("now", item["id"])), {"op": op})
     return {k: copy.deepcopy(v) for k, v in c.items() if k not in ("id", "sources", "note", "warnings")}
 
 
@@ -350,11 +357,13 @@ def change(controls: Sequence[Mapping[str, Any]], edit: Mapping[str, Any], src: 
         return [c for c in same if aimed(c) == aimed(of)], []
     was = [c for c in same if aimed(c) == aimed(of)]
     if not was:
-        return [], []
+        # (nothing set yet of what the mesher does by itself: this edit is the command)
+        return [], [_set(of, field, value, src)] if set(of) == {"op"} and value not in (None, "", []) else []
     if edit.get("member"):
         members = _schema(op)[0][field]["items"]["enum"]
         value = [m for m in members if (value if m == edit["member"] else m in (was[-1].get(field) or members))]
-    return was, [_set(was[-1], field, value, src)]
+    new = _set(was[-1], field, value, src)
+    return was, [new] if set(new) - {"op", "sources", "unit"} else []
 
 
 def _set(c: Mapping[str, Any], field: str, value: Any, src: Mapping[str, Any]) -> dict[str, Any]:
@@ -395,13 +404,15 @@ def _change_pairs(op: str, same: list[Mapping[str, Any]], of: Mapping[str, Any],
 
 
 def about(facts: Any, names: Mapping[str, str]) -> dict[str, Any]:
-    """What the lines need of the part: the parts' own names, and which of them meet (they share a face)."""
+    """What the card needs of the part beside its commands: the parts' own names, which of them meet (they share a face), and
+    the narrowest width measured at upload (mm; the mesher's own wall cell follows it: card_part.own_rows)."""
     facts = facts if isinstance(facts, dict) else {}
     parts = {str(p["id"]): str(p["name"]).rsplit("/", 1)[-1] for p in facts.get("parts") or []
              if isinstance(p, dict) and p.get("id") and p.get("name")}
     once = {k: v for k, v in parts.items() if list(parts.values()).count(v) == 1}
     meets = dict.fromkeys(_pair(f["parts"]) for f in facts.get("faces") or [] if isinstance(f, dict) and len(f.get("parts") or []) == 2)
-    return {"parts": once, "names": dict(names), "meets": [list(p) for p in sorted(meets, key=lambda p: [(len(x), x) for x in p])]}
+    narrow = facts.get("narrow_width_mm")
+    return {**({"narrow_mm": float(narrow)} if isinstance(narrow, int | float) and narrow > 0 else {}), "parts": once, "names": dict(names), "meets": [list(p) for p in sorted(meets, key=lambda p: [(len(x), x) for x in p])]}
 
 
 def in_words(op: Mapping[str, Any]) -> bool:
@@ -431,5 +442,5 @@ def read(was: Any) -> list[dict[str, Any]]:
     return out
 
 
-__all__ = ["ELSEWHERE", "PLACES", "REASONS", "SAID_WITH", "about", "change", "fields", "in_words", "kind_words", "lines", "member", "moved", "named",
-           "read", "required", "rowed", "rows", "shown", "target", "used"]
+__all__ = ["ELSEWHERE", "PLACES", "REASONS", "SAID_WITH", "about", "change", "fields", "in_words", "kind_words", "line_words", "lines", "member", "moved",
+           "named", "read", "required", "row_words", "rowed", "rows", "shown", "target", "used"]

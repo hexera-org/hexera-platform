@@ -28,7 +28,7 @@ def _gmsh_failed(cause: str, *, source: str = lad.SOURCE_SUGGESTED, facts: dict 
 
 def _decide(st):
     failure = lad.classify(st)
-    return lad.decide(st, record=lad.with_attempt(st, failure), now=0.0)
+    return lad.decide(st, record=lad.with_attempt(st, failure))
 
 
 @pytest.mark.parametrize("cause,facts", [

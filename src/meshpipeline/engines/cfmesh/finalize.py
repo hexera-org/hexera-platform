@@ -25,60 +25,6 @@ def _stated_reference_length(ws: Path) -> float | None:
         return None
 
 
-def census_quality(ws: Path, intake_patches: list) -> dict:
-    """The layer figures a cfMesh mesh's quality record carries, measured on the mesh itself
-    (engines/layer_census.py), against what the USER asked for: the request's stated count
-    ("5 prism layers") when it states one, else the meshDict's nLayers. The e2e meshes were
-    asked for 2 where the request said 5, and "2.0 of 2 layers, 100%" hid the shortfall from the
-    gates and the reviewer; and a mesh too big for the old census (the 5.5M-cell Circle of
-    Willis) shipped with no figure at all. When layers were asked and the mesh cannot be
-    measured, the record says why instead of saying nothing."""
-    from meshpipeline.engines.ground_plane import is_ground
-    from meshpipeline.engines.layer_census import census, height_quality, planned_first_of, requested_layers_for
-
-    target, stated, in_dict = requested_layers_for(ws)
-    if target <= 0:
-        return {}
-    walls = [str(p.get("name")) for p in (intake_patches or [])
-             if str(p.get("type") or "") == "wall" and p.get("name")
-             and not is_ground(str(p.get("name")), "wall")]
-    out: dict = {"layers_requested": target, "layers_stated": stated or None,
-                 "layers_in_meshdict": in_dict}
-    from meshpipeline.engines.layer_census import plain_wall_cell_of
-    per, why = census(ws / "constant" / "polyMesh", target, walls, planned_first_m=planned_first_of(ws),
-                      wall_cell_m=plain_wall_cell_of(ws))
-    if not per:
-        out["layer_coverage_source"] = "unmeasured"
-        out["layer_census_note"] = why or "no wall patch of the contract is in the mesh"
-        return out
-    faces = sum(v["faces"] for v in per.values())
-    area = sum(v["area_m2"] for v in per.values()) or 1.0
-    out["layer_coverage_pct"] = round(sum(v["coverage_pct"] * v["faces"]
-                                          for v in per.values()) / max(faces, 1), 2)
-    out["layer_coverage_source"] = "census"
-    # CFDREQ-14: a layer is the one asked only at the height asked - the coverage is counted there, and the
-    # count by shape alone is kept beside it
-    tall = height_quality(per)
-    if tall.get("layer_coverage_basis") == "height":
-        out["layer_coverage_shape_pct"] = out["layer_coverage_pct"]
-        out["layer_coverage_pct"] = tall["layer_coverage_at_plan_pct"]
-    out.update(tall)
-    out["layers_mean"] = round(sum(v["mean_layers"] * v["area_m2"] for v in per.values()) / area, 3)
-    out["layer_area_full_pct"] = round(100.0 * sum(v["area_with_full_layers"] * v["area_m2"]
-                                                   for v in per.values()) / area, 2)
-    out["layer_area_any_pct"] = round(100.0 * sum(v["area_with_any_layer"] * v["area_m2"]
-                                                  for v in per.values()) / area, 2)
-    out["per_patch_layers"] = {
-        n: {"layers": v["mean_layers"], "target": target, "coverage_pct": v["coverage_pct"],
-            "area_with_full_layers": v["area_with_full_layers"],
-            "area_with_any_layer": v["area_with_any_layer"],
-            "layers_by_area": v["layers_by_area"], "first_layer_m": v["first_layer_m"],
-            "stack_m": v["stack_m"], "growth": v["growth"],
-            "first_cell_m": v.get("first_cell_m"), "area_at_plan": v.get("area_at_plan")}
-        for n, v in per.items()}
-    return out
-
-
 def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str = "",
                      internal_flow: bool = False, engine_params: dict | None = None,
                      flow_topology: str = "") -> dict:
@@ -116,49 +62,10 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
         from meshpipeline.engines.gap_sizing import quality_plan
         q.update(quality_plan(ws))
         _lap("passage_flow")
-    # NEAR-WALL PRISM LAYER COVERAGE - a MEASURED number, not a visual: a ~1e-4 m layer band
-    # on a metre-scale body is invisible in any whole-body render, so the reviewer must judge
-    # the layer axis from this figure (it otherwise mistook an unresolvable near-wall region
-    # for "no layers"). Capability by declaration: an engine parses it only if it exposes
-    # parse_layer_coverage AND actually wrote a layer log - no engine-name check.
-    if hasattr(R, "parse_layer_coverage"):
-        _log = ws / "snappyHexMesh.log"
-        if _log.exists():
-            try:
-                _lc = R.parse_layer_coverage(_log.read_text(errors="replace"))
-                _per = _lc.get("per_patch", {}) or {}
-                # coverage on the WALL patches (exclude the box faces that carry no layers)
-                _walls = {n: v for n, v in _per.items() if n not in ("farfield", "symmetry")}
-                if _lc.get("overall_pct") is not None:
-                    q["layer_coverage_pct"] = _lc["overall_pct"]
-                elif _walls:
-                    q["layer_coverage_pct"] = min(v["coverage_pct"] for v in _walls.values())
-                if _walls:
-                    q["per_patch_layers"] = {
-                        n: {"layers": v.get("layers"), "target": v.get("layers_target"),
-                            "coverage_pct": v.get("coverage_pct")} for n, v in _walls.items()}
-            except Exception:
-                logger.exception("finalize: layer-coverage parse failed (non-fatal)")
-    # cfMesh writes no layer log: count the layers it extruded on the walls themselves
-    # (engines/layer_census.py), so its manifest reports coverage the way snappy's does
-    # (the native step counts them where the mesh was built; counted against another target - a
-    # payload without the request - they are counted again here, against the user's)
-    try:
-        from meshpipeline.engines.layer_census import requested_layers_for
-        _again = (q.get("layer_coverage_source") in ("census", "unmeasured")
-                  and q.get("layers_requested") != requested_layers_for(ws)[0])
-        if q.get("layer_coverage_pct") is None or _again:
-            for _k in ("layer_coverage_pct", "layer_coverage_source", "layer_census_note",
-                       "per_patch_layers", "layers_mean", "layer_area_full_pct",
-                       "layer_area_any_pct", "layers_requested", "layers_stated",
-                       "layers_in_meshdict", "layer_coverage_shape_pct", "layer_coverage_basis",
-                       "layer_first_planned_m", "layer_area_at_plan_pct", "layer_coverage_at_plan_pct",
-                       "layer_first_cell_m", "layer_first_vs_plan", "layer_area_first_at_plan_pct",
-                       "layer_area_under_jump_pct", "layer_next_over_first"):
-                q.pop(_k, None)
-            q.update(census_quality(ws, intake_patches))
-    except Exception:
-        logger.exception("finalize: layer census failed (non-fatal)")
+    # THE WALL LAYERS, counted on the mesh itself, one count for every mesher (engines/layer_walls): made where the mesh was
+    # built, and here only when it is not on record or was made against another ask
+    from meshpipeline.engines.layer_walls import onto as _layers_onto
+    _layers_onto(q, ws, intake_patches)
     # CFDREQ-52: a wall-function ask is judged on the first cell, not the layer count
     try:
         from meshpipeline.engines.cfd_requirements import wall_function_cover
@@ -212,17 +119,18 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     if getattr(R, "review_surface_is_body_only", False):
         for _pn in boundary_patch_names(ws):
             patch_entities.setdefault(_pn, [])
-    # export the VOLUME mesh (foamToVTK) so the reviewer can slice it to see boundary
-    # layers / internal refinement; body bbox from the input STL for inspection regions.
-    volume_path = None
+    # The faces this run made, one file for each patch (engines/boundary_files): the surface, each patch's area and the
+    # wall's distance to the CAD are read off them. A mesh Opus built has no volume file: it looks at the mesh itself.
     try:
-        volume_path = R.export_volume_vtk(ws)
+        from meshpipeline.engines.boundary_files import write_boundary
+        write_boundary(ws)
     except Exception:
-        logger.exception("Executor: foamToVTK volume export failed (non-fatal)")
-    _lap("volume_vtk")
-    # The DELIVERABLE surface: the faces this run actually produced, converted from the VTK
-    # boundary the export above leaves beside the volume. Distinct from the review mesh built
-    # earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
+        logger.exception("Executor: the boundary files were not written (non-fatal)")
+    # (a 2-D mesh is judged by the reviewer, on the volume file the mesh machine wrote it: engines/cfmesh/native)
+    volume_path = next((str(p.relative_to(ws)) for p in sorted(ws.glob("VTK/**/internal.vtu"))), None)
+    _lap("boundary_files")
+    # The DELIVERABLE surface: the faces this run actually produced, converted from those files. Distinct from the
+    # review mesh built earlier, which re-exports the CAD the mesher snapped TO - the right thing for the reviewer to
     # navigate by, and the wrong thing to hand a user, who asked for the surface that was generated.
     try:
         from meshpipeline.engines.surface_deliverable import build_surface_msh
@@ -236,7 +144,7 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             q["wake_refinement"] = _w
     except (OSError, ValueError):
         pass
-    # each boundary's AREA, off the same VTK boundary: the shared port-area gate holds every
+    # each boundary's AREA, off the same files: the shared port-area gate holds every
     # inlet/outlet to the opening the user declared (engines/region_check.py)
     try:
         from meshpipeline.engines.region_check import patch_areas_from_vtk, recorded_port_openings

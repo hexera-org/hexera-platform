@@ -106,3 +106,33 @@ def test_no_owner_means_no_shared_record():
     asyncio.run(r.call_builder_model(_conv(), job_id="j5"))
     asyncio.run(r.call_builder_model(_conv(), job_id="j5"))
     assert inner.calls == 2 and dc.decisions_for("j5")[-1]["source"].startswith("model (no owner")
+
+
+def test_the_chat_writers_look_up_tool_reaches_the_model(monkeypatch):
+    """CHAT-llm13: this wrapper is the live router on every process, so a chat call it takes without `tools` is a chat
+    model that is never told it may look at the mesh. A router whose chat call takes none is asked in words."""
+    from meshpipeline.contracts import model_inference as mi
+    tool = {"type": "function", "function": {"name": "look_up_mesh", "parameters": {"type": "object"}}}
+    seen = []
+
+    class _Chat(_Model):
+        async def call_chat_model(self, messages, job_id="", user_id="", name="ChatReply", tools=None):
+            seen.append(tools)
+            return ModelRoundResult(assistant_text=f"answer {len(seen)}")
+
+    class _Words(_Model):
+        async def call_chat_model(self, messages, job_id="", user_id="", name="ChatReply"):
+            seen.append("words")
+            return ModelRoundResult(assistant_text="words")
+
+    def ask(inner, **kw):
+        r = dc.CachingModelRouter(inner, model_of=lambda s: "m", store=store, mode="reuse")
+        monkeypatch.setattr(mi, "_r", lambda: r)
+        return asyncio.run(mi.call_chat_model(_conv(), user_id="u", **kw)).assistant_text
+
+    store = dc.MemoryDecisions()
+    assert ask(_Chat(), tools=[tool]) == "answer 1" and seen == [[tool]]
+    assert ask(_Chat()) == "answer 2" and seen == [[tool], None]     # (asked without it: another question)
+    assert ask(_Chat(), tools=[tool]) == "answer 1" and len(seen) == 2   # (the same one again: its saved answer)
+    store = dc.MemoryDecisions()
+    assert ask(_Words(), tools=[tool]) == "words"

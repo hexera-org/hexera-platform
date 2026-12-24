@@ -96,7 +96,9 @@ def _classify_anthropic(exc: BaseException) -> FailureCategory | None:
                         anthropic.RequestHeaderFieldsTooLargeError)):
         # A 404 is a model id that does not exist on this account, a configuration defect; as on
         # the openai branch it is not failed over (see the NotFoundError note there).
-        if "credit balance" in text.lower():
+        # (a spent monthly limit is a 400 too - "You have reached your specified API usage limits. You will regain access on
+        # ...": the account's, not the request's)
+        if any(w in text.lower() for w in ("credit balance", "usage limits")):
             return FailureCategory.INSUFFICIENT_BALANCE
         return FailureCategory.INVALID_REQUEST
     if isinstance(exc, anthropic.APIStatusError):

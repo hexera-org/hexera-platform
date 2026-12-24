@@ -31,14 +31,8 @@ VIEWER = {"engine": "gmsh", "surface": {"kind": "stl", "mesh_units": "m", "place
 
 
 #: the part's upload, as the run's state carries it (pipeline/geometry_state.geometry_ref): a STEP file
-UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.step",
-          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.step", "suffix_hint": ".step"}
-
-
-@pytest.fixture(autouse=True)
-def _stage_settled_a_shell(monkeypatch):
-    from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.ecxml",
+          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.ecxml", "suffix_hint": ".ecxml"}
 
 
 def _shell_session(sid):

@@ -1,5 +1,5 @@
 # Responsibility: A size bound the engineer says about a built mesh is true of its measured sizes, and no build id
-# reaches the user (live run 2, 15 Dec: "less than 1.5 mm everywhere" with a 2.32 mm largest element; "sizes only
+# reaches the user ("less than 1.5 mm everywhere" with a 2.32 mm largest element; "sizes only
 # reach about 2-3 mm" with a 4.96 mm one; "b6" and "b9" in a reply).
 # Boundaries: engines/size_claims and the engineer session's reply and report checks, with a hand-made record.
 from __future__ import annotations
@@ -53,12 +53,9 @@ def test_a_build_id_is_sent_back_then_never_rewritten(tmp_path):
     s = _session(tmp_path)
     got = s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
     assert "build ids (b6)" in got["refused"]
-    # said the same way again: Opus is asked from the facts (not reachable here); its answer is true, so it goes as it
-    # wrote it - code never edits it (end_to_end R9) and an id never costs a message (22 Dec)
+    # said the same way again it goes as Opus wrote it: code never edits or replaces it (end_to_end R9; 22 Dec)
     got = s._t_reply({"message": "It looks like b6."}, S.TurnOutcome())
-    assert asyncio.iscoroutine(got)
-    asyncio.run(got)
-    assert s.t["reply"] == "It looks like b6."
+    assert got[0] == {"said": True} and s.t["reply"] == "It looks like b6."
 
 
 def test_the_report_is_held_to_the_delivered_meshs_sizes(tmp_path):

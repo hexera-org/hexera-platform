@@ -16,7 +16,7 @@ SRC = pathlib.Path(agent.__file__).resolve().parents[2]
 #: publish through there. Derived once by static dataflow and by runtime object identity across
 #: all five engines; this table is what the closure looks like after the migration.
 CLOSURE = {
-    "agents/builder/agent.py": {"anote": 5, "aattempt": 1},  # 4th: the no-progress stop tells the user WHY the ladder halted; 5th: the run's clock is spent (TIME-tmp1)
+    "agents/builder/agent.py": {"anote": 4, "aattempt": 1},  # 4th: the no-progress stop tells the user WHY the ladder halted
     "agents/builder/loop.py": {"anote": 1},
     "agents/builder/executor.py": {"ameshed": 1, "awarn": 1, "afile": 1, "asearch": 1,
                                   "ameshing": 1},
@@ -136,9 +136,9 @@ def test_each_closure_module_publishes_exactly_its_gated_sites(rel):
 
 def test_the_closure_is_the_size_the_migration_landed():
     total = sum(sum(m.values()) for m in CLOSURE.values())
-    # 17 since the clean-out (20 Dec): the snappy rules driver and planner (33 sites) left with their files
-    assert total == 17, (
-        f"the closure is {total} sites, not the 17 it holds since the snappy rules driver and planner left")
+    # 16 since the run's clock went (22 Dec): its line "this run's time is spent" was one of them
+    assert total == 16, (
+        f"the closure is {total} sites, not the 16 it holds since the run's clock left")
 
 
 @pytest.mark.parametrize("rel", sorted(CLOSURE))

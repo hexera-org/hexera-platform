@@ -11,13 +11,15 @@
  * at import time. The wrapper is now the HTTP boundary (api/client.js) and the listeners are
  * wired by the entrypoint, so importing a renderer no longer attaches global handlers.
  */
+import { esc } from "../core/format.js";
+
 export const Notice = {
   el(){return document.getElementById('notice');},
   _sticky:{},
   show(msg,kind,opts){
     opts=opts||{};const n=this.el();if(!n)return;
-    n.innerHTML=`<span class="nt-msg">${(msg||'').replace(/</g,'&lt;')}</span>`
-      +(opts.action?`<button class="nt-act" id="nt-act">${opts.action}</button>`:'')
+    n.innerHTML=`<span class="nt-msg">${esc(msg||'')}</span>`
+      +(opts.action?`<button class="nt-act" id="nt-act">${esc(opts.action)}</button>`:'')
       +`<button class="nt-x" aria-label="Dismiss">×</button>`;
     n.className='show '+(kind||'info');
     n.querySelector('.nt-x').onclick=()=>this.clear();

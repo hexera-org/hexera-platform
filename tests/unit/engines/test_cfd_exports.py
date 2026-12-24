@@ -1,82 +1,23 @@
-# Responsibility: Verify a flow mesh's solver files (engines/cfd_exports.py): the three downloads and their labels, how each is written beside the mesh and checked, that a file is offered only with the very mesh it was written from, that a big one stays in the exchange bucket and one too big to send home is left out, and that each becomes its own download in the order the menu shows.
-# Boundaries: OpenFOAM's converters are stood in for by two small scripts on PATH, so this runs anywhere; the real converters and independent readers are run on real meshes by the lab (~/cfdexport_lab/verify.py).
+# Responsibility: Verify a flow mesh's solver files (engines/cfd_exports.py): the three downloads and their labels, that they are written once, for the mesh delivered, where it is delivered, that a file is offered only with the very mesh it was written from, what is said of one that is not written, and that each becomes its own download in the order the menu shows.
+# Boundaries: how each format is laid out is test_flow_files'; the files are compared with OpenFOAM's own on real meshes in the lab.
 from __future__ import annotations
 
 import json
 import os
-import stat
+import shutil
+import threading
 import uuid
 import zipfile
 from pathlib import Path
 
 import pytest
+from tests.unit.engines import flow_mesh
 
 from meshpipeline.engines import cfd_exports as CE
 
-_OWNER = """FoamFile
-{{
-    version     2.0;
-    format      ascii;
-    class       labelList;
-    note        "nPoints:{p}  nCells:{c}  nFaces:{f}  nInternalFaces:{i}";
-    location    "constant/polyMesh";
-    object      owner;
-}}
-0
-"""
-_BOUNDARY = """FoamFile { version 2.0; format ascii; class polyBoundaryMesh; object boundary; }
-2
-(
-    inlet { type patch; nFaces 4; startFace 20; }
-    walls { type wall; nFaces 10; startFace 24; }
-)
-"""
 
-
-def _case(root: Path, *, points=12, cells=2, faces=34, internal=20) -> Path:
-    pm = root / "constant" / "polyMesh"
-    pm.mkdir(parents=True)
-    (pm / "owner").write_text(_OWNER.format(p=points, c=cells, f=faces, i=internal))
-    for n in ("points", "faces", "neighbour"):
-        (pm / n).write_text(f"{n}\n")
-    (pm / "boundary").write_text(_BOUNDARY)
-    (root / "constant" / "triSurface").mkdir()
-    (root / "constant" / "triSurface" / "body.stl").write_text("solid body\nendsolid body\n")
-    (root / "system").mkdir()
-    (root / "system" / "controlDict").write_text("application none;\n")
-    return root
-
-
-def _tool(bin_dir: Path, name: str, body: str) -> None:
-    p = bin_dir / name
-    p.write_text("#!/bin/bash\n" + body)
-    p.chmod(p.stat().st_mode | stat.S_IXUSR)
-
-
-@pytest.fixture
-def fake_foam(tmp_path) -> str:
-    """A bashrc whose foamMeshToFluent writes a header declaring the case's counts (FLUENT_POINTS etc.
-    override them) and whose foamToEnsight writes a case file and its geometry - as the real ones lay
-    them out."""
-    bin_dir = tmp_path / "fakefoam"
-    bin_dir.mkdir()
-    _tool(bin_dir, "foamMeshToFluent", r"""
-mkdir -p fluentInterface
-c=$(basename "$PWD")
-printf '(0 "foamMeshToFluent")\n(2 3)\n(10 (0 1 %x 0 3))\n(13 (0 1 %x 0 0))\n(12 (0 1 %x 0 0))\n' \
-  "${FLUENT_POINTS:-12}" "${FLUENT_FACES:-34}" "${FLUENT_CELLS:-2}" > "fluentInterface/$c.msh"
-printf '(12 (1 1 2 1 0)(\n 7 7\n))\n(39 (1 fluid fluid-1)())\n(39 (2 interior interior-1)())\n' >> "fluentInterface/$c.msh"
-printf '(39 (10 pressure-outlet inlet)())\n(39 (11 wall walls)())\n' >> "fluentInterface/$c.msh"
-""")
-    _tool(bin_dir, "foamToEnsight", r"""
-c=$(basename "$PWD")
-mkdir -p EnSight/data/constant
-printf 'FORMAT\ntype: ensight gold\nGEOMETRY\nmodel: data/constant/geometry\n' > "EnSight/$c.case"
-printf 'geometry' > EnSight/data/constant/geometry
-""")
-    rc = tmp_path / "bashrc"
-    rc.write_text(f"export PATH={bin_dir}:$PATH\n")
-    return str(rc)
+def _case(root: Path, **kw) -> Path:
+    return flow_mesh.write(root, **kw)
 
 
 def test_three_downloads_openfoam_first_and_the_converted_ones_say_they_are_untested():
@@ -86,111 +27,85 @@ def test_three_downloads_openfoam_first_and_the_converted_ones_say_they_are_unte
     # the result screen shows the part after " - " as an "untested" tag (apps/console/public/static/js/viewer/result_panel.fileLabel)
     assert labels["export_fluent"] == "Ansys Fluent mesh (.msh) - not yet tested in the real solver"
     assert labels["export_ensight"].startswith("EnSight case (.case) - not yet tested")
-    from meshpipeline.engines.bucket_files import FLOW_EXPORTS
-    assert tuple(FLOW_EXPORTS) == CE.FILES
 
 
-def test_the_counts_come_from_the_owner_note_and_the_fluent_header(tmp_path):
-    pm = _case(tmp_path / "c", points=3_400_001, cells=3_190_000, faces=9_800_002, internal=9_400_000)
-    assert CE.polymesh_counts(pm / "constant" / "polyMesh") == {
-        "points": 3_400_001, "cells": 3_190_000, "faces": 9_800_002, "internal_faces": 9_400_000}
-    msh = tmp_path / "m.msh"
-    msh.write_text('(0 "x")\n(2 3)\n(10 (0 1 33e141 0 3))\n(13 (0 1 958a82 0 0))\n(12 (0 1 30ad30 0 0))\n'
-                   "(10 (5 1 33e141 1 3)(\n")
-    assert CE.fluent_counts(msh) == {"points": 0x33E141, "faces": 0x958A82, "cells": 0x30AD30}
-
-
-def test_a_zone_name_fluent_cannot_read_is_made_safe_and_the_rest_of_the_file_is_untouched(tmp_path):
+def test_a_zone_name_fluent_cannot_read_is_made_safe_and_stays_unique():
     # the OpenFOAM motorBike's snappy regions ("motorBike_frame:016%16") stopped fluent3DMeshToFoam at
     # the "%" on a 3.2 M-cell mesh (lab, 2026-11-14)
-    body = b'(0 "x")\n(10 (0 1 3 0 3))\n' + b"(10 (1 1 3 1 3)(\n" + b"1 2 3\n" * 3 + b"))\n"
-    names = (b"(39 (1 fluid fluid-1)())\n(39 (2 interior interior-1)())\n(39 (10 wall motorBike_frame:016%16)())\n"
-             b"(39 (11 wall motorBike_frame:016_16)())\n(39 (12 symmetry front)())\n")
-    msh = tmp_path / "mesh.msh"
-    msh.write_bytes(body + names)
-    n, renamed, _types = CE._zip_fluent(msh, tmp_path / "f.zip", "mesh.msh")
-    with zipfile.ZipFile(tmp_path / "f.zip") as zf:
-        out = zf.read("mesh.msh")
-    assert out.startswith(body) and n == (tmp_path / "f.zip").stat().st_size
+    patches = [{"name": n, "type": t} for n, t in (("frame:016%16", "wall"), ("frame:016_16", "wall"),
+                                                   ("front", "symmetry"), ("fluid 1", "patch"))]
+    zones, renamed = CE.fluent_zones(patches, {})
     # the name that was already safe keeps it; the unsafe one takes the next free spelling
-    assert b"(39 (10 wall motorBike_frame:016_16_2)())" in out and b"(39 (11 wall motorBike_frame:016_16)())" in out
-    assert b"(39 (12 symmetry front)())" in out and b"%" not in out
-    assert renamed == {"motorBike_frame:016%16": "motorBike_frame:016_16_2"}
+    assert renamed == {"frame:016%16": "frame:016_16_2", "fluid 1": "fluid_1"}
+    assert zones == {"frame:016%16": ("frame:016_16_2", "wall", 3), "frame:016_16": ("frame:016_16", "wall", 3),
+                     "front": ("front", "symmetry", 7), "fluid 1": ("fluid_1", "pressure-outlet", 4)}
     assert CE.fluent_zone_name("a b/c") == "a_b_c" and CE.fluent_zone_name("wall:001-x.y") == "wall:001-x.y"
 
 
-def test_a_mesh_without_the_owner_note_is_counted_from_its_lists(tmp_path):
-    # cfMesh writes its polyMesh with no note in the owner header (and a neighbour entry for every
-    # face, -1 on the boundary): the Fluent check went without counts and dropped a good file (lab, 2026-11-14)
-    import numpy as np
-    pm = tmp_path / "constant" / "polyMesh"
-    pm.mkdir(parents=True)
-    hdr = "FoamFile\n{{\n    version 2.0;\n    format {fmt};\n    class labelList;\n    object {obj};\n}}\n// * * //\n\n"
-    (pm / "points").write_text(hdr.format(fmt="ascii", obj="points") + "4\n(\n(0 0 0)\n(1 0 0)\n(0 1 0)\n(0 0 1)\n)\n")
-    (pm / "owner").write_text(hdr.format(fmt="ascii", obj="owner") + "5\n(\n0\n0\n1\n1\n2\n)\n")
-    nb = np.array([1, 2, -1, -1, -1], dtype=np.int32).tobytes()
-    (pm / "neighbour").write_bytes(hdr.format(fmt="binary", obj="neighbour").encode() + b"5\n(" + nb + b")\n")
-    assert CE.polymesh_counts(pm) == {"points": 4, "faces": 5, "cells": 3, "internal_faces": 2}
-
-
-def test_a_single_region_mesh_gets_all_three_files(tmp_path, fake_foam):
-    ws = _case(tmp_path / "ws")
-    rec = CE.write_exports(ws, bashrc=fake_foam)
+@pytest.mark.parametrize("note", [True, False])          # (cfMesh writes no counts in its owner file's header)
+def test_a_single_region_mesh_gets_all_three_files(tmp_path, note):
+    ws = _case(tmp_path / "ws", note=note)
+    before = {p: p.read_bytes() for p in ws.rglob("*") if p.is_file()}
+    rec = CE.write_exports(ws)
     assert sorted(rec["files"]) == sorted(CE.FILES) and rec["left_out"] == {}
     with zipfile.ZipFile(ws / CE.OPENFOAM_ZIP) as zf:
-        names = set(zf.namelist())
-    assert {"openfoam_case/constant/polyMesh/owner", "openfoam_case/constant/polyMesh/boundary",
-            "openfoam_case/constant/triSurface/body.stl", "openfoam_case/system/controlDict"} <= names
+        inside = {n: zf.read(n) for n in zf.namelist()}
+    # the case as it is, whole
+    assert inside == {f"openfoam_case/{p.relative_to(ws).as_posix()}": b for p, b in before.items()}
     with zipfile.ZipFile(ws / CE.FLUENT_ZIP) as zf:
         assert zf.namelist() == ["mesh.msh"]
+        assert b"(12 (0 1 1e 0 0))" in zf.read("mesh.msh")               # its 30 cells
     with zipfile.ZipFile(ws / CE.ENSIGHT_ZIP) as zf:
         assert "ensight/mesh.case" in zf.namelist()
-    # nothing the converters wrote is left in the delivered case or the workspace
-    assert not (ws / CE.SCRATCH).exists() and not (ws / "fluentInterface").exists()
-    assert sorted(p.name for p in (ws / "constant" / "polyMesh").iterdir()) == [
-        "boundary", "faces", "neighbour", "owner", "points"]
+    assert rec["files"][CE.FLUENT_ZIP]["renamed_zones"] == {"frame:016%16": "frame:016_16"}
+    # the mesh is not touched, and nothing else is left beside it
+    assert {p: p.read_bytes() for p in before} == before
+    assert {p.name for p in ws.iterdir()} == {"constant", "system", *CE.FILES, CE.EXPORTS_FILE}
     assert json.loads((ws / CE.EXPORTS_FILE).read_text())["files"].keys() == rec["files"].keys()
     assert [k for k, _f, _l in CE.offered(ws)] == ["export_openfoam_case", "export_fluent", "export_ensight"]
 
 
-def test_a_fluent_file_that_does_not_declare_the_mesh_s_counts_is_not_offered(tmp_path, fake_foam, monkeypatch):
-    monkeypatch.setenv("FLUENT_CELLS", "3")
+def test_a_mesh_that_cannot_be_read_costs_only_the_files_made_from_it(tmp_path):
     ws = _case(tmp_path / "ws")
-    rec = CE.write_exports(ws, bashrc=fake_foam)
-    assert CE.FLUENT_ZIP not in rec["files"] and "polyMesh has" in rec["left_out"][CE.FLUENT_ZIP]
-    assert not (ws / CE.FLUENT_ZIP).exists()
-    assert [k for k, _f, _l in CE.offered(ws)] == ["export_openfoam_case", "export_ensight"]
-
-
-def test_a_converter_that_fails_costs_only_its_own_file(tmp_path):
-    rc = tmp_path / "bashrc"
-    rc.write_text("foamMeshToFluent() { return 1; }\nfoamToEnsight() { return 1; }\n"
-                  "export -f foamMeshToFluent foamToEnsight\n")
-    ws = _case(tmp_path / "ws")
-    rec = CE.write_exports(ws, bashrc=str(rc))
+    (ws / "constant" / "polyMesh" / "faces").write_text("3\n(\n4(0 1 2\n")
+    rec = CE.write_exports(ws)
     assert list(rec["files"]) == [CE.OPENFOAM_ZIP]
     assert set(rec["left_out"]) == {CE.FLUENT_ZIP, CE.ENSIGHT_ZIP}
+    assert [k for k, _f, _l in CE.offered(ws)] == ["export_openfoam_case"]
 
 
-def test_vmtk_s_case_is_found_under_openfoam_case(tmp_path, fake_foam):
+def test_a_mesh_there_is_no_memory_for_is_said_and_never_read(tmp_path, monkeypatch):
+    from meshpipeline.engines import cfd_cell_measures as CM
+    ws = _case(tmp_path / "ws")
+    monkeypatch.setattr(CE, "free_bytes", lambda: 1e6)
+    monkeypatch.setattr(CM, "read_polymesh", lambda pm: pytest.fail("read past the memory there is"))
+    rec = CE.write_exports(ws)
+    assert list(rec["files"]) == [CE.OPENFOAM_ZIP] and "GB is free" in rec["left_out"][CE.FLUENT_ZIP]
+
+
+def test_a_download_the_user_unticked_is_not_written(tmp_path):
+    ws = _case(tmp_path / "ws")
+    CE.ask(ws, [{"op": "exports", "leave_out": ["export_ensight"]}])
+    rec = CE.write_exports(ws)
+    assert sorted(rec["files"]) == sorted([CE.OPENFOAM_ZIP, CE.FLUENT_ZIP]) and rec["not_asked"] == [CE.ENSIGHT_ZIP]
+    assert not (ws / CE.ENSIGHT_ZIP).exists()
+
+
+def test_vmtk_s_case_is_found_under_openfoam_case(tmp_path):
     ws = tmp_path / "ws"
     _case(ws / "openfoam_case")
     (ws / "mesh.vtu").write_text("vtu")
     assert CE.case_root(ws) == ws / "openfoam_case"
-    rec = CE.write_exports(ws, bashrc=fake_foam)
-    assert sorted(rec["files"]) == sorted(CE.FILES)
+    assert sorted(CE.write_exports(ws)["files"]) == sorted(CE.FILES)
 
 
-def test_a_multi_region_mesh_is_offered_as_its_openfoam_case_only(tmp_path, fake_foam):
-    ws = tmp_path / "ws"
+def test_a_multi_region_mesh_is_offered_as_its_openfoam_case_only(tmp_path):
+    ws = _case(tmp_path / "ws")
     for region in ("fluid", "chip"):
-        _case(ws / "tmp" / region)
-        (ws / "constant" / region).mkdir(parents=True, exist_ok=True)
-        os.replace(ws / "tmp" / region / "constant" / "polyMesh", ws / "constant" / region / "polyMesh")
+        shutil.copytree(ws / "constant" / "polyMesh", ws / "constant" / region / "polyMesh")
+    shutil.rmtree(ws / "constant" / "polyMesh")
     (ws / "constant" / "regionProperties").write_text("regions (fluid (fluid) solid (chip));\n")
-    (ws / "system").mkdir()
-    (ws / "system" / "controlDict").write_text("application none;\n")
-    rec = CE.write_exports(ws, bashrc=fake_foam)
+    rec = CE.write_exports(ws)
     assert list(rec["files"]) == [CE.OPENFOAM_ZIP]
     assert "multi-region" in rec["left_out"][CE.FLUENT_ZIP]
     with zipfile.ZipFile(ws / CE.OPENFOAM_ZIP) as zf:
@@ -200,176 +115,78 @@ def test_a_multi_region_mesh_is_offered_as_its_openfoam_case_only(tmp_path, fake
     assert [k for k, _f, _l in CE.offered(ws)] == ["export_openfoam_case"]
 
 
-def test_files_written_for_another_mesh_are_never_offered(tmp_path, fake_foam):
+def test_files_written_for_another_mesh_are_never_offered(tmp_path):
     ws = _case(tmp_path / "ws")
-    CE.write_exports(ws, bashrc=fake_foam)
-    # an earlier pass's mesh put back (engines/snappy/drivers._restore_sound_mesh): another boundary
-    (ws / "constant" / "polyMesh" / "boundary").write_text(_BOUNDARY.replace("nFaces 4", "nFaces 5"))
+    CE.write_exports(ws)
+    # points moved in place: every size stays as it was
+    p = ws / "constant" / "polyMesh" / "points"
+    st = p.stat()
+    p.write_text(p.read_text().replace("0.0137", "0.0138", 1))
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 1))
     assert CE.offered(ws) == []
+    CE.written(ws)                                                       # (the delivery writes them for this mesh)
+    assert len(CE.offered(ws)) == 3
 
 
-def test_a_file_is_offered_only_as_the_size_it_was_written(tmp_path, fake_foam):
-    from meshpipeline.engines.bucket_files import Kept
+def test_a_file_is_offered_only_as_the_size_it_was_written(tmp_path):
     ws = _case(tmp_path / "ws")
-    rec = CE.write_exports(ws, bashrc=fake_foam)
-    big = rec["files"][CE.FLUENT_ZIP]["bytes"]
-    (ws / CE.FLUENT_ZIP).unlink()                         # sent on its own and kept in the bucket
-    held = {CE.FLUENT_ZIP: Kept(rel=CE.FLUENT_ZIP, bucket="b", key="k", bytes=big, gz_bytes=1, gz_md5="", mode=0o644)}
-    assert "export_fluent" in [k for k, _f, _l in CE.offered(ws, held)]
-    other = {CE.FLUENT_ZIP: Kept(rel=CE.FLUENT_ZIP, bucket="b", key="k", bytes=big + 1, gz_bytes=1, gz_md5="", mode=0o644)}
-    assert "export_fluent" not in [k for k, _f, _l in CE.offered(ws, other)]
+    CE.write_exports(ws)
     (ws / CE.ENSIGHT_ZIP).write_bytes(b"changed")
-    assert "export_ensight" not in [k for k, _f, _l in CE.offered(ws)]
+    (ws / CE.FLUENT_ZIP).unlink()
+    assert [k for k, _f, _l in CE.offered(ws)] == ["export_openfoam_case"]
 
 
-def test_the_hook_writes_only_for_a_flow_mesh_that_was_built_with_time_left(tmp_path, fake_foam):
-    ws = _case(tmp_path / "ws")
-    assert CE.after_run(ws, engine="gmsh", result={"rc": 0}, bashrc=fake_foam) is None
-    assert not (ws / CE.OPENFOAM_ZIP).exists()
-    assert CE.after_run(ws, engine="snappy", result={"rc": 0}, bashrc=fake_foam, left_s=3600)["files"]
-    # the next pass failed: its predecessor's files go with it
-    assert CE.after_run(ws, engine="snappy", result={"rc": 1}, bashrc=fake_foam) is None
-    assert not any((ws / f).exists() for f in (*CE.FILES, CE.EXPORTS_FILE))
-    CE.after_run(ws, engine="cfmesh", result={"rc": 0}, bashrc=fake_foam)
-    # too little of the run's wall left: nothing is started, nothing stale stays
-    assert CE.after_run(ws, engine="cfmesh", result={"rc": 0}, bashrc=fake_foam, left_s=30) is None
-    assert not (ws / CE.OPENFOAM_ZIP).exists()
-
-
-def test_the_zips_stop_at_the_exports_deadline_and_leave_no_half_written_file(tmp_path, fake_foam):
-    # the converters ran under the deadline but the zips did not: a big case near the end of the run's
-    # wall went on compressing past it, into the time that is the finished mesh's own way home
-    ws = _case(tmp_path / "ws")
-    (ws / "constant" / "triSurface" / "big.stl").write_bytes(os.urandom(96 * 2**20))
-    t = __import__("time").monotonic()
-    rec = CE.write_exports(ws, bashrc=fake_foam, guard_s=0.2)
-    took = __import__("time").monotonic() - t
-    assert CE.OPENFOAM_ZIP not in rec["files"] and "out of time" in rec["left_out"][CE.OPENFOAM_ZIP]
-    # the small ones, written beside it, may be done in time; nothing half written is left
-    assert set(rec["left_out"]) | set(rec["files"]) == set(CE.FILES)
-    assert not list(ws.glob("*.part")) and {f for f in CE.FILES if (ws / f).exists()} == set(rec["files"])
-    assert took < 0.2 + 1.5, took
-    assert len(CE.offered(ws)) == len(rec["files"])
-
-
-def test_the_formats_are_written_at_the_same_time_where_there_is_room(tmp_path, monkeypatch):
-    import threading
-
-    from meshpipeline.engines import cfd_cell_measures as M
-    ws = _case(tmp_path / "ws")
-    met, done = threading.Barrier(3, timeout=5), []
-
-    def job() -> None:
-        met.wait()                                  # (only three at once get past)
-        done.append(1)
-    CE._side_by_side([job, job, job], ws)
-    assert len(done) == 3
-    at_once, most = [0], [0]
-
-    def alone() -> None:
-        at_once[0] += 1
-        most[0] = max(most[0], at_once[0])
-        __import__("time").sleep(0.02)
-        at_once[0] -= 1
-    monkeypatch.setattr(M, "_limit_bytes", lambda: 1)
-    CE._side_by_side([alone, alone, alone], ws)
-    assert most[0] == 1
-
-
-def test_a_zip_past_its_deadline_is_abandoned_whole(tmp_path):
-    src = tmp_path / "a.bin"
-    src.write_bytes(os.urandom(1024))
-    msh = tmp_path / "mesh.msh"
-    msh.write_bytes(b'(0 "x")\n(39 (1 fluid fluid-1)())\n')
-    past = __import__("time").monotonic() - 1.0
-    with pytest.raises(CE.OutOfTime):
-        CE._zip(tmp_path / "a.zip", [(src, "a.bin")], deadline=past)
-    with pytest.raises(CE.OutOfTime):
-        CE._zip_fluent(msh, tmp_path / "f.zip", "mesh.msh", deadline=past)
-    assert not [p.name for p in tmp_path.iterdir() if p.suffix in (".zip", ".part")]
-    # inside the deadline the zip is the same as before: every entry, deflated
-    n = CE._zip(tmp_path / "a.zip", [(src, "a.bin")], deadline=past + 3600)
-    with zipfile.ZipFile(tmp_path / "a.zip") as zf:
-        assert zf.read("a.bin") == src.read_bytes() and zf.getinfo("a.bin").compress_type == zipfile.ZIP_DEFLATED
-    assert n == (tmp_path / "a.zip").stat().st_size
-
-
-def test_the_time_the_exports_need_is_read_from_the_mesh_s_size(tmp_path, fake_foam, monkeypatch):
-    # the lab's 3.2 M-cell motorBike (a 392 MB polyMesh) took 34 s quiet, 97 s busy for both converters
-    # and the three zips: a flat two minutes is a guess, too much for a small mesh, too little for a big one
-    assert CE.export_need_s(0) == CE.MIN_LEFT_S
-    need_3m = CE.export_need_s(392e6)
-    assert need_3m >= 2 * 97 + CE.MIN_LEFT_S and need_3m >= 2 * CE.export_need_s(0)
-    assert CE.export_send_s(392e6) >= 97
-    ws = _case(tmp_path / "ws")
-    (ws / "constant" / "polyMesh" / "points").write_bytes(b"p" * 2_000_000)      # a 2 MB polyMesh
-    mesh = CE.mesh_bytes(ws)
-    assert 2_000_000 <= mesh <= 2_010_000
-    seen = {}
-
-    def _write(workspace, *, bashrc, guard_s):
-        seen["guard_s"] = guard_s
-        return {"files": {}}
-    monkeypatch.setattr(CE, "write_exports", _write)
-    # just enough for the exports AND their own way home: started, bounded to what is left less that way home
-    left = CE.export_need_s(mesh) + CE.export_send_s(mesh) + 1
-    assert CE.after_run(ws, engine="snappy", result={"rc": 0}, bashrc=fake_foam, left_s=left) == {"files": {}}
-    assert abs(seen.pop("guard_s") - (left - CE.export_send_s(mesh))) < 1e-6
-    # a little less: not started, and nothing stale stays
-    (ws / CE.OPENFOAM_ZIP).write_bytes(b"stale")
-    assert CE.after_run(ws, engine="snappy", result={"rc": 0}, bashrc=fake_foam, left_s=left - 2) is None
-    assert "guard_s" not in seen and not (ws / CE.OPENFOAM_ZIP).exists()
-    # a mesh too big for the stuck-converter guard is given what it needs, not cut at the guard
-    monkeypatch.setattr(CE, "BUSY_S_PER_MB", 1000.0)
-    assert CE.export_need_s(mesh) > CE.GUARD_S
-    CE.after_run(ws, engine="snappy", result={"rc": 0}, bashrc=fake_foam, left_s=None)
-    assert seen["guard_s"] >= CE.export_need_s(mesh)
-
-
-def test_every_engine_run_writes_its_exports_before_it_goes_home(tmp_path, monkeypatch, fake_foam):
-    import meshpipeline.engines.cfmesh.foam_exec as FX
+def test_the_mesh_machine_writes_none_and_leaves_no_earlier_mesh_s(tmp_path, monkeypatch):
     import meshpipeline.engines.dispatch as D
     ws = _case(tmp_path / "ws")
-    seen = {}
-
-    def _runner(workspace, *, bashrc, timeout):
-        return {"rc": 0, "timed_out": False}
-
-    def _hook(workspace, *, engine, result, bashrc, left_s=None):
-        seen.update(engine=engine, left_s=left_s)
-        return {"files": {"x": {}}}
-    monkeypatch.setattr(D, "engine_runners", lambda: {"netgen": _runner})
-    monkeypatch.setattr(CE, "after_run", _hook)
-    monkeypatch.setattr(FX, "_DEFAULT_BASHRC", fake_foam)
+    CE.write_exports(ws)
+    monkeypatch.setattr(D, "engine_runners", lambda: {"netgen": lambda workspace, *, bashrc, timeout: {"rc": 0, "timed_out": False}})
     out = D.run_engine_local(ws, engine="netgen", timeout=600)
-    assert out["cfd_exports"] == {"files": {"x": {}}}
-    assert seen["engine"] == "netgen" and 590 < seen["left_s"] <= 600
+    assert "cfd_exports" not in out and not any((ws / f).exists() for f in (*CE.FILES, CE.EXPORTS_FILE))
     # the steps after the mesher are timed and ride home with the result (12.8 unlogged minutes on
     # the CFD board's tube bank, 20 Nov)
-    assert set(out["post_mesh_s"]) == {"mesher_s", "exports_s", "return_scope_s"}
-    assert all(v >= 0.0 for v in out["post_mesh_s"].values())
+    assert set(out["post_mesh_s"]) == {"mesher_s", "return_scope_s"}
 
 
-def test_a_big_export_stays_in_the_bucket_and_one_too_big_to_send_home_is_left_out(tmp_path, monkeypatch):
-    import meshpipeline.engines.bucket_files as BF
-    import meshpipeline.engines.return_scope as RS
+def test_they_are_written_beside_the_view_once_and_after_it_where_the_memory_is_short(tmp_path, monkeypatch):
     ws = _case(tmp_path / "ws")
-    (ws / CE.FLUENT_ZIP).write_bytes(os.urandom(4096))
-    (ws / "VTK" / "c_0").mkdir(parents=True)
-    (ws / "VTK" / "c_0" / "internal.vtu").write_bytes(os.urandom(4096))
-    monkeypatch.setattr(BF, "KEEP_FROM_BYTES", 1024)
-    assert ws / CE.FLUENT_ZIP in BF.keepable(ws)
-    (ws / CE.ENSIGHT_ZIP).write_bytes(os.urandom(2048))
-    rec = RS.scope_return(ws, ceiling=4096)
-    # the volume export goes first, then the solver files; the mesh never
-    assert [x["file"] for x in rec["left_out"]][:2] == ["VTK/c_0/internal.vtu", CE.ENSIGHT_ZIP]
-    assert "solver files" in rec["note"] and (ws / "constant" / "polyMesh" / "owner").exists()
+    began, writers = threading.Event(), []
+    real = CE.write_exports
+
+    def write(workspace):
+        writers.append(threading.current_thread())
+        began.set()
+        return real(workspace)
+    monkeypatch.setattr(CE, "write_exports", write)
+    with CE.beside(ws) as done:
+        assert began.wait(10)                    # (already being written while the block works)
+        done()
+        assert len(CE.offered(ws)) == 3
+    with CE.beside(ws) as done:
+        done()
+    assert len(writers) == 1 and writers[0] is not threading.current_thread()
+    CE.clear(ws)
+    monkeypatch.setattr(CE, "free_bytes", lambda: 1.5 * CE.need_bytes(ws))
+    with CE.beside(ws) as done:
+        assert not CE.offered(ws) and len(writers) == 1
+        done()
+        assert writers[1] is threading.current_thread() and len(CE.offered(ws)) == 3
 
 
-def test_each_file_is_its_own_download_and_the_viewer_s_surface_is_not_one(tmp_path, fake_foam):
+def test_files_held_in_memory_are_room_to_take(monkeypatch):
+    from meshpipeline.cad import fork_map
+    from meshpipeline.sandbox import liveness
+    monkeypatch.setattr(fork_map, "limits", lambda: {"free_mb": 1.0})
+    monkeypatch.setattr(liveness, "memory_in_use", lambda: (3 << 30, 16 << 30))
+    assert CE.free_bytes() == 13 << 30
+    monkeypatch.setattr(liveness, "memory_in_use", lambda: None)
+    assert CE.free_bytes() == 1 << 20, "a machine that does not say: the pool's own figure"
+
+
+def test_each_file_is_its_own_download_and_the_viewer_s_surface_is_not_one(tmp_path):
     from meshpipeline.application.artifact_uploader import cfd_export_plan
     ws = _case(tmp_path / "ws")
-    CE.write_exports(ws, bashrc=fake_foam)
+    CE.write_exports(ws)
     job = uuid.uuid4()
     plan = cfd_export_plan(job, ws)
     assert [p.logical_key for p in plan] == ["export_openfoam_case", "export_fluent", "export_ensight"]
@@ -379,7 +196,8 @@ def test_each_file_is_its_own_download_and_the_viewer_s_surface_is_not_one(tmp_p
     assert cfd_export_plan(job, ws) == []
 
 
-def test_the_delivery_offers_the_solver_files_of_the_mesh_delivered_and_no_surface_preview(tmp_path, fake_foam):
+def test_the_delivery_writes_and_offers_the_solver_files_of_the_mesh_delivered_and_no_surface_preview(tmp_path):
+    import io
     import tarfile
 
     from tests.engine_workspaces import build_workspace
@@ -389,17 +207,13 @@ def test_the_delivery_offers_the_solver_files_of_the_mesh_delivered_and_no_surfa
     from meshpipeline.persistence.models import ArtifactType
 
     ws = build_workspace(tmp_path, "snappy", include_optional=False)
-    pm = ws / "constant" / "polyMesh"
-    (pm / "owner").write_text(_OWNER.format(p=12, c=2, f=34, i=20))
-    for n in ("points", "faces", "neighbour"):
-        (pm / n).write_text(f"{n}\n")
-    (pm / "boundary").write_text(_BOUNDARY)
+    made = _case(tmp_path / "made")
+    shutil.copytree(made / "constant" / "polyMesh", ws / "constant" / "polyMesh", dirs_exist_ok=True)
     (ws / SURFACE_MSH).write_text("the boundary the viewer draws")
-    CE.write_exports(ws, bashrc=fake_foam)
 
     def bundle_names(plan):
         b = next(p for p in plan if p.artifact_type is ArtifactType.mesh_bundle)
-        with tarfile.open(b.local_path) as tf:
+        with tarfile.open(fileobj=io.BytesIO(b"".join(b.chunks())), mode="r:gz") as tf:
             return {n.split("/", 1)[1] for n in tf.getnames()}
 
     plan = au._build_plan(uuid.uuid4(), ws, [], "snappy")
@@ -408,8 +222,5 @@ def test_the_delivery_offers_the_solver_files_of_the_mesh_delivered_and_no_surfa
     # Everything carries the solver files too, as an FEA mesh's does (not the case zip: the case is in it)
     names = bundle_names(plan)
     assert {CE.FLUENT_ZIP, CE.ENSIGHT_ZIP} <= names and CE.OPENFOAM_ZIP not in names
-    # an earlier pass's mesh put back: its files are offered nowhere, the bundle included
-    (pm / "boundary").write_text(_BOUNDARY.replace("nFaces 10", "nFaces 11"))
-    plan = au._build_plan(uuid.uuid4(), ws, [], "snappy")
-    assert [p.logical_key for p in plan if p.artifact_type is ArtifactType.mesh] == []
-    assert not ({CE.FLUENT_ZIP, CE.ENSIGHT_ZIP} & bundle_names(plan))
+    with zipfile.ZipFile(ws / CE.FLUENT_ZIP) as zf:
+        assert b"(12 (0 1 1e 0 0))" in zf.read("mesh.msh")

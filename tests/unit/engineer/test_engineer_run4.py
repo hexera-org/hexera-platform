@@ -1,5 +1,5 @@
-# Responsibility: Live run 4's fixes (16 Dec), one test each: the cached prefix stays byte-identical across a talk, a
-# Proceed and a delivered mesh (live run 4: the first reply after every delivery read only the 12k system prompt
+# Responsibility: Fixes (16 Dec), one test each: the cached prefix stays byte-identical across a talk, a
+# Proceed and a delivered mesh (the first reply after every delivery read only the 12k system prompt
 # back and wrote 21k-124k again); a graded ramp owns the faces it crosses (a propeller tip stepped 0.20 -> 0.12 mm in a
 # straight line at a CAD face seam).
 # Boundaries: recorded model replies on synthetic parts (gmsh reads them); the Anthropic request as it is built.
@@ -297,7 +297,7 @@ def _build_after_a_late_message(size_first, size_then):
 
 @pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 def test_a_message_sent_just_before_the_first_build_goes_into_this_mesh(tmp_path):
-    # live run 4: a message sent 6 s after Proceed, before the first build, went to a follow-up run. The run now marks
+    # A message sent 6 s after Proceed, before the first build, went to a follow-up run. The run now marks
     # its first build, reads its messages once more, and claims each for this mesh.
     from tests.unit.engineer import synthetic_parts as SP
     from tests.unit.engineer.recorded import Recorded
@@ -375,7 +375,7 @@ def test_the_checked_reply_is_handed_on_the_moment_reply_accepts_it(tmp_path):
     assert got == ["Yes: 4 mm everywhere is a sound start for this part."] == out.messages
 
 
-def test_the_chat_writes_and_pushes_the_reply_before_the_record_is_stored(tmp_path, monkeypatch):
+def test_the_chat_stores_the_record_then_writes_and_pushes_the_reply_before_the_turn_is_over(tmp_path, monkeypatch):
     import meshpipeline.settings.runtime as rtcfg
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.contracts import chat_push
@@ -392,16 +392,17 @@ def test_the_chat_writes_and_pushes_the_reply_before_the_record_is_stored(tmp_pa
                                                                                                   doing)))
 
     async def _talk(here, **k):
+        (here / "session.json").write_text("{}")
+        assert k["stored"]()                       # (as the turn does before it shows anything: engineer_chat._talk)
         k["on_reply"]("Yes, 4 mm.", "4 mm everywhere", True)
         order.append("turn over")
         return "Yes, 4 mm.", "4 mm everywhere", None, True
     monkeypatch.setattr(EC, "_talk", _talk)
     assert EC.run_talk(session_id="s1", owner_id="u1", key="k1", text="Is 4 mm fine?") == {"status": "done"}
-    # the first sign first (no made-up status line, 20 Dec); the reply written and pushed before the turn's end and
-    # the record's store
+    # the first sign first (no made-up status line, 20 Dec); the record stored, then the reply written and pushed, before
+    # the turn's end (22 Dec: a reply was shown that no record held)
     assert order[0] == ("pushed", "thinking", "") and order[1] == ("written", "thinking", None)
-    assert order[2:5] == [("written", "done", "Yes, 4 mm."), ("pushed", "done", ""), "turn over"]
-    assert order.index("record stored") > order.index("turn over")
+    assert order[2:6] == ["record stored", ("written", "done", "Yes, 4 mm."), ("pushed", "done", ""), "turn over"]
 
 
 # --------------------------------------------------------------- 4. a part checked before it was FEA gets its walls

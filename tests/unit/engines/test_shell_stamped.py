@@ -188,7 +188,6 @@ def _run(ws: Path, step: Path, monkeypatch=None, **switches) -> tuple[dict, np.n
     return rec, shortest
 
 
-@pytest.mark.skip(reason="pre-existing on main since #620, SHMESH-140 - see #663")
 def test_a_beaded_sheets_fillets_close_and_its_elements_keep_over_the_shortest_edge(tmp_path, sheet, monkeypatch):
     from meshpipeline.engines.gmsh import shell_quadqs as SQQ
 

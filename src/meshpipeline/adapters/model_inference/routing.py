@@ -16,6 +16,7 @@ from typing import Any
 
 from meshpipeline.contracts import inference_telemetry as telemetry
 from meshpipeline.contracts import model_capacity as capacity
+from meshpipeline.contracts import progress_clock
 from meshpipeline.contracts.event_stream import StaleExecutionPublish
 from meshpipeline.contracts.execution_guard import StaleWorkerFenced
 from meshpipeline.contracts.inference_telemetry import InferenceCall
@@ -226,7 +227,8 @@ async def execute(
             # eligible - so the caller gets a failure marker, not a crashed agent node.
             _admission_error = ""
             try:
-                lease = await capacity.acquire(target.domain.key, budget, queue_wait)
+                with progress_clock.waiting(queue_wait):
+                    lease = await capacity.acquire(target.domain.key, budget, queue_wait)
             except _NEVER_SWALLOWED:
                 raise
             except Exception as exc:  # noqa: BLE001 - becomes an admission refusal below
@@ -330,7 +332,9 @@ async def _attempt_target(route, target, invoke, classify, budget: _Budget):
                     f"route deadline {route.total_deadline_s}s exhausted after {attempt} attempt(s)",
                     attempt, usage, time.monotonic() - t0, started, cause)
         try:
-            result, usage = await asyncio.wait_for(invoke(target), timeout=attempt_timeout)
+            # (the job goes on while the call is in flight, for at most its own limit: contracts/progress_clock)
+            with progress_clock.waiting(attempt_timeout):
+                result, usage = await asyncio.wait_for(invoke(target), timeout=attempt_timeout)
             return result, None, "", attempt + 1, usage, time.monotonic() - t0, started, None
         except asyncio.CancelledError:
             # Never swallowed: the pipeline cancels on its own deadlines and must keep doing so.
@@ -366,7 +370,7 @@ def describe_failure(exc: BaseException, *, limit: int = 240) -> str:
     status the provider answered with (when it answered), and the provider's own message -
     trimmed, and with anything shaped like a credential masked.
 
-    This used to be the type name alone. Job 4f18812f's review died on DeepInfra's HTTP 402 "You
+    This used to be the type name alone. A job's review died on DeepInfra's HTTP 402 "You
     need positive balance to do inference" - the account had run dry - and everything past the
     category was reduced to "APIStatusError". A 4xx is terminal and never retried, so its message
     is the only account of what the provider refused, and it has to survive into the log."""

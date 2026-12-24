@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 import numpy as np
 import pytest
@@ -36,7 +37,6 @@ def lying(tmp_path_factory):
 
 def _route(cad, run):
     r = GmshFea(cad, threads=2)
-    r.spots = True
     r.scene(run)
     return r
 
@@ -120,12 +120,12 @@ def test_a_script_meshes_the_spots_faces_and_nothing_else(fixed):
     for d, t in a["entities"].tolist():
         if d == 2 and t != int(f[1:]):
             assert np.allclose(np.sort(_of(a, t), axis=0), np.sort(_of(b, t), axis=0)), t
-    # a script that moves off the CAD is refused with why
+    # a point far off the CAD is put on it; where the mesh then folds over, the script is refused with both
     r = route.build(run, "b6", [*SIZE, *fixes, {
         "id": "C4", "op": "fix_spot", "base": "b2", "how": "script", "faces": [f],
         "code": "gmsh.model.mesh.generate(2)\nn = gmsh.model.mesh.getNodes(2, FACES[0])[0]\n"
                 "gmsh.model.mesh.setNode(int(n[0]), [20, 20, -3], [])"}])
-    assert not r.ok and "leaves" in r.error, r.error
+    assert not r.ok and "1 point(s) of" in r.error and "stood up to 3 mm off it" in r.error and "folds over" in r.error, r.error
     assert SPOT.read(run / "builds" / "b6")["kind"] == "fix"
 
 
@@ -147,6 +147,11 @@ def test_a_mesher_that_died_names_the_faces_it_was_on(tmp_path):
     at = SPOT.read(tmp_path)
     assert (at["kind"], at["faces"], at["parts"]) == ("crash", ["F4", "F9"], ["P1", "P2"])
     assert at["at_mm"] == [[1, 2, 3], [4, 5, 6]] and "one of them" in at["why"]
+    (tmp_path / "build.log").write_text(log + "Info    : Done meshing 2D (Wall 2s, CPU 2s)\n")
+    after = SPOT.from_log(tmp_path, "gmsh was silent for 302 s", threads=2)          # (not one of the faces it had finished)
+    assert after.faces == [] and str(after) == "the mesher stopped after it had meshed every face: gmsh was silent for 302 s"
+    (tmp_path / "build.log").write_text(log + "Info    : Done meshing 2D\n" + log)          # (the next body's faces)
+    assert SPOT.from_log(tmp_path, "segfault", threads=2).faces == [4, 9]
     (tmp_path / "build.log").write_text(log + "Info    : Done meshing 2D\nfilling: P1 P2\n")
     assert SPOT.from_log(tmp_path, "segfault", threads=2).parts == [1, 2]
     quiet = SPOT.from_log(tmp_path, "no word for 300 s", threads=2, quiet=[9])
@@ -189,12 +194,10 @@ def _again(s, bid, surface=0, **k):
 
 def test_a_way_not_tried_yet_is_never_refused_however_many_came_before(lying, tmp_path):
     s = _opus(lying, tmp_path)
-    assert "did not stop" in s._t_fix_spot({"how": "apart", "parts": ["P2"], "why": "x"}, None)["refused"]
+    assert "no build has stopped or left a mesh yet" in s._t_fix_spot({"how": "apart", "parts": ["P2"], "why": "x"}, None)["refused"]
     _again(s, "b1")
     # twenty fixes that change nothing at all: the same faces, the same count, the same surface
-    ways = [{"how": "apart", "parts": ["P2"]}, {"how": "size"}] \
-        + [{"how": "again", "by": m} for m in ("delaunay", "hxt", "frontal")] \
-        + [{"how": "size", "faces": ["F8"], "size_mm": 1.0 + i} for i in range(15)]
+    ways = [{"how": "size", "faces": ["F8"], "size_mm": 1.0 + i} for i in range(20)]
     for i, way in enumerate(ways, 2):
         got = s._t_fix_spot({**way, "why": "x"}, None)
         assert got.get("next") == "build", (i, way, got)
@@ -261,7 +264,7 @@ def test_every_pair_is_measured_and_told_on_its_own(bearing, tmp_path):
     on, off = ([p for p in at["pairs"] if p["touch_in_the_cad"] is x] for x in (True, False))
     assert len({tuple(p["parts"]) for p in on}) == 14 and all(len(p["parts"]) == 2 for p in on), at["pairs"]
     assert off and all(len(p["parts"]) == 1 for p in off) and not at["they_touch_in_the_cad"], off
-    assert "no finer size frees those" in at["why"]
+    assert "so those cross at every size" in at["why"] and all(p["radius_mm"] > 0 for p in at["places"]) and len(at["all_mm"]) == at["count"] == sum(p["how_many"] for p in at["places"])
     # the finer size frees the one it can, and leaves the others to be filled apart
     assert not route.build(tmp_path, "b2", [*size, {"id": "C3", "op": "fix_spot", "base": "b1", "how": "finer"}]).ok
     now = SPOT.read(tmp_path / "builds" / "b2")
@@ -335,13 +338,6 @@ def test_finer_changes_only_the_faces_that_cross(tmp_path):
     assert far and all(np.allclose(np.sort(_of(a, t), axis=0), np.sort(_of(b, t), axis=0)) for t in far)
 
 
-def test_a_build_without_opus_still_gets_itself_through(lying, tmp_path):
-    route = GmshFea(lying, threads=2)
-    route.scene(tmp_path)
-    r = route.build(tmp_path, "b1", SIZE)
-    assert r.ok and SPOT.read(tmp_path / "builds" / "b1") is None, r.error
-
-
 def test_a_local_repair_works_on_a_build_with_a_spot_fixed_and_a_refused_one_is_no_spot(fixed):
     """22 Dec: a build finished after a spot fix still held weak elements; a local repair works on it as on any other."""
     route, run, _r = fixed
@@ -352,6 +348,164 @@ def test_a_local_repair_works_on_a_build_with_a_spot_fixed_and_a_refused_one_is_
     assert r.ok, r.error
     r = route.build(run, "r2", [*controls, {**here, "base": "b99"}])
     assert not r.ok and "rework could not run" in r.error and SPOT.read(run / "builds" / "r2") is None
+
+
+# ------------------------------------------------------------------------- the surface made without gmsh's own faces
+
+@pytest.fixture(scope="module")
+def holed(tmp_path_factory):
+    """A 60 x 40 x 10 mm block with a 6 mm hole through it, as CAD and as the triangles of it."""
+    import gmsh
+    d = tmp_path_factory.mktemp("holed")
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        occ = gmsh.model.occ
+        occ.cut([(3, occ.addBox(0, 0, 0, 60, 40, 10))], [(3, occ.addCylinder(15, 20, -1, 0, 0, 12, 3))])
+        occ.synchronize()
+        gmsh.write(str(d / "holed.step"))
+        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 24)
+        gmsh.model.mesh.generate(2)
+        gmsh.write(str(d / "holed.stl"))
+    finally:
+        gmsh.finalize()
+    return d
+
+
+def _edges(run, build, at, r):
+    """The mean edge of the surface triangles within `r` of `at`, and of the rest."""
+    import gmsh
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.open(str(run / "builds" / build / "mesh.msh"))
+        tags, xyz, _ = gmsh.model.mesh.getNodes()
+        row = np.zeros(int(tags.max()) + 1, dtype=int)
+        row[tags.astype(int)] = np.arange(len(tags))
+        p = xyz.reshape(-1, 3)[row[gmsh.model.mesh.getElementsByType(2)[1].astype(int)]].reshape(-1, 3, 3)
+    finally:
+        gmsh.finalize()
+    long, far = np.linalg.norm(p - np.roll(p, 1, axis=1), axis=2).mean(axis=1), np.linalg.norm(p.mean(axis=1) - at, axis=1)
+    return float(long[far < r].mean()), float(long[far > 3 * r].mean())
+
+
+@pytest.mark.parametrize("name", ["holed.step", "holed.stl"])
+def test_opus_has_the_surface_made_without_gmshs_faces_at_the_sizes_asked(holed, tmp_path, name):
+    from meshpipeline.cad.alpha_wrap import remesh as MMG
+    if not MMG.mmgs_binary():
+        pytest.skip("the surface remesher is not on this machine")
+    route = _route(str(holed / name), tmp_path)
+    fine = {"id": "C3", "op": "size", "where": [{"sphere": [50, 20, 10, 4]}], "size_mm": 0.8}
+    asked = {"id": "C4", "op": "fix_spot", "base": "b0", "how": "resurface", "surface": "remeshed"}
+    r = route.build(tmp_path, "b1", [*SIZE, fine, asked])
+    assert r.ok, r.error
+    assert any("meshed again" in n for n in r.notes), r.notes
+    near, rest = _edges(tmp_path, "b1", [50, 20, 10], 3.0)
+    assert near < 1.3 and rest > 2.0, (near, rest)                      # (the finer size the user asked is in it)
+    # what Opus sets in place of what is measured on the part is used as said
+    r = route.build(tmp_path, "b2", [*SIZE, {**asked, "distance_mm": 0.05, "fold_deg": 40.0}])
+    log = (tmp_path / "builds" / "b2" / "build.log").read_text()
+    assert r.ok and "0.05 to 0.05 mm off, folds over 40 deg kept" in log, (r.error, log[-2000:])
+    assert log.count("surface remesh: ") - log.count("surface remesh: not used") == 1
+
+
+def test_a_surface_that_cannot_be_made_the_way_asked_stops_and_says_so(holed, tmp_path):
+    route = _route(str(holed / "holed.step"), tmp_path)
+    r = route.build(tmp_path, "b1", [*SIZE, {"id": "C3", "op": "fix_spot", "base": "b0", "how": "resurface",
+                                             "surface": "as_drawn", "distance_mm": 0.1}])
+    # (the CAD kernel's own triangles close, but are no mesh: filled as asked or refused, never swapped for another way)
+    assert r.ok or "stopped at one spot" in r.error, r.error
+    assert not list((tmp_path / "builds" / "b1").glob("build_*.log"))
+
+
+def test_a_resurface_that_comes_to_nothing_is_a_fix_that_did_not_work(holed, tmp_path, monkeypatch):
+    """(Opus's next fix then goes on from the surface before it, with this one taken off.)"""
+    from meshpipeline.engineer.routes import gmsh_fea as R
+    said = R._no_surface("no surface", ValueError("it does not close"))
+    assert isinstance(said, SPOT.Stopped) and said.kind == "fix" and "it does not close" in str(said)
+    # a place to open again, and no surface kept from the build before
+    monkeypatch.setattr(SPOT, "resurfaced", lambda *_a: {"surface": "mended", "folder": str(tmp_path), "places": [[0, 0, 0]]})
+    r = _route(str(holed / "holed.stl"), tmp_path).build(
+        tmp_path, "b1", [*SIZE, {"id": "C3", "op": "fix_spot", "base": "b0", "how": "resurface", "surface": "mended"}])
+    assert not r.ok and SPOT.read(tmp_path / "builds" / "b1")["kind"] == "fix" and "did not work" in r.error
+
+
+def test_what_a_resurface_may_say():
+    ok = {"op": "fix_spot", "how": "resurface", "surface": "wrapped", "distance_mm": 2.0}
+    assert SPOT.problems(ok) == []
+    assert "surface" in SPOT.problems({**ok, "surface": "nicer"})[0]
+    assert SPOT.problems({**ok, "distance_mm": 0}) == ["distance_mm: above 0"]
+    assert SPOT.problems({**ok, "fold_deg": 200}) == ["fold_deg: between 0 and 180"]
+
+
+def test_a_surface_is_opened_again_where_the_volume_stopped_only_at_the_same_sizes(tmp_path):
+    made = {"id": "C3", "op": "fix_spot", "base": "b0", "how": "resurface", "surface": "remeshed", "distance_mm": 0.2}
+    d = tmp_path / "builds" / "b1"
+    d.mkdir(parents=True)
+    (d / "job.json").write_text(json.dumps({"controls": [*SIZE, made]}))
+    (d / "build.log").write_text("Info    : two facets intersect at point ( 1.5 , -2 , 3e-1 )\n")
+    mend = {"id": "C4", "op": "fix_spot", "base": "b1", "how": "resurface", "surface": "mended"}
+    assert SPOT.resurfaced(tmp_path, SIZE) is None
+    assert SPOT.resurfaced(tmp_path, [*SIZE, made]) == {"surface": "remeshed", "distance_mm": 0.2}
+    assert SPOT.resurfaced(tmp_path, [*SIZE, made, mend]) == {"surface": "mended", "folder": str(d),
+                                                              "places": [[1.5, -2.0, 0.3]]}
+    other = [SIZE[0], {**SIZE[1], "size_mm": 5.0}]
+    assert SPOT.resurfaced(tmp_path, [*other, made, mend]) == {"surface": "remeshed", "distance_mm": 0.2}
+
+
+def test_a_crossing_is_cut_out_of_the_kept_surface_when_opus_says_so():
+    import gmsh
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.addBox(0, 0, 0, 60, 40, 2)
+        gmsh.model.occ.synchronize()
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 3)
+        gmsh.model.mesh.generate(2)
+        with pytest.raises(RuntimeError, match="no crossing"):
+            SPOT.fix(gmsh, {"how": "cut_out"}, cores=1)
+        top = max((t for _d, t in gmsh.model.getEntities(2)), key=lambda t: gmsh.model.occ.getCenterOfMass(2, t)[2])
+        tags, xyz, _uv = gmsh.model.mesh.getNodes(2, top)
+        k = int(np.argmin(np.linalg.norm(np.reshape(xyz, (-1, 3)) - [30, 20, 2], axis=1)))
+        gmsh.model.mesh.setNode(int(tags[k]), [*np.reshape(xyz, (-1, 3))[k][:2], -1.0], [])      # through the bottom
+        assert "cut out and closed again" in SPOT.fix(gmsh, {"how": "cut_out"}, cores=1)
+        SPOT.check(gmsh)
+    finally:
+        gmsh.finalize()
+    assert SPOT.problems({"op": "fix_spot", "how": "cut_out"}) == []
+
+
+def test_a_slit_cut_away_whole_leaves_its_faces_a_triangle_and_the_part_fills(monkeypatch):
+    """A hinge (22 Dec): both faces of a slit of no width went with the cut. They were meshed again as if the mesher had not
+    reached them, and the build died; left empty, no volume mesher fills the part."""
+    import gmsh
+
+    from meshpipeline.engineer import surface_cross as CROSS
+    from meshpipeline.engineer import surface_refill as FILL
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.addBox(0, 0, 0, 60, 40, 20)
+        gmsh.model.occ.synchronize()
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 6)
+        gmsh.model.mesh.generate(2)
+        monkeypatch.setattr(FILL, "crossing_pairs", lambda X, T: np.array([[0, 1]]))
+        monkeypatch.setattr(FILL, "mend", lambda X, t, f, locked: (t, np.where(f == 5, 6, f), {"spots": 1, "cut_share": 0.01}))
+        said = SPOT.fix(gmsh, {"how": "cut_out"}, cores=1)
+        assert "F5 had no width there and keep one triangle each" in said and "not reached" not in said
+        assert not SPOT.empty(gmsh) and sum(len(e) for e in gmsh.model.mesh.getElements(2, 5)[1]) == 1
+        # (the segments two triangles left go with a cut: another face meshed again after it takes nothing from its neighbours)
+        gmsh.model.mesh.removeElements(1, 1)
+        kept = {f: sum(len(e) for e in gmsh.model.mesh.getElements(2, f)[1]) for f in (2, 4, 5, 6)}
+        far = next(f for f in range(1, 7) if 1 not in {abs(c) for _d, c in gmsh.model.getBoundary([(2, f)])} and f not in (5, 6))
+        CROSS.again(gmsh, [(2, far)])
+        assert {f: sum(len(e) for e in gmsh.model.mesh.getElements(2, f)[1]) for f in kept if f != far} \
+            == {f: n for f, n in kept.items() if f != far} and not SPOT.empty(gmsh)
+        gmsh.option.setNumber("Mesh.Algorithm3D", 10)
+        gmsh.model.mesh.generate(3)
+        assert any(len(e) for e in gmsh.model.mesh.getElements(3)[1])
+    finally:
+        gmsh.finalize()
 
 
 @pytest.fixture(scope="module")
@@ -418,7 +572,7 @@ def test_a_part_read_from_triangles_goes_on_from_its_surface_too(stl, tmp_path, 
         assert CROSS.find(gmsh)["count"] == 0 and gmsh.model.getEntities() == ents
         PREP.generate_volumes(gmsh)
         assert gmsh.model.mesh.getElementsByType(4)[0].size
-        with pytest.raises(RuntimeError, match="read from triangles"):
+        with pytest.raises(RuntimeError, match="as triangles alone"):
             SPOT.fix(gmsh, {"how": "script", "faces": [f"F{big}"], "code": "pass"}, cores=1)
     finally:
         gmsh.finalize()
@@ -560,9 +714,8 @@ def test_opus_is_told_when_its_finer_mesh_itself_fails(stopped, monkeypatch):
             raise KeyError(2357)
         monkeypatch.setattr(CROSS, "mend", dies)
         with pytest.raises(SPOT.Stopped, match="this fix did not work .KeyError: 2357") as got:
-            ROUTE._uncross(gmsh, [], None, True)
+            ROUTE._uncross(gmsh, [], None)
         assert got.value.kind == "fix" and len(gmsh.model.mesh.getNodes()[0]) == n and not SPOT.empty(gmsh)
-        ROUTE._uncross(gmsh, [], None, False)       # (without Opus: the volume mesher judges the surface as it is)
     finally:
         gmsh.finalize()
 
@@ -611,12 +764,221 @@ def test_a_file_with_no_solid_is_told_before_it_is_meshed_with_where_its_faces_a
     assert len(rim) == 5 and set(got.value.faces) == beside and all(abs(p[2] - 10) < 1e-6 for p in got.value.at)
 
 
-def test_each_stop_offers_only_what_can_work_there():
-    """An open surface is meshed again at its faces; a file with no solid has nothing to mesh; a script is given CAD."""
+def test_faces_that_only_lie_edge_on_edge_are_told_by_the_edges_really_open(g):
+    """An IGES gives every face its own edges: only those no other face runs along are open."""
+    occ = g.model.occ
+    box = occ.addBox(0, 0, 0, 20, 10, 5)
+    occ.synchronize()
+    faces = [t for _d, t in g.model.getBoundary([(3, box)], oriented=False)]
+    apart = [occ.copy([(2, t)])[0][1] for t in faces]
+    occ.remove([(3, box)], recursive=True)
+    occ.synchronize()
+    assert not g.model.getEntities(3) and len(g.model.getEntities(1)) == 24
+    with pytest.raises(SPOT.Stopped, match="the faces do close"):
+        SPOT.solid(g)
+    # (and when a curve cannot be projected on: an IGES may draw it on its face alone)
+    class Flat:
+        def __getattr__(self, name):
+            return getattr(g.model, name)
+
+        def getClosestPoint(self, *_a):  # noqa: N802 - gmsh's own name
+            raise RuntimeError("OpenCASCADE curve is null in projection")
+    c = g.model.getEntities(1)[0][1]
+    mid = np.reshape(g.model.occ.getCenterOfMass(1, c), (1, 3))
+    assert SPOT._off_curve(Flat(), c, mid, {})[0] < 1e-9
+    away = mid + [[30.0, 40.0, 50.0]]
+    assert SPOT._off_curve(Flat(), c, away, {})[0] == pytest.approx(SPOT._off_curve(g.model, c, away, {})[0])
+    lone = {c: np.reshape(g.model.getValue(1, c, np.linspace(*(float(v[0]) for v in g.model.getParametrizationBounds(1, c)), 3)), (-1, 3))
+            for _d, c in g.model.getEntities(1)}
+    assert SPOT._met(Flat(), lone) == SPOT._met(g.model, lone) == set(lone)
+    top = next(t for t in apart if g.model.getBoundingBox(2, t)[2] > 4)
+    occ.remove([(2, top)], recursive=True)
+    occ.synchronize()
+    with pytest.raises(SPOT.Stopped, match="4 of their 20 edges") as got:
+        SPOT.solid(g)
+    assert len(got.value.faces) == 4 and all(abs(p[2] - 5) < 1e-6 for p in got.value.at)
+
+
+def test_every_stop_offers_every_way_and_says_as_a_fact_what_cannot_run_there():
+    """An open surface is meshed again at its faces; a file with no solid has no part to size; a script always runs."""
     hole = {"kind": "open", "why": "open at 3 edges", "faces": ["F7"], "parts": ["P1", "P2"], "at_mm": [[0, 0, 0]], "surface_kept": True}
     got = SPOT.ways(hole)
-    assert set(got) == {"size", "again", "repair", "script"} and "size_mm" in got["size"].needs and set(got["again"].by) == set(SPOT.MESHERS)
-    none = {"kind": "no_solid", "why": "70 faces but no solid", "faces": ["F1"], "parts": [], "at_mm": []}
-    assert set(SPOT.ways(none)) == {"repair"} and "read_cad_again" in SPOT.ways(none)["repair"].says
-    stl = {"kind": "volume", "why": "no elements", "faces": [], "parts": ["P1"], "surface_kept": True, "read_from_triangles": True}
-    assert "script" not in SPOT.ways(stl) and "again" in SPOT.ways(stl)
+    every = set(got)
+    assert {"size", "script", "repair"} <= every and "size_mm" in got["size"].needs and not got["size"].cannot
+    none = SPOT.ways({"kind": "no_solid", "why": "70 faces but no solid", "faces": ["F1"], "parts": [], "at_mm": []})
+    assert set(none) == every
+    assert none["size"].cannot == "the file has no solid yet, so no part to do it on" and none["script"].needs == ("code",)
+    stl = SPOT.ways({"kind": "volume", "why": "no elements", "faces": [], "parts": ["P1"], "surface_kept": True, "read_from_triangles": True})
+    assert set(stl) == every and not stl["script"].cannot and "discrete surface" in stl["script"].says
+
+
+def test_parts_are_filled_apart_where_there_are_parts():
+    raw = {"kind": "volume", "faces": ["F7"], "parts": ["P1", "P2"], "at_mm": [[0, 0, 0]], "surface_kept": True}
+    assert not SPOT.ways(raw)["apart"].cannot and SPOT.ways({**raw, "parts_in_all": 1})["apart"].cannot == "this file is one part"
+
+
+def test_a_filler_is_offered_once_the_surface_stands():
+    hole = {"kind": "open", "faces": ["F7"], "parts": ["P1"], "at_mm": [[0, 0, 0]], "surface_kept": True}
+    assert set(SPOT.ways(hole)["again"].by) == set(SPOT.MESHERS) and "hxt" in SPOT.ways({**hole, "kind": "volume"})["again"].by
+
+
+def test_crossings_are_cut_out_of_a_whole_surface():
+    crossing = {"kind": "crossing", "faces": ["F7"], "parts": ["P1"], "at_mm": [[0, 0, 0]]}
+    assert SPOT.own({"how": "cut_out", "why": "a sliver"}, crossing) == {"op": "fix_spot", "how": "cut_out"}
+    assert "still missing" in SPOT.ways({**crossing, "kind": "open"})["cut_out"].cannot
+
+
+@pytest.mark.parametrize("raw", [
+    {"kind": k, "faces": f, "parts": ["P1", "P2"], "at_mm": [[0, 0, 0]], "surface_kept": True, **more,
+     "pairs": [{"faces": ["F1", "F2"], "touch_in_the_cad": True, "parts": p, "at_mm": [0, 0, 0], "crossings": 3}]}
+    for k in ("crossing", "surface", "volume", "open", "no_solid", "quiet") for f in ([], ["F1", "F2"]) for p in (["P1"], ["P1", "P2"])
+    for more in ({}, {"surface_made": "remeshed"}, {"read_from_triangles": True})])
+def test_a_stop_tells_facts_and_never_names_the_answer(raw):
+    """Areen, 22 Dec: where it is, why, what a finer size does there and what each way does; which one is right is for Opus."""
+    told = FX.told(raw, SPOT.step(raw), SPOT.ways(raw), (), {})
+    said = json.dumps([told["ways"], told.get("ways_not_now")]).lower()
+    for answer in ("right for", "right when", "fill their parts", "another way", "often takes", "awkward", "or resurface", "read_cad_again"):
+        assert answer not in said, (answer, said)
+    if raw["kind"] == "crossing" and not raw.get("surface_made"):
+        assert "they cross at every size, so finer changes nothing there" in said and "f1 and f2" in said
+
+
+def test_opus_is_offered_a_surface_without_gmshs_faces_and_a_mended_one_only_of_a_surface_made_so():
+    from meshpipeline.contracts import fix_spot as FX
+    raw = {"kind": "surface", "why": "F7 has no mesh", "faces": ["F7"], "parts": ["P1"], "at_mm": [[0, 0, 0]]}
+    ways = SPOT.ways(raw)
+    assert ways["resurface"].by == ("remeshed", "as_drawn", "wrapped")
+    ask = {"how": "resurface", "by": "wrapped", "more": {"distance_mm": 2.0}, "why": "its triangles cross everywhere"}
+    assert FX.wrong(ask, ways) == "" and FX.wrong({**ask, "by": "mended"}, ways)
+    assert SPOT.own(ask, raw) == {"op": "fix_spot", "how": "resurface", "surface": "wrapped", "distance_mm": 2.0}
+    with pytest.raises(ValueError, match="distance_mm"):
+        SPOT.own({**ask, "more": {"distance_mm": -1}}, raw)
+    made = SPOT.ways({**raw, "kind": "volume", "surface_made": "remeshed"})
+    assert "mended" in made["resurface"].by and "mended" in made["resurface"].says
+    crossing = {**raw, "kind": "crossing"}
+    assert SPOT.own({"how": "cut_out", "why": "a sliver"}, crossing) == {"op": "fix_spot", "how": "cut_out"} and "cut_out" in SPOT.ways(crossing)
+
+
+# ------------------------------------------------------------------------------ gmsh dies while it meshes faces side by side
+
+CRASHES = """
+import os, sys
+from meshpipeline.engineer import gmsh_prep as PREP
+from meshpipeline.engineer.routes import gmsh_fea as R
+real = PREP.make_surface
+
+def dies(gmsh):
+    if gmsh.option.getNumber("Mesh.MaxNumThreads2D") == 1:
+        return real(gmsh)
+    print("Info    : Meshing 2D...")
+    print("Info    : [  0%] Meshing surface 1 (Plane, Frontal-Delaunay)")
+    print("Info    : [ 20%] Meshing surface 2 (Plane, Frontal-Delaunay)")
+    print("Info    : [100%] 8-| Splitting those edges and trying again - level 6", flush=True)
+    os._exit(139)
+
+PREP.make_surface = dies
+sys.exit(R.main(sys.argv))
+"""
+
+
+def test_a_crash_with_faces_side_by_side_is_a_stop_and_one_at_a_time_goes_on_from_the_edges(holed, tmp_path, monkeypatch):
+    from meshpipeline.engineer.routes import gmsh_fea as R
+    (tmp_path / "gmsh_that_dies.py").write_text(CRASHES)
+    monkeypatch.setenv("PYTHONPATH", f"{tmp_path}:{os.environ.get('PYTHONPATH', '')}")
+    monkeypatch.setattr(R, "MODULE", "gmsh_that_dies")
+    monkeypatch.setattr(R, "machine_cpus", lambda: 4)
+    route = _route(str(holed / "holed.step"), tmp_path)
+    ran = []
+    real = GmshFea._build_once
+    monkeypatch.setattr(GmshFea, "_build_once", lambda self, *a, **k: (ran.append(a[1]), real(self, *a, **k))[1])
+    r = route.build(tmp_path, "b1", SIZE)
+    folder = tmp_path / "builds" / "b1"
+    stop = SPOT.read(folder)
+    assert not r.ok and "stopped at one spot" in r.error and ran == ["b1"]          # (no second build by itself)
+    assert stop["kind"] == "crash" and stop["faces"] == ["F1", "F2"], stop
+    assert stop["faces_meshed_at_once"] == 4 and "split edges" in stop["just_before"] and stop["edges_kept"]
+    ways = SPOT.ways(stop)
+    assert not ways["one_by_one"].cannot and not ways["script"].cannot
+    asked = {"id": "C3", "base": "b1", **SPOT.own({"how": "one_by_one", "why": "x"}, stop)}
+    assert not SPOT.problems(asked)
+    r = route.build(tmp_path, "b2", [*SIZE, asked])
+    assert r.ok and ran == ["b1", "b2"], r.error
+    assert any("edges of the build that stopped were kept" in n for n in r.notes), r.notes
+    with np.load(folder / SPOT.EDGES) as a, np.load(tmp_path / "builds" / "b2" / SPOT.EDGES) as b:
+        assert np.array_equal(a["xyz"], b["xyz"])
+    # another size makes other edges: the part's faces and edges are then made from nothing, one face at a time
+    assert SPOT.edges_from(tmp_path, [SIZE[0], {**SIZE[1], "size_mm": 5.0}, asked]) is None
+    assert SPOT.one_by_one([asked]) and not SPOT.one_by_one(SIZE)
+
+
+def test_the_way_one_at_a_time_is_told_with_the_fact_when_it_cannot_run():
+    crash = {"kind": "crash", "faces": ["F1", "F2"], "faces_meshed_at_once": 2}
+    assert not SPOT.ways(crash)["one_by_one"].cannot
+    assert "already" in SPOT.ways({**crash, "faces_meshed_at_once": 1})["one_by_one"].cannot
+    assert "every face is meshed" in SPOT.ways({"kind": "volume", "parts": ["P1"], "surface_kept": True})["one_by_one"].cannot
+
+
+def test_edges_meshed_first_give_the_same_surface(g):
+    def surface(first: bool):
+        g.clear()
+        g.model.occ.cut([(3, g.model.occ.addBox(0, 0, 0, 40, 30, 8))], [(3, g.model.occ.addCylinder(20, 15, -1, 0, 0, 10, 5))])
+        g.model.occ.synchronize()
+        g.option.setNumber("Mesh.MeshSizeMax", 3)
+        if first:
+            g.model.mesh.generate(1)
+        g.model.mesh.generate(2)
+        return np.asarray(g.model.mesh.getNodes()[1])
+    assert np.array_equal(surface(False), surface(True))
+
+
+def test_a_surface_filled_as_it_stands_is_told_where_it_crosses(g, monkeypatch):
+    """Another filler on the same surface: Opus asked for that surface, and what is wrong with it is still measured."""
+    from meshpipeline.engineer import gmsh_prep as PREP
+    from meshpipeline.engineer.routes import gmsh_fea as R
+    g.model.occ.addBox(0, 0, 0, 10, 10, 10)
+    g.model.occ.addBox(5, 5, 5, 10, 10, 10)
+    g.model.occ.synchronize()
+    g.option.setNumber("Mesh.MeshSizeMax", 4)
+    monkeypatch.setattr(PREP, "generate_volumes", lambda _g: None)
+    monkeypatch.setattr(SPOT, "filled", lambda _g: None)
+    with pytest.raises(SPOT.Stopped, match="crosses itself"):
+        R._volume(g, 1.0, [], None, None)
+    notes: list[str] = []
+    R._volume(g, 1.0, notes, None, None, as_is=True)
+    assert len(notes) == 1 and "crosses itself" in notes[0] and "as it stands, as asked" in notes[0]
+
+
+def test_a_script_for_named_faces_has_the_stop_and_its_points_off_the_cad_are_put_on_it():
+    import gmsh
+
+    from meshpipeline.sandbox import picture_jail as JAIL
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.occ.addBox(0, 0, 0, 4, 3, 1)
+        gmsh.model.occ.synchronize()
+        gmsh.option.setNumber("Mesh.MeshSizeMax", 0.8)
+        gmsh.model.mesh.generate(2)
+        top = next(t for _d, t in gmsh.model.getEntities(2) if gmsh.model.occ.getCenterOfMass(2, t)[2] > 0.99)
+        fix = {"how": "script", "faces": [f"F{top}"], "code": """
+gmsh.model.mesh.generate(2)
+n, x, _ = gmsh.model.mesh.getNodes(2, FACES[0])
+gmsh.model.mesh.setNode(n[0], [x[0], x[1], x[2] + 0.02], [])
+print("the stop said", SPOT["why"], SPOT["at_mm"], "x" * 900)
+"""}
+        said = SPOT.fix(gmsh, fix, cores=1, stop={"why": "it crosses itself", "at_mm": [[1, 2, 1]]})
+        assert "the stop said it crosses itself [[1, 2, 1]]" in said and "x" * 900 in said
+        assert f"1 point(s) of F{top} stood up to 0.02 mm off it, the furthest near (" in said and "were put on it" in said
+        with pytest.raises(JAIL.Refused) as no:
+            SPOT.fix(gmsh, {**fix, "code": "print('here')\n1/0"}, cores=1)
+        assert "ZeroDivisionError" in str(no.value) and "here" in str(no.value) and not no.value.ours
+    finally:
+        gmsh.finalize()
+
+
+def test_a_fault_of_ours_round_a_script_for_named_faces_is_told_as_ours(monkeypatch):
+    from meshpipeline.sandbox import picture_jail as JAIL
+    monkeypatch.setattr(SPOT, "_script_on", lambda *a: {}["a"])
+    with pytest.raises(JAIL.Refused, match="our check failed, your result was not judged: KeyError") as no:
+        SPOT.scripted(None, [1], "pass", 1)
+    assert no.value.ours

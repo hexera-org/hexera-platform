@@ -58,8 +58,8 @@ window.fetch = (u, o) => {
     const body = JSON.parse(o.body); window.__calls.push({url: s, body});
     return Promise.resolve(json({kind: body.action === 'accept' ? 'accepted' : 'left'}));
   }
-  if (s.endsWith('/review/run')) { window.__calls.push({url: s, body: null});
-    return Promise.resolve(json({job_id: 'j', status: 'pending', directives: 1}, 202)); }
+  if (s.endsWith('/review/card')) { window.__calls.push({url: s, body: null});
+    return Promise.resolve(json({job_id: 'j', status: 'on_card'})); }
   if (s.endsWith('/review')) return Promise.resolve(json(REVIEW));
   return real(u, o);
 };
@@ -127,7 +127,7 @@ def test_more_than_three_like_changes_are_answered_as_approvals_never_as_fixes(l
     live.evaluate("(async () => {" + prelude + """
       const { openReview } = await import('/static/js/review/review.js');
       window.__done = [];
-      await openReview('""" + JOB + """', {onRun: (r) => window.__done.push(r)});
+      await openReview('""" + JOB + """', {onCard: () => window.__done.push(1)});
     })()""")
     live.wait_for("!!document.querySelector('.rv .rv-item')", what="the sampled change")
     live.evaluate("document.querySelector('.rv-do').click()")
@@ -144,8 +144,8 @@ def test_more_than_three_like_changes_are_answered_as_approvals_never_as_fixes(l
     calls = live.evaluate("window.__calls")
     assert [(c["body"] or {}).get("action") for c in calls] == ["accept", "apply_all"], calls
     live.evaluate("document.querySelector('.rv-run').click()")
-    live.wait_for("window.__done.length === 1", what="the run resumed")
-    assert "repaired STEP will be ready" in live.evaluate("window.__done[0].said")
+    live.wait_for("window.__done.length === 1", what="the answers on the card")
+    assert live.evaluate("window.__calls.at(-1).url").endswith("/review/card")
     assert_clean(live, "the change group screen")
 
 
@@ -154,7 +154,7 @@ def test_the_review_of_a_waiting_change_shows_before_after_and_how_far_faces_mov
       const { openParked } = await import('/static/js/review/review.js');
       window.__done = [];
       const anchor = document.createElement('div'); document.body.appendChild(anchor);
-      const el = await openParked('""" + JOB + """', anchor, {onRun: (r) => window.__done.push(r)});
+      const el = await openParked('""" + JOB + """', anchor, {onCard: () => window.__done.push(1)});
       window.__parked = el.textContent;
       el.querySelector('button').click();
     })()""")
@@ -173,7 +173,7 @@ def test_the_review_of_a_waiting_change_shows_before_after_and_how_far_faces_mov
     assert "the whole part" in out["item"] and "0.921 mm" in out["item"]
     assert out["buttons"] == ["Approve this change", "Keep my original"]
     assert not out["redirect"], "a waiting change has no 'try this instead'"
-    assert out["run"] == "Finish review" and "1 change" in out["rail"]
+    assert out["run"] == "Put it on the card" and "1 change" in out["rail"]
     # BEFORE / AFTER and HOW FAR FACES MOVED, on the same view
     live.wait_for(f"window._vdbg && window._vdbg['review:{JOB}'] && window._vdbg['review:{JOB}'].moved()",
                   what="the movement colouring")
@@ -198,16 +198,14 @@ def test_the_review_of_a_waiting_change_shows_before_after_and_how_far_faces_mov
     assert "review over 0.1 mm" in view["legendText"] and "largest 0.921 mm" in view["legendText"]
     press("before")
     assert live.evaluate(f"!window._vdbg['review:{JOB}'].coloured() && document.querySelector('.rv-dev').hidden")
-    # APPROVE, then FINISH: the answer and the run are posted, and the chat says the repaired STEP follows
+    # APPROVE, then PUT IT ON THE CARD: the answer is posted, and the answers go on the card. Nothing else is
     live.evaluate("document.querySelector('.rv-do').click()")
     live.wait_for("/That is every change/.test(document.querySelector('.rv-panel').textContent)", what="the end")
     live.evaluate("document.querySelector('.rv-run').click()")
-    live.wait_for("window.__done.length === 1", what="the run resumed")
+    live.wait_for("window.__done.length === 1", what="the answers on the card")
     calls = live.evaluate("window.__calls")
     assert [(c["url"].rsplit("/", 1)[-1], (c["body"] or {}).get("action")) for c in calls] == [
-        ("decision", "accept"), ("run", None)]
-    said = live.evaluate("window.__done[0].said")
-    assert "repaired STEP will be ready" in said, said
+        ("decision", "accept"), ("card", None)]
     assert_clean(live, "the change review")
 
 
@@ -215,15 +213,15 @@ def test_keeping_the_original_says_the_file_stays_as_it_was(live):
     live.evaluate("(async () => {" + _prelude() + """
       const { openReview } = await import('/static/js/review/review.js');
       window.__done = [];
-      await openReview('""" + JOB + """', {onRun: (r) => window.__done.push(r)});
+      await openReview('""" + JOB + """', {onCard: () => window.__done.push(1)});
     })()""")
     live.wait_for("!!document.querySelector('.rv .rv-item')", what="the waiting change")
     live.evaluate("document.querySelector('.rv-leave').click()")
     live.wait_for("/That is every change/.test(document.querySelector('.rv-panel').textContent)", what="the end")
     live.evaluate("document.querySelector('.rv-run').click()")
-    live.wait_for("window.__done.length === 1", what="the run resumed")
+    live.wait_for("window.__done.length === 1", what="the answers on the card")
     assert live.evaluate("window.__calls[0].body.action") == "leave"
-    assert "Keeping your original file" in live.evaluate("window.__done[0].said")
+    assert live.evaluate("window.__calls[1].url").endswith("/review/card")
 
 
 LOST = ("The repaired part you reviewed is no longer stored, so we can't apply it. Your original file is unchanged. "
@@ -231,23 +229,23 @@ LOST = ("The repaired part you reviewed is no longer stored, so we can't apply i
 
 
 def test_approving_a_repair_that_is_no_longer_stored_says_so_and_offers_a_fresh_run_never_starts_one(live):
-    """api/v1/repair_review.run_review answers 410 when the held repair an approval names is gone
+    """POST /review/card answers 410 when the held repair an approval names is gone
     (application/repair_held.py): the review says so in plain words, stays open so the original can still be kept,
     and the page is told to offer a fresh run - nothing is resumed or re-run for the person."""
     from meshpipeline.application.repair_held import LOST_TEXT
     assert LOST_TEXT == LOST
     lost = _prelude().replace(
-        "return Promise.resolve(json({job_id: 'j', status: 'pending', directives: 1}, 202)); }",
-        # the approval meets the 410; keeping the original afterwards resumes the run
-        "return Promise.resolve(window.__calls.filter(c => c.url.endsWith('/review/run')).length === 1"
+        "return Promise.resolve(json({job_id: 'j', status: 'on_card'})); }",
+        # the approval meets the 410; keeping the original afterwards goes on the card
+        "return Promise.resolve(window.__calls.filter(c => c.url.endsWith('/review/card')).length === 1"
         " ? json({detail: " + json.dumps(LOST) + "}, 410)"
-        " : json({job_id: 'j', status: 'pending', directives: 1}, 202)); }")
+        " : json({job_id: 'j', status: 'on_card'})); }")
     live.evaluate("(async () => {" + lost + """
       const { openParked } = await import('/static/js/review/review.js');
       window.__done = []; window.__lost = [];
       const anchor = document.createElement('div'); document.body.appendChild(anchor);
       const el = await openParked('""" + JOB + """', anchor,
-        {onRun: (r) => window.__done.push(r), onLost: (r) => window.__lost.push(r)});
+        {onCard: () => window.__done.push(1), onLost: (r) => window.__lost.push(r)});
       el.querySelector('button').click();
     })()""")
     live.wait_for("!!document.querySelector('.rv .rv-item')", what="the waiting change")
@@ -261,17 +259,16 @@ def test_approving_a_repair_that_is_no_longer_stored_says_so_and_offers_a_fresh_
       calls: window.__calls.map(c => c.url.split('/').pop())})""")
     assert out["note"] == LOST and out["lost"] == LOST, out
     assert out["open"] and out["done"] == 0, "nothing resumed: the review stays open and no run started"
-    assert out["calls"] == ["decision", "run"], out
+    assert out["calls"] == ["decision", "card"], out
     assert out["runEnabled"], "the review can still be finished another way (keep the original)"
     # THE ONE ANSWER LEFT: keep the original - every approved change is answered "keep", and the run resumes
     panel = live.evaluate("document.querySelector('.rv-panel').textContent")
     assert "no longer stored" in panel and "Keep my original" in panel, panel
     live.evaluate("document.querySelector('.rv-keep-lost').click()")
-    live.wait_for("window.__done.length === 1", what="the run resumed with the original")
+    live.wait_for("window.__done.length === 1", what="the original on the card")
     calls = live.evaluate("window.__calls")
     assert [(c["url"].rsplit("/", 1)[-1], (c["body"] or {}).get("action")) for c in calls] == [
-        ("decision", "accept"), ("run", None), ("decision", "leave"), ("run", None)], calls
-    assert "Keeping your original file" in live.evaluate("window.__done[0].said")
+        ("decision", "accept"), ("card", None), ("decision", "leave"), ("card", None)], calls
     assert not live.evaluate("!!document.querySelector('.rv')"), "the review closed once the run resumed"
     assert_clean(live, "an approved repair that is gone")
 

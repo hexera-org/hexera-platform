@@ -50,7 +50,7 @@ def ledger():
     return L, ids
 
 
-# the "free" group claim as the reviewer filed it on fea0100 (job 78be2f6e)
+# the "free" group claim as the reviewer filed it on fea0100
 def _free_group_claim(ids, axis="group_completeness"):
     return AxisFinding(axis_key=axis, passed=False, evidence_ids=(ids["group"],),
                        finding="The available physical-group list contains only the patch free.",

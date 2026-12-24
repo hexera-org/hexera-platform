@@ -1,5 +1,5 @@
 # ruff: noqa: F811 - the fixture `route` is imported from the harness
-# Responsibility: Areen's item (live walks, 20 Dec, sessions 292172ad and b18633c2): pressing a card's Proceed never
+# Responsibility: Areen's item (live walks, 20 Dec): pressing a card's Proceed never
 #   puts "Proceed", or any words the user did not type, into the conversation as their message - not in the chat
 #   history (the session's messages), not in what Opus is handed as their words, not in the engineer record's list of
 #   what they said (the quote check). The press is the consent, recorded on the card; the run still starts. One test per
@@ -91,7 +91,7 @@ async def test_a_press_before_the_plan_step_makes_the_record_and_writes_no_user_
     monkeypatch.setattr(msg, "_last_run", no_run)
     monkeypatch.setattr(msg, "keep_asks_since_run", keep)
     why, held = await msg.arm_for_press(SID, "alice", session_repo=Repo(), db_factory=db,
-                                        plan={"analysis": "fea"})
+                                        plan={"analysis": "fea", "mesher": "gmsh"})
     assert why == "" and held is row
     assert row.messages == said, "the press was written into the conversation"
     gate = row.intake_gate

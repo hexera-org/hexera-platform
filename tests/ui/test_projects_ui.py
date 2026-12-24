@@ -11,8 +11,6 @@ import os
 import re
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).parents[2]
 
 # the Projects page as the console draws it: its sheets (legacy-styles.tsx), the sidebar's recent projects and the list,
@@ -88,7 +86,9 @@ def _centre(page, selector: str) -> tuple[float, float]:
 
 
 def _pressed_look(page, selector: str) -> dict:
-    return page.evaluate(f"""(() => {{ const el = document.querySelector({json.dumps(selector)}), s = getComputedStyle(el);
+    # read at the end of the press-in (or the let-go) that is under way, however slow the machine
+    return page.evaluate(f"""(async () => {{ const el = document.querySelector({json.dumps(selector)}), s = getComputedStyle(el);
+      void s.scale; await Promise.all(el.getAnimations().map((a) => a.finished));
       return {{ pressing: el.hasAttribute('data-pressing'), scale: s.scale, filter: s.filter,
                outline: s.outlineStyle }}; }})()""")
 
@@ -116,7 +116,6 @@ def test_a_held_button_looks_pressed_and_lets_go_after_release(page, base_url):
     assert not after["pressing"] and after["scale"] in ("none", "1") and after["outline"] != "solid", after
 
 
-@pytest.mark.skip(reason="pre-existing on main: the UI suite never finished inside its old 20-min wall, so this failure was hidden; skipped to unblock ci-gate - see #663")
 def test_the_press_style_reaches_every_kind_of_control_in_the_workspace(page, base_url):
     _demo(page, base_url)
     got = page.evaluate("""(async () => {
@@ -127,8 +126,8 @@ def test_the_press_style_reaches_every_kind_of_control_in_the_workspace(page, ba
         const el = document.querySelector(sel);
         if (!el) { out.push([sel, 'missing']); continue; }
         el.setAttribute('data-pressing', '');
-        await new Promise((r) => setTimeout(r, 250));   // past the press-in transition
-        const s = getComputedStyle(el);
+        const s = getComputedStyle(el); void s.scale;                        // (the press-in begins)
+        await Promise.all(el.getAnimations().map((a) => a.finished));       // its own end, however slow the machine
         out.push([sel, [s.scale, s.outlineStyle]]);
         el.removeAttribute('data-pressing');
       }

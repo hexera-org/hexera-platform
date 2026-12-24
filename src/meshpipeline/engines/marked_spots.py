@@ -10,7 +10,7 @@ the mesh finer at each marked spot that is on the part: half the size the last m
 keeping its size, nothing else changed - the same step as "finer here" on a change (VER-9, PLAN-fea-36). What the
 second look found there rides with it, so the result says, spot by spot, what was measured and what was changed.
 
-Before (dev, 26 Nov: 8b79fdb2 -> 31e51296): one mark, no words - the second look passed, the rebuild re-planned the
+Before (dev, 26 Nov): one mark, no words - the second look passed, the rebuild re-planned the
 part from the saved settings alone and nothing was said about the spot.
 """
 from __future__ import annotations

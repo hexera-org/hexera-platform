@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.engineer import acceptance as ACC
+from meshpipeline.engineer import missing_air as AIR
 from meshpipeline.engineer import pictures as PIC
 from meshpipeline.engineer.scene import NAMED_VIEWS, named_camera, view_basis
 
@@ -26,11 +27,20 @@ LAYER_COVER_PCT = 90.0
 MAX_VIEWS = 12
 #: the bad-spot kind of a boundary past its gap bar (engineer/cad_gap)
 GAP_KIND = "gap to CAD"
+#: ...and of a place of the CAD the mesh does not reach
+MISSED_KIND = "missing from the mesh"
+#: ... and of air of the CAD the mesh has no cells in (engineer/missing_air)
+AIR_KIND = "air without cells"
 #: the sheet: tiles of TILE_W x TILE_H, COLUMNS across
 TILE_W, TILE_H, COLUMNS = 480, 360, 3
 #: a close-up given no radius is drawn no wider than this many element sizes round its centre, so its elements
 #: are about TILE_W / (2 * 12) = 20 px wide on the sheet - a whole fine face at sheet size is only colour
 ELEMENTS_ACROSS_HALF = 12.0
+
+
+def reach_of(size: float) -> float:
+    """How far round a bad element of this size its spot goes, mm."""
+    return round(max(4.0 * size, 1e-3), 4)
 
 
 def cluster(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -44,7 +54,7 @@ def cluster(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if home is None:
             spots.append({"spot": len(spots) + 1, "at_mm": list(at), "size_mm": size, "count": 1,
                           "worst_shape": r.get("shape"), "touches": list(r.get("touches") or []),
-                          "radius_mm": round(max(4.0 * size, 1e-3), 4),
+                          "radius_mm": reach_of(size),
                           "elements": [{"at_mm": list(at), "size_mm": size,
                                         **({"corners_mm": r["corners_mm"]} if r.get("corners_mm") else {})}],
                           **({"inside": r["inside"]} if r.get("inside") else {})})
@@ -159,15 +169,27 @@ def spots(scene, mesh, lines: list[dict[str, Any]], measured: dict[str, Any], *,
         add({"kind": "inverted", "why": f"{s['count']} inverted element(s), shape {_g(s['worst_shape'])}",
              "at_mm": s["at_mm"], "radius_mm": s["radius_mm"], "label": [t for t in s["touches"] if t[:1] in "FE"],
              "mark": True, "elements": s["elements"]})
+    for v in ((f.get(AIR.KEY) or {}).get("places") or [])[:PER_KIND]:
+        # AIR THE MESH HAS NO CELLS IN: a cut through the whole place, the cells round it and the CAD's line
+        r = 0.6 * float(np.linalg.norm(v["size_mm"])) + 4.0 * float(v["cell_mm"])
+        add({"kind": AIR_KIND, "why": f"no cells in {AIR.words(v)}, about {_g(v['volume_mm3'])} mm3 of air the flow can reach",
+             "at_mm": v["at_mm"], "radius_mm": round(r, 4), "label": list(v.get("faces") or [])[:3], "mark": False,
+             "cut": _cut_through(scene, v["at_mm"], r)})
     for g in ((f.get("gap_to_cad") or {}).get("spots") or [])[:PER_KIND]:
         # THE BOUNDARY OFF THE CAD past its bar (a share of the element there): a close-up on a solid mesh, a cut
         # with the CAD's line on a flow mesh
         gap_face = [g["face"]] if str(g.get("face") or "")[:1] == "F" else []
         add({"kind": GAP_KIND, "why": f"the mesh's boundary is {_g(g['gap_mm'])} mm off the CAD surface"
              + (f" at {gap_face[0]}" if gap_face else "") + f" ({_g(g['element_mm'])} mm elements there; the bar is "
-             f"{_g(g['bar_mm'])} mm)", "at_mm": g["at_mm"], "radius_mm": g["radius_mm"], "label": gap_face,
+             f"{_g(g['bar_mm'])} mm)" + (f": {g['reason']}" if g.get("reason") else ""), "at_mm": g["at_mm"], "radius_mm": g["radius_mm"], "label": gap_face,
              "highlight": gap_face, "mark": False,
              **({} if fea else {"cut": _cut_through(scene, g["at_mm"], float(g["radius_mm"]))})})
+    for g in ((f.get("gap_to_cad") or {}).get("missed") or [])[:PER_KIND]:
+        face = [g["face"]] if str(g.get("face") or "")[:1] == "F" else []
+        add({"kind": MISSED_KIND, "why": f"the CAD's surface here is {_g(g['gap_mm'])} mm from the nearest of the mesh's"
+             + (f" ({face[0]})" if face else "") + ": a piece of the part is not in the mesh", "at_mm": g["at_mm"],
+             "radius_mm": max(3.0 * float(g["element_mm"]), 3.0 * float(g["gap_mm"])), "label": face, "highlight": face,
+             "mark": False})
     floor = (f.get("bad_elements") or {}).get("floor")
     for s in cluster([r for r in worst if r not in inverted])[:PER_KIND]:
         under = floor is not None and s["worst_shape"] is not None and float(s["worst_shape"]) < float(floor)
@@ -180,7 +202,7 @@ def spots(scene, mesh, lines: list[dict[str, Any]], measured: dict[str, Any], *,
             continue
         for ref in [r for r in m.get("where") or [] if isinstance(r, str) and r[:1] in "FE"][:PER_KIND]:
             add(_face_view(scene, mesh, "size missed the ask", ref,
-                           f"{ref} of {ln.get('id')} \"{ln.get('says')}\": measured {_g(measured.get(ln['id']))} mm"))
+                           f"{ref} of {ln.get('id')} \"{ln.get('says')}\": measured {ACC.measured_two(ln, mesh) or _g(measured.get(ln['id'])) + ' mm'}"))
     gaps = []
     cover_bar, cover_from = _bar(lines, "layer_coverage", "at_least", LAYER_COVER_PCT)
     for g in f.get("layer_groups") or []:
@@ -191,8 +213,8 @@ def spots(scene, mesh, lines: list[dict[str, Any]], measured: dict[str, Any], *,
     for face, pct in (f.get("layer_cover") or {}).items():
         if pct is not None and float(pct) < cover_bar and str(face).startswith("F"):
             gaps.append((float(pct), str(face), f"{face}: {_g(pct)}% of it has a layer"))
-    for _pct, face, why in sorted(gaps)[:PER_KIND]:
-        add(_face_view(scene, mesh, "layer gap", face, f"{why} (listed under {_g(cover_bar)}%: {cover_from})"))
+    for _pct, bare, why in sorted(gaps)[:PER_KIND]:
+        add(_face_view(scene, mesh, "layer gap", bare, f"{why} (listed under {_g(cover_bar)}%: {cover_from})"))
     add(_layer_top_spot(scene, f))
     if fea:
         thin = []
@@ -398,8 +420,8 @@ def draw(scene, mesh, items: list[dict[str, Any]], cut=None) -> tuple[bytes, lis
             cap["at_mm"] = [round(float(v), 3) for v in it["at_mm"]]
             cap["radius_mm"] = round(float(it["radius_mm"]), 4)
         for key in ("colour_scale", "labels_shown", "highlights_hidden", "edges", "outlined", "cut", "cells_cut",
-                    "layer_cells_cut", "redone_cells_cut", "area_edge_faces_cut", "past_limit", "how", "cad_line",
-                    "note"):
+                    "layer_cells_cut", "layers", "redone_cells_cut", "area_edge_faces_cut", "past_limit", "how", "cad_line",
+                    "drawn", "note"):
             if info.get(key):
                 cap[key] = info[key]
         captions.append(cap)

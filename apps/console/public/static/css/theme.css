@@ -246,8 +246,6 @@ th,td{border-color:var(--border)}
 /* ...and the verdict's colour when the run did not pass: a failed run's header was green */
 .proc.done.r-fail .sp-arm{stroke:var(--danger)}
 .proc.done.r-fail .sp-hd{fill:var(--danger)}
-.proc.done.r-concerns .sp-arm{stroke:var(--warn)}
-.proc.done.r-concerns .sp-hd{fill:var(--warn)}
 /* a repair-only run whose repair left problems (or a part meshers refuse) ends in the warning tone, not green */
 .proc.done.r-repair-warn .sp-arm{stroke:var(--warn)}
 .proc.done.r-repair-warn .sp-hd{fill:var(--warn)}
@@ -264,7 +262,7 @@ th,td{border-color:var(--border)}
    its tick, cross, "!" or dash - so a finished run never reads as still turning */
 .proc.done .proc-orb{width:16px;height:16px;color:var(--ok)}
 .proc.done.r-fail .proc-orb{color:var(--danger)}
-.proc.done.r-concerns .proc-orb,.proc.done.r-repair-warn .proc-orb{color:var(--warn)}
+.proc.done.r-repair-warn .proc-orb{color:var(--warn)}
 .proc.done.r-cancelled .proc-orb,.proc.done.r-repair-info .proc-orb{color:var(--text-faint)}
 .proc-orb .end-ring{fill:currentColor;fill-opacity:.16;stroke:currentColor;stroke-opacity:.55;stroke-width:1.4}
 .proc-orb .end-glyph{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -917,8 +915,6 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .fea-itf-row.overlap .fea-spot-id{color:#d9645a}
 .fea-conn-said{margin:0 0 2px}
 /* SHSTAGE-8: a shell's elements, "Elements  Quads | Triangles", in the shell line's header */
-.fea-el{flex:none;display:inline-flex;align-items:center;gap:7px}
-.fea-el-k{color:var(--text-faint);font-size:var(--fs-sm)}
 /* each pair (PLAN-fea-19/20): one line - its tag, its two parts, what was measured in a word, its type;
    behind it, what was measured in full, the reason, who keeps an overlap and the reach */
 .fea-pair{display:block;padding:0}
@@ -954,21 +950,10 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 /* many hot spots: each a small mark without its number, until it is pointed at or chosen */
 .fea-spot.mark{min-width:0;width:9px;height:9px;padding:0;font-size:0;line-height:0;border-width:1.5px}
 .fea-spot.mark:hover,.fea-spot.mark.sel{width:auto;min-width:26px;height:22px;padding:0 4px;font-size:11px;line-height:22px;z-index:8}
-/* SHSTAGE-2..4: a shell the user asked for: what is not in the shell (a muted amber mark), where the
-   plates do not meet (red), and the legend of the mid-surface's wall colours */
-.fea-meshas-v{color:var(--text-muted)}
-.fea-meshas-v b{font-weight:500;color:var(--text)}
-.fea-meshas-measuring{display:flex;gap:6px;align-items:center;margin-top:4px}
-.fea-meshas-why{margin-top:4px}
-.fea-shell-list{margin:2px 0 0}
-.fea-shell-rows{list-style:none;margin:0;padding:0}
-.fea-shell-head{padding:2px 6px;color:var(--text-faint)}
-.fea-shell-row.solid .fea-spot-id{color:#cc9e52}
-.fea-shell-row.open .fea-spot-id{color:#d9645a}
-.fea-shell-legend{display:flex;gap:8px;align-items:center;font-size:var(--fs-sm);margin:8px 0 2px}
-.fea-shell-legend-k{color:var(--text-faint)}
-.fea-shell-ramp{flex:0 0 120px;height:10px;border-radius:2px}
-.fea-shell-legend-v{font-variant-numeric:tabular-nums}
+/* a file that is a surface: its one line */
+.fea-surface-v{color:var(--text-muted)}
+.fea-surface-v b{font-weight:500;color:var(--text)}
+.fea-surface-why{margin-top:4px}
 
 /* ------------------------------------------------------- run outcome ---- */
 /* a finished run's closing account (render/outcome.js) and the review's points on the mesh panel:
@@ -1058,8 +1043,6 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 .rp-verdict .rp-vm{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center}
 .rp-verdict .rp-vm svg{width:12px;height:12px}
 .rp-verdict.pass .rp-vm{background:var(--ok-soft);color:var(--ok)}
-/* passed with notes: a pass, told calmly - neutral tick, no amber */
-.rp-verdict.notes .rp-vm{background:var(--surface-2);color:var(--text-muted)}
 .rp-verdict.fail .rp-vm{background:var(--danger-soft);color:var(--danger)}
 /* a repair that left problems, or a part some meshers still refuse: a warning, never a tick */
 .rp-verdict.warn .rp-vm{background:var(--warn-soft);color:var(--warn)}
@@ -1194,6 +1177,8 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rr-line{margin:1px 0;font:var(--fs-sm)/1.55 var(--sans);color:var(--text-muted)}
 .rr-line.bad{color:var(--danger)}
 .rr-line.none{color:var(--text-faint)}
+/* a mesh is ready to use while the run improves it (engineer/ready_mesh.LINES) */
+.rr-line.rr-ready,.rr-line.rr-wait{color:var(--text);margin-top:4px}
 .rr-dec{list-style:none;margin:2px 0 4px;padding:0;display:grid;gap:2px}
 .rr-dec li{position:relative;padding-left:12px;font:var(--fs-sm)/1.55 var(--sans);color:var(--text-muted)}
 .rr-dec li::before{content:'';position:absolute;left:2px;top:.68em;width:4px;height:4px;border-radius:50%;background:var(--border-strong)}

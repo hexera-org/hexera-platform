@@ -1,5 +1,5 @@
 // Responsibility: THE ONE SLOT right above the chat box (Areen, 18 Dec), one thing at a time: a part that could not be
-// read; the one thing missing ("What unit is this file in?"); and the part's one live card as a STRUCTURED FORM (brief
+// read; and the part's one live card, with why its Proceed is closed beside it, as a STRUCTURED FORM (brief
 // item 5, mockups v2 b_card_*, approved 21 Dec): goal, settings, limits, a family's variables, outputs - the real rows
 // of contracts/workspace.CardForm, the editable ones editable. SAVE, THEN PROCEED (Areen, 21 Dec): an edit stays on the
 // page and adds nothing to the chat (no message, no bubble); a quiet Save lights only while something differs from the
@@ -19,6 +19,10 @@ const X = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5m0-5
 
 import { flowOfCard, tellCardFlow } from "../../core/card_flow.js";
 import { get as getState } from "../../core/state.js";
+
+/** Why Proceed is closed when the page knows it before the server says so (the server's `missing` says every other reason). */
+const READ_FIRST = "The part is still being read. Proceed opens when it is done.";
+const WHILE_OPUS = "Opus is still answering. The card may change.";
 
 /** The two ways a part can go into the mesher, the first the default. */
 export const REPAIR = {
@@ -181,10 +185,7 @@ export function createLiveCard(host, deps) {
 
   /* what the slot shows now: one thing at a time */
   function mode() {
-    // (while the part is read, 05 sends the plan with can_approve false and a missing line about the reading: the
-    // card shows then, "Still reading your part…" and its Proceed off, and the one missing thing comes after it)
-    if (card && card.state === "waiting")
-      return card.missing && !card.missing_row && !card.can_approve && !(reading && reading.state === "running") ? "missing" : "card";
+    if (card && card.state === "waiting") return "card";
     if (reading && reading.state === "failed") return "failed";
     return "";
   }
@@ -197,10 +198,11 @@ export function createLiveCard(host, deps) {
     const go = card.can_approve && !changed.length && !sending && !saving && !working && !isRead();
     const n = bad.size;
     const word = sending ? "Starting…" : saving ? "Saving…" : isRead() ? "Still reading your part…" : working ? "Updating…"
-      : n ? (n === 1 ? "Fix one value" : `Fix ${n} values`) : changed.length ? "Changed" : go ? "Waits for Proceed" : card.missing_row ? "Waits for you" : "";
+      : n ? (n === 1 ? "Fix one value" : `Fix ${n} values`) : changed.length ? "Changed" : go ? "Waits for Proceed" : card.missing_row ? "Waits for you" : "Proceed is closed";
+    // (beside a closed Proceed stands why it is closed, whatever closes it)
     const foot = n ? (n === 1 ? "One value can't work. Nothing was saved." : `${n} values can't work. Nothing was saved.`)
-      : changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}, not saved`
-        : line || (card.missing_row && card.missing) || card.note || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
+      : changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"}, not saved. Proceed opens after Save.`
+        : line || card.missing || (isRead() ? READ_FIRST : working ? WHILE_OPUS : "") || card.note || `Only Proceed starts the ${many() ? "meshes" : "mesh"}.`;
     // (Save waits while Opus answers: that turn ends by putting its plan on the card - application/card_press)
     return { changed, go, word, foot, canSave: changed.length > 0 && !saving && !sending && !working };
   }
@@ -228,12 +230,22 @@ export function createLiveCard(host, deps) {
     const saved = (card.form.saved || {})[r.id], now = ed.edits.has(r.id) ? ed.edits.get(r.id) : saved;
     const place = r.place && r.place !== "Whole part" ? r.place : "";
     const label = `${r.label}${place ? ` · ${place}` : ""}`;
+    // (a value nobody set says so, until it is changed here)
+    const beside = r.lengths_mm ? `<span class="lc-mm" data-mm="${esc(r.id)}"></span>` : r.assumed ? `<span class="lc-assumed">${esc(r.assumed)}</span>` : "";
     const field = r.allowed ? choiceField(r.id, r, now, label) : numberField(r.id, now, r.unit, label, r.editable, r);
     return rowHtml(r.id, `<span class="lc-c1">${i && all[i - 1].stage === r.stage ? "" : esc(r.stage)}</span><span class="lc-c2">${esc(r.label)}</span>`
       + `<span class="lc-c3">${place ? `<span class="lc-place" title="${esc((r.where || []).join(", "))}">${esc(place)}</span>` : ""}`
-      + `<span class="lc-was"></span>${field}${r.lengths_mm ? `<span class="lc-mm" data-mm="${esc(r.id)}"></span>` : ""}</span>`
+      + `<span class="lc-was"></span>${field}${beside}</span>`
       + (off ? removeBtn(off, label) : "<span></span>"), r.allowed ? choiceLabel(r, saved)
       : valueWords(saved, String(r.unit || "").length > 3 ? "" : r.unit));      // (a long unit is beside the field already)
+  }
+
+  // rows there can be many of (the holes the run closes): one closed line of their name, each on its own row when it is opened
+  function foldRows(name, rows) {
+    const id = `fold:${name}`, open = more.has(id) || rows.some((r) => bad.has(r.id) || ed.edits.has(r.id));
+    return `<button type="button" class="lc-r lc-more" data-more="${esc(id)}" aria-expanded="${open}"><span class="lc-c1"></span>`
+      + `<span class="lc-c2">${esc(name)}</span><span class="lc-c3"><span class="lc-says-more">${open ? "" : rows.length}</span></span>${CHEV}</button>`
+      + (open ? `<div class="lc-in">${rows.map((r, i) => settingRow({ ...r, stage: "" }, i, rows)).join("")}</div>` : "");
   }
 
   // everything else the plan holds: a closed line for each kind, its rows under it when it is opened (or changed)
@@ -267,7 +279,7 @@ export function createLiveCard(host, deps) {
     const now = raw !== null ? raw : ed.edits.has(l.id) ? ed.edits.get(l.id) : saved;
     return rowHtml(l.id || `limit:${l.metric}`, `<span class="lc-c1 lc-metric">${esc(l.label)}</span>`
       + `<span class="lc-op">${esc(OP_WORDS[l.op] || l.op)}</span>`
-      + `<span class="lc-c3"><span class="lc-was"></span>${numberField(l.id || `limit:${l.metric}`, now, l.unit, l.label, true)}</span>`
+      + `<span class="lc-c3"><span class="lc-was"></span>${numberField(l.id || `limit:${l.metric}`, now, l.unit, l.label, !many())}</span>`
       + (raw !== null || l.removable !== false ? removeBtn(l.id || `limit:${l.metric}`, l.label) : "<span></span>"),
     saved === undefined ? "" : valueWords(saved, l.unit));
   }
@@ -306,8 +318,10 @@ export function createLiveCard(host, deps) {
         + `<span class="lc-c3"><span class="lc-was"></span>${field}</span><span></span>`,
       REPAIR[rp.choice || "direct"].label) + (note ? `<p class="lc-hint">${esc(note)}</p>` : ""));
     }
-    rows.push(...(f.settings || []).filter((r) => !ed.removed.has(r.id)).map((r, i, all) => settingRow(r, i, all)
+    rows.push(...(f.settings || []).filter((r) => !ed.removed.has(r.id)).map((r, i, all) => (r.fold
+      ? (i && all[i - 1].fold === r.fold ? "" : foldRows(r.fold, all.filter((x) => x.fold === r.fold))) : settingRow(r, i, all))
       + (r.key === "mesher" && f.left_out ? `<p class="lc-hint lc-left">${esc(f.left_out)}</p>` : "")), ...(f.details || []).map(moreRows));
+    if (many() && f.left_out) rows.push(`<p class="lc-hint lc-left">${esc(f.left_out)}</p>`);
     out += section("Settings", `<div class="lc-r lc-colh"><span>Stage</span><span>Setting</span><span>Value</span><span></span></div>`,
       rows.join(""));
     // the limits, and + Add limit with the ones the card offers
@@ -412,8 +426,6 @@ export function createLiveCard(host, deps) {
     el.classList.toggle("lc-folded", m === "card" && folded);
     if (m !== "card") { delete el.dataset.state; delete el.dataset.cardKind; delete el.dataset.dirty; }
     if (m === "failed") el.innerHTML = `<p class="lc-say lc-ask">${esc(String(reading.why || "").trim() || "Your part could not be read.")}</p>`;
-    else if (m === "missing") el.innerHTML = `<p class="lc-say lc-ask">${esc(card.missing)}</p>`
-      + (line ? `<p class="lc-line" role="status">${esc(line)}</p>` : "");
     else {
       el.dataset.cardKind = card.kind || "";
       el.innerHTML = cardHtml();
@@ -429,10 +441,12 @@ export function createLiveCard(host, deps) {
   }
 
   /* -------- edits: on the page only, until Save */
+  const atWork = () => { if (deps.atWork) deps.atWork(); };     // (told on, so the mesh machine stays ready)
   function onInput(ev) {
     const t = ev.target;
     if (!card || !t || !t.dataset) return;
     if (t.hasAttribute("data-edit")) {
+      atWork();
       const id = t.dataset.edit, a = ed.added.find((x) => `limit:${x.metric}` === id);
       if (a) a.raw = t.value; else ed.edits.set(id, t.value);
       // (what the server said of this row was about the value before)
@@ -445,6 +459,7 @@ export function createLiveCard(host, deps) {
   function onChange(ev) {
     const t = ev.target;
     if (!card || !t || !t.dataset) return;
+    atWork();
     const f = card.form || {};
     if (t.hasAttribute("data-pick")) {
       const row = settingsOf(f).find((r) => r.id === t.dataset.pick);
@@ -502,6 +517,7 @@ export function createLiveCard(host, deps) {
       return;
     }
     if (b.dataset.remove) {
+      atWork();
       const id = b.dataset.remove, i = ed.added.findIndex((a) => `limit:${a.metric}` === id);
       if (i >= 0) ed.added.splice(i, 1); else { ed.removed.add(id); ed.edits.delete(id); }
       bad.delete(id); line = "";

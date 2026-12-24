@@ -222,7 +222,7 @@ def test_the_route_is_transport_over_the_authority():
     from meshpipeline.api.v1 import simulation
 
     src = inspect.getsource(simulation.cancel_job)
-    assert "job_cancel.cancel_job(" in src
+    assert "job_cancel.stop_job(" in src
     for owned in ("transition(", "evict_owner(", "enqueue(", "get_db(", "revoke("):
         assert owned not in src, f"the route performs the authority's work itself: {owned}"
 

@@ -5,11 +5,12 @@
 # cell round it the right way out, no face there more out of square than the worst there was, no cell squashed), the
 # record of what changed (faces, where, how far, whether wall-layer cells moved) and its plain sentence.
 # Boundaries: rewrites constant/polyMesh/points only (faces, cells and patches never change); the faces to mend are
-# checkMesh's own skewFaces set (written by the runner's check); decides nothing about routes. Pure numpy: the same
-# mesh in gives the same mesh out.
-# Collaborates with: engines/bodyfit/runner.py (after a route's checkMesh, and after the enclosed rooms' cut),
-# engines/cfd_cell_measures.py (the polyMesh reader), engines/bodyfit/bad_cells.py (the set reader),
-# engines/bodyfit/hexcore_block.py (the points writer).
+# those past checkMesh's line, by the same measure on a mesh held in memory or from checkMesh's own skewFaces set;
+# decides nothing about routes. Pure numpy: the same mesh in gives the same mesh out.
+# Collaborates with: engines/bodyfit/hexcore_block.py (the mesh just sewn, before its first check),
+# engines/bodyfit/runner.py (after another route's checkMesh, and after the enclosed rooms' cut),
+# engines/cfd_cell_measures.py (the polyMesh reader and the measure), engines/bodyfit/bad_cells.py (the set reader),
+# engines/foam_write.py (the points writer).
 """LAD-cfd-tmp83, A HIGHLY SKEWED FACE IS MENDED WHERE IT IS.
 
 checkMesh calls a face highly skewed past SKEW_LIMIT (OpenFOAM's own line): the line between the two cell centres
@@ -67,8 +68,10 @@ SHARE_AFTER = 100
 SHARE_MIN = 0.5
 #: the most moves one spot's search keeps (a spot that needs more is past a small mend: left as built)
 MAX_MOVES = 48
-#: candidate moves are measured together, up to this many face corners a batch (keeps the arrays to a few MB)
+#: candidate moves are measured together, up to about this many face corners a batch (keeps the arrays to a few MB)
 CHUNK_VERTS = 400_000
+#: about how many cells meet at a point (to size the batches)
+CELLS_AT_A_POINT = 24
 #: the most mended spots the record lists by place
 PLACES_MAX = 20
 #: the points as built, kept beside the case (outside constant/) until the mended mesh passed its check
@@ -171,13 +174,15 @@ class Patch:
         vol = _bsum(oo, pv_o, k) + _bsum(nn, pv_n, k)
         cc = (_bsum(oo, pv_o[..., None] * (0.75 * Cf[:, co_] + 0.25 * ce[:, oo]), k)
               + _bsum(nn, pv_n[..., None] * (0.75 * Cf[:, cn_] + 0.25 * ce[:, nn]), k))
-        ok = np.all(vol > 0, axis=1) & np.all(pv_o > 0, axis=1) & np.all(pv_n > 0, axis=1)
+        good = np.ones(Sf.shape[:2], bool)
+        good[:, co_] &= pv_o > 0
+        good[:, cn_] &= pv_n > 0
         cc = np.where(vol[..., None] != 0, cc / np.where(vol == 0, 1.0, vol)[..., None], ce)
         co, cn = self._centres(self.o, cc), self._centres(self.n, cc)
         # checkMesh's face pyramids, apex at the cell centre: owner side positive, neighbour side negative
         with np.errstate(invalid="ignore"):
-            ok &= np.all(np.einsum("bij,bij->bi", Sf[:, co_], Cf[:, co_] - co[:, co_]) > 0, axis=1)
-            ok &= np.all(np.einsum("bij,bij->bi", Sf[:, cn_], Cf[:, cn_] - cn[:, cn_]) < 0, axis=1)
+            good[:, co_] &= np.einsum("bij,bij->bi", Sf[:, co_], Cf[:, co_] - co[:, co_]) > 0
+            good[:, cn_] &= np.einsum("bij,bij->bi", Sf[:, cn_], Cf[:, cn_] - cn[:, cn_]) < 0
         magS = np.linalg.norm(Sf, axis=2)
         Cpf = Cf - co
         nb = Sf / np.maximum(magS, 1e-300)[..., None]
@@ -197,9 +202,60 @@ class Patch:
         non_ortho = np.where(self.internal[None], np.degrees(np.arccos(np.clip(np.nan_to_num(cos, nan=1.0), -1.0, 1.0))),
                              0.0)
         orth = np.where(self.internal[None], np.minimum(np.minimum(cos, co_cos), cn_cos), co_cos)
-        ok &= np.all(magS > 0, axis=1)
-        return {"ok": ok, "skew": np.nan_to_num(skew, nan=np.inf), "non_ortho": non_ortho, "vol": vol, "cc": cc,
+        good &= magS > 0
+        ok = good.all(axis=1) & np.all(vol > 0, axis=1)
+        return {"ok": ok, "faces_ok": good, "skew": np.nan_to_num(skew, nan=np.inf), "non_ortho": non_ortho, "vol": vol, "cc": cc,
                 "orth": np.nan_to_num(orth, nan=-1.0)}
+
+
+class _Tries(Patch):
+    """Every point of a spot moved alone, measured together: for each of `movable` (local points of `patch`) a copy of
+    the cells touching it - the only ones its move changes - with the moved point its own; the other cells keep the
+    centres they have now. The pieces stand one after another (`face_from`, `cell_from`)."""
+
+    def __init__(self, patch: Patch, movable: np.ndarray):
+        k, n_pts = len(patch.cells), int(patch.fv.max()) + 1
+        used = np.stack([patch.row, patch.fv], axis=1)
+        order = np.argsort(used[:, 1], kind="stable")
+        at = np.searchsorted(used[order, 1], np.arange(n_pts + 1))
+        by_cell = np.concatenate([patch.o[patch.co], patch.n[patch.cn]])
+        cf, cp = _csr(by_cell, np.concatenate([np.flatnonzero(patch.co), np.flatnonzero(patch.cn)]), k)
+        faces, cells = [], []
+        for p in movable:
+            f = used[order[at[p]:at[p + 1]], 0]
+            c = np.unique(np.concatenate([patch.o[f][patch.co[f]], patch.n[f][patch.cn[f]]]))
+            cells.append(c)
+            faces.append(np.unique(_gather(c, cf, cp)))
+        nf, nc = np.array([len(f) for f in faces]), np.array([len(c) for c in cells])
+        self.face_from, self.cell_from = np.cumsum(nf) - nf, np.cumsum(nc) - nc
+        self.of_face, self.of_cell = np.concatenate(faces), np.concatenate(cells)
+        piece = np.repeat(np.arange(len(movable)), nf)
+        self.fsize = patch.fsize[self.of_face]
+        self.first = np.cumsum(self.fsize) - self.fsize
+        self.row = np.repeat(np.arange(len(self.of_face)), self.fsize)
+        loc = np.arange(int(self.fsize.sum())) - self.first[self.row]
+        v = patch.fv[patch.first[self.of_face][self.row] + loc]
+        self.fv = np.where(v == np.asarray(movable)[piece[self.row]], n_pts + piece[self.row], v)
+        self.nxt = np.where(loc + 1 < self.fsize[self.row], np.arange(len(v)) + 1, self.first[self.row])
+        self.internal = patch.internal[self.of_face]
+        self.cells = self.of_cell
+        # a face's cell: one of its piece's own, else one that stays (the spot's cells first, then the ones round it)
+        code = np.repeat(np.arange(len(movable)), nc) * (k + 1) + self.of_cell
+
+        def side(s: np.ndarray) -> np.ndarray:
+            want = piece * (k + 1) + np.maximum(s, 0)
+            i = np.minimum(np.searchsorted(code, want), len(code) - 1)
+            fixed = np.where(s >= 0, -1 - s, s - k)
+            return np.where(s == _NONE, _NONE, np.where((s >= 0) & (code[i] == want), i, fixed))
+        self.o, self.n = side(patch.o[self.of_face]), side(patch.n[self.of_face])
+        self.co, self.cn = self.o >= 0, self.n >= 0
+        self.cnt = (np.bincount(self.o[self.co], minlength=len(self.cells))
+                    + np.bincount(self.n[self.cn], minlength=len(self.cells)))
+        self.around = patch.fixed_cc
+
+    def now(self, cc: np.ndarray) -> None:
+        """The spot's cell centres as they are now."""
+        self.fixed_cc = np.concatenate([cc, self.around])
 
 
 # #
@@ -207,10 +263,9 @@ class Patch:
 # #
 
 def _csr(keys: np.ndarray, vals: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
-    order = np.argsort(keys, kind="stable")
-    ptr = np.zeros(n + 1, np.int64)
-    np.cumsum(np.bincount(keys, minlength=n), out=ptr[1:])
-    return vals[order], ptr
+    from scipy.sparse import coo_matrix
+    rows = coo_matrix((vals, (keys, np.arange(len(keys)))), shape=(n, max(len(keys), 1))).tocsr()
+    return rows.data, rows.indptr.astype(np.int64)
 
 
 def face_cells(m: dict) -> tuple[np.ndarray, np.ndarray]:
@@ -294,9 +349,9 @@ def _score(skew: np.ndarray, aim: float) -> tuple[float, float]:
 
 def search(patch: Patch, X: np.ndarray, movable: np.ndarray, *, aim: float = SKEW_AIM) -> tuple[np.ndarray, dict, int]:
     """The pattern search on the local points `movable` of `patch` from local points X: (points, their measure, moves
-    kept). Every point's six axis steps are measured together and the best is taken; a move is kept only when it lowers the skewness above `aim`, with no face risen past its own skewness or
-    past `aim`, every cell the right way out, none under MIN_VOLUME_SHARE of its volume, and no face past the worst
-    non-orthogonality there was."""
+    kept). Every point's six axis steps are measured together (_Tries) and the best is taken; a move is kept only when
+    it lowers the skewness above `aim`, with no face risen past its own skewness or past `aim`, every cell the right way
+    out, none under MIN_VOLUME_SHARE of its volume, and no face past the worst non-orthogonality there was."""
     best = patch.measure(X)
     if not best["ok"] or not len(movable):
         return X, best, 0
@@ -310,30 +365,33 @@ def search(patch: Patch, X: np.ndarray, movable: np.ndarray, *, aim: float = SKE
     b_max, b_sum = _score(best["skew"], aim)
     h, kept = h0, 0
     mv = np.asarray(movable, np.int64)
-    pid = np.repeat(mv, len(_DIRS))
-    dirs = np.tile(_DIRS, (len(mv), 1))
-    # candidates measured together, in chunks that keep the arrays small
-    chunk = max(1, int(CHUNK_VERTS // max(len(patch.fv), 1)))
+    # the points tried together, in groups that keep the arrays small
+    group = max(1, int(CHUNK_VERTS // (len(_DIRS) * max(1, len(patch.fv) // max(1, len(patch.cells)) * CELLS_AT_A_POINT))))
+    tries = [_Tries(patch, mv[i:i + group]) for i in range(0, len(mv), group)]
     while h >= h0 * STEP_END and b_max > aim and kept < MAX_MOVES:
-        t_best, i_best = b_sum * (1.0 - 1e-9), -1
-        for c0 in range(0, len(pid), chunk):
-            sel = np.arange(c0, min(c0 + chunk, len(pid)))
-            Y = np.repeat(X[None], len(sel), axis=0)
-            Y[np.arange(len(sel)), pid[sel]] += h * dirs[sel]
-            r = patch.measure_batch(Y)
-            valid = (r["ok"] & (r["non_ortho"].max(axis=1) <= no_cap) & np.all(r["vol"] >= vol_floor, axis=1)
-                     & np.all(r["skew"] <= skew_cap, axis=1) & (r["orth"].min(axis=1) >= oq_floor))
+        t_best, move = b_sum * (1.0 - 1e-9), None
+        was = np.maximum(best["skew"] - aim, 0.0) ** 2
+        for g, t in enumerate(tries):
+            pts = mv[g * group:(g + 1) * group]
+            t.now(best["cc"])
+            r = t.measure_batch(np.concatenate([np.repeat(X[None], len(_DIRS), axis=0),
+                                                X[pts][None] + h * _DIRS[:, None]], axis=1))
+            fine = (r["faces_ok"] & (r["non_ortho"] <= no_cap) & (r["skew"] <= skew_cap[t.of_face])
+                    & (r["orth"] >= oq_floor))
+            valid = (np.logical_and.reduceat(fine, t.face_from, axis=1)
+                     & np.logical_and.reduceat((r["vol"] > 0) & (r["vol"] >= vol_floor[t.of_cell]), t.cell_from, axis=1))
             over = np.maximum(r["skew"] - aim, 0.0)
-            t_sum = np.where(valid, np.sum(over * over, axis=1), np.inf)
+            change = np.add.reduceat(over * over - was[t.of_face], t.face_from, axis=1)
+            t_sum = np.where(valid, b_sum + change, np.inf).T.ravel()       # (by point, then by step)
             j = int(np.argmin(t_sum))
             if t_sum[j] < t_best:
                 # the best move of all (the first on a tie): the same mesh in gives the same mesh out
-                t_best, i_best = float(t_sum[j]), int(sel[j])
-        if i_best < 0:
+                t_best, move = float(t_sum[j]), (int(pts[j // len(_DIRS)]), _DIRS[j % len(_DIRS)])
+        if move is None:
             h *= 0.5
             continue
         Y = X.copy()
-        Y[pid[i_best]] += h * dirs[i_best]
+        Y[move[0]] += h * move[1]
         r = patch.measure(Y)
         if not r["ok"]:
             h *= 0.5
@@ -380,17 +438,17 @@ def _cells_touching(patch: Patch, moved_local: np.ndarray) -> np.ndarray:
 
 
 def mend_points(m: dict, bad, *, layer_cells: np.ndarray | None = None, limit: float = SKEW_LIMIT,
-                aim: float = SKEW_AIM) -> tuple[np.ndarray, dict]:
+                aim: float = SKEW_AIM, centres: np.ndarray | None = None) -> tuple[np.ndarray, dict]:
     """The mesh's points with the skewed faces `bad` mended where they can be (brought to `limit` or under, aiming at
     `aim`), and the record. `m` as cfd_cell_measures.read gives it; `layer_cells` (bool over cells, optional) marks
-    the wall layers' prisms."""
+    the wall layers' prisms; `centres` its cells' centres where they are known."""
     from meshpipeline.engines import cfd_cell_measures as CM
     X = np.array(m["points"], float, copy=True)
     bad = np.unique(np.asarray(bad, np.int64))
     rec: dict = {"rule": RULE, "faces_asked": int(len(bad)), "changed": False}
     if not len(bad):
         return X, rec
-    _vol, cc = CM.volumes_and_centres(m)
+    cc = CM.volumes_and_centres(m)[1] if centres is None else centres.copy()
     topo = _Topo(m)
     todo = [int(f) for f in bad]
     mended: list[int] = []
@@ -475,43 +533,60 @@ def skew_set(ws: Path) -> np.ndarray:
     return np.unique(ids)
 
 
-def mend(ws: Path, faces=None, *, limit: float = SKEW_LIMIT, aim: float = SKEW_AIM) -> dict:
-    """LAD-cfd-tmp83 on the case's polyMesh: the faces checkMesh set as highly skewed (or `faces`) mended where they
-    are; the points file rewritten only when a point moved. Never raises: a mend that cannot run leaves the mesh as
-    it was and says why. {} when there was nothing to mend."""
+def mend(ws: Path, mesh: dict | None = None, *, limit: float = SKEW_LIMIT, aim: float = SKEW_AIM) -> dict:
+    """LAD-cfd-tmp83 on the case's polyMesh: the highly skewed faces mended where they are; the points file rewritten only
+    when a point moved. `mesh` is that same polyMesh when it is still in memory: its faces are measured here, so no
+    checkMesh is needed first; without it, the faces are those checkMesh set. Never raises: a mend that cannot run
+    leaves the mesh as it was and says why. {} when there was nothing to mend."""
     from meshpipeline.engines import cfd_cell_measures as CM
-    from meshpipeline.engines.bodyfit.hexcore_block import write_points
-    bad = skew_set(ws) if faces is None else np.unique(np.asarray(faces, np.int64))
-    if not len(bad):
-        return {}
+    from meshpipeline.engines.foam_write import write_points
+    bad = np.zeros(0, np.int64)
+    kept: Path | None = None                    # (this mend's own copy of the points, never one an earlier mesh left)
+    pm = Path(ws) / "constant" / "polyMesh"
     try:
-        m = CM.read(ws)
+        cc, found = None, {}
+        if mesh is None:
+            bad = skew_set(ws)
+        else:
+            cc = CM.volumes_and_centres(mesh)[1]
+            skew = CM.face_skewness(mesh, cc)
+            bad = np.nonzero(skew > limit)[0]
+            found = {"skew_faces_before": int(len(bad)), "max_skewness_before": float(skew.max(initial=0.0))}
+        if not len(bad):
+            return {}
+        m = CM.read(ws) if mesh is None else mesh
         if m is None:
             return {"rule": RULE, "changed": False, "faces_asked": int(len(bad)), "why": "the mesh could not be read"}
-        X, rec = mend_points(m, bad, layer_cells=CM.kind_of_cells(m) == 1, limit=limit, aim=aim)
+        X, rec = mend_points(m, bad, layer_cells=CM.kind_of_cells(m) == 1, limit=limit, aim=aim, centres=cc)
+        rec.update(found)
         if rec.get("changed"):
-            pm = Path(ws) / "constant" / "polyMesh"
             src = pm / "points" if (pm / "points").exists() else pm / "points.gz"
             shutil.copyfile(src, Path(ws) / (BACKUP + (".gz" if src.suffix == ".gz" else "")))
+            kept = src
             write_points(pm, X)
         return rec
-    except (MemoryError, ValueError, IndexError, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001 - a mend never costs the mesh: the points as built are put back, and it is said
         logger.warning("skew mend: not run", exc_info=True)
-        return {"rule": RULE, "changed": False, "faces_asked": int(len(bad)),
+        if kept is not None:
+            for e in ("", ".gz"):
+                (pm / f"points{e}").unlink(missing_ok=True)
+            shutil.move(str(Path(ws) / (BACKUP + (".gz" if kept.suffix == ".gz" else ""))), str(kept))
+        return {"rule": RULE, "changed": False, "faces_asked": int(len(bad)), "put_back": f"{type(exc).__name__}: {str(exc)[:160]}",
                 "why": f"{type(exc).__name__}: {str(exc)[:160]}"}
 
 
-def restore(ws: Path) -> bool:
-    """The points as built put back (after a mend the check did not pass); False when there was no copy."""
+def swap(ws: Path) -> bool:
+    """The points as built and as mended change places (the kept copy and the mesh's own); False when there is no copy."""
     pm = Path(ws) / "constant" / "polyMesh"
-    for ext in ("", ".gz"):
-        b = Path(ws) / (BACKUP + ext)
-        if b.exists():
-            for e in ("", ".gz"):
-                (pm / f"points{e}").unlink(missing_ok=True)
-            shutil.move(str(b), str(pm / f"points{ext}"))
-            return True
-    return False
+    kept = next((e for e in ("", ".gz") if (Path(ws) / (BACKUP + e)).exists()), None)
+    if kept is None:
+        return False
+    now = "" if (pm / "points").exists() else ".gz"
+    aside = Path(ws) / f"{BACKUP}.aside"
+    shutil.move(str(pm / f"points{now}"), str(aside))
+    shutil.move(str(Path(ws) / (BACKUP + kept)), str(pm / f"points{kept}"))
+    shutil.move(str(aside), str(Path(ws) / (BACKUP + now)))
+    return True
 
 
 def drop_backup(ws: Path) -> None:

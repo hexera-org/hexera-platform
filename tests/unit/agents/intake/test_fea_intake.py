@@ -24,11 +24,6 @@ FEA_DECLARATION = (f"{CONFIRMED_MARK} {FEA_LEAD}, input_kind solid-body: the par
                    "with no fluid around it. One body. Clean check: The geometry is clean.")
 
 
-def _opus_off(messages):
-    """Opus's set_route on the user's first message: an FEA part Opus does not mesh (opus_meshes false)."""
-    return KP.opus_off(messages[:1], "fea") + list(messages[1:])
-
-
 async def _settle(monkeypatch, messages, *, applies="queue", locked=None, kept=True):
     monkeypatch.setattr(gh, "hold_applies", lambda sid: applies)
     queued: list = []
@@ -43,7 +38,7 @@ async def _settle(monkeypatch, messages, *, applies="queue", locked=None, kept=T
         return {"unit": "mm", "basis": "file_declared"}
     monkeypatch.setattr(gh, "interpretation_payload", _interp)
     repo = MagicMock(); repo.append_message = AsyncMock(); repo.set_intake_gate = AsyncMock()
-    locked = locked or KP.session(sid=SID, messages=messages)
+    locked = locked or KP.session(sid=SID, messages=messages, geometry_source=KP.step_upload("part.ecxml" if kept else "part.step"))
     last = [m for m in messages if m["role"] == "user"][-1]["content"]
     inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=last, organization_id="o")
     # who reads the message: the real check (the authority's own call), never left out
@@ -52,21 +47,6 @@ async def _settle(monkeypatch, messages, *, applies="queue", locked=None, kept=T
     out = await msg._settle(inbound, AsyncMock(), gate={}, locked=locked, messages=messages,
                             session_repo=repo, logger=MagicMock(), opus=opus)
     return out, queued
-
-
-@pytest.mark.asyncio
-async def test_an_fea_part_opus_does_not_mesh_is_held_in_fea_words_with_a_coming_soon_note_when_due(monkeypatch):
-    # the plain hold ("checking your part.") when no shell is asked; a shell asked for keeps the stage's line
-    out, _ = await _settle(monkeypatch, _opus_off([{"role": "user", "content": "2D plane stress of this bracket"}]))
-    assert out.reply == f"{gh.DRAWING_MARK} {pm.FEA_SOLID_HOLD}"
-    out, _ = await _settle(monkeypatch, _opus_off([{"role": "user", "content": "stress testing of a shell mesh"}]))
-    assert out.reply == f"{gh.DRAWING_MARK} {pm.FEA_HOLD}"
-    out, _ = await _settle(monkeypatch, _opus_off([{"role": "user", "content": "crash simulation of the shell"}]))
-    assert "Impact or crash is coming soon" in out.reply and "static stress" in out.reply
-    out, _ = await _settle(monkeypatch, _opus_off([{"role": "user", "content": "2D plane stress of this bracket"},
-                                                   {"role": "assistant", "content": f"{gh.DRAWING_MARK} {pm.FEA_SOLID_HOLD}"},
-                                                   {"role": "user", "content": "is it ready?"}]), applies="wait")
-    assert out.reply == f"{gh.DRAWING_MARK} {pm.FEA_SOLID_HOLD}"
 
 
 @pytest.mark.asyncio
@@ -85,7 +65,6 @@ async def test_on_a_part_opus_owns_the_same_words_are_its_turn_and_no_hold_line_
 async def test_after_the_fea_stage_nothing_is_asked_the_analysis_is_static_unless_said(monkeypatch):
     # RENDER FIRST (Areen, 10 Dec): the analysis question is gone - the plan follows the stage (the stage settled a
     # shell: the kept FEA shell route)
-    KP.settle_a_shell(monkeypatch)
     said = [{"role": "user", "content": "FEA"}, {"role": "assistant", "content": FEA_DECLARATION},
             {"role": "user", "content": gh.CONTINUE_TEXT}]
     out, _ = await _settle(monkeypatch, said, applies=None,
@@ -100,7 +79,6 @@ async def test_after_the_fea_stage_nothing_is_asked_the_analysis_is_static_unles
 
 @pytest.mark.asyncio
 async def test_the_analysis_is_not_asked_when_the_words_said_it_or_it_was_asked(monkeypatch):
-    KP.settle_a_shell(monkeypatch)
 
     def shell(said):
         return KP.session(sid=SID, messages=said, purpose="structural", dimensionality="3D")

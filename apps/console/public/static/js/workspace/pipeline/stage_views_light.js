@@ -18,7 +18,7 @@ import { flipFor, shapeRamp } from "../compare/shape_ramp.js";
 import { cameraFor } from "./stage_pictures.js";
 
 /** the kinds this module draws (application/build_graph_detail.LIGHT_KINDS), in the order a node prefers them */
-export const LIGHT_KINDS = ["round_quality", "volume_cut", "layer_cover", "far_field_box", "round_surface"];
+export const LIGHT_KINDS = ["round_quality", "volume_cut", "layer_cover", "far_field_box", "round_surface", "stopped_at"];
 /** a mesh's element edges (stage_pictures EDGE_MESH, viewer.js _EDGE) */
 const EDGE_MESH = [0.11, 0.09, 0.08];
 /** layer cover: a face with every layer asked keeps the part's colour, fewer go amber, none goes red (the ramp's own
@@ -138,6 +138,16 @@ export function lightView(kind, payload, ctx = {}) {
     const layers = surfs.filter((s) => s.role === "part").map((s) => surfaceLayer(s, body));
     const d = payload.domain_mm;
     return layers.length ? { layers, ...(Array.isArray(d) && d.length === 6 ? { domain: d.slice() } : {}) } : null;
+  }
+  if (kind === "stopped_at") {
+    // the place a build stopped at is red, on what the build left, from the side Opus was shown it
+    const red = RED.map((v) => Math.round(v * 255)), own = body.map((v) => Math.round(v * 255));
+    const layers = surfs.map((s) => {
+      const rgb = s.values ? new Uint8Array(s.values.length * 3) : null;
+      if (rgb) for (let i = 0; i < s.values.length; i++) rgb.set(s.values[i] > 0.5 ? red : own, 3 * i);
+      return surfaceLayer(s, body, { rgb });
+    });
+    return { layers, look: payload.look || null };
   }
   if (kind === "layer_cover") {
     const asked = (m && m.asked) || 0;

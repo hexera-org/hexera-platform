@@ -5,7 +5,7 @@
 # Boundaries: pure over hand-built facts and messages; nothing is read or measured.
 from __future__ import annotations
 
-from meshpipeline.application import fea_check, shell_check, surface_check
+from meshpipeline.application import fea_check, surface_check
 from meshpipeline.cad.fea_measure import FACT_KEY
 
 OPEN_SHELL = {"clean": False, "kind": "brep", "summary": "The geometry is not clean: the surface is not closed.",
@@ -38,14 +38,6 @@ def test_while_the_reading_is_to_come_the_stage_waits_and_says_why():
     assert view["waiting"] == surface_check.PENDING_WORDS and view["blocked_kind"] == "surface_reading"
     assert view["clean_short"] == "No closed solid - reading it as a surface"
     _no_dead_end(" ".join(str(v) for v in view.values()))
-
-
-def test_while_the_reading_is_to_come_the_shell_fold_does_not_say_proceed_now():
-    fold = surface_check.view(_facts(), MSGS)
-    assert fold is not None and fold["state"] == "measuring" and fold["mesh_as"] == "shell" and fold["surface"]
-    assert fold["label"] == "No closed solid: it is being read as a surface, to mesh as a shell."
-    assert fold["measuring_words"] == "This can take a few minutes."
-    assert fold["measuring_words"] != shell_check.MEASURING_WORDS and "proceed now" not in str(fold)
 
 
 def test_once_the_reading_is_kept_the_surface_proceeds_as_a_shell():

@@ -8,45 +8,58 @@
 #   prism_layers.py (the columns), bad_cells.py (checkMesh's places).
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
+import re
 import shutil
+import signal
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from meshpipeline.contracts import stop_places as PLACES
 from meshpipeline.engines.bodyfit import hexcore as HX
 from meshpipeline.engines.bodyfit import hexcore_block as HB
+from meshpipeline.engines.checkmesh_validity import BY_DESIGN, missed
+from meshpipeline.engines.mesher_stage import read_steps
 
 logger = logging.getLogger(__name__)
 MM = 1000.0
-#: the spec's keys: the engineer drives; its fixes at the spots; go on from the kept stages
-DRIVEN, FIXES, RESUME = "spots", "spot_fixes", "spot_resume"
+#: the spec's keys: the engineer's fixes at the spots; go on from the kept stages
+FIXES, RESUME = "spot_fixes", "spot_resume"
 #: what is kept beside the wall and the cubes: the wall stage's record, the cubes' record and what they were cut for
 KEPT = "spot_kept.json"
 #: the columns the last build stood on the wall: where each stands (mm) and its share of the full stack's height
 COLUMNS = "spot_columns.npz"
+#: the same of the build this one goes on from
+COLUMNS_BEFORE = "spot_columns_before.npz"
+#: the part's triangles by CAD face (mm: X, T, F), when a layer fix names faces
+FACES = "spot_faces.npz"
+#: beside a mesh that stopped with cells that miss a check: the entry of the way that made it, for a fix that keeps it (AS_IS)
+ENTRY, AS_IS = "spot_entry.json", "as_is"
 #: in KEPT: gmsh's own extrusion was tried on this wall and its layers came out broken
 GROWN_BROKEN = "grown_layers_broken"
 #: the columns as built before any fix, kept for the next build; the surface a stopped fill was given
-STACK, FILL_SURFACE = "spot_stack.npz", "spot_fill_surface.npz"
-STACK_ARRAYS = ("V", "T", "D", "s", "H", "layered", "bands", "table", "own", "ratio_edges")
+STACK, FILL_SURFACE, FILL_MADE = "spot_stack.npz", "spot_fill_surface.npz", "spot_fill_made.json"
+STACK_ARRAYS = ("V", "T", "D", "s", "H", "layered", "bands", "table", "own", "ratio_edges", "cut")
 #: how a place gmsh did not name was found
-SUSPECT = "the tightest places of the surface: gmsh named none"
+SUSPECT = "a guess: the filler named no place and its skin is sound; there the space is narrower than one of its cells"
+MEASURED = "measured on the skin the filler was given"
 #: the fills an engineer may ask for: the band by gmsh's HXT or Delaunay filler, or no cubes at all
 FILLS = ("hxt", "delaunay", "tetrahedra")
-#: at most this many places are kept of one stop
+#: what a mesh filled with tetrahedra alone says of itself, with its result
+ALL_TETS_WORDS = "Opus chose tetrahedra at a stop, and that choice has no place: every hexahedron of the mesh is left out"
+#: why an inside mesh whose layers gmsh grows (route iA) has no hexahedra
+GROWN_WORDS = ("the layers are grown straight out from the wall here (builder grown_on_wall), which fills a part's inside "
+               "with tetrahedra; the builder cell_by_cell leaves room for hexahedra")
 #: a layer fix with no reach of its own reaches the stack's height and this many wall cells past the place (A2's reach)
 REACH_CELLS = 1.5
 #: a band face and a cube face are one when their middles are this close, of the band face's own size
 SAME_FACE = 1e-3
-
-
-def driven(spec: dict) -> bool:
-    return bool(spec.get(DRIVEN))
 
 
 def inside(spec: dict) -> bool:
@@ -65,14 +78,14 @@ def fixes(spec: dict, how: str) -> list[dict]:
 # ------------------------------------------------------------------------------------------- kept between two builds
 def _cut_for(spec: dict) -> str:
     """What the cubes were cut for: the plan, less the fixes that do not touch them."""
-    skip = {DRIVEN, FIXES, RESUME, HX.SPEC_KEY}
+    skip = {FIXES, RESUME, HX.SPEC_KEY}
     return hashlib.sha256(json.dumps({k: v for k, v in spec.items() if k not in skip}, sort_keys=True,
                                      default=float).encode()).hexdigest()
 
 
 def kept_wall(ws: Path, spec: dict) -> dict | None:
     """The wall stage's record of the build this one goes on from, None when the wall is to be made."""
-    if not (driven(spec) and spec.get(RESUME)):
+    if not spec.get(RESUME):
         return None
     got = _kept(ws).get("surface")
     return dict(got, seconds=0.0, kept=True) if got and (ws / wall_file(spec)).is_file() else None
@@ -84,9 +97,14 @@ def filler(spec: dict) -> int:
     return 1 if fill == "delaunay" else 10
 
 
+def filler_name(number: float) -> str:
+    """The filler by gmsh's number for it."""
+    return {1: "delaunay", 4: "frontal", 7: "mmg", 10: "hxt"}.get(int(number), f"gmsh's number {int(number)}")
+
+
 def kept_wrap(ws: Path, spec: dict) -> dict | None:
     """The wrap stage's record when the kept wall was wrapped, else None."""
-    return (_kept(ws).get("wrap") or None) if driven(spec) and spec.get(RESUME) else None
+    return (_kept(ws).get("wrap") or None) if spec.get(RESUME) else None
 
 
 def _kept(ws: Path) -> dict:
@@ -102,6 +120,16 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
     """The layers, the fill and the join, once, the way the plan and the engineer's fixes say. The entry of the mesh that
     was made (in constant/polyMesh), or None with record["spot"] saying what stopped and where."""
     kept = _kept(ws) if spec.get(RESUME) else {}
+    if (r := standing(ws, spec)) is not None:
+        record["hexcore"] = kept.get("hexcore") or {}
+        spec[HX.SPEC_KEY] = record["hexcore"]
+        record["kept"] = ["wall", *(["cubes"] if record["hexcore"].get("ok") else []), "mesh"]
+        record["routes"].append({k: v for k, v in r.items() if k != "quality"})
+        log_lines.append(f"[bodyfit] route {r.get('route')}: the mesh as it stood, kept as Opus said")
+        return r
+    (ws / ENTRY).unlink(missing_ok=True)
+    if (ws / COLUMNS).is_file():                # (the build before's: a stop before the layers grow has none to tell)
+        (ws / COLUMNS).replace(ws / COLUMNS_BEFORE)
     cut = _cut_for(spec)
     core = kept.get("hexcore") or {}
     if core.get("ok") and kept.get("cut_for") == cut and (ws / HX.CORE_DIR / "core").is_dir() \
@@ -127,43 +155,101 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
         route = _collapse(ws, spec)
     filler = HX.CUBES if spec.get(HX.SPEC_KEY) and fill != "tetrahedra" and route not in ("iA", "iB") else HX.TETS
     shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
-    (ws / FILL_SURFACE).unlink(missing_ok=True)
+    for old in (FILL_SURFACE, FILL_MADE, f"bodyfit_{route}.json"):                  # (never the last build's word for this one)
+        (ws / old).unlink(missing_ok=True)
     r = route_fn(ws, route, spec, bashrc=bashrc, threads=threads, filler=filler)
     r.update(filler=filler, filler_why=HX.WHY_CUBES if filler == HX.CUBES else HX.WHY_RULE,
              filler_words="" if filler == HX.CUBES or not core.get("ok") else
-             "the engineer chose tetrahedra for the whole fill")
+             ALL_TETS_WORDS if fill == "tetrahedra" else GROWN_WORDS)
     record["routes"].append({k: v for k, v in r.items() if k != "quality"})
     stage = _stage_record(ws, route)
-    record["layer_shapes"] = [{**r, **({"by_columns": True} if asked == "A" and route == "P" else {})}
+    record["mends_put_back"] = mends_put_back(stage, r)
+    record["layer_shapes"] = [{**r, **({"by_columns": True} if asked == "A" and route == "P" and not stage.get("as_extruded") else {})}
                               for r in stage.get("spot_layers") or []]
+    if stage.get("filler_ran"):
+        record["filler_ran"] = stage["filler_ran"]
     if "mesh_ok" in r and not r.get("fatal"):
-        log_lines.append(f"[bodyfit] route {route}: " + ("mesh OK" if r.get("mesh_ok") else "checks missed"))
+        log_lines.append(f"[bodyfit] route {route}: " + ("mesh OK" if r.get("mesh_ok") else "checks missed" if missed(r) else
+                                                         "mesh OK, its layer cells long by design"))
+        if missed(r):
+            _bad_cells(ws, spec, record, r, log_lines)
+            return None
         (ws / FILL_SURFACE).unlink(missing_ok=True)
+        if inside(spec):
+            from meshpipeline.engines.bodyfit import openings_flat as OF
+            record["openings"] = OF.measure(ws, spec)
+            why, pts = OF.off_words(record["openings"])
+            if why:
+                _stop(ws, spec, record, "openings_off", why, pts, log_lines, every=True)
+                return None
         return r
     if "mesh_ok" in r:
-        _broken_cells(ws, spec, record, r, log_lines)
+        _bad_cells(ws, spec, record, r, log_lines)
         return None
     why = str(r.get("why") or "it stopped")
+    if r.get("at_step") == "to_openfoam":      # (the program that writes the finished cells as OpenFOAM's mesh)
+        _stop(ws, spec, record, "to_openfoam", why, [], log_lines)
+        return None
     if r.get("stopped"):
-        got = {} if r["stopped"] == "memory" else _silent_fill(ws, spec)
+        got = {} if r["stopped"] == "memory" else _silent_fill(ws, spec, gaps=True)
         _stop(ws, spec, record, "memory" if r["stopped"] == "memory" else "fill" if got else "quiet", why,
               got.get("fill_points_mm") or [], log_lines, crossings=got.get("stop_crossings"),
-              **{k: (got.get("fill_place") or {}).get(k) for k in ("suspected", "found_by")})
+              skin_faults=got.get("skin_faults"), **_how_known(got))
+        return None
+    if not stage and "mesh_ok" not in r:
+        # THE STEP DIED WITH NO WORD OF ITS OWN (its threads, its memory, the system): what it was given is on disk, and measured
+        why = _died(why)
+        try:
+            made = json.loads((ws / FILL_MADE).read_text())
+        except (OSError, ValueError):
+            made = {}
+        if made:
+            _stop(ws, spec, record, "fill", f"the fill was made ({made['cells']:,} cells), and {made['in']}, which works on every "
+                  f"fill, ended the whole step: {why}. The fill was lost with it; where in it is not known", [], log_lines)
+            return None
+        got = _silent_fill(ws, spec, gaps=False)            # (it was ended: where it stood is not known)
+        # (the step it noted last says which one it died in: between the layers and the fill there is no surface on disk yet)
+        noted = next((str(s["key"]) for s in reversed(read_steps(ws)[0])), "")
+        _stop(ws, spec, record, "fill" if got or noted in ("cells", "volume") else "layers", why, got.get("fill_points_mm") or [], log_lines,
+              crossings=got.get("stop_crossings"), skin_faults=got.get("skin_faults"),
+              **_how_known(got))
         return None
     if why.startswith("hex core: "):
-        _stop(ws, spec, record, "join", why[len("hex core: "):], join_places(ws), log_lines)
+        _stop(ws, spec, record, "join", why[len("hex core: "):], join_places(ws), log_lines, every=True)
         return None
     if r.get("p_stitch_cells") or r.get("p_stitch_room_gb") or stage.get("p_memory_room_gb", 1e9) < stage.get(
             "p_memory_estimate_gb", 0.0):
         _stop(ws, spec, record, "memory", why, [], log_lines, layers_that_fit=stage.get("spot_layers_fit"))
         return None
-    kind = "fill" if stage.get("fill_threads") or route == "iB" else "layers"
+    from meshpipeline.engines.bodyfit.bodyfit_mesh import LAYERS_FOLD
+    if stage.get(LAYERS_FOLD):
+        _grown_broken(ws)
+    kind = "layers" if stage.get(LAYERS_FOLD) else "fill" if stage.get("fill_threads") or route == "iB" else "layers"
     pts = stage.get("fill_points_mm") or []
     if not pts and stage.get("crossing_at_mm"):
         pts = stage["crossing_at_mm"]
     _stop(ws, spec, record, kind, why, pts, log_lines, crossings=stage.get("stop_crossings"),
-          suspected=(stage.get("fill_place") or {}).get("suspected"), found_by=(stage.get("fill_place") or {}).get("found_by"))
+          every=bool((stage.get("fill_place") or {}).get("every_fault")),
+          skin_faults=stage.get("skin_faults") if pts is stage.get("fill_points_mm") else None,
+          **_how_known(stage))
     return None
+
+
+def _how_known(got: dict) -> dict[str, Any]:
+    """How the place a filler stopped at is known, for the stop: measured, or a guess with its gaps."""
+    return {k: (got.get("fill_place") or {}).get(k) for k in ("suspected", "found_by", "gaps_mm")}
+
+
+def mends_put_back(stage: dict, r: dict) -> list[str]:
+    """The finishing passes every mesh goes through that broke or made it worse, each in one sentence: the mesh from before it
+    stands, and what it would have mended is still there to be found."""
+    skew = r.get("skew_mend") or {}
+    got = (("squaring the steep faces of the fill", (stage.get("fill_straightened") or {}).get("put_back")),
+           ("gmsh's own optimiser", next((x.get("stopped") for x in stage.get("fill_quality_pass") or [] if x.get("stopped")), None)),
+           ("mending the flat cells of the fill", next((x.get("put_back") for x in stage.get("band_flat_mend") or [] if x.get("put_back")), None)),
+           ("squaring the highly skewed faces", skew.get("put_back")),
+           ("squaring the faces past the angle limit", (skew.get("band_mend") or {}).get("put_back")))
+    return [f"{what} did not come out ({why}): the mesh from before it was put back" for what, why in got if why]
 
 
 def _way(spec: dict, fill: str) -> str:
@@ -172,12 +258,12 @@ def _way(spec: dict, fill: str) -> str:
     if inside(spec):
         if int(spec.get("layers") or 0) <= 0:
             return "iB"
-        if spec.get("layer_route") == "A" and not fixes(spec, "layers"):
+        if spec.get("layer_route") == "A" and not fixes(spec, "layers") and not fixes(spec, "columns"):
             return "iA"
         return "iP1" if fill == "delaunay" else "iP"
     if int(spec.get("layers") or 0) <= 0:
         return "T1" if fill == "delaunay" else "T"
-    if spec.get("layer_route") == "A" and not spec.get("ground") and not spec.get("layer_groups"):
+    if spec.get("layer_route") == "A" and not spec.get("ground") and not spec.get("layer_groups") and not fixes(spec, "columns"):
         return "A"
     return "P1" if fill == "delaunay" else "P"
 
@@ -190,8 +276,95 @@ def _stage_record(ws: Path, route: str) -> dict:
 
 
 def note_heights(ws: Path, stack, spec: dict) -> None:
-    if driven(spec):
-        np.savez_compressed(ws / COLUMNS, V=stack.V, T=stack.T, s=stack.s)
+    whole = float(stack.H[-1]) or 1.0
+    note_columns(ws, spec, stack.V, stack.T, stack.s if stack.cut is None else stack.heights(np.arange(len(stack.V)))[:, -1] / whole,
+                 stack.H, layers=stack.counts())
+
+
+def note_columns(ws: Path, spec: dict, V: np.ndarray, T: np.ndarray, s: np.ndarray, H: np.ndarray, *,
+                 layers: np.ndarray | None = None, way: np.ndarray | None = None) -> None:
+    """The columns as they are extruded, whichever way they are grown: the wall they stand on (mm), each one's top as a share
+    of the full stack's height, that stack's levels (mm), and how many layers each holds (gmsh's extrusion: all of them).
+    `way`: where gmsh is told to put each, as long as it leans (prism_layers.LayerStack's D)."""
+    np.savez_compressed(ws / COLUMNS, V=V, T=T, s=s, H=np.asarray(H, float),
+                        layers=np.where(np.asarray(s) > 0, len(H) - 1, 0) if layers is None else layers,
+                        **({} if way is None else {"D": way}))
+
+
+def read_columns(ws: Path, name: str = COLUMNS) -> dict[str, np.ndarray] | None:
+    """The columns a build stood on its wall, None when it kept none."""
+    try:
+        with np.load(ws / name) as z:
+            return {k: z[k] for k in ("V", "T", "s", "H", "layers", "D") if k in z.files}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def note_tops(ws: Path, gmsh, base: int, top: int) -> None:
+    """WHERE GMSH'S OWN EXTRUSION PUT EACH COLUMN, kept with the columns (`D`, the way each one stands): the build after this
+    one can then take layers away at one place and leave every other column where it was. Read once gmsh has made the
+    layers' top (its triangles are the wall's, one for one); not kept where they do not match."""
+    was = read_columns(ws)
+    m = gmsh.model.mesh
+    tags, xyz, _p = m.getNodes()
+    if was is None or not len(tags):
+        return
+    X = np.zeros((int(max(tags)) + 1, 3))
+    X[np.asarray(tags, np.int64)] = np.asarray(xyz, float).reshape(-1, 3)
+    on, up = (np.asarray(m.getElementsByType(2, f)[1], np.int64).reshape(-1, 3) for f in (base, top))
+    ids = np.asarray(m.getNodes(2, base, includeBoundary=True)[0], np.int64)
+    if len(on) != len(up) or len(ids) != len(was["V"]):
+        return
+    full = float(was["H"][-1])
+    for turn in ([0, 1, 2], [0, 2, 1]):
+        over = np.full(len(X), -1, np.int64)
+        over[on.ravel()] = up[:, turn].ravel()
+        way = X[over[ids]] - X[ids]
+        far = np.linalg.norm(way, axis=1)
+        # (each column's height as gmsh made it: at five of the fan's 153,956 nodes not the one it was given, by up to 15%)
+        if np.array_equal(over[on], up[:, turn]) and (over[ids] >= 0).all():
+            # (a column that leans is longer than it is high: as long as it was told to)
+            lean = np.maximum(np.linalg.norm(was["D"], axis=1), 1.0) if "D" in was else np.ones(len(far))
+            np.savez_compressed(ws / COLUMNS, **{**was, "s": far / (full * lean), "D": way / np.maximum(far, 1e-300)[:, None] * lean[:, None]})
+            return
+
+
+def as_extruded(ws: Path, spec: dict, V: np.ndarray, T: np.ndarray):
+    """The columns gmsh extruded on this wall, each where it stood (note_tops), for a fix that changes the layers at a place: also
+    where some of them came out broken - those are mended where the fix is made, never by growing the whole wall again unasked
+    (nearly all of a part's columns once changed for a fix at one place). None when they were not kept."""
+    if (k := _same_wall(ws, spec, V)) is None or inside(spec):
+        return None
+    was = read_columns(ws, COLUMNS_BEFORE) or {}
+    if "D" not in was:
+        return None
+    from meshpipeline.engines.bodyfit import prism_layers as PL
+    s = was["s"][k]
+    return PL.LayerStack(V=V, T=T, D=was["D"][k], s=s, H=was["H"], layered=(s[T] > 0).any(axis=1))
+
+
+#: a stop's `grown_by`: gmsh grew the whole wall's layers at once (a way of growing them, not an engine choice)
+GROWN_WHOLE = "gmsh"
+
+
+def grown_by_gmsh(ws: Path, spec: dict, V: np.ndarray) -> np.ndarray | None:
+    """FEWER LAYERS AT ONE PLACE OF A WALL WHOSE LAYERS GMSH EXTRUDED: that extrusion has one count for the whole wall, so
+    where its own columns cannot be taken over (as_extruded) they are built one by one, each no higher than gmsh had it (a
+    share of the stack per node). None: the plan builds column by column anyway."""
+    k = _same_wall(ws, spec, V)
+    return None if k is None else read_columns(ws, COLUMNS_BEFORE)["s"][k]      # type: ignore[index]
+
+
+def _same_wall(ws: Path, spec: dict, V: np.ndarray) -> np.ndarray | None:
+    """Each of these nodes' column in the build before, when gmsh extruded them on this same wall and a fix changes layers."""
+    if spec.get("layer_route") != "A" or not fixes(spec, "layers") or fixes(spec, "columns"):
+        return None
+    was = read_columns(ws, COLUMNS_BEFORE)
+    if was is None or len(was["V"]) != len(V):
+        return None
+    from scipy.spatial import cKDTree
+    d, k = cKDTree(was["V"]).query(V)
+    return k if float(d.max(initial=0.0)) <= 1e-6 * float(np.linalg.norm(np.ptp(V, axis=0))) else None
 
 
 def wall_nodes(ws: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -208,16 +381,15 @@ def wall_nodes(ws: Path) -> tuple[np.ndarray, np.ndarray]:
 def _stack_key(ws: Path, spec: dict) -> str:
     """What the columns were built for: the wall's own bytes and the plan, less the fixes and where the cubes stand."""
     h = hashlib.sha256((ws / wall_file(spec)).read_bytes())
-    skip = {DRIVEN, FIXES, RESUME, HX.SPEC_KEY, "regions"}
+    skip = {FIXES, RESUME, HX.SPEC_KEY, "regions"}
     h.update(json.dumps({k: v for k, v in spec.items() if k not in skip}, sort_keys=True, default=float).encode())
-    h.update(b"counted" if counted(spec) else b"")
     return h.hexdigest()
 
 
 def kept_stack(ws: Path, spec: dict):
     """(the columns as built before any fix, their record) of the build this one goes on from, None to build them. On
     the jet engine (b002_010, 363,270 columns) they took five of a stop's eight minutes, the same columns each time."""
-    if not (driven(spec) and spec.get(RESUME)):
+    if not spec.get(RESUME):
         return None
     from meshpipeline.engines.bodyfit import prism_layers as PL
     try:
@@ -225,6 +397,8 @@ def kept_stack(ws: Path, spec: dict):
             if str(z["key"]) != _stack_key(ws, spec):
                 return None
             rec = json.loads(str(z["rec"]))
+            if rec.get("as_extruded") and fixes(spec, "columns"):
+                return None
             got = {k: z[k] for k in STACK_ARRAYS if k in z.files}
             return PL.LayerStack(**got, stepped=bool(z["stepped"])), rec
     except (OSError, KeyError, ValueError, TypeError):
@@ -232,7 +406,7 @@ def kept_stack(ws: Path, spec: dict):
 
 
 def keep_stack(ws: Path, spec: dict, stack, rec: dict) -> None:
-    if not driven(spec) or stack.meets:
+    if stack.meets:
         return
     try:
         np.savez(ws / STACK, key=_stack_key(ws, spec), rec=json.dumps(rec, default=float), stepped=stack.stepped,
@@ -243,14 +417,35 @@ def keep_stack(ws: Path, spec: dict, stack, rec: dict) -> None:
 
 
 # ------------------------------------------------------------------------------------------- a stop with no place named
-def note_fill_surface(ws: Path, X: np.ndarray, T: np.ndarray, rec: dict) -> None:
+def note_fill_surface(ws: Path, X: np.ndarray, T: np.ndarray, rec: dict, skin: dict | None = None) -> None:
     """The surface the fill is given (mm), written before it starts: a stop's place is looked for on it when the fill
-    itself never came back to say one, and the pictures of the spot are drawn from it."""
+    itself never came back to say one, and the pictures of the spot are drawn from it. `skin` (fill_skin.of): the part of it
+    round the space to fill, where it is known apart."""
     try:
-        used, inv = np.unique(np.asarray(T, np.int64), return_inverse=True)
-        np.savez(ws / FILL_SURFACE, X=np.asarray(X, float)[used], T=inv.reshape(-1, 3))
+        rows = [np.asarray(F, np.int64) for F in (T, *((skin["T"], skin["Q"]) if skin else ()))]
+        used, inv = np.unique(np.concatenate([F.ravel() for F in rows]), return_inverse=True)
+        T, *rest = (n.reshape(F.shape) for n, F in zip(np.split(inv.ravel(), np.cumsum([F.size for F in rows])[:-1]), rows, strict=True))
+        np.savez(ws / FILL_SURFACE, X=np.asarray(X, float)[used], T=T, **({"skin_T": rest[0], "skin_Q": rest[1]} if rest else {}))
     except (OSError, ValueError, IndexError) as exc:
         rec["fill_surface_why"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+
+
+def _died(why: str) -> str:
+    """`why` of a step that ended with no word of its own, with the system's name for the signal that ended it. Whether the
+    program crashed or was ended by something else the signal alone does not say, so neither is claimed."""
+    m = re.search(r"\(exit (?:-|128\+)(\d+)\)", why)
+    try:
+        return why if m is None else (f"{why[:m.end()]}: its program ended on signal {signal.Signals(int(m[1])).name} "
+                                      f"({signal.strsignal(int(m[1]))}){why[m.end():]}")
+    except ValueError:
+        return why
+
+
+def note_made(ws: Path, cells: int, passing: str) -> None:
+    """The fill is made and this pass of every mesh works on it now: on disk, so that a pass that takes the whole step down
+    with it (a crash inside gmsh) is told as that, never as a fill that failed."""
+    with contextlib.suppress(OSError):
+        (ws / FILL_MADE).write_text(json.dumps({"cells": int(cells), "in": passing}))
 
 
 def _into_the_fluid(X: np.ndarray, T: np.ndarray, N: np.ndarray) -> np.ndarray:
@@ -274,35 +469,19 @@ def _into_the_fluid(X: np.ndarray, T: np.ndarray, N: np.ndarray) -> np.ndarray:
     return sign[who]
 
 
-def tightest(X: np.ndarray, T: np.ndarray, most: int = 8) -> list[list[float]]:
-    """Where a closed surface leaves a filler the least room (mm, the worst first): two sheets of it closest for the
-    size of their own triangles, a fold at an edge, a triangle with no height. The filler named nothing: a place to
-    look, not a proof."""
+def narrow_gaps(X: np.ndarray, T: np.ndarray) -> list[tuple[list[float], float, float]]:
+    """Where the space inside a closed surface is narrower than one cell of the size the surface has there: two sheets of it
+    that face each other, (the place, the gap, the cell there), mm, the narrowest for its cells first. The surface is the one the
+    fill was given, so the layers are out of the gap already. [] where every gap has room for a cell."""
     from scipy.spatial import cKDTree
     X, T = np.asarray(X, float), np.asarray(T, np.int64)
     P = X[T]
     N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
-    area = np.linalg.norm(N, axis=1)
-    L = np.linalg.norm(P - np.roll(P, -1, axis=1), axis=2)
-    size = np.maximum(L.mean(axis=1), 1e-300)
+    size = np.maximum(np.linalg.norm(P - np.roll(P, -1, axis=1), axis=2).mean(axis=1), 1e-300)
     N = N * _into_the_fluid(X, T, N)[:, None]
-    n = N / np.maximum(area, 1e-300)[:, None]
-    # a triangle with no height: its height over its longest side (0.87 for an even one)
-    score = np.minimum(1.0, area / np.maximum(L.max(axis=1) ** 2, 1e-300) / 0.87)
-    # a crease: the room left between the two triangles of an edge, as the share of a half turn (a sharp edge standing
-    # into the fluid leaves plenty)
-    E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), axis=1)
-    who = np.tile(np.arange(len(T)), 3)
-    o = np.lexsort((E[:, 1], E[:, 0]))
-    E, who = E[o], who[o]
-    two = np.flatnonzero((E[:-1] == E[1:]).all(axis=1))
-    a, b = who[two], who[two + 1]
+    n = N / np.maximum(np.linalg.norm(N, axis=1), 1e-300)[:, None]
     mid = P.mean(axis=1)
-    open_ = 1.0 - np.arccos(np.clip((n[a] * n[b]).sum(axis=1), -1.0, 1.0)) / np.pi
-    open_[((mid[b] - mid[a]) * n[a]).sum(axis=1) <= 0] = 1.0
-    for t in (a, b):
-        np.minimum.at(score, t, open_)
-    # two sheets close to each other: the nearest triangle that shares no corner and faces the other way
+    # the nearest triangle that shares no corner and faces the other way
     k = min(24, len(T))
     d, j = cKDTree(mid).query(mid, k=k)
     d, j = d.reshape(len(T), k), j.reshape(len(T), k)
@@ -310,47 +489,65 @@ def tightest(X: np.ndarray, T: np.ndarray, most: int = 8) -> list[list[float]]:
     for c in range(3):
         shares |= (T[j] == T[:, c][:, None, None]).any(axis=2)
     against = (n[j] * n[:, None, :]).sum(axis=2) < -0.2
-    gap = ((mid[j] - mid[:, None, :]) * n[:, None, :]).sum(axis=2) / size[:, None]
-    near = ~shares & against & (d <= 2.0 * size[:, None]) & (gap > 0)
-    score = np.minimum(score, np.where(near, gap, 1.0).min(axis=1))
-    out: list[int] = []
-    for i in np.argsort(score, kind="stable")[:2000]:
+    gap = ((mid[j] - mid[:, None, :]) * n[:, None, :]).sum(axis=2)
+    gap = np.where(~shares & against & (d <= 2.0 * size[:, None]) & (gap > 0), gap, np.inf).min(axis=1)
+    narrow = np.flatnonzero(gap < size)
+    most, out = PLACES.few(len(T)), list[int]()          # (as many as a stop tells of so many)
+    for i in narrow[np.argsort((gap / size)[narrow], kind="stable")][:2000]:
         if all(np.linalg.norm(mid[i] - mid[q]) > 4.0 * size[i] for q in out):
             out.append(int(i))
         if len(out) >= most:
             break
-    return mid[out].tolist()
+    return [(mid[i].tolist(), float(gap[i]), float(size[i])) for i in out]
 
 
-def name_a_place(ws: Path, spec: dict, rec: dict, X: np.ndarray, T: np.ndarray) -> None:
-    """A stop never goes to the engineer without a place: where gmsh and the looks for a fold or a crossing named none,
-    the crossings of the whole surface it was given (the cubes' join with the layer top), else its tightest places."""
-    note_fill_surface(ws, X, T, rec)
-    if not driven(spec) or rec.get("fill_points_mm") or not len(T):
+def name_a_place(ws: Path, spec: dict, rec: dict, X: np.ndarray, T: np.ndarray, skin: dict | None = None, *, gaps: bool = True) -> None:
+    """WHERE A FILLER STOPPED, FOR EVERY FILL: first the skin it was given is MEASURED (fill_skin): its open edges, the edges of
+    more than two triangles, the triangles that cross. Any of them are the places, each with what it is and what it lies on (and
+    with the places gmsh named in words). On a sound skin the places gmsh named stand; where it named none, the gaps with
+    no room for one cell are given as what they are, a guess with its measure (`gaps`; 22 Dec: a triangle missing in a bore, and
+    four guessed places 100 mm from it). Where there is none, no place is known."""
+    from meshpipeline.engines.bodyfit import fill_skin as FS
+    note_fill_surface(ws, X, T, rec, skin)
+    if not len(T):
         return
-    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    pts, by = [], "the cubes' join crossing the layer top"
+    named, by = rec.get("fill_points_mm") or [], (rec.get("fill_place") or {}).get("found_by")
     try:
-        pts = BM.crossing_spots(X, T, rec)
-        if not pts:
-            pts, by = tightest(X, T), SUSPECT
+        at, what, corners = FS.faults(X, T, skin, rec)
     except Exception as exc:  # noqa: BLE001 - a look that fails is said; the stop stands
-        rec["tightest_why"] = f"{type(exc).__name__}: {str(exc)[:160]}"
-    if pts:
-        rec["fill_points_mm"] = [[round(float(v), 6) for v in p] for p in pts]
-        rec["fill_place"] = {"found_by": by, "points": len(pts), "suspected": by == SUSPECT}
+        rec["skin_why"] = f"{type(exc).__name__}: {exc}"
+        at, what, corners = np.zeros((0, 3)), [], np.zeros((0, 3, 3))
+    if len(at):
+        on = FS.lies_on(ws, corners)
+        said = named if by == "gmsh's words" else []
+        rec["skin_faults"] = [[w, o] for w, o in zip(what, on, strict=True)] + [["place gmsh named", ""]] * len(said)
+        rec["fill_points_mm"] = [[round(float(v), 6) for v in p] for p in [*at.tolist(), *said]]
+        rec["fill_place"] = {"found_by": MEASURED, "points": len(rec["fill_points_mm"]), "every_fault": True}
+        return
+    if named or not gaps:
+        return
+    try:
+        got = narrow_gaps(X, T)
+    except Exception as exc:  # noqa: BLE001 - as above
+        rec["gaps_why"] = f"{type(exc).__name__}: {exc}"
+        return
+    if got:
+        rec["fill_points_mm"] = [[round(float(v), 6) for v in p] for p, _g, _c in got]
+        rec["fill_place"] = {"found_by": SUSPECT, "points": len(got), "suspected": True, "every_fault": False,
+                             "gaps_mm": [[round(g, 4), round(c, 4)] for _p, g, c in got]}
 
 
-def _silent_fill(ws: Path, spec: dict) -> dict:
-    """Where a fill that was stopped for its silence most likely stood: the places name_a_place finds on the surface it
-    was given (written as it started). {} when the step had not come to the fill yet."""
+def _silent_fill(ws: Path, spec: dict, *, gaps: bool) -> dict:
+    """What is measured of the surface a fill was given (written as it started), for one that ended with no word of its own:
+    name_a_place, without its guess where the program was ended (`gaps`). {} when the step had not come to the fill yet."""
     try:
         with np.load(ws / FILL_SURFACE) as z:
             X, T = z["X"], z["T"]
+            skin = {"T": z["skin_T"], "Q": z["skin_Q"]} if "skin_T" in z.files else None
     except (OSError, ValueError, KeyError):
         return {}
     rec: dict = {"fill": True}
-    name_a_place(ws, spec, rec, X, T)
+    name_a_place(ws, spec, rec, X, T, skin, gaps=gaps)
     return rec
 
 
@@ -370,10 +567,19 @@ def _heights_at(ws: Path, pts: Any, wall_mm: float) -> list[float]:
     return [round(float(s[[*at, n]].max()), 3) for at, n in zip(tree.query_ball_point(P, wall_mm), near, strict=True)]
 
 
-def _stop(ws: Path, spec: dict, record: dict, kind: str, why: str, pts: Any, log_lines: list, **more: Any) -> None:
+def _stop(ws: Path, spec: dict, record: dict, kind: str, why: str, pts: Any, log_lines: list, *, every: bool = False, **more: Any) -> None:
+    """The stop in the record. `every`: the places are all the faults there are - the step looked everywhere, and did not end
+    at the first one it met."""
     pts = [[round(float(x), 4) for x in p] for p in np.asarray(pts, dtype=float).reshape(-1, 3)] if len(pts) else []
+    share = _heights_at(ws, pts, float(spec.get("wall_m") or 0.0) * MM)
+    unknown = ("this part is built with no layers" if int(spec.get("layers") or 0) <= 0 else
+               "it stopped before the layers were grown" if kind == "cubes" else "their heights were not kept") \
+        if pts and not share else ""
     record["spot"] = {"kind": kind, "why": why, "count": len(pts), "at_mm": pts, "kept": _on_hand(ws, record),
-                      "layer_share": _heights_at(ws, pts, float(spec.get("wall_m") or 0.0) * MM),
+                      "layer_share": share, "layer_share_unknown": unknown, "filled_with": record.get("filler_ran") or "",
+                      "every_fault": bool(every and pts),
+                      **({"grown_by": GROWN_WHOLE} if grown_whole(spec) else {}),
+                      **({"every_column_again": True} if grown_whole(spec) and inside(spec) else {}),
                       **{k: v for k, v in more.items() if v}}
     log_lines.append(f"[bodyfit] stopped at the {kind}: {why}")
 
@@ -382,13 +588,32 @@ def _on_hand(ws: Path, record: dict) -> list[str]:
     return ["wall"] + (["cubes"] if (record.get("hexcore") or {}).get("ok") and (ws / HX.JOIN_FILE).is_file() else [])
 
 
-def _broken_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) -> None:
-    """A mesh was made and some of its cells are broken: where checkMesh put them, in the layers or in the fill."""
-    from meshpipeline.engines.bodyfit.bad_cells import bad_places
+def _grown_broken(ws: Path) -> None:
+    (ws / KEPT).write_text(json.dumps({**_kept(ws), GROWN_BROKEN: True}, default=float))
+
+
+def _bad_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) -> None:
+    """ONE BAD CELL IS A STOP AT THAT CELL (Areen, 22 Dec: "one bad cell in the fill: a stop at that cell"). A mesh was made and
+    some of its cells are broken, or miss a check of OpenFOAM's: every one of them with its place and how bad it is, in the
+    layers or in the fill. The mesh stays where it is, and the entry of the way that made it beside it (ENTRY): a fix works
+    on it, or Opus keeps it as it is (standing). Nothing is made another way here."""
+    from meshpipeline.engines.bodyfit import bad_cells as BC
+    fatal = [str(x) for x in r.get("fatal") or []]
     try:
-        places, counts = bad_places(ws, most=None)
-    except (OSError, ValueError):
-        places, counts = np.zeros((0, 3)), {}
+        log = (ws / "log.checkMesh").read_text(errors="replace")
+    except OSError:
+        log = ""
+    said = [x for x in BC.failed_checks(log) if BY_DESIGN not in x[0].lower()]
+    names = [s for _words, sets in said for s in sets]
+    broken = [s for s in names if s in BC.BROKEN]
+    try:
+        rows = BC.missed(ws, broken if fatal and broken else names)
+    except (OSError, ValueError, IndexError, MemoryError) as exc:
+        logger.warning("bodyfit: the bad cells were not placed", exc_info=True)
+        rows, record["bad_cells_why"] = [], f"{type(exc).__name__}: {exc}"
+    places = np.concatenate([x["at_m"] for x in rows]) if rows else np.zeros((0, 3))
+    misses = [[x["set"], None if "value" not in x or not np.isfinite(x["value"][k]) else float(f"{x['value'][k]:.6g}")]
+              for x in rows for k in range(len(x["at_m"]))]
     inside: dict[str, int] = {}
     if len(places):
         try:
@@ -398,10 +623,34 @@ def _broken_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) 
             inside = {"in_the_layers": int((~fill).sum()), "in_the_fill": int(fill.sum())}
         except (OSError, ValueError):
             inside = {}
-    if r.get("route") in ("A", "A2") and inside.get("in_the_layers"):
-        (ws / KEPT).write_text(json.dumps({**_kept(ws), GROWN_BROKEN: True}, default=float))
-    return _stop(ws, spec, record, "cells", "the mesh has " + ", ".join(map(str, r.get("fatal") or [])), places * MM,
-                 log_lines, checks={k: v for k, v in counts.items() if v}, **inside)
+    if fatal and r.get("route") in ("A", "A2") and inside.get("in_the_layers"):
+        _grown_broken(ws)
+    unmeasured = bool(r.get("check_unmeasured") or (r.get("quality") or {}).get("check_unmeasured"))
+    if not fatal:
+        (ws / ENTRY).write_text(json.dumps(r, default=float))
+    why = ("the mesh has " + ", ".join(fatal) if fatal else
+           "the mesh stands, and its check did not finish, so what is wrong in it is not known" if unmeasured else
+           "every cell of the mesh is whole, and it misses "
+           + (f"{len(said)} of OpenFOAM's checks: " + "; ".join(words.rstrip(".") for words, _sets in said) if said else
+              ", ".join(map(str, (r.get("quality") or {}).get("failed_check_names") or [])) or "a check that has no name"))
+    _stop(ws, spec, record, "cells", why, places * MM, log_lines, every=True, checks={x["set"]: len(x["at_m"]) for x in rows}, misses=misses,
+          mesh_stands=not fatal and not unmeasured, **inside)
+    return None
+
+
+def all_tets(spec: dict) -> bool:
+    """Whether the hexahedra were left out of this whole mesh because Opus chose tetrahedra at a stop (the last fill asked)."""
+    return str((fixes(spec, "fill_with") or [{}])[-1].get("fill") or "") == "tetrahedra"
+
+
+def standing(ws: Path, spec: dict) -> dict | None:
+    """The entry of the mesh the build before stopped with, when Opus's last word on it is to keep it as it is; else None."""
+    if not spec.get(RESUME) or (spec.get(FIXES) or [{}])[-1].get("how") != AS_IS or not (ws / "constant" / "polyMesh" / "owner").is_file():
+        return None
+    try:
+        return json.loads((ws / ENTRY).read_text())
+    except (OSError, ValueError):
+        return None
 
 
 def join_places(ws: Path) -> list[list[float]]:
@@ -434,16 +683,84 @@ def join_places(ws: Path) -> list[list[float]]:
 def _collapse(ws: Path, spec: dict) -> str:
     """The engineer's thinner layers for gmsh's own extrusion, each place with its own reach and height (route A2,
     bodyfit_mesh._collapse). That extrusion has one count of layers for the whole wall and none of its columns can be
-    left out: fewer layers or none at a place are the column builder's (route P), and so is any fix once the extrusion's
-    own layers came out broken - it does not see its columns cross, whatever their height. The fix says so."""
+    left out: fewer layers or none at a place are made on its columns as they stand (route P, as_extruded), and so is any
+    fix once its layers came out broken - it does not see its columns cross, whatever their height."""
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    got = [f for f in fixes(spec, "layers") if f.get("places")]
-    if _kept(ws).get(GROWN_BROKEN) or any(f.get("count") or any(float(x[4]) < BM.MIN_SCALE for x in f["places"]) for f in got):
+    got = [f for f in fixes(spec, "layers") if _asks(f)]
+    if _kept(ws).get(GROWN_BROKEN) or not by_gmsh(got):
         return "P"
     (ws / BM.COLLAPSE_FILE).write_text(json.dumps({"fixes": [
-        {"id": f.get("id"), "places_mm": [[*map(float, x[:3]), reach(spec, x), float(x[4])] for x in f["places"]]}
+        {**f, "places": [[*map(float, x[:3]), reach(spec, x), float(x[4])] for x in f.get("places") or []]}
         for f in got]}))
     return "A2"
+
+
+def _asks(f: dict) -> bool:
+    return bool(f.get("places") or f.get("boxes") or f.get("faces"))
+
+
+def by_gmsh(got: list[dict]) -> bool:
+    """Whether gmsh's own extrusion can make every one of these layer fixes: heights alone, none so thin that it is none."""
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    return not any(f.get("count") or any(h < BM.MIN_SCALE for h in heights_asked(f)) for f in got)
+
+
+def heights_asked(f: dict) -> list[float]:
+    return [float(x[-1]) for x in [*(f.get("places") or []), *(f.get("boxes") or [])]] \
+        + ([float(f.get("height") or 0.0)] if f.get("faces") else [])
+
+
+def least_height(ws: Path, spec: dict, got: list[dict]) -> float:
+    """The thinnest stack these layer fixes can be built with, as a share of the full one: under it a column has none."""
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    from meshpipeline.engines.bodyfit import prism_layers as PL
+    return BM.MIN_SCALE if not inside(spec) and grown_whole(spec) and by_gmsh(got) and not _kept(ws).get(GROWN_BROKEN) else PL.MIN_SCALE
+
+
+def grown_whole(spec: dict) -> bool:
+    """Whether gmsh's own extrusion grew this plan's layers (one count for the whole wall), before any fix at a place."""
+    return _way({**spec, FIXES: fixes(spec, "columns")}, "") in ("A", "iA")
+
+
+def aims(faces: Path, spec: dict, f: dict, V: np.ndarray, T: np.ndarray, H: np.ndarray) -> tuple[np.ndarray, list[dict]]:
+    """WHERE A LAYER FIX REACHES, for every way the columns are grown and for what the engineer is told: the share of the
+    full stack asked of each wall node (inf where it asks nothing; 1 where it asks a count, which leaves each layer its
+    height) - its balls, its boxes, its CAD faces (read from the file `faces`) - and the places that hold no node of their
+    own, each with the nearest one taken for it and how far off that is (mm)."""
+    from scipy.spatial import cKDTree
+    n = int(f.get("count") or 0)
+
+    def share(x: Any) -> float:
+        return 1.0 if n else float(x)
+    to, far = np.full(len(V), np.inf), []
+    tree = cKDTree(V)
+
+    def put(at: Any, middle: Any, to_share: float) -> None:
+        if not len(at):
+            d, k = tree.query(middle)
+            at = [int(k)]
+            far.append({"at_mm": [round(float(v), 4) for v in middle], "nearest_node_mm": round(float(d), 4)})
+        to[at] = np.minimum(to[at], to_share)
+    for x in f.get("places") or []:
+        p = np.asarray(x[:3], dtype=float)
+        put(tree.query_ball_point(p, reach(spec, x)), p, share(x[4]))
+    for b in f.get("boxes") or []:
+        lo, hi = np.asarray(b[:3], float), np.asarray(b[3:6], float)
+        put(np.flatnonzero(((V >= lo) & (V <= hi)).all(axis=1)), (lo + hi) / 2, share(b[6]))
+    if f.get("faces"):
+        on = on_faces(faces, f["faces"], V, T)
+        to[on] = np.minimum(to[on], share(f.get("height") or 0.0))
+    return to, far
+
+
+def on_faces(npz: Path, faces: list[str], V: np.ndarray, T: np.ndarray) -> np.ndarray:
+    """The wall nodes standing on these CAD faces of the part (`npz`: its triangles by face)."""
+    from meshpipeline.engines.cfd_layers_here import on_picked
+    with np.load(npz) as z:
+        X, t, F = np.asarray(z["X"], float), z["T"], z["F"]
+    picked = X[t[np.isin(F, [int(f[1:]) for f in faces])]]
+    on = on_picked(V[T], picked, diag=float(np.linalg.norm(np.ptp(X, axis=0))) or 1.0)
+    return np.unique(T[on])
 
 
 def reach(spec: dict, row: list) -> float:
@@ -456,41 +773,31 @@ def reach(spec: dict, row: list) -> float:
             + REACH_CELLS * float(spec["wall_m"])) * MM
 
 
-def counted(spec: dict) -> bool:
-    """Whether a fix asks a number of layers somewhere (the columns are then counted, not scaled)."""
-    return any(int(f.get("count") or 0) > 0 for f in fixes(spec, "layers"))
-
-
-def shape(stack, spec: dict, rec: dict) -> None:
+def shape(ws: Path, stack, spec: dict, rec: dict) -> None:
     """The engineer's layers at the spots, on the stack as built: every column within reach of a place at most the
-    height asked there (0: none), its neighbours tapered to it; every other column as it was."""
-    from scipy.spatial import cKDTree
-
+    height asked there (0: none) or the first of its layers (a count), its neighbours stepped to it; every other column as
+    it was."""
     from meshpipeline.engines.bodyfit import prism_layers as PL
     rows = []
     for f in fixes(spec, "layers"):
-        n = int(f.get("count") or 0)
-        places = f.get("places") or []
-        if not places or stack.n == 0:
+        if not _asks(f) or stack.n == 0:
             continue
-        V, before = stack.V, stack.s.copy()
-        tree = cKDTree(V)
-        to = np.full(len(V), np.inf)
-        for x in places:
-            near = tree.query_ball_point(np.asarray(x[:3], dtype=float), reach(spec, x))
-            if not near:                                   # (nearer than any node: the nearest one)
-                near = [int(tree.query(np.asarray(x[:3], dtype=float))[1])]
-            share = float(stack.H[min(n, stack.n)]) / float(stack.H[-1]) if n else float(x[4])
-            to[near] = np.minimum(to[near], share)
-        hit = np.isfinite(to) & (stack.s > to)
-        PL.set_scale(stack, hit, to[hit])
-        changed = np.abs(stack.s - before) > 1e-12
+        before, held, n = stack.s.copy(), stack.counts(), int(f.get("count") or 0)
+        to, far = aims(ws / FACES, spec, f, stack.V, stack.T, stack.H)
+        hit = np.isfinite(to) & (held > n if n else stack.s > to)
+        if n and hit.any():
+            PL.cut_to(stack, np.flatnonzero(hit), n)
+        elif not n:
+            PL.set_scale(stack, hit, to[hit])
+        changed = (np.abs(stack.s - before) > 1e-12) | (stack.counts() != held)
         rows.append({"id": f.get("id"), "columns": int(hit.sum()), "lower_already": int((np.isfinite(to) & ~hit).sum()), "tapered": int((changed & ~hit).sum()),
-                     "of": int((before > 0).sum()), "bare_now": int(((before > 0) & (stack.s == 0)).sum())})
+                     "of": int((before > 0).sum()), "bare_now": int(((before > 0) & (stack.s == 0)).sum()),
+                     **({"nearest_taken": far} if far else {})})
     if rows:
         rec["spot_layers"] = rows
 
 
-__all__ = ["DRIVEN", "FILLS", "FILL_SURFACE", "FIXES", "KEPT", "RESUME", "counted", "driven", "filler", "fixes", "inside",
-           "join_places", "keep_stack", "kept_stack", "kept_wall", "kept_wrap", "name_a_place", "note_heights", "reach",
-           "run", "shape", "tightest", "wall_nodes"]
+__all__ = ["ALL_TETS_WORDS", "FACES", "all_tets", "FILLS", "FILL_SURFACE", "FIXES", "KEPT", "RESUME", "COLUMNS_BEFORE", "AS_IS", "ENTRY", "aims", "as_extruded", "filler",
+           "filler_name", "fixes", "grown_by_gmsh", "grown_whole", "heights_asked", "inside", "join_places", "keep_stack", "kept_stack", "kept_wall",
+           "kept_wrap", "least_height", "name_a_place", "narrow_gaps", "note_columns", "note_heights", "note_tops", "on_faces", "reach",
+           "read_columns", "run", "shape", "standing", "wall_nodes"]

@@ -47,7 +47,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const STEP_NAMES = ["Getting the machine ready", "Meshing the surface", "Filling the volume", "Boundary layers",
                     "Improving the elements"];
 /* the product's status words, all seven (application/build_ledger_record.STATUS_WORDS) */
-export const STATUS_WORDS = { building: "Building", passed: "Passed", notes: "Passed with notes",
+export const STATUS_WORDS = { building: "Building", passed: "Passed", notes: "Delivered with notes",
                               concerns: "Delivered with concerns", not_reviewed: "Delivered, not reviewed",
                               not_delivered: "Not delivered", stopped: "Stopped" };
 
@@ -331,7 +331,7 @@ export function detailsOf(part, b, vs, seed) {
   put(time, "steps", (b.steps || []).filter((x) => x.name && Number.isFinite(x.seconds)).map((x) => ({ name: x.name, seconds: x.seconds })));
   put(out, "time", time);
   const mesher = {};
-  put(mesher, "engine", b.engine); put(mesher, "volume_mesher", f.volume_mesher);
+  put(mesher, "engine", b.engine_words); put(mesher, "volume_mesher", f.volume_mesher);
   put(out, "mesher", mesher);
   const others = part.builds.filter((x) => vs.includes(x.number) && x.number !== b.number);
   if (others.length) {
@@ -457,7 +457,7 @@ export function surfaceOf(b, { grid = false } = {}) {
   return {
     is_mesh: true, mesh_units: "mm", cell_count: cells, parts: [], up_axis: "+z",
     patches,
-    quality: { cells, faces: all.non_ortho.length, engine: b.engine || "hexcore", units: "mm",
+    quality: { cells, faces: all.non_ortho.length, engine_words: b.engine_words, units: "mm",
                max_non_ortho: Math.round(metrics.non_ortho.max * 10) / 10,
                max_skewness: Math.round(metrics.skewness.max * 1000) / 1000 },
     quality_fields: { basis: "owner_cell_max", metrics, patches: qp, hotspots: [] },
@@ -535,8 +535,8 @@ export function install({ seed = null, now = Date.now() } = {}) {
     ] };
   /* THE PROJECTS (GET /api/v1/projects, application/projects.py): the demo part is one project, its builds its runs;
      a test can add more rows as window.__WS_PROJECTS__ (read at each request). A rename is kept on the part. */
-  const RUN_MARK = { passed: ["ok", "Ready"], notes: ["warn", "Ready"], concerns: ["warn", "Ready"],
-                     not_reviewed: ["warn", "Ready"], not_delivered: ["bad", "Failed"],
+  const RUN_MARK = { passed: ["ok", "Ready"], notes: ["ok", "Ready"], concerns: ["ok", "Ready"],
+                     not_reviewed: ["ok", "Ready"], not_delivered: ["bad", "Failed"],
                      building: ["live", "Running"], stopped: ["", "Cancelled"] };
   const runOf = (b) => {
     const [tone, words] = RUN_MARK[b.status] || ["", STATUS_WORDS[b.status] || b.status];

@@ -7,7 +7,7 @@
 // Boundaries: it decides nothing about the notes: the colours, the lit row and the tags arrive through `set`;
 // a hover or a click on a part is handed back through the callbacks it was given. It fetches nothing; once the
 // stage is settled and no row is open, a click is a face pick (viewer/face_pick.js), which does.
-import { attachView, hitOn, isClick, pickAt, rayThrough, ready as facePickReady, toStage } from "./face_pick.js";
+import { attachView, hitOn, isClick, pickAt, rayThrough, ready as facePickReady, seenAt, toStage } from "./face_pick.js";
 import { clickIndex } from "./open_ends.js";
 import { b64f32, b64u8, loadVtk } from "./scene/vtk_load.js";
 import { mountCanvas } from "./scene/canvas.js";
@@ -207,6 +207,8 @@ export async function mountPartsView(host, payload, opts = {}) {
     if (sig === camSig) return;
     camSig = sig; soon(); tip.hidden = true;
   });
+  // A NEW SIZE IS A NEW PICTURE TOO: with the camera the user's own, a resize moves nothing the signature reads
+  canvas.resized = soon;
 
   /* THE TAGS: the coloured parts' numbers, where each is seen; a part behind others has none. A row of many
      parts gets one tag per cluster of them. Rings round areas too small to see. */
@@ -386,7 +388,7 @@ export async function mountPartsView(host, payload, opts = {}) {
     if (!st.picking && facePickReady() && isClick(down, [e.clientX, e.clientY])) {
       down = null;
       if (!clicks) clicks = clickIndex([{ pts, polys }], []);
-      pickAt(toStage(pickView, hitOn(clicks, rayThrough(host, ren, apiRW, cam, e.clientX, e.clientY))));
+      pickAt(toStage(pickView, seenAt(hitOn(clicks, rayThrough(host, ren, apiRW, cam, e.clientX, e.clientY)), host, cam)));
       return;
     }
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) { down = null; return; }

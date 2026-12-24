@@ -220,7 +220,8 @@ def test_a_mesh_that_was_built_is_never_told_it_may_fail_to_mesh(live):
     })()""".replace("__RESULT__", json.dumps(result)), timeout=60)
     assert "Meshes with Hexera." in out["said"], out["said"]
     assert not any("Didn't mesh" in s or "meshing tools" in s for s in out["said"]), out["said"]
-    assert "warn" in out["mark"]
+    # its mesh was delivered: the lane is green, and what the repair left is in its words (Areen, 22 Dec)
+    assert out["mark"].split()[-1] == "done" and "Repair finished: 2 of 4 fixed" in out["said"], out
 
 
 def test_a_repair_parked_for_review_is_never_a_tick_and_its_lane_says_so(live):

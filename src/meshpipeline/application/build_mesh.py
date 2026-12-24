@@ -12,7 +12,7 @@
 #   delivered, stopped) has none: mesh_of returns None and the caller says why in its own words.
 # Collaborates with: application/build_ledger.py (the build), render/grid_payload.py (payloads by place),
 #   application/study_workers.py (what a study build keeps), api/v1/workspace/surface.py, api/v1/workspace/builds.py,
-#   engineer/ws_tools/checks_compare.py, application/version_service.py.
+#   engineer/ws_tools/checks_compare.py, application/version_service.py, application/build_inside.py (a solid's inside).
 from __future__ import annotations
 
 import asyncio
@@ -258,17 +258,18 @@ def has_view(m: BuildMesh) -> bool:
     return bool(m.job_id) or bool(_store().exists(object_key=m.key(VIEW_FILE)))
 
 
-def _mark(m: BuildMesh) -> dict:
+def mark_of(m: BuildMesh, name: str = REMAKE_MARK) -> dict:
+    """What is marked beside the build under `name` ({} when nothing is)."""
     try:
-        return _read_json(m.key(REMAKE_MARK)) or {}
+        return _read_json(m.key(name)) or {}
     except Exception:  # noqa: BLE001 - an unreadable mark is no mark
-        logger.info("build mesh: the remake mark of %s was not read", m.label, exc_info=True)
+        logger.info("build mesh: the mark %s of %s was not read", name, m.label, exc_info=True)
         return {}
 
 
 def _failed(m: BuildMesh) -> str | None:
     """The reason a recent remake of this build's view failed, or None."""
-    mark = _mark(m)
+    mark = mark_of(m)
     if "failed" in mark and time.time() - float(mark.get("at") or 0) < REMAKE_AGAIN_S:
         return str(mark.get("failed") or "it could not be drawn")
     return None
@@ -279,7 +280,7 @@ def ask_remake(m: BuildMesh) -> bool:
     last REMAKE_AGAIN_S); False when nothing can make it (no remaker installed, or a job's build)."""
     if m.job_id or _remaker is None:
         return False
-    if time.time() - float(_mark(m).get("at") or 0) < REMAKE_AGAIN_S:
+    if time.time() - float(mark_of(m).get("at") or 0) < REMAKE_AGAIN_S:
         return True
     from meshpipeline.render.grid_payload import put_json_at
     put_json_at(m.key(REMAKE_MARK), {"at": time.time()})
@@ -321,5 +322,5 @@ def prefetch_soon(builds: list[Any]) -> Future | None:
 
 __all__ = ["REMAKE_WAIT_S", "VIEW_FILE", "WITH_MESH", "BuildMesh", "ViewBeingMade", "ViewNotMade", "abuild_mesh",
            "adelivered_ref", "agrid_held", "aheld", "ask_remake", "astored_grid", "asurface", "aviewer_payload", "get_compare_picture",
-           "has_view", "mesh_of", "newest_delivered", "of_label", "prefetch", "prefetch_soon", "put_compare_picture",
+           "has_view", "mark_of", "mesh_of", "newest_delivered", "of_label", "prefetch", "prefetch_soon", "put_compare_picture",
            "use_remaker"]

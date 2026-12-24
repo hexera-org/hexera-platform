@@ -74,27 +74,13 @@ def test_one_passage_is_meshed_as_staged(tmp_path):
     assert json.loads((tmp_path / PASSAGES_READ_FILE).read_text())["read"]
 
 
-def test_a_passage_no_inlet_opens_into_is_told_and_left_out(tmp_path):
-    # the inlet's passage holds an outlet too: the other passage (two outlets) is told, not meshed (INS-40)
+def test_a_passage_no_inlet_opens_into_is_a_stop_that_names_its_openings(tmp_path):
+    # the inlet's passage holds an outlet too: the other passage (two outlets) is no flow's (INS-40)
     rec = _staged(tmp_path, _box([0, 0, 0], 1, {"-x": "inlet", "+x": "outlet_1"}),
                   _box([3, 0, 0], 1, {"-x": "outlet_2", "+x": "outlet_3"}))
     got = TW.split_passages(tmp_path, rec, _decl("inlet", "outlet_1", "outlet_2", "outlet_3"))
-    assert not got.get("spaces") and not got.get("refusal")
-    out = got["rec"]
-    assert set(out["openings"]) == {"inlet", "outlet_1"} and set(out["stls"]) == {"wall", "inlet", "outlet_1"}
-    # the plan reads the meshed passage's own wall: the inlet's box alone
-    from meshpipeline.cad.stl_io import read_stl_triangles
-    w = np.asarray(read_stl_triangles(tmp_path / out["stls"]["wall"]), float).reshape(-1, 3, 3)
-    assert len(w) == 8 and w[..., 0].max() <= 1.0 + 1e-9
-    assert out["passages"]["rule"] == TW.RULE_PASSAGES and out["passages"]["not_meshed"] == ["outlet_2", "outlet_3"]
-    assert any("not meshed" in t for t in got["told"])
-    # the case's wall is the inlet's passage alone, every patch a named solid
-    solids = read_stl_solids(tmp_path / "fluid_boundary.stl")
-    T = np.concatenate([np.asarray(v, float).reshape(-1, 3, 3) for v in solids.values()])
-    assert set(solids) == {"wall", "inlet", "outlet_1"} and T[..., 0].max() <= 1.0 + 1e-9
-    # the gates and the CAD check read what was left out, and the passage meshed
-    assert set(openings_not_meshed(tmp_path)) == {"outlet_2", "outlet_3"}
-    assert sorted(p.name for p in (tmp_path / TW.CHECKED_PASSAGES_DIR).glob("*.stl"))
+    assert got["openings"] == ["outlet_2", "outlet_3"] and "no inlet opens into" in got["refusal"]
+    assert got["rec"] is rec and not (tmp_path / TW.CHECKED_PASSAGES_DIR).exists()
 
 
 def test_separate_spaces_with_no_way_through_are_each_meshed(tmp_path):
@@ -113,24 +99,12 @@ def test_separate_spaces_with_no_way_through_are_each_meshed(tmp_path):
     assert set(got["rec"]["openings"]) == {"inlet", "outlet"} and not openings_not_meshed(tmp_path)
 
 
-def test_an_opening_into_a_pocket_is_told_while_the_flow_is_meshed(tmp_path):
-    # INT-tmp3: outlet_2 sits on a closed cup 0.1% the passage's size (a mouth the wrap sealed off): the inlet's
-    # passage holds an outlet, so the flow is meshed and outlet_2 is told and left out, not the run refused
+def test_an_opening_into_a_pocket_is_a_stop_that_names_it(tmp_path):
+    # outlet_2 sits on a closed cup 0.1% the passage's size (a mouth the wrap sealed off)
     rec = _staged(tmp_path, _box([0, 0, 0], 1, {"-x": "inlet", "+x": "outlet_1"}),
                   _box([3, 0, 0], 0.1, {"+x": "outlet_2"}))
     got = TW.split_passages(tmp_path, rec, _decl("inlet", "outlet_1", "outlet_2"))
-    assert not got.get("refusal") and not got.get("spaces")
-    out = got["rec"]
-    assert set(out["openings"]) == {"inlet", "outlet_1"} and out["passages"]["not_meshed"] == ["outlet_2"]
-    told = [t for t in got["told"] if t.startswith("outlet_2")]
-    assert len(told) == 1 and "pocket" in told[0] and told[0].endswith("so it was not meshed.")
-    assert "run again" not in told[0] and "mark it" not in told[0]
-    # the case's wall is the inlet's passage alone, and the gates read outlet_2 as told
-    solids = read_stl_solids(tmp_path / "fluid_boundary.stl")
-    assert set(solids) == {"wall", "inlet", "outlet_1"}
-    assert set(openings_not_meshed(tmp_path)) == {"outlet_2"}
-    rd = json.loads((tmp_path / PASSAGES_READ_FILE).read_text())
-    assert rd["refusal"] == "" and rd["pockets_told"]["rule"] == TW.RULE_POCKETS
+    assert got["openings"] == ["outlet_2"] and "a closed pocket 0.1% the size of the passage" in got["refusal"]
 
 
 def test_an_opening_into_a_pocket_still_stops_a_wall_with_no_flow_left(tmp_path):
@@ -142,22 +116,12 @@ def test_an_opening_into_a_pocket_still_stops_a_wall_with_no_flow_left(tmp_path)
     assert not openings_not_meshed(tmp_path)
 
 
-def test_a_mouth_sealed_into_a_thin_pocket_inside_the_passage_is_told(tmp_path):
-    # INT-tmp4: outlet_2 lies on a thin closed slab nested in the passage, wound as fluid (the wrap sealed that mouth
-    # off): the slab and outlet_2 are left out and told, the passage with inlet and outlet_1 is meshed
+def test_a_mouth_sealed_into_a_thin_pocket_inside_the_passage_is_a_stop_that_names_it(tmp_path):
+    # INT-tmp4: outlet_2 lies on a thin closed slab nested in the passage, wound as fluid (the wrap sealed that mouth off)
     rec = _staged(tmp_path, _box([0, 0, 0], 1, {"-x": "inlet", "+x": "outlet_1"}),
                   _box([0.2, 0.2, 0.2], [0.5, 0.5, 0.005], {"+z": "outlet_2"}))
     got = TW.split_passages(tmp_path, rec, _decl("inlet", "outlet_1", "outlet_2"))
-    assert not got.get("refusal") and not got.get("spaces")
-    out = got["rec"]
-    assert set(out["openings"]) == {"inlet", "outlet_1"} and out["passages"]["not_meshed"] == ["outlet_2"]
-    assert out["passages"]["sealed_mouths"]["rule"] == TW.RULE_SEALED
-    told = [t for t in got["told"] if t.startswith("outlet_2")]
-    assert len(told) == 1 and "closed off" in told[0] and told[0].endswith("so it was not meshed.")
-    assert "run again" not in told[0] and "mark it" not in told[0]
-    solids = read_stl_solids(tmp_path / "fluid_boundary.stl")
-    assert set(solids) == {"wall", "inlet", "outlet_1"} and len(solids["wall"]) == 8
-    assert set(openings_not_meshed(tmp_path)) == {"outlet_2"}
+    assert got["openings"] == ["outlet_2"] and "closed off from the passage behind it" in got["refusal"]
 
 
 def test_a_solid_island_inside_the_passage_is_kept(tmp_path):
@@ -166,16 +130,6 @@ def test_a_solid_island_inside_the_passage_is_kept(tmp_path):
     rec = _staged(tmp_path, _box([0, 0, 0], 1, {"-x": "inlet", "+x": "outlet_1"}), island)
     got = TW.split_passages(tmp_path, rec, _decl("inlet", "outlet_1"))
     assert got["rec"] is rec and not got.get("refusal")
-
-
-def test_a_pocket_is_kept_when_leaving_it_out_would_leave_no_flow(tmp_path):
-    # the inlet itself sits on the slab: leaving it out would leave no flow, so the passage stays as it was
-    group = {**_box([0, 0, 0], 1, {"+x": "outlet_1"})}
-    slab = _box([0.2, 0.2, 0.2], [0.5, 0.5, 0.005], {"+z": "inlet"})
-    for k, v in slab.items():
-        group.setdefault(k, []).extend(v)
-    kept, told = TW.nested_pockets(group, "wall", {"inlet": "inlet", "outlet_1": "outlet"})
-    assert told == {} and kept is group
 
 
 def test_a_point_inside_a_thin_tube():

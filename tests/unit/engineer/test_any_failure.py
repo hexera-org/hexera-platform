@@ -5,6 +5,7 @@
 #   the seam they are called through (hexcore.run_case) answers, and what it is handed after the script is what is checked.
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -70,7 +71,6 @@ class Opus:
     def __init__(self, engine, route, run):
         from meshpipeline.engineer.session import EngineerSession
         self.s = s = EngineerSession.__new__(EngineerSession)
-        route.spots = True
         route.scene(run)
         s.dir, s.routes, s.t, s.session_id = run, {engine: route}, {"warnings": []}, "x"
         s.s = {"engine": engine, "builds": {}, "controls": [], "next_control": 100, "purpose": route.purpose}
@@ -96,12 +96,20 @@ class Opus:
         got = self.s._stop_told(bid)
         assert got is not None and SHAPE <= set(got), got
         assert "script" in got["ways"] and got["reason"] and got["step"], got
+        assert got["the_users_file"].startswith(("CAD: ", "triangles: ")), got          # (whose a fault is)
         return got
 
     def script(self, code, **more):
-        got = self.s._t_fix_spot({"how": "script", "code": code, "why": "nothing else reaches it", **more}, None)
+        got = _answer(self.s._t_fix_spot({"how": "script", "code": code, "why": "nothing else reaches it", **more}, None))
         assert got.get("next") == "build", got
         return self.s.s["controls"][-1]
+
+
+def _answer(got):
+    """A tool's answer, waited for as the session waits (a script is run ahead of its build on some routes)."""
+    import inspect
+    got = asyncio.run(got) if inspect.isawaitable(got) else got
+    return got[0] if isinstance(got, tuple) else got          # (the answer, and the pictures that go with it)
 
 
 def _breaks(monkeypatch, where):
@@ -152,7 +160,7 @@ def test_a_script_that_fails_loses_nothing_of_the_stop_it_was_for(cads, tmp_path
     assert all(now[k] == first[k] for k in ("step", "reason", "kind", "faces", "parts", "places", "ways")), now
     assert "mine" in now["your_last_fix_stopped"] and "mine" in now["tried"][0]["then"]
     assert [c["id"] for c in o.s.s["controls"]] == ["C1"]
-    assert "did exactly this" in o.s._t_fix_spot({"how": "script", "code": "raise ValueError('mine')", "why": "y"}, None)["refused"]
+    assert "did exactly this" in _answer(o.s._t_fix_spot({"how": "script", "code": "raise ValueError('mine')", "why": "y"}, None))["refused"]
     o.script("gmsh.option.setNumber('Mesh.MeshSizeMax', 6)\ngmsh.model.mesh.generate(3)")
     assert o.build("b3").ok
 
@@ -232,6 +240,43 @@ def _fail():
     raise RuntimeError(SAID)
 
 
+#: the bore of bored.step as a closed skin: its wall (0) and a lid on each opening, turned so that `R` of it is the bore
+FLUID = ("n = 48\nw = np.arange(n) * 2 * np.pi / n\n"
+         "ring = lambda z: np.c_[R * np.cos(w), R * np.sin(w), np.full(n, z)]\n"
+         "ops = SPOT['openings']\nz = [o['centre_mm'][2] for o in ops]\n"
+         "NODES = np.vstack([ring(z[0]), ring(z[1]), [[0, 0, z[0]], [0, 0, z[1]]]])\n"
+         "i, j = np.arange(n), (np.arange(n) + 1) % n\n"
+         "TRIANGLES = np.vstack([np.c_[i, j, i + n], np.c_[j, j + n, i + n], np.c_[i * 0 + 2 * n, j, i], np.c_[i * 0 + 2 * n + 1, i + n, j + n]])\n"
+         "PATCH = np.repeat([0, ops[0]['patch'], ops[1]['patch']], [2 * n, n, n])\n")
+
+
+@pytest.mark.parametrize("engine", ["bodyfit", "snappy", "cfmesh"])
+def test_where_no_fluid_could_be_made_inside_a_part_opus_makes_it(cads, tmp_path, monkeypatch, engine):
+    """Nothing was meshed and nothing was kept there, so repair was all Opus had (22 Dec)."""
+    from meshpipeline.engines.bodyfit import internal as I
+
+    async def none(ws, state, **_k):
+        (Path(ws) / I.STAGING_STOP).write_text(json.dumps({"why": "occ_failed", "words": SAID}))
+        return {"ok": False, "why": "occ_failed", "words": SAID}
+    monkeypatch.setattr(I, "stage_fluid", none)
+    mesher = Mesher(monkeypatch, None)
+    o = Opus(engine, _route(engine, True, cads), tmp_path)
+    assert not o.build("b1").ok and not mesher.handed
+    got = o.stop("b1")
+    assert got["kind"] == "no_fluid" and SAID in got["reason"]
+    assert {"again", "wrap"} <= set(got["ways"]) and "size" in got["ways_not_now"], "told, with why it cannot run yet"
+    # a space wider than the bore is metal: not taken, said so, and the stop still stands
+    o.script("R = 9.0\n" + FLUID)
+    assert not o.build("b2").ok and not mesher.handed
+    now = o.stop("b2")
+    assert now["kind"] == "no_fluid" and "metal of the part" in now["your_last_fix_stopped"], now
+    c = o.script("R = 5.0\n" + FLUID)
+    o.build("b3")
+    row = next(r for r in json.loads((tmp_path / "builds" / "b3" / "result.json").read_text())["applied"] if r.get("id") == c["id"])
+    assert row["done"] and "the space your script made: 4.6" in row["note"] and "inlet" in row["note"], row
+    assert len(mesher.handed) == 1, "and the mesher was handed it"
+
+
 @pytest.mark.parametrize("kind", ["cubes", "layers", "fill", "join", "cells", "memory", "quiet", "a step made up here"])
 @pytest.mark.parametrize("placed", [True, False], ids=["placed", "no_place"])
 def test_a_step_of_the_hex_core_after_its_wall(cads, tmp_path, monkeypatch, kind, placed):
@@ -303,7 +348,7 @@ def test_a_thin_sheet(cads, tmp_path, monkeypatch, stage):
         return {"how": "script", "why": "its one wall could not be read: drawn halfway through the metal", "code":
                 "x0, y0, z0, x1, y1, z1 = gmsh.model.getBoundingBox(-1, -1)\n"
                 "gmsh.model.occ.addRectangle(x0, y0, (z0 + z1) / 2, x1 - x0, y1 - y0)\ngmsh.model.occ.synchronize()\n"
-                "gmsh.option.setNumber('Mesh.MeshSizeMax', 10)"}
+                "gmsh.option.setNumber('Mesh.MeshSizeMax', 10)\ngmsh.model.mesh.generate(2)"}
     monkeypatch.setattr(shell_spot, "ANSWER", [opus])
     shell_spot.begin(tmp_path)
     part = tmp_path / "part.brep"
@@ -322,6 +367,102 @@ def test_a_thin_sheet(cads, tmp_path, monkeypatch, stage):
         shell_spot.begin(None)
     assert SHAPE <= set(seen[0]) and SAID in seen[0]["reason"] and "script" in seen[0]["ways"]
     assert got["mesh"].n_elements > 50 and got["record"]["mids"][0]["thickness_mm"] == pytest.approx(2.0, rel=1e-3)
+
+
+# ------------------------------------------------------------------------------------------------- every place, the reason, no hint
+#: the functions that write a stop, in the steps' own code: what they say and what they record
+WRITERS = {
+    "engineer/spot.py": ("say", "from_log", "check", "filled", "_beside", "solid", "left_open", "failed", "_touch_only", "look", "_narrow", "_edges_cross", "cut_beside"),
+    "engineer/edge_cross.py": ("crossed", "narrowest"),
+    "engineer/curve_spot.py": ("__init__", "run", "died"),
+    "engineer/split_spot.py": ("run", "_stopped"),
+    "engineer/split_hex.py": ("_named", "_where", "_folded"),
+    "engineer/filled.py": ("died",),
+    "engineer/find_spot.py": ("complete",),
+    "engineer/foam_spot.py": ("say", "too_big"),
+    "engineer/surface_fix.py": ("faults", "on_surface"),
+    "engineer/cfd_wall.py": ("tell", "_suspect_places", "_no_faces"),
+    "engineer/routes/hexcore_spot.py": ("say", "_room", "not_run", "words"),
+    "engineer/routes/gmsh_fea.py": ("_to_the_spot", "_spot_fixed", "unforeseen"),
+    "engineer/routes/hexcore_internal.py": ("no_fluid_stop", "_wall_stop"),
+    "engines/shell_spot.py": ("walls_spot", "gaps_spot", "face_spot"),
+    "engines/shell_run.py": ("_join_for",),
+    "engines/fatal_places.py": ("tell", "places_of", "_read", "unplaced_words"),
+    "engines/bodyfit/hexcore_block.py": ("pinch_places",),
+    "engines/bodyfit/bodyfit_mesh.py": ("crossing_spots", "place_stop", "_wall_stop"),
+    "engines/bodyfit/wall_spot.py": ("open_places", "file_places", "of_faces", "of_curves", "of_points", "_from_record", "spot"),
+    "engines/bodyfit/spot_fill.py": ("_stop", "_bad_cells", "name_a_place", "join_places")}
+#: words that name the way on, or judge one: which way is right is for Opus
+HINT = re.compile(r"(?i)\bright (for|when)|\btry (a|an|the|another|again)\b|look for the|\bor (resurface|mesh the|change|deliver|rework)|"
+                  r"another way|\bfill their|ask a finer|works? here\b|script (makes|changes|can)|set_\w+|a larger count_target")
+
+
+def _written(path: str) -> dict:
+    import ast
+    tree = ast.parse((SRC / "meshpipeline" / path).read_text(encoding="utf-8"))
+    got = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}
+    assert set(WRITERS[path]) <= set(got), f"{path}: {set(WRITERS[path]) - set(got)} writes a stop no more: name the one that does"
+    return {n: got[n] for n in WRITERS[path]}
+
+
+@pytest.mark.parametrize("path", WRITERS)
+def test_no_step_cuts_its_places_or_names_the_answer(path):
+    """Read from the source: a list a stop is made from is never cut (a point has 3 numbers, one or two list heads are words'
+    grammar), and no sentence of a stop says what to do about it."""
+    import ast
+    for name, f in _written(path).items():
+        own = ast.get_docstring(f, clean=False)
+        for x in ast.walk(f):
+            if isinstance(x, ast.Slice) and x.lower is None and isinstance(x.upper, ast.Constant) and isinstance(x.upper.value, int):
+                text = ast.unparse(x)
+                on = next(ast.unparse(s.value) for s in ast.walk(f) if isinstance(s, ast.Subscript) and s.slice is x)
+                assert x.upper.value in (1, 3) or (path, on) in CUT, f"{path} {name}: {on}[{text}] is cut off"
+            if isinstance(x, ast.Constant) and isinstance(x.value, str) and x.value != own:
+                assert not HINT.search(x.value), f"{path} {name}: {x.value!r} names the answer"
+
+
+#: what else is cut there, none of it a place: an error of our own look for one, points along one rim and on one face that say which CAD face it is
+CUT = {("engines/bodyfit/bodyfit_mesh.py", "str(exc)"), ("engines/bodyfit/wall_spot.py", "p[::max(1, len(p) // 4)]"), ("engines/bodyfit/wall_spot.py", "_face_points(gmsh, s)")}
+
+
+def test_every_step_records_all_its_places_and_opus_reads_what_they_come_to(cads, tmp_path):
+    """300 bad spots on two blocks, written by each step's own code: all of them in the record, and what is told adds up."""
+    from meshpipeline.engineer import cfd_wall, foam_spot, spot
+    from meshpipeline.engineer.routes import gmsh_fea, hexcore_spot
+    from meshpipeline.engines import shell_spot
+    from meshpipeline.engines.bodyfit import wall_spot
+    route = gmsh_fea.GmshFea(str(cads / "two.step"), threads=1)
+    route.scene(tmp_path)
+    f = tmp_path / "scene" / "scene.json"
+    scene = json.loads(f.read_text())
+    g = np.random.default_rng(0)
+    at = np.column_stack([g.uniform(0, 40, 300), g.uniform(0, 20, 300), np.where(np.arange(300) % 2, 10.0, 0.0)]).round(3)
+    out = tmp_path / "builds" / "b1"
+    (out / "case").mkdir(parents=True)
+    (out / "plan.json").write_text(json.dumps({"wall_m": 5e-5}))
+    rows = [{"at_mm": p, "faces": ["F1"]} for p in at.tolist()]
+
+    def fea():
+        spot.say(out, spot.Stopped(SAID, [1], [1], [], kind="open", count=300, places=rows, every=at), scene)
+        return spot.read(out)
+    said = {
+        spot: fea,
+        foam_spot: lambda: foam_spot.say(out, why=SAID, kind="layered", scene=scene, scene_npz=f.with_suffix(".npz"), cell_mm=0.05,
+                                         points_mm=at.tolist(), count=300),
+        hexcore_spot: lambda: hexcore_spot.say(out, {"kind": "cells", "why": SAID, "count": 300, "at_mm": at.tolist()}, f),
+        cfd_wall: lambda: cfd_wall.tell(tmp_path, out, wall_spot.spot("folded", SAID, wall_spot.of_points(at))),
+        shell_spot: lambda: shell_spot.gaps_spot([{"wall": "M1", "body": "P1", "edges": 300, "at_mm": at.tolist()}], 1.0)}
+    for step, write in said.items():
+        raw = write()
+        told = FX.told(raw, step.step(raw), step.ways(raw))
+        every = raw.get("all_mm") or raw["at_mm"]
+        assert len(every) == 300 and np.allclose(np.sort(np.array(every), axis=0), np.sort(at, axis=0), atol=1e-3), step
+        held = sum(p.get("how_many", 1) for p in told["places"])
+        more = int(re.search(r"with ([\d,]+),", told["the_rest"])[1]) if told.get("the_rest") else 0
+        assert held + more == 300 and held >= 150 and told["places_in_all"] == len(raw["places"]) > len(told["places"]), (step, told)
+        assert told["reason"] and not HINT.search(told["reason"]) and told["faces"], step
+        words = len(json.dumps({k: v for k, v in told.items() if k not in ("ways", "ways_not_now", "earlier_steps")}).split())
+        assert words < 600, (step, words)
 
 
 # ------------------------------------------------------------------------------------------------- nothing about one part

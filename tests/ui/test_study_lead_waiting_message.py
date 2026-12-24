@@ -1,5 +1,5 @@
 # Responsibility: Verify the page shows both answers when a message was sent while Opus was still on the one before it
-#   (dev, 18 Dec, session 518ad6c4: "Proceed" typed during "Looking at the part..."): each message has its own turn
+#   (dev, 18 Dec: "Proceed" typed during "Looking at the part..."): each message has its own turn
 #   (DESIGN "Console", 20 Dec), both are followed, and each reply is drawn once, in order. Without a socket.
 # Boundaries: the page's own wiring (apps/console/public/static/js/shell/composer.js); only the network is stood in for.
 from __future__ import annotations

@@ -154,7 +154,7 @@ class DeliveredMesh:
     #: builds the refined wake behind an external body ON ITS OWN, from the plan (graded boxes
     #: along the declared flow - engines/wake_region.py), not only when a planner happens to
     #: author one. An engine without it does not deliver what an external-flow plan on an engine
-    #: with it would: job 0d0fc370 moved an external body from snappyHexMesh to cfMesh "for the same
+    #: with it would: a job moved an external body from snappyHexMesh to cfMesh "for the same
     #: mesh", and cfMesh's mesh came back with no wake refinement at all.
     wake_refinement: bool = False
 
@@ -279,10 +279,6 @@ class RunPolicy:
     submit_marker: str                # physical deliverable gating submit_mesh
     submit_ok_key: str                # key set true in the submit payload
     submit_hint: str                  # coaching when submit is premature
-    #: THE CAP FOR THE CASE WRITTEN IN A WORKSPACE, when the engine planned the run (timed it from
-    #: the cells it will make): seconds, or None to keep run_timeout. run_mesh still fits it into
-    #: the builder loop's remaining budget.
-    planned_timeout: Callable[[Path], int | None] | None = None
     #: THE BROKEN CELLS A TIMED-OUT RUN WAS STILL FAILING TO REPAIR, read from its log tail ([]
     #: when the run was merely slow): such a run is a broken mesh, not one that needed more time.
     timed_out_defects: Callable[[str], list[str]] | None = None
@@ -450,6 +446,9 @@ class EngineSpec:
     #: sizer - its solver decks are fixed downloads, a mesh family count-tests and scales its automatic sizes on it, and
     #: its last-resort tools and rework cell room apply (registry.builds_fea_solid). False = none of these.
     fea_solid_route: bool = False
+    #: THE ENGINEER'S 2D FLOW (engineer/mesh_as.FLOW_2D): this engine's engineer route makes a flow one cell deep from the
+    #: part's section (registry.makes_flow_2d). False = its route makes 3D meshes only, and the session says so.
+    flow_2d_route: bool = False
 
     def forms_for(self, flow: str) -> tuple[str, ...] | None:
         """The geometry forms this bundle consumes for `flow`, or None when it is not designed
@@ -635,7 +634,7 @@ class EngineSpec:
     #: Whether this engine writes the input file's OWN boundary patches, under the names the file
     #: gives them (snapgrid: an ECXML model's domain sides). Each one's ROLE may be set; renaming
     #: one, merging several or dropping one cannot be delivered, so admission refuses it before
-    #: anything is built (dev-areen set_top_box job 4b173bf0 merged four sides into
+    #: anything is built (dev-areen set_top_box a job merged four sides into
     #: "closed_walls", was approved, and failed the patch contract after meshing).
     patch_names_from_source: bool = False
     #: The UPLOADED FORMATS this engine reads itself (contracts/intake_formats keys), not through
@@ -1145,9 +1144,9 @@ class MeshEngine(Protocol):
                         feature_angle: float = 30.0, mirror_y_half: bool = False) -> dict: ...
     def run_cartesian_mesh(self, workspace, *, timeout: int, context=None) -> dict: ...
     def check_mesh(self, workspace) -> dict: ...
+    def check_solvability(self, workspace, metrics_out=None): ...
 
     # review / artifacts
-    def export_volume_vtk(self, workspace) -> str | None: ...
     def build_review_msh(self, workspace, patches_tris: dict): ...
     def write_manifest(self, workspace, **kwargs): ...
     def finalize(self, workspace_dir, intake_patches, engine, domain, internal_flow, engine_params,
@@ -1155,7 +1154,6 @@ class MeshEngine(Protocol):
 
     # checks an engine declares (pipeline/executor): None when it has none to make
     def check_domain_extents(self, request_txt, manifest): ...
-    def check_solvability(self, workspace, metrics_out=None): ...
 
     # the engineer's routes (engineer/routes/foam_cfd, vmtk_cfd): the runner's own numbers and case set-up.
     # Bundles differ in the keywords they need beyond these (cfMesh: wall_patch, contract_patches, args, cell_budget,

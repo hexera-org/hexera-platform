@@ -2,7 +2,6 @@
 # Boundaries: pure functions on plain data, then the real surface run, shell mesher and FEA driver on a small bent bracket (a few seconds each), the reading of the notes stubbed (no model). No solver, no store.
 from __future__ import annotations
 
-import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,14 +17,10 @@ from tests import surface_fixtures as sx  # noqa: E402
 from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer  # noqa: E402
 
 from meshpipeline.contracts import shell_thickness as st  # noqa: E402
-from meshpipeline.engines import fea_driver as FD  # noqa: E402
 from meshpipeline.engines import mesh_requirements as MR  # noqa: E402
 from meshpipeline.engines import shell_run, surface_run  # noqa: E402
 from meshpipeline.engines import shell_writers as sw  # noqa: E402
 from meshpipeline.engines import surface_requirements as srq  # noqa: E402
-
-#: Skipped whole to unblock hexera/ci-gate for the release; every test here is listed on #663.
-pytestmark = pytest.mark.skip(reason="the surface delivery stopped reporting ok after #659 - skipped whole, see #663")
 
 FILES = ("shell.bdf", "shell.inp", "shell_abaqus.inp", "shell.cdb", "shell.msh")
 G = 4.0
@@ -230,9 +225,8 @@ def test_with_a_global_size_and_no_thickness_the_sheet_is_not_sized_as_a_thin_sh
     assert "WALL THICKNESS NOT SET" in (tmp_path / "shell.bdf").read_text()[:1500]
 
 
-def test_limits_alone_keep_the_thin_sheet_sizing_and_reach_every_mesh_of_it(source, tmp_path, monkeypatch):
-    """No global size: SURF-5 stands (sized as a thin sheet, sized again while elements are past the limits) - and
-    the user's limits go to each of those meshes."""
+def test_limits_alone_keep_the_thin_sheet_sizing_and_reach_its_one_mesh(source, tmp_path, monkeypatch):
+    """No global size: sized as a thin sheet, once, whatever the mesh leaves past the limits - and the user's limits go to it."""
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
     real = sa.mesh_run
@@ -241,8 +235,7 @@ def test_limits_alone_keep_the_thin_sheet_sizing_and_reach_every_mesh_of_it(sour
     def spy(out, *, mm_per_unit=1.0, target=None, requirements=None):
         seen.append((json.loads((out / "shell.json").read_text())["pairs"][0]["thickness_mm"], bool(requirements)))
         mesh, applied = real(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
-        if len(seen) == 1:
-            applied["quality"]["nastran_past"] = {"T3_SKEW": 1}
+        applied["quality"]["nastran_past"] = {"T3_SKEW": 1}
         return mesh, applied
 
     monkeypatch.setattr(sa, "mesh_run", spy)
@@ -250,8 +243,8 @@ def test_limits_alone_keep_the_thin_sheet_sizing_and_reach_every_mesh_of_it(sour
     req["sizes"].update(global_mm=None, min_edge_mm=None, max_edge_mm=None)
     req["rows"] = [r for r in req["rows"] if r["field"].startswith("limit:")]
     rec = surface_run.run(tmp_path, source, mm_per_unit=1.0, source="part.step", requirements=req)
-    assert rec["made"] is True and len(seen) == 2 and all(with_req for _w, with_req in seen)
-    assert seen[1][0] == pytest.approx(2 * seen[0][0], rel=1e-5) and "sizing_by" not in rec["surface"]
+    assert rec["made"] is True and len(seen) == 1 and seen[0][1]
+    assert "sizing_by" not in rec["surface"]
     assert len(rec["requirements"]["rows"]) == 7
 
 
@@ -327,111 +320,3 @@ class _Run:
 
     def outcome(self, produced_deliverable, failure_marker="", exhausted=False):
         return SimpleNamespace(produced_deliverable=produced_deliverable, terminal_value=failure_marker)
-
-
-def _stage(shape, ws: Path) -> Path:
-    src = _file(shape, ws, "upload.step")
-    gmsh.initialize()
-    try:
-        gmsh.option.setNumber("General.Terminal", 0)
-        gmsh.option.setNumber("Geometry.OCCScaling", 0.001)
-        gmsh.model.occ.importShapes(str(src))
-        gmsh.option.setNumber("Geometry.OCCScaling", 1.0)
-        gmsh.model.occ.synchronize()
-        gmsh.write(str(ws / "geometry.step"))
-    finally:
-        gmsh.finalize()
-    return ws
-
-
-def _drive(ws: Path, mp, state: dict, reading: dict | None):
-    """The real driver on a staged surface; the notes' reading is `reading` (a stubbed model), or - None - a model
-    that fails the test if it is asked."""
-    from meshpipeline.engines import runtime
-
-    calls: list = []
-    cited: list = []
-    asked_model: list = []
-
-    async def decide(st_, **_kw):
-        asked_model.append(1)
-        if reading is None:
-            raise AssertionError("the model was asked on a run with no notes")
-        return reading
-
-    mp.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: calls.append(timeout) or {"rc": 3, "timed_out": False, "log_tail": ""}))
-    mp.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    if reading is not None:
-        mp.setattr(MR, "decide", decide)
-    else:
-        from meshpipeline.contracts import model_inference as llm
-
-        mp.setattr(llm, "call_builder_model", decide, raising=False)
-    # (a surface file reaches this driver as the shell route's: Proceed settles it as a shell - surface_check.settle -
-    # and a state with no mesh kind is a solid, Opus's, which driver_for never sends here; wave 9 decision 2)
-    state = {"fea_mesh_as": "shell", **state}
-    ok, _marker, _o = asyncio.run(FD.drive(ws, state, job_id="t-surface-notes", publish=None, run=_Run()))
-    return ok, calls, cited, asked_model
-
-
-@pytest.fixture(scope="module")
-def driven(tmp_path_factory):
-    """The bracket's surface through the real driver: the criteria list at 4 mm and "1.2 mm thick" in the notes."""
-    mp = pytest.MonkeyPatch()
-    try:
-        ws = _stage(sx.bracket(), tmp_path_factory.mktemp("driven") / "ws")
-        notes = notes_of(thickness="1.2 mm thick")
-        state = {"purpose": "structural", "request_txt": "FEA of a bracket", "user_notes": [{"id": "n1", "text": notes}]}
-        sec = MR.section("used", requirements=asked(thickness="1.2 mm thick", value=1.2), source="model")
-        ok, calls, cited, asked_model = _drive(ws, mp, state, sec)
-    finally:
-        mp.undo()
-    return ws, ok, calls, cited, asked_model
-
-
-def test_the_driver_reads_the_notes_before_the_surface_is_meshed_and_only_once(driven):
-    ws, ok, calls, cited, asked_model = driven
-    assert ok is True and calls == [] and asked_model == [1]
-    rec = shell_run.read(ws)
-    assert surface_run.is_surface(rec) and rec["walls_mm"] == [1.2] and rec["sizing"]["global_mm"] == G
-    assert 0.5 * G <= _typical_edge(ws) <= 1.5 * G
-    said = [(c["decided"], c["rule"]) for c in cited if c["stage"] == surface_run.GATE]
-    assert said == [("surface part", "SURF-1"), ("thickness", "SURF-4"), ("shell mesh", "SURF-3"),
-                    ("notes applied", "SURF-7"), ("shell delivered", "SURF-3")]
-    applied = next(c for c in cited if c["rule"] == "SURF-7")
-    assert applied["value"] == 11 and applied["inputs"]["thickness_by"] == srq.BY_WORDS
-    assert any(c["rule"] == MR.RULE_READ for c in cited), "the reading itself is cited as on every route"
-
-
-def test_the_result_tells_every_requirement_asked_against_delivered(driven):
-    from meshpipeline.contracts.user_notes import read_remarks
-    from meshpipeline.engines import fea_results
-
-    ws, _ok, _calls, _cited, _asked = driven
-    q = json.loads((ws / "quality.json").read_text())
-    assert q["fea"]["surface"] is True and q["fea"]["thickness_set"] is True
-    assert len(q["requirements"]["rows"]) == 11
-    res = fea_results.results(ws)
-    assert res["title"] == "FEA shell mesh" and "1.2 mm thick" in res["summary"]
-    assert len(res["requirements"]["rows"]) == 11
-    lines = " ".join(res["plan_words"])
-    # FEAREQ-new2: the size row is met only within 10% on the flats (this bracket's small faces build about 3.2 mm)
-    g = next(r for r in q["requirements"]["rows"] if r["field"] == "global")
-    assert ("Global element size 4 mm: met" in lines) is MR.global_met(G, g["measured"])
-    assert "Wall thickness 1.2 mm: met" in lines
-    remark = " ".join(str(r) for r in read_remarks(ws))
-    assert "you asked for" in remark, remark
-
-
-def test_a_surface_file_with_no_notes_asks_no_model_and_writes_nothing_new(tmp_path, monkeypatch):
-    ws = _stage(sx.bracket(), tmp_path / "ws")
-    ok, calls, cited, asked_model = _drive(ws, monkeypatch, {"purpose": "structural"}, None)
-    assert ok is True and calls == [] and asked_model == []
-    assert not (ws / MR.FILE).exists()
-    rec = shell_run.read(ws)
-    assert not ({"requirements", "sizing"} & set(rec)) and "notes" not in rec["surface"]
-    said = [(c["decided"], c["rule"]) for c in cited]
-    assert said == [("surface part", "SURF-1"), ("thickness", "SURF-4"), ("shell mesh", "SURF-3"),
-                    ("shell delivered", "SURF-3")]
-    assert "requirements" not in json.loads((ws / "quality.json").read_text())

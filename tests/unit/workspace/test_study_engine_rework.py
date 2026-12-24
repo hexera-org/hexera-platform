@@ -127,6 +127,34 @@ def test_a_base_that_cannot_be_had_is_the_worker_s_reason_and_the_round_goes_on(
     assert SS is not None
 
 
+def test_a_study_s_build_has_the_name_of_the_mesher_it_builds_on_from_its_start(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from meshpipeline.application import engineer_part as EP
+    from meshpipeline.application import study_service as SS
+    from meshpipeline.engineer import record as REC
+    from meshpipeline.engineer import session as ES
+    wrote: list[tuple] = []
+
+    class Built(Exception):
+        """The worker's turn begins: everything after it is another test's."""
+
+    def begins(*_a, **_k):
+        raise Built
+    monkeypatch.setattr(W, "_session_info", lambda sid: (None, "cfd", [], {}))
+    monkeypatch.setattr(REC, "restore", lambda sid, dest: (dest / "session.json").write_text('{"engine": "snappy"}'))
+    monkeypatch.setattr(W, "worker_dir", lambda *a: tmp_path / "w")
+    monkeypatch.setattr(EP, "talk_part", lambda *a, engine=None, **k: SimpleNamespace(name=engine, route=None, check=None))
+    monkeypatch.setattr(SS, "_ledger", lambda: SimpleNamespace(finish_build=lambda sid, n, **f: wrote.append((sid, n, f))))
+    monkeypatch.setattr(ES, "EngineerSession", begins)
+    try:
+        W.engineer_runner(study={"id": "st_1", "session_id": "s1", "owner_id": "o"}, build=20, round_n=1,
+                          brief={"commands": [], "mode": "fix"}, doing=lambda words, **k: None)
+    except Built:
+        pass
+    assert wrote == [("s1", 20, {"engine": "snappy"})]
+
+
 def test_a_study_build_is_kept_whole_and_read_back_as_a_base(tmp_path, monkeypatch):
     here = tmp_path / "w"
     folder = _base_folder(tmp_path, "b2")
