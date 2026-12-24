@@ -39,7 +39,7 @@ def test_before_the_plan_opus_reads_snappys_own_numbers_from_its_runner():
     assert d["cells"]["most_without_asking"] == build_without_asking()
     # what it adds by itself is said before the build, not found after it
     assert "wake" in d["added_by_the_mesher"] and "corrected by a first coarse cut" in d["added_by_the_mesher"]
-    assert "far_field" in d
+    assert "far_field" not in d              # (how far the box reaches has no number of the mesher's own)
 
 
 def test_before_the_plan_opus_reads_that_cfmesh_lays_no_layers_unless_set():

@@ -1,8 +1,7 @@
 # Responsibility: Read from the part's whole skin what the scout's face-by-face reading cannot see:
 # whether the shape is a body in a flow or a passage (its symmetry, how convex it is, how thick an
-# annular end is), which way the flow goes past a body (a rotor's axis, a body of revolution's
-# axis, a mirror plane, a half model's cut face, a straight bar's span), and which opening is the
-# inlet where a diffuser says so - each with how sure it is and why, in plain words.
+# annular end is), and which opening is the inlet where a diffuser says so - each with how sure it
+# is and why, in plain words. Which way a flow passes a body is Opus's to say, never read here.
 # Boundaries: pure numpy/scipy over triangles in metres. No file format, no model call, no
 # persistence. It proposes; the user (and the pictures) confirm. A shape it cannot read says so.
 from __future__ import annotations
@@ -16,7 +15,7 @@ import numpy as np
 #: Surface points sampled per part, by area: enough that a blade a fiftieth of the part across
 #: carries hundreds of them, few enough that every symmetry test is a fraction of a second.
 SAMPLES = 20_000
-#: Past this many triangles the shape is not read at all (cad/up_axis's bound): the reading is
+#: Past this many triangles the shape is not read at all : the reading is
 #: optional and must never be what makes a big upload's check late.
 MAX_TRIANGLES = 1_000_000
 #: A symmetry HOLDS when this share of the part's surface, moved by it, lands back on the surface
@@ -32,13 +31,6 @@ ODD_TURNS = (0.137, 0.291)
 #: An EXTRUSION (a straight bar, an extruded wing section) has all of its surface either square to
 #: its axis (the ends) or along it (the sides).
 EXTRUDED = 0.97
-#: A flat on the end of the part's box is a CUT FACE (a half model's symmetry plane, a wing's
-#: root) when it covers this much of that side of the box and the opposite end has nothing like
-#: it (under OTHER_END of its area).
-CUT_FACE = 0.25
-OTHER_END = 0.5
-#: A body this thin against its middle side is a lifting surface or a plate (a wing is a tenth).
-THIN_BODY = 0.2
 #: A ROTOR - blades round a hub - fills little of its box; an annular passage with blades cut out
 #: of it fills half.
 ROTOR_FILL = 0.35
@@ -46,9 +38,6 @@ ROTOR_FILL = 0.35
 #: orifice plate's notch (0.3% of the hull on corpus orifice runs) leaves a hollow in the hull far
 #: bigger than the tessellation's.
 CONVEX = 0.999
-#: How long a body of revolution must be against its width for the flow to run along its axis
-#: (a nacelle, a fuselage); a squat one (a dome, a disc) says nothing.
-PROLATE = 1.3
 #: AN ANNULAR END is a fluid mouth, not a pipe wall's end, when the material round the bore is
 #: this thick against the bore's radius: a pipe's wall is a tenth to a fifth of it, an annular
 #: blade passage's span two thirds.
@@ -79,29 +68,7 @@ RAYS = 8
 #: Triangles tried against the rays at a time: bounds the memory a big skin's cast takes.
 RAY_CHUNK = 50_000
 
-#: How sure each reading of the flow direction is.
-CONF_ROTOR, CONF_ROTOR_2, CONF_REVOLUTION, CONF_BAR = 0.75, 0.6, 0.7, 0.6
-CONF_MIRROR, CONF_EXTRUSION, CONF_CUT = 0.7, 0.6, 0.6
 AXES = "xyz"
-
-#: A BODY STANDING ON ITS WHEELS (a car, a truck, the Ahmed body on its stilts): the skin's lowest
-#: points - within SUPPORT_BAND of its height above the lowest one - fall in SUPPORTS or more
-#: separate patches (more than SUPPORT_CELL of its length apart: a tyre's two tread edges are one
-#: patch), spread so the polygon round them covers SUPPORT_SPREAD of the footprint (a car's four
-#: tyres: about half), while what lies flat on that plane covers SUPPORT_TOUCH of it at most (a flat
-#: underside is the scout's own ground rule). The Camaro on shared dev (2 Nov): its tyres touch the
-#: floor, its underside is clear of it, and the scout - which knew only a flat bottom or a scene of
-#: many pieces - read it "not on the ground", for the user to correct by hand.
-#: SETUP-4: SUPPORT_SPREAD was 0.25 until the WindsorML body (3 Dec), whose four inset stilts cover 0.218: on the
-#: public external corpus bodies on the ground spread 0.218-0.85, aircraft gear and drone legs 0.033-0.081, a floating
-#: platform's columns 0.163 - 0.2 sits between them.
-SUPPORT_BAND, SUPPORT_CELL, SUPPORTS, SUPPORT_SPREAD, SUPPORT_TOUCH = 0.01, 0.05, 3, 0.2, 0.3
-#: THE NOSE OF A VEHICLE ON ITS WHEELS: of the two ends of its length (END_SHARE of it each), the one
-#: whose top is lower by NOSE_DROP of the height at least - a bonnet against a boot or a tail, a
-#: cab against a box body, a nose cone against a rear wing. Ends alike (a bus, a box) say nothing.
-END_SHARE, NOSE_DROP = 0.12, 0.08
-#: How sure the vehicle reading is: the long axis of a body on wheels, and with its sign.
-CONF_VEHICLE_AXIS, CONF_VEHICLE_NOSE = 0.65, 0.55
 
 
 @dataclass
@@ -232,7 +199,7 @@ class Symmetry:
     order: list[int]            # the highest n-fold turn about x, y, z that holds (0: none)
     revolution: list[bool]      # it lands on itself turned by any angle: a body of revolution
     extruded: list[bool]        # a straight bar along x, y, z
-    #: SETUP-2: mirror-symmetric across a plane TURNED a few degrees from the one square to x, y, z
+    #: mirror-symmetric across a plane TURNED a few degrees from the one square to x, y, z
     #: (a yawed car or aircraft in the file): the turn in degrees, else None
     turned: list[float | None] | None = None
 
@@ -244,8 +211,8 @@ class Symmetry:
         return out
 
 
-#: A mirror plane turned from an axis's by up to this many degrees still names that axis: a car
-#: yawed a few degrees in a tunnel data set (the WindsorML bodies) flows along the tunnel's axis.
+#: How far from an axis a mirror plane is looked for: a car lies yawed a few degrees in a tunnel data set (the WindsorML
+#: bodies). A fact for Opus (engineer/part_seen.lines), which decides what it means.
 MAX_TURN_DEG = 15.0
 
 
@@ -259,10 +226,10 @@ def _mirrored_across(skin: Skin, n: np.ndarray):
 
 
 def turned_mirrors(skin: Skin, mirror: list[bool]) -> list[float | None]:
-    """SETUP-2: for each axis with no mirror plane square to it, whether the part is mirror-symmetric
+    """For each axis with no mirror plane square to it, whether the part is mirror-symmetric
     across a plane square to one of its own principal directions lying within MAX_TURN_DEG of that
     axis - the turn in degrees - else None. A car drawn yawed 2.5 degrees fails every plane square
-    to x, y or z, yet is plainly mirrored left to right: its length still says where the air goes."""
+    to x, y or z, yet is plainly mirrored left to right."""
     out: list[float | None] = [None, None, None]
     if all(mirror):
         return out
@@ -330,140 +297,6 @@ def fill_and_hull(skin: Skin) -> tuple[float, float]:
     return vol / box, (vol / hull if hull > 0 else 0.0)
 
 
-# --------------------------------------------------------------------- the flow direction ----
-def direction(skin: Skin, sym: Symmetry) -> list[dict]:
-    """Where the flow goes past a body, as the shape says it, surest first: ALONG an axis (a
-    rotor's, a body of revolution's) or ACROSS one or more (the flow lies square to a straight
-    bar's span, in a mirror plane, along a half model's cut face). The first that settles one axis
-    across the up axis is the proposal's (contracts.geometry_fields.axis_from_reading); a mirror
-    plane or a flat bottom square to the up axis settles nothing, and the next one speaks. Empty:
-    nothing in the shape says, and the longest side is the guess."""
-    size = skin.size
-    said: list[dict] = []
-    rev = [k for k in range(3) if sym.revolution[k]]
-    if len(rev) == 1:
-        k = rev[0]
-        width = max(size[j] for j in range(3) if j != k)
-        if sym.extruded[k]:
-            said.append(_said("across", k, CONF_BAR, f"a straight round bar along {AXES[k]}: the flow crosses it"))
-        elif size[k] >= PROLATE * width:
-            said.append(_said("along", k, CONF_REVOLUTION,
-                              f"a body of revolution about {AXES[k]}: the flow runs along its axis"))
-    hub = rotor_axis(sym)
-    if hub is not None:
-        top = sym.order[hub]
-        said.append(_said("along", hub, CONF_ROTOR if top >= 3 else CONF_ROTOR_2,
-                          f"it is {top}-fold symmetric about {AXES[hub]}, like blades round a hub: "
-                          "the flow runs along that axis"))
-    # a body in a flow is mirrored across its WIDTH (a car, an aircraft); a part mirrored across its
-    # own length (a connector, a fitting, a heat sink) says nothing about the flow that way - except
-    # a LIFTING SURFACE (thin against its plan): a whole wing is mirrored across its span, which is
-    # often its longest side
-    thin = int(np.argmin(size))
-    lifting = size[thin] <= THIN_BODY * sorted(size)[1]
-    longest = int(np.argmax(size))
-    mirrors = [k for k in range(3) if sym.mirror[k] and (k != longest or lifting)]
-    if mirrors and not rev:
-        said.append(_said("across", mirrors, CONF_MIRROR,
-                          "it is mirror-symmetric across a plane square to " + " and ".join(AXES[k] for k in mirrors)
-                          + ", like a car or an aircraft: the flow runs in that plane"))
-    turned = sym.turned or [None, None, None]
-    tilted = [k for k in range(3) if turned[k] is not None and (k != longest or lifting)]
-    if tilted and not mirrors and not rev:
-        # SETUP-2: the same reading for a body drawn turned a few degrees (a yawed car in a data set)
-        said.append(_said("across", tilted, CONF_MIRROR,
-                          "it is mirror-symmetric across a plane turned "
-                          + " and ".join(f"{turned[k]:g} degrees from square to {AXES[k]}" for k in tilted)
-                          + ", like a car or an aircraft drawn yawed in the file: the flow runs in that plane"))
-    bars = [k for k in range(3) if sym.extruded[k]]
-    if len(bars) == 1 and not rev:
-        said.append(_said("across", bars[0], CONF_EXTRUSION,
-                          f"a straight section along {AXES[bars[0]]}: the flow crosses it"))
-    cut = _cut_faces(skin)
-    flat_ends = [k for k in range(3) if max(cut[2 * k], cut[2 * k + 1]) >= CUT_FACE]
-    # a lifting surface - a wing, a fin, a blade - ends in flat root and tip sections on its span;
-    # the flow runs along them, across the span (a plate cut square on every edge says nothing)
-    span = [k for k in flat_ends if k != thin]
-    if lifting and len(span) == 1 and not sym.mirror[span[0]]:
-        k = span[0]
-        said.append(_said("across", k, CONF_CUT,
-                          f"a thin surface whose ends on {AXES[k]} are flat sections, like a wing's root and tip: "
-                          "the flow runs along them, across its span"))
-    for end in sorted(range(6), key=lambda e: -cut[e]):
-        k = end // 2
-        if cut[end] >= CUT_FACE and cut[end ^ 1] < OTHER_END * cut[end] and not sym.mirror[k]:
-            said.append(_said("across", k, CONF_CUT,
-                              f"one flat face covers the {'-+'[end % 2]}{AXES[k]} end, like a half model's "
-                              "symmetry plane or a wing's root: the flow runs along that face"))
-    return said
-
-
-def on_wheels(skin: Skin, up: int = 2) -> dict | None:
-    """A body standing on separate supports at its lowest plane (wheels, stilts), with the ground
-    under them square to `up`; None when it does not. Says how many supports, how widely spread and
-    - along its longer horizontal side - which end is its nose when the ends' tops say so."""
-    from scipy import ndimage
-    from scipy.spatial import ConvexHull
-
-    size = skin.size
-    flat = [k for k in range(3) if k != up]
-    height = float(size[up])
-    if height <= 0 or min(size[k] for k in flat) <= 0:
-        return None
-    corners = skin.tris.reshape(-1, 3)
-    low = corners[corners[:, up] <= skin.lo[up] + SUPPORT_BAND * height]
-    if len(low) < SUPPORTS:
-        return None
-    long_side = max(float(size[k]) for k in flat)
-    cell = SUPPORT_CELL * long_side
-    ij = np.floor((low[:, flat] - skin.lo[flat]) / cell).astype(int)
-    shape = tuple(int(v) + 1 for v in ij.max(axis=0))
-    if shape[0] * shape[1] > 4_000_000:
-        return None
-    grid = np.zeros(shape, dtype=bool)
-    grid[ij[:, 0], ij[:, 1]] = True
-    labels, n = ndimage.label(grid, structure=np.ones((3, 3), dtype=bool))
-    if n < SUPPORTS:
-        return None
-    footprint = float(size[flat[0]] * size[flat[1]])
-    # how much of the footprint lies flat on the lowest plane: a flat underside is no set of wheels
-    in_band = (skin.tris[:, :, up] <= skin.lo[up] + SUPPORT_BAND * height).all(axis=1)
-    touch = float((skin.tri_area[in_band] * np.abs(skin.tri_normal[in_band, up])).sum())
-    if touch > SUPPORT_TOUCH * footprint:
-        return None
-    centres = np.array(ndimage.center_of_mass(grid, labels, range(1, n + 1)), dtype=float) * cell
-    try:
-        spread = float(ConvexHull(centres).volume) / footprint
-    except Exception:  # noqa: BLE001 - supports in a line (a monowheel, a ski) stand on no polygon
-        return None
-    if spread < SUPPORT_SPREAD:
-        return None
-    k = flat[int(np.argmax([size[j] for j in flat]))]
-    t = (corners[:, k] - skin.lo[k]) / float(size[k])
-    tops = [float(corners[t <= END_SHARE, up].max()), float(corners[t >= 1.0 - END_SHARE, up].max())]
-    drop = (tops[1] - tops[0]) / height          # > 0: the - end is the lower one
-    nose = ("-" if drop > 0 else "+") + AXES[k] if abs(drop) >= NOSE_DROP else None
-    return {"supports": int(n), "spread": round(spread, 3), "axis": AXES[k], "nose": nose,
-            "end_tops": [round((v - float(skin.lo[up])) / height, 3) for v in tops]}
-
-
-def vehicle_said(wheels: dict) -> dict:
-    """The direction a body on wheels gives: along its longer side, and - when one end is plainly
-    lower - away from that end, its nose."""
-    n, k = wheels["supports"], wheels["axis"]
-    if wheels.get("nose"):
-        nose = wheels["nose"]
-        flow = ("-" if nose[0] == "+" else "+") + k
-        said = _said("along", AXES.index(k), CONF_VEHICLE_NOSE,
-                     f"it stands on {n} separate supports at its lowest plane, like a vehicle on its wheels, and its "
-                     f"{nose} end is the lower one, like a bonnet or a nose: the flow meets that end and runs along {flow}")
-        said["sign"] = flow[0]
-        return said
-    return _said("along", AXES.index(k), CONF_VEHICLE_AXIS,
-                 f"it stands on {n} separate supports at its lowest plane, like a vehicle on its wheels: the flow "
-                 f"runs along its length ({k}); its two ends look alike, so which one meets the flow is not read from the shape")
-
-
 def rotor_axis(sym: Symmetry) -> int | None:
     """The axis blades turn round: the one axis with the highest n-fold turn that holds (n of 3 or
     more, or 2 when no other axis turns at all), on a shape that is no body of revolution and has no
@@ -481,11 +314,6 @@ def rotor_axis(sym: Symmetry) -> int | None:
     if any(sym.mirror[j] for j in range(3) if j != k):
         return None
     return k
-
-
-def _said(rule: str, k, conf: float, reason: str) -> dict:
-    ks = k if isinstance(k, list) else [k]
-    return {"rule": rule, "axes": [AXES[j] for j in ks], "confidence": conf, "reason": reason}
 
 
 # ------------------------------------------------------------------------- body or passage ----
@@ -770,16 +598,7 @@ def read_flow(tris, facts: dict) -> dict:
         return {"read": False, "reason": "the skin is too small or too large to read quickly"}
     sym = symmetry(skin)
     fill, hull = fill_and_hull(skin)
-    said = direction(skin, sym)
-    wheels = on_wheels(skin)
-    if wheels is not None:
-        # a vehicle on its wheels: the ground under them, and its length - ahead of a mirror plane,
-        # which leaves the length or the width open on a car as wide as it is tall
-        said = [vehicle_said(wheels), *said]
-    out: dict[str, Any] = {"read": True, "symmetry": sym.as_dict(), "fill": round(fill, 3), "hull": round(hull, 3),
-                           "direction": said}
-    if wheels is not None:
-        out["vehicle"] = wheels
+    out: dict[str, Any] = {"read": True, "symmetry": sym.as_dict(), "fill": round(fill, 3), "hull": round(hull, 3)}
     kind = body_or_passage(skin, sym, fill, hull, facts)
     if kind:
         out["kind"] = kind
@@ -794,8 +613,8 @@ def read_flow(tris, facts: dict) -> dict:
 
 
 def apply_reading(facts: dict, reading: dict) -> None:
-    """Fold the reading into the scout's facts: the kind and flow it overrules, the inlet it
-    names, and the direction the proposal reads (contracts.geometry_fields.external_defaults)."""
+    """Fold the reading into the scout's facts: the kind and flow it overrules, and the
+    inlet it names."""
     facts["reading"] = reading
     if not reading.get("read"):
         return
@@ -845,21 +664,8 @@ def apply_reading(facts: dict, reading: dict) -> None:
         for k, o in enumerate(outs, start=1):
             o["name"], o["role"] = (f"outlet_{k}" if len(outs) > 1 else "outlet"), "outlet"
         facts.setdefault("notes", []).append(f"opening {r['inlet']} is the inlet: {r['reason']}")
-    d = reading.get("direction")
-    if d:
-        facts["flow_axis_reading"] = d
-    wheels = reading.get("vehicle")
-    if wheels and not facts.get("grounded"):
-        # standing on its wheels at the file's lowest z: on the ground (contracts.geometry_fields
-        # keeps it only for a file drawn z up, where the ground plane can go under it). Said for a
-        # part read as a passage too - only a body in a flow reads it, so a user (or the naming)
-        # who says the fluid flows around it finds the car already on the ground
-        facts["grounded"] = True
-        facts["grounded_from"] = f"it stands on {wheels['supports']} separate supports at its lowest plane"
-        facts.setdefault("notes", []).append("it stands on separate supports (wheels) at its lowest plane, so it "
-                                             "is proposed on the ground")
 
 
-__all__ = ["Skin", "Symmetry", "apply_reading", "on_wheels", "vehicle_said", "body_or_passage", "diffuser_behind", "direction",
+__all__ = ["Skin", "Symmetry", "apply_reading", "body_or_passage", "diffuser_behind",
            "fill_and_hull", "narrows_behind", "opens_behind", "profile", "read_flow", "read_skin", "roles", "skin_triangles",
            "symmetry", "widest_tie"]

@@ -32,16 +32,22 @@ async def admin_dep(x_admin_key: Annotated[str, Header(alias="X-Admin-Key")] = "
     # CONSTANT-TIME COMPARISON, because this one is worth it: unlike a per-tenant key, a successful
     # guess here reads every customer's billing at once, so the timing side channel is worth closing
     # even though it is a hard attack.
-    import hmac
+    from meshpipeline.api.security import secrets_equal
 
     configured = polcfg.ADMIN_API_KEY.strip()
     if not configured:
         # FAIL CLOSED, and 404 rather than 503. A deployment that has not enabled cross-tenant
         # access should not advertise that the capability exists and is merely unconfigured.
         raise HTTPException(status_code=404, detail="not found")
-    if not hmac.compare_digest(x_admin_key.strip(), configured):
+    try:
+        # BYTES, not str (see secrets_equal): a non-ASCII header must be a wrong key, not a 500.
+        matched = secrets_equal((x_admin_key or "").strip(), configured)
+    except Exception:  # noqa: BLE001 - any failure to compare is a refusal, never a crash
+        matched = False
+    if not matched:
         # AUDITED, because a wrong admin credential is either a misconfigured console or somebody
-        # guessing - and the second is exactly what an alert on this line exists to catch.
+        # guessing - and the second is exactly what an alert on this line exists to catch. Reached
+        # for every refusal, including one whose comparison itself failed.
         from meshpipeline.application import audit
         audit.record("admin.authenticate", outcome="refused", actor="admin")
         raise HTTPException(status_code=403, detail=_REFUSED)

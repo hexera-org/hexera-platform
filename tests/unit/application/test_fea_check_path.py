@@ -41,7 +41,7 @@ def test_the_declared_clean_check_says_what_the_stage_said():
     # the Confirmed card read "Not clean - we'll still try" for a part the stage never checked, and for a
     # part the stage called clean the declaration could still say clean where the stage had flagged faces
     clean = {"solids": 1, "cad_check": {"clean": True, "summary": "The geometry is clean."}}
-    assert fea_check.declared_clean(clean) == "The geometry is clean."
+    assert fea_check.declared_clean(clean) == "No problem found so far."
     unchecked = {"solids": 1, "cad_check": {"clean": None, "summary": "Not checked: the CAD check did not run."}}
     assert fea_check.fea_view(unchecked)["clean_short"] == "Not checked"
     assert fea_check.declared_clean(unchecked).startswith("Not checked")

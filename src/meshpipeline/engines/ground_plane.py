@@ -11,23 +11,23 @@ from __future__ import annotations
 GROUND_PATCH = "ground"
 #: The role it plays: a car on a road has a wall under it, not open air.
 GROUND_ROLE = "wall"
-#: The axis the ground lies across when nothing says which way is up: a file drawn +z up, whose
-#: floor is the box's z-min face.
+#: The up axis of to_up_frame's frame, where a floor always lies under z.
 VERTICAL_AXIS = 2
-#: The floor's place answers to INS-9 (docs/RULES.md).
-#: The floor of a +z-up file: (axis, side) of the far-field box face the ground is.
-DEFAULT_FLOOR = (VERTICAL_AXIS, "min")
+
+
+class UpNotSet(ValueError):
+    """Which way is up is not set, and nothing is assumed."""
 
 
 def floor_of(up_axis) -> tuple[int, str]:
     """THE GROUND FOLLOWS THE UP AXIS (INS-9). The far-field box face under a body on the ground,
-    as (axis, side), for the up axis the user confirmed on the stage: +z up lays it on z-min, +y up
+    as (axis, side), for the up axis set for the part: +z up lays it on z-min, +y up
     on y-min, -y up on y-max. A CAD export drawn Y-up is as valid as a Z-up one, and a flow along z
-    over a Y-up floor is a flow along the ground. Anything unreadable is +z up, as before."""
+    over a Y-up floor is a flow along the ground. An up nobody set is no +z: UpNotSet."""
     text = str(up_axis or "").strip().lower()
     if len(text) == 2 and text[0] in "+-" and text[1] in "xyz":
         return "xyz".index(text[1]), ("min" if text[0] == "+" else "max")
-    return DEFAULT_FLOOR
+    raise UpNotSet("which way is up is not set, and nothing is assumed")
 
 
 def up_word(floor: tuple[int, str]) -> str:
@@ -134,6 +134,6 @@ def manifest_is_grounded(manifest: dict | None) -> bool:
     return any(is_ground(n, r) for n, r in (m.get("patch_types") or {}).items())
 
 
-__all__ = ["DEFAULT_FLOOR", "GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "body_walls", "floor_of", "from_up_frame",
+__all__ = ["GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "UpNotSet", "body_walls", "floor_of", "from_up_frame",
            "ground_patch_name", "ground_rule", "into_the_ground", "is_ground", "is_ground_word", "manifest_is_grounded",
            "to_up_frame", "up_word"]

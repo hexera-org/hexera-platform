@@ -357,7 +357,8 @@ def final_check(rec: Mapping, facts: Mapping) -> list[dict]:
     # A MESH THAT IS NOT THE PART'S SHAPE (engineer/cad_gap.faults): off the CAD, or short of a piece of it, by more than
     # its elements' size explains - with its own place, so it is fixed there
     from meshpipeline.engineer.cad_gap import fault_miss
-    return misses + [fault_miss(f) for f in facts.get("shape_faults") or []]
+    # (they come first: a mesh of another shape is worse news than a poor element)
+    return [fault_miss(f) for f in facts.get("shape_faults") or []] + misses
 
 
 def panel_numbers(build: Mapping) -> dict:

@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from meshpipeline.engines.ground_plane import VERTICAL_AXIS
+from meshpipeline.engines.ground_plane import VERTICAL_AXIS, floor_of, to_up_frame
 
 #: A body whose sides rise steeply from the floor where it stands (a box or a building on its
 #: underside, legs with flat feet, even a keel whose flanks leave the floor at a real angle).
@@ -90,6 +90,10 @@ def _unit_normals(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return normals, 0.5 * norm
 
 
+#: three odd 64-bit numbers with their bits well spread (the usual ones of hashing), which mix a corner's three into one
+_MIX = np.array([0x9E3779B97F4A7C15, 0xC2B2AE3D27D4EB4F, 0x165667B19E3779F9], dtype=np.uint64)
+
+
 def _pieces(tris: np.ndarray) -> np.ndarray:
     """Which connected piece of the surface each triangle belongs to (shared corners join)."""
     from scipy.sparse import coo_matrix
@@ -97,10 +101,12 @@ def _pieces(tris: np.ndarray) -> np.ndarray:
 
     pts = tris.reshape(-1, 3)
     span = float(np.ptp(pts, axis=0).max()) or 1.0
-    key = np.round(pts / (1e-9 * span)).astype(np.int64)
-    _uniq, vid = np.unique(key, axis=0, return_inverse=True)
+    # (a corner as one 64-bit number, mixed from its three: finding the equal ones as rows took 9 s on a million triangles, so
+    # 1 s; two corners that are not one get the same number about once in a million such parts)
+    key = np.round(pts / (1e-9 * span)).astype(np.int64).astype(np.uint64) * _MIX
+    uniq, vid = np.unique(key[:, 0] + key[:, 1] + key[:, 2], return_inverse=True)
     vid = vid.reshape(-1, 3)
-    n = int(vid.max()) + 1
+    n = len(uniq)
     a = np.concatenate([vid[:, 0], vid[:, 1]])
     b = np.concatenate([vid[:, 1], vid[:, 2]])
     graph = coo_matrix((np.ones(len(a), dtype=np.int8), (a, b)), shape=(n, n))
@@ -163,10 +169,40 @@ def measure_contact(tris, *, min_angle_deg: float = MIN_CONTACT_ANGLE_DEG,
         raise ValueError("a ground contact needs the body's triangles, and there are none")
     zs = t[:, :, VERTICAL_AXIS]
     lowest, top = float(zs.min()), float(zs.max())
-    height = top - lowest
-    if height <= 0:
+    if top <= lowest:
         raise ValueError("a body with no height cannot stand on the ground")
     normals, area = _unit_normals(t)             # outward needs the whole closed body
+    return _contact(t, normals, area, lowest, top - lowest, min_angle_deg, min_share, max_share)
+
+
+def raised_shares(tris) -> dict[str, float]:
+    """Where the floor would go for each way the body can stand: {the axis that is up: how far it is raised into the body, as a
+    share of the body's height along that axis} (0 for a body that is SEATED on that end), as measure_contact lays it. A share,
+    so it holds in any unit. The page draws the floor of the way up the card has from it, before any mesh is planned."""
+    t = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
+    if not len(t):
+        return {}
+    normals, area = _unit_normals(t)
+    out: dict[str, float] = {}
+    for k, letter in enumerate("xyz"):
+        for sign in "+-":
+            along = t[:, :, k] if sign == "+" else -t[:, :, k]
+            lowest, height = float(along.min()), float(np.ptp(along))
+            if height <= 0:
+                continue
+            low = along.min(axis=1) <= lowest + MAX_PENETRATION_SHARE * height
+            up = floor_of(sign + letter)
+            got = _contact(to_up_frame(t[low], up), to_up_frame(normals[low], up), area[low], lowest, height,
+                           MIN_CONTACT_ANGLE_DEG, MIN_PENETRATION_SHARE, MAX_PENETRATION_SHARE)
+            out[sign + letter] = float(f"{got.penetration_m / height:.4g}")
+    return out
+
+
+def _contact(t: np.ndarray, normals: np.ndarray, area: np.ndarray, lowest: float, height: float, min_angle_deg: float,
+             min_share: float, max_share: float) -> GroundContact:
+    """measure_contact's reading, of the body's triangles in the up frame with their outward normals: those that reach down
+    into the lowest `max_share` of the body are enough."""
+    zs = t[:, :, VERTICAL_AXIS]
     probe = lowest + min_share * height
     on_floor = zs.max(axis=1) <= probe
     seat = float(area[on_floor & (normals[:, VERTICAL_AXIS] < -0.999)].sum())
@@ -224,4 +260,4 @@ def _footprint(segments: np.ndarray, tris: np.ndarray, z: float):
 
 __all__ = ["GRAZING", "MAX_PENETRATION_SHARE", "MIN_CONTACT_ANGLE_DEG", "MIN_PENETRATION_SHARE",
            "SEATED",
-           "GroundContact", "measure_contact"]
+           "GroundContact", "measure_contact", "raised_shares"]

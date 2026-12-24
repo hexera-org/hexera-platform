@@ -21,7 +21,7 @@ import * as wsReg from "../workspace/registry.js";
 import { prettyText } from "../core/engineering_text.js";
 import { attemptsLabel, reasoningHeader } from "../core/events.js";
 // the run box's four rows and which backend stage feeds which: the one table, for every route
-import { DESIGNS_IN, ROWS, ROW_KEYS, STAGE_ROW, engineWords, rowDef, rowFor, startsBuild } from "../core/run_rows.js";
+import { CHECKS, DESIGNS_IN, REPAIRS, ROWS, ROW_KEYS, STAGE_ROW, engineWords, rowDef, rowFor, startsBuild } from "../core/run_rows.js";
 import { displayText } from "./geometry_form.js";
 // the run box's live line: what the running row is doing now, in plain words
 import { createRunProgress } from "./run_progress.js";
@@ -582,7 +582,7 @@ export const Stage = {
   // WAITING FOR A WORKER. The poller hands every status here; a non-empty `text` is the wait (with the
   // backend's estimate), an empty one means a worker has it. It is said ONCE, on the run's live line, for as long as it
   // is true: the steps said before a worker has the job (the check of the part) do not end it (dev-areen 22 Dec: three
-  // minutes of nothing under "The geometry is clean").
+  // minutes of nothing under the check's line).
   // `sub` is the header's own line (the live steps not reaching the page). A finished run is left alone.
   waiting(text,sub){if(!this.proc||this.proc.classList.contains('done'))return;
     const s=this.proc.querySelector('#proc-sub');if(!s)return;
@@ -710,6 +710,7 @@ export const Stage = {
       this.drawLive();}
     else if(agent&&agent!==row.lane&&key!=='build'){row.lane=agent;Run.lane(agent,this.now());this.drawLive();}
     row.lane=agent||row.lane;
+    this._showRows();
     return row;},
   _close(r){if(!r||r.state!=='active')return;
     r.spent+=Math.max(0,this.now()-r.t0);r.state='done';r.tEnd=this.now();
@@ -718,7 +719,7 @@ export const Stage = {
     // (the part itself was read there: that is work of its own)
     if(r.key==='repair'&&r.prep&&!r.lines.size&&!r.count&&!r.worked)r.skipped=true;
     this.paint(r);this._drawSaid(r);
-    if(r.key==='repair'){this._repairCount(r);this._drawRepairLive();this._engineSettled();}
+    if(r.key==='repair'){this._repairCount(r);this._drawRepairLive();this._engineSettled();this._showRows();}
     this.drawLive();},
   // an engine named before its turn (the CAD check ran first): done the moment its turn comes, in no time of its own
   _engineSettled(){const r=this.rows.engine;
@@ -741,8 +742,15 @@ export const Stage = {
     row.el.classList.add('rr-repair');
     Object.assign(row,{index:null,total:null,fixed:null,later:0,now:'',prep:false});
     row.liveEl.dataset.sig='';
-    this._rr=row;return row;},
-  _repairTitle(){const n=this._rr&&this._rr.el.querySelector('.nm');if(n)n.textContent='Repairing your CAD';},
+    this._rr=row;this._firstTitle(CHECKS);this._showRows();return row;},
+  _firstTitle(words){const n=this.rows.repair.el.querySelector('.nm');if(n)n.textContent=words;},
+  _repairTitle(){if(this._rr)this._firstTitle(REPAIRS);},
+  /* WHICH ROWS STAND IN THE BOX. The first one when it had something to do: a run that asked for no repair has no check to
+     tell of. While the CAD is repaired nothing of the mesh has begun, so the mesh's rows come once the repair is over. */
+  _showRows(){const first=this.rows.repair,rr=this._rr;
+    const begun=['design','build','review'].some(k=>this.rows[k].state!=='todo');
+    const mends=!!rr&&!begun&&(rr.state!=='done'||this._ended||!!(this.proc&&this.proc.classList.contains('r-review')));
+    ROW_KEYS.forEach(k=>{this.rows[k].el.hidden=k==='repair'?!!first.skipped&&!rr:this._repairOnly||mends;});},
   repairProgress(ev){
     const L=progressLine(ev);if(!L.text&&!L.step)return;
     const row=this._repairRow();
@@ -803,7 +811,7 @@ export const Stage = {
      that says so. Said by the job's own choice (main.js, from the status poll or the result). */
   repairOnly(){this.ensureProc();if(this._repairOnly)return;this._repairOnly=true;
     this._repairRow();this._repairTitle();
-    ROW_KEYS.forEach(k=>{this.rows[k].el.hidden=k!=='repair';});
+    this._showRows();
     const t=this.proc.querySelector('.proc-title');if(t&&!this._ended)t.textContent='Repairing your CAD';},
   /* A CHANGE TO A DELIVERED MESH (asked in the chat on the result): the same one progress box, under a header that says it is
      the user's change being applied - never a bare "Generating mesh" that reads as starting over. */
@@ -823,6 +831,7 @@ export const Stage = {
     const s=this.proc.querySelector('#proc-sub');if(s)s.textContent='';
     const cb=this.proc.querySelector('#proc-cancel');if(cb&&(on||live))cb.hidden=!!on;
     this.finished=!!on;
+    this._showRows();
     this.drawLive();},
 
   /* WHAT A ROW SAYS, always in view: a few plain lines, each kept under a key so a newer word on the
@@ -862,7 +871,7 @@ export const Stage = {
     if(!html&&row.state==='done'&&(this._ended||row.skipped||row.key==='design')){
       // a row with steps folded under it did its work there: never "Nothing to design here" over the AI mesh
       // engineer's own plan and builds (live run 3, 15 Dec)
-      const d=row.key==='repair'?{none:row.skipped?'No CAD check was run.':''}:rowDef(row.key),none=(row.worked||row.count)&&d.quiet?d.quiet:d.none;
+      const d=rowDef(row.key),none=(row.worked||row.count)&&d.quiet?d.quiet:d.none;
       if(none)html=`<p class="rr-line none">${esc(none)}</p>`;}
     row.saidEl.innerHTML=html;},
   /* A LINE FOLDED UNDER THE ROW, said once: never one the row already shows in view, nor the row's own name
@@ -1213,7 +1222,7 @@ export const Stage = {
     if(agent==='engine_select'){Run.engine(t,this.now());this._line(n,'engine',t);this._engineNamed();}
     // the check's closing note: its result in view when no repair ran, a step of the repair when one did
     else if(agent==='repair'&&this._rr)this._fold(n,t,warn?' warn':'');
-    else if(agent==='repair')this._line(n,'repair',cadWords(t));
+    else if(agent==='repair'){this._firstTitle(CHECKS);this._line(n,'repair',cadWords(t));}
     else if(warn||tone==='error')this._line(n,'warn:'+t,t);
     if(agent!=='repair'&&agent!=='engine_select')this._fold(n,t,warn?' warn':'');
     this.paint(n);this.drawLive();},
@@ -1439,6 +1448,7 @@ export const Stage = {
     // a row the run never reached says so; every other row says its own words (ROWS[].none when silent)
     rows.forEach(n=>{if(n.state==='todo'&&!n.lines.size&&(failed||cancelled)){n.saidEl.innerHTML='<p class="rr-line none">Not reached.</p>';}
       else this._drawSaid(n);this.paint(n);});
+    if(this.rows)this._showRows();
     // A REPAIR-ONLY RUN'S HEADER SAYS HOW THE REPAIR WENT, not just that the run passed: green only for a part
     // repaired outright (prod, 0057_00578564: a green "Repair finished" over "3 of 5 fixed" and a lane marked "!")
     const repairTone=this._repairOnly&&data.pass&&repairSaid&&repairSaid.cls!=='pass'

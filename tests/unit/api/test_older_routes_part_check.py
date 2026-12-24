@@ -6,7 +6,7 @@
 #   no fixed line written by code is put on the stage. A part no Opus path owns keeps every one of them.
 # Boundaries: the route with the session and the store stood in for (the FEA stage's own fixture); ownership is the real
 #   check over Opus's set_route on the upload (_opus);
-#   fea_check, geometry_check's proposal and naming and external_setup are the real ones. No model, no CAD, no worker.
+#   fea_check, geometry_check's proposal and naming are the real ones. No model, no CAD, no worker.
 from __future__ import annotations
 
 import copy
@@ -160,7 +160,7 @@ def test_opus_s_set_up_stands_when_the_picture_model_fails(vision):
     opus = {"flow_axis": "-x", "flow_axis_said": "the nose points +x", "grounded": True,
             "grounded_said": "it sits on the ground"}
     p = gc._proposal(copy.deepcopy(CAR), vision, words="", opus=opus)
-    assert p["flow_axis"] == "-x" and p["flow_axis_by"] == "words" and p["grounded"] is True
+    assert p["flow_axis"] == "-x" and p["up_axis"] == "" and p["grounded"] is True         # (an older plan's record: what it has, no more)
 
 
 # ---------------------------------------------------- fixed lines and rule directions on the stage (R20, R21) ----
@@ -171,8 +171,9 @@ def test_on_opus_s_part_no_fixed_roles_question_or_fitting_note_is_put_on_the_st
     assert [o.get("role") for o in owned["openings"]]          # the measured roles stay, for the user to confirm
 
 
-def test_on_opus_s_part_a_rule_direction_is_a_guess_and_asks_nothing():
+def test_on_opus_s_part_no_rule_reads_a_direction_an_up_or_a_ground_from_the_shape_and_nothing_is_asked():
+    """(Areen, 23 Dec: an F1 wing with y up, and "literally everything about it was wrong")"""
     p = gc._proposal(copy.deepcopy(CAR), dict(VISION), words="", opus={})
-    assert p["flow_axis_by"] != "words" and p["flow_axis_check"] is True and p["flow_axis_guessed"] is True
-    assert "flow_axis_question" not in p and p["setup_question"] == ""
-    assert "setup_lines" not in p
+    assert p["flow_axis"] == p["up_axis"] == "" and p["grounded"] is None and p["reference_length_mm"] is None
+    assert not [k for k in p if k.startswith(("flow_axis_", "up_axis_", "grounded_", "setup_"))], p
+    assert not any("up is" in str(n).lower() or "flow" in str(n).lower() for n in p["notes"])

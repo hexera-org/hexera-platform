@@ -1,4 +1,4 @@
-# Responsibility: Verify the run shows its repair check in the box's first row, "Checking your CAD", in sight with the row's steps folded, inside the run card, and the live line naming it while it runs.
+# Responsibility: Verify the run shows its repair check in the box's first row, called "Checking your CAD" once the check speaks, in sight with the row's steps folded, inside the run card, and the live line naming it while it runs.
 # Boundaries: the console's own modules in the page, fed through the one event dispatch; no network. It reads the DOM, never pixels.
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _play(live, line: str, tone: str = "info") -> dict:
 
 def test_the_repair_check_is_the_first_row_and_the_engine_follows_it(live):
     out = _play(live, "Repaired 3 defects: closed 2 gaps, flipped 1 face")
-    assert out["label"] == "Checking your CAD"
+    assert out["label"] == "Reading your part"
     assert [r["name"] for r in out["rows"]] == ["Checking your CAD", "Choosing the engine", "Designing the mesh",
                                                 "Creating the mesh", "Reviewing the mesh"], out
     # the rows sit inside the run's own card, under its "Generating mesh" header
@@ -54,7 +54,8 @@ def test_the_repair_check_is_the_first_row_and_the_engine_follows_it(live):
     assert engine["said"] == ["cfMesh", "Why: the usual engine for this kind of run."], engine
     assert all(not r["open"] and "done" in r["mark"] for r in (cad, engine)), out["rows"]
     # while it runs, the live line in the row says what it is doing
-    assert re.match(r"^Still checking your CAD · \d", out["checking"]), out
+    # (the check has not said a word yet: only the part is read)
+    assert re.match(r"^Still reading your part · \d", out["checking"]), out
     assert_clean(live, "the run with a repair check")
 
 

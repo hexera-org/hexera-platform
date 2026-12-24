@@ -80,6 +80,15 @@ def test_the_list_groups_by_name_with_the_newest_latest_and_a_family_table(live)
     assert got["selected"] == "Wing v1.0 Coarse", got
 
 
+def test_the_chosen_version_wears_the_calm_wash_and_no_red(live):
+    """Red is a failure's (tests/ui/test_ws_ended_marks.py): the row whose version is open is told by its wash alone."""
+    _load(live)
+    _open(live, "{version: 'v_9c'}")
+    got = live.evaluate("""(() => { const r = document.querySelector('.ws-vrow.ws-on'), s = [r, ...r.children].map((e) => getComputedStyle(e));
+      return [s.map((x) => x.boxShadow).filter((x) => x !== 'none'), s.some((x) => x.backgroundColor !== 'rgba(0, 0, 0, 0)')]; })()""")
+    assert got == [[], True]
+
+
 def test_the_diff_says_exactly_the_record(live):
     _load(live)
     _open(live, "{version: 'v_9c'}")

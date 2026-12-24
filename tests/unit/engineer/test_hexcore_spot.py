@@ -6,6 +6,7 @@ import json
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer.routes import hexcore_spot as SC
@@ -274,7 +275,7 @@ def test_only_an_exact_repeat_of_a_fix_is_refused(case):
     s.routes = {"bodyfit": SimpleNamespace(fixer=HexCore.fixer)}
     s.s = {"engine": "bodyfit", "builds": {}, "controls": [], "next_control": 1}
     s._checker = lambda: SimpleNamespace(review=lambda c: (SC.problems(c), []))
-    ask = {"how": "layers", "count": 0, "why": "two stacks meet there"}
+    ask = {**SAID, "how": "layers", "count": 0, "why": "two stacks meet there"}
     assert "no build has stopped or left a mesh yet" in s._t_fix_spot(ask, None)["refused"]
     s.s["builds"]["b1"] = {"ok": False}
     _spot(root, scene)

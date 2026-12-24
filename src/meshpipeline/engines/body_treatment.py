@@ -239,6 +239,7 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
     from meshpipeline.engines import shell_progress as PROG
     from meshpipeline.engines import shell_run as SR
     from meshpipeline.engines import shell_spot as SPOT
+    from meshpipeline.engines import shell_writers as sw
 
     ws = Path(ws)
     started = time.time()
@@ -328,14 +329,15 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
                 told.append(ORDER_NEXT_BEST.format(names=_names(first, nm)))
         rec["mesh_s"] = round(time.time() - t1 - (SPOT.STATE["waited_s"] - w1), 1)
         SR.name_parts(shell, ws)
-        PROG.step("writing")
+        if solid is not None:
+            PROG.step("shell_tying")
         joined = _joined(shell, solid, p, spec, solids, ids, mm_per_unit, rec, told, nm)
+        PROG.step("writing")
         if solid is not None:
             exports = mm.write_all(ws, joined, units="m", source=source, stem="shell")
             faces = SR.write_msh(ws / SR.MSH, joined.shell, solid=solid, solid_part=joined.part)
         else:
             # (bodies only left out: the shell run's own files, exactly as a shell run writes them)
-            from meshpipeline.engines import shell_writers as sw
             exports = sw.write_all(ws, shell, units="m", source=source)
             faces = SR.write_msh(ws / SR.MSH, shell)
         xyz_m = joined.shell.xyz / 1000.0
@@ -346,6 +348,7 @@ def run(ws: Path, step: Path | str, *, mm_per_unit: float, source: str = "", tar
                    bounds_m=[float(v) for v in (*xyz_m.min(axis=0), *xyz_m.max(axis=0))] if len(xyz_m) else None,
                    elements=int(joined.shell.n_elements + c["solid_elements"]), quads=int(len(joined.shell.quads)),
                    trias=int(len(joined.shell.trias)), walls_mm=sorted({round(float(w), 3) for w in joined.shell.wall}),
+                   off_the_nodes=sw.off_the_nodes(joined.shell),
                    quality=q if isinstance(q, dict) else None,
                    exports={k: v for k, v in exports.items() if isinstance(v, dict)}, left_out={}, solid_bodies=0,
                    made=all((ws / f).exists() and (ws / f).stat().st_size > 0 for f in SR.FILES))
@@ -407,6 +410,7 @@ def _joined(shell, solid, p: dict, spec, solids: list, ids: list[str], mm_per_un
     """One model: the shells and the solid bodies, one numbering; the shells tied (SHLINK-4) to the solid bodies they
     are bonded to, where they meet - never to a body they are bolted to or in contact with."""
     from meshpipeline.engines import mixed_mesh as mm
+    from meshpipeline.engines import shell_progress as PROG
 
     if solid is None:
         return mm.MixedMesh(shell=shell, solid=mm.SolidPart(xyz=np.zeros((0, 3)), tets=np.zeros((0, 10), dtype=np.int64)),
@@ -422,7 +426,7 @@ def _joined(shell, solid, p: dict, spec, solids: list, ids: list[str], mm_per_un
         from meshpipeline.cad import fea_assembly as FA
         cut = [f for s in tie_to for f in FA._faces(_scaled([solids[ids.index(s)]], mm_per_unit)[0])]
         try:
-            joined = mm.join(shell, solid, cut, part=part)
+            joined = mm.join(shell, solid, cut, part=part, told=lambda n, of: PROG.count("shell_tying", n, of, "points"))
             if joined.notes:
                 rec["join_notes"] = list(joined.notes)
             rec["overlap_split"] = mm.split_past_overlap(joined)

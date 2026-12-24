@@ -11,12 +11,11 @@ import pytest
 from meshpipeline.application import card_form as CF
 from meshpipeline.application import card_part as CARD
 from meshpipeline.application import card_rule as CR
-from meshpipeline.application import plan_record as PLAN
 from meshpipeline.contracts.workspace import LiveCard
 from meshpipeline.engineer.ws_tools import stage_inputs as SI
 from meshpipeline.engines.bodyfit import plan as P
 
-from .test_card_part import CAR, PIPE, _rows, _set, part  # noqa: F401
+from .test_card_part import CAR, PIPE, SIDES, _rows, _set, part  # noqa: F401
 from .test_live_card_rule import live  # noqa: F401
 from .test_study_lead_proceed_route import SID, route  # noqa: F401
 
@@ -60,7 +59,9 @@ async def test_the_layers_and_the_wall_cell_nobody_set_are_rows_with_the_numbers
     assert got[CF.BASE]["assumed"] == got[LAYERS[1]]["assumed"] == CARD.ABOUT and got[LAYERS[0]]["assumed"] == CARD.ASSUMED
     assert [k for k in got if k.startswith("layers.")] == LAYERS
     # (nothing of it is the plan's: a plan with a size drawn next has the layers that size makes)
-    assert [r["key"] for r in CR.front(str(SID))["form"]["settings"]] == ["mesher"]
+    # (what the plan does hold is what Opus set: the mesher and how the flow meets the part, and none of that is assumed)
+    kept = CR.front(str(SID))["form"]["settings"]
+    assert [r["key"] for r in kept] == ["mesher", "flow.direction", "ground", *SIDES] and not any(r.get("assumed") for r in kept)
     assert not any(c["metric"] == CF.BASE for c in card["form"]["limit_choices"])
 
 
@@ -185,15 +186,17 @@ async def test_a_perforated_plate_s_answer_is_a_row(part):
 
 
 async def test_which_way_is_up_is_a_row(part):
+    assert not _by(await part.up(CAR, lies=()))[CARD.UP]["value"]                 # (nobody said: nothing is taken for it)
     card = await part.up(CAR)
-    assert (_by(card)[CARD.UP]["value"], _run(card)["record"]["up_axis"]) == ("+z", "+z") and _by(card)[CARD.UP]["assumed"]
+    assert (_by(card)[CARD.UP]["value"], _run(card)["record"]["up_axis"]) == ("+z", "+z") and not _by(card)[CARD.UP]["assumed"]
     card = (await part.save(card, [_set(CARD.UP, "+y")])).card.model_dump()
-    assert not _by(card)[CARD.UP]["assumed"] and _run(card)["record"]["up_axis"] == "+y" and PLAN.read(str(SID))["up_axis"] == "+y"
+    assert not _by(card)[CARD.UP]["assumed"] and _run(card)["record"]["up_axis"] == "+y"
+    assert _commands("ground")[-1]["up"] == "+y"
 
 
 async def test_the_ground_of_the_plan_turns_with_the_part_s_way_up(part):
     # (one row says it, and a change turns both)
-    card = await part.up(CAR, [{"op": "ground", "up": "-y", "on": True}])
+    card = await part.up(CAR, [{"op": "flow", "direction": "+z"}, {"op": "ground", "up": "-y", "on": True}])
     assert _by(card)[CARD.UP]["value"] == _run(card)["record"]["up_axis"] == "-y" and not any(d["id"] == "ground" for d in card["form"]["details"])
     card = (await part.save(card, [_set(CARD.UP, "-x")])).card.model_dump()
     assert _by(card)[CARD.UP]["value"] == "-x" and _run(card)["record"]["up_axis"] == "-x"

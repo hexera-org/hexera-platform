@@ -23,8 +23,11 @@ router = APIRouter()
 
 class ChatMessageWithContext(ChatMessageIn):
     """A chat message as the workspace sends it (contract workspace-v1 8.3): what the "About #N" chip said it is
-    about rides along, every field optional. Kept beside the message and read into Opus's turn as a fact."""
+    about rides along, every field optional. Kept beside the message and read into Opus's turn as a fact. `card_rows`: the card's
+    rows the user has changed on the page and not saved ([{"key", "label", "value"}], an empty list for none; left out by a
+    page that does not say): theirs while Opus answers (application/card_form.hold_in_hand)."""
     context: dict | None = None
+    card_rows: list[dict] | None = None
 
 
 def _fea(purpose) -> bool:
@@ -549,7 +552,7 @@ REOPENED_NOTE = ("[The app did this for the user's message: the part is being ch
 def _told(outcome) -> str:
     """What the authority's bookkeeping did for this message, for Opus ("" when nothing Opus needs to be told). Only
     the part check opened again (Opus's own reopen_part_check, or the button): a flow the user stated is Opus's to read
-    and set on the stage (engineer/ws_tools/stage_flow), never a code reading of the words told back to it."""
+    and set on the stage (engineer/ws_tools/route_set), never a code reading of the words told back to it."""
     return REOPENED_NOTE if getattr(outcome, "restage", False) else ""
 
 
@@ -558,7 +561,7 @@ async def _opus_turn(outcome, body, session_repo, owner_id: str, session_id, org
     to Opus - before the plan step, at it, while a run goes and after it. The authority has done its bookkeeping (the
     part check queued or opened again, a unit recorded, the plan kept untouched) and its own line for the turn is taken
     back; Opus is told when the part check opened again, and the console still reopens the stage. No flow read from
-    the words is put on the stage's form here: Opus sets it with its own tool (engineer/ws_tools/stage_flow). Nothing
+    the words is put on the stage's form here: Opus sets it with its own tool (engineer/ws_tools/route_set). Nothing
     starts here. Opus not answering is said plainly (_engineer_reply) - never an older route's line. None only when the
     part is not Opus's (the routes with no Opus path answer then)."""
     import asyncio
@@ -917,6 +920,11 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
 
     if outcome.status is msg.MessageStatus.not_found:
         raise HTTPException(404, "Session not found")
+    if (rows := getattr(body, "card_rows", None)) is not None:
+        import asyncio
+
+        from meshpipeline.application.card_form import hold_in_hand
+        await asyncio.to_thread(hold_in_hand, str(session_id), rows)
     # OPUS GOVERNS EVERY STEP ON ITS PART: every message there is Opus's, whatever the authority settled
     mine = await _opus_turn(outcome, body, session_repo, owner_id, session_id, organization_id, faces)
     if mine is not None:

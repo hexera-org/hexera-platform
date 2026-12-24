@@ -275,7 +275,11 @@ def test_a_solid_s_build_reads_every_row_of_the_card_and_whose_it_is(tmp_path, m
 def test_a_flow_s_build_reads_its_direction_ground_and_far_field(tmp_path, monkeypatch):
     _around(monkeypatch)
     part = Part(tmp_path, monkeypatch, "external")
-    part.talk("Air flows round it at 20 m/s.", _size(4.0), plan="4 mm in the fluid round it")
+    how = {"from": "derived", "how": "it lies along x in the file and stands on its -z side"}
+    part.talk("Air flows round it at 20 m/s.", _size(4.0), ("set_flow", {"direction": "+x", "sources": {"direction": how}}),
+              ("set_ground", {"up": "+z", "on": True, "sources": {"up": how, "on": how}}),
+              ("set_domain", {"unit": "lengths", "upstream": 4, "downstream": 9, "sides": 3, "top": 3,
+                              "sources": dict.fromkeys(("upstream", "downstream", "sides", "top"), how)}), plan="4 mm in the fluid round it")
     part.save({"op": "set", "key": "domain.downstream", "value": 30})
     row = part.press()
     rows = _card_rows(row)

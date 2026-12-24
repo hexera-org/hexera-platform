@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.engine_workspaces import FLOW_RECORD
 
 from meshpipeline.engines.bodyfit import plan as P
 from meshpipeline.engines.bodyfit import prism_layers as PL
@@ -49,7 +50,7 @@ def _body(kind: str, ws: Path) -> None:
     finally:
         gmsh.finalize()
     (ws / "bodyfit_cad.json").write_text(json.dumps({"file": "bodyfit_input.brep", "to_metres": 1.0}))
-    (ws / "far_field_request.json").write_text(json.dumps({"flow_axis": "+x"}))
+    (ws / "far_field_request.json").write_text(json.dumps(FLOW_RECORD))
 
 
 def _case(tmp_path: Path, kind: str) -> tuple[Path, dict]:

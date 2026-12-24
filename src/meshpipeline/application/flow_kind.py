@@ -3,7 +3,7 @@
 # around its outside: a car, a wing, a building) - with how sure that is, the measured reasons, and a
 # clean "undecided" when nothing settles it, so the intake can ask one fixed question instead of a
 # silent guess (rules FLOW-1..5, docs/RULES.md). ON A PART OPUS OWNS (engineer_chat.owns) no word rule reads the
-# user's words: the measured shape and the pictures propose, Opus reads the words and its set_stage_flow decides
+# user's words: the measured shape and the pictures propose, Opus reads the words and its set_route decides
 # (FLOW-10: `decide(opus=...)`), and Opus asks what is still open in its own words (no fixed question).
 # Boundaries: pure - the check's facts dict (cad/scout, cad/scout_mesh, cad/inside_space,
 # cad/flow_reading, cad/fluid_volume_check), the user's own words and the picture model's sanitized
@@ -30,11 +30,11 @@ DECIDE_AT = 0.6
 #: FLOW-3: the pictures may decide an undecided part (or overrule a measured kind) only when the model
 #: is surer than the measured reading by this much and nothing measured contradicts it. NOT MEASURED: an owner-set
 #: rule margin (FLOW-3, docs/RULES.md) - the picture model's stated sureness was never scored against the corpus the
-#: way SURE was. On a part Opus owns it only shapes the stage's first proposal (Opus's set_stage_flow decides).
+#: way SURE was. On a part Opus owns it only shapes the stage's first proposal (Opus's set_route decides).
 PICTURE_MARGIN = 0.15
 
 RULE_WORDS, RULE_GEOMETRY, RULE_PICTURES, RULE_UNDECIDED, RULE_FILE = "FLOW-1", "FLOW-2", "FLOW-3", "FLOW-4", "FLOW-5"
-#: FLOW-10: on a part Opus owns, the flow kind Opus read in the user's words (engineer/ws_tools/stage_flow)
+#: FLOW-10: on a part Opus owns, the flow kind Opus read in the user's words (engineer/ws_tools/route_set)
 RULE_OPUS = "FLOW-10"
 #: FLOW-9: the undecided case whose best guess is flow through the part - its faces read a body, its inside-space map
 #: finds a way through it with two mouths or more
@@ -403,7 +403,7 @@ def decide(facts: dict, *, words: str = "", vision: dict | None = None, opus: di
     user's stated words (FLOW-1), the measured shape (FLOW-2) with the object the words name and the
     pictures weighed against it (FLOW-3), else undecided with the one question (FLOW-4).
     `opus`: ON A PART OPUS OWNS (not None, engineer_chat.owns) the words are never read by rule here - `words` is
-    ignored - and what Opus set from them (engineer/ws_tools/stage_flow: {"flow", "flow_said", "flow_why"}) decides
+    ignored - and what Opus set from them (engineer/ws_tools/route_set: {"flow", "flow_said", "flow_why"}) decides
     (FLOW-10);
     with nothing set, the shape and the pictures propose (Opus asks). The record carries no question: the intake asks
     agents/intake/flow.FLOW_KIND_QUESTION.
@@ -423,7 +423,7 @@ def _decide(facts: dict, words: str, vision: dict | None, opus: dict | None = No
     geo = geometry_reading(facts)
     geo_line = (f"the shape reads as {'flow through it' if geo.kind == INTERNAL else 'flow around it'}: {geo.reason}"
                 if geo.kind in (INTERNAL, EXTERNAL) else f"the shape alone cannot tell: {geo.reason}")
-    # FLOW-10: OPUS READ THE USER'S WORDS AND SET THE FLOW (its set_stage_flow): it wins, as the user's words did on
+    # FLOW-10: OPUS READ THE USER'S WORDS AND SET THE FLOW (its set_route): it wins, as the user's words did on
     # the older route, and the shape's disagreement is kept as a reason
     set_flow = str((opus or {}).get("flow") or "")
     if set_flow in (INTERNAL, EXTERNAL):

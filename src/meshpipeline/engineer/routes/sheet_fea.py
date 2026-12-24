@@ -16,6 +16,7 @@ import numpy as np
 
 from meshpipeline.engineer import gmsh_script as GS
 from meshpipeline.engineer import mesh_as as MA
+from meshpipeline.engineer import sheet_shape as SHAPE
 from meshpipeline.engineer import sheet_spot as SPOT
 from meshpipeline.engines import cell_size as CS
 from meshpipeline.engines import cell_ways as CW
@@ -54,14 +55,19 @@ def _props(shape, *, solid: bool = False) -> tuple[float, np.ndarray]:
     return abs(float(g.Mass())), np.array([c.X(), c.Y(), c.Z()])
 
 
-def cad_names(step: Path, mm: float) -> tuple[dict[str, tuple[float, np.ndarray]], dict[str, tuple[float, np.ndarray]]]:
-    """({part: (volume mm3, centre mm)}, {face: (area mm2, centre mm)}) of the CAD under the shell engine's own names
+def cad_shape(step: Path, mm: float):
+    """The CAD as the shell engine reads it: its loose faces made solid."""
+    from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad.scout import read_cad
+    return ms.solidify(read_cad(step), mm)[0]
+
+
+def cad_names(shape, mm: float) -> tuple[dict[str, tuple[float, np.ndarray]], dict[str, tuple[float, np.ndarray]]]:
+    """({part: (volume mm3, centre mm)}, {face: (area mm2, centre mm)}) of the CAD (cad_shape) under the shell engine's own names
     (Part_k; Face_k, or Part_k_Face_j with several parts)."""
     from meshpipeline.cad import fea_assembly as FA
     from meshpipeline.cad import midsurface as ms
-    from meshpipeline.cad.scout import read_cad
 
-    shape = ms.solidify(read_cad(step), mm)[0]
     solids = FA.solids(shape)
     parts = {f"Part_{k}": _props(s, solid=True) for k, s in enumerate(solids, start=1)}
     faces = ms._faces(shape)
@@ -975,6 +981,7 @@ def facts_of(work: Path, rec: Mapping[str, Any], scene: Mapping[str, Any], faces
     out["limits"] = {k: {"past": int(n), **((q.get("figures") or {}).get(k) or {})}
                      for k, n in (q.get("past_limits") or {}).items()}
     out["sheet"] = {"on": "the middle of the wall: each element carries its thickness", "thickness_mm": rec.get("walls_mm"),
+                    "off_the_nodes": rec.get("off_the_nodes") or [],
                     "covers": (rec.get("coverage") or {}).get("share"), "open_edges": rec.get("open_edges"),
                     "left_out": rec.get("left_out") or {}, "kept_solid": rec.get("kept_solid") or {},
                     "kept_solid_why": rec.get("kept_solid_why") or "", "changed": _changed(rec)}
@@ -1072,7 +1079,8 @@ def _build(job: Mapping[str, Any]) -> None:
         step = Path(job["cad"])
         if abs(mm - 1.0) > 1e-9:
             step, mm = SR.in_millimetres(work, step, mm), 1.0       # (a sheet is made in millimetres, SHELL-18m)
-        cad_parts, cad_faces = cad_names(step, mm)
+        shape = cad_shape(step, mm)
+        cad_parts, cad_faces = cad_names(shape, mm)
         diag = float(scene.get("diag_mm") or 1.0)
         parts = match(scene.get("parts") or [], "volume_mm3", cad_parts, diag)
         faces = match(scene.get("faces") or [], "area_mm2", cad_faces, diag)
@@ -1110,10 +1118,15 @@ def _build(job: Mapping[str, Any]) -> None:
                              if c.get("op") == "mesh_as" and c.get("thickness_mm")), None)
                 rec = SURF.run(work, step, mm_per_unit=mm, source=source, target=give["target"], requirements=req,
                                thickness_mm=wall, said_shell=True)
+        result["inside"] = [dict(s) for s in rec.get("spots") or []]
         if not rec.get("made"):
             result["applied"] = plan.told(rec)
             raise RuntimeError(_why_not(rec))
         facts, arrays, held = facts_of(work, rec, scene, faces, parts, surface)
+        if cad_parts:
+            facts.update(_held_to_the_cad(work, shape, rec, parts, plan))
+            if light := SHAPE.lighter(facts):
+                facts["sheet"]["changed"] = [*(facts["sheet"].get("changed") or []), light]
         result["applied"] = [*plan.told(rec, facts), *(_grouped(work, c, held) for c in plan.groups)]
         # (asked against got is Opus's own record now, on its commands: the engine's copy under command ids goes)
         rec.pop("requirements", None)
@@ -1136,6 +1149,16 @@ def _build(job: Mapping[str, Any]) -> None:
             link.unlink()               # (the base's own folder stands; only the way to it goes)
         result["seconds"] = round(time.monotonic() - t0, 2)
         write_json(out / "result.json", result)
+
+
+def _held_to_the_cad(work: Path, shape: Any, rec: Mapping[str, Any], parts: Mapping[str, str], plan: Plan) -> dict[str, Any]:
+    """The finished files' walls against the CAD's (engineer/sheet_shape). A mesh this could not be read on is told so, and stands."""
+    set_ = frozenset(parts[p] for p, v in plan.kinds.items() if p in parts and v.get("thickness_mm"))
+    try:
+        return SHAPE.of_build(work, shape, rec, {v: k for k, v in parts.items()}, set_)
+    except Exception as exc:      # noqa: BLE001 - told on the facts; the mesh's other numbers stand
+        logger.warning("the sheet was not held to the CAD", exc_info=True)
+        return {"not_held_to_the_cad": {"": f"its walls could not be measured against the CAD's ({type(exc).__name__}: {str(exc)[:160]})"}}
 
 
 def _chat(run_dir: Path) -> str:

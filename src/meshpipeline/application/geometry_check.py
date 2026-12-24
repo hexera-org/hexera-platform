@@ -524,7 +524,7 @@ def clear_naming_request(session_id: str) -> None:
 #: BESIDE THE CHECK, ON A PART OPUS OWNS (engineer_chat.owns): the one record of what the part is meshed for
 #: (application/plan_record: FEA, a flow around it or through it, and what belongs to that flow) - {} while nothing is
 #: set. Its presence is what tells the naming (a worker, no
-#: session) that the part is Opus's, so the naming reads no user word by rule (flow_kind FLOW-10, setup_words.from_opus):
+#: session) that the part is Opus's, so the naming reads no user word by rule (flow_kind FLOW-10):
 #: kept at the upload and by every read of the check (sync_opus_stage), removed when the part is an older route's.
 OPUS_STAGE = "opus_stage.json"
 
@@ -651,14 +651,16 @@ def served_for_opus(session_id: str, record: dict) -> dict:
     {}), so none of the older route's fixed lines - the roles question, the fitting note, the part doubt, the flow
     question, the perforated plate's and the air region's questions - stands on Opus's stage (application R1). The
     scout drew it with no ownership known. Nothing is stored: the naming writes the record next. A named record is
-    restage's (sync_opus_stage). Never raises."""
+    restage's (sync_opus_stage); of one an earlier version drew, how the flow meets the part is what the plan's record
+    has of it, never the shape rules' reading kept in it. Never raises."""
     try:
-        facts = record.get("facts")
-        if record.get("named") or not isinstance(facts, dict) or not isinstance(record.get("proposal"), dict) \
-                or _is_thermal(facts) or record.get("opus_stage") is not None:
+        facts, was = record.get("facts"), record.get("proposal")
+        if not isinstance(facts, dict) or not isinstance(was, dict) or _is_thermal(facts):
             return record
-        opus = read_opus_stage(session_id)
-        return {**record, "proposal": _proposal(facts, None, opus=opus if opus is not None else {})}
+        opus = read_opus_stage(session_id) or {}
+        if record.get("named") or record.get("opus_stage") is not None:
+            return {**record, "proposal": _as_kept(dict(was), facts, opus)} if was.get("flow") == "external" else record
+        return {**record, "proposal": _proposal(facts, None, opus=opus)}
     except Exception as exc:  # noqa: BLE001 - served as stored
         logger.warning("geometry check: the preview not drawn for Opus's part for %s (%s)", session_id,
                        type(exc).__name__)
@@ -1120,9 +1122,6 @@ def _scout(*, session_id: str, owner_id: str, source: dict, interpretation: dict
             # it already when there was one: the same file, drawn once)
             skin_key = check_object_key(session_id, "skin.json")
             _store_json(skin_key, _placed_skin_payload(fetched) if placed else skin_payload(skin))
-        # which way the part stands up, as far as its shape says: the code's half of the up
-        # proposal, weighed against the pictures once the model has seen them
-        facts["up_evidence"] = read_up_evidence(skin)
         store = get_object_store()
         snapshots = []
         # THE PICTURES ARE FOR THE MODEL AND THE CARD, never the user's way on: a part they cannot
@@ -1143,11 +1142,8 @@ def _scout(*, session_id: str, owner_id: str, source: dict, interpretation: dict
                            type(exc).__name__, str(exc)[:200], session_id)
             facts.setdefault("notes", []).append(
                 "the pictures could not be drawn, so nothing was named from them; the part is on the stage")
-        upright = _store_upright_sheet(session_id, skin, work, store)
     result = {"status": STATUS_SCOUTED, "named": False, "facts": facts, "proposal": _proposal(facts, None),
               "snapshots": snapshots, "skin_key": skin_key, "source": ref.to_payload()}
-    if upright is not None:
-        result["upright_sheet"] = upright
     return result
 
 
@@ -1533,23 +1529,6 @@ def _declared_opening(patch: dict, face: str, role, scale: float, mesh_safe) -> 
                             "name": patch.get("name")}}
 
 
-def _store_upright_sheet(session_id: str, skin: Path, work: Path, store) -> dict | None:
-    """The six-way picture the naming asks which way is up from, stored beside the others but not
-    among them: it is for that one question, never for the card or the naming. None when it could
-    not be drawn - the shape's reading and the file as drawn still stand."""
-    from meshpipeline.render.scout_snapshots import render_upright_sheet
-
-    try:
-        sheet = render_upright_sheet(skin, work / "pictures" / "upright.png")
-        key = check_object_key(session_id, "upright.png")
-        store.upload_file(local_path=sheet.path, object_key=key)
-    except Exception as exc:  # noqa: BLE001 - one question fewer, never a failed scout
-        logger.warning("geometry check: the six-way picture could not be drawn (%s: %s)",
-                       type(exc).__name__, str(exc)[:200])
-        return None
-    return {"object_key": key, "order": list(sheet.order)}
-
-
 #: AIR-tmp1: the most faces a file may have for the air-region reading to run on it (each face is tessellated once)
 AIR_MAX_FACES = 20000
 #: AIR-tmp4: the two answers to the question the stage asks about a file read as the air round a part
@@ -1576,8 +1555,8 @@ def _air_region(local_path: Path, work: Path) -> dict | None:
 
 def fold_air_region(facts: dict, air: dict) -> None:
     """AIR-tmp4: what the check read about a file that is the air round a part, on the facts measured on the part:
-    the reading (its rule, confidence, the enclosure's size apart), the plain line said, the flow around it, the
-    ground when the part sits on the enclosure's floor."""
+    the reading (its rule, confidence, the enclosure's size apart), the plain line said, the flow around it, and that the
+    part sits on the enclosure's floor when it does."""
     from meshpipeline.cad.air_region import user_line
     r = air["reading"]
     rec = r.as_dict()
@@ -1590,8 +1569,8 @@ def fold_air_region(facts: dict, air: dict) -> None:
         notes.append("the part's own faces do not close (" + str(air.get("words") or "open edges") + "); "
                      "it is wrapped into one closed wall when it is meshed")
     if r.roles("ground"):
-        facts["grounded"] = True
-        facts["grounded_from"] = "it sits on the floor of the air box it came in"
+        # (where it sat in the box it came in: a fact for Opus, which says whether it stands on a ground in this flow)
+        notes.append("it sits on the floor of the air box it came in")
 
 
 def air_region_proposal(facts: dict) -> dict | None:
@@ -1840,22 +1819,36 @@ def perforated_openings(facts: dict, shape, prepared=None) -> None:
 def read_whole_shape(facts: dict, skin: Path) -> None:
     """What the WHOLE skin says, folded into the scout's facts (cad/flow_reading): a body in a
     flow the face-by-face reading took for a passage (blades round a hub, a straight bar, a file of
-    surfaces with nowhere for a fluid to go), an annular fluid body taken for a pipe wall, the
-    inlet a diffuser names, and the shape's own reading of which way the flow goes past a body -
-    each with its reason in the notes. A thermal model's file states all of that itself and is
+    surfaces with nowhere for a fluid to go), an annular fluid body taken for a pipe wall, and the
+    inlet a diffuser names - each with its reason in the notes. Which way a flow passes a body is not
+    read from its shape. A thermal model's file states all of that itself and is
     not read. Never fails the scout: a skin it cannot read leaves the facts as they were."""
     from meshpipeline.cad.flow_reading import MAX_TRIANGLES, apply_reading, read_flow, skin_triangles
 
     try:
-        # THE BOUND, before a byte is read (read_up_evidence's): 84 bytes and 50 per triangle
+        # THE BOUND, before a byte is read: a binary STL is 84 bytes and 50 per triangle
         if (Path(skin).stat().st_size - 84) // 50 > MAX_TRIANGLES:
             facts["reading"] = {"read": False, "reason": "too many triangles to read quickly"}
             return
-        apply_reading(facts, read_flow(skin_triangles(skin), facts))
+        tris = skin_triangles(skin)
+        apply_reading(facts, read_flow(tris, facts))
+        floor_facts(facts, tris)
     except Exception as exc:  # noqa: BLE001 - the face-by-face reading still stands
         logger.warning("geometry check: the whole shape could not be read (%s: %s)",
                        type(exc).__name__, str(exc)[:200])
         facts["reading"] = {"read": False, "reason": f"the shape could not be read ({type(exc).__name__})"}
+
+
+def floor_facts(facts: dict, tris) -> None:
+    """Where the floor would lie under the part for each way up (engines/ground_contact.raised_shares): a measure the card's
+    picture is drawn from once the part is said to stand on the ground, for a part a flow goes round. Never fails the scout."""
+    from meshpipeline.engines.ground_contact import raised_shares
+    if facts.get("flow") == "internal":
+        return
+    try:
+        facts["floor_share"] = raised_shares(tris)
+    except Exception:  # noqa: BLE001 - the picture draws the floor at the part's lowest point
+        logger.warning("geometry check: the floor's height was not measured", exc_info=True)
 
 
 def proposed_leak_closing(facts: dict) -> float | None:
@@ -2977,27 +2970,6 @@ def _stated_mostly(path: Path):
         return None
 
 
-def read_up_evidence(skin: Path) -> dict:
-    """The code's reading of which way the part stands up (cad/up_axis), from the skin the
-    pictures are drawn from. A shape it cannot read says so; it never fails the scout."""
-    try:
-        import numpy as np
-
-        from meshpipeline.cad.stl_io import read_stl_triangles
-        from meshpipeline.cad.up_axis import read_up, too_many
-
-        # THE BOUND, before a byte is read: a binary STL is 84 bytes and 50 per triangle (a text
-        # one more), so its size caps the count - a huge skin is never loaded just to be skipped
-        over = too_many((Path(skin).stat().st_size - 84) // 50)
-        if over is not None:
-            return over.as_dict()
-        return read_up(np.asarray(read_stl_triangles(Path(skin)), dtype=float)).as_dict()
-    except Exception as exc:  # noqa: BLE001 - the pictures and the user still settle it
-        logger.warning("geometry check: which way is up could not be read from the shape (%s: %s)",
-                       type(exc).__name__, str(exc)[:200])
-        return {"axis": None, "confidence": 0.0, "reason": f"the shape could not be read ({type(exc).__name__})"}
-
-
 # ----------------------------------------------------------------------------- the naming ----
 @dataclass(frozen=True)
 class _Shot:
@@ -3147,9 +3119,9 @@ def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: 
         landed = _land_named(session_id, result)
         logger.info("geometry naming %s - session=%s (an FEA part: nothing to name)", landed["status"], session_id)
         return landed
-    # ON A PART OPUS OWNS nothing but Opus reads the user's words (flow_kind FLOW-10, setup_words.from_opus; wave 4,
+    # ON A PART OPUS OWNS nothing but Opus reads the user's words (flow_kind FLOW-10; wave 4,
     # decision 3): the shape and the pictures propose, the picture models (naming, up axis) see the geometry only, and
-    # what Opus set from the words (engineer/ws_tools/stage_flow; its own rename and up-axis tools) is applied
+    # what Opus set from the words (engineer/ws_tools/route_set; its own rename and up-axis tools) is applied
     rule_words = "" if opus is not None else purpose_text
     with tempfile.TemporaryDirectory(prefix=f"geometry_naming_{session_id[:8]}_") as tmp:
         store = get_object_store()
@@ -3163,18 +3135,7 @@ def _name(*, session_id: str, owner_id: str, purpose_text: str, interpretation: 
                 continue
             shots.append(_shot_of(s, dest))
         gp.note_work(doing=gp.NAMING_ASKS_MODEL)     # Y2: what the naming is doing now, for the slow line
-        vision = _name_with_vision(facts, shots, purpose_text=rule_words, session_id=session_id,
-                                   owner_id=owner_id, rule_words=rule_words)
-        # WHICH WAY IS UP, by the pictures: asked only of a body the fluid flows around, once the
-        # model has said what it is - the name is what lets it place a car it cannot place cold
-        if "error" not in vision and _proposal(facts, vision, words=rule_words, opus=opus)["flow"] == "external":
-            seen = _upright_by_pictures(stored, tmp, part=str(vision.get("part") or ""),
-                                        purpose_text=rule_words, session_id=session_id, owner_id=owner_id)
-            # a question that failed is its own failure, never the naming's: under "error" it
-            # would make the whole answer read as unavailable
-            if "error" in seen:
-                seen = {"up_error": seen["error"]}
-            vision.update(seen)
+        vision = _name_with_vision(facts, shots, purpose_text=rule_words, session_id=session_id, owner_id=owner_id)
     # NOTE-5 ON THE KEPT 2D FLOW ROUTE: a surface of several named parts (or a CAD file of several solids) keeps its
     # parts for that route's checklist before approval, as the FEA route's measurement does. NOT ON OPUS'S PART: no
     # checklist reads them there (part_matches reads nothing on Opus's part; Opus reads the user's words itself), so
@@ -3664,21 +3625,6 @@ NAME_TOOL = {
                         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
                     }, "required": ["id", "name", "role", "confidence"]},
                 },
-                "nose_view": {"type": "string", "enum": ["overview", "iso", "top", "front", "side", "end", "unknown"],
-                              "description": "EXTERNAL flow only: the picture in which the part's NOSE (the end that meets "
-                                             "the oncoming fluid) is clearest. Prefer top, front, side or end over iso."},
-                "nose_side": {"type": "string", "enum": ["left", "right", "top", "bottom", "unknown"],
-                              "description": "EXTERNAL flow only: where the nose sits in that picture - at its left, right, "
-                                             "top or bottom edge."},
-                "nose_axis": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z", "unknown"],
-                              "description": "EXTERNAL flow only: the direction from the part's middle to its NOSE - the end "
-                                             "that meets the oncoming fluid (a car's nose, a wing's leading edge, a nacelle's "
-                                             "intake, an aircraft's nose) - read against the axis marker in the pictures. "
-                                             "unknown when no end is plainly the nose."},
-                "flow_axis": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z", "unknown"],
-                              "description": "EXTERNAL flow only: ONLY what the user's own words say about the direction "
-                                             "the fluid travels (\"flow along +y\"). unknown when the user did not say. "
-                                             "Never read it off the pictures: the nose fields do that."},
                 "real_length_m": {"type": "number", "minimum": 0,
                                   "description": "How long a real one of what this part is usually is, in METRES, "
                                                  "judged from what the part is and the user's words - NOT from the "
@@ -3686,7 +3632,7 @@ NAME_TOOL = {
                                                  "(a wind turbine blade: about 60-120; a car: about 4.5; a pipe "
                                                  "elbow: about 0.1-1). Leave it out when you cannot tell."},
                 "confidence": {"type": "number", "minimum": 0, "maximum": 1,
-                               "description": "How sure you are about the part and the flow direction overall."},
+                               "description": "How sure you are about the part overall."},
                 "notes": {"type": "string", "description": "Anything the user should check, in one or two plain sentences. Say if you see an opening that has no sticker."},
             },
             "required": ["part", "flow", "input_kind", "openings", "confidence"],
@@ -3704,13 +3650,7 @@ _SYSTEM = (
     "pipe, or a wing, a car body, a rotor with flat hub faces. The user's own description decides "
     "what the part is and which way the fluid goes; when they say the fluid flows AROUND the part, "
     "or the part is plainly a body, answer external / solid-body and mark every sticker "
-    "not_an_opening. Every picture carries an axis marker in its corner: red is +X, green +Y, "
-    "blue +Z, and each picture says which way its camera looks. For a body the fluid flows "
-    "AROUND, first find its NOSE - the end that meets the oncoming fluid: a car's rounded front, a "
-    "wing's rounded leading edge, a nacelle's intake, an aircraft's nose. Say which picture shows "
-    "it best (nose_view) and at which edge of that picture it sits (nose_side: left, right, top or "
-    "bottom); the code turns that into the part's axes. Give nose_axis too, read against the marker, "
-    "when you can. The fluid then travels the opposite way. Say how long a real one of what this part "
+    "not_an_opening. Say how long a real one of what this part "
     "is usually is (real_length_m, in metres) from what it is, never from the sizes: those are read in "
     "a unit that may be wrong. If the pictures do not settle something, say so with a low "
     "confidence rather than guessing confidently. Answer by calling name_geometry."
@@ -3752,15 +3692,6 @@ def _facts_text(facts: dict, shots, purpose_text: str) -> str:
         lines.append("The measuring step reads this as a body in a flow, so no stickers are drawn.")
     else:
         lines.append("The measuring step found no openings.")
-    if facts.get("flow") == "external":
-        from meshpipeline.contracts.geometry_fields import axis_from_reading
-        shaped, reading = axis_from_reading(facts.get("flow_axis_reading"))
-        if shaped:
-            lines.append(f"Measuring step's reading of the flow direction: along {shaped[1]} ({reading.get('reason')}); "
-                         "the sign is yours to decide from how the part faces.")
-        elif facts.get("flow_axis_guess"):
-            lines.append(f"Measuring step's guess for the flow direction: along {facts['flow_axis_guess']} "
-                         "(its longest horizontal side); the sign is yours to decide from how the part faces.")
     lines.append("Axis marker in every picture: red +X, green +Y, blue +Z.")
     lines.append("Pictures, in order: " + "; ".join(
         f"{s.name} (stickers facing the camera: {', '.join(map(str, s.facing)) or 'none'})"
@@ -3769,230 +3700,10 @@ def _facts_text(facts: dict, shots, purpose_text: str) -> str:
     return "\n".join(lines)
 
 
-_AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
-
-
-def user_stated_flow_axes(purpose_text: str) -> set[str]:
-    """The flow directions the user's own words state, read by rule (application/setup_words,
-    SETUP-1): a signed axis written out ("+z up" is the up axis, not a direction), a nose or a
-    "from" turned round ("nose towards -x" is flow along +x), and "+a" for an axis named as a
-    direction without a sign. What the model says the user said is only the user's words when it
-    is one of these."""
-    from meshpipeline.application.setup_words import read_setup_words
-
-    said = read_setup_words(purpose_text)
-    if said.flow_axis:
-        return {said.flow_axis}
-    return {"+" + said.flow_line} if said.flow_line else set()
-
-
-def _flow_from_nose(answer: dict, shots=(), purpose_text: str = "") -> dict:
-    """The fluid travels away from the nose: a nose at the -X end means flow along +x. The model
-    finds a nose far more reliably than it reads an axis marker, so the surest answer is "in the top
-    picture the nose is on the left": the camera of that picture says what "left" is in the part's
-    axes. That settles nose_axis and flow_axis; the model's own nose_axis is the fallback.
-
-    The model's flow_axis is the user's words only when the user's words state it
-    (user_stated_flow_axes); else it is the model's own guess, which the nose replaces and the
-    shape's reading weighs (weigh_flow_axis) like a nose."""
-    from meshpipeline.render.scout_snapshots import screen_axes, signed_axis
-
-    view = str(answer.get("nose_view") or "").lower()
-    side = str(answer.get("nose_side") or "").lower()
-    shot = next((s for s in shots if s.name == view), None)
-    if shot is not None and side in ("left", "right", "top", "bottom") and getattr(shot, "up", None):
-        right, up = screen_axes(shot.direction, shot.up)
-        v = {"right": right, "left": tuple(-c for c in right), "top": up, "bottom": tuple(-c for c in up)}[side]
-        mapped, own = signed_axis(v), str(answer.get("nose_axis") or "").lower()
-        if own in _AXES and own != mapped:
-            # SETUP-3: THE PICTURES' TWO READINGS OF THE NOSE DISAGREE - the side it named in one picture
-            # and the axis it read off the marker (the Windsor run: "nose at -X" in its notes, the left of
-            # the "side" picture, which looks along x, gave -y). Neither is used: the shape decides.
-            answer["nose_axis"] = "unknown"
-            answer["nose_from"] = (f"not used: the {side} of the {view} picture is {mapped}, but the pictures' "
-                                   f"own reading said {own}")
-        else:
-            answer["nose_axis"] = mapped
-            answer["nose_from"] = f"{side} of the {view} picture"
-    nose = str(answer.get("nose_axis") or "").lower()
-    said = str(answer.get("flow_axis") or "").lower()
-    if said in _AXES and said in user_stated_flow_axes(purpose_text):
-        answer["flow_from"] = "the user's words"       # the user's word decides; the nose only fills a silence
-    elif nose in _AXES:
-        answer["flow_axis"] = ("-" if nose[0] == "+" else "+") + nose[1]
-        answer["flow_from"] = "the nose"
-    elif said in _AXES:
-        answer["flow_from"] = "the pictures"           # the model's own guess: weighed like a nose
-    return answer
-
-
-# ----------------------------------------------------------------------- which way is up ----
-#: THE ONE QUESTION the model is asked about which way is up, over one picture: the part six
-#: times, each panel turned so a different axis points up, the way the console's Up control turns
-#: the camera (render/scout_snapshots.render_upright_sheet). Asked only of a body in a flow, and
-#: only for things with an obvious top: asked of a wing on its own or a nacelle, the model picked
-#: a panel with 0.9 confidence anyway.
-UP_PANELS = ("A", "B", "C", "D", "E", "F")
-UP_TOOL = {
-    "type": "function",
-    "function": {
-        "name": "pick_upright",
-        "description": "Say which panel shows the part the right way up, or none.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "panel": {"type": "string", "enum": [*UP_PANELS, "none"],
-                          "description": "The panel that shows the part the right way up; none when it has no "
-                                         "right way up or you cannot tell."},
-                "confidence": {"type": "number", "minimum": 0, "maximum": 1},
-                "why": {"type": "string", "description": "One plain sentence: what shows it."},
-            },
-            "required": ["panel", "confidence"],
-        },
-    },
-}
-
-_UP_SYSTEM = (
-    "The picture shows one CAD part six times, in panels A to F, each turned a different way up. "
-    "Only if the part is a thing with an obvious top and bottom - a car, truck, bus, train, motorbike, "
-    "a whole aircraft with its fuselage, a ship, a building or a group of buildings - say which panel "
-    "shows it the right way up: its top (roof, canopy, tail fin, deck) towards the top of the panel, "
-    "and what it rests on (wheels, mounting struts or stilts, landing gear, a base) at the bottom. For "
-    "anything else - a wing on its own, a nacelle or pod, a pipe or fitting, a duct, a rotor or "
-    "propeller, a plain block, a teardrop, a nose cone - answer none: it has no right way up. If you "
-    "cannot tell, answer none. Answer by calling pick_upright."
-)
-
-
-def _up_words(part: str, purpose_text: str) -> str:
-    """What the model is told beside the six-way picture: what the part was named from its other
-    pictures, and what the user said. Asked cold, the model called the SAE car body "a CAD part"
-    and would not place it; told it is a car body, it picked the right panel."""
-    lines = []
-    if part:
-        lines.append(f"The part was named from its other pictures: {part.strip()[:80]}.")
-    if purpose_text:
-        lines.append(f"The user said: {purpose_text.strip()[:600]}")
-    lines.append("Which panel shows it the right way up?")
-    return "\n".join(lines)
-
-
-def _upright_answer(answer: dict, order) -> dict:
-    """The model's panel as an up axis - {up_axis, up_confidence, up_from} - or {} for none."""
-    from meshpipeline.contracts.geometry_fields import UP_AXES
-
-    if not isinstance(answer, dict):
-        return {"error": "malformed answer"}
-    panel = answer.get("panel")
-    panel = panel.strip().upper() if isinstance(panel, str) else ""
-    order = list(order) if isinstance(order, (list, tuple)) else []
-    if panel not in UP_PANELS or UP_PANELS.index(panel) >= len(order):
-        return {}
-    axis = str(order[UP_PANELS.index(panel)])
-    if axis not in UP_AXES:
-        return {}
-    conf = _unit_number(answer.get("confidence")) or 0.0
-    return {"up_axis": axis, "up_confidence": round(conf, 2), "up_panel": panel,
-            "up_from": f"in the pictures it looks the right way up with {axis} up"}
-
-
-def _up_with_vision(sheet: Path, order, *, part: str, purpose_text: str, session_id: str,
-                    owner_id: str) -> dict:
-    """The model's reading of which way is up from the six-way picture - {up_axis, up_confidence,
-    up_from}, {} when it says the part has none, or {error} - never raised: the shape's reading
-    and the file as drawn are always there underneath."""
-    from meshpipeline.settings.geometry_check import GEOMETRY_CHECK_VISION_TIMEOUT_S
-
-    async def _ask():
-        from meshpipeline.contracts import model_inference as llm_router
-
-        content = [{"type": "text", "text": _up_words(part, purpose_text)}, _image_part(sheet)]
-        messages = [{"role": "system", "content": _UP_SYSTEM}, {"role": "user", "content": content}]
-        result = await llm_router.call_reviewer_with_tools(messages, [UP_TOOL], job_id=session_id,
-                                                           user_id=owner_id)
-        for call in result.tool_calls:
-            if call.name == "pick_upright":
-                try:
-                    return _upright_answer(json.loads(call.arguments), order)
-                except Exception:  # noqa: BLE001 - a bad answer is no answer; the shape still says what it can
-                    return {"error": "malformed answer"}
-        return {"error": "the model answered without picking a panel"}
-
-    try:
-        answer = asyncio.run(asyncio.wait_for(_ask(), timeout=GEOMETRY_CHECK_VISION_TIMEOUT_S))
-    except Exception as exc:  # noqa: BLE001 - provider weather; the shape still says what it can
-        logger.warning("geometry check: which way is up unavailable from the pictures (%s: %s)",
-                       type(exc).__name__, str(exc)[:200])
-        _note_vision_timeout(exc, "the up axis was not read from the pictures")
-        return {"error": f"{type(exc).__name__}"}
-    return answer if isinstance(answer, dict) else {"error": "malformed answer"}
-
-
-def _upright_by_pictures(stored: dict, tmp, *, part: str, purpose_text: str, session_id: str,
-                         owner_id: str) -> dict:
-    """Bring the scout's six-way picture back and ask it; {} when the scout drew none."""
-    from meshpipeline.contracts.object_storage import get_object_store
-
-    sheet = stored.get("upright_sheet") or {}
-    if not sheet.get("object_key"):
-        return {}
-    dest = Path(tmp) / "upright.png"
-    try:
-        get_object_store().download_file(object_key=sheet["object_key"], destination=dest)
-    except Exception as exc:  # noqa: BLE001 - one picture fewer, never a failed naming
-        logger.warning("geometry naming: the six-way picture is unavailable (%s)", exc)
-        return {}
-    return _up_with_vision(dest, sheet.get("order") or [], part=part, purpose_text=purpose_text,
-                           session_id=session_id, owner_id=owner_id)
-
-
-#: How sure a reading must be to turn a part. The shape's are 0.75 (a scene) and 0.8 (feet). The
-#: model, asked about a body the shape says nothing about, must be surer: it names a panel with
-#: confidence where a person would hesitate.
-CODE_TURNS_AT, MODEL_TURNS_AT = 0.6, 0.8
-
-
-def decide_up(flow: str, code: dict | None, vision: dict | None) -> dict:
-    """WHICH WAY IS UP, decided by the code from both readings: the shape's (cad/up_axis) and the
-    pictures' (_up_with_vision). They agree: that, surer. The shape found feet or a scene: that -
-    a measured contact outranks a picture read (the shape's reading was never wrong on 89 corpus
-    parts turned all six ways; the model took the Ahmed body's stilts for a roof rack). The shape is
-    silent and the model is sure: the model. Anything else: +z, the file as drawn - never a guess.
-    A part the fluid flows through keeps +z: which way is up changes nothing about its mesh."""
-    from meshpipeline.contracts.geometry_fields import DEFAULT_UP, UP_AXES
-
-    def said(axis, conf, words):
-        return {"up_axis": axis, "up_axis_confidence": round(float(conf), 2), "up_axis_from": words}
-
-    if flow != "external":
-        return said(DEFAULT_UP, 0.0, "as drawn: the fluid flows through the part")
-    code = code if isinstance(code, dict) else {}
-    vision = vision if isinstance(vision, dict) else {}
-    c_axis = code.get("axis") if code.get("axis") in UP_AXES else None
-    v_axis = vision.get("up_axis") if vision.get("up_axis") in UP_AXES else None
-    # each reading's sureness on its own: a bad number from the model costs the model's reading,
-    # never the shape's
-    c_conf = _unit_number(code.get("confidence")) or 0.0
-    v_conf = _unit_number(vision.get("up_confidence")) or 0.0
-    shape = str(code.get("reason") or "")
-    if c_axis and v_axis == c_axis:
-        return said(c_axis, 1.0 - (1.0 - c_conf) * (1.0 - v_conf), f"{shape}, and the pictures agree")
-    if c_axis and c_conf >= CODE_TURNS_AT:
-        if v_axis:
-            return said(c_axis, 0.75 * c_conf, f"{shape} (in the pictures it looked {v_axis} up)")
-        return said(c_axis, c_conf, shape)
-    if v_axis and v_conf >= MODEL_TURNS_AT:
-        return said(v_axis, v_conf, str(vision.get("up_from") or f"it looks the right way up with {v_axis} up"))
-    return said(DEFAULT_UP, 0.0, "as drawn: nothing says otherwise")
-
-
-def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str, owner_id: str,
-                      rule_words: str | None = None) -> dict:
+def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str, owner_id: str) -> dict:
     """The vision model's naming, or an empty dict with a note when it could not be had. The
-    check never fails on this step: the code's own names are always there underneath. `rule_words`: the words the
-    rules may read for a stated direction (_flow_from_nose); the model sees `purpose_text` - both "" on a part Opus
-    owns (the caller's: Opus reads the words)."""
-    rule_words = purpose_text if rule_words is None else rule_words
+    check never fails on this step: the code's own names are always there underneath. `purpose_text` is "" on a part
+    Opus owns (the caller's: Opus reads the words)."""
     from meshpipeline.settings.geometry_check import GEOMETRY_CHECK_VISION_TIMEOUT_S
 
     async def _ask():
@@ -4010,10 +3721,9 @@ def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str,
                 # dropped, and an answer that cannot be read at all is no answer - the code's own
                 # names ship. A replayed answer (the decision cache) passes the same check.
                 try:
-                    answer = _sanitize_vision(json.loads(call.arguments), facts)
+                    return _sanitize_vision(json.loads(call.arguments), facts)
                 except Exception:  # noqa: BLE001 - not even JSON: no answer
-                    answer = {"error": "malformed answer"}
-                return answer if "error" in answer else _flow_from_nose(answer, shots, rule_words)
+                    return {"error": "malformed answer"}
         return {"error": "the model answered without naming the stickers"}
 
     try:
@@ -4038,9 +3748,6 @@ def _note_vision_timeout(exc: BaseException, what: str) -> None:
 # ------------------------------------------------------- the model's answer, guarded ----
 _KINDS = ("body-surface", "fluid-domain", "solid-body")
 _ROLES = ("inlet", "outlet", "not_an_opening")
-_NOSE_VIEWS = ("overview", "iso", "top", "front", "side", "end", "unknown")
-_NOSE_SIDES = ("left", "right", "top", "bottom", "unknown")
-_FLOW_FROM = ("the user's words", "the nose", "the pictures")
 MALFORMED = "malformed answer"
 
 
@@ -4073,14 +3780,13 @@ def _word(v, allowed) -> str | None:
     return w if w in allowed else None
 
 
-def _sanitize_vision(vision, facts: dict | None = None, *, derived: bool = False) -> dict:
+def _sanitize_vision(vision, facts: dict | None = None) -> dict:
     """The naming model's answer with only what its schema allows: every word checked against its
     list, every sureness a number in [0, 1], openings only as dicts naming a measured sticker. A
     field that fails is dropped; an answer that cannot be read at all is `{"error": MALFORMED}`, so
-    the code's own names ship. `derived` keeps the fields the code itself adds after the model
-    answers (where the flow direction came from, which way is up). Never raises."""
+    the code's own names ship. Never raises."""
     try:
-        return _sanitized(vision, facts if isinstance(facts, dict) else {}, derived)
+        return _sanitized(vision, facts if isinstance(facts, dict) else {})
     except Exception as exc:  # noqa: BLE001 - whatever the model sent, the rules stand
         logger.warning("geometry check: the naming answer could not be read (%s)", type(exc).__name__)
         return {"error": MALFORMED}
@@ -4100,9 +3806,7 @@ def cut_at_word(text: str, limit: int) -> str:
     return head[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:-") + "\u2026"
 
 
-def _sanitized(vision, facts: dict, derived: bool) -> dict:
-    from meshpipeline.contracts.geometry_fields import UP_AXES
-
+def _sanitized(vision, facts: dict) -> dict:
     if not isinstance(vision, dict):
         return {"error": MALFORMED}
     if not vision:
@@ -4112,9 +3816,7 @@ def _sanitized(vision, facts: dict, derived: bool) -> dict:
     out: dict = {}
     if isinstance(vision.get("part"), str) and vision["part"].strip():
         out["part"] = cut_at_word(vision["part"], 120)
-    for key, allowed in (("flow", ("internal", "external")), ("input_kind", _KINDS),
-                         ("nose_view", _NOSE_VIEWS), ("nose_side", _NOSE_SIDES),
-                         ("nose_axis", (*_AXES, "unknown")), ("flow_axis", (*_AXES, "unknown"))):
+    for key, allowed in (("flow", ("internal", "external")), ("input_kind", _KINDS)):
         if (w := _word(vision.get(key), allowed)) is not None:
             out[key] = w
     if (conf := _unit_number(vision.get("confidence"))) is not None:
@@ -4141,18 +3843,6 @@ def _sanitized(vision, facts: dict, derived: bool) -> dict:
         named.append(entry)
     if named or isinstance(raw, list):
         out["openings"] = named
-    if derived:
-        if (w := _word(vision.get("flow_from"), _FLOW_FROM)) is not None:
-            out["flow_from"] = w
-        if (w := _word(vision.get("up_axis"), UP_AXES)) is not None:
-            out["up_axis"] = w
-        if (c := _unit_number(vision.get("up_confidence"))) is not None:
-            out["up_confidence"] = c
-        if isinstance(vision.get("up_panel"), str) and vision["up_panel"] in UP_PANELS:
-            out["up_panel"] = vision["up_panel"]
-        for key in ("nose_from", "up_from", "up_error"):
-            if isinstance(vision.get(key), str):
-                out[key] = vision[key][:200]
     return out or {"error": MALFORMED}
 
 
@@ -4228,7 +3918,7 @@ def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | No
     the one question). With no vision answer yet (the scout alone) the names are the code's and
     nothing says otherwise. Nothing the model sent can make this raise: an answer it cannot read
     leaves the code's own proposal. `opus` (not None on a part Opus owns, read_opus_stage): no rule reads `words`;
-    what Opus set decides the kind (FLOW-10) and the set-up (setup_words.from_opus)."""
+    what Opus set decides the kind (FLOW-10) and the set-up (_as_kept)."""
     if opus is not None:
         words = ""
     from meshpipeline.application.flow_kind import decide
@@ -4236,7 +3926,7 @@ def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | No
     if _is_thermal(facts):
         return _thermal_proposal(facts, vision)
     if vision is not None:
-        vision = _sanitize_vision(vision, facts, derived=True)
+        vision = _sanitize_vision(vision, facts)
     flow_kind = decide(facts, words=words, vision=vision, opus=opus)
     proposal = {
         "part": (vision or {}).get("part") or str(facts.get("part_name") or ""),
@@ -4251,6 +3941,7 @@ def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | No
         "openings_reason": str(facts.get("openings_reason") or ""),
         "read_as": facts.get("read_as", "cad"),
         "faces": list(facts.get("faces") or []),      # every flat face measured: what "add an opening" snaps to
+        "floor_share": dict(facts.get("floor_share") or {}),    # where a floor under it lies, for each way up (floor_facts)
         "holes": list(facts.get("holes") or []),      # every hole in the skin: what a click into one snaps to
         "named": vision is not None,
         "vision_available": bool(vision) and "error" not in (vision or {}),
@@ -4311,13 +4002,11 @@ def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | No
     # up to the size proposed here, a switch the user can turn off or a size they can change
     if isinstance(facts.get("leaks"), dict) and facts["leaks"].get("found"):
         proposal["leaks"] = dict(facts["leaks"])
-    # (Opus's settings - its flow axis, which way is up, on the ground or not - stand with no picture answer too: a
-    # picture model that failed never hands the stage back to the shape rules alone)
     if vision is None:
-        return _upright(proposal, facts, None, None, words, opus)
+        return _upright(proposal, facts, opus)
     if "error" in vision:
         proposal["notes"].append("the picture-naming step was unavailable; names are the measuring step's own")
-        return _upright(proposal, facts, None, None, words, opus)
+        return _upright(proposal, facts, opus)
     # WHAT THE FILE ITSELF DECLARES IS NOT THE PICTURES' TO OVERRULE. A thermal model (ECXML) names
     # its parts and says which one is the air, and which sides of its domain are open, fans or
     # vents: the scout read that as an assembly of regions with its openings. The model, shown a
@@ -4337,54 +4026,44 @@ def _proposal(facts: dict, vision: dict | None, words: str = "", opus: dict | No
         if isinstance(facts.get("inside"), dict) and opus is None:
             from meshpipeline.application.geometry_confirmation import flow_question
             proposal["flow_question"] = flow_question(facts["inside"], proposal["openings"], facts.get("surface"))
-        return _upright(proposal, facts, vision, vision.get("flow_axis"), words, opus)
+        return _upright(proposal, facts, opus)
     except Exception as exc:  # noqa: BLE001 - the model's answer never fails the check: the rules stand
         logger.warning("geometry check: the naming answer was set aside (%s: %s)", type(exc).__name__, str(exc)[:200])
         return _proposal(facts, {"error": MALFORMED}, words=words, opus=opus)
 
 
-def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words: str = "",
-             opus: dict | None = None) -> dict:
-    """The proposal with which way is up decided (decide_up), and the external-flow facts read
-    across it: the flow's direction - the user's words, else the shape's own reading or the nose
-    the pictures show (weigh_flow_axis), else the longest horizontal side - and the ground only
-    where the measuring step looked for it. A part drawn another way up says so in the notes, and
-    a body in a flow says where its direction came from and how sure that is.
+def _upright(proposal: dict, facts: dict, opus: dict | None = None) -> dict:
+    """The proposal with how the flow meets the part, for a flow round it, as far as anybody has set it (_as_kept), and the unit."""
+    if proposal["flow"] == "external":
+        _as_kept(proposal, facts, opus or {})
+    else:
+        proposal.update(up_axis="")                  # (drawn as the file lies)
+    return _of_opus(proposal, facts, opus)
 
-    THE USER'S WORDS COME FIRST (SETUP-1, application/setup_words): what they typed before the
-    check - "on the ground", "in free air", "flow along +x", "nose towards -x", "z up" - is applied
-    as said and shown as theirs; the measured rules fill only what they left open (SETUP-2..5,
-    application/external_setup). ON A PART OPUS OWNS (`opus` not None) no rule reads the words: what Opus set from
-    them (engineer/ws_tools/stage_flow) is what the user said (setup_words.from_opus)."""
-    from meshpipeline.application.setup_words import from_opus, read_setup_words
-    from meshpipeline.contracts.geometry_fields import DEFAULT_UP, external_defaults, up_settled_of
 
-    said = from_opus(opus) if opus is not None else read_setup_words(words)
-    up = decide_up(proposal["flow"], facts.get("up_evidence"), vision)
-    if said.up_axis and proposal["flow"] == "external":
-        up = {"up_axis": said.up_axis, "up_axis_confidence": 1.0, "up_axis_from": f"you said \"{said.up_said}\""}
-    proposal.update(up)
-    flow_axis, overruled = weigh_flow_axis(facts, vision, flow_axis, up["up_axis"])
-    # SETUP-tmp8: a long body drawn along an up axis nothing settled flows along it (a part on the ground never does)
-    settled = up_settled_of({**up, "grounded": bool(facts.get("grounded")) or said.grounded is True})
-    proposal.update(external_defaults(facts, flow_axis, up["up_axis"], up_settled=settled))
-    from_nose = proposal.get("flow_axis_guessed") is False and (vision or {}).get("flow_from") != "the user's words"
-    if from_nose:
-        proposal.update(nose_sureness(facts, proposal["flow_axis"], up["up_axis"]))
-        if (vision or {}).get("flow_from") == "the pictures":
-            # the model named a direction the user never stated: as sure as a nose, and said so
-            proposal["flow_axis_from"] = str(proposal["flow_axis_from"]).replace(
-                "the nose in the pictures", "the picture-naming step's guess")
-    if overruled:
-        proposal["flow_axis_guessed"] = True
-    if up["up_axis"] != DEFAULT_UP:
-        proposal["notes"].append(f"Up is {up['up_axis'].upper()}: {up['up_axis_from']}.")
-    from meshpipeline.application.external_setup import settle
+#: what the shape rules of an earlier version wrote into a check's notes
+_SAID_BY_RULE = ("The flow is proposed along", "Up is +", "Up is -", "it is proposed on the ground")
 
-    proposal.update(settle(proposal, facts, said, opus=opus is not None))
-    if proposal["flow"] == "external" and proposal.get("flow_axis_by") != "words" \
-            and (proposal.get("flow_axis_guessed") or from_nose):
-        proposal["notes"].append(direction_note(proposal, overruled))
+
+def _as_kept(proposal: dict, facts: dict, opus: dict) -> dict:
+    """HOW A FLOW MEETS A PART IS NOT READ FROM ITS SHAPE (Areen, 23 Dec, an F1 wing: up, the direction and the far field were a
+    rule's, and "literally everything about it was wrong"): Opus sets it in its plan (engineer/flow_setup). The check says only what
+    an older plan's record has kept of the user's words, and leaves the rest empty."""
+    from meshpipeline.contracts.geometry_fields import AXES, UP_AXES, length_along
+    flow, up, ground = opus.get("flow_axis"), opus.get("up_axis"), opus.get("grounded")
+    flow = flow if flow in AXES else ""
+    size = proposal.get("size_mm") or facts.get("size_mm") or [0.0, 0.0, 0.0]
+    proposal.update(up_axis=up if up in UP_AXES else "", flow_axis=flow, grounded=ground if isinstance(ground, bool) else None)
+    if not proposal.get("reference_length_typed"):
+        proposal["reference_length_mm"] = round(length_along(size, flow), 2) if flow else None
+    # (a check an earlier version drew: its rules' far field and what it said of them)
+    proposal.pop("extents", None)
+    proposal["notes"] = [n for n in proposal.get("notes") or [] if not any(s in str(n) for s in _SAID_BY_RULE)]
+    return proposal
+
+
+def _of_opus(proposal: dict, facts: dict, opus: dict | None) -> dict:
+    """The proposal with the unit a file without one most likely is in, and what Opus set of the part itself."""
     if facts.get("unit_assumed"):
         # A FILE THAT STATES NO UNIT gets a proposed one, read from what the part is (its shape
         # and flow, and the naming's estimate once there is one) - shown with how sure it is and
@@ -4398,71 +4077,6 @@ def _upright(proposal: dict, facts: dict, vision: dict | None, flow_axis, words:
         from meshpipeline.engineer.ws_tools.stage_inputs import apply as opus_inputs
         opus_inputs(proposal, opus, facts.get("scale_to_m"))
     return proposal
-
-
-#: How sure a nose read off the pictures is as the flow direction on its own.
-NOSE_CONFIDENCE = 0.6
-
-
-def nose_sureness(facts: dict, axis: str, up_axis: str) -> dict:
-    """Where a direction from the pictures' nose came from and how sure it is: surer when the
-    shape's own reading runs along the same axis (the nose then only gives the sign)."""
-    from meshpipeline.contracts.geometry_fields import axis_from_reading
-
-    shaped, reading = axis_from_reading(facts.get("flow_axis_reading"), up_axis)
-    if shaped and shaped[1] == axis[1]:
-        sure = max(NOSE_CONFIDENCE, float(reading.get("confidence") or 0.0))
-        return {"flow_axis_confidence": round(sure, 2),
-                "flow_axis_from": f"the nose in the pictures, along the shape's own axis ({reading.get('reason')})"}
-    return {"flow_axis_confidence": NOSE_CONFIDENCE, "flow_axis_from": "the nose in the pictures"}
-
-
-#: How sure the shape's reading of the flow direction must be to stand against the nose the
-#: pictures show (a rotor's axis, a body of revolution's, a mirror plane are; a cut face, a
-#: straight bar's span and the longest side are not - there the nose speaks).
-SHAPE_OUTRANKS_NOSE = 0.7
-#: Below this, the direction is said to be a guess the user should check on the picture. (Not measured: the owner-set
-#: SETUP-5 threshold, external_setup.DIRECTION_SURE.)
-DIRECTION_SURE = 0.6
-
-
-def weigh_flow_axis(facts: dict, vision: dict | None, flow_axis, up_axis: str) -> tuple[str | None, str]:
-    """THE FLOW DIRECTION, weighed: the user's own words decide. A nose read off the pictures
-    gives the sign along the shape's axis, but where the shape is sure of another axis - blades
-    round a hub turn the flow along their axis, whichever end the model took for a nose - the
-    shape's axis stands. Returns the axis to propose (None: the shape's or the longest side's) and
-    what was overruled, if anything."""
-    from meshpipeline.contracts.geometry_fields import AXES, axis_from_reading
-
-    if flow_axis not in AXES or (vision or {}).get("flow_from") == "the user's words":
-        return flow_axis, ""
-    # EVERY reading is weighed, not only the first: a car's wheels (an unsure sign, so first and
-    # under the bar) and its mirror plane (sure) are two readings, and either can rule the nose out
-    readings = facts.get("flow_axis_reading")
-    vehicle = ((facts.get("reading") or {}).get("vehicle") or {}).get("axis")
-    for one in ([readings] if isinstance(readings, dict) else readings or []):
-        shaped, reading = axis_from_reading([one], up_axis)
-        if not shaped or shaped[1] == flow_axis[1]:
-            continue
-        # A VEHICLE'S LENGTH IS MEASURED (cad/flow_reading.on_wheels): a nose lies at one end of
-        # it, so a "nose" across it was read off a picture that shows the vehicle end-on. Only
-        # which end leads is unsure, and that is the nose's to say when it lies along the length.
-        along_vehicle = reading.get("rule") == "along" and vehicle in (reading.get("axes") or [])
-        if along_vehicle or float(reading.get("confidence") or 0.0) >= SHAPE_OUTRANKS_NOSE:
-            return None, f"the pictures' nose said {flow_axis}"
-    return flow_axis, ""
-
-
-def direction_note(proposal: dict, overruled: str = "") -> str:
-    """The flow direction as the user reads it on the form: where it came from and how sure."""
-    axis = proposal.get("flow_axis")
-    why = str(proposal.get("flow_axis_from") or "")
-    sure = float(proposal.get("flow_axis_confidence") or 0.0)
-    words = f"The flow is proposed along {axis}: {why}"
-    if overruled:
-        words += f" ({overruled}; the shape's axis is surer)"
-    return words + (". Please confirm it on the picture." if sure < DIRECTION_SURE else ".")
-
 
 
 def unit_inference(proposal: dict, facts: dict | None = None, words: str = "") -> dict | None:
@@ -4575,10 +4189,9 @@ def _is_thermal(facts: dict | None) -> bool:
 
 
 def _thermal_proposal(facts: dict, vision: dict | None) -> dict:
-    """A thermal model's proposal: the file's title, an assembly of regions, no openings, and
-    the file's own up (+z, which every thermal tool takes) - what the form shows until the
-    thermal panel replaces it. Nothing in it is a guess for the user to correct."""
-    from meshpipeline.contracts.geometry_fields import DEFAULT_UP, external_defaults
+    """A thermal model's proposal: the file's title, an assembly of regions, no openings - what
+    the form shows until the thermal panel replaces it. Nothing in it is a guess for the user to
+    correct; which way is up stays open, as the file states none."""
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
 
     proposal = {
@@ -4587,9 +4200,8 @@ def _thermal_proposal(facts: dict, vision: dict | None) -> dict:
         "notes": list(facts.get("notes") or []), "openings_reason": "",
         "read_as": facts.get("read_as", "thermal model"), "faces": [], "holes": [],
         "named": vision is not None, "vision_available": False, "check_mode": THERMAL_CHECK,
-        "up_axis": DEFAULT_UP, "up_axis_confidence": 1.0, "up_axis_from": "as the file draws it",
+        "up_axis": "",
     }
-    proposal.update(external_defaults(facts, None, DEFAULT_UP))
     return proposal
 
 

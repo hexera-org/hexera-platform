@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 from tests.unit.engineer import pipeline_source as S
+from tests.unit.engineer.recorded import SAID as FIX_WORDS
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import filled, finished_spot, plane_spot, sheet_spot, spot
@@ -257,7 +258,7 @@ MORE = {"walls": {"walls_out": [["Face_1", "Face_2"]]}, "connect": {"walls": [["
 
 def _answer(how: str, way: FX.Way, step: str) -> dict:
     """The least Opus has to give for a tool that is offered."""
-    a: dict = {"how": how, "why": "the test", **({"step": step} if step else {})}
+    a: dict = {**FIX_WORDS, "how": how, "why": "the test", **({"step": step} if step else {})}
     for need in way.needs:
         k = need.split("|")[0]
         if k in FX.PROPERTIES and k not in ("more", "by"):

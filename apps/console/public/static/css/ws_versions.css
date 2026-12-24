@@ -22,8 +22,6 @@ button.ws-vrow{display:grid;grid-template-columns:52px 1fr auto;align-items:cent
   font-variant-numeric:tabular-nums}
 button.ws-vrow:hover,tr.ws-vrow:hover td{background:var(--hover)}
 .ws-vrow.ws-on,tr.ws-vrow.ws-on td{background:var(--selected)}
-button.ws-vrow.ws-on{box-shadow:inset 2px 0 0 var(--accent)}
-tr.ws-vrow.ws-on td:first-child{box-shadow:inset 2px 0 0 var(--accent)}
 .ws-vage{color:var(--text-faint);font-size:var(--fs-sm)}
 .ws-latest{color:var(--text-muted);font:500 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase}
 button.ws-vrow:focus-visible,tr.ws-vrow:focus-visible,.ws-vdl:focus-visible,.ws-vdel:focus-visible,

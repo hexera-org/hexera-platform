@@ -101,7 +101,7 @@ def test_the_run_line_follows_the_run_row_by_row(live):
     assert re.match(r"^Still reviewing the mesh against your brief · \d", out["reviewing"]["now"]), out["reviewing"]
     d = out["done"]
     assert not d["live"] and d["title"] == "Mesh ready" and out["clock"] == "7 min 12 s"
-    assert d["rows"][0] == "skip:repair:No CAD check was run.", d["rows"]        # (no check in these events)
+    assert d["rows"][0] == "skip:repair:", d["rows"]        # (nothing was done there in these events: it is not shown)
     assert all(r.startswith("done:") for r in d["rows"][1:]), d["rows"]
     assert_clean(live, "the run box through a whole run")
 

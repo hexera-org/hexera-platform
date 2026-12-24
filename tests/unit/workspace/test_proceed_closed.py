@@ -124,7 +124,13 @@ async def _running_study(turn):
     return CP.STUDY_GOING.format(name="Base size"), CP.OPUS_STUDY_GOING.format(name="Base size")
 
 
-REASONS = {"unread": _unread, "older plan": _older_plan, "reading": _reading, "plan of other": _plan_of_other,
+async def _flow(turn):
+    await turn.part.up(CAR, lies=())
+    what = CARD.and_words(list(CARD.FLOW_WORDS.values()))
+    return CARD.SET_FLOW_HERE.format(rows="Up, Direction, On the ground and Far field"), CARD.OPUS_SET_FLOW.format(what=what)
+
+
+REASONS = {"flow setup": _flow, "unread": _unread, "older plan": _older_plan, "reading": _reading, "plan of other": _plan_of_other,
            "openings": _openings, "unit": _unit, "run": _run, "study": _running_study}
 
 
@@ -155,7 +161,8 @@ async def test_a_closed_proceed_says_why_on_the_card_at_the_press_and_to_opus(tu
     with pytest.raises(HTTPException) as no:
         await turn.live.press(card["id"], card["revision"])
     assert no.value.status_code == 409 and turn.live.jobs == []
-    assert no.value.detail["message"] == (CP.UNIT_TO_OPUS if key == "unit" else page)
+    assert no.value.detail["message"] == {"unit": CP.UNIT_TO_OPUS, "flow setup": CARD.SET_FLOW.format(
+        what=CARD.and_words(list(CARD.FLOW_WORDS.values())))}.get(key, page)
     said = await turn.told()
     if not opus:
         assert said == ""

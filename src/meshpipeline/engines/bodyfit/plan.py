@@ -376,7 +376,7 @@ def plan_words(plan: Mapping) -> str:
     # LAD-cfd-tmp3: "Hex core plan" only when the cubes are chosen for this plan (hexcore.choose); else what it builds
     from meshpipeline.engines import cell_census as CC
     from meshpipeline.engines.bodyfit import hexcore as HX
-    # SETUP-tmp8: the line that says which way the flow was taken and how to change it, beside the size line
+    # (which way the flow runs and how to change it, beside the size line)
     flow = f". {plan['flow_words']}" if plan.get("flow_words") else ""
     if plan.get("ruler_flat") and plan.get("ruler_words"):
         # PLAN-cfd-new2: a body flat across the flow is measured across it, and the plan says so

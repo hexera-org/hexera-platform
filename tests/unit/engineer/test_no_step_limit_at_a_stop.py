@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 from tests.unit.engineer import synthetic_parts as SP
-from tests.unit.engineer.recorded import Recorded, checker_passes, decide, reply
+from tests.unit.engineer.recorded import SAID, Recorded, checker_passes, decide, reply
 from tests.unit.engineer.test_older_routes_review_honesty import _plan_and_build, _results, gmsh_needed
 
 from meshpipeline.contracts import fix_spot as FX
@@ -41,7 +41,7 @@ def _session(tmp_path, eng, fail=10 ** 6, **caps):
 
 
 def _fix(k):
-    return ("fix_spot", {"how": "size", "faces": ["F1"], "size_mm": round(5 - 0.05 * k, 3), "why": "finer there"})
+    return ("fix_spot", {**SAID, "how": "size", "faces": ["F1"], "size_mm": round(5 - 0.05 * k, 3), "why": "finer there"})
 
 
 LOOK = ("look_parts", {})

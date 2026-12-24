@@ -52,6 +52,9 @@ import { get as getState } from "../core/state.js";
 import { b64f32, b64u32, b64u8, loadVtk } from "./scene/vtk_load.js";
 import { mountCanvas } from "./scene/canvas.js";
 import { fitBounds, validBounds } from "./scene/fit.js";
+import { cardFlow, onCardFlow } from "../core/card_flow.js";
+import { mmPer } from "../core/far_field.js";
+import { flowDecor } from "./flow_decor.js";
 import { makeOverlay } from "./scene/overlay.js";
 import { bindFreshDownloads } from "../render/download.js";
 import { MOUSE_HINT, UP_AXES, VIEW_PRESETS, isUpAxis, orient, presetView, saveUp, savedUp, shield, upScope, upVector } from "./view_controls.js";
@@ -502,7 +505,9 @@ async function initViewer(job,surf,uiCfg){
   cam.setFocalPoint(0,0,0);cam.setPosition(...VIEW_DIR);cam.setViewUp(0,0,1);
   // with no choice stored for this conversation, the way up the check proposed (surf.up_axis)
   const upAt=upStore(job);
-  if(upSel&&!savedUp(upAt.scope,upAt.id)&&isUpAxis(surf.up_axis))upSel.value=surf.up_axis;
+  // (the card's of this conversation, else the run's own)
+  const upIs=[(cardFlow((_wsOpts[job]||{}).sid||(upAt.scope==='session'?upAt.id:''))||{}).up,surf.up_axis].find(isUpAxis);
+  if(upSel&&!savedUp(upAt.scope,upAt.id)&&upIs)upSel.value=upIs;
   orient(cam,(upSel&&upSel.value)||'+z',VIEW_DIR);
   // one render for the opening view (below, once it is framed): a big model drawn twice in a row
   // held the page past a headless browser's patience
@@ -586,6 +591,30 @@ async function initViewer(job,surf,uiCfg){
   // The count in the route's own word for one, as the run box says it (narration.count_noun): a shell mesh's
   // "shell elements", an FEA mesh's "elements", a flow mesh's "cells" (live walk 3 Dec: "685 cells" on a shell)
   document.getElementById('v-count-'+job).textContent=countLabel(surf,totalFaces);
+
+  /* HOW THE FLOW MEETS THE PART, beside its finished mesh too: the arrow and the far-field box as the card has them now, so a
+     direction, an up, a ground or a distance changed there is seen here at once. The view is turned to the card's up only
+     while the user has not moved it and chose none for it themselves (as the part's own view: geometry_stage followUp). */
+  let flowDrawn=()=>null;
+  // (the conversation this mesh belongs to: the workspace's own, else the one its run came from)
+  const flowSid=(_wsOpts[job]||{}).sid||(upAt.scope==='session'?upAt.id:'');
+  if(flowSid&&!surf.fea&&!surf.thermal){
+    const typeOf={};(surf.patches||[]).forEach(p=>{typeOf[p.name]=String(p.type||'').toLowerCase();});
+    const of=l=>{const b=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];
+      l.forEach(e=>{const a=e.pd.getBounds();for(let k=0;k<6;k+=2){b[k]=Math.min(b[k],a[k]);b[k+1]=Math.max(b[k+1],a[k+1]);}});return b;};
+    // (the part is its walls; a flat wall far bigger than the rest is the ground it stands on)
+    const walls=entries.filter(e=>typeOf[e.patch]==='wall'),long=b=>Math.hypot(b[1]-b[0],b[3]-b[2],b[5]-b[4]);
+    const part=walls.filter(e=>{const b=e.pd.getBounds(),s=[b[1]-b[0],b[3]-b[2],b[5]-b[4]].sort((a,c)=>a-c),rest=walls.filter(o=>o!==e);
+      return !(rest.length&&s[0]<=1e-3*s[2]&&long(b)>=3*long(of(rest)));});
+    const bounds=of(part.length?part:entries),decor=flowDecor(ren,_SEL,mmPer(surf.mesh_units));
+    const drawFlow=()=>{if(!host.isConnected){deaf();return;}
+      decor.draw(bounds,cardFlow(flowSid));ren.resetCameraClippingRange();rw.render();};
+    const standUp=()=>{const up=(cardFlow(flowSid)||{}).up;
+      if(!isUpAxis(up)||!upSel||upSel.value===up||canvas.touched||savedUp(upAt.scope,upAt.id))return;
+      upSel.value=up;orient(cam,up,VIEW_DIR);frameCam();clampCam();};
+    const deaf=onCardFlow(()=>{if(host.isConnected)standUp();drawFlow();});
+    flowDrawn=()=>({...decor.now(),bounds});
+    drawFlow();}
 
   function fit(){frameCam();clampCam();ren.resetCameraClippingRange();rw.render();}
   document.getElementById('v-fitbtn-'+job).onclick=fit;
@@ -1132,7 +1161,7 @@ async function initViewer(job,surf,uiCfg){
   /* support/debug hook (read-only-ish; used by headless verification) */
   window._vdbg=window._vdbg||{};
   window._vdbg[job]={
-    caps:()=>capRange(),
+    caps:()=>capRange(),flow:()=>flowDrawn(),
     dist:()=>{const f=cam.getFocalPoint(),q=cam.getPosition();
       return Math.hypot(q[0]-f[0],q[1]-f[1],q[2]-f[2]);},
     gridPx:()=>{const f=cam.getFocalPoint(),q=cam.getPosition();

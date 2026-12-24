@@ -112,18 +112,16 @@ def _air_of(controls: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def far_box(analysis: dict[str, Any], controls: list[dict[str, Any]], ff: dict[str, Any],
-            applied: list[dict[str, Any]], notes: list[str], *, floor: bool = False, up: str | None = None,
-            ) -> tuple[list[float], list[float]]:
-    """The far-field box, by the platform's one far-field rule (engines/far_field), on the commanded flow axis and
-    margins - else the run's declared flow axis and the rule's own margins, said. `floor`: the body stands on a ground.
-    `up`: which way is up in the file."""
+            applied: list[dict[str, Any]], *, up: str | None = None) -> tuple[list[float], list[float]]:
+    """The far-field box, by the platform's one far-field rule (engines/far_field), on the commanded flow axis and distances
+    (a side nobody set stops it: far_field.FarFieldNotSet). `up`: which way is up in the file."""
     from meshpipeline.engines import far_field as FF
     bmin, bmax = list(analysis["bbox_min"]), list(analysis["bbox_max"])
     flow = _flow_of(controls, ff)
     for c in controls:
         if c.get("op") == "flow":
             _rows(applied, c, True, f"the far-field box is laid along {flow}")
-    ref_m, flat, ruler_words = FF.chosen_ruler(bmin, bmax, flow or None, ff)
+    ref_m, _flat, ruler_words = FF.chosen_ruler(bmin, bmax, flow or None, ff)
     ruler = FF.ruler_of(bmin, bmax, flow or None, ref_m)
     dom = next((c for c in reversed(controls) if c.get("op") == "domain"), None)
     ext: dict[str, float] = {}
@@ -143,11 +141,7 @@ def far_box(analysis: dict[str, Any], controls: list[dict[str, Any]], ff: dict[s
             said.append(f"the box behind the body asked at {float(wake):.4g} mm (it is refined in halves of the background cell: "
                         "its finest cells are the first at or under that)")
         _rows(applied, dom, bool(said), "; ".join(said) or "no side of the box and no cell size in it was given")
-    margins = FF.margins_from(None, ext or None, own=FF.own_margins(
-        bmin, bmax, flow or None, ref_m, flat=flat, up_axis=up or ff.get("up_axis"), floor=floor))
-    if not ext:
-        notes.append("far field: the platform's own margins in body lengths (" + ", ".join(
-            f"{k} {v:g}" for k, v in margins.items() if isinstance(v, (int, float))) + f"; {ruler_words})")
+    margins = FF.margins_from(None, ext)
     dmin, dmax = FF.far_field_box(bmin, bmax, margins, flow_axis=flow or None, reference_length_m=ref_m,
                                   up_axis=up or ff.get("up_axis"))
     return list(dmin), list(dmax)
@@ -211,8 +205,7 @@ class FoamCfd(GmshCfd):
     def defaults(self, scene) -> dict[str, Any]:
         # the mesher's own numbers and what it adds by itself, from the runner that uses them (never copied here)
         from meshpipeline.engines.runtime import get_engine
-        return {"far_field": "the platform's far-field margins in body lengths along the flow",
-                **get_engine(self.name).external_defaults()}
+        return dict(get_engine(self.name).external_defaults())
 
     # ------------------------------------------------------------------ the build
     def _surface(self, case: Path):
@@ -248,7 +241,7 @@ class FoamCfd(GmshCfd):
             from meshpipeline.cad.stl_io import write_stl_binary
             a = np.load(Path(job["scene"]).with_suffix(".npz"))
             write_stl_binary(case / SURFACE, a["X"][a["T"]] * 1e-3)
-        flow_round(case, self.state)
+        flow_round(case, self.state, list(job.get("controls") or []))
         commands_only(case, None)
         return ""
 
@@ -258,6 +251,7 @@ class FoamCfd(GmshCfd):
         build). Round a body: the far-field box and the mesher's strategy from the engineer's commands."""
         import meshpipeline.settings.policy as polcfg
         from meshpipeline.cad.analysis import analyze_surface
+        from meshpipeline.engineer.routes.hexcore import not_set
         from meshpipeline.engines.far_field import flow_axis_of
         from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, into_the_ground
         from meshpipeline.engines.runtime import get_engine
@@ -268,12 +262,14 @@ class FoamCfd(GmshCfd):
         surface = self._surface(case)
         analysis = analyze_surface(surface)
         ff = read_far_field_request(case) or {}
+        if why := not_set(case, controls):
+            return {"success": False, "error": why}, {"engine": self.name}
         patches, up = self.ground(controls, contract_patches(case), ff.get("up_axis") or self.state.get("up_axis"), applied)
         floor, flow = floor_of(up), _flow_of(controls, ff)
         name = ground_patch_name(patches)
         if name and flow and (why := into_the_ground(name, floor, flow_axis_of(flow)[0])):
             return {"success": False, "error": why}, {"engine": self.name}
-        dmin, dmax = far_box(analysis, controls, ff, applied, notes, floor=bool(name), up=up)
+        dmin, dmax = far_box(analysis, controls, ff, applied, up=up)
         flat = self._flat(case, controls, applied, flow)
         if flat is not None:
             surface = self._surface(case)
@@ -327,6 +323,7 @@ class FoamCfd(GmshCfd):
         for c in (c for c in controls if c.get("op") == "ground"):
             on = bool(c.get("on", True))
             if on and not ENGINE_CATALOG[self.name].supports_ground_plane:
+                up = _with_ground({"intake_patches": patches, "up_axis": up}, {**c, "on": False}, None)["up_axis"]
                 _rows(applied, c, False, f"{self.makes.split(':')[0]} cannot stand the body on a ground: it is meshed in "
                                          "free air, with the box's floor away from it")
                 continue

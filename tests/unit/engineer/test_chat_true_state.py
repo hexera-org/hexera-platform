@@ -22,7 +22,7 @@ ASKED = "is mesh 4 done? how many elements does it have"
 #: the moments of a run that has not ended, with the step the page shows then
 GOING = {"first build": "Creating the mesh", "rebuild": "Creating the mesh", "chosen": "Creating the mesh",
          "checks": "Reviewing the mesh", "review": "Reviewing the mesh", "refused": "Designing the mesh", "machine lost": None,
-         "machine lost in a build": None, "started over": "Checking your CAD"}
+         "machine lost in a build": None, "started over": "Reading your part"}
 #: ... of those, the ones Opus has chosen its mesh in and nothing sent it back
 OPUS_CHOSE = ("chosen", "checks", "review")
 #: how it can end with nothing handed over: the status the page shows

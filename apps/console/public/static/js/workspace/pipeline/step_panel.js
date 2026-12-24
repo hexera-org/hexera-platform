@@ -1,7 +1,7 @@
 // Responsibility: THE STEP PANEL of the v3 Pipeline (p3_step_selected): what goes under the chosen stage's render -
 //                 why this tool, the sub-steps from the mesher's own log as bars on one clock, what went in and what
 //                 came out, the log - and each kind's own content (v2 panel_*): the file read (CAD in), each finding
-//                 with where it is (Check), what the repair changed or why it was skipped (Repair), the sizes asked with
+//                 with where it is (Check), what the repair changed (Repair), the sizes asked with
 //                 Opus's note and the sizes measured (Surface mesh), the box (Far field), the mesher Opus chose and why
 //                 (Volume mesh), the layers asked and built (Layers), the worst values, limits and worst spots
 //                 (Quality), each round Opus judged with before -> after (Opus review, Fix), the files (Export).
@@ -84,7 +84,20 @@ function where(w) {
   return "";
 }
 /** a command's bookkeeping, not its value (application/build_graph._CONTROL_META, and where it applies) */
-const META = new Set(["id", "op", "key", "where", "note", "sources", "warnings", "done", "did"]);
+const META = new Set(["id", "op", "key", "where", "note", "sources", "warnings", "done", "did", "base", "asked", "how", "tool", "faces", "parts", "at_mm"]);
+/** What came of a fix (application/build_graph_fixes), as its row and its panel say it. */
+export const RESULT = { solved: "Solved", not_solved: "Not solved", undone: "Undone", made: "Made" };
+/** What a fix does, by the way Opus asked for (contracts/fix_spot) or the command it became ("again" says the other way it was
+ *  done): plain words, no setting. */
+const DID = { again: "Made again there another way", remesh: "Meshed again there by another mesher", size: "Another size there",
+  finer_cells: "Another size there", remesh_size: "Another size there", apart: "Filled apart from the rest", fill_apart: "Filled apart from the rest",
+  layers: "Fewer or lower wall layers there", columns: "The wall layers grown again", merge: "Short edges merged there", merge_edges: "Short edges merged there",
+  leave_out: "Left out", script: "Opus's own script", draw: "Opus's own script", layer_script: "Opus's own script",
+  one_by_one: "The faces meshed one at a time", as_is: "Kept as it is", snap: "The wall moved onto the part another way", cut_out: "The bad place cut out and closed again",
+  resurface: "The surface made again", walls: "The walls joined another way", join: "The walls joined another way", fill_with: "Filled by another mesher",
+  wrap: "Wrapped in a closed skin", improve_quality: "Better element shapes there", move_nodes: "Nodes moved for better shapes" };
+/** The commands that set a number anywhere: they show it, and are a way to mend a place only where the fix asked for that. */
+const SETS = new Set(["size", "layers"]);
 /** A mesher command's value in a few words: "0.8 mm on 2 faces", "tetrahedra, order 2", "5 · first 0.05 mm". */
 function commandValue(v) {
   const parts = [];
@@ -216,10 +229,9 @@ function summary(n) {
     case "check": {
       const f = list(d.findings);
       const k = f.reduce((s, x) => s + (isNum(x.count) ? x.count : 1), 0);
-      return f.length ? `${num(k)} found` : d.clean === true ? "clean" : "";
+      return f.length ? `${num(k)} found` : "";
     }
     case "repair":
-      if (n.skipped) return "the part as read";
       return isNum(obj(d.counts).fixed) && isNum(obj(d.counts).found)
         ? `${num(d.counts.fixed)} of ${num(d.counts.found)} fixed` : "";
     case "surface": {
@@ -257,9 +269,9 @@ function checksSection(checks, title = "Checks") {
   const aside = judged.length ? `${judged.reduce((s, x) => s + x.passed, 0)} of ${judged.reduce((s, x) => s + x.of, 0)} pass` : "";
   const BY = { opus: "Opus", product: "product check", limits: "your limit" };
   return sec(title, aside, c.map((x) => {
-    const lim = has(x.op) && has(x.limit) ? `${{ ">=": "\u2265", "<=": "\u2264" }[x.op] || x.op} ${num(x.limit)}` : "";
-    const val = has(x.value) ? num(x.value) : x.result === "not_judged" ? "not judged"
-      : x.of > 1 ? `${num(x.passed)} of ${num(x.of)}` : "";
+    const lim = x.bar || (has(x.op) && has(x.limit) ? `${{ ">=": "\u2265", "<=": "\u2264" }[x.op] || x.op} ${num(x.limit)}` : "");
+    const val = x.built || (has(x.value) ? num(x.value) : x.result === "not_judged" ? "not judged"
+      : x.of > 1 ? `${num(x.passed)} of ${num(x.of)}` : "");
     const r = row(plain(x.name), val || (x.result === "passed" ? "passed" : x.result === "failed" ? "failed" : ""),
       [lim, BY[x.by] && !String(x.name).toLowerCase().includes(BY[x.by]) ? BY[x.by] : ""].filter(Boolean).join(" \u00b7 "), markOf(x.of > 1 ? (x.passed === x.of) : x.result));
     return r;
@@ -341,7 +353,7 @@ function check(n, graph, opts) {
   const measured = Object.entries(m).filter(([, v]) => isNum(v));
   const top = isNum(m.bodies) ? ["bodies", "faces", "edges"] : ["solids", "faces", "edges"];
   return {
-    facts: [f.length ? fact("Problems found", num(total), "", "warn") : fact("Clean", yes(d.clean), "", markOf(d.clean)),
+    facts: [f.length ? fact("Problems found", num(total), "", "warn") : d.clean === true ? fact("Problems found", "none so far") : null,
             top.map((k) => fact(MEASURED[k][0], num(m[k]))),
             d.complete === false ? fact("Check", "not finished", "", "warn") : null,
             fact("Time", stepTime(d.seconds) || (isNum(d.seconds) ? "under 1 s" : ""))],
@@ -356,22 +368,7 @@ function check(n, graph, opts) {
 
 const OUTCOME = { repaired: "Repaired", partly_repaired: "Partly repaired", unchanged: "Unchanged",
                   unrepairable: "Could not be repaired" };
-function repair(n, graph) {
-  if (n.skipped) {
-    const s = obj(n.skipped);
-    const chk = list(graph && graph.nodes).find((x) => x.kind === "check");
-    const kept = list(obj(chk && chk.detail).findings).filter((x) => x.severity === "error");
-    const cadNode = list(graph && graph.nodes).find((x) => x.kind === "cad");
-    return {
-      facts: [fact(s.check_errors === 1 ? "Problem kept" : "Problems kept", isNum(s.check_errors) ? num(s.check_errors) : "")],
-      top: [has(s.why) ? h("p", "sp-lead", String(s.why)) : null],
-      a: [sec("Kept as found", "", h("div", "sp-finds", kept.map((x) => h("div", "sp-find", h("div", "sp-find-w", dot("warn"),
-        h("span", "sp-txt", plain(x.message) || words(x.code)))))))],
-      wide: true,
-      more: [sec("Set by", "", row("Repair", s.by === "request" ? "off, at your request" : s.by ? `off, by ${s.by}` : "")),
-          sec("In and out", "", row("Out", summary(cadNode), "as read, unchanged"))],
-    };
-  }
+function repair(n) {
   const d = obj(n.detail), c = obj(d.counts);
   const changes = list(d.changes).filter(has).map((t) => h("div", "sp-item", h("div", "sp-txt", String(t))));
   const problems = list(d.problems).map((p) => {
@@ -526,14 +523,18 @@ function beforeAfter(r) {
   });
   return sec(a ? "Before \u2192 after" : "Measured", "", rows);
 }
-function changedRows(changed) {
+/** The commands a build changed: what each does in plain words, with its value where it is a size, a count or a choice; a
+ *  fix's own settings only with `settings`. */
+function changedRows(changed, { settings = false, said = true } = {}) {
   return list(changed).map((c) => {
-    const now = commandValue({ ...obj(c.value), where: undefined });
+    const v = obj(c.value), asked = obj(v.asked);
+    const did = (asked.how !== "again" && DID[asked.how]) || DID[v.how] || DID[v.tool] || DID[asked.how] || (!SETS.has(c.key) && DID[c.key]) || (v.how || v.tool ? words(v.how || v.tool) : "");
+    const now = did && !settings ? "" : commandValue({ ...v, ...obj(v.args), args: undefined, where: undefined });
     const was = c.was ? commandValue(c.was) : "";
-    const w = where(obj(c.value).where) || (isNum(c.faces) ? `on ${plural(c.faces, "face")}` : "");
-    const el = h("div", "sp-item", h("div", "sp-row", h("span", "sp-k", [words(c.key), w].filter(Boolean).join(" ")),
-      was ? changedValue(was, now) : h("span", "sp-v", now)),
-      quote(c.note, c.sources));
+    const w = where(v.where) || where(v) || (isNum(c.faces) ? `on ${plural(c.faces, "face")}` : "");
+    const el = h("div", "sp-item", h("div", "sp-row", h("span", "sp-k", [did || words(c.key), w].filter(Boolean).join(" ")),
+      was && now ? changedValue(was, now) : h("span", "sp-v", now)),
+      said ? quote(c.note, c.sources) : null);
     el.dataset.change = c.key || "";
     return el;
   });
@@ -542,8 +543,8 @@ function roundBlock(r, i) {
   const saw = obj(r.saw), dec = obj(r.decided);
   const a = [
     sec("Saw", "", has(saw.summary) ? h("p", "sp-why", String(saw.summary)) : null,
-        list(saw.lines).map((l) => row(l.says || l.id, has(l.measured) ? num(l.measured) : l.passed === true
-          ? "passed" : l.passed === false ? "failed" : "", "", markOf(l.passed))),
+        list(saw.lines).map((l) => row(l.says || l.id, l.built || (has(l.measured) ? num(l.measured) : l.passed === true
+          ? "passed" : l.passed === false ? "failed" : ""), l.bar, markOf(l.passed))),
         list(saw.product_check).map((p) => row(p.what, has(p.measured) ? num(p.measured) : "",
           p.not_judged ? "product check \u00b7 not judged" : "product check", p.not_judged ? null : "bad"))),
     sec("Decided", has(dec.action) ? words(dec.action) : "", has(dec.why) ? h("p", "sp-why", String(dec.why)) : null),
@@ -551,27 +552,32 @@ function roundBlock(r, i) {
   ];
   const b = [beforeAfter(r)];
   const body = h("div", "sp-cols", h("div", "sp-col", a), h("div", "sp-col", b));
-  const el = h("div", "sp-round", h("div", "sp-round-h", h("span", "", `Round ${i + 1}`),
+  const el = h("div", "sp-round", h("div", "sp-round-h", h("span", "", r.name || `Round ${i + 1}`),
     has(dec.action) ? h("span", "sp-aside", words(dec.action)) : null), body);
   el.dataset.round = String(i + 1);
   return el;
 }
 function review(n) {
   const rounds = list(obj(n.detail).rounds);
-  return { top: [h("div", "sp-rounds", rounds.map(roundBlock))] };
+  const open = list(n.open).map((o) => row(o.name || o.says, o.much || (isNum(o.value) ? num(o.value) : "")));
+  return { top: [sec("Still open", "", open), h("div", "sp-rounds", rounds.map(roundBlock))] };
 }
 function fix(n, graph) {
   const d = obj(n.detail), r = obj(d.round), m = obj(d.mesher);
   const mesher = [m.name ? `${m.name}${m.version ? ` ${m.version}` : ""}` : "", m.volume_algorithm].filter(Boolean)
     .join(" \u00b7 ");
-  const out = Object.fromEntries(list(n.outputs).map((o) => [o.key, o.value]));
+  const said = obj(n.fix), came = obj(n.result), p = (text) => (has(text) ? h("p", "sp-why", String(text)) : null);
+  const state = RESULT[came.state] ? h("b", "sp-came", RESULT[came.state]) : null;
+  if (state) state.dataset.state = came.state;
+  const changed = r.changed || list(n.inputs);          // (one at work has no numbers to set beside each other yet)
+  const set = changedRows(list(changed).filter((c) => obj(c.value).how || obj(c.value).tool), { settings: true, said: false })
+    .filter((el) => has((el.querySelector(".sp-v") || {}).textContent));
   return {
-    facts: [fact("Elements", num(out.elements)), fact("Nodes", num(out.nodes)), fact("Mesher", mesher)],
-    a: [sec("Why this round", "Opus", has(obj(r.decided).why) ? h("p", "sp-why", String(r.decided.why)) : null),
-        sec("Changed", "", changedRows(r.changed))],
-    b: [r.before ? beforeAfter(r) : null,
-        checksSection(n.checks)],
-    more: [sec("In and out", "", inRows(n, graph))],
+    a: [sec("What was wrong", "", p(said.wrong)), sec("Why this fix", "", p(said.why)),
+        sec("What changed", "", changedRows(changed, { said: false }))],
+    b: [sec("Result", "", state ? h("p", "sp-why", state, has(came.says) ? ` \u00b7 ${came.says}` : "") : null),
+        r.before ? beforeAfter(r) : null, checksSection(n.checks)],
+    more: [sec("Settings", "", set, row("Mesher", mesher)), sec("In and out", "", inRows(n, graph))],
   };
 }
 function exportKind(n, graph, opts) {
@@ -653,7 +659,7 @@ export function stepPanel(node, graph, opts = {}) {
   }
   if (more.length) {
     const d = h("details", "sp-more", h("summary", "", "Details"), h("div", "sp-more-in", more));
-    d.open = n.status === "running" || !(facts.length || top.length || a.length || b.length);
+    d.open = n.status === "running" && n.kind !== "fix" || !(facts.length || top.length || a.length || b.length);
     root.append(d);
   }
   if (!root.childNodes.length) root.dataset.empty = "";

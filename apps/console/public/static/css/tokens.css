@@ -18,7 +18,8 @@
    NO RED BOXES: only a failure wears a red wash or a red outline. Crimson is a mark - the stripe
    and the swatch of a selected row, the focus ring, a link's underline, the active section's icon,
    the picked face on the part. A chosen card or an armed control takes a bright stone line
-   (--border-bright) on a stone wash (--selected).
+   (--border-bright) on a stone wash (--selected). A row that stands beside its own status mark (a build,
+   a step of its pipeline, a version) takes the wash alone: a red mark there reads as its status.
 
    The LEGACY names (--ink, --card, --line ...) that the rest of this stylesheet
    tree already speaks are aliased at the bottom onto the new roles. That is

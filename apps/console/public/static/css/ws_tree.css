@@ -33,7 +33,6 @@
 .wpl-row:hover{background:var(--hover);color:var(--text)}
 .wpl-row:focus-visible{outline:1px solid var(--focus);outline-offset:-1px}
 .wpl-row[aria-current="true"]{background:var(--selected);color:var(--text-bright);font-weight:500}
-.wpl-row[aria-current="true"]::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:2px;border-radius:2px;background:var(--accent)}
 .wpl-row:disabled{color:var(--text-faint);background:none;cursor:default}
 .wpl-folder{height:38px;flex-wrap:wrap;align-content:center;row-gap:5px;color:var(--text)}
 .wpl-tn{flex:none}

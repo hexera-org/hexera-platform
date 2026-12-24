@@ -24,8 +24,14 @@ def test_the_faces_meshed_as_one_stand_with_their_command_at_the_surface_step():
     assert merge["did"] == note and "did" not in size
 
 
+def _mended(done: bool = True) -> dict:
+    """The same build, of a user who asked for the repair before it: the CAD's check is a step of it."""
+    return BG.graph_of(R.build_row("passed" if done else "building"), trace=R.trace(done), events=R.events(done), check=R.CHECK,
+                       repair=R.REPAIR_ON, outputs=R.OUTPUTS if done else None, now=R.NOW, views=R.VIEWS)
+
+
 def test_every_step_carries_its_own_detail_from_the_records():
-    by = _by(R.graph())
+    by = _by(_mended())
     cad = by["cad"]["detail"]
     assert cad["file"] == "bracket_v4.step" and cad["counts"] == {"bodies": 1, "faces": 48, "edges": 126}
     assert cad["units"] == {"unit_to_mm": 1.0, "scale_to_m": 0.001, "assumed": False}
@@ -37,25 +43,29 @@ def test_every_step_carries_its_own_detail_from_the_records():
     assert "places" not in f[1] and by["check"]["detail"]["units"] == "mm"
     # sizes asked per face group (with Opus's note) and measured per part
     surf = by["surface"]["detail"]
-    assert [a["id"] for a in surf["asked"]] == ["C1", "C2"] and surf["asked"][1]["note"] == "the bolt holes"
+    assert [a["id"] for a in surf["asked"]] == ["C1", "C7"] and surf["asked"][1]["note"] == "finer on the holes' rims"
     assert surf["measured_by_part"]["P1"]["median"] == 2.7 and surf["triangles"] == 51230
     assert not any("did" in a for a in surf["asked"])
     # the mesher chosen, and why as Opus recorded it
     vol = by["volume"]["detail"]
-    assert vol["mesher"]["version"] == "4.15.2" and vol["threads"] == 16 and vol["mesh_seconds"] == 202.8
+    assert vol["mesher"]["version"] == "4.15.2" and vol["threads"] == 16 and vol["mesh_seconds"] == 289.4
     assert vol["chosen"]["speed_mesher"] == "delaunay"
     chose = next(c for c in vol["chosen"]["commands"] if c["op"] == "volume_mesher")
     assert chose["algorithm"] == "delaunay" and chose["note"].startswith("Delaunay fills")
     assert chose["sources"] == [{"field": "algorithm", "from": "derived",
                                  "quote": "one solid, 48 faces, about 400k elements"}]
     assert [s["key"] for s in vol["steps"]] == ["volume", "optimising", "curving", "writing"]
-    q = by["quality"]["detail"]
+    # the quality of the mesh handed over; while its fix was still at work, the first mesh's
+    assert by["quality"]["detail"]["under_floor"] == 0
+    q = _by(_mended(done=False))["quality"]["detail"]
     assert q["under_floor"] == 37 and q["worst_elements"][0]["at_mm"] == [41.2, 8.0, 12.5]
-    # each review round: what Opus saw, what it decided, what the next build changed, numbers before and after
-    rounds = by["review"]["detail"]["rounds"]
-    assert [r["build"] for r in rounds] == ["b1", "b2"]
+    # each review round where it came: what Opus saw, what it decided, what the next build changed, numbers before and after
+    rounds = by["review"]["detail"]["rounds"] + by["review:last"]["detail"]["rounds"]
+    assert [(r["build"], r["name"]) for r in rounds] == [("b1", "First mesh"), ("b2", "Fix 1")]
     r1 = rounds[0]
     assert r1["saw"]["summary"].startswith("Holes are right") and r1["decided"]["action"] == "rebuild"
+    # (each check with what it is held to beside what was built, both with their unit)
+    assert {x["says"]: (x.get("bar"), x.get("built")) for x in r1["saw"]["lines"]}["every element's scaled Jacobian at least 0.1"] == ("limit 0.1", "0.04")
     # (a changed setting says what it was and on how many faces)
     assert r1["changed"] == [{"key": "size", "id": "C7", "value": {"size_mm": 0.6, "where": {"faces": ["F12", "F13"]}},
                               "was": {"size_mm": 0.8}, "faces": 2, "note": "finer on the holes' rims"},
@@ -73,15 +83,14 @@ def test_every_step_carries_its_own_detail_from_the_records():
         assert set(n.get("detail") or {}) <= set(D.DETAIL_KEYS[n["kind"]]), n["id"]
 
 
-def test_a_skipped_repair_has_no_detail_of_its_own_and_unknowns_are_left_out():
-    by = _by(R.graph())
-    assert "detail" not in by["repair"]
+def test_what_no_record_holds_is_left_out():
     t = R.trace()
-    t["builds"][0].pop("numbers")
-    t["builds"][0].pop("tool")
+    for b in t["builds"]:
+        b.pop("numbers")
+        b.pop("tool")
     g = BG.graph_of(R.build_row(), trace=t, events=R.events(), check=R.CHECK, repair=R.REPAIR_OFF)
     vol = _by(g)["volume"]["detail"]
-    assert "mesher" not in vol and "nodes" not in vol and vol["elements"] == 398112
+    assert "mesher" not in vol and "nodes" not in vol and vol["elements"] == 412377
     assert "before" not in _by(g)["review"]["detail"]["rounds"][0]
 
 
@@ -100,25 +109,26 @@ def test_a_repair_that_ran_says_each_problem_and_where_it_was():
 
 
 def test_each_step_has_the_stored_view_of_the_part_as_it_was_there():
-    by = _by(R.graph())
+    by = _by(_mended())
     assert by["cad"]["views"] == [{"kind": "cad_skin", "url": R.VIEWS["cad_skin"]}]
     assert by["check"]["views"] == [{"kind": "findings", "url": R.VIEWS["findings"]}]
     # the stored mesh is the delivered build's: its views are the delivered fix round's, not the first build's
     assert [v["kind"] for v in by["fix:b2"]["views"]][:3] == ["surface_mesh", "section", "quality_colours"]
-    # ...and every round's own light views (render/stage_views) its own steps: the first build's surface, cut and
-    # quality, Opus's review of it by its quality, the fix round by its own after the stored ones
-    assert by["surface"]["views"] == [{"kind": "round_surface", "url": R.VIEWS["round_surface@b1"]}]
-    assert by["volume"]["views"] == [{"kind": "volume_cut", "url": R.VIEWS["volume_cut@b1"]}]
-    assert by["quality"]["views"] == by["review"]["views"] == [{"kind": "round_quality",
-                                                               "url": R.VIEWS["round_quality@b1"]}]
+    # ...and the steps', which speak of that mesh too; Opus's review of the first one shows that one's quality
+    assert [v["url"] for v in by["surface"]["views"]] == [R.VIEWS["surface_mesh"], R.VIEWS["round_surface@b2"]]
+    assert [v["url"] for v in by["volume"]["views"]] == [R.VIEWS["section"], R.VIEWS["volume_cut@b2"]]
+    assert [v["url"] for v in by["quality"]["views"]] == [R.VIEWS["quality_colours"], R.VIEWS["round_quality@b2"]]
+    assert by["review"]["views"] == [{"kind": "round_quality", "url": R.VIEWS["round_quality@b1"]}]
+    assert by["review:last"]["views"] == [{"kind": "round_quality", "url": R.VIEWS["round_quality@b2"]}]
+    live = _by(_mended(done=False))
+    assert live["surface"]["views"] == [{"kind": "round_surface", "url": R.VIEWS["round_surface@b1"]}]
     assert [v["kind"] for v in by["fix:b2"]["views"]][3:] == ["round_quality", "volume_cut", "round_surface"]
     assert all(v["url"].endswith(("b2/surface", "b2/volume_cut")) for v in by["fix:b2"]["views"][3:])
     assert "views" not in by["repair"] and "views" not in by["export"]
 
 
 def test_while_the_build_runs_only_finished_steps_have_a_view():
-    g = BG.graph_of(R.build_row("building"), trace=R.trace(done=False), events=R.events(done=False),
-                    check=R.CHECK, repair=R.REPAIR_OFF, now=R.NOW, views=R.VIEWS)
+    g = _mended(done=False)
     seen = {n["id"]: n["status"] for n in g["nodes"] if n.get("views")}
     assert {"cad", "check", "surface"} <= set(seen) and set(seen.values()) == {"done"}, seen
     # the delivered mesh's own views come only with the delivery

@@ -22,12 +22,15 @@ GROUNDED = [{"name": "car", "type": "wall"}, {"name": "ground", "type": "wall"},
 
 
 @pytest.mark.parametrize("up,floor", [("+z", (2, "min")), ("-z", (2, "max")), ("+y", (1, "min")),
-                                      ("-y", (1, "max")), ("+x", (0, "min")), ("", (2, "min")),
-                                      (None, (2, "min")), ("sideways", (2, "min"))])
+                                      ("-y", (1, "max")), ("+x", (0, "min"))])
 def test_the_floor_is_under_the_up_axis(up, floor):
-    assert gp.floor_of(up) == floor
-    if up in ("+z", "-z", "+y", "-y", "+x", "-x"):
-        assert gp.up_word(floor) == up
+    assert gp.floor_of(up) == floor and gp.up_word(floor) == up
+
+
+@pytest.mark.parametrize("up", ["", None, "sideways"])
+def test_no_floor_is_assumed_for_an_up_nobody_set(up):
+    with pytest.raises(gp.UpNotSet, match="nothing is assumed"):
+        gp.floor_of(up)
 
 
 @pytest.mark.parametrize("up", ["+z", "-z", "+y", "-y", "+x", "-x"])
@@ -83,7 +86,7 @@ def test_the_extent_gate_seats_the_floor_under_the_up_axis():
     ("+y", "+x", False),
     ("+y", "-y", True),         # into the ground
     ("+z", "-z", True),         # the old rule, still right on a Z-up file
-    (None, "+z", True),
+    (None, "+z", False),        # (which way is up is not set: nothing is said of the floor)
     ("-x", "+y", False),
 ])
 def test_the_intake_refuses_only_a_flow_into_the_ground(up, flow, refused):
@@ -106,10 +109,11 @@ def _round_body(floor, n=24):
 
 
 @pytest.mark.parametrize("body", ["block", "ball"])
-@pytest.mark.parametrize("up", ["+z", "-z", "+y", "-y", "+x", "-x", None])
+@pytest.mark.parametrize("up", ["+z", "-z", "+y", "-y", "+x", "-x"])
 def test_snappy_writes_the_ground_under_the_body_whichever_way_is_up(body, up, tmp_path, monkeypatch):
     """22 Dec: every Snappy case laid its ground on z-min, so a car drawn Y-up stood with the road at its side. The case
     itself: the face of the box the ground is, where it lies, and the line it meets the body on, in the file's own axes."""
+    import json
     import re
 
     from tests.unit.contracts.test_approved_equals_delivered import prepared_surface
@@ -123,8 +127,9 @@ def test_snappy_writes_the_ground_under_the_body_whichever_way_is_up(body, up, t
     monkeypatch.setattr(R, "prepare_surface", lambda *_a, **_k: {"surface_name": "car", "feature_file": "car.eMesh"})
     lo, hi = tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0)
     flow = f"+{'xyz'[(ax + 1) % 3]}"
-    dmin, dmax = FF.far_field_box(lo.tolist(), hi.tolist(), FF.DEFAULT_MARGINS, flow_axis=flow, up_axis=up)
+    dmin, dmax = FF.far_field_box(lo.tolist(), hi.tolist(), {"up": 5.0, "down": 10.0, "side": 5.0, "vert": 5.0}, flow_axis=flow, up_axis=up)
     (tmp_path / "system").mkdir()
+    (tmp_path / "far_field_request.json").write_text(json.dumps({"flow_axis": flow, "up_axis": up}))
     got = R.configure_mesh(tmp_path, geometry_file="input.stl", strategy={"max_cells": 200_000}, wall_patch="car",
                            contract_patches=GROUNDED, args={"domain_min": dmin, "domain_max": dmax, "up_axis": up},
                            cell_budget=10**7, surface=prepared_surface(tmp_path / "input.stl"))

@@ -177,19 +177,14 @@ def test_no_run_names_a_gap_any_more_but_a_stored_one_still_renders():
 
 # ------------------------------------------------- the picture models get no words on Opus's part (decision 3) ----
 @pytest.mark.parametrize("owned", [True, False])
-def test_on_opus_s_part_the_naming_and_up_axis_models_read_the_geometry_only(store, monkeypatch, owned):  # noqa: F811
+def test_on_opus_s_part_the_naming_model_reads_the_geometry_only(store, monkeypatch, owned):  # noqa: F811
     store({gc.OPUS_STAGE: {}} if owned else {})
     seen: dict = {}
 
     def vision(facts, shots, *, purpose_text, session_id, owner_id, rule_words=None):
         seen["naming"] = purpose_text
         return dict(VISION)
-
-    def upright(stored, tmp, *, part, purpose_text, session_id, owner_id):
-        seen["up"] = purpose_text
-        return {}
     monkeypatch.setattr(gc, "_name_with_vision", vision)
-    monkeypatch.setattr(gc, "_upright_by_pictures", upright)
     for name in ("_keep_flow_parts", "_keep_shape_traits"):
         monkeypatch.setattr(gc, name, lambda *a, **k: None)
     monkeypatch.setattr(gc, "_land_named", lambda sid, result: {**result, "status": "ready"})
@@ -197,4 +192,4 @@ def test_on_opus_s_part_the_naming_and_up_axis_models_read_the_geometry_only(sto
     stored = {"status": "scouted", "facts": copy.deepcopy(CAR), "snapshots": []}
     monkeypatch.setattr(gc, "read_check", lambda sid: stored)
     gc._name(session_id=SID, owner_id="alice", purpose_text=words, interpretation=None)
-    assert seen == ({"naming": "", "up": ""} if owned else {"naming": words, "up": words})
+    assert seen == {"naming": "" if owned else words}

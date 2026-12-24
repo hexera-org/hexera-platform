@@ -1,4 +1,4 @@
-# Responsibility: Verify the few words the FEA stage's sleek panel shows in one line: the CAD check ("Clean", "2 problems:
+# Responsibility: Verify the few words the FEA stage's sleek panel shows in one line: the CAD check ("No problem found", "2 problems:
 # meshing goes ahead", "Not a closed solid") - the CAD repair's own inspection (application/intake_cad_check) - with its
 # full words kept for the fold under it, the panel's title (an assembly is named after its file, never after its
 # first body), and what a shell leaves out in a few words (the full sentence kept for the tooltip).
@@ -22,7 +22,7 @@ def _asm(n: int = 3, suspects: list | None = None, **extra) -> dict:
 
 def test_a_clean_part_is_one_word_with_nothing_to_open():
     v = F.fea_view({"solids": 1, "source_format": "step", "validity": dict(CLEAN), ICC.FACT_KEY: dict(CHECKED_CLEAN)})
-    assert v["clean_short"] == "Clean" and v["clean_details"] == []
+    assert v["clean_short"] == "No problem found" and v["clean_details"] == []
 
 
 def test_the_repairs_problems_are_counted_in_one_line_and_their_words_open_under_it():
@@ -40,7 +40,7 @@ def test_an_unconfirmed_crossing_stays_quiet_and_a_fold_is_still_said():
     # repair finds nothing in, so the stage still says it (fea_check._suspects)
     sus = [{"kind": "self_overlap", "body": 1, "faces": ["Face_1"]}]
     v = F.fea_view(_asm(3, sus))
-    assert v["clean_short"] == "Clean" and v["clean_details"] == []
+    assert v["clean_short"] == "No problem found" and v["clean_details"] == []
     v = F.fea_view(_asm(3, sus + [{"kind": "fold", "body": 3, "faces": ["Face_2"]}]))
     assert "paper-thin fold" in v["clean_short"] and "self-crossing" not in v["clean_short"]
     assert v["clean_details"] and not any("Part_1" in d or "Face_1" in d for d in v["clean_details"])

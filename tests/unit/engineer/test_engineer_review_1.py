@@ -14,7 +14,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from tests.unit.engineer.recorded import Recorded, reply
+from tests.unit.engineer.recorded import SAID, Recorded, reply
 from tests.unit.said_route import said_route
 
 from meshpipeline.engineer import numbers as NUM
@@ -65,7 +65,7 @@ def test_the_next_change_starts_from_the_delivered_mesh_not_a_worse_try(tmp_path
     eng = Recorded([
         reply(size(6.0), ("state_plan", {"message": "Blocks at about 6 mm.", "acceptance": [line]}), ("build", {})),
         reply(("look_views", {"show": ["iso"]})),
-        reply(decide("rebuild", "try a little coarser"), size(7.0), ("build", {})),     # worse on A1: not the best
+        reply(decide("rebuild", "try a little coarser"), size(7.0), ("build", {"fix": SAID})),     # worse on A1: not the best
         reply(("look_views", {"show": ["iso"]})),
         reply(decide("deliver")),
         reply(("report", {"message": "Done."})),

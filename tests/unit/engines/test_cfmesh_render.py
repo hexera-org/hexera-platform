@@ -6,13 +6,16 @@ from pathlib import Path
 
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
 
+from meshpipeline.engines import far_field as FF  # noqa: E402
 from meshpipeline.engines.cfmesh import cfmesh_runner as R  # noqa: E402
+
+FAR = {"up": 5.0, "down": 10.0, "side": 5.0, "vert": 5.0}
 
 
 def _render(**strategy) -> str:
     ws = Path(tempfile.mkdtemp())
     body_bbox = ([-0.5, -0.1, -0.1], [0.5, 0.1, 0.1])
-    dmin, dmax = R.domain_from_strategy(body_bbox, L=1.0, strategy=strategy)
+    dmin, dmax = FF.far_field_box(*body_bbox, FAR, flow_axis="+x")
     R.render_cfmesh_case(
         ws, surface_file="geom.fms", wall_patch="airfoil",
         patches=[{"name": "airfoil", "type": "wall"},
@@ -50,7 +53,7 @@ def test_rename_boundary_maps_roles_to_openfoam_types():
 def test_budget_clamp_coarsens_a_too_fine_background():
     ws = Path(tempfile.mkdtemp())
     body_bbox = ([-0.5, -0.5, -0.5], [0.5, 0.5, 0.5])
-    dmin, dmax = R.domain_from_strategy(body_bbox, L=1.0)
+    dmin, dmax = FF.far_field_box(*body_bbox, FAR, flow_axis="+x")
     s = R.render_cfmesh_case(
         ws, surface_file="geom.fms", wall_patch="body",
         patches=[{"name": "body", "type": "wall"}],

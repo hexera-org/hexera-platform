@@ -7,6 +7,7 @@ import shutil
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import SAID
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import gmsh_script as GS
@@ -72,7 +73,7 @@ def _session(stopped):
 
 
 def _ask(s, code):
-    return asyncio.run(s._t_fix_spot({"how": "script", "code": code, "why": "gmsh left it empty"}, None))
+    return asyncio.run(s._t_fix_spot({**SAID, "how": "script", "code": code, "why": "gmsh left it empty"}, None))
 
 
 def test_a_script_that_is_not_through_costs_no_build_and_comes_back_whole(stopped):
@@ -139,7 +140,7 @@ def test_a_script_that_only_looks_is_no_fix_and_no_fault(stopped, monkeypatch):
 
 
 def _faces(s, code, faces):
-    return asyncio.run(s._t_fix_spot({"how": "script", "code": code, "why": "those alone", "faces": faces}, None))
+    return asyncio.run(s._t_fix_spot({**SAID, "how": "script", "code": code, "why": "those alone", "faces": faces}, None))
 
 
 def test_a_script_for_named_faces_is_tried_at_the_stop_too(stopped):

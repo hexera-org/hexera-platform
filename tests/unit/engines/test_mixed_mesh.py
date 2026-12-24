@@ -159,6 +159,65 @@ def test_the_join_ties_every_link_node_and_the_decks_carry_it(boss_split, tmp_pa
     assert bdf.count('$HMNAME COMP                   1"Part_1"') == 2 and '$HMNAME PROP' in bdf
 
 
+def _slab(n: int, h: float):
+    """A solid block of n x n x n cells of `h` mm, six 10-node tetrahedra a cell, its nodes on whole and half cells."""
+    index: dict[tuple[int, int, int], int] = {}
+    xyz: list[tuple[int, int, int]] = []
+
+    def node(p) -> int:
+        p = tuple(int(v) for v in p)
+        if p not in index:
+            index[p] = len(xyz) + 1
+            xyz.append(p)
+        return index[p]
+    six = [(0, 1, 3, 7), (0, 1, 7, 5), (0, 5, 7, 4), (0, 3, 2, 7), (0, 2, 6, 7), (0, 6, 4, 7)]
+    tets = []
+    for cell in np.ndindex(n, n, n):
+        c = [2 * (np.array(cell) + [k & 1, k >> 1 & 1, k >> 2]) for k in range(8)]
+        for t in six:
+            p = [c[k] for k in t]
+            mids = {}
+            for (a, b), k in mm._MID.items():
+                mids[k] = node((p[a] + p[b]) // 2)
+            tets.append([node(q) for q in p] + [mids[k] for k in sorted(mids)])
+    return mm.SolidPart(xyz=np.array(xyz, float) * h / 2, tets=np.array(tets, np.int64))
+
+
+def _against_the_block(size: float, h: float):
+    """A 2 mm wall of 4 mm squares that ends on the face y = `size` of a block of `size` mm, at half its height."""
+    x = np.linspace(size / 2 - 8.0, size / 2 + 8.0, 5)
+    xyz = np.array([(a, size + b, size / 2) for b in (0.0, 4.0, 8.0) for a in x])
+    quads = np.array([(r * 5 + k, r * 5 + k + 1, r * 5 + k + 6, r * 5 + k + 5) for r in range(2) for k in range(4)])
+    shell = mm.ShellMesh(xyz=xyz, quads=quads, trias=np.zeros((0, 3), np.int64), wall=np.full(8, 2.0), mid=["Mid_1"] * 8,
+                         part=["Part_1"] * 8)
+    return shell, _slab(round(size / h), h)
+
+
+@pytest.mark.parametrize("h", [2.0, 8.0], ids=["elements as large as the wall", "elements four times the wall"])
+def test_only_the_solid_s_nodes_at_a_shell_s_edge_are_measured_and_the_ties_are_the_same(monkeypatch, h):
+    import OCP.BRepExtrema as BE
+    from tests.fea_fixtures import _box
+
+    from meshpipeline.cad import midsurface as ms
+
+    real, asked = BE.BRepExtrema_DistShapeShape, []
+    monkeypatch.setattr(BE, "BRepExtrema_DistShapeShape", lambda a, b: asked.append(1) or real(a, b))
+    size = 24.0
+    cut = ms._faces(_box(0, 0, 0, size, size, size))
+    shell, solid = _against_the_block(size, h)
+    said: list[tuple[int, int]] = []
+    got = mm.join(shell, solid, cut, part="Part_2", told=lambda n, of: said.append((n, of)))
+    few = len(asked)
+    assert got.ties and few < solid.n_nodes / (10 if h == 2.0 else 1)
+    assert [n for n, _of in said] == list(range(1, said[-1][1] + 1))
+    # every node measured, as if a row reached all of them: the same ties, term by term
+    monkeypatch.setattr(mm, "_corners_at_rows", lambda s, rows: np.arange(s.n_nodes))
+    shell, solid = _against_the_block(size, h)
+    whole = mm.join(shell, solid, cut, part="Part_2")
+    assert len(asked) - few > solid.n_nodes / 2
+    assert got.ties == whole.ties and got.notes == whole.notes and np.array_equal(got.shell.xyz, whole.shell.xyz)
+
+
 def test_trimmed_mid_faces_keep_the_edges_they_share():
     """An L bracket with a thick pad: its two legs, trimmed at the pad, still meet on ONE edge (cut face by face, each
     came back with its own edge there, and the shell hinged)."""

@@ -6,6 +6,7 @@ import os
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import spot as SPOT
@@ -194,15 +195,15 @@ def _again(s, bid, surface=0, **k):
 
 def test_a_way_not_tried_yet_is_never_refused_however_many_came_before(lying, tmp_path):
     s = _opus(lying, tmp_path)
-    assert "no build has stopped or left a mesh yet" in s._t_fix_spot({"how": "apart", "parts": ["P2"], "why": "x"}, None)["refused"]
+    assert "no build has stopped or left a mesh yet" in s._t_fix_spot({**SAID, "how": "apart", "parts": ["P2"], "why": "x"}, None)["refused"]
     _again(s, "b1")
     # twenty fixes that change nothing at all: the same faces, the same count, the same surface
     ways = [{"how": "size", "faces": ["F8"], "size_mm": 1.0 + i} for i in range(20)]
     for i, way in enumerate(ways, 2):
-        got = s._t_fix_spot({**way, "why": "x"}, None)
+        got = s._t_fix_spot({**SAID, **way, "why": "x"}, None)
         assert got.get("next") == "build", (i, way, got)
         _again(s, f"b{i}")
-    got = s._t_fix_spot({**ways[7], "why": "in other words"}, None)
+    got = s._t_fix_spot({**SAID, **ways[7], "why": "in other words"}, None)
     assert "b9 did exactly this" in got["refused"], got
     assert len(s.s["controls"]) == len(ways)          # (a refused one is not kept)
 
@@ -212,24 +213,24 @@ def test_a_script_not_tried_yet_is_never_refused(lying, tmp_path):
     s = _opus(lying, tmp_path)
     _again(s, "b1")
     for i in range(2, 14):
-        got = s._t_fix_spot({"how": "script", "faces": ["F8"], "code": f"x = {i}", "why": "x"}, None)
+        got = s._t_fix_spot({**SAID, "how": "script", "faces": ["F8"], "code": f"x = {i}", "why": "x"}, None)
         assert got.get("next") == "build", (i, got)
         _again(s, f"b{i}", kind="fix")
         s.s["controls"].pop()                         # (as the session does with a fix that did not run)
-    assert "did exactly this" in s._t_fix_spot({"how": "script", "faces": ["F8"], "code": "x = 5", "why": "y"},
+    assert "did exactly this" in s._t_fix_spot({**SAID, "how": "script", "faces": ["F8"], "code": "x = 5", "why": "y"},
                                                None)["refused"]
 
 
 def test_the_same_fix_on_another_surface_is_another_try(lying, tmp_path):
     s = _opus(lying, tmp_path)
-    fill = {"how": "again", "by": "delaunay", "why": "x"}
+    fill = {**SAID, "how": "again", "by": "delaunay", "why": "x"}
     _again(s, "b1")
     assert s._t_fix_spot(fill, None).get("next") == "build"
     _again(s, "b2", kind="volume")
     assert "refused" in s._t_fix_spot(fill, None)
-    assert s._t_fix_spot({"how": "size", "faces": ["F8"], "size_mm": 1.0, "why": "x"}, None).get("next") == "build"
+    assert s._t_fix_spot({**SAID, "how": "size", "faces": ["F8"], "size_mm": 1.0, "why": "x"}, None).get("next") == "build"
     _again(s, "b3", surface=1)                        # (it changed the surface)
-    assert s._t_fix_spot({**fill, "by": "hxt"}, None).get("next") == "build"
+    assert s._t_fix_spot({**SAID, **fill, "by": "hxt"}, None).get("next") == "build"
     _again(s, "b4", surface=1, kind="volume")
     assert s._t_fix_spot(fill, None).get("next") == "build"
 
@@ -281,7 +282,7 @@ def test_after_a_fix_that_did_not_run_opus_goes_on_from_the_build_before_it(lyin
     for b, kind in (("b1", "crossing"), ("b2", "fix")):
         s.s["builds"][b] = {"ok": False, "engine": "gmsh"}
         _stop(s.dir, b, kind=kind)
-    assert s._t_fix_spot({"how": "again", "by": "delaunay", "why": "x"}, None)["next"] == "build"
+    assert s._t_fix_spot({**SAID, "how": "again", "by": "delaunay", "why": "x"}, None)["next"] == "build"
     assert s.s["controls"][-1]["base"] == "b1"
 
 
@@ -291,7 +292,7 @@ def test_a_fix_that_says_too_little_is_refused(lying, tmp_path, bad):
     s = _opus(lying, tmp_path)
     s.s["builds"]["b1"] = {"ok": False, "engine": "gmsh"}
     _stop(s.dir, "b1")
-    assert "refused" in s._t_fix_spot({**bad, "why": "x"}, None) and not s.s["controls"]
+    assert "refused" in s._t_fix_spot({**SAID, **bad, "why": "x"}, None) and not s.s["controls"]
 
 
 def test_a_face_the_meshers_words_name_is_the_spot(lying):

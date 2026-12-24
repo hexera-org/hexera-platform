@@ -32,7 +32,7 @@ const read = () => ({
 Stage.mount();
 """
 
-ROWS = ["Checking your CAD", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"]
+ROWS = ["Reading your part", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"]
 
 
 def run(page, body: str):

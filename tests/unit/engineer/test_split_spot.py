@@ -10,6 +10,7 @@ import json
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.contracts import stop_places as PLACES
@@ -216,9 +217,9 @@ def test_a_tool_of_the_steps_before_starts_from_the_surface(lab):
     s.s.update(engine="gmsh", builds={"b1": {"ok": False, "engine": "gmsh"}}, controls=[dict(c) for c in ASK])
     s.t = {"warnings": []}
     surface = SPOT.step({"faces": ["F1"]})
-    got = s._t_fix_spot({"how": "size", "step": surface, "faces": ["F1"], "size_mm": 3.0, "why": "x"}, None) \
+    got = s._t_fix_spot({**SAID, "how": "size", "step": surface, "faces": ["F1"], "size_mm": 3.0, "why": "x"}, None) \
         if surface in FX.steps_before(split_spot, lab.stop("b1")) else \
-        s._t_fix_spot({"how": "size", "step": "filling the volume", "faces": ["F1"], "size_mm": 3.0, "why": "x"}, None)
+        s._t_fix_spot({**SAID, "how": "size", "step": "filling the volume", "faces": ["F1"], "size_mm": 3.0, "why": "x"}, None)
     assert got.get("next") == "build", got
     lab.turned = False
     r = lab.build("b2", s.s["controls"])
@@ -234,7 +235,7 @@ def test_the_session_sets_the_script_and_never_the_same_one_twice(lab):
     s = EngineerSession(lab.run, purpose="fea", routes={"gmsh": lab.route}, engineer=None, checker=None)
     s.s.update(engine="gmsh", builds={"b1": {"ok": False, "engine": "gmsh"}}, controls=[dict(c) for c in ASK])
     s.t = {"warnings": []}
-    got = s._t_fix_spot({"how": "script", "code": MEND, "why": "the node is put back"}, None)
+    got = s._t_fix_spot({**SAID, "how": "script", "code": MEND, "why": "the node is put back"}, None)
     assert got.get("next") == "build", got
     assert s.s["controls"][-1]["op"] == "fix_split" and s.s["controls"][-1]["base"] == "b1"
     lab.turned = False
@@ -263,8 +264,8 @@ def test_another_way_to_split_is_opuss_choice_and_only_the_split_is_made(lab, mo
     s = EngineerSession(lab.run, purpose="fea", routes={"gmsh": lab.route}, engineer=None, checker=None)
     s.s.update(engine="gmsh", builds={"b1": {"ok": False, "engine": "gmsh"}}, controls=[dict(c) for c in ASK])
     s.t = {"warnings": []}
-    assert "here one of" in s._t_fix_spot({"how": "again", "by": "netgen", "why": "x"}, None)["refused"]
-    got = s._t_fix_spot({"how": "again", "by": by, "why": "x"}, None)
+    assert "here one of" in s._t_fix_spot({**SAID, "how": "again", "by": "netgen", "why": "x"}, None)["refused"]
+    got = s._t_fix_spot({**SAID, "how": "again", "by": by, "why": "x"}, None)
     assert got.get("next") == "build" and s.s["controls"][-1]["op"] == "fix_split", got
     r = lab.build("b2", s.s["controls"])
     assert lab.made == {"surface": 0, "fill": 0}

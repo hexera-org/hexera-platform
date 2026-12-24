@@ -1,8 +1,7 @@
 # Responsibility: Verify that on a part Opus owns no word rule reads the user's words for the part check's stage
-#   (older-routes clean-out, application.md 13-15; FLOW-10): the flow kind, which way is up, the flow's direction and
-#   the ground come from the measured shape and the pictures, and from what Opus read in the words and set with its
-#   set_stage_flow tool - "it's internal flow", "the nose points +x" - never from the word tables; no fixed flow
-#   question is carried or posted. And that a part no Opus path owns keeps the older stage: the words read by rule,
+#   (older-routes clean-out, application.md 13-15; FLOW-10): the flow kind comes from the measured shape and what Opus
+#   set, never from the word tables; which way is up, the flow's direction and the ground are read from nothing here (Opus
+#   sets them in its plan: tests/unit/engineer/test_flow_setup); no fixed flow question is carried or posted. And that a part no Opus path owns keeps the older stage: the words read by rule,
 #   the one fixed question. Before the plan step throughout.
 # Boundaries: the stored check, the store and the session are stood in for; the flow-kind authority, the set-up
 #   rules, the naming's proposal, the restage, the tool and the stage's read route are the real ones. No model, no CAD.
@@ -19,12 +18,11 @@ import pytest
 from meshpipeline.application import flow_kind as fk
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import plan_record as PLAN
-from meshpipeline.application import setup_words as sw
 from meshpipeline.contracts import object_storage
 
 SID = "cccc1111-2222-4222-b222-cccccccccccc"
 
-#: a car body as the scout stores it (tests/unit/application/test_external_setup.WINDSOR): 1055 x 429 x 343 mm
+#: a car body as the scout stores it (the Windsor body): 1055 x 429 x 343 mm
 CAR = {
     "body_kind": "single_solid", "input_kind": "solid-body", "flow": "external",
     "size_mm": [1054.6, 428.8, 343.42], "scale_to_m": 0.001, "unit": "mm",
@@ -86,8 +84,6 @@ def no_word_rules(monkeypatch):
     def _read(*a, **k):
         raise AssertionError("a word rule read the user's words on a part Opus owns")
     monkeypatch.setattr(fk, "words_reading", _read)
-    monkeypatch.setattr(sw, "read_setup_words", _read)
-    monkeypatch.setattr(gc, "user_stated_flow_axes", _read)
 
 
 def _named(facts: dict, opus: dict | None, words: str = "") -> dict:
@@ -131,32 +127,48 @@ def test_a_part_no_opus_path_owns_keeps_the_word_rules_and_the_fixed_question():
 
 
 # ------------------------------------------------------------------------------- the set-up ----
-def test_from_opus_is_the_said_set_up_in_the_shape_the_check_applies():
-    said = sw.from_opus({"flow_axis": "-x", "flow_axis_said": "the nose points +x", "up_axis": "+z",
-                         "grounded": True, "said": "on the ground, z up"})
-    assert (said.flow_axis, said.flow_said) == ("-x", "the nose points +x")
-    assert (said.up_axis, said.grounded, said.ground_said) == ("+z", True, "on the ground, z up")
-    assert sw.from_opus({}) == sw.SetupWords() and sw.from_opus(None) == sw.SetupWords()
 
 
 def test_on_opus_s_part_the_nose_in_the_words_is_not_read_by_rule(no_word_rules):
-    """'the nose points +x' typed on Opus's part: no pattern turns it into a direction; the measured length proposes
-    (and asks), until Opus sets it."""
+    """'the nose points +x' typed on Opus's part: no pattern turns it into a direction, and no length of the part does."""
     p = gc._proposal(copy.deepcopy(CAR), dict(VISION), words="the nose points +x", opus={})
-    assert p["flow_axis_by"] != "words" and p["flow_axis_guessed"]
+    assert p["flow_axis"] == p["up_axis"] == "" and p["grounded"] is None
 
 
-def test_on_opus_s_part_the_direction_and_ground_opus_set_are_applied_as_the_user_s(no_word_rules):
+def test_on_opus_s_part_what_an_older_plan_s_record_has_of_the_user_s_words_is_still_read(no_word_rules):
     opus = {"flow_axis": "-x", "flow_axis_said": "the nose points +x", "grounded": True,
             "grounded_said": "it sits on the ground"}
     p = gc._proposal(copy.deepcopy(CAR), dict(VISION), words="", opus=opus)
-    assert p["flow_axis"] == "-x" and p["flow_axis_by"] == "words" and not p["flow_axis_check"]
-    assert p["grounded"] is True and p["grounded_by"] == "words"
+    assert p["flow_axis"] == "-x" and p["grounded"] is True and p["reference_length_mm"] == 1054.6 and not p["up_axis"]
 
 
-def test_a_part_no_opus_path_owns_still_reads_the_nose_from_the_words():
-    p = gc._proposal(copy.deepcopy(CAR), None, words="nose towards +x, on the ground")
-    assert p["flow_axis"] == "-x" and p["flow_axis_by"] == "words"
+def _by_the_old_rules(record: dict) -> dict:
+    """The same record as a version before this one stored it: the shape rules' up, direction, ground and far field in it."""
+    old = {**record["proposal"], "flow": "external", "up_axis": "+z", "up_axis_confidence": 0.8, "flow_axis": "+x", "flow_axis_guessed": True,
+           "grounded": True, "reference_length_mm": 1054.6, "extents": {"upstream": 5.0, "downstream": 10.0, "lateral": 5.0, "vertical": 5.0},
+           "notes": ["The flow is proposed along +x: its longest side. Please confirm it on the picture.", "The file states no unit."]}
+    return {**record, "proposal": old}
+
+
+@pytest.mark.parametrize("opus", [{}, {"flow": "external", "analysis": "external"}])
+def test_what_the_old_shape_rules_left_in_a_stored_check_counts_for_nothing(store, opus):
+    record = _by_the_old_rules(_named(CAR, opus))
+    store({gc.OPUS_STAGE: opus, "scout.json": record})
+    p = gc.served_for_opus(SID, record)["proposal"]
+    assert p["up_axis"] == p["flow_axis"] == "" and p["grounded"] is None and p["reference_length_mm"] is None
+    assert "extents" not in p and p["notes"] == ["The file states no unit."]
+    from meshpipeline.application import card_part as CARD
+    stage = CARD.stage_of(SID)
+    assert not stage.get("up_axis") and not stage.get("flow_axis") and stage.get("grounded") is None
+
+
+def test_the_user_s_own_words_in_an_older_record_and_a_typed_length_still_count(store):
+    opus = {"flow_axis": "-x", "up_axis": "+z", "grounded": False}
+    record = _by_the_old_rules(_named(CAR, opus))
+    record["proposal"].update(reference_length_mm=900.0, reference_length_typed=True)
+    store({gc.OPUS_STAGE: opus, "scout.json": record})
+    p = gc.served_for_opus(SID, record)["proposal"]
+    assert (p["up_axis"], p["flow_axis"], p["grounded"], p["reference_length_mm"]) == ("+z", "-x", False, 900.0)
 
 
 # ------------------------------------------------------------------------ the marker and restage ----
@@ -170,10 +182,10 @@ def test_the_marker_follows_whether_opus_owns_the_part(store):
 
 def test_a_stage_named_under_the_word_rules_is_drawn_again_without_them_once_opus_owns_it(store, monkeypatch):
     s = store({"scout.json": _named(CAR, None, words="nose towards +x")})
-    assert s.json("scout.json")["proposal"]["flow_axis_by"] == "words"
+    assert s.json("scout.json")["proposal"]["flow_axis"] == ""        # (no rule reads a direction from words either)
     assert gc.sync_opus_stage(SID, True) is True
     again = s.json("scout.json")
-    assert again["opus_stage"] == {} and again["proposal"]["flow_axis_by"] != "words"
+    assert again["opus_stage"] == {} and again["proposal"]["flow_axis"] == ""
     assert gc.sync_opus_stage(SID, True) is False              # in step: nothing drawn twice
 
 
@@ -193,7 +205,7 @@ def test_the_naming_on_opus_s_part_hands_the_rules_no_words(store, monkeypatch):
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
     monkeypatch.setattr(gc, "read_check", lambda sid: stored)
     landed = gc._name(session_id=SID, owner_id="alice", purpose_text="it's internal flow, CFD", interpretation=None)
-    assert seen == {"model": "", "rules": ""}
+    assert seen["model"] == "" and not seen["rules"]
     assert landed["opus_stage"] == {} and landed["proposal"]["flow_kind"]["by"] != "words"
     assert "question" not in landed["proposal"]["flow_kind"]
     assert s.json(gc.OPUS_STAGE) == {}
@@ -223,33 +235,7 @@ def test_the_flow_naming_keeps_the_parts_checklist_only_off_opus_s_part(store, m
     assert kept == ([] if owned else [SID])
 
 
-# ------------------------------------------------------------------------------- Opus's tool ----
-@pytest.fixture
-def opus_turn(monkeypatch):
-    from meshpipeline.application import card_rule as CR
-    from meshpipeline.engineer.ws_tools import stage_flow as T
-
-    def _said(text: str):
-        monkeypatch.setattr(CR, "quoted", lambda session, said: "" if said and said in text
-                            else "`said` must be the user's own words from this message")
-        return SimpleNamespace(session_id=SID, t={})
-    return T, _said
-
-
-def test_the_tool_is_registered_for_the_lead_s_talk():
-    import importlib
-    import pkgutil
-
-    from meshpipeline.engineer import ws_registry as WR
-    from meshpipeline.engineer import ws_tools
-    from meshpipeline.engineer.ws_tools import stage_flow
-    assert "stage_flow" in [m.name for m in pkgutil.iter_modules(ws_tools.__path__)]     # load_all loads it
-    if WR.registered("set_stage_flow") is None:      # (another test cleared the registry)
-        importlib.reload(stage_flow)
-    got = WR.registered("set_stage_flow")
-    assert got is not None and "talk" in got.lists and "lead" in got.roles
-
-
+# ------------------------------------------------------------------------------- the flow that is set ----
 def test_the_flow_that_is_set_is_what_the_check_draws_whatever_it_read(store, no_word_rules):
     s = store({"scout.json": _named(BAR, {}), gc.OPUS_STAGE: {}})
     assert s.json("scout.json")["proposal"]["flow_kind"]["kind"] == fk.UNDECIDED
@@ -257,50 +243,6 @@ def test_the_flow_that_is_set_is_what_the_check_draws_whatever_it_read(store, no
         assert PLAN.set_analysis(SID, to, said="it's internal flow", why="x")
         record = s.json("scout.json")["proposal"]["flow_kind"]
         assert record["kind"] == kind and record["by"] == "opus" and record["rule"] == "FLOW-10"
-
-
-def test_opus_sets_the_direction_from_the_nose_the_user_names(store, opus_turn, no_word_rules):
-    s = store({"scout.json": _named(CAR, {}), gc.OPUS_STAGE: {}})
-    PLAN.set_analysis(SID, PLAN.EXTERNAL)
-    T, said = opus_turn
-    out = T.set_stage_flow(said("the nose points +x"), {"said": "the nose points +x", "why": "air meets the nose",
-                                                         "flow_direction": "-x"})
-    assert out["kept"]
-    proposal = s.json("scout.json")["proposal"]
-    assert proposal["flow_axis"] == "-x" and proposal["flow_axis_by"] == "words"
-
-
-def test_set_before_the_naming_lands_the_naming_applies_it(store, opus_turn):
-    s = store({"scout.json": {"status": "scouted", "named": False, "facts": BAR}})
-    PLAN.set_analysis(SID, PLAN.EXTERNAL)
-    T, said = opus_turn
-    assert T.set_stage_flow(said("it blows along +y"), {"said": "it blows along +y", "why": "x",
-                                                        "flow_direction": "+y"})["kept"]
-    assert (s.json(gc.OPUS_STAGE)["flow"], s.json(gc.OPUS_STAGE)["flow_axis"]) == ("external", "+y")
-
-
-@pytest.mark.parametrize("args,refusal", [
-    ({"said": "not their words", "why": "x", "up_axis": "+z"}, "user's own words"),
-    ({"said": "the wind", "why": "x"}, "nothing to set"),
-    ({"said": "the wind", "why": "x", "up_axis": "+z", "flow_direction": "-z"}, "along the up axis"),
-])
-def test_the_tool_refuses_what_it_cannot_set(store, opus_turn, args, refusal):
-    s = store({})
-    PLAN.set_analysis(SID, PLAN.EXTERNAL)
-    was = s.json(gc.OPUS_STAGE)
-    T, said = opus_turn
-    assert refusal in T.set_stage_flow(said("the wind"), args)["refused"] and s.json(gc.OPUS_STAGE) == was
-
-
-def test_the_tool_refuses_on_a_flow_through_the_part_and_during_a_run(store, opus_turn):
-    T, said = opus_turn
-    store({})
-    PLAN.set_analysis(SID, PLAN.INTERNAL)
-    args = {"said": "the wind", "why": "x", "flow_direction": "+x"}
-    assert "set_route" in T.set_stage_flow(said("the wind"), args)["refused"]
-    PLAN.set_analysis(SID, PLAN.EXTERNAL)
-    running = SimpleNamespace(session_id=SID, t={"running": True})
-    assert "run" in T.set_stage_flow(running, args)["refused"]
 
 
 # ------------------------------------------------------------------------ the upload's marker ----

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import cfd_wall as CW
@@ -223,7 +224,7 @@ def _session(tmp_path, monkeypatch, kind="faces", stage="wall surface"):
 
 def test_opus_wraps_and_is_told_to_say_so(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch)
-    got = s._t_fix_spot({"how": "wrap", "why": "the gaps are smaller than the cells"}, None)
+    got = s._t_fix_spot({**SAID, "how": "wrap", "why": "the gaps are smaller than the cells"}, None)
     assert got["set"] == "C1" and "wrapped" in got["tell_the_user"] and s.t["spot_next"], got
     assert s.s["controls"][0]["base"] == "b1"
 
@@ -251,10 +252,10 @@ def test_faces_the_step_died_on_that_could_not_be_read_are_told(tmp_path, monkey
 
 def test_a_way_that_cannot_run_there_is_refused_with_the_fact(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch, kind="join")
-    got = s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    got = s._t_fix_spot({**SAID, "how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     assert "stopped before any face was meshed" in got["refused"] and not s.s["controls"]
     s.s["builds"]["b2"] = {"ok": True}
-    assert "refused" in s._t_fix_spot({"how": "repair", "why": "x"}, None)
+    assert "refused" in s._t_fix_spot({**SAID, "how": "repair", "why": "x"}, None)
 
 
 def test_opus_sends_the_cad_to_repair_when_the_run_is_over(tmp_path, monkeypatch):
@@ -266,7 +267,7 @@ def test_opus_sends_the_cad_to_repair_when_the_run_is_over(tmp_path, monkeypatch
     monkeypatch.setattr(CR, "_write", lambda sid, r: box.update(row=r) or True)
     monkeypatch.setattr(CR, "push_changed", lambda sid: None)
     s = _session(tmp_path, monkeypatch)
-    got = s._t_fix_spot({"how": "repair", "why": "two holes by the nose"}, None)
+    got = s._t_fix_spot({**SAID, "how": "repair", "why": "two holes by the nose"}, None)
     assert got["set"] == "repair" and "spot_next" not in s.t
     assert box["row"]["state"] == CR.APPROVED and box["row"]["repair_next"] == "two holes by the nose"
     back = CR.repair_again("sid", box["row"]["repair_next"], job_id="j")
@@ -372,15 +373,15 @@ def test_open_edges_name_the_face_meshed_in_part_and_a_rim_of_the_body(block):
 
 def test_a_script_that_fails_leaves_the_place_to_try_again(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch)
-    s._t_fix_spot({"how": "script", "faces": ["F1"], "code": "1/0", "why": "x"}, None) if picture_jail.available()[0] \
-        else s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    s._t_fix_spot({**SAID, "how": "script", "faces": ["F1"], "code": "1/0", "why": "x"}, None) if picture_jail.available()[0] \
+        else s._t_fix_spot({**SAID, "how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     first = {**s.s["controls"][0], "how": "script"}
     b2 = tmp_path / "builds" / "b2"
     b2.mkdir()
     CW.fix_stopped(b2, [first], "ZeroDivisionError")
     s.s["builds"]["b2"] = {"ok": False, "controls": list(s.s["controls"])}
     assert "ZeroDivisionError" in s._spot_of("b2")["your_last_fix_stopped"]
-    s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    s._t_fix_spot({**SAID, "how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     assert [(c["how"], c["base"]) for c in s.s["controls"]] == [("remesh", "b1")]
 
 
@@ -505,20 +506,20 @@ def test_a_fix_silent_for_as_long_as_the_whole_wall_took_is_stopped(tmp_path):
 
 def test_a_remesh_that_got_stuck_leaves_the_kept_wall_and_its_place(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch)
-    s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
+    s._t_fix_spot({**SAID, "how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)
     b2 = tmp_path / "builds" / "b2"
     b2.mkdir()
     CW.fix_stopped(b2, s.s["controls"], "no progress for 26 minutes", how="remesh")
     s.s["builds"]["b2"] = {"ok": False}
     assert "26 minutes" in s._spot_of("b2")["your_last_fix_stopped"]
-    s._t_fix_spot({"how": "again", "faces": ["F1"], "by": "meshadapt", "why": "x"}, None)
+    s._t_fix_spot({**SAID, "how": "again", "faces": ["F1"], "by": "meshadapt", "why": "x"}, None)
     assert [(c["mesher"], c["base"]) for c in s.s["controls"]] == [("meshadapt", "b1")]
 
 
 def test_a_stop_past_the_wall_is_not_fixed_as_a_wall(tmp_path, monkeypatch):
     s = _session(tmp_path, monkeypatch, stage="layers")
-    assert s._t_fix_spot({"how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)["refused"]
-    got = s._t_fix_spot({"how": "wrap", "why": "the slots do not matter"}, None)       # (a wrap starts the wall anew)
+    assert s._t_fix_spot({**SAID, "how": "size", "faces": ["F1"], "size_mm": 1, "why": "x"}, None)["refused"]
+    got = s._t_fix_spot({**SAID, "how": "wrap", "why": "the slots do not matter"}, None)       # (a wrap starts the wall anew)
     assert got["set"] and not s.s["controls"][0].get("base") and not s.t["spot_next"]
 
 

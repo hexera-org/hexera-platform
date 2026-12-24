@@ -107,8 +107,9 @@ def row_of(bid: str, rec: Mapping[str, Any], lines: list[Mapping[str, Any]]) -> 
     }.items() if v not in (None, "", [], {})}
 
 
-def building_of(s: Mapping[str, Any], t: Mapping[str, Any], bid: str) -> dict[str, Any]:
-    """The build starting now: what it tries, why, and what Opus expects of it - Opus's own words from its decision."""
+def building_of(s: Mapping[str, Any], t: Mapping[str, Any], bid: str, fix: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """The build starting now: what it tries, why, and what Opus expects of it - Opus's own words from its decision; `fix`: what
+    the user reads beside it (contracts/fix_words)."""
     builds = _m(s.get("builds"))
     before = next((_m(builds.get(b)) for b in reversed(t.get("builds") or [])), {})
     had = {json.dumps({k: v for k, v in c.items() if k != "id"}, sort_keys=True, default=str)
@@ -117,7 +118,7 @@ def building_of(s: Mapping[str, Any], t: Mapping[str, Any], bid: str) -> dict[st
            if json.dumps({k: v for k, v in c.items() if k != "id"}, sort_keys=True, default=str) not in had]
     decided: dict[str, Any] = next((d for d in reversed(t.get("decisions") or []) if d.get("action") == "rebuild"), {}) if before else {}
     return {k: v for k, v in {
-        "build": bid, "started_at": round(time.time(), 3), "engine": s.get("engine"), "why": t.get("rebuild_why"),
+        "build": bid, "started_at": round(time.time(), 3), "engine": s.get("engine"), "why": t.get("rebuild_why"), "fix": dict(fix or {}),
         "what_is_off_now": decided.get("how_far_off"), "expected_gain": decided.get("likely_gain"),
         "expected_time": decided.get("build_time"),
         "changed_commands": [{k: v for k, v in c.items() if k not in ("id", "sources", "code")} for c in new] if before

@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+from tests.engine_workspaces import FLOW_RECORD, with_flow_set
 from tests.unit.engines.test_count_sets_sizes import _box_stl, _pipe
 
 from meshpipeline.application import card_form as CF
@@ -17,7 +18,7 @@ from meshpipeline.engines.snappy import snappy_runner as R
 
 SCENE = {"parts": [{"id": "P1"}], "edges": [], "faces": [{"id": "F1", "parts": ["P1"]}]}
 SIZE = {"id": "S", "op": "size", "where": ["all"], "size_mm": 12.0}
-FAR = {"id": "D", "op": "domain", "far_cell_mm": 90.0, "unit": "mm"}
+FAR = {"id": "D", "op": "domain", "far_cell_mm": 90.0}
 
 
 def _round(cls, tmp_path, monkeypatch, controls):
@@ -28,7 +29,8 @@ def _round(cls, tmp_path, monkeypatch, controls):
     route, applied = cls(ws / F.SURFACE), []
     monkeypatch.setattr(route, "_stage", lambda *a: "", raising=False)
     (tmp_path / "scene.json").write_text(json.dumps(SCENE))
-    got, _strategy = route._configure(tmp_path, ws, {"scene": str(tmp_path / "scene.json")}, controls, applied, [])
+    (ws / "far_field_request.json").write_text(json.dumps(FLOW_RECORD))
+    got, _strategy = route._configure(tmp_path, ws, {"scene": str(tmp_path / "scene.json")}, with_flow_set(controls), applied, [])
     assert got.get("success"), got
     return ws, {r["id"]: r for r in applied}
 

@@ -13,6 +13,7 @@ import pytest
 
 pytest.importorskip("gmsh")
 
+from tests.engine_workspaces import with_flow_set  # noqa: E402
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
 from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply, session  # noqa: E402
 from tests.unit.engineer.test_settable_is_what_the_routes_do import FLOWS, RUN, plate  # noqa: E402, F401
@@ -53,12 +54,12 @@ def _plain(x):
 
 @pytest.mark.parametrize("mesher", FLOWS, ids="-".join)
 def test_a_flow_mesher_makes_what_was_set_last_alone(mesher, tmp_path, monkeypatch):
-    wrong = []
+    wrong, whole = [], with_flow_set if mesher[1] == "external" else list
     for first, second in AGAIN:
         both = [{"id": "C1", **first}, {"id": "C2", **second}]
         assert CF.effective(both) == [both[1]]                        # (what the card shows)
-        got = _plain(RUN[mesher](CTL.in_force(both), tmp_path, monkeypatch)[0])
-        if got != _plain(RUN[mesher]([both[1]], tmp_path, monkeypatch)[0]):
+        got = _plain(RUN[mesher](whole(CTL.in_force(both)), tmp_path, monkeypatch)[0])
+        if got != _plain(RUN[mesher](whole([both[1]]), tmp_path, monkeypatch)[0]):
             wrong.append(second)
     assert not wrong, wrong
 

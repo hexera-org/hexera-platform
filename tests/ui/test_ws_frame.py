@@ -834,7 +834,7 @@ def _fea_check(bodies: int = 9) -> dict:
     the check clean, the assembly's record still to come): the server's own view (application/fea_check)."""
     from meshpipeline.application import fea_check
     view = fea_check.fea_view({"solids": bodies, "source_format": "step", "file_name": "assembly_9.stp",
-                               "validity": {"clean": True, "summary": "The geometry is clean."}})
+                               "validity": {"clean": True, "summary": "No problem found so far."}})
     return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "proposal": {
         "part": "ASM9", "input_kind": "body-surface", "size_mm": [1000.0, 500.0, 500.0], "unit": "mm",
         "unit_basis": "file_declared", "notes": [], "openings": [], "faces": [], "holes": []}, "fea": view}

@@ -54,9 +54,11 @@ def test_a_half_model_keeps_its_symmetry_plane(box, extra):
 
 
 def test_the_ground_is_not_a_half_models_cut():
-    errs = ms.setup_errors(_ext(("turbine", "wall"), ("ground", "wall"), ("farfield", "farfield"),
-                                ("symmetry", "symmetry")), _facts(TURBINE), {})
+    both = _ext(("turbine", "wall"), ("ground", "wall"), ("farfield", "farfield"), ("symmetry", "symmetry"))
+    errs = ms.setup_errors(both, _facts(TURBINE), {"up_axis": "+z"})
     assert len(errs) == 1 and "the bottom it stands on" in errs[0]
+    # (which side is the bottom is not known while nobody has said which way is up: +z is not taken for it)
+    assert ms.setup_errors(both, _facts(TURBINE), {}) == []
     # the same turbine without a ground: its base can carry the plane (the engine's own call)
     assert ms.setup_errors(_ext(("turbine", "wall"), ("farfield", "farfield"), ("symmetry", "symmetry")),
                            _facts(TURBINE), {}) == []

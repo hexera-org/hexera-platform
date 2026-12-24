@@ -37,7 +37,8 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from meshpipeline.engines.ground_plane import DEFAULT_FLOOR
+from meshpipeline.engines.far_field import flow_axis_of
+from meshpipeline.engines.ground_plane import UpNotSet
 
 #: The plan's "wake" field when it says nothing: on, four wake lengths downstream in three graded
 #: boxes, the finest one level coarser than the wall, starting a tenth of the body's length
@@ -137,11 +138,19 @@ def wake_knobs(raw: object) -> dict:
 
 @dataclass(frozen=True)
 class WakeRequest:
-    """What a renderer needs to plan the wake: the plan's knobs, the declared flow axis (None:
-    read from where the domain has the most room) and the stated reference length."""
+    """What a renderer needs to plan the wake: the plan's knobs, the way the flow runs and the stated reference length."""
     knobs: object = None
     flow_axis: str | None = None
     ruler_m: float | None = None
+
+
+def wake_of(workspace, strategy: dict | None) -> WakeRequest:
+    """THE WAKE A CASE ROUND A BODY REFINES, on every mesher that lays boxes for it (CFDREQ-28 x PLAN-cfd-7): the plan's knobs,
+    and the way the flow runs and the reference length from the case's one record of them (hexcore.flow_round)."""
+    from meshpipeline.engines.workspace_facts import read_far_field_request
+    req, plan = read_far_field_request(workspace) or {}, strategy or {}
+    return WakeRequest(knobs=plan.get("wake"), flow_axis=req.get("flow_axis"),
+                       ruler_m=plan.get("reference_length_m") or req.get("reference_length_m"))
 
 
 @dataclass(frozen=True)
@@ -220,22 +229,6 @@ def _mm(m: float) -> str:
     return f"{m * 1000:.3g} mm" if m < 1.0 else f"{m:.3g} m"
 
 
-def _flow_of(flow_axis: str | None, body_min, body_max, domain_min, domain_max) -> tuple[int, int]:
-    """(axis, sign) of the flow: the declared one, else the side of the body with the most
-    domain behind it - every far-field sizing puts the most room downstream."""
-    if flow_axis and str(flow_axis).strip():
-        from meshpipeline.engines.far_field import flow_axis_of
-        return flow_axis_of(flow_axis)
-    best, out = -1.0, (0, 1)
-    for i in range(3):
-        for sign in (1, -1):
-            room = (float(domain_max[i]) - float(body_max[i]) if sign > 0
-                    else float(body_min[i]) - float(domain_min[i]))
-            if room > best + 1e-12:
-                best, out = room, (i, sign)
-    return out
-
-
 def wake_scale(body_min, body_max, axis: int, ruler_m: float | None) -> float:
     """The wake length: the stated reference length, the body's length along the flow, or its
     smaller cross-flow size (a rotor or propeller disc facing the flow), whichever is largest."""
@@ -263,7 +256,7 @@ def level_for_cells(base_cell: float, length_m: float, cells: float) -> int:
 
 def _tiers(*, finest: int, n: int, length: float, start: float, body_min, body_max,
            domain_min, domain_max, axis: int, sign: int, scale: float, base_cell: float,
-           grounded: bool, floor: tuple[int, str] = DEFAULT_FLOOR,
+           grounded: bool, floor: tuple[int, str] | None = None,
            near_reach: float = 0.0) -> list[WakeTier]:
     ext = [float(body_max[i]) - float(body_min[i]) for i in range(3)]
     trailing = float(body_max[axis]) if sign > 0 else float(body_min[axis])
@@ -287,7 +280,7 @@ def _tiers(*, finest: int, n: int, length: float, start: float, body_min, body_m
                 continue
             grow = WAKE_PAD * ext[j] + WAKE_SPREAD * reach + WAKE_EDGE_CELLS * cell
             lo[j], hi[j] = float(body_min[j]) - grow, float(body_max[j]) + grow
-            if grounded and j == int(floor[0]):
+            if grounded and floor is not None and j == int(floor[0]):
                 # the body stands on the floor: so does its wake (the floor follows the up axis)
                 if floor[1] == "min":
                     lo[j] = float(domain_min[j])
@@ -317,7 +310,7 @@ def _tiers(*, finest: int, n: int, length: float, start: float, body_min, body_m
 def plan_wake(*, body_min, body_max, domain_min, domain_max, flow_axis: str | None,
               base_cell: float, surface_level: int, budget_cells: float, knobs: object = None,
               ruler_m: float | None = None, grounded: bool = False,
-              floor: tuple[int, str] = DEFAULT_FLOOR,
+              floor: tuple[int, str] | None = None,
               body_cells: float | None = None,
               share: float = WAKE_BUDGET_SHARE) -> WakePlan:
     """The wake's boxes for this body, domain and mesh. `base_cell` is the background cell the
@@ -327,7 +320,9 @@ def plan_wake(*, body_min, body_max, domain_min, domain_max, flow_axis: str | No
     paid for: over that they are cut - first shorter by half, then one level coarser,
     alternately - until they fit, and each cut is recorded."""
     kn = wake_knobs(knobs)
-    axis, sign = _flow_of(flow_axis, body_min, body_max, domain_min, domain_max)
+    axis, sign = flow_axis_of(flow_axis)
+    if grounded and floor is None:
+        raise UpNotSet("the body stands on the ground, but which way is up is not set")
     scale = wake_scale(body_min, body_max, axis, ruler_m)
     allowance = max(0.0, float(share) * float(budget_cells))
     if body_cells is not None and _is_num(body_cells):

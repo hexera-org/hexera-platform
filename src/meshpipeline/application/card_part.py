@@ -7,8 +7,8 @@
 #   per revision, taken again when the record or the check moves on (application/card_press), so what is drawn, what is
 #   pressed and what runs are the same. No HTTP, no database, no model.
 # Collaborates with: application/plan_record.py, engineer/ws_tools/stage_inputs.py (the openings), application/card_form.py
-#   (the form, its checks), application/card_press.py (draws, saves and presses), engines/far_field.py (the default
-#   margins), agents/intake/approval.engineer_payload (takes run_of).
+#   (the form, its checks), application/card_press.py (draws, saves and presses), engines/far_field.py (what a body length
+#   is), agents/intake/approval.engineer_payload (takes run_of).
 from __future__ import annotations
 
 import logging
@@ -37,6 +37,8 @@ CHOOSE = "Choose"
 ASSUMED = "assumed"
 #: ... one the mesher picks by itself: where the build may come to another number, and where only the build finds it
 ABOUT, LATER = "assumed, about", "set while it builds"
+#: a distance of the far field nobody has set: none is put in its place
+NOT_YET = "not set yet"
 #: the wall no layers command names, on a mesher that lays each on its own faces
 REST = "Rest of the wall"
 #: far-field margin (engines/far_field) -> its row
@@ -54,6 +56,15 @@ PLAN_OF_OTHER = "The plan on this card is for {had}, and the part is set for {no
 #: a far field set so small that the part blocks much of the flow (tight)
 TIGHT = "The part can block {much} of the flow in this far field. Under {usual} is usual."
 SET_UNIT = "Choose the file's unit. Proceed opens then."
+#: how the flow meets the part, while some of it is not set
+FLOW_WORDS = {"part.up": "which way is up", "flow.direction": "the way the flow runs", "ground": "whether the part stands on the ground",
+              "domain": "how far the far field reaches"}
+SET_FLOW = "Not set yet: {what}. Ask Opus in the chat, or set it on the card. Proceed opens then."
+SET_FLOW_HERE = "Not set yet: {rows}. Ask Opus in the chat, or set it here. Proceed opens then."
+OPUS_SET_FLOW = ("nobody has set {what}. Set all of it now, in this turn, from the pictures of the part, what was measured and the user's "
+                 "words (set_flow, set_ground, set_domain), each with its reason, and give the plan again; ask the user only for what "
+                 "you cannot tell from these")
+RUNS_INTO_GROUND = "The flow runs along {axis} and up is {up}: it would run into the ground. Change one of them."
 
 
 @dataclass(frozen=True)
@@ -88,6 +99,11 @@ def _choices(value: Any, options: tuple) -> tuple[Any, list[dict[str, Any]]]:
     return "", [{"value": "", "label": CHOOSE}, *allowed]
 
 
+def _asks(row: dict[str, Any]) -> dict[str, Any]:
+    """{"asks": True} on a row of the flow that has no value yet: Proceed waits for it, and the page knows it by itself."""
+    return {"asks": True} if row["value"] in ("", None) else {}
+
+
 def stage_of(session_id: str) -> dict[str, Any]:
     """The part as measured, for the flow that is set, with what Opus and the user set; {} on FEA or with no flow set.
     Never raises."""
@@ -101,7 +117,7 @@ def stage_of(session_id: str) -> dict[str, Any]:
 
 #: of the measured part, what the card's rows and its run are made from
 _STAGE = ("part", "input_kind", "flow", "openings", "seed_point_mm", "size_mm", "scale_to_m", "up_axis", "flow_axis",
-          "flow_axis_by", "grounded", "reference_length_mm", "reference_length_typed", "air_region", "leaks", "perforated_answer")
+          "grounded", "floor_share", "reference_length_mm", "reference_length_typed", "air_region", "leaks", "perforated_answer")
 #: what the user or Opus can say about the part (the record's inputs, or a field of the record itself): one nobody said is
 #: marked as assumed on its row
 _SAID = {AIR: "air_region", HOLES: "holes_answer", GAPS: "leaks"}
@@ -121,7 +137,7 @@ def part_of(session_id: str) -> dict[str, Any]:
     unit, inputs = bound_unit(sid) or {}, record.get(INPUTS) or {}
     held = {k: stage[k] for k in _STAGE if stage.get(k) is not None}
     if held:
-        held["said"] = [*(k for k, field in _SAID.items() if inputs.get(field) is not None), *([UP] if record.get("up_axis") else [])]
+        held["said"] = [k for k, field in _SAID.items() if inputs.get(field) is not None]
         if isinstance(stage.get("perforated"), dict):
             held["perforated"] = str(stage["perforated"].get("kind") or "plate")
     got = {"analysis": PLAN.analysis(record), "unit": str(unit.get("unit") or ""),
@@ -203,10 +219,11 @@ def _confirmed(session_id: str) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------------------------------ the rows
-def part_rows(part: dict[str, Any], *, editable: bool = True, axis: str = "", up: str = "") -> list[dict]:
+def part_rows(part: dict[str, Any], *, editable: bool = True, axis: str = "", up: str = "",
+              up_why: dict[str, Any] | None = None) -> list[dict]:
     """The rows of the part as the card holds it (part_of): its unit always (`editable`: not once it was meshed in it),
     marked while it is the check's guess; on a flow part the flow, with, of a flow around it, which way is up (`up`: as the
-    plan's ground has it), its air box when the file has one and the reference length (along `axis`), or what the file is and
+    plan's ground has it, with why: `up_why`), its air box when the file has one and the reference length (along `axis`), or what the file is and
     the openings of a flow through it, a perforated plate's answer before them and the gaps it closes after. An opening with
     no role set says so. The holes the run closes that nobody set are one closed line (`fold`), but while the part has too
     few openings for an inlet and an outlet each is asked for."""
@@ -229,13 +246,14 @@ def part_rows(part: dict[str, Any], *, editable: bool = True, axis: str = "", up
     def marked(row: dict) -> dict:
         return row if row["key"] in said else {**row, "assumed": ASSUMED}
     if stage.get("flow") == "external":
-        from meshpipeline.contracts.geometry_fields import UP_AXES, up_or_default
-        row = choice(UP, up or up_or_default(stage.get("up_axis")), tuple((a, a.replace("-", "\u2212")) for a in UP_AXES))
-        rows += [choice(FLOW, "external", FLOWS), row if up else marked(row)]
+        from meshpipeline.contracts.geometry_fields import UP_AXES
+        way_up = choice(UP, up or stage.get("up_axis"), tuple((a, a.replace("-", "\u2212")) for a in UP_AXES))
+        rows += [choice(FLOW, "external", FLOWS), {**way_up, **(up_why or {}), **_asks(way_up)}]
         if isinstance(stage.get("air_region"), dict):
             rows.append(marked(choice(AIR, _answer(stage["air_region"].get("answer"), AIRS), AIRS)))
         if ref := reference_mm(stage, axis):
-            rows.append(_setting(REFERENCE, float(f"{ref:.6g}"), editable=True))
+            size = None if stage.get("reference_length_typed") else _size(stage)      # (the user's own holds whichever way it flows)
+            rows.append({**_setting(REFERENCE, float(f"{ref:.6g}"), editable=True), **({"lengths_mm": _lengths(stage, size)} if size else {})})
         return rows
     # (what the file is says which side of it the fluid is on: a flow around the part takes its outside whatever it is)
     rows += [choice(FILE, stage.get("input_kind"), FILES), choice(FLOW, stage.get("flow"), FLOWS)]
@@ -277,30 +295,26 @@ def _size(stage: dict[str, Any]) -> list[float] | None:
 
 
 def flow_direction(stage: dict[str, Any]) -> str:
-    """The way the flow runs when no command says it: the stage's, else as the mesher takes it - along the length of a
-    long or flat body, else +x."""
-    axis = str(stage.get("flow_axis") or "").lower()
+    """The way the flow runs when no command says it: what an older plan's record has of the user's words, else "" - nothing is
+    read from the shape (Areen, 23 Dec: a wing is wider than it is long, and "literally everything about it was wrong")."""
     from meshpipeline.application.card_form import _FLOWS
-    if axis in _FLOWS:
-        return axis
-    from meshpipeline.contracts.geometry_fields import long_axis
-    along = long_axis(_size(stage) or [])
-    if along and not (stage.get("grounded") and str(stage.get("up_axis") or "+z")[-1:] == along[0]):
-        return "+" + along[0]
-    return "+x"
+    axis = str(stage.get("flow_axis") or "").lower()
+    return axis if axis in _FLOWS else ""
 
 
-def _way_read(stage: dict[str, Any]) -> str:
-    """The mark of a direction nobody set: that it is assumed, and what the check read it from; "" when the user said it."""
-    from meshpipeline.application.external_setup import BY_PICTURES, BY_SHAPE, BY_WORDS
-    by = str(stage.get("flow_axis_by") or "")
-    return "" if by == BY_WORDS else ASSUMED + {BY_SHAPE: ", from the shape", BY_PICTURES: ", from the pictures"}.get(by, "")
+def grounded(form: dict[str, Any] | None, stage: dict[str, Any]) -> bool | None:
+    """Whether the part stands on the ground: as the card has it, else as an older plan's record does; None: nobody said."""
+    row = next((r for r in (form or {}).get("settings") or [] if r.get("key") == "ground"), None)
+    got = row["value"] if row is not None else stage.get("grounded")
+    return got if isinstance(got, bool) else None
 
 
 def reference_mm(stage: dict[str, Any], axis: str = "") -> float | None:
-    """The reference length as the card shows it: the one typed, else the body's own for a flow along `axis`."""
+    """The reference length as the card shows it: the one typed, else the body's own for a flow along `axis`; None while neither
+    it nor the direction is set."""
     typed, size = _positive(stage.get("reference_length_mm")) if stage.get("reference_length_typed") else None, _size(stage)
-    return typed or (None if size is None else _ruler(stage, size, axis or flow_direction(stage))[0])
+    axis = axis or flow_direction(stage)
+    return typed or (None if size is None or not axis else _ruler(stage, size, axis)[0])
 
 
 def _ruler(stage: dict[str, Any], size: list[float], axis: str) -> tuple[float, bool]:
@@ -312,41 +326,58 @@ def _ruler(stage: dict[str, Any], size: list[float], axis: str) -> tuple[float, 
     return FF.ruler_of([0.0] * 3, size, axis, ref), flat
 
 
+def _lengths(stage: dict[str, Any], size: list[float]) -> dict[str, float]:
+    """What a body length is in mm for a flow along x, y and z."""
+    return {a: float(f"{_ruler(stage, size, '+' + a)[0]:.6g}") for a in "xyz"}
+
+
+def _floors(stage: dict[str, Any], size: list[float] | None) -> dict[str, float]:
+    """How far a floor under the part is raised into it, in mm, for each way up that raises it (a part that touches the ground
+    only at points or along lines: engines/ground_contact); {} for a part measured before this was kept."""
+    share = stage.get("floor_share")
+    if not size or not isinstance(share, dict):
+        return {}
+    got = {str(up): _positive(v) for up, v in share.items() if str(up)[1:] in ("x", "y", "z")}
+    return {up: float(f"{v * size['xyz'.index(up[1])]:.4g}") for up, v in got.items() if v}
+
+
 def default_rows(form: dict[str, Any], stage: dict[str, Any]) -> list[dict]:
-    """THE DIRECTION AND THE FAR FIELD THE BUILD USES WHEN NOTHING SET THEM, for a flow around the part: the rows the
-    plan does not have, with the values the platform's one far-field rule gives (engines/far_field), in body lengths,
-    or in the plan's own unit when it set some of the sides in mm; and beside each side, set or not, what a body length
-    is in mm and whether it is above the ground alone. None for a flow through the part."""
+    """WHAT THE PLAN DOES NOT SAY OF A FLOW AROUND THE PART: its direction and whether it stands on the ground, still to be
+    chosen (Opus sets them from the pictures of the part, engineer/flow_setup; an older plan's record may have them), and the far
+    field's sides nobody set, with no number (in body lengths, or in the plan's own unit when it set some of the sides in mm); and
+    beside each side, set or not, what a body length is in mm and whether it is above the ground alone. None for a flow through
+    the part."""
     from meshpipeline.application.card_form import _FLOWS, ABOVE, ABOVE_AND_BELOW, _choice, _setting
-    from meshpipeline.engines import far_field as FF
     have = {r.get("key"): r for r in form.get("settings") or []}
     if stage.get("flow") != "external" or have.get("mesher", {}).get("value") == "shell":
         return []
     rows = []
-    axis = str((have.get("flow.direction") or {}).get("value") or flow_direction(stage))
+    axis, ground = str((have.get("flow.direction") or {}).get("value") or flow_direction(stage)), grounded(form, stage)
     if "flow.direction" not in have:
-        row, read = _setting("flow.direction", axis, editable=True, allowed=[_choice(d, d.replace("-", "\u2212")) for d in _FLOWS]), _way_read(stage)
-        rows.append({**row, "assumed": read} if read else row)
+        value, allowed = _choices(axis, tuple((d, d.replace("-", "\u2212")) for d in _FLOWS))
+        rows.append(row := _setting("flow.direction", value, editable=True, allowed=allowed))
+        row.update(_asks(row))
     if "ground" not in have:
-        rows.append(_setting("ground", bool(stage.get("grounded")), editable=True,
-                             allowed=[_choice(True, "Yes"), _choice(False, "No")]))
+        yes_no = [_choice(True, "Yes"), _choice(False, "No")]
+        rows.append(row := _setting("ground", ground if ground is not None else "", editable=True,
+                                    allowed=yes_no if ground is not None else [_choice("", CHOOSE), *yes_no]))
+        row.update(_asks(row))
     size = _size(stage)
-    if size is None:
-        return rows
-    ruler, flat = _ruler(stage, size, axis)
+    if floors := _floors(stage, size):
+        stands = next((r for r in rows if r["key"] == "ground"), None)
+        if stands is None:
+            rows.append(stands := {"key": "ground"})
+        stands["floor_mm"] = floors
     in_mm = any(have.get(key, {}).get("unit") == "mm" for _k, key in _MARGINS)
-    ground = bool((have.get("ground") or {}).get("value", stage.get("grounded")))
-    margins = FF.own_margins([0.0] * 3, size, axis, ruler, flat=flat, up_axis=stage.get("up_axis"), floor=ground)
-    lengths = {a: float(f"{_ruler(stage, size, '+' + a)[0]:.6g}") for a in "xyz"}
-    for name, key in _MARGINS:
+    lengths = _lengths(stage, size) if size else {}
+    for _name, key in _MARGINS:
         unit = have[key].get("unit") if key in have else "mm" if in_mm else "body lengths"
-        beside = {**({"lengths_mm": lengths} if unit != "mm" else {}),
+        beside = {**({"lengths_mm": lengths} if unit != "mm" and lengths else {}),
                   **({"label": ABOVE if ground else ABOVE_AND_BELOW} if key == "domain.top" else {})}
         if key in have:
             rows.append({"key": key, **beside})
             continue
-        value = float(f"{margins[name] * ruler:.4g}") if in_mm else margins[name]
-        rows.append({**_setting(key, value, editable=True, unit=unit), **beside})
+        rows.append({**_setting(key, None, editable=True, unit=unit), **beside, "assumed": NOT_YET, "asks": True})
     return rows
 
 
@@ -429,20 +460,23 @@ def tight(form: dict[str, Any] | None, stage: dict[str, Any]) -> str:
     box) can block, past the usual limit. It is said and nothing is changed or held back - the user's room is built.
     "" within the limit, or with nothing to say it from."""
     from meshpipeline.engines import far_field as FF
+    from meshpipeline.engines.ground_plane import floor_of
     rows = {r.get("key"): r for r in (form or {}).get("settings") or [] if not r.get("where")}
     size = _size(stage)
-    if stage.get("flow") != "external" or size is None or not all(key in rows for _k, key in _MARGINS):
+    if stage.get("flow") != "external" or size is None or not all(_positive((rows.get(key) or {}).get("value")) for _k, key in _MARGINS):
         return ""
-    axis = str((rows.get("flow.direction") or {}).get("value") or flow_direction(stage))
+    axis, up = str((rows.get("flow.direction") or {}).get("value") or flow_direction(stage)), up_of(form, stage)
+    if not axis or not up:                 # (an older card, or one Opus is still filling: there is no box to say it of)
+        return ""
     ruler = _ruler(stage, size, axis)[0]
     room = {name: (_positive(rows[key].get("value")) or 0.0) / (ruler if rows[key].get("unit") == "mm" else 1.0)
             for name, key in _MARGINS}
-    lo, hi = FF.far_field_box([0.0] * 3, size, room, flow_axis=axis, reference_length_m=ruler,
-                              up_axis=stage.get("up_axis"))
+    lo, hi = FF.far_field_box([0.0] * 3, size, room, flow_axis=axis, reference_length_m=ruler, up_axis=up)
     ax = FF.flow_axis_of(axis)[0]
-    side, vert = FF.side_and_vertical(ax, stage.get("up_axis"))
-    if (rows.get("ground") or {}).get("value"):
-        lo[vert] = 0.0
+    side, vert = FF.side_and_vertical(ax, up)
+    if (rows.get("ground") or {}).get("value") is True:
+        axis_down, end = floor_of(up)
+        (lo if end == "min" else hi)[axis_down] = 0.0 if end == "min" else size[axis_down]
     much = FF.blocked_words(FF.blocked_share(size[side] * size[vert], lo, hi, ax))
     return TIGHT.format(much=much, usual=f"{FF.BLOCKAGE_MAX:.0%}") if much else ""
 
@@ -475,7 +509,8 @@ def live_rows(session: Any, form: dict[str, Any] | None, part: dict[str, Any] | 
         stage = part.get("stage") or {}
         axis = next((str(r.get("value")) for r in form["settings"] if r.get("key") == "flow.direction"), "")
         # (a part that was meshed keeps the unit it was meshed in)
-        return [*part_rows(part, editable=getattr(session, "job_id", None) is None, axis=axis, up=ground_up(form)),
+        return [*part_rows(part, editable=getattr(session, "job_id", None) is None, axis=axis, up=ground_up(form),
+                           up_why=_up_why(form)),
                 *own_rows(form, stage), *default_rows(form, stage)]
     except Exception:  # noqa: BLE001 - the plan's own rows stand
         logger.warning("card part: the part's rows were not read - session=%s", getattr(session, "id", ""),
@@ -491,6 +526,8 @@ def lacks(form: dict[str, Any] | None, part: dict[str, Any] | None) -> list[Held
     to = str((part or {}).get("analysis") or "")
     goal = (form or {}).get("goal") or {}
     out: list[Held] = []
+    if form and to == PLAN.EXTERNAL and goal.get("flow") in (None, "", "external") and (held := _flow_open(form, (part or {}).get("stage") or {})):
+        out.append(held)
     if to in PLAN.RUN_PURPOSE and goal.get("analysis"):
         had = PLAN.OF_FLOW.get(str(goal.get("flow") or ""), PLAN.CFD) if goal["analysis"] == "cfd" else PLAN.FEA
         if had != to and not (had == PLAN.CFD and to != PLAN.FEA):
@@ -504,6 +541,33 @@ def lacks(form: dict[str, Any] | None, part: dict[str, Any] | None) -> list[Held
         out.append(Held("openings", SET_OPENINGS.format(due=due), OPUS_SET_OPENINGS.format(due=due),
                         row=OPENING if stage.get("openings") else ""))
     return out
+
+
+def _flow_open(form: dict[str, Any], stage: dict[str, Any]) -> Held | None:
+    """What is not set yet of how a flow round the part meets it, or cannot be so together (the flow into the ground); None when
+    Proceed can go on it."""
+    from meshpipeline.application.card_form import ABOVE, SETTINGS
+    from meshpipeline.engineer.flow_setup import INTO_GROUND
+    rows = {r.get("key"): r for r in form.get("settings") or []}
+    if stage.get("flow") != "external" or not rows or rows.get("mesher", {}).get("value") == "shell":
+        return None
+    axis, up, ground = str((rows.get("flow.direction") or {}).get("value") or flow_direction(stage)), up_of(form, stage), grounded(form, stage)
+    sides = [key for _k, key in _MARGINS if not _positive((rows.get(key) or {}).get("value"))]
+    if open_ := [*(k for k, v in ((UP, up), ("flow.direction", axis), ("ground", ground)) if v in (None, "")), *sides]:
+        here = [SETTINGS[k][1] for k in open_ if k not in sides]
+        # (the far field's four rows are one thing still to set)
+        here += [SETTINGS[sides[0]][0]] if len(sides) == len(_MARGINS) else [
+            ABOVE if ground and k == "domain.top" else SETTINGS[k][1] for k in sides]
+        names = and_words(list(dict.fromkeys(FLOW_WORDS["domain" if k in sides else k] for k in open_)))
+        return Held("flow setup", SET_FLOW.format(what=names), OPUS_SET_FLOW.format(what=names), row=open_[0],
+                    on_row=SET_FLOW_HERE.format(rows=and_words(here)))
+    if ground and axis[1:] == str(up)[1:]:
+        return Held("flow setup", RUNS_INTO_GROUND.format(axis=axis, up=up), INTO_GROUND.format(letter=axis[1:]), row="flow.direction")
+    return None
+
+
+def and_words(words: list[str]) -> str:
+    return "".join(words) if len(words) < 2 else f"{', '.join(words[:-1])} and {words[-1]}"
 
 
 def drawn(part: dict[str, Any] | None, form: dict[str, Any] | None) -> list[Any]:
@@ -538,7 +602,7 @@ def is_part(op: Any) -> bool:
 
 
 def stage_edits(ops: list[dict[str, Any]]) -> dict[str, Any]:
-    """What checked ops set: {"unit", "flow", "up", "inputs": {input_kind, reference_length_mm, leaks, air_region,
+    """What checked ops set of the part itself (which way is up is the plan's: card_form.actions): {"unit", "flow", "inputs": {input_kind, reference_length_mm, leaks, air_region,
     holes_answer}, "roles": {id: role}}."""
     out: dict[str, Any] = {"inputs": {}, "roles": {}}
     for op in ops:
@@ -551,8 +615,6 @@ def stage_edits(ops: list[dict[str, Any]]) -> dict[str, Any]:
             out["inputs"]["input_kind"] = value
         elif key == REFERENCE:
             out["inputs"]["reference_length_mm"] = _positive(value)
-        elif key == UP:
-            out["up"] = value
         elif key == AIR:
             out["inputs"][_SAID[AIR]] = [v for v, _label in AIRS].index(str(value))
         elif key == HOLES:
@@ -575,11 +637,6 @@ def set_on_record(session_id: str, edits: dict[str, Any], said: str) -> bool:
     if edits.get("flow") and PLAN.set_analysis(sid, PLAN.OF_FLOW[edits["flow"]], said=said,
                                                why="set on the card") is None:
         return False
-    if edits.get("up") and not GC.keep_opus_stage(sid, {**PLAN.read(sid), "up_axis": edits["up"], "up_axis_said": said,
-                                                        "at": round(time.time(), 1)}):
-        return False
-    if edits.get("up") and not (edits["inputs"] or edits["roles"]):
-        PLAN.draw(sid)
     if edits["inputs"] or edits["roles"]:
         held = {**SI._held(sid), **edits["inputs"]}
         openings = {str(k): dict(v) for k, v in (held.get("openings") or {}).items() if isinstance(v, dict)}
@@ -644,15 +701,21 @@ def patches_of(stage: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def around_of(session_id: str) -> dict[str, Any]:
-    """WHAT A STUDY'S OR FAMILY'S BUILD NEEDS OF A FLOW AROUND THE PART, from the plan's record: which way the fluid goes,
-    the typed reference length and which way is up. (Its own commands carry the ground and the far field, as a single
-    run's do; a direction among them stands over this one.)"""
+    """WHAT A STUDY'S OR FAMILY'S BUILD NEEDS OF A FLOW AROUND THE PART, from the plan's record: the typed reference length. (Its
+    own commands carry which way the flow runs, which way is up, the ground and the far field, as a single run's do -
+    engineer/controls.with_the_users; an older plan's record may have the first two.)"""
     stage = stage_of(session_id)
     ref = _positive(stage.get("reference_length_mm")) if stage.get("reference_length_typed") else None
-    up = stage.get("up_axis") or None
+    up, axis = stage.get("up_axis") or None, flow_direction(stage)
     return {"flow_topology": "external", **({"up_axis": up} if up else {}), "far_field": {
-        "flow_axis": flow_direction(stage), **({"reference_length_m": ref / 1000.0} if ref else {}),
+        **({"flow_axis": axis} if axis else {}), **({"reference_length_m": ref / 1000.0} if ref else {}),
         **({"up_axis": up} if up else {})}}
+
+
+def _up_why(form: dict[str, Any] | None) -> dict[str, Any]:
+    from meshpipeline.application.card_form import why_of
+    said = [c for c in (form or {}).get("commands") or [] if c.get("op") == "ground" and c.get("up")]
+    return why_of(said[-1], "up") if said else {}
 
 
 def ground_up(form: dict[str, Any] | None) -> str:
@@ -740,6 +803,8 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
             record["close_leaks_mm"] = _closes(leaks)
     else:
         shown = with_live(form or {"settings": []}, default_rows(form or {}, stage))
+        if held := _flow_open(shown, stage):
+            raise ValueError(held.says)
         rows = {r.get("key"): r for r in shown.get("settings") or [] if not r.get("where")}
         axis = str((rows.get("flow.direction") or {}).get("value") or flow_direction(stage))
         out["flow_axis"] = axis

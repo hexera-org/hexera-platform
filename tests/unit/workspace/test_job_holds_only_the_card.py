@@ -12,12 +12,17 @@ import json
 import uuid
 
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import inspect
 
 from meshpipeline.agents.intake import approval as ap
+from meshpipeline.application import card_form as CF
+from meshpipeline.application import card_part as CARD
+from meshpipeline.application import card_rule as CR
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.persistence.models import ChatSession
 
+from .test_card_part import CAR, LIES, part  # noqa: F401
 from .test_live_card_rule import live  # noqa: F401
 from .test_plan_is_the_card import AROUND, STRESS, THROUGH, _facts, around, chat, stress, through, tube  # noqa: F401
 from .test_study_lead_proceed_route import SID, route  # noqa: F401
@@ -95,6 +100,23 @@ async def test_what_an_older_path_left_behind_never_reaches_the_run(chat, kind):
     assert second == first, {k: (first.get(k), second.get(k)) for k in {*first, *second} if first.get(k) != second.get(k)}
 
 
+@pytest.mark.parametrize("open_", sorted(c["op"] for c in LIES))
+async def test_a_card_with_a_row_still_open_makes_no_job(part, open_):
+    """Nothing is put in the place of what nobody set: Proceed is refused with what is missing, and no run exists."""
+    card = await part.up(CAR, lies=[c for c in LIES if c["op"] != open_])
+    assert not card["can_approve"] and card["missing"] and card["missing_row"]
+    with pytest.raises(HTTPException) as no:
+        await part.live.press()
+    assert "not set" in str(no.value.detail).lower() and part.live.jobs == [], no.value.detail
+    row = CR.front(str(SID))
+    with pytest.raises(ValueError, match="(?i)not set"):
+        CARD.run_of(row["form"], row["part"])
+    # (the same card with all of it set does make one)
+    await part.up(CAR)
+    await part.live.press()
+    assert part.live.jobs == [SID]
+
+
 def test_every_column_a_run_may_read_is_named_with_what_it_is():
     """A column that is gone leaves the list; one that is new is garbage to the test above until it is named here."""
     assert set(GIVES) - set(_columns()) <= {"geometry_source", "geometry_interpretation"}, set(GIVES) - set(_columns())
@@ -158,7 +180,8 @@ def test_what_opus_sets_about_the_part_and_the_run_takes_is_on_the_card(name, fl
     from meshpipeline.application import card_part as CARD
     from meshpipeline.engineer.ws_tools import stage_inputs as SI
     stage, roles = _measured(flow), {"openings": {"1": {"role": "inlet"}, "2": {"role": "outlet"}}}
-    form = {"settings": [{"key": "mesher", "value": "bodyfit"}]}
+    form = {"settings": [{"key": "mesher", "value": "bodyfit"}]} if flow == "internal" else (
+        CF.plan_form({"engine": "bodyfit", "controls": LIES, "card_plan": "Hexahedra round it."}, purpose="cfd", flow=flow))
 
     def both(p):
         part = {"analysis": f"{flow}_cfd", "stage": p, "unit": "mm", "scale_to_m": 0.001}

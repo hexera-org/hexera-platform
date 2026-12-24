@@ -31,7 +31,7 @@ def _check() -> dict:
         "part": "a car body", "input_kind": "solid-body", "flow": "external", "openings": [],
         "size_mm": [4200.0, 1800.0, 1400.0], "seed_point_mm": None, "notes": [],
         # a fraction on purpose: an untouched reference length is confirmed exactly as served
-        "flow_axis": "+x", "flow_axis_guessed": True, "reference_length_mm": 4200.6,
+        "flow_axis": "+x", "up_axis": "+z", "reference_length_mm": 4200.6,
         "extents": {"upstream": 5, "downstream": 10, "lateral": 5, "vertical": 5}, "grounded": True}}
 
 
@@ -72,14 +72,14 @@ def test_a_body_in_a_flow_shows_the_arrow_and_the_box_and_sends_the_far_field_by
       const t = (s) => (root.querySelector(s) || {{}}).textContent;
       return {{pins: h.pins(), ext: h.external(), fellBack: !!window.__fellBack,
                intHidden: root.querySelector('.gc-int').hidden, extHidden: root.querySelector('.gc-ext').hidden,
-               axis: (root.querySelector('.gc-axis') || {{}}).value, guess: !!root.querySelector('.gc-guess'), ref: (root.querySelector('.gc-ref') || {{}}).value,
+               axis: (root.querySelector('.gc-axis') || {{}}).value, ref: (root.querySelector('.gc-ref') || {{}}).value,
                far: [...root.querySelectorAll('.gc-extents label')].map((l) => l.textContent.trim() + ' ' + l.querySelector('input').value).join(' · '), text: root.querySelector('.gc-panel').innerText,
                controls: [...root.querySelectorAll('.gc-panel :is({CONTROLS})')].map(e => e.className || e.tagName)}};
     }})()""")
     assert opened["fellBack"] is False and opened["pins"] == 0 and not [c for c in opened["controls"] if "proceed" in c or "rc-go" in c], opened
     assert opened["ext"]["arrow"] is True and opened["ext"]["box"] is True, opened
     assert opened["intHidden"] is True and opened["extHidden"] is False, opened
-    assert opened["axis"] == "+x" and opened["guess"] is True and opened["ref"] == "4200.6", opened
+    assert opened["axis"] == "+x" and opened["ref"] == "4200.6", opened
     assert opened["far"] == "ahead 5 · behind 10 · sides 5 · above 5" and "On the ground" in opened["text"], opened
 
     # nothing to press: what the check proposed is sent as it was served
@@ -95,16 +95,14 @@ def test_a_body_in_a_flow_shows_the_arrow_and_the_box_and_sends_the_far_field_by
     # carries the new axis, its length and the ground flag - the panel, the arrow and the box follow, and the
     # answer is sent again as an amendment
     moved = _check()
-    moved["proposal"].update(flow_axis="-y", flow_axis_guessed=False, reference_length_mm=1800.0, grounded=False)
+    moved["proposal"].update(flow_axis="-y", reference_length_mm=1800.0, grounded=False)
     redrawn = live.evaluate(f"""(() => {{
       const h = window._vdbg['gstage:{SESSION}'];
-      const before = h.external().actors;
       window.__stage.update({json.dumps(moved)});
       const root = document.getElementById('gstage-{SESSION}');
-      return {{before, after: h.external().actors, ext: h.external(),
+      return {{ext: h.external(),
                axis: root.querySelector('.gc-axis').value, ref: root.querySelector('.gc-ref').value}};
     }})()""")
-    assert redrawn["before"] == 3 and redrawn["after"] == 2, redrawn     # the ground plate went with the flag
     assert redrawn["ext"]["arrow"] is True and redrawn["ext"]["box"] is True
     assert redrawn["axis"] == "-y" and redrawn["ref"] == "1800", redrawn
     live.wait_for("window.__amended.length > 0", timeout=10, what="the change to be sent again")
@@ -119,7 +117,7 @@ def test_the_flow_arrow_stands_ahead_of_the_part_and_points_along_the_flow(live,
     ends showed - four red lines out of the stern and one through the bow, read as marks. It is one arrow ahead of
     the face the flow meets first, clear of the part's box, from tail to tip along the chosen axis."""
     check = _check()
-    check["proposal"].update(flow_axis=axis, flow_axis_guessed=False)
+    check["proposal"].update(flow_axis=axis)
     _open_stage(live, check)
     got = live.evaluate(f"""(() => {{
       const h = window._vdbg['gstage:{SESSION}'];
@@ -147,7 +145,7 @@ def test_the_camera_frames_the_part_and_the_whole_arrow(live, axis):
     viewer's right edge - the camera framed the part only. The framed box holds the part and every arrow point, and
     each arrow point is drawn inside the canvas."""
     check = _check()
-    check["proposal"].update(flow_axis=axis, flow_axis_guessed=False)
+    check["proposal"].update(flow_axis=axis)
     _open_stage(live, check)
     got = live.evaluate(f"""(() => {{
       const h = window._vdbg['gstage:{SESSION}'];
@@ -169,34 +167,6 @@ def test_the_camera_frames_the_part_and_the_whole_arrow(live, axis):
     for s in got["on"]:
         assert s is not None and x0 <= s[0] <= x1 and y0 <= s[1] <= y1, (s, got["host"])   # drawn inside the canvas
     assert_clean(live, "the arrow framed with the part")
-
-
-def _unsure_check() -> dict:
-    """The Windsor body with nothing typed (SETUP-5): the length is proposed, not asserted - marked to check. The
-    question stands in for a stale record's: the console shows one only beside setup_conflicts."""
-    check = _check()
-    check["proposal"].update(
-        flow_axis="+x", flow_axis_check=True, grounded=False, reference_length_mm=4200.0,
-        setup_question="Which way does the air flow: along the 4.2 m length (x) or across it, along the 1.8 m width (y)?")
-    return check
-
-
-def test_the_setup_is_the_panel_itself_with_no_question_on_it(live):
-    # the server's plain lines and its direction question only repeated the rows below them (cleaned 5 Dec); the
-    # question is the chat's (INFO-ONLY) and the proposal goes on as it stands
-    _open_stage(live, _unsure_check())
-    shown = live.evaluate(f"""(() => {{
-      const root = document.getElementById('gstage-{SESSION}');
-      return {{lines: root.querySelectorAll('.gc-setup-line, .gc-pick-axis').length,
-               tag: (root.querySelector('.gc-axis').parentElement.querySelector('.gc-guess') || {{}}).textContent,
-               text: root.querySelector('.gc-panel').innerText}};
-    }})()""")
-    assert shown["lines"] == 0 and shown["tag"] == "check", shown
-    assert "Which way does the air flow" not in shown["text"] and "Air flows along" not in shown["text"], shown
-    body = _sent(live)
-    assert body["flow_axis"] == "+x" and body["reference_length_mm"] == 4200 and body["reference_length_typed"] is False
-    assert body["grounded"] is False
-    assert_clean(live, "the external set-up rows")
 
 
 def test_the_plan_card_says_each_boundary_once_in_plain_words(live):

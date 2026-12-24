@@ -13,6 +13,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from tests.engine_workspaces import FAR_FIELD, FLOW_RECORD
 from tests.unit.contracts import test_approved_equals_delivered as AED
 
 from meshpipeline.application import card_part as CARD
@@ -29,11 +30,13 @@ world = AED.world
 
 _SET = {"set": True, "shape": "circle"}
 STAGE = {"flow": "external", "input_kind": "solid-body", "size_mm": [400.0, 200.0, 150.0], "scale_to_m": 0.001,
-         "up_axis": "+z", "flow_axis": "+x"}
+         "up_axis": "+z", "flow_axis": "+x", "grounded": False}
 PORTS = [{**_SET, "id": 1, "name": "feed", "role": "inlet", "diameter_mm": 50.0, "centroid_mm": [0.0, 0.0, 0.0]},
          {**_SET, "id": 2, "name": "drain", "role": "outlet", "diameter_mm": 25.0, "centroid_mm": [100.0, 0.0, 0.0]},
          {**_SET, "id": 3, "name": "bleed", "role": "outlet", "diameter_mm": 12.0, "centroid_mm": [200.0, 0.0, 0.0]}]
 SYMMETRY = {"name": "symmetry", "type": "symmetry"}
+#: how far the box reaches, as the card has it: nothing assumes it
+FAR = [{"key": f"domain.{k}", "value": FAR_FIELD[k], "unit": "body lengths"} for k in ("upstream", "downstream", "sides", "top")]
 ROUND = [m for m, flow in settable.MESHERS if flow == settable.EXTERNAL]
 THROUGH = [m for m, flow in settable.MESHERS if flow == settable.INTERNAL]
 FLAT = [m for m in ROUND if "2D" in get_spec(m).input_contract.dimensionalities]
@@ -42,7 +45,7 @@ FLAT = [m for m in ROUND if "2D" in get_spec(m).input_contract.dimensionalities]
 def _card(mesher: str, **stage) -> list[dict]:
     """The boundary names Proceed gives a run from this card."""
     stage = {**STAGE, **stage}
-    form = {"settings": [{"key": "mesher", "value": mesher}]}
+    form = {"settings": [{"key": "mesher", "value": mesher}, *(FAR if stage["flow"] == "external" else [])]}
     return CARD.run_of(form, {"analysis": PLAN.OF_FLOW[stage["flow"]], "stage": stage})["patches"]
 
 
@@ -89,6 +92,7 @@ def _hexcore(ws, patches, internal: bool) -> None:
 
     from meshpipeline.engines.bodyfit.driver import plan_case
     _body("block", ws)
+    (ws / "far_field_request.json").write_text(json.dumps(FLOW_RECORD))
     plan_case(ws, {"intake_patches": patches, "up_axis": "+z"})
 
 
@@ -183,7 +187,8 @@ def _by_opus(mesher: str, up: str, on: bool = True) -> dict:
     """The card's form with the ground as Opus's own command set it, from the user's words."""
     from meshpipeline.application import card_form as CF
     return CF.plan_form({"engine": mesher, "engine_as_asked": True, "said": ["x"], "looks": [], "next_control": 9, "controls": [
-        {"id": "C0", "op": "size", "where": ["all"], "size_mm": 4.0}, {"id": "C1", "op": "ground", "up": up, "on": on}]},
+        {"id": "C0", "op": "size", "where": ["all"], "size_mm": 4.0}, {"id": "C1", "op": "ground", "up": up, "on": on},
+        {"id": "C2", **FAR_FIELD}]},
         purpose="cfd", flow="external")
 
 

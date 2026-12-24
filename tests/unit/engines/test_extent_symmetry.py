@@ -292,23 +292,30 @@ class TestASlabBetweenTwoPlanes:
 class TestAGroundedCarIsUnchanged:
     BODY = ([0.0, -0.2, 0.0], [1.0, 0.2, 0.3])
     GROUNDED = {"car": "wall", "ground": "wall", "farfield": "farfield"}
+    #: (up is +z, as the case's record says it)
+    FLOOR = (2, "min")
 
     def test_the_floor_owes_no_margin_and_the_room_above_is_judged(self):
         good = _manifest([-5.0, -5.2, 0.0], [11.0, 5.2, 5.3], *self.BODY,
                          symmetry_faces=[], patch_types=self.GROUNDED)
-        v = evaluate_domain_extents(ASKED, 1.0, good, flow_axis="+x")
+        v = evaluate_domain_extents(ASKED, 1.0, good, flow_axis="+x", floor=self.FLOOR)
         assert v.status == "pass", v.detail
         low = _manifest([-5.0, -5.2, 0.0], [11.0, 5.2, 1.3], *self.BODY,
                         symmetry_faces=[], patch_types=self.GROUNDED)
-        v = evaluate_domain_extents(ASKED, 1.0, low, flow_axis="+x")
+        v = evaluate_domain_extents(ASKED, 1.0, low, flow_axis="+x", floor=self.FLOOR)
         assert v.status == "block" and v.misses[0]["direction"] == "vertical"
         assert v.misses[0]["measured"] == 1.0
+
+    def test_with_no_way_up_set_it_is_refused_and_says_so_and_never_passes(self):
+        good = _manifest([-5.0, -5.2, 0.0], [11.0, 5.2, 5.3], *self.BODY, symmetry_faces=[], patch_types=self.GROUNDED)
+        v = evaluate_domain_extents(ASKED, 1.0, good, flow_axis="+x")
+        assert v.status == "unmeasured" and "which way is up is not set" in v.detail and "neither pass" in v.detail
 
     def test_a_half_car_on_the_ground_owes_neither_its_floor_nor_its_cut(self):
         half = ([0.0, 0.0, 0.0], [1.0, 0.2, 0.3])
         m = _manifest([-5.0, 0.0, 0.0], [11.0, 5.2, 5.3], *half, symmetry_faces=CUT,
                       patch_types={**self.GROUNDED, "symmetry": "symmetry"})
-        assert evaluate_domain_extents(ASKED, 1.0, m, flow_axis="+x").status == "pass"
+        assert evaluate_domain_extents(ASKED, 1.0, m, flow_axis="+x", floor=self.FLOOR).status == "pass"
 
 
 # a full model that really touches the box is still refused

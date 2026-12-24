@@ -80,10 +80,14 @@ def flags(ws: Path, *, castellate: bool, snap: bool, layers: bool) -> None:
 
 
 def edge_files(ws: Path) -> tuple[str, ...]:
-    """The sharp-edge files the case makes snappyHexMesh read: what surfaceFeatureExtract has to leave."""
-    f = Path(ws) / "system" / "snappyHexMeshDict"
+    """The sharp-edge files surfaceFeatureExtract has to leave: of those the case makes snappyHexMesh read, the ones of the
+    surfaces it takes edges from. An edge file written with the case (the line where the body meets a raised floor) is not one."""
+    def said(name: str) -> str:
+        f = Path(ws) / "system" / name
+        return f.read_text() if f.exists() else ""
+    of = {Path(s).stem for s in re.findall(r'^\s*"?([^\s"{};]+)"?\s*\{[^{}]*extractionMethod', said("surfaceFeatureExtractDict"), re.M)}
     return tuple(f"constant/triSurface/{n}" for n in dict.fromkeys(
-        re.findall(r'file\s+"([^"]+\.eMesh)"', f.read_text() if f.exists() else "")))
+        re.findall(r'file\s+"([^"]+\.eMesh)"', said("snappyHexMeshDict"))) if Path(n).stem in of)
 
 
 def wants_layers(ws: Path) -> bool:

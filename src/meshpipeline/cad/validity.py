@@ -85,6 +85,17 @@ class Finding:
         return out
 
 
+#: a check that found nothing: it says what it found, and never that nothing is there (the mesher may meet more)
+NOTHING_FOUND = "No problem found so far."
+#: how a check kept from before said the same
+_ONCE = "The geometry is clean."
+
+
+def as_said(summary: str) -> str:
+    """A check's kept sentence as it is said now."""
+    return str(summary or "").replace(_ONCE, NOTHING_FOUND).strip()
+
+
 def not_clean(messages: list[str]) -> str:
     """The verdict on a file with these reasons, in one sentence: the first, and how many more."""
     more = len(messages) - 1
@@ -114,7 +125,7 @@ class ValidityReport:
             return self.findings[0].message if self.findings else "The geometry was not checked."
         if self.clean:
             extra = [f.message for f in self.findings if f.severity == INFO][:1]
-            return "The geometry is clean." + (f" {extra[0]}" if extra else "")
+            return NOTHING_FOUND + (f" {extra[0]}" if extra else "")
         return not_clean([f.message for f in self.reasons] or ["The check did not finish."])
 
     def as_dict(self) -> dict:

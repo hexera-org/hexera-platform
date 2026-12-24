@@ -127,17 +127,20 @@ def test_the_route_serves_a_rounds_view_and_the_graph_offers_it(client, fake_led
     n = _build()
     fake_ledger.attach_job(SID, n, JOB)
     payload = {"version": 1, "kind": "volume_cut", "surfaces": []}
-    SV.store_views(JOB, "b1", {"volume_cut": payload}, tmp_path, store=client.store)
+    for made in ("b1", "b2"):
+        SV.store_views(JOB, made, {"volume_cut": payload}, tmp_path, store=client.store)
     # stored as its step ended: served while the build's later steps still run
     assert client.get(f"/api/v1/parts/{SID}/builds/{n}/stage-views/b1/volume_cut").status_code == 200
     BL.finish_build(SID, n, status="passed", facts={"cells": 1}, steps=[], summary="Passed.")
     g = client.get(f"/api/v1/parts/{SID}/builds/{n}/graph").json()
-    vol = _by(g)["volume"]["views"]
-    size = len(client.store.objects[f"jobs/{JOB}/stage_views/b1/volume_cut.json.gz"])
-    assert vol == [{"kind": "volume_cut", "url": f"/api/v1/parts/{SID}/builds/{n}/stage-views/b1/volume_cut?v={size}"}]
-    got = client.get(vol[0]["url"], headers={"Accept-Encoding": "identity"})
+    vol = {v["kind"]: v["url"] for v in _by(g)["volume"]["views"]}
+    size = len(client.store.objects[f"jobs/{JOB}/stage_views/b2/volume_cut.json.gz"])
+    # (of the mesh handed over, whose numbers stand beside it)
+    assert vol == {"section": f"/api/v1/simulation/{JOB}/section.bin",
+                   "volume_cut": f"/api/v1/parts/{SID}/builds/{n}/stage-views/b2/volume_cut?v={size}"}
+    got = client.get(vol["volume_cut"], headers={"Accept-Encoding": "identity"})
     assert got.status_code == 200 and got.json() == payload            # (the test client unzips it, as a browser)
-    raw = client.store.objects[f"jobs/{JOB}/stage_views/b1/volume_cut.json.gz"]
+    raw = client.store.objects[f"jobs/{JOB}/stage_views/b2/volume_cut.json.gz"]
     assert json.loads(gzip.decompress(raw)) == payload
     for bad in ("b1/evil", "..%2Fb1/surface", "b7/surface"):
         assert client.get(f"/api/v1/parts/{SID}/builds/{n}/stage-views/{bad}").status_code == 404, bad

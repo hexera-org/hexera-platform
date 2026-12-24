@@ -20,11 +20,18 @@ CONTROLS = [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 12.0},
             {"id": "C2", "op": "layers", "where": ["all"], "count": 7, "first_mm": 0.05, "growth": 1.2}]
 AROUND = {"input_kind": "solid-assembly", "flow": "external", "flow_axis": "+x", "size_mm": [820.0, 760.0, 210.0],
           "reference_length_mm": 820.0}
+SEEN = {"from": "pictures", "why": "the nose is at the low x end"}
+#: how the flow meets it, as Opus sets it in every plan round a part
+LIES = [{"id": "L1", "op": "flow", "direction": "+x", "sources": {"direction": SEEN}},
+        {"id": "L2", "op": "ground", "up": "+z", "on": False, "sources": {"up": SEEN, "on": SEEN}},
+        {"id": "L3", "op": "domain", "unit": "lengths", "upstream": 10, "downstream": 20, "sides": 10, "top": 10}]
 THROUGH = {"input_kind": "body-surface", "flow": "internal", "size_mm": [40.0, 40.0, 200.0],
            "openings": [{"id": 1, "name": "inlet", "role": "inlet"}, {"id": 2, "name": "side port", "role": "inlet"}]}
 
 
 def _flow_card(stage, unit="mm", engine="bodyfit", controls=CONTROLS, assumed=None, **more):
+    if stage["flow"] == "external":
+        controls = [*(c for c in LIES if c["op"] not in {x["op"] for x in controls}), *controls]
     form = CF.plan_form({"engine": engine, "controls": controls,
                          "card_plan": "Hexahedra round the body, layers on the whole wall."}, purpose="cfd",
                         flow=stage["flow"])

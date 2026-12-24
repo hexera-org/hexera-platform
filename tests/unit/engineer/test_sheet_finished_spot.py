@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID
 from tests.unit.engineer.test_mesh_as import _bracket, _c
 
 from meshpipeline.contracts import fix_spot as FX
@@ -191,7 +192,7 @@ def test_a_mesh_made_by_a_script_takes_a_second_script_with_another_size(tmp_pat
     s.t = {"warnings": [], "best": "b1", "builds": ["b1"], "lines": []}
     again = {"how": "script", "code": sheet(5), "why": "the elements came out far too large"}
     assert "whole" in s._t_fix_spot(dict(again), None)["refused"]           # (with no place it says what is missing)
-    got = s._t_fix_spot({**again, "more": {"whole": True}}, None)
+    got = s._t_fix_spot({**SAID, **again, "more": {"whole": True}}, None)
     assert got.get("set") and got["next"] == "build", got
     assert [c["code"] for c in s.s["controls"] if c["op"] == "script"] == [sheet(5)]
     n = route.build(run, "b2", CTL.in_force(s.s["controls"]))

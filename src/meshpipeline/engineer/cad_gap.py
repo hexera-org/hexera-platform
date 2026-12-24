@@ -880,14 +880,14 @@ def faults(gap: dict[str, Any] | None, volume: dict[str, Any] | None) -> list[di
 
 
 def fault_miss(f: dict[str, Any]) -> dict[str, Any]:
-    """A shape fault as the product check's miss: what, how much, and its place."""
+    """A shape fault as the product check's miss: what, how much, and its place; its own sentence where it has one."""
     pct = "pct" in f
     size = float(f.get("element_mm") or 0.0)
     return {"what": f["what"], "measured": f["pct"] if pct else f["mm"], "unit": "%" if pct else " mm", "floor": 0,
             "op": "==", "short": min(1.0, abs(float(f["pct"])) / 100.0) if pct else
             min(1.0, float(f["mm"]) / size) if size > 0 else 1.0,
             "where": {k: v for k, v in (("at_mm", f.get("at_mm")), ("touches", [f["face"]] if f.get("face") else None),
-                                        ("part", f.get("part"))) if v}}
+                                        ("part", f.get("part"))) if v}, **({"words": f["words"]} if f.get("words") else {})}
 
 
 def volume_brief(v: dict[str, Any] | None) -> dict[str, Any] | None:

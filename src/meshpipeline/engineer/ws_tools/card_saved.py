@@ -1,6 +1,6 @@
 # Responsibility: THE USER'S SAVES ON THE CARD, AS OPUS'S NEXT-TURN CONTEXT (Areen, 21 Dec: "Save, then Proceed"): what
 #   the user changed on the card and saved since Opus's last turn, said once at the start of its next turn.
-# Owns: the turn_context hook that carries those lines; the reply_check hook that keeps the plan's line on the card and
+# Owns: the turn_context hook that carries those lines; the turn_facts hook that says what they are changing and have not saved; the reply_check hook that keeps the plan's line on the card and
 #   the commands saying the same (a card said 5 layers in its line and 7 in its row).
 # Boundaries: no turn is started for a Save and nothing is written in the chat; the lines were made when the Save was
 #   taken into the record (application/card_form.take) and are cleared once said. A hook that fails is logged by the
@@ -21,6 +21,26 @@ PART_LOOKS = ("look_parts", "look_faces_edges", "look_openings", "test_openings"
 def card_saved(session) -> str | None:
     from meshpipeline.application import card_form as CF
     return CF.next_turn_words(session) or None
+
+
+HAND = ("ON THE CARD RIGHT NOW the user has changed {rows}, and has not saved it. These are theirs: leave them as they are, count with "
+        "them, and never say that you changed them. Proceed opens when they press Save.")
+NONE_IN_HAND = "The user has no unsaved change on the card any more."
+
+
+@REG.hook("turn_facts")
+async def rows_in_hand(session: Any) -> list[dict[str, Any]]:
+    """Hook turn_facts: the rows the user is changing on the page; that there are none any more, once some were said."""
+    if (getattr(session, "t", None) or {}).get("mode") != "talk" or getattr(session, "role", "lead") != "lead":
+        return []
+    import asyncio
+
+    from meshpipeline.engineer import flow_setup as FS
+    rows = await asyncio.to_thread(FS.in_hand, session)
+    if rows:
+        said = ", ".join(f"{r.get('label') or r['key']} to {r.get('value')}" for r in rows)
+        return [{"key": "in_hand", "text": HAND.format(rows=said)}]
+    return [{"key": "in_hand", "text": NONE_IN_HAND}] if "in_hand" in (session.s.get("facts_said") or {}) else []
 
 
 @REG.hook("reply_check")

@@ -22,6 +22,7 @@ to the solid's nodes round it. Translations only: the moment crosses as the coup
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -163,9 +164,26 @@ def _normal(p: np.ndarray) -> np.ndarray:
     return n / max(float(np.linalg.norm(n)), 1e-300)
 
 
-def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str) -> MixedMesh:
+def _row_reach(wall: float) -> float:
+    """How far from its row on a cut face a wall's own section goes (mm): half the wall, and the reading's rounding."""
+    return 0.5 * wall * 1.05 + 1e-6
+
+
+def _corners_at_rows(solid: SolidPart, rows: list[tuple[np.ndarray, float, bool]]) -> np.ndarray:
+    """The corner nodes (0-based) of every tetrahedron that has a node within its reach of a row ((its points, reach, closed)
+    each): every face triangle such a node has a share of lies on one of them."""
+    near = np.zeros(solid.n_nodes + 1, dtype=bool)
+    for pts, reach, closed in rows:
+        near[1:] |= _within(solid.xyz, pts, reach, closed)
+    tets = np.asarray(solid.tets, dtype=np.int64)
+    return np.unique(tets[near[tets].any(axis=1)][:, :4]) - 1
+
+
+def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str,
+         told: Callable[[int, int], None] | None = None) -> MixedMesh:
     """SHLINK-4 on a shell mesh and a solid mesh of one mixed body (both mm): the link rows found on the cut faces
-    (OCC faces, mm), the overlap quads added to the shell, the ties made. The shell mesh is extended in place."""
+    (OCC faces, mm), the overlap quads added to the shell, the ties made. The shell mesh is extended in place. `told`: how
+    many of the solid's nodes are measured, of how many."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.gp import gp_Pnt
@@ -245,15 +263,19 @@ def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str) -> M
                           normal=normal_a))
     all_xyz = np.vstack(xyz)
     base = len(all_xyz)                     # solid node j (1-based) is deck node base + j
-    # the cut faces' nodes and their area shares (the faces' 6-node boundary triangles)
+    # the cut faces' nodes and their area shares (the faces' 6-node boundary triangles), where a row reaches: the bodies
+    # kept solid have many more nodes, and each one is measured against every face
     on = np.zeros(solid.n_nodes + 1, dtype=bool)
     lo, hi = ms._box(cut)
     tol = ON_FACE_SHARE * float(np.min(shell.wall)) + 1e-6
-    inside = np.flatnonzero(np.all((solid.xyz >= lo - tol) & (solid.xyz <= hi + tol), axis=1))
-    for j in inside.tolist():
+    at_row = _corners_at_rows(solid, [(all_xyz[lk.on_face], _row_reach(lk.wall), lk.closed) for lk in links])
+    at_row = at_row[np.all((solid.xyz[at_row] >= lo - tol) & (solid.xyz[at_row] <= hi + tol), axis=1)]
+    for nth, j in enumerate(at_row.tolist(), start=1):
         v = BRepBuilderAPI_MakeVertex(gp_Pnt(*map(float, solid.xyz[j]))).Vertex()
         d = BRepExtrema_DistShapeShape(v, cut)
         on[j + 1] = d.IsDone() and d.Value() <= tol
+        if told is not None:
+            told(nth, len(at_row))
     tri = boundary_triangles(solid.tets, on)
     face_xyz = {base + int(i): solid.xyz[int(i) - 1] for i in np.unique(tri)}
     face_area = {base + i: a for i, a in ml.face_node_areas({int(i): solid.xyz[int(i) - 1] for i in np.unique(tri)},
@@ -264,7 +286,7 @@ def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str) -> M
         row_a = ml.Row([n + 1 for n in lk.on_face], p_on, lk.closed)
         fid = np.array(sorted(face_xyz), dtype=np.int64)
         fx = np.array([face_xyz[i] for i in fid.tolist()]).reshape(-1, 3)
-        keep = _within(fx, p_on, 0.5 * lk.wall * 1.05 + 1e-6, lk.closed)
+        keep = _within(fx, p_on, _row_reach(lk.wall), lk.closed)
         near = {int(i): fx[k] for k, i in enumerate(fid.tolist()) if keep[k]}
         ta = ml.section_ties(row_a, near, face_area)
         p_in = all_xyz[lk.inner]
@@ -390,11 +412,11 @@ def face_join(mixed: MixedMesh, body_of: dict[int, str] | None = None, *,
             continue
         p = np.asarray(solid.xyz[int(j) - 1], dtype=float)
         best = None
-        for k in tree.query_ball_point(p, reach):
-            h = float((p - a[k]) @ nrm[k])
-            gap = abs(abs(h - zoff[k]) - 0.5 * wall[k])
-            if gap > FACE_SHARE * 0.5 * wall[k] + FACE_GAP_MM:
-                continue
+        around = np.asarray(tree.query_ball_point(p, reach), dtype=np.int64)
+        high = np.einsum("ij,ij->i", p - a[around], nrm[around])
+        off = np.abs(np.abs(high - zoff[around]) - 0.5 * wall[around])
+        level = off <= FACE_SHARE * 0.5 * wall[around] + FACE_GAP_MM
+        for k, h, gap in zip(around[level].tolist(), high[level].tolist(), off[level].tolist(), strict=True):
             f = p - h * nrm[k]
             w = _bary(f, a[k], b[k], c[k])
             if w.min() < -FOOT_SLACK:

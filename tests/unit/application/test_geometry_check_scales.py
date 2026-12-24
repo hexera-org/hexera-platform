@@ -200,8 +200,6 @@ def _triangle_check(monkeypatch, tmp_path):
         return dest
     monkeypatch.setattr(gc, "_fetch", fetch)
     monkeypatch.setattr(snaps_mod, "render_snapshots", lambda skin, openings, out: [])
-    monkeypatch.setattr(snaps_mod, "render_upright_sheet",
-                        lambda skin, out, **k: (_ for _ in ()).throw(RuntimeError("nothing is drawn in this test")))
 
 
 def test_the_part_is_shown_before_it_is_measured_and_the_full_reading_replaces_it(store, monkeypatch, tmp_path):

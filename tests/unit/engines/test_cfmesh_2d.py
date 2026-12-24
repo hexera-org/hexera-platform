@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.engine_workspaces import engineer_box
+
 import meshpipeline.engines.cfmesh.cfmesh_runner as R
 import meshpipeline.engines.cfmesh.native as N
 
@@ -37,7 +39,7 @@ def _configure(ws, monkeypatch, contract=_CONTRACT, stl=_RIBBON):
     monkeypatch.setattr(R, "_to_fms", lambda *a, **k: "geom.stl")
     return R._configure_external_2d(
         ws, geometry_file="input.stl", surface=_surface(ws), strategy={},
-        wall_patch="airfoil", contract_patches=contract, args={}, cell_budget=8_000_000)
+        wall_patch="airfoil", contract_patches=contract, args=engineer_box(ws, _surface(ws)), cell_budget=8_000_000)
 
 
 def test_2d_configure_writes_marker_dicts_and_ribbon(tmp_path, monkeypatch):

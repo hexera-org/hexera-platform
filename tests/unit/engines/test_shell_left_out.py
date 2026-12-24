@@ -73,24 +73,27 @@ def test_the_measure_is_reporting_only(boss, monkeypatch):
 def test_the_words_say_what_is_not_in_the_mesh_with_its_numbers_and_the_way_on(boss):
     lo = sw.left_out(boss[0])
     assert lo["thick"] == 1 and lo["whole"] == [] and lo["largest_mm"] == [30.0, 30.0, 30.0]
-    assert lo["volume_share"] == pytest.approx(27000.0 / 107000.0, rel=0.05)
+    # (the block and the piece of plate under it: the plate has a hole there, and the block starts at the plate's middle)
+    body, = boss[0]["bodies"]
+    assert lo["volume_share"] == pytest.approx(1.0 - body["mid_volume_ratio"]) and 27000 < lo["volume_share"] * 107000 < 27000 + 30 * 30 * 5
     assert lo["area_share"] == pytest.approx(4500.0 / 46000.0, rel=1e-6)
     assert sw.left_out_words(lo) == (
-        "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh. A solid mesh includes it.")
-    assert sw.left_out_short(lo) == "1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh."
+        "1 thick region (about 30 x 30 x 30 mm, 29% of the part's volume) is not in this shell mesh. A solid mesh includes it.")
+    assert sw.left_out_short(lo) == "1 thick region (about 30 x 30 x 30 mm, 29% of the part's volume) is not in this shell mesh."
     lines = sw.left_out_lines(lo)
-    assert lines[:2] == ["NOT IN THIS MESH: 1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh.", "A solid mesh includes it."]
-    assert lines[-1] == "- Part_1, thick region 1: 5 faces, about 30 x 30 x 30 mm, about 26% of the part's volume"
+    assert lines[:2] == ["NOT IN THIS MESH: 1 thick region (about 30 x 30 x 30 mm, 29% of the part's volume) is not in this shell mesh.", "A solid mesh includes it."]
+    assert lines[-1] == "- Part_1, thick region 1: 5 faces, about 30 x 30 x 30 mm, about 29% of the part's volume"
     # an all-shell part leaves nothing out and says nothing
     tee, _ = ms.extract(sf.t_joint(), mm_per_unit=1.0)
     assert sw.left_out(tee) == {} and sw.left_out_words(sw.left_out(tee)) == "" and sw.left_out_lines({}) == []
     # a record from before SHELL-60 (no metal measured) says the surface alone
     old = json.loads(json.dumps(boss[0]))
     old["bodies"][0]["solid_regions"][0].pop("volume_mm3")
+    old["bodies"][0].pop("mid_volume_ratio")
     assert sw.left_out_short(sw.left_out(old)) == "1 thick region (about 30 x 30 x 30 mm) is not in this shell mesh."
     # several regions: no size, the share, "them"
     many = {**lo, "thick": 3, "regions": lo["regions"] * 3}
-    assert sw.left_out_words(many) == ("3 thick regions (26% of the part's volume) are not in this shell mesh. A solid "
+    assert sw.left_out_words(many) == ("3 thick regions (29% of the part's volume) are not in this shell mesh. A solid "
                                        "mesh includes them.")
 
 
@@ -128,7 +131,7 @@ def test_the_run_the_result_the_decks_and_the_reviewer_say_it(tmp_path, monkeypa
     _no_old_words(rec["words"])
     for name in shell_run.FILES:
         text = (ws / name).read_text()
-        assert "NOT IN THIS MESH: 1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh." in text, name
+        assert "NOT IN THIS MESH: 1 thick region (about 30 x 30 x 30 mm, 29% of the part's volume) is not in this shell mesh." in text, name
         assert "- Part_1, thick region 1: 5 faces, about 30 x 30 x 30 mm" in text, name
     # the decks still read back whole
     assert len(wr.read_bdf(ws / "shell.bdf").elements) == rec["elements"]
@@ -136,7 +139,7 @@ def test_the_run_the_result_the_decks_and_the_reviewer_say_it(tmp_path, monkeypa
     assert len(SRB.read_cdb(ws / "shell.cdb").elements) == rec["elements"]
     assert shell_delivery.deliver(ws, rec)
     got = fea_results.results(ws)
-    assert got["summary"].endswith(" 1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh.")
+    assert got["summary"].endswith(" 1 thick region (about 30 x 30 x 30 mm, 29% of the part's volume) is not in this shell mesh.")
     assert got["left_out"]["words"] == said and got["left_out"]["regions"] == 1
     assert any(said in str(w) for w in got["plan_words"])
     _no_old_words(json.dumps(got))
@@ -159,3 +162,20 @@ def test_where_plates_do_not_meet_is_said_open_not_solid():
 
     for target in ({"id": "Part_2"}, {"area": True, "kind": "boss"}):
         _no_old_words(SP._why_not(target))
+
+
+def test_a_body_that_lost_most_of_its_metal_says_how_much():
+    """The thick region of a frame is long and slender: its grid finds a quarter of it. What the body weighs less what its walls
+    carry is exact, and that is told; a region that weighs more than that keeps its own number."""
+    def told(metal, ratio=0.3):
+        rec = {"bodies": [{"body": "Part_1", "verdict": "mixed", "area_mm2": 4e5, "volume_mm3": 3e6, "mid_volume_ratio": ratio, "solid_regions": [
+            {"faces": ["a"], "area_mm2": 3e5, "volume_mm3": metal[0]}, {"faces": ["b"], "area_mm2": 1e5, "volume_mm3": metal[1]}]},
+            {"body": "Part_2", "verdict": "shell", "area_mm2": 1e5, "volume_mm3": 1e6, "mid_volume_ratio": 1.0}]}
+        return sw.left_out(rec)
+
+    lo = told([4e5, 1e5])
+    assert lo["volume_share"] == pytest.approx(2.1 / 4.0) and [r["volume_share"] for r in lo["regions"]] == pytest.approx([0.42, 0.105])
+    assert sw.pct(2.1 / 4.0) in sw.left_out_short(lo)
+    # not measured at all: shared out by surface; measured as more than what is missing (a wall drawn through it): as measured
+    assert [r["volume_share"] for r in told([None, None])["regions"]] == pytest.approx([0.75 * 0.525, 0.25 * 0.525])
+    assert told([4e5, 1e5], ratio=0.95)["volume_share"] == pytest.approx(0.5 / 4.0)

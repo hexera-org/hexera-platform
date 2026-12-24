@@ -104,13 +104,15 @@ function storageRefusal(status) {
    faces picked on the model, {id, label} with where on it they clicked (`point_m`) and how wide the view was there
    (`view_m`), metres in the part's own frame. A place on no face has no id: its point, and the mesh's `patch` under it.
    Sent only when there are some, so a plain message is as before. */
-function carried({ attachments = [], faces = [], context = null } = {}) {
+function carried({ attachments = [], faces = [], context = null, cardRows = null } = {}) {
   const out = {};
   if (attachments.length) out.attachments = attachments;
   if (faces.length) out.faces = faces.map(({ id, label, point_m, view_m, patch }) => ({ id: id || "", label: label || "",
     ...(point_m ? { point_m } : {}), ...(view_m ? { view_m } : {}), ...(patch ? { patch } : {}) }));
   // what the message is about ("About #7": contract workspace-v1 Context), sent only when the chip is set
   if (context && Object.keys(context).length) out.context = context;
+  // the card's rows the user has changed and not saved, [] for none: theirs while Opus answers
+  if (cardRows) out.card_rows = cardRows;
   return out;
 }
 
@@ -172,9 +174,10 @@ export async function saveCard(sessionId, id, revision, ops) {
   throw err;
 }
 
-/** The user is changing the card and has not saved yet: the server keeps their mesh machine ready. Changes nothing. */
-export async function workingOnCard(sessionId) {
-  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/working`, { method: "POST", headers: headers() });
+/** The user is changing the card and has not saved yet: the server keeps their mesh machine ready, and Opus leaves the `rows` they
+ *  have changed alone. Changes nothing on the card. */
+export async function workingOnCard(sessionId, rows) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/working`, { method: "POST", headers: headers(), body: JSON.stringify({ rows }) });
   if (!r.ok) throw await readError(r);
 }
 

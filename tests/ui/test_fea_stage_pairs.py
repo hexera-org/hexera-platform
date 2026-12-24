@@ -86,7 +86,7 @@ def _busy_check(file_name: str = "frame assembly") -> dict:
                               "The parts' surfaces were not all measured in the time set for it: where they meet is as "
                               "the fuse found it."]}
     facts = {"solids": 4, "source_format": "step", "file_name": file_name, FACT_KEY: {ASM_KEY: rec},
-             "validity": {"clean": True, "summary": "The geometry is clean."}}
+             "validity": {"clean": True, "summary": "No problem found so far."}}
     view = fea_check.fea_view(facts)
     return {"status": "ready", "named": True, "skin": True, "pictures": [], "proposal": {
         "part": "Bolt M8x35 hex head_A_1", "input_kind": "body-surface", "size_mm": [300.0, 100.0, 100.0],

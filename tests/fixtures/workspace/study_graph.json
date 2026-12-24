@@ -18,28 +18,6 @@
    }
   },
   {
-   "id": "check",
-   "kind": "check",
-   "label": "Check",
-   "finished": {
-    "n": 2,
-    "of": 3
-   },
-   "tool": {
-    "name": "clean check",
-    "version": "clean-1"
-   }
-  },
-  {
-   "id": "repair",
-   "kind": "repair",
-   "label": "Repair",
-   "finished": {
-    "n": 2,
-    "of": 3
-   }
-  },
-  {
    "id": "surface",
    "kind": "surface",
    "label": "Surface mesh",
@@ -76,10 +54,22 @@
    "kind": "quality",
    "label": "Quality",
    "finished": {
-    "n": 2,
+    "n": 1,
     "of": 3
    },
    "checks": [
+    {
+     "name": "Worst shape",
+     "passed": 1,
+     "of": 1,
+     "by": "limits"
+    },
+    {
+     "name": "Elements",
+     "passed": 1,
+     "of": 1,
+     "by": "limits"
+    },
     {
      "name": "0.8 mm on the bolt holes",
      "passed": 2,
@@ -88,29 +78,23 @@
     },
     {
      "name": "every element's scaled Jacobian at least 0.1",
-     "passed": 0,
+     "passed": 1,
      "of": 2,
      "by": "opus"
     },
     {
+     "name": "Product check",
+     "passed": 1,
+     "of": 1,
+     "by": "product"
+    },
+    {
      "name": "every element's scaled Jacobian at least 0.1",
      "passed": 0,
-     "of": 2,
+     "of": 1,
      "by": "product"
     }
    ]
-  },
-  {
-   "id": "review",
-   "kind": "review",
-   "label": "Opus review",
-   "finished": {
-    "n": 2,
-    "of": 3
-   },
-   "tool": {
-    "name": "Opus"
-   }
   },
   {
    "id": "fix",
@@ -162,6 +146,18 @@
    ]
   },
   {
+   "id": "review",
+   "kind": "review",
+   "label": "Opus review",
+   "finished": {
+    "n": 1,
+    "of": 3
+   },
+   "tool": {
+    "name": "Opus"
+   }
+  },
+  {
    "id": "export",
    "kind": "export",
    "label": "Export",
@@ -191,24 +187,6 @@
  "edges": [
   {
    "from": "cad",
-   "out": "part",
-   "to": "check",
-   "in": "part"
-  },
-  {
-   "from": "check",
-   "out": "findings",
-   "to": "repair",
-   "in": "findings"
-  },
-  {
-   "from": "cad",
-   "out": "part",
-   "to": "repair",
-   "in": "part"
-  },
-  {
-   "from": "repair",
    "out": "part",
    "to": "surface",
    "in": "part"

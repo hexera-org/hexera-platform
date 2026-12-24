@@ -221,12 +221,12 @@ def test_an_edit_lights_save_holds_proceed_adds_nothing_to_the_chat_and_the_old_
     assert got["save"] is True and got["off"] and got["state"] == "held", "Save lights, Proceed waits"
     assert got["changed"] == ["size.base"] and got["was"] == ["2.5 mm"] and got["word"] == "Changed", got
     assert got["foot"] == "1 change, not saved. Proceed opens after Save.", got
-    # an edit is not a message: nothing in the chat, and nothing of it is sent - only that the user is at work, once a
-    # minute at most, so their mesh machine stays ready (RUN-20)
+    # an edit is not a message: nothing in the chat, and the card is not written - only that the user is at work, with the rows they
+    # have changed, once the typing rests: their mesh machine stays ready (RUN-20) and Opus leaves those rows alone
     assert got["chat"] == before["chat"] and got["ccHtml"] == before["ccHtml"], "the conversation is as it was"
-    working = ["/api/v1/chat/card/mock-wing/working"]
-    assert chat.evaluate("window.__posts") == working and _sent(chat) == [], "nothing of the edit is sent"
-    assert chat.evaluate("window.__sent.filter((s) => s[0] === 'working')") == [["working", None]]
+    at_work = "window.__sent.filter((s) => s[0] === 'working').map((s) => s[1].rows.map((r) => [r.key, r.value]))"
+    chat.wait_for(f"({at_work}).length === 1", timeout=20, what="the rows in the user's hand to be told")
+    assert chat.evaluate(at_work) == [[["size.base", 2]]] and _sent(chat) == [], "nothing of the edit is written"
     _shot(chat, "card_edited")
     # a second edit: a choice
     two = _pick(chat, '#live-card [data-pick="elements.order"]', "Linear")
@@ -236,7 +236,9 @@ def test_an_edit_lights_save_holds_proceed_adds_nothing_to_the_chat_and_the_old_
     _pick(chat, '#live-card [data-pick="elements.order"]', "Quadratic")
     back = _type(chat, "size.base", "2.50")
     assert back["save"] is False and not back["off"] and back["changed"] == [] and back["dirty"] == 0, back
-    assert back["word"] == "Waits for Proceed" and chat.evaluate("window.__posts") == working, back
+    assert back["word"] == "Waits for Proceed" and _sent(chat) == [], back
+    chat.wait_for(f"(({at_work}).at(-1) || [0]).length === 0", timeout=20, what="nothing in the user's hand any more")
+    assert {p.rsplit("/", 1)[1] for p in chat.evaluate("window.__posts")} == {"working"}, "no other post"
     # the field keeps what was typed and the caret where it was through every redraw
     assert chat.evaluate("document.activeElement.dataset.edit") == "size.base"
     assert_clean(chat, "an edit on the card")

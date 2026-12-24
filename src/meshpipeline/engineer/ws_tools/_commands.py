@@ -3,7 +3,7 @@
 #   than a plain string"): the shapes Opus may write by mistake that say one thing only are read as the command they
 #   say (op under an object, the fields nested in args, set_size for size, a lone place for a list), and anything else
 #   is refused with the exact shape wanted and an example for that op.
-# Owns: read(items, field) -> (commands, refusal); for_builds(session, lists) -> (the lists with what the user set, what Opus
+# Owns: read(items, field) -> (commands, refusal); flow_open(session, lists) -> a refusal; for_builds(session, lists) -> (the lists with what the user set, what Opus
 #   is told of it).
 # Boundaries: shape and field types only; what a command asks is checked where it is built (engineer/controls.py by
 #   the worker, application/version_service.py by the family). A command already in the engineer's shape goes through
@@ -128,6 +128,8 @@ def read(items: Any, field: str = "commands") -> tuple[list[dict[str, Any]], str
 
 
 KEPT = "kept_from_the_user"
+FLOW_FIRST = ("nobody has set {what} yet, and every build needs it: set it for the plan first (set_ground, set_flow), from the user's "
+              "words or the pictures of the part with your reason. Every build then has it")
 
 
 def for_builds(session: Any, lists: list[list[dict[str, Any]]]) -> tuple[list[list[dict[str, Any]]], dict[str, Any]]:
@@ -146,4 +148,13 @@ def for_builds(session: Any, lists: list[list[dict[str, Any]]]) -> tuple[list[li
                         "and propose again."}} if kept else {}
 
 
-__all__ = ["KEPT", "for_builds", "read"]
+def flow_open(session: Any, lists: list[list[dict[str, Any]]]) -> str:
+    """The refusal when a build round the part would start with up, the direction or the ground unset; "" when none would."""
+    from meshpipeline.engineer import flow_setup as FS
+    for commands in lists:
+        if not any(c.get("op") == "rework" for c in commands) and (open_ := FS.open_of(session, commands)):
+            return FLOW_FIRST.format(what=open_)
+    return ""
+
+
+__all__ = ["KEPT", "flow_open", "for_builds", "read"]

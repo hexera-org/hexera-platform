@@ -116,6 +116,28 @@ def test_the_data_copy_is_read_only_and_only_the_work_folder_takes_writes():
     assert r.ok and r.printed.strip() == "ok"
 
 
+@pytest.mark.parametrize("code", [
+    "import matplotlib.pyplot as plt\nfig = plt.figure()\nhexera.save(fig)", "raise SystemExit(3)",
+    "import os, pathlib\nw = pathlib.Path(os.getcwd())\n(w / 'shut').mkdir()\n(w / 'shut' / 'a').write_text('1')\n(w / 'shut').chmod(0)"])
+def test_nothing_of_a_call_stays_on_the_machine(code, tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "t"))
+    (tmp_path / "t").mkdir()
+    J.run(code, {"part.step": b"a part", "deep/skin.npz": b"0"})
+    assert sorted(p.name for p in (tmp_path / "t").iterdir()) == []
+
+
+def test_the_clearing_never_follows_a_link_out(tmp_path):
+    room, away = tmp_path / "room", tmp_path / "away"
+    (room / "shut").mkdir(parents=True)
+    away.mkdir()
+    (away / "kept").write_text("1")
+    away.chmod(0o500)
+    (room / "shut" / "out").symlink_to(away)
+    (room / "shut").chmod(0o555)
+    J._clear(room)
+    assert not room.exists() and (away / "kept").read_text() == "1" and away.stat().st_mode & 0o777 == 0o500
+
+
 # ------------------------------------------------------------------------------------------------ processes
 @jailed
 @pytest.mark.parametrize("code", [

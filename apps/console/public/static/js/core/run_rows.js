@@ -8,9 +8,10 @@
  * be chronological and actually be on the step its on"): one is running, every one before it is done, every one after it
  * has not started and says nothing. Every route shows all of them: a route that skips one still shows it, with its
  * `none` words, so the box never changes shape. The CAD check is the first: it was filed under "Choosing the engine",
- * which then ran, with the check's words and clock, beside the repair. Its title says repairing once something is. */
+ * which then ran, with the check's words and clock, beside the repair. Its title says checking and repairing once the CAD is
+ * (CHECKS, REPAIRS); a run that asked for no repair only reads the part there, and one with nothing to do there has no such row. */
 export const ROWS = [
-  { key: "repair", title: "Checking your CAD", doing: "Checking your CAD…",
+  { key: "repair", title: "Reading your part", doing: "Reading your part…",
     none: "" },
   { key: "engine", title: "Choosing the engine", doing: "Choosing the engine…",
     none: "The engine was set before the run started." },
@@ -22,6 +23,7 @@ export const ROWS = [
   { key: "review", title: "Reviewing the mesh", doing: "Reviewing the mesh…",
     none: "" },
 ];
+export const CHECKS = "Checking your CAD", REPAIRS = "Repairing your CAD";
 export const ROW_KEYS = ROWS.map((r) => r.key);
 
 /* WHICH ROW EACH BACKEND STAGE FEEDS. A new route that publishes under a stage of its own adds one

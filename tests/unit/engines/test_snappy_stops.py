@@ -13,6 +13,7 @@ import pytest
 from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE
 from meshpipeline.engines.snappy import native as N
 from meshpipeline.engines.snappy import stages as ST
+from meshpipeline.engines.snappy.snappy_runner import CONTACT_LINE_FILE, _feature_extract_dict
 from meshpipeline.sandbox import safe_exec
 
 DICT = """castellatedMesh true; snap true; addLayers true;
@@ -59,6 +60,7 @@ def run(tmp_path, monkeypatch):
     (ws / "system").mkdir()
     (ws / "system" / "controlDict").write_text("writeFormat ascii;\n")
     (ws / "system" / "snappyHexMeshDict").write_text(DICT)
+    (ws / "system" / "surfaceFeatureExtractDict").write_text(_feature_extract_dict(["wall.stl"]))
 
     def go(stop_at: str = "", stop_how: str = "", **changed: str):
         folder = tmp_path / "bin"
@@ -142,6 +144,20 @@ def test_a_step_of_our_own_that_breaks_is_a_stop_too(run, monkeypatch):
 def test_faults_are_never_put_on_layers_the_mesh_does_not_have(tmp_path):
     assert ST.at_fault(tmp_path, lambda *_a: True, fatal=False, skewed=5, last="snapped") == ("snapped", 5)
     assert ST.at_fault(tmp_path, lambda *_a: True, fatal=True, skewed=0, last="layered") == ("", 0)       # (nothing to compare with)
+
+
+def test_the_line_where_the_body_meets_its_floor_is_the_case_s_own_and_is_read(run):
+    """It is written with the case: no program has to leave it, and an edge file an earlier run left is still never taken for this one's."""
+    (run.ws / "system" / "snappyHexMeshDict").write_text(
+        DICT.replace("level 2; } )", f'level 2; }} {{ file "{CONTACT_LINE_FILE}"; level 4; }} )'))
+    line, wall = (run.ws / "constant" / "triSurface" / n for n in (CONTACT_LINE_FILE, "wall.eMesh"))
+    line.write_text("the line")
+    out, _ran = run(snappyHexMesh=f"[ -s constant/triSurface/{CONTACT_LINE_FILE} ] || exit 1\n" + WORKS["snappyHexMesh"])
+    assert out["rc"] == 0 and line.read_text() == "the line", out
+    wall.write_text("an earlier run's")
+    out, _ran = run(surfaceFeatureExtract=NOTHING)
+    assert out["fault_stage"] == "surfaceFeatureExtract" and "wall.eMesh" in out["said"] and CONTACT_LINE_FILE not in out["said"]
+    assert not wall.exists() and line.exists()
 
 
 def test_the_last_words_of_a_run_are_words():

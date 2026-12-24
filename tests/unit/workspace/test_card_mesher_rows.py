@@ -19,7 +19,7 @@ from meshpipeline.contracts.workspace import CardForm, LiveCard
 from meshpipeline.engineer import settable as ST
 
 from .test_card_form import Record
-from .test_card_part import CAR, PIPE, _rows, _set, part  # noqa: F401
+from .test_card_part import CAR, LIES, PIPE, _rows, _set, part  # noqa: F401
 from .test_live_card_rule import live  # noqa: F401
 from .test_study_lead_proceed_route import SID, route  # noqa: F401
 
@@ -278,11 +278,12 @@ def _domain(**sides):
 
 async def test_above_and_below_are_one_row_in_free_air_and_above_alone_on_a_ground(part):
     ground = {"id": "G", "op": "ground", "up": "+z", "on": True}
+    free = {**ground, "on": False}
     for controls, label, value in (
-            ([], CF.ABOVE_AND_BELOW, 10), ([_domain(top=7, bottom=3)], CF.ABOVE_AND_BELOW, 7),
-            ([_domain(bottom=3)], CF.ABOVE_AND_BELOW, 3), ([ground], CF.ABOVE, 10),
+            ([free], CF.ABOVE_AND_BELOW, None), ([free, _domain(top=7, bottom=3)], CF.ABOVE_AND_BELOW, 7),
+            ([free, _domain(bottom=3)], CF.ABOVE_AND_BELOW, 3), ([ground], CF.ABOVE, None),
             ([ground, _domain(top=7)], CF.ABOVE, 7)):
-        card = await part.up(CAR, controls)
+        card = await part.up(CAR, controls, lies=LIES[:2])
         far = [r for r in card["form"]["settings"] if r["key"].startswith("domain.")]
         assert [r["key"] for r in far][-1] == "domain.top" and len(far) == 4, far
         assert (far[-1]["label"], far[-1]["value"]) == (label, value), controls
@@ -296,8 +297,11 @@ async def test_a_distance_in_body_lengths_carries_its_mm_for_each_way_the_flow_c
     card = await part.up(CAR, [_domain(upstream=4)])
     far = {r["key"]: r for r in card["form"]["settings"] if r["key"].startswith("domain.")}
     assert all(r["lengths_mm"] == {"x": 1054.6, "y": 428.8, "z": 343.42} for r in far.values())
+    # (and the reference length nobody typed: it is the part's own along whichever way the flow runs)
+    ref = next(r for r in card["form"]["settings"] if r["key"] == "part.reference")
+    assert ref["lengths_mm"] == far["domain.upstream"]["lengths_mm"] and ref["value"] == ref["lengths_mm"]["x"]
     # (a distance typed in mm is one already)
     card = await part.up(CAR, [{**_domain(upstream=4000), "unit": "mm"}])
-    assert all(r.lengths_mm is None for r in LiveCard.model_validate(card).form.settings)
+    assert all(r.lengths_mm is None for r in LiveCard.model_validate(card).form.settings if r.key.startswith("domain."))
     # (kept on the record as the plan has it, not as it was read)
     assert not any("lengths_mm" in r for r in CR.front(str(SID))["form"]["settings"])

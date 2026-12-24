@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.engine_workspaces import with_flow_set
 from tests.unit.engineer.flow_routes import flow_routes
 from tests.unit.engineer.test_any_failure import Mesher, Opus, _children, _route, _went_on, cads  # noqa: F401
 from tests.unit.engineer.test_surface_fix import _box
@@ -169,7 +170,8 @@ def test_on_the_routes_own_code(cads, tmp_path, monkeypatch, name, damaged):  # 
     mesher = Mesher(monkeypatch, None)
     o = Opus(cls.name, _route(cls.name, inside, cads), tmp_path)
     assert type(o.route) is cls
-    o.s.s["controls"] = [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 1.0}]
+    size = [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 1.0}]
+    o.s.s["controls"] = size if inside else with_flow_set(size)
     if damaged:
         _hole_in_what_it_is_handed(monkeypatch, np.array([0.0, 5.0, 30.0] if inside else [10.0, 10.0, 10.0]), 24.0)
     o.build("b1")

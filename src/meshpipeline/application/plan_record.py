@@ -3,7 +3,7 @@
 #   flow through it, with what belongs to that flow - the direction, the ground and the reference length of a flow around
 #   it; the openings of a flow through it.
 # Owns: reading and changing which analysis a part Opus owns is meshed for, and dropping what belonged to the other one.
-# Boundaries: written by Opus's tools (engineer/ws_tools/route_set, stage_flow, stage_inputs) and by a Save of the card
+# Boundaries: written by Opus's tools (engineer/ws_tools/route_set, stage_inputs) and by a Save of the card
 #   (application/card_part) alone; the part check only measures and proposes. It is stored beside the check
 #   (geometry_check.OPUS_STAGE), where the check draws its proposal from it. A part no Opus path owns has none. No
 #   database, no model, no reading of words.

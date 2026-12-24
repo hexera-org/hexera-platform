@@ -9,11 +9,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.engine_workspaces import with_flow_set
 from tests.unit.engines.test_count_sets_sizes import _box_stl, _pipe
 
 from meshpipeline.cad.stl_io import read_stl_triangles
 from meshpipeline.engineer import settable as ST
 from meshpipeline.engineer.routes import foam_cfd as F
+from meshpipeline.engineer.routes.hexcore import flow_round
 from meshpipeline.engines.snappy import sized_places as SP
 from meshpipeline.engines.snappy import snappy_runner as R
 
@@ -38,6 +40,8 @@ def _round(tmp_path, monkeypatch, controls):
     _box_stl(ws / F.SURFACE, (0, 0, 0), (1.0, 0.3, 0.2))
     route, applied = F.SnappyCfd(ws / F.SURFACE), []
     monkeypatch.setattr(route, "_stage", lambda *a: "", raising=False)
+    controls = with_flow_set(controls)
+    flow_round(ws, {}, controls)
     got, _plan = route._configure(tmp_path, ws, {"scene": str(_scene(tmp_path))}, controls, applied, [])
     if got.get("success"):
         route.configured_rows(got, applied)

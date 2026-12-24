@@ -1,7 +1,7 @@
 # Responsibility: The light stage views in a real browser (js/workspace/pipeline/stage_views_light.js, reached through
 #   stage_pictures.js's call site for kinds it does not know) on all sorts of geometry - a thin shell, a long tube, a
 #   9-body assembly, a flow case in its far-field box, a hex-core part: on a finished build every
-#   step that ran has a picture (a skipped repair none, as the approved mockup), each one the real part framed by the
+#   step that ran has a picture, each one the real part framed by the
 #   build's one camera, a volume of any cells cut open with the half facing the camera, a flow case's far field and
 #   layers pictured; and the ?mock=1 Pipeline has no empty slot on a finished FEA, flow or family build.
 # Boundaries: the shipped modules; payloads are render/stage_views' own output on the fixtures' volumes
@@ -75,7 +75,7 @@ def _same_camera(cams, what):
 
 
 def _expected(g):
-    """every step that ran (a skipped one has nothing to picture)"""
+    """every step that ran"""
     return sorted(n["id"] for n in g["nodes"] if n.get("status") == "done")
 
 
@@ -156,8 +156,7 @@ def _mock_slots(live):
 
 @pytest.mark.parametrize("which", ["fea", "cfd", "family"])
 def test_mock_pipeline_has_no_empty_slot_on_a_finished_build(live, base_url, which):
-    """Every step that ran on a finished build has its picture on the real Pipeline tab: a skipped step alone has none
-    (and no frame); a family's finished members likewise, its running member's mesh steps waiting."""
+    """Every step that ran on a finished build has its picture on the real Pipeline tab; a family's finished members likewise, its running member's mesh steps waiting."""
     from test_ws_pipeline_frame import PANE
     from test_ws_pipeline_frame import _open as open_pipeline
     from test_ws_pipeline_pictures import CFD, _graphs
@@ -176,11 +175,8 @@ def test_mock_pipeline_has_no_empty_slot_on_a_finished_build(live, base_url, whi
                   timeout=90, what="the pictures")
     live.evaluate("new Promise((r) => setTimeout(r, 1500))")
     slots = _mock_slots(live)
-    steps = live.evaluate(f"""[...{PANE}.querySelectorAll('.wpl-step')].map((s) => [s.dataset.node,
-      s.classList.contains('is-skipped') || /skipped/i.test(s.textContent.split('\\n')[0] || '')])""")
-    skipped = {n for n, sk in steps if sk}
-    empty = [x for x in slots if not x[7] and x[0] not in skipped and x[2] != "dashed"]
-    assert not empty, (empty, skipped)
+    empty = [x for x in slots if not x[7] and x[2] != "dashed"]
+    assert not empty, empty
     if which != "family":
         assert not [x for x in slots if x[2] == "dashed"], slots
     import _shots

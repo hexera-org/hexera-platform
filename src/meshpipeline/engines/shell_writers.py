@@ -251,6 +251,37 @@ def _units_line(units: str, mark: str) -> list[str]:
             "consistent set", f"{mark}   (SI: N, Pa, kg/m^3, s)."]
 
 
+def off_the_nodes(mesh: ShellMesh) -> list[dict]:
+    """The walls whose middle does not lie on their elements' nodes, the largest area first: each wall, how far off its middle lies
+    (mm), its elements and their area. A wall flush with a thicker one is drawn on the thicker one's middle plane, so the two share
+    their nodes, and carries the distance to its own middle (SHELL-7)."""
+    if mesh.zoffs is None or not np.any(mesh.zoffs):
+        return []
+    q, x = len(mesh.quads), mesh.xyz
+    area = np.concatenate([0.5 * np.linalg.norm(np.cross(x[mesh.quads[:, 2]] - x[mesh.quads[:, 0]], x[mesh.quads[:, 3]] - x[mesh.quads[:, 1]]), axis=1)
+                           if q else np.zeros(0),
+                           0.5 * np.linalg.norm(np.cross(x[mesh.trias[:, 1]] - x[mesh.trias[:, 0]], x[mesh.trias[:, 2]] - x[mesh.trias[:, 0]]), axis=1)
+                           if len(mesh.trias) else np.zeros(0)])
+    rows: dict[tuple[float, float], list[int]] = {}
+    for e in np.flatnonzero(mesh.zoffs).tolist():
+        off = round(abs(float(mesh.zoffs[e])), WALL_DIGITS)
+        if off:
+            rows.setdefault((round(float(mesh.wall[e]), WALL_DIGITS), off), []).append(e)
+    return sorted(({"wall_mm": t, "off_mm": z, "elements": len(es), "area_mm2": round(float(area[es].sum()), 2)}
+                   for (t, z), es in rows.items()), key=lambda r: -r["area_mm2"])
+
+
+def off_the_nodes_words(rows: list[dict], most: int | None = None) -> list[str]:
+    """`off_the_nodes` in plain words, one line a wall; past `most` of them the rest in one line (every one stands in the files)."""
+    if most is not None and len(rows) > most:
+        rest = rows[most:]
+        return [*off_the_nodes_words(rows[:most]),
+                f"{len(rest)} more such walls, up to {_num(max(r['off_mm'] for r in rest))} mm to one side, are named in the files' first lines."]
+    return [f"The {_num(r['wall_mm'])} mm wall lies {_num(r['off_mm'])} mm to one side of its elements ({r['area_mm2']:,.0f} mm2): they stand on "
+            "the middle of the thicker wall beside it, share its nodes and carry this distance as their offset, so the wall is where the "
+            "CAD has it." for r in rows]
+
+
 # ------------------------------------------------------------------------------------------- Nastran ----
 def _note_lines(notes, mark: str) -> list[str]:
     """Extra header lines (a surface file's: where the shell came from, a thickness not set), as comments."""
@@ -278,7 +309,7 @@ def write_bdf(path: Path | str, prep: ShellPrepared, *, units: str = "m", source
         "$ Hexera shell mesh - Nastran bulk data (MSC / NX), for FEMAP.",
         "$ " + NOT_TESTED.capitalize() + ".",
         *([f"$ Source: {source}"] if source else []),
-        *_note_lines(notes, "$"),
+        *_note_lines([*notes, *off_the_nodes_words(off_the_nodes(m))], "$"),
         *_units_line(units, "$"),
         f"$ Mesh only: {q} CQUAD4 and {len(m.trias)} CTRIA3 in {len(prep.props)} PSHELL. Part k's PSHELLs name",
         "$   MAT1 k - add MAT1 k for every part, the SPCs, loads and the case control:",
@@ -484,7 +515,7 @@ def write_inp(path: Path | str, prep: ShellPrepared, *, units: str = "m", source
         f"** Hexera shell mesh - {'CalculiX' if solver == 'calculix' else 'Abaqus'} input.",
         *([] if solver == "calculix" else ["** " + NOT_TESTED.capitalize() + "."]),
         *([f"** Source: {source}"] if source else []),
-        *_note_lines(notes, "**"),
+        *_note_lines([*notes, *off_the_nodes_words(off_the_nodes(m))], "**"),
         *_units_line(units, "**"),
         *(["** All triangles: each is an S6 - CalculiX's S3 (one layer of C3D6 wedges) is far too stiff in bending.",
            f"**   Its mid-side nodes are nodes {len(m.xyz) + 1} on, at the middle of its edges; the corner nodes keep",
@@ -635,7 +666,7 @@ def write_cdb(path: Path | str, prep: ShellPrepared, *, units: str = "m", source
     lines = [
         "! Hexera shell mesh - Ansys MAPDL archive (CDB). " + NOT_TESTED.capitalize() + ".",
         *([f"! Source: {source}"] if source else []),
-        *_note_lines(notes, "!"),
+        *_note_lines([*notes, *off_the_nodes_words(off_the_nodes(m))], "!"),
         *_units_line(units, "!"),
         f"! Mesh only: {m.n_elements} SHELL181{_tria_words(m)}. Part k's sections use MAT k - add MP,EX/PRXY/DENS for "
         "every part:",
@@ -715,4 +746,4 @@ def write_all(workspace: Path | str, mesh: ShellMesh, *, units: str = "m", sourc
 
 
 __all__ = ["NOT_SET", "SHELL_SOLVERS", "ShellPrepared", "ShellReadBack", "cdb_components", "deck_text", "hm_name",
-           "inp_part_sets", "junction_sets", "part_labels", "part_set_name", "prepare", "read_bdf", "write_all", "write_bdf", "write_cdb", "write_inp"]
+           "inp_part_sets", "junction_sets", "off_the_nodes", "off_the_nodes_words", "part_labels", "part_set_name", "prepare", "read_bdf", "write_all", "write_bdf", "write_cdb", "write_inp"]

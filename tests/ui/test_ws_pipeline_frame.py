@@ -47,8 +47,10 @@ def _open(live, base_url, *, graph=None, study=None, builds=None, size=(1440, 90
             p.setBuilds(got.builds || got);
           }}"""), timeout=30)
     live.evaluate("window.__reg.openWindow('pipeline', {builds: [14]})")
-    live.wait_for(f"{PANE} && !{PANE}.hidden && {PANE}.querySelectorAll('.wpl-step').length >= 4", timeout=20,
-                  what="the spine of build #14")
+    # (the build asked for, not the one the page had opened before it: its pictures would go with it)
+    ids = json.dumps([n["id"] for n in graph["nodes"]] if graph else None)
+    live.wait_for(f"{PANE} && !{PANE}.hidden && ((at) => {ids} ? JSON.stringify(at) === JSON.stringify({ids}) : at.length >= 4)"
+                  f"([...{PANE}.querySelectorAll('.wpl-step')].map((s) => s.dataset.node))", timeout=20, what="the spine of build #14")
 
 
 def _shoot(live, name):

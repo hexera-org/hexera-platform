@@ -173,6 +173,10 @@ button.wsx-more:hover{color:var(--text-muted)}
 .lc-in{padding-bottom:4px}
 .lc-in .lc-c2,.lc-in>.lc-add{padding-left:12px}
 .lc-hint{margin:-2px 0 4px;color:var(--text-faint);font-size:var(--fs-sm)}
+/* why Opus set a row so: under its setting, in the rows' own columns */
+.lc-because{display:grid;grid-template-columns:minmax(48px,72px) minmax(0,1fr) 22px;gap:8px;line-height:1.35}
+.lc-because>span{grid-column:2}
+.lc-because[hidden]{display:none}
 /* an edited row: a quiet bar at its left and the saved value struck before the new one */
 .lc-r.lc-changed{background:var(--hover);box-shadow:inset 2px 0 0 var(--text-muted)}
 /* (the old value gives way, never the field) */

@@ -2,7 +2,7 @@
 #   kind of the mock graphs (an FEA build reviewed and fixed once, a CFD build with a repair, far field and layers, a
 #   build still running), each kind draws its own real fields; a field the data lacks draws nothing (no
 #   placeholder, no "undefined"); the sub-step bars are as long as each step took and sit where it ran; Opus's review
-#   shows each round before -> after; a skipped repair says why; an export link is read again at the click; a finding's
+#   shows each round before -> after; an export link is read again at the click; a finding's
 #   place goes out through onPlace. Screenshots of each kind at the panel's width in p3_step_selected, and composites.
 # Boundaries: the module alone on the console page, charcoal and dark as the live workspace; the graphs are the
 #   server's own (tests/unit/workspace/build_graph_records.py writes them through graph_of).
@@ -99,25 +99,25 @@ def test_every_kind_draws_its_own_real_fields(live):
     assert r["Bounding box"] == "120 \u00d7 40 \u00d7 30 mm" and r["Diagonal"] == "130 mm", r
     assert (r["Bodies"], r["Faces"], r["Edges"], r["Bonded"]) == ("1", "48", "126", "no"), r
 
-    chk = mount(live, "build_graph", "check")
+    # (the check belongs to a repair: the CFD build asked for one)
+    chk = mount(live, "build_graph_cfd", "check")
     r = rows(chk)
-    assert chk["facts"] == {"Problems found": "9", "Faces": "48", "Edges": "126", "Time": "3 s"}, chk["facts"]
+    assert chk["facts"] == {"Problems found": "3", "Faces": "62", "Edges": "171", "Time": "4 s"}, chk["facts"]
     # each finding once, its count in its own words; an error is a warning dot, never red: the check is not a failure
-    assert chk["found"] == [["2 edges are open", "is-warn"], ["1 edge carries a tolerance that hides a gap", "is-warn"],
-                            ["6 edges are shorter than 0.05 mm", "is-quiet"]], chk["found"]
-    assert "at 12, 4, 30 mm" in chk["text"], chk["text"]
+    assert chk["found"] == [["2 gaps between faces", "is-warn"], ["1 sliver face", "is-warn"]], chk["found"]
+    assert "at 182, 40.5, 61 mm" in chk["text"], chk["text"]
     # the rest of what it measured is folded away, closed, in plain words
     assert "Measured" in chk["folded"] and not chk["open"] and r["Check version"] == "clean-1", chk
     assert " measured" not in " ".join(r), r
 
     surf = mount(live, "build_graph", "surface")
     r = rows(surf)
-    assert r["Triangles"] == "51,230" and r["Edge lengths"] == "0.62 \u2013 3.4 mm median 2.7 mm", r
+    assert r["Triangles"] == "51,230" and r["Edge lengths"] == "0.61 \u2013 3.4 mm median 2.7 mm", r
     assert "Quads" not in r, r                              # no quads made: no row
-    assert r["In"] == "1 body \u00b7 48 faces from CAD in", r    # repair was skipped: the part comes as read
+    assert r["In"] == "1 body \u00b7 48 faces from CAD in", r    # no repair: the part comes as read
     asked = [(k, v) for k, v, _ in surf["rows"] if k == "Size"]
-    assert asked == [("Size", "3 mm everywhere"), ("Size", "0.8 mm on 2 faces")], asked
-    assert "the bolt holes" in surf["text"]
+    assert asked == [("Size", "3 mm everywhere"), ("Size", "0.6 mm on 2 faces")], asked
+    assert "finer on the holes' rims" in surf["text"]
 
     vol = mount(live, "build_graph", "volume")
     r = rows(vol)
@@ -125,11 +125,13 @@ def test_every_kind_draws_its_own_real_fields(live):
     assert "Worked out: \u201cone solid, 48 faces, about 400k elements\u201d" in vol["text"]
     assert vol["asides"]["Why this tool"] == "Opus", vol["asides"]
     assert r["Mesher"] == "gmsh 4.15.2 \u00b7 Delaunay" and r["Threads"] == "16", r
-    assert vol["facts"]["Quadratic tetrahedra"] == "398,112" and r["Nodes"] == "581,004", r
+    assert vol["facts"]["Quadratic tetrahedra"] == "412,377" and r["Nodes"] == "598,870", r
     assert r["In"] == "51,230 triangles from Surface mesh" and r["Elements asked"] == "tetrahedra, order 2", r
-    assert r["Mesher's own time"] == "3 min 23 s", r
+    assert r["Mesher's own time"] == "4 min 49 s", r
 
-    q = mount(live, "build_graph", "quality")
+    q = mount(live, "build_graph", "quality")               # (of the mesh handed over)
+    assert q["facts"]["Worst"] == "0.21 limit 0.1" and q["asides"]["Each limit"] == "5 of 5 pass", q
+    q = mount(live, "build_graph_live", "quality")          # (of the first one, while its fix is at work)
     r = rows(q)
     assert q["facts"]["Worst"] == "0.04 limit 0.1", q["facts"]
     assert r["Under the limit"] == "37 elements", r
@@ -255,15 +257,22 @@ def test_sub_step_bars_follow_the_seconds_and_the_clock(live):
 
 def test_opus_review_shows_each_round_before_and_after(live):
     setup(live)
-    mount(live, "build_graph", "review")
-    rounds = live.evaluate("""[...document.querySelectorAll('#sp-host .sp-round')].map((r) => ({
+    look = """[...document.querySelectorAll('#sp-host .sp-round')].map((r) => ({
       head: r.querySelector('.sp-round-h').textContent,
       secs: [...r.querySelectorAll('.sp-sec')].map((s) => s.dataset.sec),
       ba: [...r.querySelectorAll('.sp-ba')].map((x) => [x.dataset.k, x.querySelector('.sp-was').textContent,
             (x.querySelector('.sp-now') || {}).textContent || null]),
       changes: [...r.querySelectorAll('[data-change]')].map((c) => c.textContent),
-      text: r.textContent}))""")
-    assert [r["head"] for r in rounds] == ["Round 1Rebuild", "Round 2Deliver"], rounds
+      text: r.textContent}))"""
+    # (each review speaks of its own mesh, by the name the page has for it; what is still open stands first)
+    first = mount(live, "build_graph", "review")
+    rounds = live.evaluate(look)
+    assert first["secs"][0] == "Still open" and first["rows"][0][:2] == [
+        "every element's scaled Jacobian at least 0.1", "limit 0.1, built 0.04"], first
+    last = mount(live, "build_graph", "review:last")
+    assert "Still open" not in last["secs"], last
+    rounds += live.evaluate(look)
+    assert [r["head"] for r in rounds] == ["First meshRebuild", "Fix 1Deliver"], rounds
     one, two = rounds
     assert ["Worst shape", "0.04", "0.21"] in one["ba"] and ["Under the limit", "37", "0"] in one["ba"], one["ba"]
     assert ["Elements", "398,112", "412,377"] in one["ba"], one["ba"]
@@ -272,23 +281,12 @@ def test_opus_review_shows_each_round_before_and_after(live):
     assert one["changes"][0].startswith("Size on 2 faces0.8 mm \u2192 0.6 mm"), one["changes"]
     assert "finer on the holes' rims" in one["changes"][0] and "lift the slivers at the rib" in one["changes"][1]
     assert "37 slivers at the rib root: a netgen pass there" in one["text"]
+    assert ["every element's scaled Jacobian at least 0.1", "0.04 limit 0.1"] in [x[:2] for x in first["rows"]], first["rows"]
     # the fix round says why it was asked for and its numbers before and after
     fx = mount(live, "build_graph", "fix:b2")
-    assert "37 slivers at the rib root" in fx["text"] and "Before \u2192 after" in fx["secs"], fx
+    assert "37 flat slivers where the rib meets the plate" in fx["text"] and "Before \u2192 after" in fx["secs"], fx
     assert fx["asides"]["Checks"] == "5 of 5 pass", fx["asides"]
     assert_clean(live, "Opus review")
-
-
-def test_a_skipped_repair_says_why_and_what_was_kept(live):
-    setup(live)
-    got = mount(live, "build_graph", "repair")
-    assert got["facts"] == {"Problems kept": "3"}, got["facts"]
-    assert "Repair not used; meshing your file as uploaded" in got["text"]
-    r = rows(got)
-    # a warning is not an error the repair would fix
-    assert [x[0] for x in got["found"]] == ["2 edges are open", "1 edge carries a tolerance that hides a gap"], got["found"]
-    assert r["Repair"] == "off, at your request" and r["Out"] == "1 body \u00b7 48 faces as read, unchanged", r
-    assert_clean(live, "a skipped repair")
 
 
 def test_export_reads_the_link_again_at_the_click_and_a_place_goes_out(live):
@@ -305,19 +303,19 @@ def test_export_reads_the_link_again_at_the_click_and_a_place_goes_out(live):
       await new Promise((r) => setTimeout(r, 50));
       HTMLAnchorElement.prototype.click = orig;
       const places = [];
-      window.__mount('build_graph', 'check', {onPlace: (p) => places.push([p.node.id, p.finding.code, p.place.at])});
+      window.__mount('build_graph_cfd', 'check', {onPlace: (p) => places.push([p.node.id, p.finding.code, p.place.at])});
       document.querySelector('#sp-host .sp-place').click();
       return {seen, asked, places};
     })()""")
     assert out["asked"] == ["export"], out
     assert out["seen"] == [["https://storage.example/jobs/4f1c0e2a/mesh.inp?X-Goog-Expires=3600&X-Goog-Signature=fresh",
                             "mesh.inp"]], out
-    assert out["places"] == [["check", "open_edges", [12.0, 4.0, 30.0]]], out
+    assert out["places"] == [["check", "gaps", [182.0, 40.5, 61.0]]], out
     assert_clean(live, "export and places")
 
 
 # ----------------------------------------------------------------------------------------------------- pictures
-SHOT_SET = [("build_graph", "cad"), ("build_graph", "check"), ("build_graph", "repair"), ("build_graph_cfd", "repair"),
+SHOT_SET = [("build_graph", "cad"), ("build_graph_cfd", "check"), ("build_graph_cfd", "repair"),
             ("build_graph", "surface"), ("build_graph_cfd", "far_field"), ("build_graph", "volume"),
             ("build_graph_cfd", "volume"), ("build_graph_cfd", "layers"), ("build_graph", "quality"),
             ("build_graph", "review"), ("build_graph", "fix:b2"), ("build_graph", "export"),

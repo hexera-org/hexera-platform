@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID as FIX_WORDS
 from tests.unit.engineer.test_any_failure import FLUID, SAID, Mesher, Opus, _children, _route, cads  # noqa: F401
 
 from meshpipeline.cad.stl_io import write_stl_binary
@@ -112,7 +113,7 @@ def test_another_way_to_the_fluid_is_taken_at_a_leak_or_the_stop_stands_with_why
     route.base = str(tmp_path / "base")
     o = Opus("bodyfit", route, run)
     assert not o.build("b1").ok and o.stop("b1")["stopped_by"] == "leak"
-    got = o.s._t_fix_spot({**answer, "why": "tried here"}, None)
+    got = o.s._t_fix_spot({**FIX_WORDS, **answer, "why": "tried here"}, None)
     assert "refused" not in got, got
     o.build("b2")
     if not mesher.handed:

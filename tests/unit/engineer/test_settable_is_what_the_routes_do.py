@@ -13,6 +13,7 @@ import pytest
 
 pytest.importorskip("gmsh")
 
+from tests.engine_workspaces import with_flow_set  # noqa: E402
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
 from tests.unit.engineer.test_engineer_hexcore_external import _plan as hexcore_plan  # noqa: E402
 
@@ -21,6 +22,7 @@ from meshpipeline.engineer import settable as ST  # noqa: E402
 from meshpipeline.engineer.controls import one_size  # noqa: E402
 from meshpipeline.engineer.routes import foam_cfd as F  # noqa: E402
 from meshpipeline.engineer.routes import hexcore_internal as HI  # noqa: E402
+from meshpipeline.engineer.routes.hexcore import flow_round  # noqa: E402
 
 SCENE = {"parts": [{"id": "P1"}, {"id": "P2"}], "edges": [{"id": "E1"}],
          "faces": [{"id": "F1", "parts": ["P1"]}, {"id": "F2", "parts": ["P2"]}]}
@@ -70,11 +72,13 @@ def _foam_round(cls):
         monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.064, "afford_level": 2})
         applied, notes = [], []
         route = cls.__new__(cls)
-        box = F.far_box(BODY, controls, {}, applied, notes)
+        flow_round(tmp, {}, controls)                    # (the case's one record of the flow, which the box is laid from)
+        record = json.loads((tmp / "far_field_request.json").read_text())
+        box = F.far_box(BODY, controls, record, applied, up=record["up_axis"])
         got = route.strategy(controls, SCENE, BODY, applied, notes)
         ground = route.ground(controls, [], None, applied)
         route._last_rows(controls, applied)
-        return {"box": box, "strategy": got, "ground": ground}, {r["id"]: r for r in applied}
+        return {"box": box, "strategy": got, "ground": ground, "record": record}, {r["id"]: r for r in applied}
     return run
 
 
@@ -131,6 +135,8 @@ def act(tmp_path, monkeypatch):
         # (a layer command replaces the one before it, as the card's does)
         after = [*(c for c in before if (c["op"], c.get("where")) != (command["op"], command.get("where"))),
                  {"id": "X", **command}]
+        if mesher[1] == "external":
+            before, after = with_flow_set(before), with_flow_set(after)
         was, _rows = RUN[mesher](before, tmp_path, monkeypatch)
         now, rows = RUN[mesher](after, tmp_path, monkeypatch)
         return bool(rows["X"]["done"]), words_out(was) != words_out(now), rows["X"]["note"]
@@ -268,12 +274,12 @@ def test_a_count_on_cfmesh_round_a_body_sizes_its_wall(tmp_path, monkeypatch):
     monkeypatch.setattr(A, "analyze_surface", lambda s: BODY)
     route = F.CfMeshCfd.__new__(F.CfMeshCfd)
     route.state, route._cad, route.k = {}, "", 1.0
-    monkeypatch.setattr(route, "_stage", lambda *a: "", raising=False)
+    monkeypatch.setattr(route, "_stage", lambda case, job: flow_round(case, {}, with_flow_set([])), raising=False)
     monkeypatch.setattr(route, "_surface", lambda *a: None, raising=False)
     (tmp_path / "scene.json").write_text(json.dumps(SCENE))
     job = {"scene": str(tmp_path / "scene.json")}
     for controls in ([], [{"id": "n", **COUNT}]):
-        route._configure(tmp_path, tmp_path, job, controls, [], [])
+        route._configure(tmp_path, tmp_path, job, with_flow_set(controls), [], [])
     from meshpipeline.settings import policy
     assert [kw["cell_budget"] for kw in asked] == [int(policy.CELL_HARD_LIMIT), 700_000]
     assert "_cells" not in asked[1]["strategy"]

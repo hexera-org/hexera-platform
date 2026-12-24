@@ -141,12 +141,10 @@ def _check(check: Mapping[str, Any]) -> dict[str, Any]:
                      "measured": v.get("measured"), "version": v.get("version"), "seconds": v.get("seconds")})
 
 
-def _repair(repair: Mapping[str, Any] | None, node: Mapping[str, Any]) -> dict[str, Any]:
+def _repair(repair: Mapping[str, Any] | None) -> dict[str, Any]:
     r = _m(repair)
     if not r:
         return {}
-    if node.get("skipped"):
-        return {}                       # (the node's own `skipped` says why and what the check found)
     problems = []
     for p in r.get("problems") or []:
         if not isinstance(p, Mapping):
@@ -215,7 +213,7 @@ def _round(row: Mapping[str, Any], nxt: Mapping[str, Any] | None, decision: Mapp
     review = _m(row.get("review"))
     saw = _present({"summary": review.get("summary"), "notes": review.get("notes"),
                     "broken": review.get("broken") if isinstance(review.get("broken"), bool) else None,
-                    "lines": [_present({k: c.get(k) for k in ("id", "says", "measured", "passed")})
+                    "lines": [_present({k: c.get(k) for k in ("id", "says", "measured", "bar", "built", "passed")})
                               for c in row.get("checklist") or [] if isinstance(c, Mapping)],
                     "product_check": [_present({k: m.get(k) for k in ("what", "measured", "not_judged")})
                                       for m in row.get("final_check") or [] if isinstance(m, Mapping)]})
@@ -252,17 +250,17 @@ def _export(outputs: list[Mapping[str, Any]] | None, controls: list[Mapping[str,
 def attach(nodes: list[dict[str, Any]], *, trace: Mapping[str, Any], check: Mapping[str, Any],
            repair: Mapping[str, Any] | None, outputs: list[Mapping[str, Any]] | None) -> None:
     """Each node's `detail` from the records (in place). A node whose records hold nothing for it gets none."""
-    from meshpipeline.application.build_graph import _changed
+    from meshpipeline.application.build_graph import _changed, _decided, names_of
     rows = [dict(r) for r in trace.get("builds") or [] if isinstance(r, Mapping)]
     by_id = {str(r.get("id")): r for r in rows if r.get("id")}
     decisions = [d for d in trace.get("decisions") or [] if isinstance(d, Mapping)]
+    names = names_of(rows)
 
-    def decision_after(bid: Any) -> Mapping[str, Any] | None:
-        return next((d for d in decisions if d.get("after") == bid), None)
-
-    def round_of(i: int) -> dict[str, Any]:
-        row = rows[i]
-        nxt = rows[i + 1] if i + 1 < len(rows) else None
+    def round_of(i: int, reviewed: bool = True, after: Any = None) -> dict[str, Any]:
+        """`reviewed`: its review had been said by then; `after`: the build whose decision this round tells (its own, or the one
+        Opus had made since when it came back to this mesh)."""
+        row = rows[i] if reviewed else {k: v for k, v in rows[i].items() if k != "review"}
+        nxt = rows[i + 1] if i + 1 < len(rows) and after == row.get("id") else None
         changed = []
         if nxt is not None:
             # (what the next build changed, each command with Opus's own note on it)
@@ -273,10 +271,10 @@ def attach(nodes: list[dict[str, Any]], *, trace: Mapping[str, Any], check: Mapp
                 faces = _m(cmd.get("where")).get("faces")
                 changed.append({**c, **({"was": was} if was else {}),
                                 **({"faces": len(faces)} if isinstance(faces, list) and faces else {}), **_why(cmd)})
-        return _round(row, nxt, decision_after(row.get("id")), changed)
+        return {"name": names[i], **_round(row, nxt, _decided(decisions, after) if after else None, changed)}
 
     for n in nodes:
-        kind = n.get("kind")
+        kind, rounds = n.get("kind"), n.pop("rounds", None)
         row = by_id.get(str(n.get("build"))) if n.get("build") is not None else None
         detail: dict[str, Any] = {}
         if kind == "cad":
@@ -284,7 +282,7 @@ def attach(nodes: list[dict[str, Any]], *, trace: Mapping[str, Any], check: Mapp
         elif kind == "check":
             detail = _check(check)
         elif kind == "repair":
-            detail = _repair(repair, n)
+            detail = _repair(repair)
         elif kind == "export":
             ctl = [c for c in _m(by_id.get(str(n.get("build")))).get("controls") or [] if isinstance(c, Mapping)]
             detail = _export(outputs, ctl)
@@ -311,14 +309,14 @@ def attach(nodes: list[dict[str, Any]], *, trace: Mapping[str, Any], check: Mapp
         elif kind == "quality":
             detail = _quality(row, n)
         elif kind == "review":
-            # every round Opus reviewed, in order (the first build's, then each fix's)
-            detail = _present({"rounds": [round_of(i) for i, r in enumerate(rows)
-                                          if r.get("review") or r.get("checklist") or decision_after(r.get("id"))]})
+            # the rounds Opus looked at up to there (application/build_graph._reviews says which, and what was known by then)
+            detail = _present({"rounds": [round_of(*r) for r in rounds or () if r[0] < len(rows) and (
+                rows[r[0]].get("review") or rows[r[0]].get("checklist") or (r[2] and _decided(decisions, r[2])))]})
         elif kind == "fix":
             i = rows.index(row)
             prev = rows[i - 1] if i else None
             # (this round: what the build before it was judged and why this one was asked for, then its numbers)
-            detail = _present({"round": round_of(i - 1) if prev is not None else None, "mesher": _mesher(row),
+            detail = _present({"round": round_of(i - 1, after=prev.get("id")) if prev is not None else None, "mesher": _mesher(row),
                                "steps": n.get("steps")})
         if detail:
             n["detail"] = detail
@@ -334,7 +332,9 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
     broke = {k.partition("@")[2] for k in refs or {} if k.startswith(f"{STOPPED}@")}
     for n in nodes:
         # (a step no build is noted for is its own build's, and a build that stopped has no more than the notes say)
-        of, stopped = n.pop("seen_in", [b for b in [n.get("build")] if b not in broke]), n.pop("stopped_in", None)
+        of, stopped = n.pop("seen_in", None), n.pop("stopped_in", None)
+        ended = n.get("status") == "done" or (n.get("kind") == "fix" and bool(of))       # (a fix that did not help made its mesh too)
+        of = of if of is not None else [b for b in [n.get("build")] if b not in broke]
         if not refs:
             continue
         got = []
@@ -344,7 +344,7 @@ def views(nodes: list[dict[str, Any]], refs: Mapping[str, str] | None, *, live: 
             if kind in MESH_VIEWS and (live or n.get("status") != "done" or delivered not in (n.get("build"), n.get("went_through"))):
                 continue
             got.append({"kind": kind, "url": refs[kind]})
-        if n.get("status") == "done" and n.get("build"):
+        if ended and n.get("build"):
             for kind, (_file, owners) in LIGHT_KINDS.items():
                 url = next((u for b in of if (u := refs.get(f"{kind}@{b}"))), None)
                 if url and n.get("kind") in owners:

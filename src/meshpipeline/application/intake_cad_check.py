@@ -13,6 +13,8 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+from meshpipeline.cad.validity import NOTHING_FOUND
+
 logger = logging.getLogger(__name__)
 
 #: Where the check's facts keep the answer.
@@ -43,7 +45,7 @@ CODE_CLASS = {
 PROBLEM_SEVERITIES = ("error", "fatal")
 #: What the panel says, in one line each.
 CLEAN_LINE = "nothing to fix"
-CLEAN_SUMMARY = "The geometry is clean."
+CLEAN_SUMMARY = NOTHING_FOUND
 UNCHECKED_SUMMARY = "Not checked: the CAD check did not run on this file. The mesh goes ahead."
 UNREADABLE_WORDS = "the file could not be read for the check"
 

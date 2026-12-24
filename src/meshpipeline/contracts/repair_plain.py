@@ -34,6 +34,15 @@ PROBLEM_TYPES: Final[dict[str, str]] = {
 }
 UNKNOWN_TYPE: Final = "unknown"
 
+#: What each stage of a repair is called once it is over (events.REPAIR_PROGRESS_STAGES); the one at work says its own line.
+STAGE_WORDS: Final[dict[str, str]] = {
+    "checking": "Checking your CAD",
+    "repairing": "Repairing what was found",
+    "broader_repair": "Trying a broader repair",
+    "verifying": "Checking the repaired part",
+    "done": "Repair finished",
+}
+
 #: The engine's own short keys for the same classes (cad/repair_v5/result.PROBLEM_TYPES: "thin_gap",
 #: "overlapping_parts", ...), read back to the class key the job API and the console use.
 ENGINE_KEYS: Final[dict[str, str]] = {

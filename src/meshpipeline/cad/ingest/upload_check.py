@@ -85,7 +85,9 @@ def _format_refusal(path: Path, key: str) -> str:
         try:
             with zipfile.ZipFile(path) as zf:
                 said = limits.zip_refusal(zf)
-        except (zipfile.BadZipFile, OSError) as exc:
+        except Exception as exc:  # noqa: BLE001 - FAIL CLOSED (pen test F-03)
+            # ANY failure to open or walk the archive refuses it - NotImplementedError (an unknown
+            # zip version) included. A guard that raises would let the upload through unchecked.
             said = f"it is not a readable 3MF archive ({str(exc)[:80]})"
         return f"This 3MF file cannot be read: {said}." if said else ""
     if key in ("gltf", "glb"):

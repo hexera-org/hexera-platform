@@ -51,6 +51,8 @@ def _points(session: Any, items: Any) -> tuple[list[dict[str, Any]], str, dict[s
         out.append({**p, "commands": commands} if "commands" in p else dict(p))
     given = [p for p in out if "commands" in p]
     lists, kept = CMD.for_builds(session, [p["commands"] for p in given])
+    if bad := CMD.flow_open(session, lists):
+        return [], bad, {}
     for p, commands in zip(given, lists, strict=True):
         p["commands"] = commands
     return out, "", kept

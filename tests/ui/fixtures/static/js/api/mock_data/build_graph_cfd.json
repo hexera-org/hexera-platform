@@ -318,6 +318,7 @@
     },
     {
      "key": "repairing",
+     "label": "Repairing what was found",
      "started_at": "2026-12-21T09:00:20+00:00",
      "ended_at": "2026-12-21T09:00:41+00:00",
      "seconds": 21.0,
@@ -325,17 +326,10 @@
     },
     {
      "key": "checking",
-     "label": "Checking the cells",
+     "label": "Checking your CAD",
      "started_at": "2026-12-21T09:00:41+00:00",
      "ended_at": "2026-12-21T09:00:49+00:00",
      "seconds": 8.0,
-     "status": "done"
-    },
-    {
-     "key": "done",
-     "started_at": "2026-12-21T09:00:49+00:00",
-     "ended_at": "2026-12-21T09:00:49+00:00",
-     "seconds": 0.0,
      "status": "done"
     }
    ],
@@ -924,6 +918,8 @@
      "name": "five layers on the mirror",
      "id": "L1",
      "value": 4.7,
+     "bar": "asked 5",
+     "built": "4.7",
      "by": "opus",
      "result": "passed",
      "passed": 1,
@@ -933,6 +929,8 @@
      "name": "layers on at least 90 % of the wall",
      "id": "L2",
      "value": 94.1,
+     "bar": "asked at least 90%",
+     "built": "94.1%",
      "by": "opus",
      "result": "passed",
      "passed": 1,
@@ -989,6 +987,8 @@
       "name": "five layers on the mirror",
       "id": "L1",
       "value": 4.7,
+      "bar": "asked 5",
+      "built": "4.7",
       "by": "opus",
       "result": "passed",
       "passed": 1,
@@ -998,6 +998,8 @@
       "name": "layers on at least 90 % of the wall",
       "id": "L2",
       "value": 94.1,
+      "bar": "asked at least 90%",
+      "built": "94.1%",
       "by": "opus",
       "result": "passed",
       "passed": 1,
@@ -1045,9 +1047,14 @@
     "build": "b1",
     "at": "2026-12-21T09:06:12+00:00"
    },
+   "handed": {
+    "passed": 4,
+    "of": 4
+   },
    "detail": {
     "rounds": [
      {
+      "name": "First mesh",
       "build": "b1",
       "saw": {
        "summary": "Layers cover 94 % of the wall; the wake fits in the box.",
@@ -1057,12 +1064,16 @@
          "id": "L1",
          "says": "five layers on the mirror",
          "measured": 4.7,
+         "bar": "asked 5",
+         "built": "4.7",
          "passed": true
         },
         {
          "id": "L2",
          "says": "layers on at least 90 % of the wall",
          "measured": 94.1,
+         "bar": "asked at least 90%",
+         "built": "94.1%",
          "passed": true
         }
        ]

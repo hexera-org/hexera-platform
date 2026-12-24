@@ -35,12 +35,17 @@ def _quiet(monkeypatch):
     S.begin(None)
 
 
+def _said(a):
+    """An answer with the words the user reads beside it (contracts/fix_words): one without them is asked for them first."""
+    return {"name": "The stop mended", "wrong": "The mesher stopped here.", **a} if a else a
+
+
 def _answers(monkeypatch, *plan):
     asked = []
 
     def answer(spot, tried, pics):
         asked.append((spot, list(tried)))
-        return plan[min(len(asked), len(plan)) - 1]
+        return _said(plan[min(len(asked), len(plan)) - 1])
     monkeypatch.setattr(S, "ANSWER", [answer])
     return asked
 
@@ -402,7 +407,7 @@ def test_the_wait_for_opus_is_not_what_reading_the_walls_took(tmp_path, monkeypa
 
     def slow(spot, tried, pics):
         time.sleep(1.5)
-        return {"how": "walls", "more": {"walls_out": [["Face_1", "Face_2"]]}, "why": "no wall"}
+        return _said({"how": "walls", "more": {"walls_out": [["Face_1", "Face_2"]]}, "why": "no wall"})
     monkeypatch.setattr(S, "ANSWER", [slow])
     rec = R.run(tmp_path / "ws", _plate(tmp_path), mm_per_unit=1.0, source="plate.step")
     assert rec["opus_s"] >= 1.5 and rec["extract_s"] < 1.0 and rec["seconds"] >= 1.5
@@ -486,7 +491,7 @@ def test_walls_that_do_not_meet_are_closed_by_opus_own_script(monkeypatch, tmp_p
 
     def answer(spot, tried, _pics):
         asked.append((spot, tried))
-        return {"how": "script", "code": next(said), "why": "a flat step between two tubes"}
+        return _said({"how": "script", "code": next(said), "why": "a flat step between two tubes"})
 
     monkeypatch.setattr(S, "ANSWER", [answer])
     S.begin(tmp_path / "s")
@@ -533,7 +538,7 @@ def test_gaps_opus_leaves_do_not_end_the_run(monkeypatch, tmp_path):
     d = stepped(tmp_path)
     before = (d / ms.SURFACE_FILE).read_bytes()
     for said in ({"how": "leave_out", "why": "the metal ends there"}, {"how": "give_up", "why": "nothing"}):
-        monkeypatch.setattr(S, "ANSWER", [lambda *a, said=said: said])
+        monkeypatch.setattr(S, "ANSWER", [lambda *a, said=said: _said(said)])
         S.begin(tmp_path / "s")
         record, more = R._gaps(d, json.loads((d / ms.RECORD_FILE).read_text()), 1.0)
         assert more is None and record["sewn"][0]["open_edges"] == 2
@@ -550,7 +555,7 @@ def _says(monkeypatch, tmp_path, answers):
 
     def answer(spot, tried, _pics):
         told.append(spot.get("your_last_answer"))
-        return answers[len(told) - 1]
+        return _said(answers[len(told) - 1])
 
     monkeypatch.setattr(S, "ANSWER", [answer])
     S.begin(tmp_path)
@@ -561,7 +566,7 @@ def test_opus_is_asked_again_for_as_long_as_its_answers_are_new(monkeypatch, tmp
     bad = [{"how": "again"}, {"how": "merge"}, {"how": "polish"}, {"how": "script", "code": " "}, None]
     good = {"how": "close", "why": "smaller than an element"}
     told = _says(monkeypatch, tmp_path, [*bad, good])
-    assert S.ask(dict(SPOT)) == {**good, "how": "fill"}
+    assert S.ask(dict(SPOT)) == {**_said(good), "how": "fill"}
     assert len(told) == 6 and told[0] is None and all(told[1:])       # (each time told what was wrong)
 
 
@@ -602,7 +607,7 @@ def _model(monkeypatch, tmp_path, replies):
 def _reply(args=None, marker="", why=""):
     from meshpipeline.contracts.model_inference import ModelRoundResult, ProviderAttemptInfo, ToolCallRequest
 
-    calls = () if args is None else (ToolCallRequest(id="1", name="fix_spot", arguments=json.dumps(args)),)
+    calls = () if args is None else (ToolCallRequest(id="1", name="fix_spot", arguments=json.dumps(_said(args))),)
     return ModelRoundResult(tool_calls=calls, failure_marker=marker, provider=ProviderAttemptInfo(category=str(getattr(why, "value", why))))
 
 
@@ -683,7 +688,7 @@ def test_a_job_that_moves_is_never_stopped_and_one_that_stands_still_is(monkeypa
 
 def test_opus_is_told_when_there_is_no_picture(monkeypatch, tmp_path):
     seen = []
-    monkeypatch.setattr(S, "ANSWER", [lambda spot, tried, pics: seen.append((spot, pics)) or {"how": "close", "why": "x"}])
+    monkeypatch.setattr(S, "ANSWER", [lambda spot, tried, pics: seen.append((spot, pics)) or _said({"how": "close", "why": "x"})])
     S.begin(tmp_path)
     monkeypatch.setattr(S, "_pictures", DRAWN)
     monkeypatch.setattr(S, "_apart", lambda *a: (False, "it stood still for 120 s"))

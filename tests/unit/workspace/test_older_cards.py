@@ -17,6 +17,7 @@ from fastapi import HTTPException
 
 from meshpipeline.application import card_form as CF
 from meshpipeline.application import card_older as OLDER
+from meshpipeline.application import card_part as CARD
 from meshpipeline.application import card_press as CP
 from meshpipeline.application import card_rule as CR
 from meshpipeline.contracts.workspace import LiveCard
@@ -24,6 +25,7 @@ from meshpipeline.contracts.workspace import LiveCard
 from .test_live_card_rule import live  # noqa: F401
 from .test_plan_is_the_card import (  # noqa: F401
     AROUND,
+    FAR,
     STRESS,
     THROUGH,
     _facts,
@@ -31,6 +33,7 @@ from .test_plan_is_the_card import (  # noqa: F401
     _sets,
     around,
     chat,
+    lies,
     reply,
     stress,
     through,
@@ -39,6 +42,7 @@ from .test_plan_is_the_card import (  # noqa: F401
 from .test_study_lead_proceed_route import SID, route  # noqa: F401
 
 WRITTEN = json.loads((Path(__file__).parents[2] / "fixtures" / "older_cards.json").read_text(encoding="utf-8"))
+HOW_IT_LIES = [{"op": "set", "key": "part.up", "value": "+y"}, {"op": "set", "key": "ground", "value": False}]
 SAY = {"external": (AROUND, around), "internal": (THROUGH, through), "fea": (STRESS, stress)}
 
 
@@ -73,7 +77,9 @@ def older(chat):
     async def put(kind, form, **row):
         words, rounds = SAY[kind]
         chat.check(_facts("internal" if kind == "internal" else "external"))
-        await chat.say(words, *rounds())
+        # (round a part, the Opus of then set no up, direction, ground or far field, and its plan was taken as it was)
+        plan = _plan("Hexahedra round the tube.")
+        await chat.say(words, *([_sets("external_cfd", words), plan, plan] if kind == "external" else rounds()))
         now = CR.front(str(SID))
         kept = {k: v for k, v in now.items() if k != "part"}        # (the part was not kept on the card)
         assert CR._write(str(SID), {**kept, "form": form, **row})
@@ -92,17 +98,46 @@ async def test_an_older_card_opens_with_today_s_rows_and_is_saved_and_started(ol
     it = await older(kind, form)
     card = await it.card()
     got = _rows(card)
-    assert card["can_approve"] and not card["missing"] and not card["form"]["left_out"]
+    # (round a part, no card kept which way is up and whether it stands on the ground: they are open, never guessed)
+    open_ = CARD.SET_FLOW_HERE.format(rows="Up and On the ground") if kind == "external" else ""
+    assert card["missing"] == open_ and card["can_approve"] == (not open_) and not card["form"]["left_out"]
     assert got["size.base"]["value"] == 3 and got["mesher"]["value"] == ("gmsh" if kind == "fea" else "bodyfit")
     if kind == "external":
         assert "domain.bottom" not in got and got["domain.top"]["label"] == CF.ABOVE_AND_BELOW
         assert (got["domain.top"]["value"], got["domain.top"]["unit"]) == (600, rows[0]["unit"])
         assert got["domain.sides"]["value"] == 500 and got["flow.direction"]["value"] == "+z"
-    saved = await it.save([{"op": "set", "key": "size.base", "value": 4}])
+    saved = await it.save([{"op": "set", "key": "size.base", "value": 4}, *(HOW_IT_LIES if open_ else [])])
     assert _rows(saved.card.model_dump(mode="json"))["size.base"]["value"] == 4
     run = await it.press()
     assert run["input_kind"] and CR.front(str(SID))["state"] == CR.APPROVED
     assert LiveCard.model_validate(await it.card()).state == "approved"
+
+
+@pytest.mark.parametrize("direction", ["+x", None], ids=["a direction of the old rules", "no direction"])
+async def test_opus_sets_on_its_next_message_what_an_older_card_leaves_open_and_the_plan_starts(older, direction):
+    """A project kept from before 23 Dec, round a part: the stored check says a way up, a direction and a far field read off
+    the shape, or none. None of them counts; the card opens and says what is open, and the user's next message is enough."""
+    form = _old("external")
+    form["settings"] = [r for r in form["settings"] if r["key"] != "flow.direction"]
+    it = await older("external", form)
+    facts = _facts("external")
+    it.check(facts)
+    from meshpipeline.application import geometry_check as GC
+    check = GC.read_check(str(SID))
+    check["proposal"].update(flow_axis=direction, up_axis="+z" if direction else None, grounded=bool(direction),
+                             requested_extents={"upstream": 5, "downstream": 10, "lateral": 5, "vertical": 5} if direction else {})
+    GC._store_json(GC.check_object_key(str(SID), "scout.json"), check)
+    card = await it.card()
+    assert not card["can_approve"] and card["missing"] == CARD.SET_FLOW_HERE.format(rows="Up, Direction, On the ground and Far field")
+    got = _rows(card)
+    assert not got["flow.direction"]["value"] and got["domain.upstream"]["value"] is None and got["domain.upstream"]["asks"]
+    await it.say("Go on with it.", lies("+x", "+y"), _plan("As before."))
+    card = await it.card()
+    got = _rows(card)
+    assert card["can_approve"] and not card["missing"]
+    assert (got["flow.direction"]["value"], got["part.up"]["value"], got["ground"]["value"]) == ("+x", "+y", False)
+    assert got["domain.downstream"]["value"] == FAR["downstream"]
+    await it.press()
 
 
 @pytest.mark.parametrize(("top", "bottom", "shown", "said"), [
@@ -200,7 +235,8 @@ async def test_what_nothing_takes_now_is_said_and_the_rest_carried_over(older):
     assert files["export_ensight"] is False and files["export_openfoam_case"] is True and "export_tecplot" not in files
     for words in ("Wake 40 mm", "Growth fast", "Max warp 7"):
         assert words in card["form"]["left_out"]
-    assert card["can_approve"] and "Wake" not in CR.said_to_opus(str(SID)).split("Its form")[-1].split("left")[0]
+    await it.save(HOW_IT_LIES)
+    assert (await it.card())["can_approve"] and "Wake" not in CR.said_to_opus(str(SID)).split("Its form")[-1].split("left")[0]
     await it.press()
 
 
@@ -239,7 +275,6 @@ def _spoiled(node, at=()):
 async def test_no_stored_value_missing_or_of_another_shape_makes_the_card_raise(chat):
     """Each value of a today's card and of an older one in turn taken away, and in turn every kind of junk: the card is
     read, drawn in the page's contract and told to Opus; it is a card, or none."""
-    from meshpipeline.application import card_part as CARD
     chat.check(_facts("external"))
     await chat.say(AROUND, *around())
     now = CR.front(str(SID))

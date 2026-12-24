@@ -67,6 +67,8 @@
 .sp-item + .sp-item{border-top:1px solid var(--divider)}
 .sp-txt{color:var(--text)}
 .sp-why{margin:0 0 6px;color:var(--text);line-height:1.6;max-width:62ch}
+.sp-came{font-weight:500}
+.sp-came[data-state="solved"]{color:var(--ok)}
 .sp-src{color:var(--text-faint);font-size:12px;margin:-2px 0 6px}
 
 .sp-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 7px 1px 0;vertical-align:middle}

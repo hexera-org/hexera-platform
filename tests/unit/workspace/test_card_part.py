@@ -25,7 +25,6 @@ from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import plan_record as PLAN
 from meshpipeline.contracts.workspace import CardForm, LiveCard
 from meshpipeline.engineer.ws_tools import card_saved
-from meshpipeline.engines import far_field as FF
 
 from .test_live_card_rule import live  # noqa: F401
 from .test_study_lead_proceed_route import SID, route  # noqa: F401
@@ -38,9 +37,16 @@ PIPE = {"body_kind": "bar", "flow": "internal", "input_kind": "body-surface", "s
                       "diameter_mm": 40.0}]}
 CAR = {"body_kind": "single_solid", "input_kind": "solid-body", "flow": "external",
        "size_mm": [1054.6, 428.8, 343.42], "scale_to_m": 0.001, "unit": "mm", "notes": [], "openings": [],
-       "up_evidence": {"axis": "+z", "confidence": 0.8, "reason": "feet"}, "reading": {"read": True}}
+       "reading": {"read": True}}
 VISION = {"part": "a part", "openings": [], "confidence": 0.8}
 SIDES = ["domain.upstream", "domain.downstream", "domain.sides", "domain.top"]
+#: how a flow round the part meets it, as Opus sets it in every plan of one from the pictures of the part (engineer/flow_setup)
+SEEN = {"from": "pictures", "why": "the nose is at -x and the feet are at -z", "sure": True}
+LIES = [{"id": "L1", "op": "flow", "direction": "+x", "sources": {"direction": SEEN}},
+        {"id": "L2", "op": "ground", "up": "+z", "on": True, "sources": {"up": SEEN, "on": SEEN}},
+        {"id": "L3", "op": "domain", "unit": "lengths", "upstream": 4.0, "downstream": 9.0, "sides": 3.0, "top": 2.5,
+         "sources": dict.fromkeys(("upstream", "downstream", "sides", "top"), SEEN)}]
+FAR = [4.0, 9.0, 3.0, 2.5]
 
 
 def _s(controls=(), plan="Hexahedra round the part.", **kw) -> dict:
@@ -71,8 +77,10 @@ def part(live, monkeypatch):
     def store_json(name, v):
         gc._store_json(gc.check_object_key(str(SID), name), v)
 
-    async def up(facts, controls=(), opus=None, **kw):
+    async def up(facts, controls=(), opus=None, lies=LIES, **kw):
         facts, to = copy.deepcopy(facts), PLAN.OF_FLOW[facts["flow"]]
+        if facts["flow"] == "external":
+            controls = [*(c for c in lies if c["op"] not in {x["op"] for x in controls}), *controls]
         opus = {"analysis": to, "flow": facts["flow"], **(opus or {})}
         if facts["flow"] == "internal" and "inputs" not in opus:
             opus["inputs"] = {"openings": {str(o["id"]): {"role": o["role"]} for o in facts["openings"]}}
@@ -105,17 +113,17 @@ async def test_a_body_in_a_flow_has_its_part_rows_first_and_its_direction_and_fa
     LiveCard.model_validate(card)
     form = card["form"]
     # (what the mesher picks by itself, and is marked so: test_card_says_what_the_run_takes)
-    keys = [r["key"] for r in form["settings"] if r["key"] in ("part.up", "flow.direction") or not r.get("assumed")]
+    keys = [r["key"] for r in form["settings"] if r["key"] in SIDES or not r.get("assumed")]
     assert keys == ["part.unit", "part.flow", "part.up", "part.reference", "mesher", "flow.direction", "ground", *SIDES]
     got = _rows(card)
-    assert (got["part.unit"], got["part.flow"], got["ground"]) == ("mm", "external", part.stage()["grounded"])
-    assert got["part.reference"] == pytest.approx(part.stage()["reference_length_mm"], rel=1e-5)
-    want = FF.DEFAULT_MARGINS
-    assert [got[k] for k in SIDES] == [want["up"], want["down"], want["side"], want["vert"]]
+    assert (got["part.unit"], got["part.flow"], got["part.up"], got["flow.direction"], got["ground"]) == ("mm", "external", "+z", "+x", True)
+    assert got["part.reference"] == pytest.approx(CAR["size_mm"][0], rel=1e-5)                 # (its length along the flow)
+    assert [got[k] for k in SIDES] == FAR
     assert {r["unit"] for r in form["settings"] if r["key"] in SIDES} == {"body lengths"}
     assert all(r["editable"] for r in form["settings"]) and got.items() <= form["saved"].items()
     # (read as the card is drawn: the card's record keeps the plan's own rows alone)
-    assert [r["key"] for r in CR.front(str(SID))["form"]["settings"]] == ["mesher"]
+    assert [r["key"] for r in CR.front(str(SID))["form"]["settings"]] == [
+        "mesher", "flow.direction", "ground", *SIDES]
 
 
 async def test_opus_is_told_every_row_the_user_sees_and_which_of_them_the_user_set(part):
@@ -143,37 +151,44 @@ async def test_a_flow_through_the_part_has_its_openings_and_no_far_field(part):
     assert all(r["label"] and r["stage"] == "Openings" for r in openings)
 
 
-def test_a_disc_facing_the_flow_has_the_open_rotor_margins_and_a_long_body_flows_along_its_length():
-    form = {"settings": [{"key": "mesher", "value": "bodyfit"}]}
-    disc = CARD.default_rows(form, {"flow": "external", "flow_axis": "+z", "size_mm": [1400.0, 1400.0, 113.0]})
-    assert [r["value"] for r in disc if r["key"] != "ground"] == ["+z", *(FF.FLAT_MARGINS[k] for k in ("up", "down", "side", "vert"))]
-    long = CARD.default_rows(form, {"flow": "external", "flow_axis": "unknown", "size_mm": [50.0, 900.0, 60.0]})
-    assert long[0]["value"] == "+y"
-    assert CARD.default_rows(form, {"flow": "internal", "size_mm": [1.0, 1.0, 1.0]}) == []
+def test_whatever_the_shape_nothing_of_the_flow_has_a_value_nobody_set():
+    def rows(stage, controls=()):
+        form = CF.plan_form(_s(controls), purpose="cfd", flow="external")
+        return {r["key"]: r["value"] for r in (*form["settings"], *CARD.default_rows(form, {"flow": "external", **stage}))}
+    for size in ([1400.0, 1400.0, 113.0], [50.0, 900.0, 60.0], [100.0, 100.0, 100.0]):
+        got = rows({"size_mm": size}, [{"op": "flow", "direction": "+z"}, {"op": "ground", "up": "+y", "on": False}])
+        assert [got[k] for k in SIDES] == [None] * 4 and got["flow.direction"] == "+z"
+        got = rows({"size_mm": size})
+        assert not got["flow.direction"] and got["ground"] == "" and [got[k] for k in SIDES] == [None] * 4
+    # (a part whose size is not read yet has the rows too: it is Opus's to set, not the size's)
+    assert [rows({})[k] for k in SIDES] == [None] * 4
+    through = CF.plan_form(_s(), purpose="cfd", flow="internal")
+    assert CARD.default_rows(through, {"flow": "internal", "size_mm": [1.0, 1.0, 1.0]}) == []
 
 
-async def test_what_opus_set_stands_and_only_the_sides_it_left_get_a_default_in_its_unit(part):
+async def test_what_opus_set_stands_and_a_side_it_left_is_said_to_be_open_in_its_unit(part):
     src = {"from": "user", "quote": "2 m"}
     card = await part.up(CAR, [{"id": "C1", "op": "flow", "direction": "-x", "sources": {"direction": src}},
                                {"id": "C2", "op": "domain", "upstream": 2000, "unit": "mm", "sources": {"upstream": src}}])
     rows = {r["key"]: r for r in card["form"]["settings"]}
     assert rows["flow.direction"]["value"] == "-x" and rows["domain.upstream"]["value"] == 2000
     assert {rows[k]["unit"] for k in SIDES} == {"mm"}
-    assert rows["domain.downstream"]["value"] == pytest.approx(FF.DEFAULT_MARGINS["down"] * 1054.6, rel=1e-3)
+    assert [(rows[k]["value"], rows[k]["assumed"], rows[k]["asks"]) for k in SIDES[1:]] == [(None, CARD.NOT_YET, True)] * 3
+    assert not card["can_approve"] and card["missing"] == CARD.SET_FLOW_HERE.format(rows="Behind, Sides and Above")
     assert [k for k in rows if k.startswith("domain.")] == SIDES
 
 
 # ------------------------------------------------------------------------------------------------------ the Save
-async def test_a_default_side_that_is_changed_becomes_a_command_in_body_lengths_and_the_rest_stay_defaults(part):
+async def test_a_side_that_is_changed_becomes_a_command_in_body_lengths_and_the_rest_stay_as_set(part):
     from .test_card_form import Record, _record
     card = await part.up(CAR)
     got = (await part.save(card, [_set("domain.downstream", 30), _set("flow.direction", "+y")])).card.model_dump()
     assert _rows(got)["domain.downstream"] == 30 and _rows(got)["flow.direction"] == "+y"
-    assert _rows(got)["domain.upstream"] == FF.DEFAULT_MARGINS["up"]
-    s = _record([], engine="bodyfit")
+    assert _rows(got)["domain.upstream"] == FAR[0]
+    s = {**_record([dict(c) for c in LIES], engine="bodyfit"), "part_seen": ["skin"]}
     CF.take(Record(s, "cfd"), str(SID))
     by = {c["op"]: c for c in s["controls"]}
-    assert by["domain"]["downstream"] == 30 and by["domain"]["unit"] == "lengths" and "upstream" not in by["domain"]
+    assert by["domain"]["downstream"] == 30 and by["domain"]["unit"] == "lengths" and by["domain"]["upstream"] == FAR[0]
     assert by["flow"]["direction"] == "+y"
     assert [a["kind"] for a in part.live.asked] == [EC.CHECK_KIND] and part.live.jobs == []
 
@@ -317,7 +332,8 @@ async def test_after_a_run_the_part_can_be_meshed_for_something_else_in_the_unit
     await part.up(CAR)
     row = CR.front(str(SID))
     rows = CARD.live_rows(SimpleNamespace(id=SID, job_id="j1"), row["form"], row["part"])
-    assert [r["key"] for r in rows if not r["editable"]] == ["part.unit"]
+    # (a row of the plan's own has only what is read beside it here)
+    assert [r["key"] for r in rows if not r.get("editable", True)] == ["part.unit"]
 
 
 async def test_the_reference_length_typed_on_the_card_is_the_run_s_and_the_far_field_is_measured_in_it(part):
@@ -333,7 +349,7 @@ async def test_the_reference_length_typed_on_the_card_is_the_run_s_and_the_far_f
 
 
 async def test_the_ground_on_the_card_is_the_run_s_ground(part):
-    card = await part.up(CAR, opus={"grounded": False, "grounded_said": "in free air"})
+    card = await part.up(CAR, [{**LIES[1], "on": False}])
     assert (await _run(part))["patches"] == []
     got = (await part.save(card, [_set("ground", True)])).card.model_dump()
     assert _rows(got)["ground"] is True
@@ -410,9 +426,9 @@ async def test_a_message_opus_never_got_to_holds_proceed_until_the_card_has_it(p
 
 
 # --------------------------------------------------------------------- one direction, from one place
-#: a blower whose longest side is x and whose shape is read along y (22 Dec: Opus said "along the blower's longest side"
+#: a blower whose longest side is x and whose shape could be read along y (22 Dec: Opus said "along the blower's longest side"
 #: to a card that showed +y)
-BLOWER = {**CAR, "size_mm": [51.8, 51.0, 15.0], "up_evidence": None,
+BLOWER = {**CAR, "size_mm": [51.8, 51.0, 15.0],
           "flow_axis_reading": [{"rule": "along", "axes": ["y"], "confidence": 0.8, "reason": "its blades turn round y"}]}
 
 
@@ -421,35 +437,38 @@ def _told(controls=()) -> str:
     return SI.stage_text(CARD.stage_of(str(SID)), controls)
 
 
-async def test_the_direction_nobody_gave_is_one_on_the_card_for_opus_and_in_the_run(part):
+async def test_what_nobody_set_of_the_flow_is_empty_on_the_card_holds_proceed_and_is_opus_s_to_set(part):
+    card = await part.up(BLOWER, lies=())
+    got = _rows(card)
+    assert got["part.up"] == got["flow.direction"] == got["ground"] == ""
+    assert not card["can_approve"] and card["missing_row"] == "part.up"
+    assert card["missing"] == CARD.SET_FLOW_HERE.format(rows="Up, Direction, On the ground and Far field")
+    said = _told()
+    assert "NOT SET YET" in said and all(w in said for w in CARD.FLOW_WORDS.values()) and "+y" not in said and "blades" not in said
+    with pytest.raises(ValueError, match="way the flow runs"):
+        CARD.run_of(card["form"], CARD.part_of(str(SID)))
+    assert "flow_axis" not in ((CARD.around_of(str(SID)) or {}).get("far_field") or {})
+
+
+async def test_a_direction_opus_or_the_user_sets_is_the_row_and_the_words_and_the_run(part):
     card = await part.up(BLOWER)
     row = next(r for r in card["form"]["settings"] if r["key"] == "flow.direction")
-    assert (row["value"], row["assumed"]) == ("+y", "assumed, from the shape")
-    said = _told()
-    assert "the flow runs along +y" in said and "nobody gave a direction" in said and "its blades turn round y" in said
-    assert "longest side" not in said and "reference length 51 mm, along +y" in said
-    assert _rows(card)["part.reference"] == 51
-    # (a single run's own record, and a study's or family's)
-    assert CARD.run_of(card["form"], CARD.part_of(str(SID)))["flow_axis"] == "+y"
-    assert CARD.around_of(str(SID))["far_field"]["flow_axis"] == "+y"
-
-
-async def test_a_direction_opus_or_the_user_sets_is_the_row_and_the_words_and_is_no_longer_assumed(part):
-    flow = {"id": "C1", "op": "flow", "direction": "+x", "sources": {"direction": {"from": "derived", "how": "the inlet faces x"}}}
-    card = await part.up(BLOWER, [flow])
-    row = next(r for r in card["form"]["settings"] if r["key"] == "flow.direction")
-    assert row["value"] == "+x" and not row.get("assumed")
-    said = _told([flow])
-    assert "the flow runs along +x (as set_flow has it)" in said and "+y" not in said
+    assert row["value"] == "+x" and not row.get("assumed") and card["can_approve"], card["missing"]
+    said = _told(LIES)
+    assert "the flow runs along +x" in said and "+y" not in said and "NOT SET YET" not in said
     assert f"reference length {_rows(card)['part.reference']:g} mm, along +x" in said
+    assert (await _run(part))["flow_axis"] == "+x"
 
 
-@pytest.mark.parametrize(("by", "mark"), [("shape", "assumed, from the shape"), ("pictures", "assumed, from the pictures"),
-                                          ("words", None), (None, "assumed")])
-def test_the_direction_row_says_what_it_was_read_from(by, mark):
-    stage = {"flow": "external", "size_mm": [51.8, 51.0, 15.0], "flow_axis": "+y", **({"flow_axis_by": by} if by else {})}
-    row = next(r for r in CARD.default_rows({"settings": []}, stage) if r["key"] == "flow.direction")
-    assert row["value"] == "+y" and row.get("assumed") == mark
+@pytest.mark.parametrize("sure", [True, False])
+async def test_a_row_set_from_the_pictures_says_why_and_asks_to_be_checked_where_they_leave_it_open(part, sure):
+    seen = {"from": "pictures", "why": "the slots open towards -z", "sure": sure}
+    card = await part.up(CAR, [{"id": "C1", "op": "flow", "direction": "+x", "sources": {"direction": seen}}])
+    rows = {r["key"]: r for r in card["form"]["settings"]}
+    assert rows["flow.direction"]["why"] == "The slots open towards -z" and bool(rows["flow.direction"].get("check")) is not sure
+    got = (await part.save(card, [_set("flow.direction", "-x")])).card.model_dump()
+    row = next(r for r in got["form"]["settings"] if r["key"] == "flow.direction")
+    assert row["value"] == "-x" and not row.get("why") and not row.get("check")          # (theirs now: no reason of Opus's on it)
 
 
 def test_the_flow_tool_names_no_direction_of_its_own():

@@ -698,7 +698,7 @@ def _declared_names(ports) -> tuple[str, str]:
 
 def _external_fluid(gmsh, ws, spec, discrete, surfaces, bmin, bmax, h, ports):
     """(fluid volumes, the body + far-field groups, facts for quality.json) of an external case."""
-    from meshpipeline.engines.far_field import far_field_box, margins_from, own_margins, ruler_of
+    from meshpipeline.engines.far_field import far_field_box, margins_from, ruler_of
     from meshpipeline.engines.gmsh.surface_volume import (
         external_fluid_cad,
         external_fluid_discrete,
@@ -708,12 +708,11 @@ def _external_fluid(gmsh, ws, spec, discrete, surfaces, bmin, bmax, h, ports):
     # cfd R2 / R4 (20 Dec): an external gmsh case is 3D, and every 3D flow run is Opus's (lead decision 9), so nothing
     # read from the user's words reaches the box: not request.txt, and not the extents the older intake captured from
     # them (far_field_request.json `requested_extents`, dropped as engineer/routes/hexcore.commands_only drops them) -
-    # the margins come from the strategy, else the defaults
+    # the margins come from the strategy, and a side it leaves out stops the build
     # PLAN-cfd-new2: a body flat across the flow (a rotor) is measured in its largest extent across it
     from meshpipeline.engines.far_field import chosen_ruler
-    ref_m, flat, _ruler_words = chosen_ruler(bmin, bmax, ffr.get("flow_axis"), ffr)
-    margins = margins_from(spec.get("domain_margin"), None, own=own_margins(
-        bmin, bmax, ffr.get("flow_axis"), ref_m, flat=flat, up_axis=ffr.get("up_axis")))
+    ref_m, _flat, _ruler_words = chosen_ruler(bmin, bmax, ffr.get("flow_axis"), ffr)
+    margins = margins_from(spec.get("domain_margin"), None)
     ruler = ruler_of(bmin, bmax, ffr.get("flow_axis"), ref_m)
     dmin, dmax = far_field_box(bmin, bmax, margins, flow_axis=ffr.get("flow_axis"),
                                reference_length_m=ref_m, up_axis=ffr.get("up_axis"))

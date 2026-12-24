@@ -147,8 +147,20 @@ def _plan(text):
     return reply(("reply", {"message": f"Here is the plan. {text}", "plan": text}))
 
 
+#: how far the far field reaches, in body lengths
+FAR = {"upstream": 4, "downstream": 9, "sides": 3, "top": 2.5}
+
+
+def lies(direction="+z", up="+y", on=False):
+    """How the flow meets the tube, as Opus sets it in every plan round a part."""
+    seen = {"from": "derived", "how": "the tube's own length lies along the stream"}
+    return reply(("set_flow", {"direction": direction, "sources": {"direction": seen}}),
+                 ("set_ground", {"up": up, "on": on, "sources": {"up": seen, "on": seen}}),
+                 ("set_domain", {"unit": "lengths", **FAR, "sources": dict.fromkeys(FAR, seen)}))
+
+
 def around(words=AROUND):
-    return [_sets("external_cfd", words), _plan("Hexahedra round the tube.")]
+    return [_sets("external_cfd", words), lies(), _plan("Hexahedra round the tube.")]
 
 
 def through(words=THROUGH, **openings):
@@ -230,7 +242,7 @@ KIND = {"external": (around, is_around), "internal": (through, is_through), "fea
         "sheet": (lambda w=SHEET: as_setting("fea", w, "thin_sheet", thickness_mm=5.0,
                                                     sources={"thickness_mm": {"from": "user", "quote": "5 mm wall"}}), _set_as(is_fea, "thin_sheet")),
         "plane": (lambda w=PLANE: as_setting("fea", w, "plane_stress"), _set_as(is_fea, "plane_stress")),
-        "flow_2d": (lambda w=FLOW_2D: as_setting("external_cfd", w, "flow_2d", reply(("set_engine", {
+        "flow_2d": (lambda w=FLOW_2D: as_setting("external_cfd", w, "flow_2d", lies("+x"), reply(("set_engine", {
             "engine": "cfmesh", "meaning": w, "why": "2D is its own"}))), _set_as(is_around, "flow_2d"))}
 WORDS = {"external": AROUND, "internal": THROUGH, "fea": STRESS, "sheet": SHEET, "plane": PLANE, "flow_2d": FLOW_2D}
 

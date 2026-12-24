@@ -5,6 +5,7 @@ import asyncio
 import json
 
 import pytest
+from tests.unit.engineer.recorded import SAID
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import gmsh_prep as PREP
@@ -111,7 +112,7 @@ def _read(s, **a):
 def test_the_part_is_read_another_way_at_any_time_and_a_script_waits_for_a_stop(pair, tmp_path):
     s = _session(pair, tmp_path)
     s.s["engine"] = "gmsh"
-    assert "no build has stopped or left a mesh" in s._t_fix_spot({"how": "script", "code": "pass", "why": "x"}, None)["refused"]
+    assert "no build has stopped or left a mesh" in s._t_fix_spot({**SAID, "how": "script", "code": "pass", "why": "x"}, None)["refused"]
     assert _read(s, bond=False)["read"]["bond"] is False                     # (before any build)
     s.s["builds"]["b1"] = {"ok": True, "engine": "gmsh"}
     assert _read(s, bond=True)["read"]["bond"] is True and s.s["reading"] == {}
@@ -145,13 +146,13 @@ def test_after_a_failed_build_the_cad_is_read_again_and_a_script_replaces_the_la
     s.t = {"warnings": []}
     FX.unforeseen(s.dir / "builds" / "b1", "it failed")
     if not picture_jail.available()[0]:
-        assert "lock a script down" in s._t_fix_spot({"how": "script", "code": "pass", "why": "x"}, None)["refused"]
+        assert "lock a script down" in s._t_fix_spot({**SAID, "how": "script", "code": "pass", "why": "x"}, None)["refused"]
         return
-    s._t_fix_spot({"how": "script", "code": "one = 1", "why": "x"}, None)
-    s._t_fix_spot({"how": "script", "code": "two = 2", "why": "the pin first"}, None)
+    s._t_fix_spot({**SAID, "how": "script", "code": "one = 1", "why": "x"}, None)
+    s._t_fix_spot({**SAID, "how": "script", "code": "two = 2", "why": "the pin first"}, None)
     scripts = [c for c in s.s["controls"] if c["op"] == "script"]
     assert [c["code"] for c in scripts] == ["two = 2"]
-    assert "refused" in s._t_fix_spot({"how": "script", "code": "", "why": "x"}, None)
+    assert "refused" in s._t_fix_spot({**SAID, "how": "script", "code": "", "why": "x"}, None)
     assert [c["code"] for c in s.s["controls"] if c["op"] == "script"] == ["two = 2"]
 
 

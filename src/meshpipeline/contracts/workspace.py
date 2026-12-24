@@ -436,10 +436,18 @@ class FormSetting(_Shape):
     removable: bool = False
     # nobody set it: why it stands here and what it comes to ("assumed, 588 mm long"). Proceed takes it, a change replaces it
     assumed: str = ""
+    # nothing is put in its place: the box is empty or says "Choose", and Proceed waits for it (the page closes it by itself)
+    asks: bool = False
+    # why Opus set it, in its own line, and that it is not sure of it (the pictures of the part leave it open)
+    why: str = ""
+    check: bool = False
     # rows of one kind there can be many of, drawn as one closed line of that name until it is opened
     fold: str = ""
-    # a value in body lengths: what one is in mm for a flow along x, y or z, so the page says the distance itself
+    # a value in body lengths, and the reference length nobody typed: what one body length is in mm for a flow along x, y or z,
+    # so the page says the distance, and the length, of the direction it shows
     lengths_mm: dict[Literal["x", "y", "z"], Number] | None = None
+    # the ground's row: how far the floor is laid up into the part for each way up, where it would only touch at points
+    floor_mm: dict[Literal["+x", "-x", "+y", "-y", "+z", "-z"], Number] | None = None
 
 
 class FormDetailItem(_Shape):

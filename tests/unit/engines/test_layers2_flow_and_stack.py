@@ -1,4 +1,4 @@
-"""SETUP-tmp8 in the hex core plan (the flow axis and its one line), LAY-tmp2 (the stack said by count against the
+"""The flow axis in the hex core plan and its one line (set, or no plan), LAY-tmp2 (the stack said by count against the
 count asked) and LAY-tmp3 (fewer layers at a spot, never none on the wall). Small synthetic walls only."""
 from __future__ import annotations
 
@@ -18,30 +18,19 @@ CUBE = ([0.0, 0.0, 0.0], [0.5, 0.5, 0.5])
 
 
 # ------------------------------------------------------------------------ the flow axis in the plan ----
-def test_no_declared_axis_a_long_body_flows_along_its_length():
-    axis, words = D.flow_axis_said({}, *HULL)
-    assert axis == "+z"
-    assert "+z" in words and "860 mm length" in words and "set_flow changes it" in words and "check card" not in words
+@pytest.mark.parametrize("box", [HULL, PLATE, CUBE])
+def test_no_shape_sets_a_direction_and_none_is_assumed(box):
+    for said in ({}, {"flow_axis": ""}, {"flow_axis": "along it"}):
+        with pytest.raises(D.FlowNotSet):
+            D.flow_axis_said(said, *box)
+
+
+def test_the_direction_set_is_the_plan_s_and_the_body_s_length_is_read_along_it():
+    axis, words = D.flow_axis_said({"flow_axis": "+z"}, *HULL)
+    assert axis == "+z" and "as set before the run" in words and "860 mm along it" in words and "set_flow changes it" in words
     # the reference length (the Reynolds number's length, so the first layer and the count) follows it
-    assert FF.ruler_of(*HULL, axis, None) == pytest.approx(0.86)
-    assert FF.ruler_of(*HULL, "+x", None) == pytest.approx(0.13)
-
-
-def test_flat_plate_and_cube():
-    assert D.flow_axis_said({}, *PLATE)[0] == "+z"
-    assert D.flow_axis_said({}, *CUBE)[0] == "+x"
-
-
-def test_a_declared_axis_always_wins():
-    axis, words = D.flow_axis_said({"flow_axis": "-y"}, *HULL)
-    assert axis == "-y" and "as set before the run" in words
-
-
-def test_ground_under_the_long_axis_keeps_plus_x():
-    state = {"intake_patches": [{"name": "ground", "role": "ground", "type": "wall"}], "up_axis": "+z"}
-    from meshpipeline.engines.ground_plane import ground_patch_name
-    assert ground_patch_name(state["intake_patches"]), "this patch list declares a ground"
-    assert D.flow_axis_said({}, *HULL, state)[0] == "+x"
+    assert FF.ruler_of(*HULL, axis, None) == pytest.approx(0.86) and FF.ruler_of(*HULL, "+x", None) == pytest.approx(0.13)
+    assert D.flow_axis_said({"flow_axis": "-y"}, *HULL)[0] == "-y"
 
 
 # ----------------------------------------------------------------------- the stack said by count ----

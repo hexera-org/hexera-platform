@@ -14,6 +14,8 @@ FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "workspace" / "buil
 MOCK = (Path(__file__).resolve().parents[2] / "ui" / "fixtures" / "static" / "js" / "api" / "mock_data"
         / "build_graph.json")
 NOW = T0 + 900
+#: a picture a page can draw with no server behind it (one clear point)
+WORST = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
 
 def at(s: float) -> float:
@@ -50,7 +52,7 @@ def build_row(status: str = "passed") -> dict:
                         "result": "passed", "measure": None}],
             "summary": "Passed at 412k elements.",
             "steps": [], "tries": [{"id": "b1", "kept": False, "why": "worse"}, {"id": "b2", "kept": True, "why": ""}],
-            "pictures": [{"url": "/api/v1/parts/s/builds/3/compare/worst.png", "caption": "Rib root, coloured by shape"}]}
+            "pictures": [{"url": WORST, "caption": "Rib root, coloured by shape"}]}
 
 
 def _b1() -> dict:
@@ -75,9 +77,9 @@ def _b1() -> dict:
                         "worst_elements": [{"shape": 0.04, "at_mm": [41.2, 8.0, 12.5], "part": "rib"}]},
             "final_check": [{"what": "every element's scaled Jacobian at least 0.1", "measured": 0.04,
                              "line": "floor"}],
-            "checklist": [{"id": "L1", "says": "0.8 mm on the bolt holes", "measured": 0.79, "passed": True},
+            "checklist": [{"id": "L1", "says": "0.8 mm on the bolt holes", "measured": 0.79, "bar": "asked 0.8 mm", "built": "0.79 mm", "passed": True},
                           {"id": "floor", "says": "every element's scaled Jacobian at least 0.1", "measured": 0.04,
-                           "passed": False}],
+                           "row": "worst shape", "bar": "limit 0.1", "built": "0.04", "passed": False}],
             "review": {"summary": "Holes are right; 37 slivers at the rib root.", "broken": False, "at": at(300)}}
 
 
@@ -91,13 +93,19 @@ def _b2() -> dict:
                       {"key": "curving", "start": at(611), "end": at(627)},
                       {"key": "writing", "start": at(627), "end": at(632)}],
             "elements": 412377, "surface": {"triangles": 51230, "quads": 0},
+            "speed": {"mesher": "delaunay", "threads": 16, "mesh_seconds": 289.4, "elements": 412377},
             "controls": CONTROLS_2, "note": "netgen pass on the rib slivers",
+            "fix": {"name": "Shape pass at the rib root",
+                    "wrong": "37 flat slivers where the rib meets the plate, the worst at 0.04 where 0.1 is asked for.",
+                    "why": "They sit in the volume, so the surface can stay: a second pass over the shape of the elements, with "
+                           "finer elements on the bolt holes' rims."},
             "numbers": {"elements": 412377, "nodes": 598870, "kinds": {"tetrahedra": 412377}, "order": 2,
                         "size_mm": {"min": 0.61, "median": 2.7, "max": 3.4},
+                        "parts": {"P1": {"median": 2.7, "min": 0.61, "max": 3.4, "count": 412377}},
                         "quality": {"min": 0.21, "p1": 0.34, "median": 0.72}, "under_floor": 0, "floor": 0.1},
-            "checklist": [{"id": "L1", "says": "0.8 mm on the bolt holes", "measured": 0.79, "passed": True},
+            "checklist": [{"id": "L1", "says": "0.8 mm on the bolt holes", "measured": 0.79, "bar": "asked 0.8 mm", "built": "0.79 mm", "passed": True},
                           {"id": "floor", "says": "every element's scaled Jacobian at least 0.1", "measured": 0.21,
-                           "passed": True}],
+                           "row": "worst shape", "bar": "limit 0.1", "built": "0.21", "passed": True}],
             "review": {"summary": "Every line met; the rib root is clean now.", "broken": False, "at": at(636)}}
 
 
@@ -156,6 +164,8 @@ CHECK = {"status": "ready", "source": {"size_bytes": 2400000}, "facts": {
                  "notes": [], "measured": {"faces": 48, "edges": 126}, "units": "mm", "seconds": 3.41}}}
 REPAIR_OFF = {"choice": "off", "ran": False, "needs_review": False, "auto_accepted": False, "review_bypass": False,
               "skipped_by_request": True, "summary": "Repair not used; meshing your file as uploaded"}
+#: a repair the user asked for, that found nothing to do
+REPAIR_ON = {"choice": "meshing", "ran": True, "engine": "v5", "outcome": "unchanged"}
 SIGNED = "https://storage.example/jobs/4f1c0e2a/{}?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
 OUTPUTS = [{"kind": "mesh", "label": "CalculiX / Abaqus deck (.inp)", "name": "mesh.inp", "bytes": 41200000,
             "url": SIGNED.format("mesh.inp")},
@@ -249,9 +259,9 @@ def _cfd_build() -> dict:
                     "layer_shares": {"asked": 5, "every_pct": 91.2, "fewer_pct": 4.3, "none_pct": 4.5},
                     "layer_top_jump": {"median": 1.6, "warn_above": 2.5}},
             "layers_built": 4.7,
-            "checklist": [{"id": "L1", "says": "five layers on the mirror", "measured": 4.7, "passed": True},
+            "checklist": [{"id": "L1", "says": "five layers on the mirror", "measured": 4.7, "bar": "asked 5", "built": "4.7", "passed": True},
                           {"id": "L2", "says": "layers on at least 90 % of the wall", "measured": 94.1,
-                           "passed": True}],
+                           "bar": "asked at least 90%", "built": "94.1%", "passed": True}],
             "review": {"summary": "Layers cover 94 % of the wall; the wake fits in the box.", "broken": False,
                        "at": at(370)}}
 

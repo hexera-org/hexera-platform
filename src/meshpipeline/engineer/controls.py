@@ -46,6 +46,14 @@ WIDE_GAP_SHARE = 0.05
 #: the quality limits the engineer may set (set_quality_limits)
 QUALITY_LIMITS = ("max_non_ortho", "max_skewness", "max_aspect_ratio", "min_quality", "max_growth")
 DOMAIN_SIDES = ("upstream", "downstream", "sides", "top", "bottom")
+
+
+def box_open(controls: Any) -> list[str]:
+    """The sides of the box round the part nobody has set a distance for (`top` is the room above, and below in free air)."""
+    dom = next((c for c in reversed(list(controls or [])) if isinstance(c, dict) and c.get("op") == "domain"), {})
+    return [k for k in DOMAIN_SIDES if k != "bottom" and not (dom.get(k) or k == "top" and dom.get("bottom"))]
+
+
 #: the cell sizes of the air a domain command sets: far out, and in the box behind the body
 AIR_CELLS = ("far_cell_mm", "wake_cell_mm")
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
@@ -144,10 +152,12 @@ def with_the_users(plan: Iterable[Any] | None, commands: Iterable[Any]) -> tuple
     have = {aimed(c) for c in commands}
     sized = any(base_size(c) or c.get("op") == "count_target" for c in commands)
     kept = [c for c in now if users(c) and aimed(c) not in have and not (sized and (base_size(c) or c["op"] == "count_target"))]
+    # (how the flow meets the part is the part's, whoever set it: every build has it unless it says its own)
+    setup = [c for c in now if c["op"] in FLOW_SETUP and c not in kept and aimed(c) not in have]
     # (a group one of them names goes with it)
     places = {w for c in kept for k in AIMS for w in _listed(c.get(k)) if isinstance(w, str)}
     groups = [c for c in now if c["op"] == "group" and c.get("name") in places and c not in kept and aimed(c) not in have]
-    return [*(dict(c) for c in (*groups, *kept)), *commands], kept
+    return [*(dict(c) for c in (*setup, *groups, *kept)), *commands], kept
 
 
 def one_size(controls: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -181,12 +191,21 @@ def quote_found(quote: str, said: list[str]) -> bool:
 #: A NUMBER THE USER SET ON THE CARD (brief item 5): {"from": "card", "change": "<the card change's id>"} - written by
 #: code only (application/card_form.take), good when that change is one the record has taken
 FROM_CARD = "card"
+#: WHAT OPUS SAW IN THE PICTURES OF THE PART, with its reason: {"from": "pictures", "why": "...", "sure": false when they leave
+#: it open}. How a flow meets the part (which way is up, where it comes from, what the part stands on, how much air round it) is
+#: read off the part as a whole and off no single number; the reason stands beside the row on the card, and one it is not sure of is
+#: marked there to be checked
+FROM_PICTURES = "pictures"
+#: the commands that say how a flow round the part meets it, and nothing else does
+FLOW_SETUP = ("flow", "ground", "domain")
 
 
-def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] | frozenset[str] = frozenset()) -> str:
-    """'' when the source is good, else what is wrong with it (the model reads this and fixes it)."""
+def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] | frozenset[str] = frozenset(),
+                 seen: bool = False) -> str:
+    """'' when the source is good, else what is wrong with it (the model reads this and fixes it). `seen`: the pictures of the
+    part were given to Opus."""
     if not isinstance(src, dict):
-        return "give a source: from user (quote), from measured (look id) or from derived (how)"
+        return "give a source: from user (quote), from measured (look id), from pictures (why) or from derived (how)"
     kind = src.get("from")
     if kind == FROM_CARD:
         return "" if str(src.get("change") or "") in cards else (
@@ -204,7 +223,13 @@ def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] 
         if len(str(src.get("how") or "").strip()) < 8:
             return "write the derivation out in one line (which measurement or words, and the arithmetic)"
         return ""
-    return "a source is from user, from measured or from derived"
+    if kind == FROM_PICTURES:
+        if not (seen or looks):
+            return "no picture of the part was given to you yet: look at it first, or give another source"
+        if len(str(src.get("why") or "").strip()) < 8:
+            return "say in one short line what in the pictures shows it (why)"
+        return ""
+    return "a source is from user, from measured, from pictures or from derived"
 
 
 def spot_modules() -> tuple[Any, ...]:
@@ -260,8 +285,8 @@ class Checker:
     """Checks one command at a time against the scene, the user's words and the LOOK log."""
 
     def __init__(self, exists: Callable[[str], bool], diag_mm: float, said: list[str], looks: set[str],
-                 engines: dict[str, dict[str, Any]], cards: set[str] | frozenset[str] = frozenset()):
-        self.cards = set(cards)
+                 engines: dict[str, dict[str, Any]], cards: set[str] | frozenset[str] = frozenset(), seen: bool = False):
+        self.cards, self.seen = set(cards), seen
         self.exists = exists
         self.diag = float(diag_mm or 1.0)
         self.said = said
@@ -295,7 +320,7 @@ class Checker:
 
     def source(self, c: dict[str, Any], key: str) -> str:
         src = (c.get("sources") or {}).get(key)
-        why = check_source(src, said=self.said, looks=self.looks, cards=self.cards)
+        why = check_source(src, said=self.said, looks=self.looks, cards=self.cards, seen=self.seen)
         return f"{key}: {why}" if why else ""
 
     def review(self, c: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -554,11 +579,14 @@ class Checker:
             if not keys and not cells and c.get("split_box") is None:
                 add("give at least one of " + ", ".join((*DOMAIN_SIDES, *AIR_CELLS)) + " or split_box")
         elif op == "ground":
-            if c.get("on", True):
-                if str(c.get("up") or "") not in AXES:
-                    add("up: which way is up in the file (+z, -y ...): the ground lies under the body")
-                else:
-                    add(self.source(c, "up"))
+            if c.get("up") is not None:
+                add(self.source(c, "up") if str(c["up"]) in AXES else "up: which way is up in the file (+z, -y ...)")
+            elif c.get("on") is None:
+                add("up: which way is up in the file (+z, -y ...), and on: whether the part stands on the ground")
+            if c.get("on") not in (None, True, False):
+                add("on: true or false")
+            elif "on" in (c.get("sources") or {}):
+                add(self.source(c, "on"))
         elif op == "engine":
             name = str(c.get("name") or "")
             if name not in self.engines:

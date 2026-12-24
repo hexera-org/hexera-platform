@@ -90,6 +90,10 @@ def words(rec: dict) -> str:
     if walls:
         said += f", walls {min(walls):.3g} to {max(walls):.3g} mm" if len(walls) > 1 else f", wall {walls[0]:.3g} mm"
     said += ". Files: Nastran .bdf, CalculiX and Abaqus .inp, Ansys .cdb."
+    if rec.get("off_the_nodes"):
+        from meshpipeline.engines.shell_writers import off_the_nodes_words
+
+        said += " " + " ".join(off_the_nodes_words(rec["off_the_nodes"], most=3))
     if rec.get("kept_solid"):
         said += " " + str(rec["kept_solid"].get("words") or "")       # MIXED-12
     elif rec.get("kept_solid_why"):
@@ -924,6 +928,7 @@ def _deliver_kept(ws: Path, joined, sub: dict, record: dict, rec: dict, *, sourc
                   requirements: dict | None) -> None:
     """MIXED-12: the joined mesh written under the shell's names, rec filled as a shell run's, with "kept_solid"."""
     from meshpipeline.engines import mixed_mesh as mm
+    from meshpipeline.engines.shell_writers import off_the_nodes
 
     rec["mesh_s"] = round(time.time() - t1, 1)
     shell = joined.shell
@@ -942,6 +947,7 @@ def _deliver_kept(ws: Path, joined, sub: dict, record: dict, rec: dict, *, sourc
                bounds_m=[float(v) for v in (*xyz_m.min(axis=0), *xyz_m.max(axis=0))] if len(xyz_m) else None,
                elements=int(shell.n_elements + c["solid_elements"]), quads=int(len(shell.quads)),
                trias=int(len(shell.trias)), walls_mm=sorted({round(float(w), 3) for w in shell.wall}),
+               off_the_nodes=off_the_nodes(shell),
                quality=sub.get("shell_quality"), exports={k: v for k, v in exports.items() if isinstance(v, dict)},
                left_out={}, solid_bodies=0, kept_solid={"regions": n, "counts": c, "split": sub.get("split"),
                                         "words": KEPT_WORDS.format(n=n, s="" if n == 1 else "s",
@@ -1370,7 +1376,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
             (ws / "shell_quality.json").write_text(json.dumps(applied, indent=1, sort_keys=True, default=float))
             rec.update(made=all((ws / f).exists() and (ws / f).stat().st_size > 0 for f in FILES),
                        elements=int(mesh.n_elements), quads=int(len(mesh.quads)), trias=int(len(mesh.trias)),
-                       walls_mm=sorted({round(float(w), 3) for w in mesh.wall}),
+                       walls_mm=sorted({round(float(w), 3) for w in mesh.wall}), off_the_nodes=sw.off_the_nodes(mesh),
                        quality=q if isinstance(q, dict) else None, exports={k: v for k, v in exports.items()
                                                                             if isinstance(v, dict)})
             # MESH-1c: how much of the part the shell covers (its mid-surface: half the solid's face area, less the

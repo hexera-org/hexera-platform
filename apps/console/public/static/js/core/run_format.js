@@ -83,7 +83,7 @@ export function caption({ doing, n, of, unit, noun, elapsed }) {
 
 /** What each section says while it runs, when the run has not said something more exact. */
 export const RUNNING = {
-  repair: "Checking your CAD",
+  repair: "Reading your part",
   engine: "Choosing the engine",
   design: "Designing the mesh",
   build: "Getting the machine ready",

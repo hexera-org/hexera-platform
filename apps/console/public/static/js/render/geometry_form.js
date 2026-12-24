@@ -48,9 +48,6 @@ const EXTENTS = [["upstream", "upstream"], ["downstream", "downstream"], ["later
 /** Said on an external flow while no far field is known (the stage then draws no box round the part). */
 export const NO_FAR_FIELD = "No far-field box is drawn: its size is not set yet. It is set when the mesh is planned.";
 const SHORT_EXTENT = { upstream: "ahead", downstream: "behind", lateral: "sides", vertical: "above" };
-/* how the check's direction note begins (application/geometry_check.direction_note): the form's
-   "Flow along" row says the same with its "check" tag, so the panel leaves the note out */
-const DIRECTION_NOTE_LEAD = "The flow is proposed along";
 /** One short muted tag beside a control - "check" where the user must look - never a sentence. */
 const tag = (t, cls = "") => `<span class="gc-guess${cls ? " " + cls : ""}">${esc(t)}</span>`;
 // a blank box is a box the user has not answered, never a zero
@@ -250,8 +247,8 @@ export function airRegionHtml(p) {
 
 /** OPUS OWNS THE PART (the check's `opus`, application/engineer_chat.owns): chat is the only input, so the panel shows
  *  what is set and takes nothing - every control on it is said in the chat and set by Opus's own tools: the flow,
- *  through or around (engineer/ws_tools/route_set set_route), which way is up, its direction and the ground (stage_flow
- *  set_stage_flow; set_flow, set_ground), the far field (set_domain), the openings - names, roles, added, removed, a
+ *  through or around (engineer/ws_tools/route_set set_route), which way is up, its direction and the ground (its plan:
+ *  set_flow, set_ground), the far field (set_domain), the openings - names, roles, added, removed, a
  *  diameter - (stage_inputs set_stage_openings) and what the file is, the reference length, the leaks, the holes' and the
  *  air region's answers (set_stage_inputs). */
 export const SAID_IN_CHAT = "input, select, button, textarea";
@@ -311,9 +308,7 @@ export function formHtml(p) {
   const rows = (p.openings || []).map((o) => rowHtml(o, p)).join("");
   const closed = (p.openings || []).filter((o) => o.role === CLOSED).length;
   const shownOpenings = (p.openings || []).length - closed;
-  // the direction's own note says what the "Flow along" row and its "check" tag already say
-  const notes = (p.notes || []).filter((n) => !String(n).startsWith(DIRECTION_NOTE_LEAD))
-    .map((n) => `<div class="gc-note">${esc(n)}</div>`).join("");
+  const notes = (p.notes || []).map((n) => `<div class="gc-note">${esc(n)}</div>`).join("");
   const ext = p.extents || {};
   const row = (k, v) => `<div class="rc-row"><div class="rc-k">${k}</div><div class="rc-v">${v}</div></div>`;
   // A BODY IN A FLOW: which way the fluid travels, the part's length along it, how far the far
@@ -321,14 +316,12 @@ export function formHtml(p) {
   // flow is around the part; the openings table only when it is through. One label and one
   // control a row; a short "check" tag only where the user must look.
   const external = `<div class="gc-ext"${p.flow === "external" ? "" : " hidden"}>
-      ${setupHtml(p)}
-      ${row("Flow along", `${sel("gc-sel gc-axis", AXES, p.flow_axis || "unknown")}${p.flow_axis_guessed || p.flow_axis_check ? tag("check") : ""}`)}
-      ${row("Ref. length", `<input class="gc-num gc-ref" type="number" min="0" step="any" value="${p.reference_length_mm == null ? 0 : exact(raw(num(p.reference_length_mm, 0), p))}" aria-label="reference length along the flow"> ${sym(p)}`)}
+      ${row("Flow along", `${sel("gc-sel gc-axis", AXES, p.flow_axis || "unknown")}`)}
+      ${row("Ref. length", `<input class="gc-num gc-ref" type="number" min="0" step="any" value="${p.reference_length_mm == null ? "" : exact(raw(num(p.reference_length_mm, 0), p))}" aria-label="reference length along the flow"> ${sym(p)}`)}
       <div class="rc-row"><div class="rc-k" title="in part lengths">Far field</div><div class="rc-v gc-extents">${EXTENTS.map(([k, l]) =>
         `<label>${esc(SHORT_EXTENT[k])}<input class="gc-num gc-ext-${k}" data-k="${k}" type="number" min="0" step="any" value="${ext[k] == null || isNaN(ext[k]) ? "" : Number(ext[k])}" aria-label="${attr(l)}, in part lengths"></label>`).join("")}</div></div>
       <div class="gc-note gc-ext-none" hidden>${esc(NO_FAR_FIELD)}</div>
       ${row("On the ground", `<input class="gc-ground" type="checkbox"${p.grounded ? " checked" : ""} aria-label="the part stands on the ground">`)}
-      ${p.yaw_deg != null && !isNaN(p.yaw_deg) ? row("Yaw", `${esc(String(Number(p.yaw_deg)))}° ${tag("set in your solver", "gc-muted")}`) : ""}
     </div>`;
   return `${row("File", sel("gc-sel gc-kind", kindWords(p), p.input_kind))}
     ${row("Unit", unitFactHtml(p))}
@@ -422,22 +415,12 @@ export function followAxis(root, p, axis) {
   const axisEl = root.querySelector(".gc-axis"), refEl = root.querySelector(".gc-ref");
   if (axisEl && axisEl.value !== axis) axisEl.value = axis;
   const was = String(p.flow_axis || "");
-  p.flow_axis = axis; p.flow_axis_guessed = false; p.flow_axis_touched = true;
+  p.flow_axis = axis; p.flow_axis_touched = true;
   if (p.reference_length_typed || was.slice(-1) === String(axis).slice(-1)) return;
   const along = extentAlong(p, axis);
   if (along === null) return;                  // "not sure" keeps the length that stands
   p.reference_length_mm = along;
   if (refEl) refEl.value = exact(raw(along, p));
-}
-
-/* THE SET-UP IS THE FORM ITSELF (SETUP-5, cleaned 5 Dec). The server's plain lines ("Air flows along
-   ...", "In free air", "Far field: ...") and its direction question only repeated the rows below them -
-   "Flow along" with its "check" tag, the far-field boxes, the ground box - so the panel draws neither.
-   What stays is a disagreement in the user's own words (`setup_conflicts`: "along +z, but the part is
-   on the ground"), which no row can show: one short line, kept until the words are settled. */
-export function setupHtml(p) {
-  const ask = p && (p.setup_conflicts || []).length && p.setup_question;
-  return ask ? `<div class="gc-ask">${esc(p.setup_question)}</div>` : "";
 }
 
 function bindSetup(root) {

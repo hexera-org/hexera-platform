@@ -81,7 +81,7 @@ def test_the_panel_the_legend_and_the_repair_fact_agree_on_sim1(monkeypatch):
     from meshpipeline.application import intake_cad_check as ICC
     facts = {**_facts(), ICC.FACT_KEY: {"clean": True, "count": 0, "summary": ICC.CLEAN_SUMMARY}}
     view = FC.fea_view(facts, opus=True)
-    assert view["clean"] is True and view["clean_short"] == "Clean"
+    assert view["clean"] is True and view["clean_short"] == "No problem found"
     payload = EH.with_check_places({"counts": {}, "place_scale": 0.001}, facts["validity"], skip=FC.assembly_codes(facts))
     assert payload["counts"]["check_spots"] == 0
     monkeypatch.setattr(GC, "read_check", lambda sid: {"facts": facts})

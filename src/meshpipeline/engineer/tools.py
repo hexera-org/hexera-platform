@@ -8,6 +8,7 @@ import json
 from typing import Any
 
 from meshpipeline.contracts import fix_spot as FX
+from meshpipeline.contracts import fix_words as WORDS
 from meshpipeline.engineer.acceptance import MEASURES as _MEASURES
 from meshpipeline.engineer.controls import EXPORTS_BUILT, REWORK_TOOLS, VOLUME_MESHERS
 from meshpipeline.engineer.mesh_as import FLOW_2D
@@ -38,9 +39,12 @@ _SOURCE = {
     "type": "object",
     "description": "where a number came from: {'from': 'user', 'quote': exact words} | {'from': 'measured', "
                    "'look': 'L4'} | {'from': 'derived', 'how': 'one line: which measurement or words, and the "
-                   "arithmetic'}",
-    "properties": {"from": {"type": "string", "enum": ["user", "measured", "derived"]},
-                   "quote": {"type": "string"}, "look": {"type": "string"}, "how": {"type": "string"}},
+                   "arithmetic'} | {'from': 'pictures', 'why': 'what in the pictures of the part shows it', 'sure': false "
+                   "when they leave it open} (how a flow meets the part: the card shows the why beside the row, and marks one "
+                   "you are not sure of to be checked)",
+    "properties": {"from": {"type": "string", "enum": ["user", "measured", "derived", "pictures"]},
+                   "quote": {"type": "string"}, "look": {"type": "string"}, "how": {"type": "string"},
+                   "why": {"type": "string"}, "sure": {"type": "boolean"}},
     "required": ["from"],
 }
 
@@ -308,19 +312,22 @@ ACT = [
           "Above the cells built without asking (the system prompt gives the number) needs the user's own words.",
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"],
           {"elements": 500000, "sources": {"elements": {"from": "user", "quote": "about half a million cells"}}}),
-    _tool("set_flow", "CFD: the way the air or water flows past the body, as an axis and sign. The far-field box "
-          "is laid along it (inlet upstream, outlet downstream). Without it the run takes the direction the card shows, "
-          "read from the shape or the pictures (THE PART AS MEASURED says which one and from what): set it when the part "
-          "reads otherwise to you - a wing's flow is along its chord, not its span.",
+    _tool("set_flow", "A flow round the part: the way the air or water travels past it, as an axis of the file and its sign (away "
+          "from the nose: a nose that points to -x means the flow travels +x). YOU decide it, from the pictures of the part, "
+          "what was measured and the user's words; nothing else does, and until direction, up, ground and every side of the far field are set the card "
+          "shows them as not set and no box is drawn. The far-field box, the fine cells behind the body, the inlet and the outlet "
+          "are laid along it.",
           {"direction": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z"]},
            "sources": _sources("direction")}, ["direction", "sources"],
-          {"direction": "+x", "sources": {"direction": {"from": "user", "quote": "air comes from the front, along x"}}}),
-    _tool("set_domain", "CFD external: the far-field box round the body - how far it reaches upstream, downstream, "
-          "to the sides, above and below the body (in mm, or in body lengths along the flow with unit 'lengths'), "
+          {"direction": "+x", "sources": {"direction": {"from": "pictures", "why": "the bonnet and the lamps are at the low x end"}}}),
+    _tool("set_domain", "A flow round the part: the far-field box - how far it reaches upstream, downstream, "
+          "to the sides, above and below the body (in mm, or in body lengths along the flow with unit 'lengths'). YOU decide each, as "
+          "much as this kind of flow needs, with your reason beside it on the card; there is no default, and a side you leave out "
+          "stays not set. Also "
           "the largest cell, far out (far_cell_mm), the cell size in the box behind the body (wake_cell_mm: every mesher "
           "makes one there by itself; set it to change its cells), and split_box: true for its own inlet and outlet faces (with a "
-          "ground: inlet, outlet, sides and top) instead of one far-field face. Leave a side out to keep the "
-          "route's own. In free air the box reaches the same distance above and below (top is used for both), and on "
+          "ground: inlet, outlet, sides and top) instead of one far-field face. What you leave out stays as it is. "
+          "In free air the box reaches the same distance above and below (top is used for both), and on "
           "a ground its floor is the ground: bottom sets nothing of its own.",
           {"upstream": {"type": "number"}, "downstream": {"type": "number"}, "sides": {"type": "number"},
            "top": {"type": "number"}, "bottom": {"type": "number"},
@@ -329,13 +336,19 @@ ACT = [
            "sources": {"type": "object", "description": "one source per number you set",
                        "properties": dict.fromkeys(("upstream", "downstream", "sides", "top", "bottom",
                                                     "far_cell_mm", "wake_cell_mm"), _SOURCE)}}, [],
-          {"upstream": 3, "downstream": 8, "sides": 3, "top": 3, "bottom": 3, "unit": "lengths"}),
-    _tool("set_ground", "CFD external: the body stands on the ground (a road, a floor, a runway): the box's floor is "
-          "laid under it, across the up axis, where the body meets it. `up` is which way is up in the file. "
-          "on: false takes the ground away (the body in free air).",
+          {"upstream": 1500, "downstream": 4000, "unit": "mm", "sources": {
+              "upstream": {"from": "user", "quote": "1.5 m of air in front"}, "downstream": {"from": "user", "quote": "4 m behind it"}}}),
+    _tool("set_ground", "A flow round the part: `up`, which way is up in the file, and `on`: true when the part stands on the "
+          "ground (a road, a floor, a runway: the box's floor is laid under it, where the part meets it), false in free air. "
+          "You decide both, from the pictures, what was measured and the user's words: feet, wheels or a flat underside are "
+          "facts, and what the part is says whether it stands on them in this flow (a wing on stands, or cut from a car, does not). "
+          "A part cut in half cannot be laid on its symmetry plane yet: its cut is meshed as a wall with air behind it. Say so to the "
+          "user before they press Proceed.",
           {"up": {"type": "string", "enum": ["+x", "-x", "+y", "-y", "+z", "-z"]}, "on": {"type": "boolean"},
-           "sources": _sources("up")}, [],
-          {"up": "+z", "on": True, "sources": {"up": {"from": "user", "quote": "the car sits on the road, z up"}}}),
+           "sources": {"type": "object", "description": "one source for each you give: up, on",
+                       "properties": dict.fromkeys(("up", "on"), _SOURCE)}}, ["sources"],
+          {"up": "+z", "on": True, "sources": {"up": {"from": "pictures", "why": "the roof is at +z and the wheels at the low z side"},
+                                               "on": {"from": "user", "quote": "the car sits on the road"}}}),
     _tool("set_engine", "Choose the engine by what the user means and the job needs (look_engines). `meaning`: "
           "what in their words or the part called for it; as_asked: true when the user's words chose it.",
           {"engine": {"type": "string", "description": "an engine name from look_engines"},
@@ -597,7 +610,7 @@ FLOW = [
           "acceptance list. A build whose layers and wall size cannot go "
           "together is sent back before it starts, with the numbers and what closes it: you choose. `even_so` (why) "
           "builds anyway.",
-          {"note": {"type": "string", "description": "what changed since the last build"},
+          {"note": {"type": "string", "description": "what changed since the last build"}, "fix": WORDS.TOOL_FIELD,
            "even_so": {"type": "string", "description": "why you build anyway after the numbers you were sent "
                                                         "back with"}}, [],
           {"note": "0.8 mm at the holes"}),

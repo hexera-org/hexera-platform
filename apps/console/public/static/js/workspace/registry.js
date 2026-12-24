@@ -200,8 +200,9 @@ export const chat = {
   /** The live card's Save: {repair, ops} - the user's edits, as the same card's next revision; a press waits for it.
    *  Resolves to {ok, line, rows} (rows: [{op, id, why}], each value that can't work, said on its own row). */
   save(edits) { return _chat && _chat.save ? _chat.save(edits || {}) : Promise.resolve({ ok: false, line: "That did not save. Save again.", rows: [] }); },
-  /** The user changed something on the card, saved or not: their mesh machine is kept ready. */
-  atWork() { if (_chat && _chat.atWork) _chat.atWork(); },
+  /** The user changed something on the card: their mesh machine is kept ready, and `rows` ([{key, label, value}], what they have
+   *  changed and not saved) stay theirs while Opus works. */
+  atWork(rows) { if (_chat && _chat.atWork) _chat.atWork(rows || []); },
   /** The started card's Change, once its run is over: the same plan waits again for the next run, its part on screen. */
   change() { return _chat && _chat.change ? _chat.change() : Promise.resolve(); },
   /** The part of the plan that waits: away() whether a mesh has its place on screen, show() brings it back. */

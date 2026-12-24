@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import cad_gap as GAP
@@ -382,7 +383,7 @@ class Opus:
         return r
 
     def fix(self, **a):
-        got = self.s._t_fix_spot({"why": "x", **a}, None)
+        got = self.s._t_fix_spot({**SAID, "why": "x", **a}, None)
         assert got.get("next") == "build", got
         return self.s.s["controls"][-1]
 

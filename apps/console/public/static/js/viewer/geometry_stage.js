@@ -19,6 +19,7 @@
  * the rest of the intake, and goes when the run starts (viewer/intake_view.js).
  */
 import { cardFlow, onCardFlow } from "../core/card_flow.js";
+import { flowDecor } from "./flow_decor.js";
 import { amendGeometryCheck, getEdgeHealth, getGeometrySkin, getPlanSizes, getThickness } from "../api/endpoints.js";
 import { esc } from "../core/format.js";
 import { get as getState } from "../core/state.js";
@@ -451,7 +452,7 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
           .filter(([k]) => !/^(scale_to_m|unit|unit_basis|unit_assumed)$/.test(k))
           .map(([k, v]) => [k, atScale(k, v, back)]));
         const answered = {};
-        if (p.flow_axis_touched) Object.assign(answered, { flow_axis: p.flow_axis, flow_axis_guessed: false, flow_axis_touched: true });
+        if (p.flow_axis_touched) Object.assign(answered, { flow_axis: p.flow_axis, flow_axis_touched: true });
         if (p.reference_length_typed) Object.assign(answered, { reference_length_mm: p.reference_length_mm, reference_length_typed: true });
         p.user_set = { ...(p.user_set || {}), ...changedAnswers(form) };
         Object.assign(p, incoming, answered, p.user_set);
@@ -502,7 +503,7 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
         Object.assign(p, p2);
       } else {
         const answered = {};
-        if (p.flow_axis_touched) Object.assign(answered, { flow_axis: p.flow_axis, flow_axis_guessed: false });
+        if (p.flow_axis_touched) Object.assign(answered, { flow_axis: p.flow_axis });
         if (p.reference_length_typed) answered.reference_length_mm = p.reference_length_mm;
         // ...and every other answer the user changed on the panel - the kind, the flow, the far field, the ground
         p.user_set = { ...(p.user_set || {}), ...changedAnswers(form) };
@@ -554,27 +555,6 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
 }
 
 /** A sticker's words: its number and name, with the role when the name does not already say it. */
-/* THE FLOW ARROW (the yacht, 11 Dec: drawn through the middle of the part, only its ends showed - four red lines out
-   of the stern and one through the bow, read as marks). ONE ARROW, AHEAD OF THE PART: it ends a gap short of the face
-   the flow meets first and points along the flow, clear of the part's box, sized from the box so it reads on a 32 m
-   hull and a 40 mm bracket alike - a shaft and a flat two-line head. `bounds` [x0, x1, y0, y1, z0, z1] (metres),
-   `axis` "+x" .. "-z". {pts: flat xyz, lines: vtk cells, dir}. Pure. */
-export function flowArrow(bounds, axis) {
-  const k = { x: 0, y: 1, z: 2 }[String(axis || "+x")[1]] ?? 0, sign = String(axis || "+x")[0] === "-" ? -1 : 1;
-  const dir = [0, 0, 0]; dir[k] = sign;
-  const size = [bounds[1] - bounds[0], bounds[3] - bounds[2], bounds[5] - bounds[4]];
-  const diag = Math.hypot(size[0], size[1], size[2]) || 1;
-  const len = 0.4 * Math.max(size[k], 0.3 * diag), gap = 0.1 * len, h = 0.15 * len;   // near enough to frame with it
-  const mid = [(bounds[0] + bounds[1]) / 2, (bounds[2] + bounds[3]) / 2, (bounds[4] + bounds[5]) / 2];
-  const face = sign > 0 ? bounds[2 * k] : bounds[2 * k + 1];          // where the flow meets the part
-  const tip = mid.slice(); tip[k] = face - sign * gap;
-  const tail = mid.slice(); tail[k] = tip[k] - sign * len;
-  const u = [0, 0, 0]; u[k === 2 ? 0 : 2] = 1;                        // the head lies in the upright plane
-  const back = tip.map((v, i) => v - dir[i] * 2 * h);
-  const pts = [...tail, ...tip, ...back.map((v, i) => v + u[i] * h), ...back.map((v, i) => v - u[i] * h)];
-  return { pts, lines: [2, 0, 1, 2, 1, 2, 2, 1, 3], dir };
-}
-
 /* WHAT THE CAMERA FRAMES (dev, 12 Dec, the yacht: the arrow sat ahead of the bow but its tail was cut off by the
    viewer's edge - the camera framed the part only): the part's box grown to hold the flow arrow, when one is drawn.
    `bounds` [x0, x1, y0, y1, z0, z1], `arrow` flowArrow's result or null. Pure. */
@@ -700,7 +680,7 @@ function initScene(sessionId, box, surf, p) {
   if (upSel) upSel.onchange = () => { upAxis = upSel.value; saveUp("session", sessionId, upAxis); iso(); };
   const fitBtn = box.querySelector("#gs-fit-" + sessionId);
   let onViewOpen = () => {};
-  if (fitBtn) fitBtn.onclick = () => { if (farNow) { partOnly = true; frame = frameBounds(partBounds, arrowNow); } iso(); };
+  if (fitBtn) fitBtn.onclick = () => { if (farNow) { partOnly = true; refreshExternal(); } iso(); };
   // THE TOOLBAR: View and Snapshot here, Measure wired below where the ruler is
   const tb = bindStageTools(box, sessionId, { ren, rw, apiRW, cam, sceneBg, upAxis: () => upAxis, fit, iso,
     measure: (on) => { if (on !== measuring) setMeasure(on); }, opened: () => onViewOpen() });
@@ -1310,68 +1290,49 @@ function initScene(sessionId, box, surf, p) {
 
   /* A BODY IN A FLOW: an arrow for the way the fluid travels and the far-field box the mesh
      will be built in, both drawn from the form and redrawn as the user changes it. */
-  let decor = [];
-  function clearDecor() { decor.forEach((a) => ren.removeActor(a)); decor = []; arrowNow = null; }
-  function lineActor(pts, lines, color, width) {
-    const pd = vtk.Common.DataModel.vtkPolyData.newInstance();
-    pd.getPoints().setData(Float32Array.from(pts), 3); pd.getLines().setData(Uint32Array.from(lines));
-    const mp = vtk.Rendering.Core.vtkMapper.newInstance(); mp.setInputData(pd);
-    const ac = vtk.Rendering.Core.vtkActor.newInstance(); ac.setMapper(mp); ac.setPickable(false);
-    const pp = ac.getProperty(); pp.setColor(...color); pp.setLineWidth(width); pp.setLighting(false);
-    ren.addActor(ac); decor.push(ac); return ac;
-  }
+  const decor = flowDecor(ren, SEL);
   /* the framed box changed (the arrow drawn, moved or gone): re-fit while the user has not taken the camera */
   function reframe(next) {
     if (next.every((v, i) => v === frame[i])) return;
     frame = next;
     if (!canvas.touched) fit();
   }
-  function refreshExternal() {
-    clearDecor();
+  // THE WAY UP IS THE CARD'S (a wing drawn with y up lay on its side): the view is turned with it when it is set or changed, while
+  // the user has not turned the view; one they chose for the view before stands until then
+  let cardUp = "";
+  function followUp(up) {
+    const first = !cardUp, news = up && up !== cardUp;
+    cardUp = up || cardUp;
+    if (!news || up === upAxis || (first && savedUp("session", sessionId))) return;
+    upAxis = up;
+    if (upSel) upSel.value = up;
+    if (!canvas.touched) iso();
+  }
+  /* The flow as the plan's card has it; with no card on a part a form is still filled in for, as that form has it. */
+  function flowNow() {
+    const card = cardFlow(sessionId);
+    if (card) return card;
     const flowSel = form.querySelector(".gc-flow");
-    const card = cardFlow(sessionId);              // the plan's own far field, once the card has one
-    const external = !!card || (!!flowSel && flowSel.value === "external");
-    farNow = null;
-    if (addSw) { addSw.hidden = external; if (external) { if (addMode) setAddMode(false); ports.close(); } }
-    marks.bump();                       // an external case hides the stickers (their `hidden`)
-    if (!external) { reframe(partBounds.slice()); rw.render(); return; }
-    const ex = readExternal(form, p);
-    const axis = card ? card.axis : ex.flow_axis && ex.flow_axis !== "unknown" ? ex.flow_axis : "+x";
-    const grounded = card ? card.grounded : ex.grounded;
-    const k = { x: 0, y: 1, z: 2 }[axis[1]], sign = axis[0] === "-" ? -1 : 1;
-    const size = [partBounds[1] - partBounds[0], partBounds[3] - partBounds[2], partBounds[5] - partBounds[4]];
+    if (!flowSel || flowSel.value !== "external") return null;
+    const ex = readExternal(form, p), e = drawnFarField(form);
     // (one body length is the length the user typed, else the part's along the flow: engines/far_field.ruler_of)
-    const typedL = (ex.reference_length_mm || 0) > 0 && (!card || ex.reference_length_typed) ? ex.reference_length_mm / 1000 : 0;
-    const L = card && !card.lengths ? 1e-3 : typedL || size[k] || diag;
-    arrowNow = flowArrow(partBounds, axis);
-    lineActor(arrowNow.pts, arrowNow.lines, SEL, 3);
-    if (!card || partOnly) reframe(frameBounds(partBounds, arrowNow));       // the arrow is framed with the part, never cut off
-    // THE FAR FIELD AS SET (the server's margins, or a kept route's typed ones), never a length picked here: with no
-    // number for a side no box is drawn, and the panel says so (wave 5, console R1)
-    // (above and below a body in free air the mesher keeps one distance: the one above when it is set)
-    const e = card ? { upstream: card.upstream, downstream: card.downstream, lateral: card.sides, vertical: card.top || card.bottom }
-      : drawnFarField(form);
+    return { axis: ex.flow_axis === "unknown" ? "" : ex.flow_axis || "", up: isUpAxis(p.up_axis) ? p.up_axis : "", grounded: ex.grounded, form: true,
+             far: e && { one_mm: ex.reference_length_mm || 0, upstream: e.upstream, downstream: e.downstream, sides: e.lateral, top: e.vertical } };
+  }
+  function refreshExternal() {
+    const flow = flowNow();
+    if (addSw) { addSw.hidden = !!flow; if (flow) { if (addMode) setAddMode(false); ports.close(); } }
+    marks.bump();                       // an external case hides the stickers (their `hidden`)
+    if (flow && !flow.form) followUp(flow.up);
+    // THE FAR FIELD IS SEEN: the plan's box is framed whole, until the user moves the camera or asks for the part. With the part
+    // alone in sight, the arrow ahead of it is framed with it, never cut off
+    const wide = !!flow && !flow.form && !partOnly;
+    const got = decor.draw(partBounds, flow, wide);
+    arrowNow = got.arrow; farNow = got.far;
+    // (with no number for a side no box is drawn, and the panel says so)
     const none = form.querySelector(".gc-ext-none");
-    if (none) none.hidden = !!e;
-    if (!e) { rw.render(); return; }
-    const lo = partBounds.filter((_, i) => i % 2 === 0), hi = partBounds.filter((_, i) => i % 2 === 1);
-    const up = sign > 0 ? e.upstream : e.downstream, down = sign > 0 ? e.downstream : e.upstream;
-    lo[k] -= up * L; hi[k] += down * L;
-    const vert = k === 2 ? 1 : 2, side = [0, 1, 2].find((i) => i !== k && i !== vert);
-    lo[side] -= e.lateral * L; hi[side] += e.lateral * L;
-    hi[vert] += e.vertical * L;
-    if (!grounded) lo[vert] -= e.vertical * L;
-    const P = [[lo[0], lo[1], lo[2]], [hi[0], lo[1], lo[2]], [hi[0], hi[1], lo[2]], [lo[0], hi[1], lo[2]],
-               [lo[0], lo[1], hi[2]], [hi[0], lo[1], hi[2]], [hi[0], hi[1], hi[2]], [lo[0], hi[1], hi[2]]];
-    const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
-    lineActor(P.flat(), E.flatMap(([a, b]) => [2, a, b]), [0.686, 0.682, 0.635], 1.5);
-    farNow = [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]];
-    // THE FAR FIELD IS SEEN: the plan's box is framed whole, until the user moves the camera or asks for the part
-    if (card && !partOnly) reframe(farNow);
-    if (grounded) {
-      const g = lo[vert], Q = P.filter((q) => q[vert] === g);
-      lineActor(Q.flat(), [2, 0, 2, 2, 1, 3], [0.686, 0.682, 0.635], 1);
-    }
+    if (none) none.hidden = !flow || !!farNow;
+    reframe(wide && farNow ? farNow : frameBounds(partBounds, arrowNow));
     rw.render();
   }
   panel.addEventListener("change", (ev) => { if (ev.target.closest(".gc-flow,.gc-axis,.gc-ground,.gc-ext")) refreshExternal(); });
@@ -1380,7 +1341,7 @@ function initScene(sessionId, box, surf, p) {
   const deaf = onCardFlow(() => { if (box.isConnected) refreshExternal(); else deaf(); });
   const farBtn = box.querySelector("#gs-far-" + sessionId), showsFar = () => { if (farBtn) farBtn.hidden = !farNow; };
   onViewOpen = showsFar;
-  if (farBtn) farBtn.onclick = () => { if (!farNow) return; partOnly = false; canvas.touched = false; frame = farNow.slice(); iso(); };
+  if (farBtn) farBtn.onclick = () => { if (!farNow) return; partOnly = false; canvas.touched = false; refreshExternal(); iso(); };
 
   /* THE AXES - bottom right, the X, Y and Z of the part turning with it, so the user always
      knows which way the part's coordinates run. Drawn as a small overlay from the camera's
@@ -1638,7 +1599,7 @@ function initScene(sessionId, box, surf, p) {
     tracing: () => (trace ? trace.length : null), adding: () => addMode, arm: (on) => setAddMode(!!on),
     measuring: () => measuring, measured: () => measuredNow(), measureAt, screenOf,
     openings: () => (p.openings || []).map((o) => Number(o.id)),
-    external: () => ({ arrow: decor.length >= 1, box: decor.length >= 2, actors: decor.length,
+    external: () => ({ arrow: !!arrowNow, box: !!farNow,
                        arrowPts: arrowNow ? Array.from(arrowNow.pts) : null, partBounds: partBounds.slice(),
                        frame: frame.slice() }),
     visible: () => { marks.layout(); return pins.filter((pn) => pn.el.style.display !== "none").length; },
@@ -1685,7 +1646,7 @@ function initScene(sessionId, box, surf, p) {
     healthColour: (k) => (health ? health.colour(k) : null),
   };
   return {
-    stop: () => { clearTimeout(sizesTimer); clearTimeout(healthTimer); clearTimeout(thickTimer); detachPick(); watch.disconnect(); ports.stop(); marks.stop(); overlay.stop(); canvas.ro.disconnect(); clearDecor(); clearMeasure(); if (health) health.stop(); if (sizes) sizes.stop(); if (thick) thick.stop(); if (lit) lit.stop(); document.removeEventListener("keydown", onKey); delete window._vdbg["gstage:" + sessionId]; },
+    stop: () => { clearTimeout(sizesTimer); clearTimeout(healthTimer); clearTimeout(thickTimer); detachPick(); watch.disconnect(); ports.stop(); marks.stop(); overlay.stop(); canvas.ro.disconnect(); decor.clear(); clearMeasure(); if (health) health.stop(); if (sizes) sizes.stop(); if (thick) thick.stop(); if (lit) lit.stop(); document.removeEventListener("keydown", onKey); delete window._vdbg["gstage:" + sessionId]; },
     rebind, sayOpenings: (text) => ports.say(text, { ms: 8000 }), refresh: refreshExternal, setSpots, loadHealth, loadSizes,
     hasSizes: () => !!sizes, loadThickness, hasThickness: () => !!thick, lightFaces,
   };

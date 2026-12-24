@@ -106,125 +106,6 @@
    ]
   },
   {
-   "id": "check",
-   "kind": "check",
-   "label": "Check",
-   "status": "done",
-   "tool": {
-    "name": "clean check",
-    "version": "clean-1"
-   },
-   "seconds": 3.4,
-   "checks": [
-    {
-     "name": "2 edges are open",
-     "code": "open_edges",
-     "severity": "error",
-     "count": 2,
-     "places": [
-      {
-       "at": [
-        12.0,
-        4.0,
-        30.0
-       ]
-      }
-     ]
-    },
-    {
-     "name": "1 edge carries a tolerance that hides a gap",
-     "code": "loose_tolerance",
-     "severity": "error",
-     "count": 1
-    },
-    {
-     "name": "6 edges are shorter than 0.05 mm",
-     "code": "small_edges",
-     "severity": "warning",
-     "count": 6
-    }
-   ],
-   "outputs": [
-    {
-     "key": "clean",
-     "value": false
-    },
-    {
-     "key": "complete",
-     "value": true
-    },
-    {
-     "key": "measured",
-     "value": {
-      "faces": 48,
-      "edges": 126
-     }
-    }
-   ],
-   "log": [
-    {
-     "text": "The geometry is not clean: 2 edges are open (1 more reason)"
-    }
-   ],
-   "detail": {
-    "findings": [
-     {
-      "code": "open_edges",
-      "severity": "error",
-      "message": "2 edges are open",
-      "count": 2,
-      "places": [
-       {
-        "at": [
-         12.0,
-         4.0,
-         30.0
-        ]
-       }
-      ]
-     },
-     {
-      "code": "loose_tolerance",
-      "severity": "error",
-      "message": "1 edge carries a tolerance that hides a gap",
-      "count": 1
-     },
-     {
-      "code": "small_edges",
-      "severity": "warning",
-      "message": "6 edges are shorter than 0.05 mm",
-      "count": 6
-     }
-    ],
-    "units": "mm",
-    "clean": false,
-    "complete": true,
-    "measured": {
-     "faces": 48,
-     "edges": 126
-    },
-    "version": "clean-1",
-    "seconds": 3.41
-   },
-   "views": [
-    {
-     "kind": "findings",
-     "url": "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000aa/check/edge-health"
-    }
-   ]
-  },
-  {
-   "id": "repair",
-   "kind": "repair",
-   "label": "Repair",
-   "status": "skipped",
-   "skipped": {
-    "why": "Repair not used; meshing your file as uploaded",
-    "by": "request",
-    "check_errors": 3
-   }
-  },
-  {
    "id": "surface",
    "kind": "surface",
    "label": "Surface mesh",
@@ -558,13 +439,15 @@
    "id": "quality",
    "kind": "quality",
    "label": "Quality",
-   "status": "done",
+   "status": "stopped",
    "build": "b1",
    "checks": [
     {
      "name": "0.8 mm on the bolt holes",
      "id": "L1",
      "value": 0.79,
+     "bar": "asked 0.8 mm",
+     "built": "0.79 mm",
      "by": "opus",
      "result": "passed",
      "passed": 1,
@@ -574,6 +457,9 @@
      "name": "every element's scaled Jacobian at least 0.1",
      "id": "floor",
      "value": 0.04,
+     "row": "worst shape",
+     "bar": "limit 0.1",
+     "built": "0.04",
      "by": "opus",
      "result": "failed",
      "passed": 0,
@@ -620,6 +506,7 @@
      ]
     }
    ],
+   "stopped": "Worst shape: limit 0.1, built 0.04.",
    "detail": {
     "quality": {
      "min": 0.04,
@@ -644,6 +531,8 @@
       "name": "0.8 mm on the bolt holes",
       "id": "L1",
       "value": 0.79,
+      "bar": "asked 0.8 mm",
+      "built": "0.79 mm",
       "by": "opus",
       "result": "passed",
       "passed": 1,
@@ -653,6 +542,9 @@
       "name": "every element's scaled Jacobian at least 0.1",
       "id": "floor",
       "value": 0.04,
+      "row": "worst shape",
+      "bar": "limit 0.1",
+      "built": "0.04",
       "by": "opus",
       "result": "failed",
       "passed": 0,
@@ -696,9 +588,18 @@
     "why": "37 slivers at the rib root: a netgen pass there",
     "at": "2026-12-21T09:05:18+00:00"
    },
+   "open": [
+    {
+     "says": "worst shape",
+     "value": 0.04,
+     "much": "limit 0.1, built 0.04",
+     "name": "every element's scaled Jacobian at least 0.1"
+    }
+   ],
    "detail": {
     "rounds": [
      {
+      "name": "First mesh",
       "build": "b1",
       "saw": {
        "summary": "Holes are right; 37 slivers at the rib root.",
@@ -708,12 +609,16 @@
          "id": "L1",
          "says": "0.8 mm on the bolt holes",
          "measured": 0.79,
+         "bar": "asked 0.8 mm",
+         "built": "0.79 mm",
          "passed": true
         },
         {
          "id": "floor",
          "says": "every element's scaled Jacobian at least 0.1",
          "measured": 0.04,
+         "bar": "limit 0.1",
+         "built": "0.04",
          "passed": false
         }
        ],
@@ -784,22 +689,20 @@
      "at": "2026-12-21T09:07:10+00:00",
      "text": "Filling the volume"
     }
-   ]
+   ],
+   "fixes": "review",
+   "fix": {
+    "why": "37 slivers at the rib root: a netgen pass there"
+   }
+  },
+  {
+   "id": "review:last",
+   "kind": "review",
+   "label": "Opus review",
+   "status": "waiting"
   }
  ],
  "edges": [
-  {
-   "from": "cad",
-   "out": "part",
-   "to": "check",
-   "in": "part"
-  },
-  {
-   "from": "check",
-   "out": "findings",
-   "to": "repair",
-   "in": "findings"
-  },
   {
    "from": "cad",
    "out": "part",
@@ -823,6 +726,12 @@
    "out": "checks",
    "to": "review",
    "in": "checks"
+  },
+  {
+   "from": "fix:2",
+   "out": "mesh",
+   "to": "review:last",
+   "in": "mesh"
   },
   {
    "from": "review",

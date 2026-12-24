@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from tests import settings_conformance as T
+from tests.engine_workspaces import FLOW_RECORD
 from tests.unit.engines.stored_conditions import stored
 
 from meshpipeline.contracts import flow_conditions as FC
@@ -127,6 +128,7 @@ def _bodyfit(tmp_path: Path, case: T.Case | None, mode: str = "typed") -> tuple[
     from meshpipeline.engines import cfd_requirements as CR
     from meshpipeline.engines.bodyfit import driver as BD
     _box_stl(tmp_path / "input.stl")
+    (tmp_path / "far_field_request.json").write_text(json.dumps(FLOW_RECORD))      # (every run's own)
     state: dict = {"purpose": "external_aero", "flow_topology": "external"}
     if case is not None and mode == "typed":
         state["user_notes"] = [{"id": "n1", **make(case.words, source=SOURCE_CONSOLE)}]

@@ -25,7 +25,9 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.contracts import fix_spot as FX
+from meshpipeline.contracts import fix_words as FW
 from meshpipeline.contracts.fix_spot import Way
+from meshpipeline.engines import size_claims as BND
 
 logger = logging.getLogger(__name__)
 
@@ -266,7 +268,7 @@ def _face_ways(spot: dict[str, Any]) -> dict[str, Way]:
 def own(a: dict[str, Any], spot: dict[str, Any]) -> dict[str, Any]:
     """Opus's answer as this step's own fix; `stage`: the earlier step it goes back to, where it names one."""
     how, more = str(a["how"]), dict(a.get("more") or {})
-    out = {"how": OWN.get(how, how), "why": a.get("why")}
+    out = {"how": OWN.get(how, how), "why": a.get("why"), **{k: v for k, v in FW.of(a).items() if k != "why"}}
     if how in ("size", "again", "merge", "close"):
         out.update({k: v for k, v in (("size_mm", a.get("size_mm")), ("mesher", a.get("by"))) if v})
     if how == "script":
@@ -420,6 +422,7 @@ def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
     here = [t for i, t in enumerate(STATE["tries"]) if t in tried and (i > last or back[i]) and t.get("judged", True)]
     why, a = "", None
     refused: list[dict[str, Any] | None] = []
+    words: dict[str, Any] = {}
     pause = AGAIN_S
     with _held_open(folder):
         pics, unseen = _pictures(spot, brep)
@@ -446,15 +449,18 @@ def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
             why = wrong(a, spot)
             if not why and a is not None and any(FX.same_try(a, t["asked"]) for t in here):
                 why = "that was tried here already and failed"
+            if not why and a is not None and a["how"] != "give_up" and (
+                    why := FW.ask_once(words, FW.of(a), lambda text: BND.build_ids(text) + BND.place_ids(text))):
+                continue            # (a fix that can be carried out: only its words to the user are asked for, and once)
             if not why or any(a is x or a and x and FX.same_try(a, x) for x in refused):
                 break
             refused.append(a)
     STATE["waited_s"] += time.monotonic() - t0
     if why or a is None or a["how"] == "give_up":
-        words = why or str((a or {}).get("why") or "")
-        _write(folder, shown, told, {"how": "give_up", "why": words})
+        said = why or str((a or {}).get("why") or "")
+        _write(folder, shown, told, {"how": "give_up", "why": said})
         raise GivenUp(f"{GAVE_UP}: {spot['why']} ({', '.join(spot['faces'] or spot['cad_faces']) or 'no face named'}"
-                      f"{', near ' + str(tuple(spot['at_mm'][0])) + ' mm' if spot.get('at_mm') else ''}). {words}")
+                      f"{', near ' + str(tuple(spot['at_mm'][0])) + ' mm' if spot.get('at_mm') else ''}). {said}")
     fix = own(a, spot)
     STATE["tries"].append({"spot": spot["key"], "asked": FX.answer(a), **fix})
     _write(folder, shown, told, fix)

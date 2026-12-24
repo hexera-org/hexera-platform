@@ -50,7 +50,7 @@ def test_a_closed_outward_sphere_is_clean():
     p, f = _icosphere()
     r = check_triangles(p, f)
     assert r.clean and r.complete and not r.reasons
-    assert r.as_dict()["summary"] == "The geometry is clean."
+    assert r.as_dict()["summary"] == "No problem found so far."
 
 
 def test_a_hole_is_named_with_its_place():

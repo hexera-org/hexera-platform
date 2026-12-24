@@ -12,7 +12,9 @@
 #   render/mesh_closeup.py (copied into the run's lib so the code can draw close-ups).
 from __future__ import annotations
 
+import contextlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -29,6 +31,8 @@ from typing import Any
 
 from meshpipeline.contracts.mesh_execution import abandonment_reason
 from meshpipeline.sandbox.picture_child import JAIL_FAILED, NOT_JUDGED, RAN_THROUGH, WHERE_S
+
+logger = logging.getLogger(__name__)
 
 
 class Refused(RuntimeError):
@@ -380,7 +384,21 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
                    str(result.get("error") or ("" if pics else "the code saved no picture (hexera.save(fig))")),
                    time.monotonic() - t0, True)
     finally:
-        shutil.rmtree(root, ignore_errors=True)
+        _clear(root)
+
+
+def _clear(root: Path) -> None:
+    """Take this call's folder away, whatever its end was. The copies stand in folders nobody may write (`run`), and nothing
+    can be taken out of such a folder: they are opened first."""
+    for d, inside, _ in os.walk(root):                 # (top down: a folder is opened before it is read)
+        for x in inside:
+            f = os.path.join(d, x)
+            if not os.path.islink(f):                  # (a link the code left leads out of here: never followed)
+                with contextlib.suppress(OSError):     # (what can't be opened is told below, never the call's answer lost)
+                    os.chmod(f, 0o700)
+    shutil.rmtree(root, ignore_errors=True)
+    if root.exists():
+        logger.warning("picture jail: a call's folder could not be cleared")
 
 
 def _is_own(f: Path) -> bool:

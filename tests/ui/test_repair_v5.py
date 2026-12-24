@@ -291,7 +291,7 @@ def test_a_mesh_only_run_has_no_repair_lane_and_a_repair_only_run_has_only_it(li
               rows: [...shown.querySelectorAll('.tl-node')].filter(n => !n.hidden).map(n => n.querySelector('.nm').textContent),
               title: shown.querySelector('.proc-title').textContent, mark: lane().mark};
     })()""", timeout=60)
-    assert out["noLane"] and out["meshOnly"] == 5        # (the CAD check is a row of every run)
+    assert out["noLane"] and out["meshOnly"] == 4        # (no repair was asked for: no row of a check either)
     assert out["rows"] == ["Repairing your CAD"], out
     assert out["title"] == "Repair finished" and "done" in out["mark"]
 

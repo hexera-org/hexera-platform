@@ -216,7 +216,7 @@ def test_a_box_is_a_solid_body_in_a_flow(stl):
     assert res.flow == "external" and res.input_kind == "solid-body"
     # nothing proposed, but its flat faces are kept for a user who says the fluid flows through it
     assert res.seed_point is None and all(o.kind == "disc" for o in res.openings)
-    assert res.extra["flow_axis_guess"] == "+x"
+    assert not ({"flow_axis_guess", "grounded"} & set(res.extra))         # (how a flow meets it is not read here)
 
 
 def test_a_block_of_boxes_on_the_ground_is_a_scene(stl):
@@ -227,7 +227,6 @@ def test_a_block_of_boxes_on_the_ground_is_a_scene(stl):
             tris += _box_triangles((x, y, 0.0), (x + 1.0, y + 1.0, 2.0 + i))
     res = scout_mesh(stl("city", tris), scale_to_m=1.0)
     assert res.flow == "external" and res.solids == 9 and res.body_kind == "scene"
-    assert res.extra["grounded"] is True
     assert any("scene" in n for n in res.notes)
 
 

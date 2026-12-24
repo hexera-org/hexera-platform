@@ -13,6 +13,7 @@ import pytest
 
 pytest.importorskip("gmsh")
 
+from tests.unit.engineer.recorded import SAID  # noqa: E402
 from tests.unit.engines.test_fea_open_triangles import _drive, _opus_state, bracket, said  # noqa: E402, F401
 
 from meshpipeline.engineer.session import TurnOutcome  # noqa: E402
@@ -193,12 +194,12 @@ def test_the_whole_run_goes_from_the_stop_to_a_mesh_by_opuss_own_calls(bracket, 
     def after_the_stop(messages):
         heard.append(messages[-1]["content"])
         heard.append(messages[-3]["content"])            # (its size command, with the part's real size at hand)
-        return reply(("fix_spot", {"how": "script", "code": "gmsh.model.mesh.generate(3)", "why": "x"}),
+        return reply(("fix_spot", {**SAID, "how": "script", "code": "gmsh.model.mesh.generate(3)", "why": "x"}),
                      ("read_cad_again", {"surface": "triangles", "why": "its exact faces kill the reader"}))
 
     def then(messages):
         heard.extend(m["content"] for m in messages[-2:])
-        return reply(decide("rebuild", "the part is read now"), ("build", {}))
+        return reply(decide("rebuild", "the part is read now"), ("build", {"fix": SAID}))
     opus = Recorded([first, after_the_stop, then, *rest])
     monkeypatch.setattr(ports, "router_engineer", lambda job_id="", user_id="": opus)
     state = {**_opus_state(), "user_notes": [{"text": "Mesh it with 4 mm tetrahedra.", "source": "chat", "turn": 1}]}

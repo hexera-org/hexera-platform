@@ -12,6 +12,7 @@ from meshpipeline.engines.admission import AdmissionEvidence, PatchSummary
 from meshpipeline.engines.ground_contact import GRAZING, SEATED, GroundContact
 from meshpipeline.engines.registry import get_spec
 from meshpipeline.engines.snappy import snappy_runner as R
+from meshpipeline.engines.snappy import stages as ST
 
 # the car the user uploaded: one solid, one unnamed region, sitting on z = 0
 ONE_REGION = {"region_count": 1, "region_names": ["ahmed_variant_001"]}
@@ -98,7 +99,7 @@ class TestAnEngineWithoutAFloorRefusesWithAWayOn:
 
 # intake validation
 
-def _submission(**over):
+def _submission(up=None, **over):
     base = {
         "domain": "car on the ground", "engine_params": {},
         "request_txt": "Air over a car body at 40 m/s; the car sits on the ground. " * 3,
@@ -109,7 +110,7 @@ def _submission(**over):
     }
     base.update(over)
     from meshpipeline.agents.intake.validation import validate_submission
-    return validate_submission(base)
+    return validate_submission(base, up)
 
 
 class TestIntakeValidation:
@@ -124,7 +125,7 @@ class TestIntakeValidation:
         assert any("floor of the far-field box" in e for e in errs), errs
 
     def test_a_ground_under_a_flow_along_z_is_refused(self):
-        errs = _submission(flow_axis="-z")
+        errs = _submission(flow_axis="-z", up="+z")
         assert any("runs into the ground" in e and "up in this file is +z" in e for e in errs), errs
 
     def test_the_ground_is_declared_once(self):
@@ -154,21 +155,21 @@ SEATED_CONTACT = GroundContact(SEATED, lowest_z=0.0, floor_z=0.0, height=0.3,
                                footprint=((0.0, -0.2), (1.0, 0.2)))
 
 
-def _domain(analysis, symmetry=None, *, flow_axis=None, ground=False, contact=None):
+def _domain(analysis, symmetry=None, *, flow_axis, ground=False, contact=None):
     """The far-field box the engineer's route lays (engines/far_field), fitted as configure_mesh fits it."""
     dmin, dmax = FF.far_field_box(analysis["bbox_min"], analysis["bbox_max"], STRATEGY["domain_margin"],
                                   flow_axis=flow_axis, reference_length_m=analysis["L"])
-    R.fit_box(dmin, dmax, analysis["bbox_min"], ground=ground, contact=contact, symmetry=symmetry)
+    R.fit_box(dmin, dmax, analysis["bbox_min"], ground=ground, contact=contact, symmetry=symmetry, floor=(2, "min"))
     return dmin, dmax
 
 
 class TestTheBoxLaysTheFloor:
-    @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
+    @pytest.mark.parametrize("flow_axis", ["+x", "-y"])
     def test_the_floor_sits_at_the_bodys_lowest_point(self, flow_axis):
         dmin, dmax = _domain(ANALYSIS, flow_axis=flow_axis, ground=True)
         assert dmin[2] == ANALYSIS["bbox_min"][2]
 
-    @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
+    @pytest.mark.parametrize("flow_axis", ["+x", "-y"])
     def test_every_other_margin_is_the_ungrounded_one(self, flow_axis):
         free = _domain(ANALYSIS, flow_axis=flow_axis)
         grounded = _domain(ANALYSIS, flow_axis=flow_axis, ground=True)
@@ -176,7 +177,7 @@ class TestTheBoxLaysTheFloor:
         assert grounded[0][:2] == free[0][:2]               # both horizontal min faces
         assert free[0][2] < ANALYSIS["bbox_min"][2]         # the free body keeps room below
 
-    @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
+    @pytest.mark.parametrize("flow_axis", ["+x", "-y"])
     def test_a_grazing_contact_raises_the_floor_into_the_body(self, flow_axis):
         free = _domain(ANALYSIS, flow_axis=flow_axis)
         dmin, dmax = _domain(ANALYSIS, flow_axis=flow_axis, ground=True, contact=GRAZING_CONTACT)
@@ -197,7 +198,7 @@ def _render(tmp_path, *, ground=None, symmetry=None, flow_axis="+x", contact=Non
     summary = R.render_snappy_case(
         tmp_path, surface_name="car", feature_file="car.eMesh", analysis=ANALYSIS,
         recommendation=REC, domain_min=dmin, domain_max=dmax, strategy={},
-        dimensionality="3D", symmetry=symmetry, ground=ground, contact=contact)
+        dimensionality="3D", symmetry=symmetry, ground=ground, ground_face=(2, "min"), contact=contact)
     return summary, (tmp_path / "system" / "blockMeshDict").read_text()
 
 
@@ -234,7 +235,7 @@ class TestTheBlockMeshBoundary:
         dmin, dmax = _domain(half, sym, flow_axis="+x", ground=True)
         R.render_snappy_case(tmp_path, surface_name="car", feature_file="car.eMesh",
                              analysis=half, recommendation=REC, domain_min=dmin,
-                             domain_max=dmax, strategy={}, symmetry=sym, ground="ground")
+                             domain_max=dmax, strategy={}, symmetry=sym, ground="ground", ground_face=(2, "min"))
         bm = (tmp_path / "system" / "blockMeshDict").read_text()
         assert "symmetry { type symmetryPlane; faces ((0 1 5 4)); }" in bm
         assert "ground { type wall; faces ((0 3 2 1)); }" in bm
@@ -282,6 +283,8 @@ class TestTheBlockMeshBoundary:
         assert base / 2 ** level <= GRAZING_CONTACT.penetration_m or level == smax + 2
         # the line itself: an OpenFOAM featureEdgeMesh, every point on the raised floor
         emesh = (tmp_path / "constant" / "triSurface" / R.CONTACT_LINE_FILE).read_text()
+        (tmp_path / "system" / "surfaceFeatureExtractDict").write_text(R._feature_extract_dict(["car.stl"]))
+        assert ST.edge_files(tmp_path) == ("constant/triSurface/car.eMesh",)      # (written with the case: no program leaves the line)
         assert "class featureEdgeMesh;" in emesh
         body = emesh.split("}\n", 1)[1]
         pts = re.findall(r"\(([-0-9.e]+) ([-0-9.e]+) ([-0-9.e]+)\)", body)
@@ -329,7 +332,7 @@ class TestTheExtentGateMeasuresTheRoomAbove:
     def test_a_grounded_box_passes_on_the_room_above(self):
         from meshpipeline.engines.domain_extent_gate import evaluate_domain_extents
         v = evaluate_domain_extents(self.ASKED, 1.0, _manifest(0.0, self.GROUNDED),
-                                    flow_axis="+x")
+                                    flow_axis="+x", floor=(2, "min"))
         assert v.status == "pass", v.detail
 
     def test_the_same_box_without_a_ground_touches_the_body(self):
@@ -343,7 +346,7 @@ class TestTheExtentGateMeasuresTheRoomAbove:
         from meshpipeline.engines.domain_extent_gate import evaluate_domain_extents
         m = _manifest(0.0, self.GROUNDED)
         m["geometry"]["domain_box"]["zmax"] = 1.3              # 1 length above, 5 asked
-        v = evaluate_domain_extents(self.ASKED, 1.0, m, flow_axis="+x")
+        v = evaluate_domain_extents(self.ASKED, 1.0, m, flow_axis="+x", floor=(2, "min"))
         assert v.status == "block" and "vertical" in v.detail
 
 
@@ -386,7 +389,7 @@ class TestTheIntakeIsToldTheGroundIsTheDomains:
         from types import SimpleNamespace
 
         from meshpipeline.contracts.geometry_fields import external_declaration
-        lines = external_declaration(SimpleNamespace(flow_axis="+x", grounded=True,
+        lines = external_declaration(SimpleNamespace(flow_axis="+x", up_axis="+z", grounded=True,
                                                      reference_length_mm=1044, extents={}))
         said = " ".join(lines)
         assert "stands on the ground" in said

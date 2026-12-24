@@ -119,7 +119,7 @@ async def test_an_fea_part_is_confirmed_as_a_structural_solid_with_no_flow(stage
                                                          scale_to_m=0.001), "alice", "org-1")
     assert out["patches"] == []
     assert declared_case([{"role": "assistant", "content": out["message"]}]) == ("structural", "solid-body")
-    assert "One body." in out["message"] and "The geometry is clean." in out["message"]
+    assert "One body." in out["message"] and "No problem found so far." in out["message"]
     assert session.input_kind == "solid-body"
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["check_mode"] == "fea" and record["flow"] is None and record["openings"] == []

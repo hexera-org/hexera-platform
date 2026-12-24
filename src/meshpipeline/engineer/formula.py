@@ -19,6 +19,50 @@ class FormulaError(ValueError):
     pass
 
 
+#: BOUNDS ON WHAT A FORMULA MAY COST (pen test A-06). A formula is a size field, a line or two long; one longer than this,
+#: or with more nodes, is not one an engineer wrote. With every number a float these keep its reading, its evaluation and
+#: its writing out for gmsh to a bounded amount of work.
+MAX_FORMULA_CHARS = 2000
+MAX_FORMULA_NODES = 400
+#: a literal exponent larger than this is never a size field (mm**300 already overflows a double)
+MAX_LITERAL_EXPONENT = 1000.0
+#: ...and in gmsh's words, where some functions say what they are given more than once
+MAX_GMSH_CHARS = 20 * MAX_FORMULA_CHARS
+_COMPLEX = "the formula is too complex to evaluate"
+
+
+def _number(n: ast.Constant) -> float:
+    """A number of the formula, always a float: Python's whole numbers have no upper end, and what is worked out of them none either."""
+    try:
+        v = float(n.value)             # type: ignore[arg-type]
+    except OverflowError as exc:
+        raise FormulaError("a number in the formula is too large") from exc
+    if not np.isfinite(v):
+        raise FormulaError("a number in the formula is too large")
+    return v
+
+
+def _literal(node: ast.AST) -> float | None:
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub | ast.UAdd):
+        inner = _literal(node.operand)
+        return None if inner is None else (-inner if isinstance(node.op, ast.USub) else inner)
+    return _number(node) if isinstance(node, ast.Constant) else None
+
+
+def _exponent(node: ast.AST) -> None:
+    value = _literal(node)
+    if value is not None and abs(value) > MAX_LITERAL_EXPONENT:
+        raise FormulaError(f"an exponent in the formula is too large (at most {MAX_LITERAL_EXPONENT:g})")
+
+
+def _power(a: Any, b: Any) -> Any:
+    """a^b; two plain numbers whose power no number holds are refused, not carried on as endless."""
+    v = np.power(a, b)
+    if np.ndim(v) == 0 and np.isinf(v) and np.isfinite(a) and np.isfinite(b) and a:
+        raise FormulaError("the formula's value is too large to evaluate")
+    return v
+
+
 def _atan2_words(y: str, x: str) -> str:
     return f"((2*step({y})-1)*acos(max((0-1),min(1,({x}/max(sqrt((({x}*{x})+({y}*{y}))),1e-12))))))"
 
@@ -48,7 +92,7 @@ _NAMES = ("x", "y", "z", "pi")
 _BINARY: dict[type, tuple[Callable[[Any, Any], Any], Callable[[str, str], str]]] = {
     ast.Add: (np.add, lambda a, b: f"({a}+{b})"), ast.Sub: (np.subtract, lambda a, b: f"({a}-{b})"),
     ast.Mult: (np.multiply, lambda a, b: f"({a}*{b})"), ast.Div: (np.divide, lambda a, b: f"({a}/{b})"),
-    ast.Pow: (np.power, lambda a, b: f"({a}^{b})"), ast.Mod: (np.mod, lambda a, b: f"({a}-({b}*floor(({a}/{b}))))")}
+    ast.Pow: (_power, lambda a, b: f"({a}^{b})"), ast.Mod: (np.mod, lambda a, b: f"({a}-({b}*floor(({a}/{b}))))")}
 
 
 def _known(expression: Any) -> ast.expr:
@@ -56,13 +100,18 @@ def _known(expression: Any) -> ast.expr:
     text = str(expression or "").strip().replace("^", "**")
     if not text:
         raise FormulaError("the formula is empty")
+    if len(text) > MAX_FORMULA_CHARS:
+        raise FormulaError(f"the formula is too long (at most {MAX_FORMULA_CHARS} characters)")
     try:
         tree = ast.parse(text, mode="eval").body
     except (SyntaxError, ValueError, RecursionError, MemoryError) as exc:
         raise FormulaError(f"the formula does not read: {getattr(exc, 'msg', '') or exc}") from exc
+    if sum(1 for _ in ast.walk(tree)) > MAX_FORMULA_NODES:
+        raise FormulaError(_COMPLEX)
 
     def look(n: ast.AST) -> None:
         if isinstance(n, ast.Constant) and isinstance(n.value, int | float) and not isinstance(n.value, bool):
+            _number(n)
             return
         if isinstance(n, ast.Name) and n.id.lower() in _NAMES:
             return
@@ -70,7 +119,10 @@ def _known(expression: Any) -> ast.expr:
             return look(n.operand)
         if isinstance(n, ast.BinOp) and type(n.op) in _BINARY:
             look(n.left)
-            return look(n.right)
+            look(n.right)
+            if isinstance(n.op, ast.Pow):
+                _exponent(n.right)
+            return
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and not n.keywords:
             takes = FUNCTIONS.get(n.func.id.lower())
             if takes is None:
@@ -79,6 +131,8 @@ def _known(expression: Any) -> ast.expr:
                 raise FormulaError(f"{n.func.id} takes {takes[0] or 'one or more'} number(s), not {len(n.args)}")
             for a in n.args:
                 look(a)
+            if n.func.id.lower() == "pow":
+                _exponent(n.args[1])
             return
         raise FormulaError(f"the formula may use only x, y, z (mm), pi, numbers, + - * / ^ % and maths functions, not "
                            f"{ast.unparse(n)[:40]!r}")
@@ -87,9 +141,9 @@ def _known(expression: Any) -> ast.expr:
 
 
 def check(expression: Any) -> str:
-    """"" for a formula that reads, else why not."""
+    """"" for a formula that reads, here and in gmsh's words, else why not."""
     try:
-        _known(expression)
+        for_gmsh(expression)
     except FormulaError as exc:
         return str(exc)
     return ""
@@ -103,7 +157,7 @@ def evaluate(expression: str, points: Any) -> np.ndarray:
 
     def worth(n: Any) -> Any:
         if isinstance(n, ast.Constant):
-            return float(ast.literal_eval(n))
+            return _number(n)
         if isinstance(n, ast.Name):
             return names[n.id.lower()]
         if isinstance(n, ast.UnaryOp):
@@ -119,8 +173,14 @@ def evaluate(expression: str, points: Any) -> np.ndarray:
 def for_gmsh(expression: str) -> str:
     """The same formula in the words gmsh's reader takes."""
     def told(n: Any) -> str:
+        said = words(n)
+        if len(said) > MAX_GMSH_CHARS:
+            raise FormulaError(_COMPLEX)
+        return said
+
+    def words(n: Any) -> str:
         if isinstance(n, ast.Constant):
-            return repr(float(ast.literal_eval(n)))
+            return repr(_number(n))
         if isinstance(n, ast.Name):
             return n.id.lower()
         if isinstance(n, ast.UnaryOp):

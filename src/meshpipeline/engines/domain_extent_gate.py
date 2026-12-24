@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 
-from meshpipeline.engines.ground_plane import DEFAULT_FLOOR, manifest_is_grounded
+from meshpipeline.engines.ground_plane import UpNotSet, manifest_is_grounded
 
 logger = logging.getLogger(__name__)
 
@@ -280,7 +280,7 @@ class _Room:
 
 def _axis_margins(box: dict, body: dict, r: float, flow_axis: str | None,
                   grounded: bool = False, symmetry_faces=None,
-                  floor: tuple[int, str] = DEFAULT_FLOOR) -> dict:
+                  floor: tuple[int, str] | None = None) -> dict:
     """Margins in ruler units, oriented by the DECLARED flow axis. No declaration keeps the
     legacy assume-X convention byte-for-byte (pre-v5 behaviour, documented). Sign matters:
     flow -y puts downstream at ymin. Lateral/vertical are the remaining axes in (x, y, z)
@@ -296,7 +296,9 @@ def _axis_margins(box: dict, body: dict, r: float, flow_axis: str | None,
     i, up_side, down_side = _flow_sides(flow_axis)
     seats = _symmetry_seats(symmetry_faces)
     seated = {k for k in seats if k[0] != i and _sits_on(box, body, *k)}
-    if grounded and i != int(floor[0]):
+    if grounded and floor is None:
+        raise UpNotSet("the body stands on the ground, but which way is up is not set")
+    if grounded and floor is not None and i != int(floor[0]):
         # the floor: on the body whatever the gap - under the confirmed up axis (INS-9)
         seated.add((int(floor[0]), floor[1]))
 
@@ -324,9 +326,9 @@ def _axis_margins(box: dict, body: dict, r: float, flow_axis: str | None,
         return _Room(g, _face(j, s), why, facts)
 
     # LAD-cfd-913: the vertical is the floor's axis (the confirmed up) when it is not the flow's - the same reading the
-    # box is built with (far_field.side_and_vertical); with the default floor (z) this is the legacy (x, y, z) order
+    # box is built with (far_field.side_and_vertical); with no up set, the two remaining axes in their order
     from meshpipeline.engines.far_field import side_and_vertical
-    rest = list(side_and_vertical(i, int(floor[0])))
+    rest = list(side_and_vertical(i, None if floor is None else int(floor[0])))
     return {"upstream": _room(i, (up_side,)), "downstream": _room(i, (down_side,)),
             "lateral": _room(rest[0], _SIDES), "vertical": _room(rest[1], _SIDES)}
 
@@ -336,7 +338,7 @@ def evaluate_domain_extents(requested: dict | None, reference_length_m: float | 
                             flow_axis: str | None = None,
                             grounded: bool | None = None,
                             symmetry_faces: list | None = None,
-                            floor: tuple[int, str] = DEFAULT_FLOOR) -> ExtentVerdict:
+                            floor: tuple[int, str] | None = None) -> ExtentVerdict:
     # A body on the ground is read off the mesh that was built (its manifest carries the ground
     # wall), unless the caller says. The floor touches the body on purpose; judging the gap
     # under it would block every grounded mesh as "the domain box touches the body".
@@ -367,6 +369,9 @@ def evaluate_domain_extents(requested: dict | None, reference_length_m: float | 
             raise ValueError("nonpositive ruler")
         margins = _axis_margins(box, body, r, flow_axis, grounded=bool(grounded),
                                 symmetry_faces=symmetry_faces, floor=floor)
+    except UpNotSet as exc:              # (the box is there, but not which of its sides is the room over the body)
+        return ExtentVerdict("unmeasured", [], f"[DOMAIN_EXTENT_UNMEASURED] {exc} - an unmeasured requirement can neither pass "
+                                               "nor be delivered with a caveat")
     except Exception:  # noqa: BLE001 - no measurable box/body: honesty demands "unmeasured"
         return ExtentVerdict(
             "unmeasured", [],

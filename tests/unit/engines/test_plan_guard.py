@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from meshpipeline.contracts import decision_record as dr
+from meshpipeline.engines import far_field as FF
 from meshpipeline.engines import plan_guard as G
 from meshpipeline.engines import rules_plan as rb
 from meshpipeline.engines.cfmesh import cfmesh_runner as R
@@ -183,7 +184,7 @@ def test_octree_cell_is_the_level_cfmesh_lands_on():
 
 def _external(tmp_path, **strategy) -> dict:
     body_bbox = ([-0.5, -0.1, -0.1], [0.5, 0.1, 0.1])
-    dmin, dmax = R.domain_from_strategy(body_bbox, L=1.0, strategy=strategy)
+    dmin, dmax = FF.far_field_box(*body_bbox, {"up": 5.0, "down": 10.0, "side": 5.0, "vert": 5.0}, flow_axis="+x")
     return R.render_cfmesh_case(
         tmp_path, surface_file="geom.fms", wall_patch="body",
         patches=[{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],

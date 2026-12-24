@@ -322,9 +322,9 @@ def test_a_value_of_any_length_keeps_to_its_column(live, base_url, case):
 def test_the_cases_hold_every_kind_of_step():
     from meshpipeline.application.build_graph import LABELS
     kinds = {n["kind"] for g in C.every().values() for n in g["nodes"]}
-    assert kinds == set(LABELS), kinds ^ set(LABELS)
+    assert kinds == set(LABELS) - {"change"}, kinds ^ set(LABELS)         # (a change is a fix's step by another name)
     states = {n["status"] for g in C.every().values() for n in g["nodes"] if n.get("status")}
-    assert {"done", "failed", "running", "skipped"} <= states, states
+    assert {"done", "failed", "running", "stopped", "tried"} <= states, states
     long = C.stretched(C.solid_fixed())
     fix = next(n for n in long["nodes"] if n["kind"] == "fix")
     assert len(fix["detail"]["round"]["changed"]) == C.MANY and C.LONG_WORD in json.dumps(fix)

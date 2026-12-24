@@ -2,9 +2,11 @@
 # Boundaries: just enough protocol to serve the UI tier, with no dependency added; it asserts nothing.
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -102,7 +104,7 @@ class Browser:
              "--enable-unsafe-swiftshader",
              "--remote-debugging-port=0", f"--user-data-dir={self._profile}",
              "about:blank"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
         )
         port = self._await_devtools_port()
         version = httpx.get(f"http://127.0.0.1:{port}/json/version", timeout=10).json()
@@ -140,7 +142,10 @@ class Browser:
             remaining = deadline - time.time()
             if remaining <= 0:
                 raise BrowserError(f"{method} did not answer within {timeout}s")
-            frame = json.loads(self._ws.recv(timeout=remaining))
+            try:
+                frame = json.loads(self._ws.recv(timeout=remaining))
+            except TimeoutError:            # (nothing at all came: the same silence as above, and a wait asks again)
+                continue
             if frame.get("id") == msg["id"]:
                 if "error" in frame:
                     raise BrowserError(f"{method}: {frame['error']}")
@@ -183,13 +188,25 @@ class Browser:
             pass
         if self._proc is None:      # attached to a browser we did not start
             return
+        left = [self._profile]
+        with contextlib.suppress(OSError):      # Chrome's own folder in the temp dir, which it links to and never removes
+            own = Path(os.readlink(self._profile / "SingletonSocket")).parent
+            left += [own] if own.name.startswith("com.google.Chrome.") else []
         self._proc.terminate()
         try:
             self._proc.wait(timeout=15)
         except subprocess.TimeoutExpired:
             self._proc.kill()
-        # The profile lives in the system temp dir, never in the repository.
-        shutil.rmtree(self._profile, ignore_errors=True)
+        # Its helper processes may outlive it for a moment and still write: they end with it, and the folders (in the system
+        # temp dir, never in the repository) are removed until they are gone.
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(self._proc.pid, signal.SIGKILL)
+        for _ in range(50):
+            for d in left:
+                shutil.rmtree(d, ignore_errors=True)
+            if not any(d.exists() for d in left):
+                return
+            time.sleep(0.1)
 
 
 class Page:

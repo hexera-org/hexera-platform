@@ -131,7 +131,7 @@ def test_the_browser_can_render_everything_the_backend_publishes(live, event_voc
         f"the backend publishes {sorted(silent)} and the browser draws nothing for them - "
         f"a user would see their run stall")
 
-    rows = {"Checking your CAD", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"}
+    rows = {"Reading your part", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"}
     for stage, label in out["labels"].items():
         assert label in rows, f"stage {stage!r} reaches the user as {label!r}, not one of the box's rows"
     assert out["labels"]["adaptive_refinement_sweep"] in rows, (
@@ -221,7 +221,7 @@ def test_every_stage_the_backend_publishes_is_in_the_one_row_table(live, event_v
               receipt: R.rowFor('builder', {type:'receipt'}, true)};
     })()""".replace("__STAGES__", json.dumps([list(stages)])))
     assert out["keys"] == ["repair", "engine", "design", "build", "review"]
-    assert out["titles"] == ["Checking your CAD", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"]
+    assert out["titles"] == ["Reading your part", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"]
     missing = [s for s, row in out["mapped"].items() if row not in out["keys"]]
     assert not missing, f"stages with no row in core/run_rows.js: {missing}"
     assert out["design"] == "design" and out["build"] == ["build", "build"] and out["receipt"] == "design"

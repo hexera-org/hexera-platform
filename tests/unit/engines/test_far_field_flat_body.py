@@ -1,8 +1,8 @@
 """PLAN-cfd-new2: a body flat across the flow (a rotor disc, a plate facing it) is measured across it.
 
 A three-blade propeller 1.4 m across and 0.11 m along its axis had its far field sized in the 0.11 m: the box's sides
-stood under one diameter from the blade tips. With no reference length typed it is now sized in the diameter, with
-open-rotor margins in diameters, and the plan says which length was used."""
+stood under one diameter from the blade tips. With no reference length typed its distances are in diameters, and the plan
+says which length was used."""
 from __future__ import annotations
 
 from meshpipeline.engines import far_field as FF
@@ -16,8 +16,7 @@ def test_a_rotor_is_measured_in_its_diameter_and_says_so():
     assert flat and abs(ref - 1.4) < 1e-9
     assert words == ("the body's largest extent across the flow (1,400 mm), not its 110 mm along it "
                      f"({FF.RULE_FLAT})")
-    margins = FF.margins_from(None, None, None, flat=flat)
-    assert margins == FF.FLAT_MARGINS
+    margins = FF.margins_from(None, {"upstream": 5, "downstream": 10, "lateral": 5, "vertical": 5})
     dmin, dmax = FF.far_field_box(*ROTOR, margins, flow_axis="+z", reference_length_m=ref)
     # 5 diameters out to the side, 5 upstream, 10 downstream
     assert abs((dmax[0] - ROTOR[1][0]) - 7.0) < 1e-9
@@ -35,7 +34,6 @@ def test_our_own_proposed_length_along_the_flow_gives_way_but_a_typed_one_stands
 
 def test_a_body_long_along_the_flow_is_unchanged():
     assert FF.chosen_ruler(*CAR, "+x", {}) == (None, False, "the body's length along the flow (the default)")
-    assert FF.margins_from(None, None, None) == FF.DEFAULT_MARGINS
     # the same rotor with the flow across its disc is not flat across the flow
     assert not FF.is_flat_across(*ROTOR, "+x")
     # a wing (chord along the flow, span and thickness across it) keeps its chord

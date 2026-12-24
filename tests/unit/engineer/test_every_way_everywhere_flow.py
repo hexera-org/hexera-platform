@@ -20,7 +20,9 @@ from typing import Any
 
 import numpy as np
 import pytest
+from tests.engine_workspaces import with_flow_set
 from tests.unit.engineer.flow_routes import flow_routes
+from tests.unit.engineer.recorded import SAID as FIX_WORDS
 from tests.unit.engineer.test_any_failure import PORTS, Mesher, Opus, cads  # noqa: F401
 
 import meshpipeline
@@ -266,7 +268,7 @@ GIVEN = {"size_mm": 0.02, "code": "pass", "count": 1, "height": 0.5, "reach_mm":
 
 def least(how: str, way: FX.Way, step: str, scene: dict[str, Any], at: list[list[float]]) -> dict[str, Any]:
     """The least Opus has to give for a tool that is offered."""
-    a: dict[str, Any] = {"how": how, "why": "the test", **({"step": step} if step else {})}
+    a: dict[str, Any] = {**FIX_WORDS, "how": how, "why": "the test", **({"step": step} if step else {})}
     for need in way.needs:
         k = need.split("|")[0]
         if k in FX.PROPERTIES and k not in ("more", "by"):
@@ -405,7 +407,7 @@ class Flow:
             return machine(case, **kw)
         mp.setattr(hexcore, "run_case", ran)
         s = o.s
-        s.s.update(builds={}, controls=[], spot_tries={}, looks={}, said=[])
+        s.s.update(builds={}, controls=[] if inside(route) else with_flow_set([]), spot_tries={}, looks={}, said=[])
         s.t, s.scene = {"warnings": []}, None
         try:
             got = o.build("b1")
@@ -419,6 +421,7 @@ class Flow:
         told, (_bid, raw, code) = s._stop_told("b1"), s._stopped_at("b1")
         steps = {"": (told, code, raw), **{n: (told["earlier_steps"][n], c, was) for n, (c, was) in FX.steps_before(code, raw).items()}}
         can: dict[str, tuple[str, str]] = {}
+        planned = list(s.s["controls"])
         cannot: dict[str, str] = {}
         for step, (w, its, _raw) in steps.items():
             for h in w["ways"]:
@@ -437,7 +440,7 @@ class Flow:
                 elif not got.get("next"):
                     refused[name] = json.dumps(got)
             finally:
-                s.s.update(controls=[], spot_tries={})
+                s.s.update(controls=list(planned), spot_tries={})
         cannot = {h: f for h, f in cannot.items() if h not in can}
         return Met(False, starts, raw, told, can, cannot, refused)
 

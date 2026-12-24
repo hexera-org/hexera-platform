@@ -30,7 +30,7 @@ def _plan(tmp_path: Path, controls: list[dict], state: dict | None = None) -> tu
         (base / "bodyfit_input.brep").write_bytes(wing.read_bytes())
         (base / CAD_RECORD).write_text(json.dumps({"file": "bodyfit_input.brep", "to_metres": 0.001}))
         _surface_in_metres(wing, base / "input.stl")
-        (base / "far_field_request.json").write_text("{}")
+        (base / "far_field_request.json").write_text(json.dumps({"flow_axis": "+x"}))   # (the run's own flow)
     route = HC.HexCore(base / "bodyfit_input.brep", 1.0, base=base,
                        state=state or {"flow_topology": "external", "up_axis": "+z"})
     run = tmp_path / "run"
@@ -47,6 +47,8 @@ def _plan(tmp_path: Path, controls: list[dict], state: dict | None = None) -> tu
 
 
 FLOW = {"id": "C0", "op": "flow", "direction": "+x", "sources": {"direction": D}}
+#: how far the box reaches, as every plan sets it (nothing assumes it)
+FAR = {"id": "C9", "op": "domain", "unit": "lengths", "upstream": 5, "downstream": 10, "sides": 5, "top": 5, "sources": {}}
 
 
 def test_the_far_field_box_takes_each_side_and_the_far_cells_asked(tmp_path):
@@ -61,33 +63,46 @@ def test_the_far_field_box_takes_each_side_and_the_far_cells_asked(tmp_path):
 
 
 def test_the_cells_behind_the_body_are_the_ones_asked_finer_than_the_wall_too(tmp_path):
-    plan, _rows = _plan(tmp_path, [FLOW])
+    plan, _rows = _plan(tmp_path, [FLOW, FAR])
     wall = plan["wall_m"] * 1e3
     for asked, cube in ((1.7 * wall, wall), (0.4 * wall, 0.25 * wall)):
-        got, rows = _plan(tmp_path, [FLOW, {"id": "C1", "op": "domain", "wake_cell_mm": asked, "sources": {}}])
+        got, rows = _plan(tmp_path, [FLOW, {**FAR, "id": "C1", "wake_cell_mm": asked}])
         assert abs(got["wake_m"] * 1e3 - asked) < 1e-6 and rows["C1"]["done"], rows["C1"]
         assert f"cubes of {cube:.4g} mm" in rows["C1"]["note"]
 
 
 def test_a_box_in_body_lengths_is_kept_in_the_length_along_the_flow(tmp_path):
-    plan, rows = _plan(tmp_path, [FLOW, {"id": "C1", "op": "domain", "unit": "lengths", "upstream": 3, "sources": {}}])
+    plan, rows = _plan(tmp_path, [FLOW, {**FAR, "id": "C1", "upstream": 3}])
     assert abs((plan["body_min"][0] - plan["domain_min"][0]) * 1e3 - 3 * plan["ruler_m"] * 1e3) < 1
 
 
 def test_a_ground_lays_the_floor_under_the_body_and_splits_the_box_when_asked(tmp_path):
     plan, rows = _plan(tmp_path, [FLOW, {"id": "C1", "op": "ground", "up": "+z", "on": True, "sources": {"up": D}},
-                                  {"id": "C2", "op": "domain", "split_box": True, "sources": {}}])
+                                  {**FAR, "id": "C2", "split_box": True}])
     assert plan["ground"]["axis"] == 2 and plan["ground"]["side"] == "min"
     assert abs(plan["domain_min"][2] - plan["ground"]["at_m"]) < 1e-9
     assert plan.get("inlet_name") == "inlet" and plan.get("outlet_name") == "outlet" and plan.get("box_patches")
     assert rows["C1"]["done"] and "stands on the ground" in rows["C1"]["note"]
 
 
-def test_a_ground_the_flow_runs_into_is_dropped_and_said_never_fatal(tmp_path):
-    plan, rows = _plan(tmp_path, [{"id": "C0", "op": "flow", "direction": "+z", "sources": {"direction": D}},
-                                  {"id": "C1", "op": "ground", "up": "+z", "on": True, "sources": {"up": D}}])
-    assert not plan.get("ground")
-    assert not rows["C1"]["done"] and "into the ground" in rows["C1"]["note"]
+@pytest.mark.parametrize(("controls", "says"), [
+    ([{"id": "C0", "op": "flow", "direction": "+z", "sources": {"direction": D}},
+      {"id": "C1", "op": "ground", "up": "+z", "on": True, "sources": {"up": D}}, FAR], ["into the ground"]),
+    ([{"id": "C0", "op": "flow", "direction": "+z", "sources": {"direction": D}}], ["which way is up", "set_ground"]),
+    ([{"id": "C1", "op": "ground", "up": "+z", "on": False, "sources": {"up": D}}], ["the way the flow runs", "set_flow"]),
+    ([{"id": "C0", "op": "flow", "direction": "+x", "sources": {"direction": D}},
+      {"id": "C1", "op": "ground", "up": "+z", "on": False, "sources": {"up": D}},
+      {**FAR, "sides": None, "top": None}], ["how far the far field reaches", "set_domain: sides, top"])])
+def test_a_flow_into_the_ground_or_not_set_is_a_stop_with_its_reason_and_nothing_is_taken_for_it(tmp_path, controls, says):
+    _plan(tmp_path, [FLOW, FAR, {"id": "C1", "op": "ground", "up": "+z", "on": False, "sources": {"up": D}}])       # (its scene and base)
+    base, run = tmp_path / "base", tmp_path / "run"
+    (base / "far_field_request.json").unlink()
+    out = run / "builds" / "open"
+    HC.write_json(out / "job.json", {"cad": str(base / "bodyfit_input.brep"), "unit_to_mm": 1.0, "out": str(out), "controls": controls,
+                                     "scene": str(run / "scene" / "scene.json"), "base": str(base), "state": {"flow_topology": "external"}})
+    HC.main(["hexcore", "plan", str(out / "job.json")])
+    res = json.loads((out / "result.json").read_text())
+    assert not res["planned"] and all(w in res["error"] for w in says), res["error"]
 
 
 def test_the_y_plus_look_uses_the_platforms_flat_plate_estimate():

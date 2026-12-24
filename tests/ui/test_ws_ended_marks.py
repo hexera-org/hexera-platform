@@ -134,6 +134,37 @@ def test_a_finished_build_is_green_or_red_in_the_tree_the_header_and_compare(liv
     assert_clean(live, "the marks of builds that are over")
 
 
+#: every red one element and what is in it paint: its text, fill, rims, shadow and drawn lines, ::before and ::after too
+REDS = """(root) => { const red = (c) => { const m = /rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?\\)/.exec(c);
+    return !!m && (m[4] === undefined || +m[4] > 0) && +m[1] > 90 && +m[1] > 1.6 * Math.max(+m[2], +m[3]); };
+  const out = [];
+  for (const e of [root, ...root.querySelectorAll('*')]) for (const part of [null, '::before', '::after']) {
+    const s = getComputedStyle(e, part); if (part && (s.content === 'none' || s.content === 'normal')) continue;
+    for (const c of [s.color, s.backgroundColor, s.borderLeftColor, s.boxShadow, s.stroke, s.fill])
+      if (red(c)) out.push([String(e.className.baseVal ?? e.className) + (part || ''), c]); }
+  return out; }"""
+
+
+def test_the_chosen_row_and_step_of_a_good_build_wear_no_red(live, base_url):
+    """Red is a failure's: the row of the build on screen, and the step that is open, are told by the page's own calm wash
+    and brighter words (a red bar beside the green mark of a good build read as a failure)."""
+    _part(live, base_url, keep=[1, 2])
+    live.evaluate("""(async () => { window.__part.builds.forEach((b) => { b.status = 'passed'; b.status_words = 'Passed'; });
+      await window.__relist(); return true; })()""")
+    _tab(live, "pipeline", {"builds": [1]})
+    row = f"({VIS}).querySelector('.wpl-row[aria-current=true]')"
+    assert live.evaluate(f"({REDS})({row})") == []
+    wash = live.evaluate("""(() => { const e = document.createElement('i'); e.style.background = 'var(--selected)'; document.body.append(e);
+      const c = getComputedStyle(e).backgroundColor; e.remove(); return c; })()""")
+    assert live.evaluate(f"getComputedStyle({row}).backgroundColor") == wash
+    live.wait_for("!!document.querySelector('.wpl-step.is-done')", what="the steps")
+    live.evaluate("document.querySelector('.wpl-step.is-done').click(); true")
+    live.settle(0.4)          # (the ring eases to its colour)
+    assert live.evaluate("document.querySelector('.wpl-step.is-on') !== null")
+    assert live.evaluate(f"({REDS})(document.querySelector('.wpl-step.is-on .wpl-mk'))") == []
+    assert_clean(live, "a chosen row and an open step")
+
+
 def test_a_finished_run_is_green_or_red_on_every_mark_of_the_chats_run_box(live):
     """The run every row of which fell short on its way: the repair left two defects, the first mesh was sent back, a check
     failed on the second. Delivered, its box is green from the header to the last row, and says all of it in words."""
@@ -146,6 +177,7 @@ def test_a_finished_run_is_green_or_red_on_every_mark_of_the_chats_run_box(live)
       rows: [...document.querySelectorAll('#tl .tl-node')].map((n) => { const d = n.querySelector('.tl-dot');
         return [n.querySelector('.nm').textContent, getComputedStyle(d, '::after').color, d.className, n.querySelector('.rr-said').textContent]; }) })"""
     green, red, amber, faint = _theme(live, "--ok", "--danger", "--warn", "--text-faint")
+    rows = ["Checking your CAD", *ROWS[1:]]             # (a run with a repair: its first step is the check of the CAD)
     for outcome, title, verdict, _head in DELIVERED:
         got = run(live, f"""play({events}); const during = ({colours})();
           Stage.final({{pass:true, reviewOutcome:'{outcome}', asks:{{missed:1, total:3}}, attempts:2, text:''}});
@@ -153,13 +185,13 @@ def test_a_finished_run_is_green_or_red_on_every_mark_of_the_chats_run_box(live)
         # while it runs, a row that fell short still says so in its mark
         assert amber in [c for _n, c, _m, _s in got["during"]["rows"]], got["during"]
         end = got["end"]
-        assert [r[0] for r in end["rows"]] == ROWS and end["title"] == title, end
+        assert [r[0] for r in end["rows"]] == rows and end["title"] == title, end
         assert end["head"] == green, (outcome, end)
         marks = {n: c for n, c, m, _s in end["rows"] if "skip" not in m}
-        assert set(marks) >= {ROWS[0], ROWS[1], ROWS[3], ROWS[4]} and set(marks.values()) == {green}, (outcome, end)
+        assert set(marks) >= {rows[0], rows[1], rows[3], rows[4]} and set(marks.values()) == {green}, (outcome, end)
         said = {n: s for n, _c, _m, s in end["rows"]}
-        assert "2 defects need an engineer" in said[ROWS[0]] and verdict in said[ROWS[4]], said
-        assert "Validity checks: 1 of 2 passed." in said[ROWS[4]], said
+        assert "2 defects need an engineer" in said[rows[0]] and verdict in said[rows[4]], said
+        assert "Validity checks: 1 of 2 passed." in said[rows[4]], said
     lost = run(live, f"""play({events}); Stage.final({{pass:false, attempts:2, text:''}}); return ({colours})();""")
     assert lost["title"] == "Run failed" and lost["head"] == red and lost["rows"][4][1] == red, lost
     stopped = run(live, f"""play({events}); Stage.final({{pass:false, cancelled:true, attempts:2, text:''}}); return ({colours})();""")

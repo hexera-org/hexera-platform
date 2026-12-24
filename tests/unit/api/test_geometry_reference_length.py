@@ -99,10 +99,8 @@ def test_the_stored_lengths_are_re_read_in_the_scale_the_confirmation_is_in():
               "proposal": {"reference_length_mm": 30386.0 / 25.4}}
     size, offered = stored_lengths(stored, 0.0254)
     assert size == pytest.approx(CRM, rel=1e-9)
-    # the naming's proposal (the span), and the measuring step's own guess (the longest side
-    # across +z: the length) that the scouted form showed
-    # (the guess is rounded to 0.01 mm in the scout's reading, so it comes back 0.04 mm short)
-    assert offered == pytest.approx((30386.0, 64593.0), rel=1e-5)
+    # the proposal the check kept, and nothing beside it: the measuring step guesses no length from the shape
+    assert offered == pytest.approx((30386.0,), rel=1e-5)
     assert stored_lengths({"proposal": {"size_mm": [1, 2, 3]}}, 0.01) == ([10.0, 20.0, 30.0], ())
     assert stored_lengths(None, 0.001) == (None, ()) and stored_lengths({"facts": {}}, 0.001) == (None, ())
 

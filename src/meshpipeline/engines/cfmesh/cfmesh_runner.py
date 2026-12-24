@@ -48,6 +48,7 @@ from meshpipeline.engines.domain_extent_gate import (
     extent_gate_for_request as check_domain_extents,  # noqa: F401  (engine-adapter seam; cross-engine-neutral case-level gate)
 )
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
+from meshpipeline.engines.wake_region import wake_of
 from meshpipeline.render.review_artifacts import (  # noqa: F401
     build_review_msh,
 )
@@ -242,32 +243,6 @@ _ROLE_TO_OF_TYPE = {"wall": "wall", "farfield": "patch", "inlet": "patch",
                     "outlet": "patch", "symmetry": "symmetry",
                     "symmetryplane": "symmetryPlane", "empty": "empty",
                     "patch": "patch"}
-
-
-def domain_from_strategy(body_bbox, L: float, strategy: dict | None = None,
-                         request: dict | None = None) -> tuple[list, list]:
-    """The far-field box: margins from the strategy, else the approved request's typed extents,
-    else the defaults; in the unit the domain-extent gate judges them in (the stated reference
-    length, else the body's extent along the flow) and on the declared flow axis
-    (engines/far_field.py). `L` - the body's LARGEST extent along a fixed +x - was the ruler
-    before, and every body whose largest extent is not streamwise failed that gate: a rotor came
-    back with 47.8 lengths downstream where 8 were asked (2026-10-04). It is kept in the signature
-    for callers only."""
-    from meshpipeline.engines.far_field import chosen_ruler, far_field_box, margins_from, own_margins
-    (bmin, bmax) = body_bbox
-    s = strategy or {}
-    req = request or {}
-    # PLAN-cfd-new2: a body flat across the flow (a rotor) is measured in its largest extent across it; a strategy's
-    # own reference length stands as before
-    ref_m, flat, ruler_words = chosen_ruler(bmin, bmax, req.get("flow_axis"), req)
-    ref_m = s.get("reference_length_m") or ref_m
-    flat = flat and not s.get("reference_length_m")
-    logger.info("far field sized in %s", ruler_words)
-    margins = margins_from(s.get("domain_margin"), req.get("requested_extents"),
-                           req.get("request_txt"), own=own_margins(
-                               bmin, bmax, req.get("flow_axis"), ref_m, flat=flat, up_axis=req.get("up_axis")))
-    return far_field_box(bmin, bmax, margins, flow_axis=req.get("flow_axis"),
-                         reference_length_m=ref_m, up_axis=req.get("up_axis"))
 
 
 def _object_refinement_blocks(features: list, *, cell_floor: float = 0.0) -> list[str]:
@@ -1852,16 +1827,6 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
                                   args=args, cell_budget=cell_budget, surface=surface)
 
 
-def _external_wake_request(workspace, strategy: dict):
-    """CFDREQ-28 x PLAN-cfd-7: the wake this external case refines - the plan's wake knobs, the declared flow axis and
-    reference length, as snappyHexMesh's case reads them (engines/wake_region.WakeRequest)."""
-    from meshpipeline.engines.wake_region import WakeRequest
-    from meshpipeline.engines.workspace_facts import read_far_field_request
-    req = read_far_field_request(workspace) or {}
-    return WakeRequest(knobs=(strategy or {}).get("wake"), flow_axis=req.get("flow_axis"),
-                       ruler_m=(strategy or {}).get("reference_length_m") or req.get("reference_length_m"))
-
-
 def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wall_patch: str,
                            contract_patches: list, args: dict, cell_budget: int,
                            surface=None) -> dict:
@@ -1900,7 +1865,7 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
         domain_min=dmin, domain_max=dmax, strategy=strategy, cell_budget=cell_budget,
         max_halvings=EXTERNAL_MAX_HALVINGS, snap_wall=_sized_here,
         wall_area=float(analysis.get("surface_area") or 0.0) or None,
-        wake=_external_wake_request(workspace, strategy), thin_surface=getattr(_metre, "path", None))
+        wake=wake_of(workspace, strategy), thin_surface=getattr(_metre, "path", None))
     if not _sized_here or strategy.get("features"):
         # PLAN-cfd-11: a size the caller set (the engineer's wall cell or regions) is built as set, never driven
         from meshpipeline.engines.cfmesh.count_drive import mark_sizes_given
@@ -1937,6 +1902,10 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
                            wall_patch: str, contract_patches: list, args: dict,
                            cell_budget: int) -> dict:
     from meshpipeline.cad.analysis import analyze_surface
+    if not (args.get("domain_min") and args.get("domain_max")):
+        # (as in 3D: the box comes from the engineer's route, engineer/routes/foam_cfd.far_box)
+        return {"success": False, "error": (
+            "a 2D cfMesh section needs its far-field box (domain_min / domain_max) from the engineer's route.")}
     ws = Path(workspace)
     strategy = strategy or {}
     _patches = list(contract_patches or [])
@@ -1975,13 +1944,7 @@ def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, sur
     from meshpipeline.cad.prepared_surface import require_metre_surface
     analysis = analyze_surface(require_metre_surface(surface, ws, geometry_file))
     body_bbox = (analysis["bbox_min"], analysis["bbox_max"])
-    if args.get("domain_min") and args.get("domain_max"):
-        dmin, dmax = list(args["domain_min"]), list(args["domain_max"])
-    else:
-        from meshpipeline.engines.workspace_facts import read_far_field_request, read_request_txt
-        dmin, dmax = domain_from_strategy(body_bbox, analysis["L"], strategy,
-                                          request={**read_far_field_request(workspace),
-                                                   "request_txt": read_request_txt(workspace)})
+    dmin, dmax = list(args["domain_min"]), list(args["domain_max"])
     if axis != 2:
         body_bbox, dmin, dmax = tuple(turned(b, axis).tolist() for b in body_bbox), *(turned(d, axis).tolist() for d in (dmin, dmax))
     # 2D: the far-field is a SIDE RIBBON over the body's exact z span (cartesian2DMesh

@@ -1,6 +1,6 @@
 # Responsibility: Verify the Pipeline's v3 spine (workspace/pipeline/pipeline_view.js) in a real browser, fed by the
 #   server's build graph: the steps are the graph's nodes in its order with its labels, tools and key numbers; each time
-#   bar is the step's real share of the build's seconds; a fix round is a dashed loop back up to the volume mesh; while a
+#   bar is the step's real share of the build's seconds; a fix round is a dashed loop back up to the step it mends; while a
 #   build runs no mesh stage has a picture (even when one is offered), the running step shows its real sub-steps against
 #   the one clock and no estimate; a family is a folder in the tree and the chosen mesh's spine; a click slides the spine aside
 #   (its transform after 300 ms) and brings the stage stack and the step's panel forward, another click switches, and
@@ -25,15 +25,15 @@ SID = "s-spine"
 
 
 def running_graph():
-    """The seed's build as the server tells it 31 min in: CAD in, check, skipped repair and the surface done, the
-    volume mesh running in its third sub-step (no end, no seconds), nothing after it yet."""
+    """The seed's build as the server tells it 31 min in: CAD in and the surface done, the volume
+    mesh running in its third sub-step (no end, no seconds), nothing after it yet."""
     g = copy.deepcopy(GRAPH)
     g.update(status="building", live=True, now="2026-12-21T09:31:12+00:00")
     g.pop("ended_at", None)
     g.pop("seconds", None)
     keep = []
     for n in g["nodes"]:
-        if n["id"] in ("quality", "review", "export") or n["id"].startswith("fix"):
+        if n["kind"] in ("quality", "review", "export") or n["id"].startswith("fix"):
             continue
         if n["id"] == "volume":
             n["status"] = "running"
@@ -137,7 +137,7 @@ def steps(live):
       tool: (li.querySelector('.wpl-tool') || {}).textContent || '',
       key: [...li.querySelectorAll('.wpl-key')].map((k) => k.textContent),
       lines: [...li.querySelectorAll('.wpl-line')].map((k) => k.textContent),
-      said: (li.querySelector('.wpl-said') || {}).textContent || '',
+      told: (li.querySelector('.wpl-fixname') || {}).textContent || '',
       subs: [...li.querySelectorAll('.wpl-ss')].map((s) => [s.querySelector('.wpl-ss-n').textContent,
         s.querySelector('.wpl-ss-t').textContent, s.classList.contains('is-now')]),
       share: li.querySelector('.wpl-bar') ? Number(li.querySelector('.wpl-bar').dataset.share) : null,
@@ -165,38 +165,37 @@ def test_the_spine_is_the_graphs_nodes_in_order_with_their_words(live):
     setup(live)
     got = steps(live)
     assert [s["id"] for s in got] == [n["id"] for n in GRAPH["nodes"]]
-    assert [s["name"] for s in got] == ["CAD in", "Check", "Repair", "Surface mesh", "Volume mesh", "Quality",
-                                        "Opus review", "Fix 1", "Export"]
+    # (no repair was asked for: neither it nor its check is a step)
+    assert [s["name"] for s in got] == ["CAD in", "Surface mesh", "Volume mesh", "Quality", "Opus review", "Fix 1", "Opus review", "Export"]
     by = {s["id"]: s for s in got}
     assert by["cad"]["tool"] == "gmsh 4.15.2 \u00b7 OpenCASCADE 7.8.1"
     assert by["cad"]["key"] == ["1 body, 48 faces"]
     assert by["cad"]["lines"] == ["bracket_v4.step \u00b7 mm", "120 \u00d7 40 \u00d7 30 mm"]
-    assert by["check"]["time"] == "3 s" and by["check"]["tool"] == ""
-    assert by["check"]["key"] == ["2 edges are open, 1 edge carries a tolerance that hides a gap, 6 edges are shorter than 0.05 mm"]
-    assert by["repair"]["time"] == "skipped" and by["repair"]["key"] == ["3 check problems kept"]
-    assert by["repair"]["tool"] == "Repair not used; meshing your file as uploaded"
     assert by["surface"]["tool"] == "gmsh 4.15.2 \u00b7 Frontal-Delaunay"
     assert by["surface"]["key"] == ["51,230 triangles"] and by["surface"]["time"] == "48 s"
-    assert by["surface"]["lines"] == ["3 mm \u00b7 0.8 mm on 2 faces"]
-    # a finished step's sub-steps, from the mesher's own log, as one quiet line
-    assert by["surface"]["said"] == "Meshing the edges 3 s \u00b7 Meshing the surfaces 39 s" and by["surface"]["subs"] == []
-    assert by["volume"]["key"] == ["398,112 tetrahedra \u00b7 order 2"] and by["volume"]["time"] == "2 min 47 s"
-    assert by["volume"]["said"] == ("Filling the volume 1 min 53 s \u00b7 Improving the elements 35 s \u00b7 "
-                                    "Curving the elements onto the surface 15 s \u00b7 Writing the solver files 4 s")
-    assert by["quality"]["key"] == ["1 of 3 pass"]
-    assert by["quality"]["lines"] == ["worst 0.04 \u00b7 37 under 0.1",
-                                      "! every element's scaled Jacobian at least 0.1"]
-    assert by["review"]["key"] == ["Holes are right; 37 slivers at the rib root."]
-    assert by["review"]["lines"] == ["\u21ba 37 slivers at the rib root: a netgen pass there"]
+    assert by["surface"]["lines"] == ["3 mm \u00b7 0.6 mm on 2 faces"]
+    # a finished step says what came out of it and how long it took, of the mesh that was handed over and which one that is;
+    # the mesher's own sub-steps stay in the panel
+    assert by["volume"]["key"] == ["412,377 tetrahedra \u00b7 order 2"] and by["volume"]["time"] == "2 min 47 s"
+    assert by["volume"]["lines"] == ["After Fix 1"] and not any(s["subs"] for s in got)
+    words = " ".join(" ".join(s["lines"]) for s in got)
+    assert not [x["label"] for n in GRAPH["nodes"] for x in n.get("steps", []) if x["label"] in words]
+    assert by["quality"]["key"] == ["5 of 5 pass"]
+    assert by["quality"]["lines"] == ["After Fix 1", "worst 0.21 \u00b7 0 under 0.1"]
+    # Opus's reviews: which mesh each is of, what is still open in it, and what it decided
+    assert by["review"]["told"] == "First mesh" and by["review"]["lines"] == [
+        "Still open: worst shape: limit 0.1, built 0.04", "\u21ba 37 slivers at the rib root: a netgen pass there"]
+    last = next(n for n in GRAPH["nodes"] if n["id"] == "review:last")
+    assert by["review:last"]["told"] == "After Fix 1 \u00b7 5 of 5 pass" and by["review:last"]["lines"] == [last["decision"]["why"]]
+    assert by["review:last"]["tool"] == ""
     assert by["export"]["key"] == [".inp, .bdf, report"]
     assert by["export"]["lines"] == ["41.2 MB \u00b7 38.9 MB \u00b7 210 kB"]
     # the header: the build's status and its whole time, from the graph
     head = live.evaluate("[document.querySelector('#t-host .wpl-status').textContent,"
                          " document.querySelector('#t-host .wpl-clock').textContent]")
     assert head == ["Passed", "10 min 40 s"]
-    # finished: every stage but the skipped repair has its picture; the skipped one has no slot to fill
-    assert {s["id"]: s["pics"] for s in got}["repair"] == ["none"]
-    assert all(s["pics"] == [s["id"]] for s in got if s["id"] != "repair")
+    # finished: every stage has its picture
+    assert all(s["pics"] == [s["id"]] for s in got)
     assert_clean(live, "the spine of a finished build")
 
 
@@ -206,7 +205,7 @@ def test_time_bars_are_each_steps_real_share_of_the_build(live):
     total = GRAPH["seconds"]
     for n in GRAPH["nodes"]:
         s = got[n["id"]]
-        if "seconds" not in n or n["status"] == "skipped":
+        if "seconds" not in n:
             assert s["share"] is None, f"{n['id']} has no seconds and must have no bar"
             continue
         assert s["share"] == pytest.approx(n["seconds"] / total, abs=1e-4), n["id"]
@@ -217,7 +216,7 @@ def test_time_bars_are_each_steps_real_share_of_the_build(live):
 
 
 def test_the_connectors_are_one_straight_line_and_one_return_track(live):
-    """Every marker sits on one line, with a step chosen too; two fix rounds share one track up to the mesh they remade."""
+    """Every marker sits on one line, with a step chosen too; two fixes of one step share one track up to it."""
     g = copy.deepcopy(GRAPH)
     fix = next(n for n in g["nodes"] if n["id"] == "fix:b2")
     second = {**copy.deepcopy(fix), "id": "fix:b9", "label": "Fix 2"}
@@ -238,7 +237,7 @@ def test_the_connectors_are_one_straight_line_and_one_return_track(live):
             live.evaluate("window.__view.refreshSoon(0); new Promise((r) => setTimeout(r, 400))")
         got = live.evaluate(look)
         assert got["n"] == len(g["nodes"]) - 1 and len(got["xs"]) == 1 and got["off"] <= 1.5, (chosen, got)
-        assert [x[:2] for x in got["loops"]] == [["fix:b2", "volume"], ["fix:b9", "volume"]], got
+        assert [x[:2] for x in got["loops"]] == [["fix:b2", "review"], ["fix:b9", "review"]], got
         assert len({x[2] for x in got["loops"]}) == 1 and got["heads"] == 1, got
 
 
@@ -249,11 +248,11 @@ def test_running_pictures_come_with_each_finished_step_and_live_sub_steps_on_one
     g = running_graph()
     setup(live, graph=g, builds=[{"number": 3, "status": "building"}])
     got = {s["id"]: s for s in steps(live)}
-    assert list(got) == ["cad", "check", "repair", "surface", "volume"]
+    assert list(got) == ["cad", "surface", "volume"]
     # a finished step shows its picture while the next still runs; the running one has none, though one was offered
-    assert got["cad"]["pics"] == ["cad"] and got["check"]["pics"] == ["check"]
+    assert got["cad"]["pics"] == ["cad"]
     assert got["surface"]["pics"] == ["surface"] and got["volume"]["pics"] == ["empty"]
-    assert live.evaluate("document.querySelectorAll('#t-host .wpl-pic:not(.is-empty) .pic-stub').length") == 3
+    assert live.evaluate("document.querySelectorAll('#t-host .wpl-pic:not(.is-empty) .pic-stub').length") == 2
     # done steps tick with their numbers; the running one says it and shows no bar and no estimate
     assert "is-tick" in got["surface"]["mark"] and got["surface"]["key"] == ["51,230 triangles"]
     assert "is-run" in got["volume"]["mark"] and got["volume"]["time"] == "29 min 44 s"   # since 09:01:28
@@ -345,7 +344,7 @@ def test_a_family_is_a_folder_of_meshes_and_the_chosen_ones_whole_spine(live):
     got = {s["id"]: s for s in steps(live)}
     assert list(got) == [n["id"] for n in GRAPH["nodes"]]
     assert all(len(s["pics"]) == 1 for s in got.values())
-    assert got["volume"]["key"] == ["398,112 tetrahedra \u00b7 order 2"] and got["volume"]["share"]
+    assert got["volume"]["key"] == ["412,377 tetrahedra \u00b7 order 2"] and got["volume"]["share"]
     # Medium is one click away: it is being made, so it shows its CAD pictures and no mesh
     live.evaluate("document.querySelector('#t-host .wpl-mesh[data-mesh=\"15\"]').click()")
     live.wait_for("window.__view.state.build === 15", what="Medium")

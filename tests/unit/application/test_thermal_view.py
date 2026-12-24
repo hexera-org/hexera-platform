@@ -337,12 +337,9 @@ def scouted(tmp_path, monkeypatch):
         return dest
     monkeypatch.setattr(gc, "_fetch", _fetch)
     monkeypatch.setattr(snaps_mod, "render_snapshots", _never("draw sticker pictures"))
-    monkeypatch.setattr(snaps_mod, "render_upright_sheet", _never("draw the up pictures"))
     monkeypatch.setattr(scout_mesh_mod, "scout_mesh", _never("measure openings from triangles"))
-    monkeypatch.setattr(gc, "read_up_evidence", _never("read which way is up"))
     monkeypatch.setattr(gc, "declared_openings", _never("propose openings"))
     monkeypatch.setattr(gc, "_name_with_vision", _never("ask a model to name the part"))
-    monkeypatch.setattr(gc, "_upright_by_pictures", _never("ask which way is up"))
     source = {"source_id": "s1", "owner_id": "o1", "object_key": "uploads/s1/set_top_box.ecxml",
               "sha256": "0" * 64, "size_bytes": len(xml), "original_filename": "set_top_box.ecxml",
               "suffix_hint": ".ecxml"}
@@ -357,12 +354,13 @@ def test_the_scout_attaches_the_thermal_view_and_skips_every_generic_step(scoute
     stored = json.loads(store.objects[f"sessions/{SID}/geometry_check/scout.json"])
     assert stored["thermal"]["title"] == "Set-top box, vented"
     assert stored["thermal"]["detail"]["standard"]["est_cells"] > 0          # sized by the child
-    assert stored["snapshots"] == [] and "upright_sheet" not in stored
+    assert stored["snapshots"] == []
     facts, p = stored["facts"], stored["proposal"]
-    assert facts["check_mode"] == THERMAL_CHECK and "up_evidence" not in facts
+    assert facts["check_mode"] == THERMAL_CHECK
     assert facts["openings"] == [] and facts["source_regions"][0] == "air"
     assert p["openings"] == [] and p["input_kind"] == "solid-assembly" and p["part"] == "Set-top box, vented"
-    assert p["up_axis"] == "+z" and p["size_mm"] == [180.0, 150.0, 80.0]
+    assert p["up_axis"] == "" and "flow_axis" not in p                       # (the file states no up: it stays open)
+    assert p["size_mm"] == [180.0, 150.0, 80.0]
     assert f"sessions/{SID}/geometry_check/thermal_model.json" in store.objects
     skin = json.loads(store.objects[f"sessions/{SID}/geometry_check/skin.json"])
     assert skin["parts"] is True and len(skin["patches"]) == 8

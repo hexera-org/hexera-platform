@@ -110,9 +110,10 @@ def left_out(record: dict | None) -> dict:
         if b.get("verdict") == "solid":
             rows.append({"body": b.get("body"), "whole": True, "faces": None, "area": b.get("area_mm2"),
                          "volume": b.get("volume_mm3"), "size_mm": b.get("size_mm")})
-        for g in b.get("solid_regions") or []:
+        regions = list(b.get("solid_regions") or [])
+        for g, metal in zip(regions, _metal(b, regions), strict=True):
             rows.append({"body": b.get("body"), "whole": False, "faces": len(g.get("faces") or []),
-                         "area": g.get("area_mm2"), "volume": g.get("volume_mm3"), "size_mm": g.get("size_mm")})
+                         "area": g.get("area_mm2"), "volume": metal, "size_mm": g.get("size_mm")})
     if not rows:
         return {}
 
@@ -128,6 +129,24 @@ def left_out(record: dict | None) -> dict:
             "area_share": share(sum(float(r["area"] or 0.0) for r in rows), area),
             "volume_share": share(sum(float(r["volume"]) for r in rows), volume) if known else None,
             "largest_mm": (big or {}).get("size_mm"), "regions": regions}
+
+
+def _metal(body: Mapping, regions: list) -> list[float | None]:
+    """The metal of a body's thick regions (mm3). Each was measured on a grid of points over its box, and where that is large and
+    its bars are slender the grid's step passes the bars and most of their metal is missed (measured: 0.66 of 1.38 million mm3).
+    What the body weighs less what its walls carry (`mid_volume_ratio`) is exact for all of them together, the fillets included, so
+    where that is more it is shared out by what was measured, or by surface where a region was not."""
+    got = [g.get("volume_mm3") for g in regions]
+    ratio, whole = body.get("mid_volume_ratio"), float(body.get("volume_mm3") or 0.0)
+    if ratio is None or whole <= 0 or not regions:
+        return got
+    rest = whole * max(1.0 - float(ratio), 0.0)
+    known = all(v is not None for v in got)
+    by = [float(v or 0.0) for v in got] if known and sum(float(v or 0.0) for v in got) > 0 else \
+        [float(g.get("area_mm2") or 0.0) for g in regions]
+    if (known and sum(float(v or 0.0) for v in got) >= rest) or sum(by) <= 0:
+        return got
+    return [rest * v / sum(by) for v in by]
 
 
 def _said(lo: Mapping) -> tuple[str, bool]:

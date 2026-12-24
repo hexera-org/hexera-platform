@@ -133,18 +133,6 @@ def test_a_malformed_answer_never_fails_the_naming_stage(answer, monkeypatch):
     assert [o["role"] for o in result["proposal"]["openings"]] == ["inlet", "outlet"]
 
 
-def test_a_bad_up_answer_is_no_answer(tmp_path, monkeypatch):
-    sheet = tmp_path / "upright.png"
-    sheet.write_bytes(b"png")
-    for args in ("[1, 2]", '{"panel": "A", "confidence": NaN}', '{"panel": 3}'):
-        monkeypatch.setattr(model_inference, "_router", _Router(args))
-        got = gc._up_with_vision(sheet, ["+z", "-z", "+y", "-y", "+x", "-x"], part="", purpose_text="",
-                                 session_id="s1", owner_id="o1")
-        assert isinstance(got, dict) and got.get("up_confidence", 0.0) == 0.0
-    assert gc.decide_up("external", None, {"up_axis": "-z", "up_confidence": "sure"})["up_axis"] == "+z"
-    assert gc.decide_up("external", None, {"up_axis": "-z", "up_confidence": float("nan")})["up_axis"] == "+z"
-
-
 # --------------------------------------------------------- the kind and flow, measured ----
 def test_the_model_cannot_call_a_part_with_no_inside_a_passage():
     vision = {"part": "a pipe", "flow": "internal", "input_kind": "body-surface", "confidence": 1.0, "openings": []}
@@ -222,37 +210,3 @@ def test_a_body_in_a_flow_may_have_every_sticker_set_aside():
     assert [o["role"] for o in p["openings"]] == ["not_an_opening", "not_an_opening"]
 
 
-# ----------------------------------------------------------- the flow direction's source ----
-class _View:
-    def __init__(self, name, direction, up=(0.0, 0.0, 1.0)):
-        self.name, self.direction, self.up, self.facing = name, direction, up, []
-
-
-def test_a_direction_the_user_never_stated_is_not_the_users_words():
-    a = gc._flow_from_nose({"flow_axis": "+y"}, [], "a car body, air flows around it")
-    assert a["flow_axis"] == "+y" and a["flow_from"] == "the pictures"
-    # the nose, when there is one, says more than a direction nobody stated
-    top = _View("top", (0.0, 0.0, -1.0), up=(0.0, 1.0, 0.0))
-    a = gc._flow_from_nose({"nose_view": "top", "nose_side": "left", "flow_axis": "+y"}, [top], "a car body")
-    assert a["flow_axis"] == "+x" and a["flow_from"] == "the nose"
-
-
-def test_a_direction_the_user_did_state_is_their_words():
-    for words in ("flow along +y", "the air comes in the +Y direction", "positive y", "along y",
-                  "y-direction flow", "flow towards Y+"):
-        assert gc._flow_from_nose({"flow_axis": "+y"}, [], words)["flow_from"] == "the user's words", words
-    assert gc._flow_from_nose({"flow_axis": "-y"}, [], "along y")["flow_from"] == "the pictures"
-    assert gc._flow_from_nose({"flow_axis": "+z"}, [], "+z is up")["flow_from"] == "the pictures"
-    assert gc.user_stated_flow_axes("flow along -X, +z up") == {"-x"}
-
-
-def test_a_made_up_direction_is_weighed_against_a_sure_shape_axis():
-    facts = _body(inside=None, openings=[], flow_axis_guess="+x",
-                  flow_axis_reading={"rule": "along", "axes": ["x"], "confidence": 0.9,
-                                     "reason": "the blades turn about x"})
-    vision = {"part": "a rotor", "flow": "external", "input_kind": "solid-body", "confidence": 0.9,
-              "openings": [], "flow_axis": "+y", "flow_from": "the pictures"}
-    p = gc._proposal(facts, vision)
-    assert p["flow_axis"][1] == "x"
-    said = dict(vision, flow_from="the user's words")
-    assert gc._proposal(facts, said)["flow_axis"] == "+y"

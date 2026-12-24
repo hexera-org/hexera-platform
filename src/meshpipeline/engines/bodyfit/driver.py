@@ -57,40 +57,25 @@ def reference_length_words(ff: dict, bmin, bmax, ax: int) -> str:
 #: a reference length within this share of the body's own length along the flow is that length (the default)
 REF_SAME = 0.02
 
-#: SETUP-tmp8 in the run: a job that reaches the plan with no flow axis (no confirmed set-up) took +x, whatever the
-#: body's shape - a hull drawn along z was meshed with its flow across it. Now a long or flat body (geometry_fields.
-#: long_axis) flows along its length there; any other keeps +x.
-RULE_FLOW_LINE = "SETUP-tmp8"
 #: the way to change it, for the engineer who reads the plan (engineer/tools set_flow); never words for the user to type
 CHANGE_FLOW_WORDS = "the engineer's set_flow changes it"
 
 
-def flow_axis_said(ff: dict, bmin, bmax, state=None) -> tuple[str, str]:
-    """SETUP-tmp8: (the flow axis the plan builds along, the one plain line that says which way and how to change it).
-    A declared axis is kept as declared (what the user confirmed or typed always wins); with none, a long or flat body
-    flows along its length (a ground declared under that axis keeps +x), anything else along +x."""
-    from meshpipeline.contracts import geometry_fields as GF
+class FlowNotSet(ValueError):
+    """The case is to be planned and nobody set which way the flow runs."""
+
+
+def flow_axis_said(ff: dict, bmin, bmax) -> tuple[str, str]:
+    """(the way the flow runs, as declared for this run, the one plain line that says which way and how to change it). Nothing is
+    read from the body's shape and nothing is assumed: a run with no direction stops before it is planned
+    (engineer/routes/hexcore.not_set)."""
     from meshpipeline.engines.bodyfit import plan as P
-    size = [float(b) - float(a) for a, b in zip(bmin, bmax, strict=True)]
     declared = str(ff.get("flow_axis") or "").strip().lower()
-    if declared:
-        letter = declared[-1:]
-        ext = size["xyz".index(letter)] if letter in "xyz" else 0.0
-        return declared, (f"The flow runs along {declared} as set before the run (the body is {P._mm(ext)} along it); "
-                          f"{CHANGE_FLOW_WORDS}")
-    got = GF.long_axis(size)
-    if got:
-        from meshpipeline.engines.ground_plane import floor_of, ground_patch_name
-        if ground_patch_name((state or {}).get("intake_patches") or []):
-            floor = floor_of((state or {}).get("up_axis"))
-            if "xyz"[int(floor[0])] == got[0]:
-                got = None
-    if got:
-        axis = "+" + got[0]
-        kind = "long" if got[1] == "slender" else "flat"
-        return axis, (f"The flow was taken along {axis}, the body's {P._mm(size['xyz'.index(got[0])])} length: nothing "
-                      f"set a direction, and a {kind} body flows along its length; {CHANGE_FLOW_WORDS}")
-    return "+x", f"The flow was taken along +x: nothing set a direction; {CHANGE_FLOW_WORDS}"
+    if len(declared) != 2 or declared[0] not in "+-" or declared[1] not in "xyz":
+        raise FlowNotSet("the way the flow runs is not set, and nothing is assumed")
+    k = "xyz".index(declared[1])
+    return declared, (f"The flow runs along {declared} as set before the run (the body is {P._mm(float(bmax[k]) - float(bmin[k]))} "
+                      f"along it); {CHANGE_FLOW_WORDS}")
 
 
 def _review_stl(ws: Path, tris, wall: str, far: str, dmin, dmax, ground: dict | None = None) -> None:
@@ -175,18 +160,15 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
     facts = S.surface_facts(tris)
     bmin, bmax = facts["bbox_min"], facts["bbox_max"]
     ff = read_far_field_request(ws)
-    # SETUP-tmp8: the flow axis declared, else the body's length when it has one (said in one line with the size)
-    flow_axis, flow_words = flow_axis_said(ff, bmin, bmax, state)
+    flow_axis, flow_words = flow_axis_said(ff, bmin, bmax)
     ax, sign = FF.flow_axis_of(flow_axis)
     # PLAN-cfd-new2: a body flat across the flow (a rotor) is measured in its largest extent across it, said
     ref_m, flat, flat_words = FF.chosen_ruler(bmin, bmax, flow_axis, ff)
     ground = ground_of(tris, state, ax)
-    up_axis = ff.get("up_axis") or (state or {}).get("up_axis")
-    # THE BOX THE CARD SHOWS IS THE BOX BUILT: the sides nobody set are this body's own (own_margins, the card's rule);
-    # one that was set stands as it is, however small or large
-    margins = FF.margins_from(None, ff.get("requested_extents"),
-                              own=FF.own_margins(bmin, bmax, flow_axis, ref_m, flat=flat, up_axis=up_axis,
-                                                 floor=bool(ground)))
+    # (the ground's own way up stands over the run's record: Opus may have set it since - engineer/routes/hexcore._with_ground)
+    up_axis = (state or {}).get("up_axis") or ff.get("up_axis")
+    # THE BOX THE CARD SHOWS IS THE BOX BUILT: each side as it was set, however small or large
+    margins = FF.margins_from(None, ff.get("requested_extents"))
     ruler = FF.ruler_of(bmin, bmax, flow_axis, ref_m)
     ruler_from = flat_words if flat else reference_length_words(ff, bmin, bmax, ax)
     dmin, dmax = FF.far_field_box(bmin, bmax, margins, flow_axis=flow_axis,
@@ -242,7 +224,7 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
     names = _names(state.get("intake_patches") or [])
     plan = {"rule_size": P.RULE_SIZE, "rule_layers": P.RULE_LAYERS, "rule_routes": P.RULE_ROUTES,
             **names, "flow_axis": ax, "flow_sign": sign, "ruler_m": ruler, "margins": margins,
-            "flow_words": flow_words, "flow_declared": bool(ff.get("flow_axis")), "rule_flow_line": RULE_FLOW_LINE,
+            "flow_words": flow_words,
             # PLAN-cfd-new2: which length the far field is measured in, said when it is a flat body's diameter
             "ruler_words": ruler_from, "ruler_flat": bool(flat),
             "domain_min": list(dmin), "domain_max": list(dmax), "body_min": bmin, "body_max": bmax,
@@ -280,5 +262,5 @@ async def _tell(publish, text: str, op: str) -> None:
         logger.debug("bodyfit: line not said", exc_info=True)
 
 
-__all__ = ["GroundUnusable", "flow_axis_said", "ground_of", "may_wrap", "plan_case",
+__all__ = ["FlowNotSet", "GroundUnusable", "flow_axis_said", "ground_of", "may_wrap", "plan_case",
            "reference_length_words"]

@@ -22,6 +22,7 @@ from typing import Any
 
 from meshpipeline.contracts import build_stop as BS
 from meshpipeline.contracts import fix_spot as FX
+from meshpipeline.contracts import fix_words as FW
 from meshpipeline.contracts.execution_guard import assert_not_given_up
 from meshpipeline.contracts.model_inference import (
     ModelRoundResult,
@@ -42,6 +43,7 @@ from meshpipeline.engineer import checker as CHK
 from meshpipeline.engineer import closed_openings as LIDS
 from meshpipeline.engineer import controls as CTL
 from meshpipeline.engineer import finished_spot as FIN
+from meshpipeline.engineer import flow_setup as FS
 from meshpipeline.engineer import formula as FM
 from meshpipeline.engineer import handover as HO
 from meshpipeline.engineer import missing_air as AIR
@@ -53,6 +55,7 @@ from meshpipeline.engineer import prompts as PR
 from meshpipeline.engineer import reach as RC
 from meshpipeline.engineer import ready_mesh as RM
 from meshpipeline.engineer import record as REC
+from meshpipeline.engineer import stopped as WHERE
 from meshpipeline.engineer import talked as TALKED
 from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import whole_thread as WT
@@ -222,6 +225,8 @@ RUN_GAVE_NOTHING = ("\nTHE LAST RUN HANDED NOTHING OVER ({how}). The mesh you ch
                     "never reached them: {theirs}. What is set now is what that run built with.")
 RUN_NOT_READ = ("\nWHETHER THE LAST RUN HANDED ITS MESH OVER could not be read just now: say nothing of that as known.")
 
+#: the pictures that come with the part's facts (_part_news), as the turn's text names them
+FACT_PICTURES = "the part as it lies in its file, one sheet"
 #: A MESSAGE NOBODY TYPED, SENT DURING A RUN (record.TOLD: a send-back card's press, a turn the app asked itself): what
 #: Opus is told of it - in the turn's fact slot (prompts.turn_text `pressed`), never as the user's words (lead decision,
 #: wave 13). Its text follows.
@@ -297,6 +302,11 @@ def _part_of(route: Any) -> str:
     one) is a new try. "" when the route does not say."""
     reading = getattr(route, "reading", None)
     return str(getattr(route, "_cad", "") or "") + (f" read {sorted(reading.items())}" if reading else "")
+
+
+def _ids_in(text: str) -> list[str]:
+    """The ids in a text the user reads: they know neither a build's nor a face's."""
+    return BND.build_ids(text) + BND.place_ids(text)
 
 
 def _first_line(error: Any) -> str:
@@ -674,6 +684,8 @@ class EngineerSession:
         #: a change run started for messages sent during the last run: where it begins (FOLLOWUP_FROM's keys)
         self.followup_from = "delivered"
         self._said_upto = 0
+        #: the pictures that came with the facts said last (_part_news)
+        self.news_pictures: list[str] = []
         #: the numbers read from the conversation so far (_given): read once per message, as the conversation grows
         self._given_cache: dict[str, Any] | None = None
 
@@ -1428,6 +1440,8 @@ class EngineerSession:
         text += self._reading_said(sc)
         # THE PART'S FACTS (every turn, every mode, both roles): its builds, studies, card and check list, as they appear
         text += await self._part_news()
+        sheet = list(self.news_pictures)
+        urls = [*urls, *sheet]
         if mode == "talk":
             # THE WORKSPACE'S TURN CONTEXT (ws_registry hook turn_context): what each package adds to this turn's input
             for extra in await WS.run_hooks_async("turn_context", self):
@@ -1439,6 +1453,8 @@ class EngineerSession:
                 told.append("the part with the faces they picked highlighted in red")
             if any(not n.endswith("_picked.png") for n in shown):
                 told.append("the pictures they pasted or attached with this message")
+            if sheet:
+                told.append(FACT_PICTURES)
             text += "\nBelow: " + "; then ".join(told) + "."
             self.live.append({"role": "user", "content": [{"type": "text", "text": text},
                                                           *[{"type": "image_url", "image_url": {"url": u}}
@@ -1648,7 +1664,11 @@ class EngineerSession:
             if not ended:
                 # (a build of the part that ended, a study round, a card that changed while Opus works: said at once)
                 news = await self._part_news(between=True)
-                if news:
+                if news and self.news_pictures:
+                    self.live.append({"role": "user", "content": [
+                        {"type": "text", "text": f"{news.strip()}\nBelow: {FACT_PICTURES}."},
+                        *[{"type": "image_url", "image_url": {"url": u}} for u in self.news_pictures]]})
+                elif news:
                     self.live.append({"role": "user", "content": news.strip()})
             self.save()
             if ended:
@@ -2195,7 +2215,9 @@ class EngineerSession:
             # (a sheet stands half a wall inside the faces, a 2D section has no wall: that is what they are, not a gap)
             flat = str((sheet if isinstance(sheet, dict) else {}).get("on") or "")
             f[NO_GAP] = (f"this mesh lies on {flat or 'the middle of the wall'}, not on the CAD's faces, so its distance to them is "
-                         "no gap, and nothing here measures it against the surface it should lie on")
+                         "no gap" + ("; what its elements carry is measured against the CAD's walls instead (shape_faults, volume)"
+                                     if f.get("shape_faults") is not None else
+                                     ", and nothing here measures it against the surface it should lie on"))
             return
         gap = vol = None
         try:
@@ -2328,9 +2350,11 @@ class EngineerSession:
     def _checker(self) -> Checker:
         sc = self._ensure_scene()
         return Checker(sc.exists, sc.diag, self.s["said"], set(self.s["looks"]), CAT.ENGINES,
-                       cards=set(self.s.get("card_changes") or {}))
+                       cards=set(self.s.get("card_changes") or {}), seen=bool(self.s.get("part_seen")))
 
     def _add(self, control: dict[str, Any]) -> dict[str, Any]:
+        if theirs := FS.in_their_hand(self, control):
+            return {"refused": theirs}
         if BODIES.names_bodies(control):         # (a rate or a way of building needs no part to be read)
             facts = self._ensure_scene().facts
             control = REC.rename(BODIES.by_name(control, facts["parts"]), BODIES.became(facts))
@@ -2463,7 +2487,7 @@ class EngineerSession:
         return self._add(c)
 
     def _t_set_flow(self, a, out):
-        return self._add({"op": "flow", "direction": a.get("direction"), "sources": a.get("sources")})
+        return FS.put(self, "flow", {"direction": a.get("direction")}, a.get("sources"))
 
     def _t_set_optimise(self, a, out):
         c = {"op": "optimise", "method": a.get("method")}
@@ -2537,13 +2561,17 @@ class EngineerSession:
                 return {"refused": f"this machine cannot lock a script down, so none runs here ({why})"}
         if how == "repair":
             from meshpipeline.application import card_rule as CR
-            if not CR.repair_when_over(self.session_id, str(a["why"])):
+            if not (why := str(a.get("why") or "").strip()):
+                return {"refused": "why: what is wrong in the CAD and where, told to the user"}
+            if not CR.repair_when_over(self.session_id, why):
                 return {"refused": "the card of this run cannot go to CAD repair: tell the user what is wrong in the CAD and where"}
-            self.t["repair_next"] = str(a["why"])
+            self.t["repair_next"] = why
             # (one choice of repair ended the run at once with no mesh - a hinge, 22 Dec: the run goes on with the part as it is)
             return {"set": "repair", "next": "the card comes back with Repair CAD first chosen when this run ends; until then the "
                     f"run goes on with the part as it is. {CLOSEST} Say with it plainly what is wrong in the CAD and where. "
                     "Only when no mesh of it can be made at all, decide deliver: the run ends and you say why"}
+        if lacks := FW.ask_once(self.t, FW.of(a), _ids_in):
+            return {"refused": lacks}
         try:
             fix = step.own({k: v for k, v in a.items() if k != "step"}, raw)
         except ValueError as exc:
@@ -2553,9 +2581,10 @@ class EngineerSession:
         # (a fix that did not run is taken off: this one takes its place. A script for the whole part is one at a time, and
         # another way takes its place too)
         was = self.s["controls"]
-        fix.update(base=base, note=str(a["why"]), asked=FX.answer(a))
+        fix.update(base=base, note=str(a.get("why") or ""), asked=FX.answer(a))
         if fix["op"] == "rework":
-            return self._mend_finished(fix)
+            got_ = self._mend_finished(fix)
+            return self._fix_said(a, got_) if got_.get("next") == "build" else got_
         self.s["controls"] = [c for c in was if c.get("id") != (raw.get("drop") or 0)
                               and (c.get("op") != "script" or getattr(step, "AFTER_SCRIPT", False))]
         # NO NUMBER OF TRIES (Areen, 22 Dec): a way not tried yet is never refused, only the very same fix again on the very
@@ -2590,7 +2619,13 @@ class EngineerSession:
         got_["next"] = "build"
         if how in ("wrap", "leave_out"):
             got_["tell_the_user"] = f"say what was done ({'wrapped' if how == 'wrap' else 'left out'}), why, and what it costs"
-        return got_
+        return self._fix_said(a, got_)
+
+    def _fix_said(self, a: dict[str, Any], got: dict[str, Any]) -> dict[str, Any]:
+        """What the user will read beside the fix just set (contracts/fix_words), kept for the build that makes it."""
+        self.t["fix_words"] = FW.of(a)
+        self.t["rebuild_why"] = self.t["fix_words"].get("name") or str(a.get("why") or "")
+        return got
 
     async def _script_first(self, run, a, out, fix):
         """OPUS'S SCRIPT RUN AT THE STOP, BEFORE ANY BUILD (`run`, of the step's own try_script), as often as it likes: one that is
@@ -2766,6 +2801,15 @@ class EngineerSession:
         if step is None:
             return None
         return str(raw.get("go_on_from") or bid), {**raw, **({"your_last_fix_stopped": why} if why else {})}, step
+
+    def _stop_kept(self, bid: str, rec: dict[str, Any]) -> dict[str, Any]:
+        """Where this build stopped, small enough for the run's trace (engineer/stopped): {} for one that says nothing of it."""
+        raw = self._spot_of(bid)
+        if raw is None:
+            return {}
+        got = self._stopped_at(bid)
+        stands, step = (got[1], got[2]) if got else (raw, self._step_of(raw))
+        return WHERE.record(stands, step.step(stands) if step is not None else "", rec.get("steps") or [], not_run=raw.get("kind") == "fix")
 
     def _spot_key(self, fix: dict[str, Any]) -> str:
         """A fix and the state it is made on: what stopped, and every other command in force."""
@@ -2971,15 +3015,11 @@ class EngineerSession:
         return ""
 
     def _t_set_domain(self, a, out):
-        c = {"op": "domain", "sources": a.get("sources") or {}, "unit": a.get("unit") or "mm"}
-        for key in (*CTL.DOMAIN_SIDES, *CTL.AIR_CELLS, "split_box"):
-            if a.get(key) is not None:
-                c[key] = a[key]
-        return self._add(c)
+        return FS.put(self, "domain", {k: a.get(k) for k in (*CTL.DOMAIN_SIDES, *CTL.AIR_CELLS, "split_box")}, a.get("sources"),
+                      unit=str(a.get("unit") or ""))
 
     def _t_set_ground(self, a, out):
-        return self._add({"op": "ground", "up": a.get("up"), "on": a.get("on", True),
-                          "sources": a.get("sources") or {}})
+        return FS.put(self, "ground", {"up": a.get("up"), "on": a.get("on")}, a.get("sources"))
 
     def _t_look_y_plus(self, a, out):
         from meshpipeline.engines import cfd_requirements as CR
@@ -3020,6 +3060,8 @@ class EngineerSession:
         ok, why = CAT.check_choice(name, self.purpose, routes)
         if not ok:
             return {"refused": why}
+        if theirs := FS.mesher_in_hand(self, name, bool(a.get("as_asked"))):
+            return {"refused": theirs}
         self.s["engine"] = name
         self.s["engine_as_asked"] = bool(a.get("as_asked"))
         self.s["proposed_engine"] = None
@@ -3225,6 +3267,7 @@ class EngineerSession:
         known = set(seen.get("numbers") or [])
         had = {str(k): list(v) for k, v in (seen.get("counts") or {}).items()}
         lines: list[str] = []
+        self.news_pictures = []
         numbers: list[int] = []
         counts: list[float] = []
         sizes: dict[int, dict[str, float | None]] = {}
@@ -3246,6 +3289,7 @@ class EngineerSession:
                 known.update(float(v) for v in NUM.values(text))
                 if text and self.fact_is_new(str(item["key"]), text):
                     lines.append(text)
+                    self.news_pictures += [str(u) for u in item.get("pictures") or []]
         ever = sorted({int(k) for k in had} | set(seen.get("builds") or []) | set(numbers))
         seen.update(numbers=sorted(known), builds=ever, counts=had)
         self.t["part_builds"] = ever
@@ -3669,6 +3713,10 @@ class EngineerSession:
                 return {"refused": f"these commands were already built as {same}: change a command, or deliver"}
             if not self.t.get("rebuild_decided"):
                 return {"refused": "decide first (decide action=rebuild, with your reasoning)"}
+            self.t["fix_words"] = {**(self.t.get("fix_words") or {}), **FW.of(a.get("fix"))}
+            if lacks := FW.ask_once(self.t, self.t["fix_words"], _ids_in):
+                return {"refused": f"{lacks}. Give them in build's `fix`; what is not named here stays as you gave it"}
+            self.t["rebuild_why"] = self.t.get("rebuild_why") or self.t["fix_words"].get("name", "")
             if not self.t.pop("spot_next", False):          # (a spot's fix goes on from the build before)
                 self.t["rebuilds"] += 1
             self.t["new_way_at"] = self.t["rounds"]     # (not built before, past every refusal above: looks and settings are none)
@@ -3697,7 +3745,9 @@ class EngineerSession:
         controls = self._with_room([dict(c) for c in CTL.in_force(self.s["controls"])], route)
         await assert_not_given_up(f"build {bid}")       # (a cancelled job builds nothing more)
         GAP.prepare(self._ensure_scene())       # (the CAD drawn finely while the mesher runs)
-        self.t["building"] = RM.building_of(self.s, self.t, bid)
+        fix_words = self.t.pop("fix_words", None) or {}
+        self.t.pop(FW.ASKED, None)
+        self.t["building"] = RM.building_of(self.s, self.t, bid, fix_words)
         await self._say_ready("improving")
         try:
             with BS.watching(self._asked_to_stop):
@@ -3716,7 +3766,7 @@ class EngineerSession:
                        flow=self.purpose == "cfd")
         rec = {**res.to_dict(), "engine": self.s["engine"], "controls": [dict(c) for c in self.s["controls"]],
                "note": str(a.get("note") or ""), "turn": len(self.s["turns"]), "time": round(time.time(), 3),
-               "part": _part_of(route)}
+               "part": _part_of(route), **({"fix": fix_words} if fix_words else {})}
         if not res.ok and (told := await self._ready_taken(stopped=bid)):
             # (a stopped build is no failure: it is kept as stopped, and nothing is learned or counted from it)
             self.s["builds"][bid] = {**rec, "stopped": True, "error": BS.STOPPED_BY_USER}
@@ -3726,6 +3776,8 @@ class EngineerSession:
         if res.ours and self.t["builds"]:
             self.t["new_way_at"] = was_new           # (nothing was built: a machine that stays down still ends the turn)
         self._reaches_opus(route, bid, res, controls)
+        if not res.ok and (stopped := self._stop_kept(bid, rec)):
+            rec["stop"] = stopped
         same_way = [] if res.ok else _same_failure(self.s["builds"], self.s["engine"], rec)
         from meshpipeline.engineer.ports import keep_row
         keep_row({"role": "build", "build": bid, "seconds": res.seconds, "ok": bool(res.ok),
@@ -4156,14 +4208,14 @@ class EngineerSession:
             wrong = ([f"it is {len(status)} characters, over {TL.STATUS_MAX}"] if len(status) > TL.STATUS_MAX
                      else []) \
                 + [f"the user never sees ids ({', '.join(ids)})"
-                   for ids in [BND.build_ids(status) + BND.place_ids(status)] if ids]
+                   for ids in [_ids_in(status)] if ids]
             if wrong:
                 return {"refused": "status is the run box's one short line, shown as you write it: "
                                    + "; ".join(wrong) + ". Write it again (or leave it out)"}
             self.t["rebuild_decided"] = True
             self.t["rebuild_why"] = status
             ready = self._if_you_stop_now()
-            return {"ok": True, **ready, "next": "change the commands, then build" + (
+            return {"ok": True, **ready, "next": "change the commands, then build, with `fix`: what the user reads beside it" + (
                 " - or decide deliver, when the ready mesh is what they asked for or this rebuild is not likely to lift "
                 "what is off" if ready else "")}
         if a.get("action") != "deliver":
@@ -4971,6 +5023,7 @@ class EngineerSession:
         by, _subject = _built(b)
         words = [f"Delivered: {int(n):,} {'cells' if self.purpose == 'cfd' else 'elements'}, built {by}."
                  if n else f"Delivered: a mesh built {by}."]
+        words += [self._floor_said(m) for m in b.get("final_check") or []]          # (what the product's own check caught is read first)
         if missed:
             words.append(f"Not as asked, {len(missed)} of {short['asked']}: " + "; ".join(missed) + ".")
         words += [f"{r['what']}." for r in other if r["id"] in SAID_WHOLE]
@@ -4991,8 +5044,6 @@ class EngineerSession:
             words.append("Met: " + "; ".join(met) + ".")
         if unjudged:
             words.append("Not judged: " + "; ".join(unjudged) + ".")
-        for m in b.get("final_check") or []:
-            words.append(self._floor_said(m))
         return " ".join(words)
 
     async def _ending_words(self, kind: str, why: str, first: tuple[str, dict[str, str]] | None = None) -> str:

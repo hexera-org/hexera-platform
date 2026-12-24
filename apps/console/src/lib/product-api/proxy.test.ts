@@ -44,6 +44,49 @@ test("builds product API requests with server-owned identity headers", async () 
   assert.equal(await productRequest.text(), JSON.stringify({ content: "hello" }));
 });
 
+test("forwards only allowlisted client headers; client credentials and identity never reach the API (D-01)", async () => {
+  const saved = process.env.MESH_API_KEY;
+  process.env.MESH_API_KEY = "server-key";
+  try {
+    const productRequest = await buildProductApiRequest({
+      baseUrl: "https://api.hexera.ai",
+      ownerId: "user@example.com",
+      request: new Request("https://console.hexera.ai/api/v1/projects", {
+        headers: {
+          accept: "application/json",
+          authorization: "Bearer client-forged",
+          "content-type": "application/json",
+          range: "bytes=0-99",
+          "x-admin-key": "client-admin-key",
+          "x-api-key": "client-api-key",
+          "x-forwarded-for": "1.2.3.4",
+          "x-user-id": "victim@example.com",
+          "x-user-sig": "forged",
+          "x-user-role": "admin",
+          "x-anything-else": "1",
+        },
+      }),
+      routePath: ["projects"],
+      userTokenSecret: "secret",
+    });
+    const h = productRequest.headers;
+    assert.equal(h.get("authorization"), null);
+    assert.equal(h.get("x-admin-key"), null);
+    assert.equal(h.get("x-user-role"), null);
+    assert.equal(h.get("x-forwarded-for"), null);
+    assert.equal(h.get("x-anything-else"), null);
+    assert.equal(h.get("x-api-key"), "server-key");
+    assert.equal(h.get("x-user-id"), "user@example.com");
+    assert.notEqual(h.get("x-user-sig"), "forged");
+    assert.equal(h.get("accept"), "application/json");
+    assert.equal(h.get("content-type"), "application/json");
+    assert.equal(h.get("range"), "bytes=0-99");
+  } finally {
+    if (saved === undefined) delete process.env.MESH_API_KEY;
+    else process.env.MESH_API_KEY = saved;
+  }
+});
+
 test("refuses unauthenticated proxy calls before checking deployment config", async () => {
   const response = await proxyProductApiRequest(
     new Request("https://console.hexera.ai/api/v1/client-config"),

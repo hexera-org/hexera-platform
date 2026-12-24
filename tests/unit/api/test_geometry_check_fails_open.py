@@ -36,6 +36,9 @@ class _Store:
         self.objects = dict(objects)
         self.deleted: list[str] = []
 
+    def exists(self, *, object_key):
+        return object_key in self.objects
+
     def get_bytes(self, *, object_key):
         if object_key not in self.objects:
             raise object_storage.ObjectNotFound(object_key)

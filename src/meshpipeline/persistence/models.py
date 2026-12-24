@@ -710,7 +710,8 @@ class GeometryInterpretationRow(Base):
 
     unit:            Mapped[str]   = mapped_column(String(8), nullable=False)
     scale_to_metres: Mapped[float] = mapped_column(Float, nullable=False)
-    #: "file_declared" | "user_confirmed" - there is no inferred basis
+    #: contracts/geometry_units.ResolutionBasis: the file's own, the user's, or Opus's reading of a file that states none -
+    #: never a rule's guess
     basis:           Mapped[str]   = mapped_column(String(16), nullable=False)
     #: short, non-private explanation; never a path, key, credential or parser stack trace
     evidence:        Mapped[str]   = mapped_column(String(256), nullable=False,

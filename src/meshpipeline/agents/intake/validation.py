@@ -474,6 +474,8 @@ def _validate_ground_plane(patches: list, flow_axis, up_axis=None) -> list[str]:
                 "another name")
     from meshpipeline.engines.ground_plane import floor_of, up_word
 
+    if not up_axis:
+        return errors                        # (which way is up is not set: nothing can be said of the floor)
     floor = floor_of(up_axis)
     up_letter = "xyz"[int(floor[0])]
     flow = str(flow_axis or "").strip().lower()

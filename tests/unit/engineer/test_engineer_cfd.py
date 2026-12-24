@@ -12,6 +12,7 @@ import pytest
 
 pytest.importorskip("gmsh")
 
+from tests.engine_workspaces import FAR_FIELD  # noqa: E402
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
 
 from meshpipeline.engineer.routes import hexcore as HC  # noqa: E402
@@ -78,7 +79,7 @@ def test_the_hex_core_plans_from_the_runs_staged_body_its_state_and_the_commands
     route.scene(run)
     out = run / "builds" / "b1"
     controls = [{"id": "C1", "op": "size", "where": ["all"], "size_mm": 6.0},
-                {"id": "C2", "op": "flow", "direction": "+x"}]
+                {"id": "C2", "op": "flow", "direction": "+x"}, {"id": "C3", **FAR_FIELD}]
     HC.write_json(out / "job.json", {"cad": route.cad, "unit_to_mm": 1.0, "out": str(out), "controls": controls,
                                      "scene": str(run / "scene" / "scene.json"), "base": str(base),
                                      "state": route.state})

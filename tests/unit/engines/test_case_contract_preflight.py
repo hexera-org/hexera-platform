@@ -37,7 +37,7 @@ def _snappy_case(ws: Path, *, wall="car", farfield="farfield", ground=None, part
                              domain_min=[-5, -5, 0], domain_max=[5, 5, 5])
     R.render_snappy_case(ws, surface_name=prep["surface_name"], feature_file=prep["feature_file"],
                          analysis=ANALYSIS, recommendation=REC, domain_min=[-5, -5, 0],
-                         domain_max=[5, 5, 5], ground=ground, farfield=farfield,
+                         domain_max=[5, 5, 5], ground=ground, ground_face=(2, "min"), farfield=farfield,
                          surface_regions=(prep["surface_regions"] or None)
                          if surface_regions else None)
     return prep

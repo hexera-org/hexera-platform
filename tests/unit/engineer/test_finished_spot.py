@@ -13,6 +13,8 @@ import pytest
 
 gmsh = pytest.importorskip("gmsh")
 
+from tests.unit.engineer.recorded import SAID  # noqa: E402
+
 from meshpipeline.contracts import fix_spot as FX  # noqa: E402
 from meshpipeline.engineer import controls as CTL  # noqa: E402
 from meshpipeline.engineer import finished_spot as FIN  # noqa: E402
@@ -99,7 +101,7 @@ def test_its_own_script_changes_the_spot_of_a_finished_mesh_and_nothing_else(bui
     locked()
     route, run, _r = built
     s = session(built)
-    got = s._t_fix_spot({"how": "script", "code": AGAIN, "why": "the elements there are thin", "at_mm": [[60, 6, 4], [140, 6, 4]], "reach_mm": 4}, None)
+    got = s._t_fix_spot({**SAID, "how": "script", "code": AGAIN, "why": "the elements there are thin", "at_mm": [[60, 6, 4], [140, 6, 4]], "reach_mm": 4}, None)
     assert got.get("set") and got["next"] == "build", got
     fix = s.s["controls"][-1]
     assert fix["op"] == "rework" and fix["tool"] == "script" and fix["base"] == "b1" and len(fix["where"]["places"]) == 2
@@ -162,7 +164,7 @@ def test_what_does_not_fit_comes_back_with_the_reason_and_the_ways_again(built, 
     locked()
     route, run, _r = built
     s = session(built)
-    got = s._t_fix_spot({"how": "script", "code": code, "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}, None)
+    got = s._t_fix_spot({**SAID, "how": "script", "code": code, "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}, None)
     assert got.get("set"), got
     r = route.build(run, f"w{len(code)}", CTL.in_force(s.s["controls"]))
     row = next(x for x in r.applied if x["op"] == "rework" and x.get("id"))
@@ -174,7 +176,7 @@ def test_what_does_not_fit_comes_back_with_the_reason_and_the_ways_again(built, 
 def test_a_fix_that_broke_or_hung_on_a_finished_mesh_is_a_stop_with_its_place_and_every_way(built):
     route, _run, _r = built
     s = session(built)
-    s._t_fix_spot({"how": "size", "size_mm": 1.0, "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}, None)
+    s._t_fix_spot({**SAID, "how": "size", "size_mm": 1.0, "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}, None)
     r = BuildResult(build_id="b2", ok=False, seconds=1.0, engine="gmsh", applied=[], notes=[], error="it said nothing for 600 s and was ended")
     s._reaches_opus(route, "b2", r, list(s.s["controls"]))
     s.s["builds"]["b2"] = {**r.to_dict(), "engine": "gmsh", "controls": []}
@@ -184,7 +186,7 @@ def test_a_fix_that_broke_or_hung_on_a_finished_mesh_is_a_stop_with_its_place_an
     assert {"script", "size", "improve"} <= set(stop["ways"])
     assert not any(c["op"] == "rework" for c in s.s["controls"])
     # and the next fix goes on from the mesh that stands
-    again = s._t_fix_spot({"how": "improve", "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}, None)
+    again = s._t_fix_spot({**SAID, "how": "improve", "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}, None)
     assert again.get("set"), again
     assert s.s["controls"][-1]["base"] == "b1" and s.s["controls"][-1]["tool"] == "improve_quality"
 
@@ -200,7 +202,7 @@ def test_a_finished_mesh_of_hexahedra_is_changed_from_the_step_before_it_and_say
 
 
 def test_only_commands_that_shape_the_mesh_hold_a_fix_in_place_back(built):
-    ask = {"how": "improve", "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}
+    ask = {**SAID, "how": "improve", "why": "x", "at_mm": [[60, 6, 4]], "reach_mm": 4}
     s = session(built)
     s.s["controls"].append({"id": "C9", "op": "exports", "formats": ["bdf"]})
     assert s._t_fix_spot(ask, None).get("set")

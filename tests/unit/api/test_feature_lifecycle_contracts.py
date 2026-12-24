@@ -266,6 +266,10 @@ def test_the_served_routes_are_exactly_the_supported_set():
         # the build as the pipeline view draws it: steps, their detail and per-step views (brief item 4); caller:
         # js/api/workspace.js buildGraph, read by the Pipeline tab (drawn once the mockups are approved)
         ("GET", "/api/v1/parts/{sid}/builds/{n}/graph"),
+        # the meshes of a run going on that are ready to use, and taking one of them; caller: js/api/workspace.js
+        # readyMeshes and takeMesh, behind the button of js/render/use_mesh.js
+        ("GET", "/api/v1/parts/{sid}/builds/{which}/ready"),
+        ("POST", "/api/v1/parts/{sid}/builds/{which}/ready"),
         # one round's light stage view (its surface with quality, the cut volume, the far field, the layers) so no
         # pipeline step is left without a picture; caller: the graph's node views, fetched by stage_pictures.js and
         # drawn by js/workspace/pipeline/stage_views_light.js

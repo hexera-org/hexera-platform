@@ -8,6 +8,7 @@ import json
 import pytest
 
 from meshpipeline.engines import wake_region as W
+from meshpipeline.engines.far_field import FarFieldNotSet
 from meshpipeline.engines.snappy import snappy_runner as R
 
 # a 1 m car-like body on z = 0, in a box 5 lengths up, 10 down, 5 to the side and above
@@ -60,10 +61,10 @@ class TestTheBoxesFollowTheFlow:
         else:
             assert t.box_min[i] < BODY_MIN[i] and t.box_max[i] < BODY_MAX[i]
 
-    def test_an_undeclared_flow_goes_where_the_domain_has_most_room(self):
-        p = _plan(flow_axis=None)
-        assert (p.axis, p.sign) == (0, 1)
-        assert p.tiers[0].box_max[0] > BODY_MAX[0]
+    def test_no_wake_is_laid_for_a_flow_nobody_set(self):
+        # (not where the domain has most room: a box longer ahead than behind had its wake in front of the body)
+        with pytest.raises(FarFieldNotSet):
+            _plan(flow_axis=None)
 
     def test_the_boxes_are_clipped_to_the_domain(self):
         p = _plan(domain_max=[2.5, 5.2, 5.3])
@@ -71,7 +72,7 @@ class TestTheBoxesFollowTheFlow:
 
     def test_a_grounded_body_keeps_its_wake_on_the_floor(self):
         floor = [-5.0, -5.2, 0.0]
-        p = _plan(domain_min=floor, grounded=True)
+        p = _plan(domain_min=floor, grounded=True, floor=(2, "min"))
         assert all(t.box_min[2] == 0.0 for t in p.tiers)
 
     def test_a_wing_wake_is_not_thinner_than_its_cells(self):
@@ -186,7 +187,7 @@ def _render(tmp_path, wake, *, ground=None):
     summary = R.render_snappy_case(
         tmp_path, surface_name="car", feature_file="car.eMesh", analysis=ANALYSIS,
         recommendation=REC, domain_min=dmin, domain_max=dmax, strategy=STRATEGY,
-        ground=ground, wake=wake)
+        ground=ground, ground_face=(2, "min") if ground else None, wake=wake)
     return summary, (tmp_path / "system" / "snappyHexMeshDict").read_text()
 
 

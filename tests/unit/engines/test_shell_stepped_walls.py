@@ -123,3 +123,25 @@ def test_pieces_of_two_walls_share_the_nodes_they_meet_at(built):
     for e, conn in back.elements.items():
         of.setdefault(back.walls[back.prop[e]], set()).update(conn)
     assert len(of) > 1 and all(any(len(a & b) > 2 for s, b in of.items() if s != t) for t, a in of.items())
+
+
+def test_a_wall_that_lies_to_one_side_of_its_elements_is_told(built):
+    ws, rec, _areas_, _volume = built
+    said = _areas(ws / "shell.bdf", sw.read_bdf)
+    aside: dict[tuple[float, float], float] = {}
+    for (t, o), a in said.items():
+        if o:
+            aside[t, abs(o)] = aside.get((t, abs(o)), 0.0) + a
+    assert {(r["wall_mm"], r["off_mm"]): r["area_mm2"] for r in rec["off_the_nodes"]} == {k: pytest.approx(a, abs=0.1) for k, a in aside.items()}
+    lines = [f"The {t:g} mm wall lies {o:g} mm to one side of its elements ({a:,.0f} mm2)" for (t, o), a in aside.items()]
+    assert all(line in rec["words"] for line in lines) and ("to one side" in rec["words"]) == bool(lines)
+    for name, _reader in FILES:
+        head = (ws / name).read_text()[:4000]
+        assert all(line in head for line in lines) and ("to one side" in head) == bool(lines)
+
+
+def test_the_result_names_the_largest_of_many_such_walls_and_counts_the_rest():
+    rows = [{"wall_mm": 2.0 + k, "off_mm": 0.5 * k, "elements": 1, "area_mm2": 100.0 - k} for k in range(1, 6)]
+    said = sw.off_the_nodes_words(rows, most=3)
+    assert len(said) == 4 and said[:3] == sw.off_the_nodes_words(rows[:3]) and said[3].startswith("2 more such walls, up to 2.5 mm to one side")
+    assert len(sw.off_the_nodes_words(rows)) == 5 and sw.off_the_nodes_words([], most=3) == []

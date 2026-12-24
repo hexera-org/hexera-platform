@@ -168,7 +168,6 @@ def scout_mesh(path: Path, *, scale_to_m: float, mapped: bool = True) -> ScoutRe
     caps = find_caps(mesh=mesh, min_area=MIN_REGION_SHARE * box_skin)
     lids: set[int] = set()
     tube_lids: set[int] = set()       # lids that close a tube of their own size (a branch's end)
-    ground_area = 0.0
     # how much of the part is flat faces as its CAD model had them (Cap.face_of_part). A coarse
     # tessellation's facets of a curved wall - an elbow's torus drawn in flat quads - are flat
     # too, but no bigger than the facets round them and meeting them as gently as the wall
@@ -179,8 +178,6 @@ def scout_mesh(path: Path, *, scale_to_m: float, mapped: bool = True) -> ScoutRe
             continue
         if min(cap.wh) < 0.05 * max(cap.wh):
             continue          # a facet strip of a curved skin, not a flat face of the part
-        if cap.normal[2] < -0.9 and abs(cap.centroid[2] - bbox_min[2]) < 0.01 * diag:
-            ground_area += cap.area
         if cap.inner >= MIN_RING_BORE_FRACTION * (cap.area + cap.inner):
             continue          # an end face around a hole: the hole, if it is one, is found above
         candidates.append(_opening(cap.face, "disc", cap.centroid, cap.normal, cap.area, cap.wh,
@@ -211,9 +208,6 @@ def scout_mesh(path: Path, *, scale_to_m: float, mapped: bool = True) -> ScoutRe
         walls = set()
     discs = [o for o in discs if id(o) not in walls]
     rim_openings = [c for c in candidates if c.kind == "rim"]
-    size = bbox_max - bbox_min
-    footprint = float(size[0] * size[1]) or 1.0
-    grounded = ground_area >= 0.3 * footprint or _most_touch_ground(verts, faces, components, bbox_min, diag)
 
     # `pool` is the openings the part has IF THE FLUID FLOWS THROUGH IT, whatever the reading: a body
     # read as one the fluid flows around keeps them too, so a user (or the picture naming) who says
@@ -345,8 +339,7 @@ def scout_mesh(path: Path, *, scale_to_m: float, mapped: bool = True) -> ScoutRe
         notes=notes, faces=measured)
     # facts the CAD scout does not know: read by the check when it builds the proposal
     result.extra = {  # type: ignore[attr-defined]
-        "components": n_components, "grounded": bool(grounded),
-        "flow_axis_guess": "+x" if size[0] >= size[1] else "+y",
+        "components": n_components,
         # every hole, for the stage: "Add an opening" snaps to these, so a sticker added by hand
         # lands where the measuring step would have put it
         "holes": [h.as_dict(decimals=length_decimals(bbox_max - bbox_min)) for h in holes],
@@ -536,17 +529,6 @@ def _fill(verts, faces, bbox_min, bbox_max) -> float:
     vol = abs(float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum())) / 6.0
     box = float(np.prod(np.maximum(bbox_max - bbox_min, 1e-12)))
     return vol / box
-
-
-def _most_touch_ground(verts, faces, components, bbox_min, diag: float) -> bool:
-    """A scene stands on the ground when most of its pieces reach the lowest plane."""
-    n = int(components.max() + 1) if len(components) else 0
-    if n < 2:
-        return False
-    lows = np.full(n, np.inf)
-    zmin = verts[faces].min(axis=1)[:, 2]
-    np.minimum.at(lows, components, zmin)
-    return bool(np.mean(lows <= bbox_min[2] + 0.01 * diag) >= 0.5)
 
 
 __all__ = ["read_triangles", "scout_mesh", "write_mesh_skin"]

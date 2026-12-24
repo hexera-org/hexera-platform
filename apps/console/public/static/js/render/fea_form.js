@@ -105,7 +105,7 @@ function bodiesText(f) {
   return !f.bodies && f.bodies_sewn > 0 ? `${n} (sewn from surfaces)` : `${n}`;
 }
 
-/** What the clean check found, in one line ("✓ Clean", "⚠ 238 gaps in the CAD"); its detail - the check's own words
+/** What the clean check found, in one line ("✓ No problem found", "⚠ 238 gaps in the CAD"); its detail - the check's own words
  *  and what reading the file says (RHINO-2: a Rhino model's objects carried as triangles or left out, and why) -
  *  opens under it on a click. */
 const notesOf = (f) => (f.file_notes || []).filter((t) => t && String(t).trim());
@@ -115,7 +115,7 @@ function cleanHtml(f) {
   const cls = f.clean === false || warned ? "bad" : f.clean === true ? "ok" : "unk";
   const mark = cls === "ok" ? "✓" : cls === "bad" ? "⚠" : "?";
   const short = f.clean_short
-    || (cls === "ok" ? "Clean" : f.clean === false || warned ? "Not clean: meshing goes ahead" : "Not checked");
+    || (cls === "ok" ? "No problem found" : f.clean === false || warned ? "Not clean: meshing goes ahead" : "Not checked");
   const details = [...(f.clean_details || (cls === "ok" ? [] : [f.clean_summary])), ...notesOf(f)]
     .filter((d) => d && String(d).trim() && String(d).trim() !== short);
   const line = `<span class="ic">${mark}</span><span class="fea-clean-short">${esc(short)}</span>`;

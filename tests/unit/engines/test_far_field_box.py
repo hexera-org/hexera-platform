@@ -9,7 +9,8 @@ import json
 import pytest
 
 from meshpipeline.engines.domain_extent_gate import evaluate_domain_extents
-from meshpipeline.engines.far_field import far_field_box, margins_from, ruler_of
+from meshpipeline.engines.far_field import FarFieldNotSet, far_field_box, margins_from, ruler_of
+from meshpipeline.engines.ground_plane import floor_of
 
 BODY_MIN, BODY_MAX = [0.0, -1.5, 0.0], [0.5, 1.5, 0.3]      # a disc: thin along x, wide in y
 
@@ -23,14 +24,15 @@ def _manifest(dmin, dmax):
                      for i in range(3)}}}
 
 
-@pytest.mark.parametrize("axis", ["+x", "-x", "+y", "-y", "+z", "-z", None])
+@pytest.mark.parametrize("axis", ["+x", "-x", "+y", "-y", "+z", "-z"])
 @pytest.mark.parametrize("ref", [None, 0.25])
 def test_the_box_is_built_in_the_unit_the_gate_judges(axis, ref):
     requested = {"upstream": 5.0, "downstream": 8.0, "lateral": 5.0, "vertical": 4.0}
+    up = "+x" if axis[1] == "z" else "+z"
     dmin, dmax = far_field_box(BODY_MIN, BODY_MAX, margins_from(None, requested),
-                               flow_axis=axis, reference_length_m=ref)
+                               flow_axis=axis, reference_length_m=ref, up_axis=up)
     ruler = ref or ruler_of(BODY_MIN, BODY_MAX, axis, None)
-    v = evaluate_domain_extents(requested, ruler, _manifest(dmin, dmax), flow_axis=axis)
+    v = evaluate_domain_extents(requested, ruler, _manifest(dmin, dmax), flow_axis=axis, floor=floor_of(up))
     assert v.status == "pass", (axis, ref, v.detail, v.misses)
 
 
@@ -38,7 +40,7 @@ def test_the_ruler_is_the_streamwise_extent_not_the_largest():
     assert ruler_of(BODY_MIN, BODY_MAX, "+x", None) == pytest.approx(0.5)
     assert ruler_of(BODY_MIN, BODY_MAX, "+y", None) == pytest.approx(3.0)
     assert ruler_of(BODY_MIN, BODY_MAX, "+x", 0.2) == pytest.approx(0.2)
-    dmin, dmax = far_field_box(BODY_MIN, BODY_MAX, {"up": 5, "down": 8, "side": 5, "vert": 5})
+    dmin, dmax = far_field_box(BODY_MIN, BODY_MAX, {"up": 5, "down": 8, "side": 5, "vert": 5}, flow_axis="+x")
     assert dmin[0] == pytest.approx(-2.5) and dmax[0] == pytest.approx(0.5 + 4.0)
 
 
@@ -49,9 +51,11 @@ def test_downstream_follows_the_declared_direction():
     assert dmin[1] == pytest.approx(-1.5 - 3 * 3.0)
 
 
-def test_the_strategy_overrides_the_request_which_overrides_the_defaults():
-    m = margins_from({"up": 2}, {"upstream": 7, "downstream": 9})
-    assert m["up"] == 2 and m["down"] == 9 and m["side"] == 10.0 and m["vert"] == 10.0
+def test_the_strategy_overrides_the_request_and_a_side_neither_sets_is_named_not_filled_in():
+    m = margins_from({"up": 2}, {"upstream": 7, "downstream": 9, "lateral": 4, "vertical": 3})
+    assert m == {"up": 2, "down": 9, "side": 4, "vert": 3}
+    with pytest.raises(FarFieldNotSet, match="to its sides and above it is not set"):
+        margins_from({"up": 2}, {"upstream": 7, "downstream": 9})
 
 
 def test_cfmesh_round_a_body_takes_its_box_from_the_engineers_route(tmp_path, monkeypatch):
@@ -81,12 +85,20 @@ SIDE_VERT = {"up": 0.0, "down": 0.0, "side": 2.0, "vert": 5.0}
 
 
 @pytest.mark.parametrize("flow, up, side_axis, vert_axis", [
-    ("+x", "+z", 1, 2), ("+x", "+y", 2, 1), ("+y", "+x", 2, 0), ("+z", "+y", 0, 1), ("+y", "+z", 0, 2),
-    ("+x", None, 1, 2)])
+    ("+x", "+z", 1, 2), ("+x", "+y", 2, 1), ("+y", "+x", 2, 0), ("+z", "+y", 0, 1), ("+y", "+z", 0, 2)])
 def test_the_vertical_margin_is_on_the_up_axis(flow, up, side_axis, vert_axis):
     dmin, dmax = far_field_box(*UNIT, SIDE_VERT, flow_axis=flow, reference_length_m=1.0, up_axis=up)
     assert dmax[side_axis] == pytest.approx(3.0) and dmin[side_axis] == pytest.approx(-2.0)
     assert dmax[vert_axis] == pytest.approx(6.0) and dmin[vert_axis] == pytest.approx(-5.0)
+
+
+def test_nothing_is_assumed_for_a_flow_or_an_up_nobody_set():
+    with pytest.raises(FarFieldNotSet, match="the way the flow runs is not set"):
+        far_field_box(*UNIT, SIDE_VERT, up_axis="+z")
+    with pytest.raises(FarFieldNotSet, match="which way is up is not set"):
+        far_field_box(*UNIT, SIDE_VERT, flow_axis="+x")
+    # (the same room to the sides and above needs no up)
+    assert far_field_box(*UNIT, {**SIDE_VERT, "vert": 2.0}, flow_axis="+x")[1] == [1.0, 3.0, 3.0]
 
 
 @pytest.mark.parametrize("up, floor", [("+z", (2, "min")), ("+y", (1, "min")), ("+x", (0, "min"))])
@@ -135,4 +147,4 @@ def test_a_length_typed_on_the_stage_reaches_the_far_field_request(tmp_path, mon
     ("-x", True, {"upstream": 9.0, "downstream": 3.0, "sides": 2.0, "top": 6.0})])
 def test_how_far_the_box_lies_from_the_body_is_read_back_from_what_was_laid(flow, ground, want):
     from meshpipeline.engines.far_field import box_reach
-    assert box_reach([0, 0, 0], [1, 1, 1], [-3, -2, -4], [10, 5, 7], flow_axis=flow, up_axis="z", ground=ground) == want
+    assert box_reach([0, 0, 0], [1, 1, 1], [-3, -2, -4], [10, 5, 7], flow_axis=flow, up_axis="+z", ground=ground) == want

@@ -18,7 +18,7 @@ NOTE = "1 of 2 objects in this Rhino file is a mesh; it is meshed from its trian
 def _check(notes: list[str]) -> dict:
     fea = {"question": "Is this your part and are the units right?", "bodies": 2, "clean": True,
            "clean_summary": "", "single_part_only": "", "way_out": "", "blocked_kind": "", "can_proceed": True,
-           "waiting": "", "measure": None, "clean_short": "Clean", "clean_details": [], "warnings": []}
+           "waiting": "", "measure": None, "clean_short": "No problem found", "clean_details": [], "warnings": []}
     if notes:
         fea["file_notes"] = notes
     return {"status": "ready", "named": True, "skin": True, "pictures": [],
@@ -38,12 +38,12 @@ def test_the_files_reading_is_said_behind_the_check_line(live):
     sid = "feafilenotes"
     _open(live, sid, _check([]))
     s = _notes(live, sid)
-    assert s["line"] == "Clean" and not s["expander"]              # a clean part, nothing more to say: no expander
+    assert s["line"] == "No problem found" and not s["expander"]              # a clean part, nothing more to say: no expander
     live.evaluate(f"window.__stages['{sid}'].update({json.dumps(_check([NOTE]))})")
     live.wait_for(f"!!document.querySelector('#gstage-{sid} .fea-clean .fea-clean-btn')", timeout=20,
                   what="the check line to get its expander")
     s = _notes(live, sid)
-    assert s["line"] == "Clean" and s["hidden"] and NOTE in s["text"]   # still one line; the note behind it
+    assert s["line"] == "No problem found" and s["hidden"] and NOTE in s["text"]   # still one line; the note behind it
     live.evaluate(f"document.querySelector('#gstage-{sid} .fea-clean-btn').click()")
     assert not _notes(live, sid)["hidden"]
     assert_clean(live, "an FEA stage with a note from reading the file")

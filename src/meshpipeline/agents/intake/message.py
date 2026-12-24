@@ -81,7 +81,7 @@ class MessageStatus(str, enum.Enum):
     plan_question = "plan_question"
     #: OPUS'S PART BEFORE THE PLAN STEP (engineer_chat.owns, clean-out 19 Dec): only the bookkeeping ran (the part
     #: check's naming queued - `queued_naming`); no word rule acted, nothing went on the stage's form (Opus's
-    #: set_stage_flow does that) and nothing is said here (`reply` is ""). Opus answers the message (api/v1/chat)
+    #: tools do that) and nothing is said here (`reply` is ""). Opus answers the message (api/v1/chat)
     opus_reads = "opus_reads"
     #: the session does not exist for this owner
     not_found = "not_found"
@@ -997,7 +997,7 @@ async def ask_flow_kind(session_id: uuid.UUID, owner_id: str, *, facts: dict, se
     it, the application's one fixed question, with its two buttons, joins the conversation once, under the
     session's row lock. Returns the question when this call asked it, else "". The answer is read by
     `_settle_stated_flow`. Never on Opus's part (engineer_chat.owns): Opus asks it in its own words, once
-    (engineer_chat.UNSAID_LINE), and a flow the user then states goes on the stage's form by its set_stage_flow."""
+    (engineer_chat.UNSAID_LINE), and a flow the user then states goes in its plan by its set_flow."""
     from meshpipeline.agents.intake import flow
     from meshpipeline.application import engineer_chat as EC
 

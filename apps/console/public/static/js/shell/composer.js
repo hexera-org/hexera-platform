@@ -150,14 +150,21 @@ function wokeOpus(sessionId, was, now) {
   if (!key || key === String(was.reply_key || "") || _keysSeen.has(key)) return;
   keyTurn(newTurn(sessionId, { unasked: true }), key);
 }
-/** An edit on the card, before any Save: told to the server at most once a minute (workingOnCard). */
-const WORKING_EVERY_MS = 60000;
-let _working = { sessionId: "", at: 0 };
-function atWorkOnCard() {
-  const sessionId = getState.sessionId(), now = Date.now();
-  if (!sessionId || (_working.sessionId === sessionId && now - _working.at < WORKING_EVERY_MS)) return;
-  _working = { sessionId, at: now };
-  workingOnCard(sessionId).catch(() => { /* (the machine is only kept ready by it) */ });
+/** An edit on the card, before any Save: told to the server once the typing rests, with the rows changed so far, and else at most
+ *  once a minute (workingOnCard). The next message carries them too (sendText). */
+const WORKING_EVERY_MS = 60000, TYPING_RESTS_MS = 400;
+let _working = { sessionId: "", at: 0, rows: "[]" }, _inHand = { sessionId: "", rows: [] }, _resting = 0;
+function atWorkOnCard(rows = []) {
+  const sessionId = getState.sessionId();
+  if (!sessionId) return;
+  _inHand = { sessionId, rows };
+  clearTimeout(_resting);
+  _resting = setTimeout(() => {
+    const said = JSON.stringify(rows), now = Date.now();
+    if (_working.sessionId === sessionId && _working.rows === said && now - _working.at < WORKING_EVERY_MS) return;
+    _working = { sessionId, at: now, rows: said };
+    workingOnCard(sessionId, rows).catch(() => { _working.rows = ""; /* (said again with the next change) */ });
+  }, TYPING_RESTS_MS);
 }
 /** THE CARD'S SAVE (Areen, 21 Dec: "Save, then Proceed"): the user's edits on the card, written as the same card's
  *  next revision - the repair pick first when it changed (its own route), then the form's ops (application/card_form).
@@ -1221,7 +1228,7 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
   try {
     // a change on the part's panel still on its way goes first: "Proceed" then runs with it
     await flushIntake();
-    const d = await sendMessage(sessionId, txt, extra || {});
+    const d = await sendMessage(sessionId, txt, { ...(extra || {}), cardRows: _inHand.sessionId === sessionId ? _inHand.rows : [] });
     // the chips go only once the message is in: a refused send keeps the pictures, files and faces
     if (carries) { chips.clear("chat", { keys: carried }); sayUnder("chat", ""); }
     noteOwner(d);
@@ -1390,7 +1397,7 @@ export function mountComposer() {
   wsReg._bindChat({
     press: (of, tell) => pressCard(of || {}, tell || undefined),
     save: (edits) => saveCardEdits(edits),
-    atWork: () => atWorkOnCard(),
+    atWork: (rows) => atWorkOnCard(rows),
     change: () => changeForNext(),
     part: { away: () => partAway(), show: () => partBack() },
     card: () => ({ card: _card, part_reading: _reading }),

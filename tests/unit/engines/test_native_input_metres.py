@@ -142,18 +142,15 @@ def test_snappy_and_cfmesh_see_the_same_physical_bounds(tmp_path, monkeypatch):
 
 
 def test_snappy_dimensional_controls_are_physical(tmp_path):
-    from meshpipeline.engines import far_field as FF
     from meshpipeline.engines.snappy import snappy_runner as R
 
     got = {}
     for unit in (LengthUnit.millimetre, LengthUnit.metre):
         ws, surface = _staged(tmp_path, unit)
         got[unit] = analyze_surface(surface)
-        # the far-field box the engineer's route lays before this call (engineer/routes/foam_cfd.far_box)
-        dmin, dmax = FF.far_field_box(got[unit]["bbox_min"], got[unit]["bbox_max"], FF.DEFAULT_MARGINS)
         out = R.configure_mesh(ws, geometry_file="input.stl", surface=surface,
                                strategy={"max_cells": 4_000_000}, wall_patch="body", contract_patches=_CONTRACT,
-                               args={"domain_min": dmin, "domain_max": dmax}, cell_budget=8_000_000)
+                               args=engineer_box(ws, surface), cell_budget=8_000_000)
         assert out.get("success"), out
 
     assert got[LengthUnit.metre]["diag"] / got[LengthUnit.millimetre]["diag"] == pytest.approx(

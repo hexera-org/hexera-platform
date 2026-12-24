@@ -231,7 +231,7 @@ FLAT_MIDDLE_MIN = 0.2
 
 
 def _up_index(up_axis: str | None) -> int:
-    a = str(up_axis or "+z").strip().lower()
+    a = str(up_axis).strip().lower()
     return "xyz".index(a[-1]) if a and a[-1] in "xyz" else 2
 
 
@@ -251,7 +251,8 @@ def shape_kind(flow: str, size, *, grounded: bool = False, up_axis: str | None =
         return INTERNAL_PASSAGE
     if flow != "external":
         return None
-    up = _up_index(up_axis)
+    # (which way is up not said: the lowest side is the height, as a car lies in most files, whatever its axes are called)
+    up = _up_index(up_axis) if up_axis else sides.index(min(sides))
     height = sides[up]
     flat = sorted((sides[i] for i in range(3) if i != up), reverse=True)
     length, width = flat[0], flat[1]

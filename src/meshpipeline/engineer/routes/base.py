@@ -50,9 +50,11 @@ class BuildResult:
     #: a fault of ours that stopped it (a machine that did not run, a measuring that broke): it says nothing about the
     #: commands, so they are never refused, dropped or counted for it (routes/stands)
     ours: bool = False
+    #: the fixes Opus made at stops inside this one build (engines/shell_spot), each with its words and what came of it
+    inside: list[dict[str, Any]] = field(default_factory=list)
 
     _KEYS = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
-             "engine", "notes", "speed", "surface", "tool", "steps", "started_at", "ended_at", "ours")
+             "engine", "notes", "speed", "surface", "tool", "steps", "started_at", "ended_at", "ours", "inside")
 
     def to_dict(self) -> dict[str, Any]:
         return {k: getattr(self, k) for k in self._KEYS}

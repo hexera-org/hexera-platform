@@ -24,8 +24,8 @@ def test_a_formula_reads_only_maths_of_x_y_z():
 
 def test_a_formula_is_sampled_into_wall_bands_and_air_boxes_and_said_as_a_stand_in(tmp_path):
     pytest.importorskip("gmsh")
-    from tests.unit.engineer.test_engineer_hexcore_external import FLOW, _plan
-    plan, rows = _plan(tmp_path, [FLOW, {"id": "C1", "op": "expression_size", "expression":
+    from tests.unit.engineer.test_engineer_hexcore_external import FAR, FLOW, _plan
+    plan, rows = _plan(tmp_path, [FLOW, FAR, {"id": "C1", "op": "expression_size", "expression":
                                          "0.5 + 0.05*Sqrt((x-0)^2 + (z-0)^2)", "sources": {}}])
     assert rows["C1"]["done"] and "stand-in" in rows["C1"]["note"] and "finer bands" in rows["C1"]["note"]
     bands = [m for m in plan["marks"] if m["id"] == "C1"]
@@ -33,7 +33,7 @@ def test_a_formula_is_sampled_into_wall_bands_and_air_boxes_and_said_as_a_stand_
     sizes = sorted({m["mm"] for m in bands})
     assert all(abs(b / a - 2.0) < 1e-6 for a, b in zip(sizes, sizes[1:], strict=False))   # halvings of the wall cell
     assert plan["regions"] and all(r["id"] == "C1" for r in plan["regions"])
-    bad = _plan(tmp_path, [FLOW, {"id": "C2", "op": "expression_size", "expression": "open('x')", "sources": {}}])[1]
+    bad = _plan(tmp_path, [FLOW, FAR, {"id": "C2", "op": "expression_size", "expression": "open('x')", "sources": {}}])[1]
     assert not bad["C2"]["done"] and "not used" in bad["C2"]["note"]
 
 

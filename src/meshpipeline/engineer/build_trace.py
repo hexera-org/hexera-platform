@@ -20,6 +20,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engineer import acceptance as ACC
+from meshpipeline.engineer import asked_by as AB
 from meshpipeline.engineer import ready_mesh as RM
 
 logger = logging.getLogger(__name__)
@@ -35,6 +37,10 @@ NUMBERS = ("elements", "nodes", "kinds", "order", "size_mm", "parts", "quality",
 REVIEW = ("summary", "broken", "notes", "by", "at")
 #: the decision's fields kept (engineer/session._t_decide)
 DECISION = ("action", "why", "after", "best", "build", "at", "status")
+#: a measure whose name a user would not know -> what a row calls it (its own words stay in the check's name)
+ROW_SAYS = {"min_quality": "worst shape"}
+#: the measures whose bar is a name or a yes, not a size, a count or a share
+NO_BAR = ("engine", "element_order")
 #: the longest free text kept per field (an error's tail, a note)
 TEXT_MAX = 600
 
@@ -51,6 +57,27 @@ def _m(v: Any) -> Mapping[str, Any]:
 def _present(d: Mapping[str, Any]) -> dict[str, Any]:
     """The mapping without empty values: absent is left out, never null."""
     return {k: v for k, v in d.items() if v not in (None, "", [], {})}
+
+
+def held_to(line: Mapping[str, Any], got: Any, two: str = "") -> dict[str, Any]:
+    """What a checklist line holds its number to and the number the mesh has, both as the user reads them ("asked 1.2 mm", "0.794 mm"),
+    and what a row calls it (ROW_SAYS). `two`: its two numbers, where its place has two (acceptance.measured_two). A bar is "asked" only
+    where the user gave it (engineer/asked_by); a line judged by eye, or by something that must not be there at all, holds none."""
+    ln, what = dict(line), str(_m(line.get("measure")).get("what") or "")
+    row = {"row": ROW_SAYS[what]} if what in ROW_SAYS else {}
+    key = next((k for k in ("target", "at_most", "at_least", "equals") if ln.get(k)), "")
+    bar = ln.get(key)
+    if what in NO_BAR or any(isinstance(v, bool) or not isinstance(v, int | float) for v in (bar, got)):
+        return row
+    whose, number = str(ln.get("source") or ""), ACC.number_words(ln, bar)
+    limit = key in ("at_most", "at_least")
+    if not ACC.own_bar(ln) and (whose in AB.ASKED or (not whose and ln.get("kind") == "asked")):
+        said = f"asked {ACC.bar_words(ln) if limit else number}"
+    elif whose == AB.PLAN:
+        said = f"planned {ACC.bar_words(ln) if limit else number}"
+    else:
+        said = f"limit {number}" if limit else f"aimed at {number}"
+    return {**row, "bar": said, "built": ACC.number_words(ln, got, two)}
 
 
 def cad_of(scene: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -107,13 +134,14 @@ def _build(bid: str, rec: Mapping[str, Any], lines: list[Mapping[str, Any]],
            review: Mapping[str, Any] | None) -> dict[str, Any]:
     numbers = _m(rec.get("numbers"))
     measured = _m(rec.get("measured"))
-    verdicts = _m(rec.get("verdicts"))
+    verdicts, twos = _m(rec.get("verdicts")), _m(rec.get("measured_two"))
     checklist = []
     for ln in lines:
         lid = str(ln.get("id") or "")
         if not lid or (lid not in measured and lid not in verdicts):
             continue
         checklist.append(_present({"id": lid, "says": _text(ln.get("says")), "measured": measured.get(lid),
+                                   **held_to(ln, measured.get(lid), str(twos.get(lid) or "")),
                                    "passed": verdicts.get(lid) if isinstance(verdicts.get(lid), bool) else None}))
     out = {
         "id": bid, "engine": _text(rec.get("engine")), "ok": bool(rec.get("ok")),
@@ -134,6 +162,8 @@ def _build(bid: str, rec: Mapping[str, Any], lines: list[Mapping[str, Any]],
         "final_check": [dict(m) for m in rec.get("final_check") or [] if isinstance(m, Mapping)],
         "checklist": checklist,
         "review": _present({k: (review or {}).get(k) for k in REVIEW}) if review else None,
+        # what the user reads of a fix (contracts/fix_words), and where the build stopped (engineer/stopped)
+        "fix": _m(rec.get("fix")), "stop": _m(rec.get("stop")), "inside": [dict(x) for x in rec.get("inside") or [] if isinstance(x, Mapping)],
         "not_kept": dict(rec["not_kept"]) if isinstance(rec.get("not_kept"), Mapping) else None,
         **_flow_facts(rec),
     }

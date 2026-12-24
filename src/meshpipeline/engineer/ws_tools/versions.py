@@ -205,6 +205,8 @@ async def propose_family(session: Any, args: dict) -> dict:
     kept: dict[str, Any] = {}
     if not args.get("base_build"):               # (the other levels of a delivered build are that build's own settings)
         (commands,), kept = CMD.for_builds(session, [commands])
+        if bad := CMD.flow_open(session, [commands]):
+            return _refused(bad)
     try:
         got = await VS.propose_family(session.session_id, base_build=int(args.get("base_build") or 0) or None,
                                       ratio=float(args.get("ratio") or 0), commands=commands,

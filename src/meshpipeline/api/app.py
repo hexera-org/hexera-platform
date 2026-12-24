@@ -89,9 +89,22 @@ async def _startup_checks() -> None:
         logger.warning("Startup check: Alembic head check failed - %s", exc)
 
 
+def _log_sandbox_support() -> None:
+    # ONE LINE, once per process (pen test F-01): whether this host can enforce run_python's jail
+    # (seccomp network block, Landlock filesystem confinement) is otherwise invisible until a job
+    # needs it. run_python executes in the API process, so the API's own host is the one to report.
+    try:
+        from meshpipeline.sandbox.sandbox_exec import support_summary
+        logger.info("%s (RUN_PYTHON_REQUIRE_SANDBOX=%s)", support_summary(),
+                    polcfg.RUN_PYTHON_REQUIRE_SANDBOX)
+    except Exception as exc:  # noqa: BLE001 - a log line must never stop the API starting
+        logger.warning("run_python sandbox: support could not be determined (%s)", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Mesh API starting up")
+    _log_sandbox_support()
 
     if _startup_validator is not None:
         logger.info(_startup_validator())

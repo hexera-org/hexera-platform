@@ -59,12 +59,26 @@ def test_the_part_being_read_is_a_step_of_its_own():
     line = "Reading your part · measuring wall thickness"
     reading = (_e("geometry_admission", "stage"), _e("geometry_admission", "narrate", kind="read", text=line))
     got = RR.step_of(_log(*reading))
-    assert (got["name"], got["doing"]) == ("Checking your CAD", line)
+    assert (got["name"], got["doing"]) == ("Reading your part", line)
     begun = (_e("builder", "attempt", n=1), _e("builder", "note", text="Designing the mesh"))
     assert RR.step_of(_log(*reading, *begun))["name"] == "Designing the mesh"
     settled = (_e("engine_select", "stage"), _e("engine_select", "note", text="Mesh engine: Hex core"))
     assert RR.step_of(_log(reading[0], *settled, reading[1]))["doing"] == line
     assert RR.step_of(_log(reading[0], *settled, reading[1], *begun))["name"] == "Designing the mesh"
+
+
+def test_the_first_step_is_a_check_or_a_repair_only_once_one_speaks():
+    """A run that asked for no repair reads the part there; the page's row takes its name by the same rule (render/stage)."""
+    start = (_e("geometry_admission", "stage"), _e("engine_select", "note", text="Mesh engine: Hex core"))
+    looks = _e("repair", "repair_progress", progress={"stage": "checking", "text": "Checking your CAD"})
+    found = _e("repair", "repair_progress", progress={"stage": "checking", "text": "Found 2 problems to fix", "problem_total": 2})
+    again = _e("repair", "repair_progress", progress={"stage": "checking", "text": "Checked again: no new problems"})
+    for log, name in ((start, "Reading your part"), ((*start, looks), "Checking your CAD"), ((*start, looks, found), "Repairing your CAD"),
+                      ((*start, looks, found, again), "Repairing your CAD"),
+                      ((*start, _e("repair", "note", text="The repair check found nothing to fix")), "Checking your CAD")):
+        assert RR.step_of(_log(*log))["name"] == name, name
+    src = PAGE.read_text(encoding="utf-8")
+    assert re.search(r'export const CHECKS = "([^"]+)", REPAIRS = "([^"]+)"', src).groups() == (RR.CHECKS, RR.REPAIRS)
 
 
 def test_a_late_line_of_an_earlier_step_does_not_take_the_run_back():

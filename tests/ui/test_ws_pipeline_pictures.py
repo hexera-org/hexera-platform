@@ -50,7 +50,7 @@ def _slots(live):
     """every picture slot: [node, member, state, left, width, height, border style, has a picture]"""
     return live.evaluate(f"""[...{PANE}.querySelectorAll('.wpl-pic')].map((s) => {{ const r = s.getBoundingClientRect();
       return [s.dataset.node, s.dataset.member || null,
-              s.classList.contains('is-empty') ? 'dashed' : s.classList.contains('is-none') ? 'skipped' : 'box',
+              s.classList.contains('is-empty') ? 'dashed' : 'box',
               Math.round(r.left), Math.round(r.width), Math.round(r.height), getComputedStyle(s).borderTopStyle,
               !!s.querySelector('img.sp-part'), getComputedStyle(s).boxShadow]; }})""")
 
@@ -76,13 +76,12 @@ def _select(live, node):
 def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
     _open(live, base_url, size=size)
     got = _pictured(live, 8, "the build's pictures")
-    # every step that ran has a picture: CAD in, Check and the delivered fix round by their stored views, the first
-    # try's Surface / Volume / Quality and Opus's review of it by that round's own light views (render/stage_views);
-    # Export ships the delivered mesh, so it is pictured by the fix round's view; each picture fills its slot
-    assert sorted({g[0] for g in got}) == ["cad", "check", "export", "fix:b2", "quality", "review", "surface",
-                                           "volume"], got
-    srcs = live.evaluate(f"""['fix:b2', 'export'].map((n) => {PANE}.querySelector(`.wpl-pic[data-node="${{n}}"] img.sp-part`).src)""")
-    assert srcs[0] == srcs[1], "export is not the delivered fix round's picture"
+    # every step that ran has a picture: CAD in by its stored view; Surface, Volume, Quality, the fix and the last review by the
+    # mesh that was handed over; the first review by the light view of the mesh it looked at (render/stage_views);
+    # Export ships the delivered mesh, so it is pictured by it too; each picture fills its slot
+    assert sorted({g[0] for g in got}) == ["cad", "export", "fix:b2", "quality", "review", "review:last", "surface", "volume"], got
+    srcs = live.evaluate(f"""['quality', 'export'].map((n) => {PANE}.querySelector(`.wpl-pic[data-node="${{n}}"] img.sp-part`).src)""")
+    assert srcs[0] == srcs[1], "export is not pictured by the mesh it hands over"
     # a finished build: a step without a picture shows no frame at all (a dashed slot means "still to come"), and every
     # slot is the picture's own box
     slots = _slots(live)
@@ -99,7 +98,7 @@ def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
     live.evaluate("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
     live.evaluate("new Promise((r) => setTimeout(r, 400))")
     st = _select(live, "volume")
-    # build b1's volume mesh was remade by the fix round, and its own cut was kept: the stack shows that round's
+    # (the step shows the mesh that was handed over, and says nothing of another)
     assert st["from"] == "", st
     _shoot(live, f"step_selected_volume_{size[0]}x{size[1]}.png")
     assert_clean(live, "the Pipeline's pictures")
@@ -109,8 +108,8 @@ def test_idle_and_volume_selected_draw_the_real_part(live, base_url, size):
 def test_running_has_a_picture_of_each_finished_step(live, base_url, size):
     _open(live, base_url, graph=running_graph(), builds=[{"number": 14, "status": "building"}], size=size)
     live.wait_for(f"{PANE}.querySelector('.wpl-step.is-running')", what="the running step")
-    got = _pictured(live, 3, "the finished steps' pictures")
-    assert sorted({g[0] for g in got}) == ["cad", "check", "surface"], got
+    got = _pictured(live, 2, "the finished steps' pictures")
+    assert sorted({g[0] for g in got}) == ["cad", "surface"], got
     # the step still running waits in a dashed slot; each finished one shows its picture (Areen, 21 Dec)
     slots = _slots(live)
     dashed = {x[0] for x in slots if x[2] == "dashed"}
@@ -194,7 +193,7 @@ def test_a_familys_mesh_is_pictured_whole(live, base_url, size):
                   what="the family in the tree")
     # Fine, the newest finished: every step that ran is pictured, in one box size, with no dashed slot
     got = _pictured(live, 6, "Fine's pictures")
-    assert {"cad", "check", "volume"} <= {x[0] for x in got}, got
+    assert {"cad", "surface", "volume"} <= {x[0] for x in got}, got
     slots = _slots(live)
     assert not [x for x in slots if x[2] == "dashed"], slots
     _one_box(slots)

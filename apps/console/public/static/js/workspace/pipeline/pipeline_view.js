@@ -1,7 +1,8 @@
 // Responsibility: The Pipeline view (v3, "the spine"): what the shown build really did, as one vertical spine of its
 //                 stages read top to bottom from the server's build graph (application/build_graph.py) - each step with
 //                 a small picture of the part at that stage, its name and time, its tool, its key number, and a thin bar
-//                 of its real share of the build's time; a fix round is a dashed loop back up the spine. While the build
+//                 of its real share of the build's time; a fix stands under the step it is for, with what was wrong, why
+//                 this one and what came of it, and its line leads back to that step. While the build
 //                 runs: done steps tick with their numbers, the running step shows its real sub-steps against the one
 //                 clock, no finish estimate, and only the CAD stages have pictures (no mesh until it is done). A family
 //                 is one spine with "N of M" per step and a small picture per mesh. A click on a step slides the spine
@@ -11,7 +12,7 @@
 //             content only through step_panel.js (both owned by other slices, injectable for tests); the chip only
 //             through setContext. A value the graph does not hold is left out, never guessed.
 import * as stagePics from "./stage_pictures.js";
-import { plain, stepPanel as defaultStepPanel } from "./step_panel.js";
+import { RESULT, plain, stepPanel as defaultStepPanel } from "./step_panel.js";
 import { WITH_MESH, statusRole, statusWord, stepTime } from "../frame/format.js";
 import { buildName } from "../builds/picker.js";
 import { createTree, setTreeFile, setTreeShown } from "../builds/tree.js";
@@ -73,7 +74,7 @@ const plural = (n, one, many) => `${count(n)} ${n === 1 ? one : many}`;
 /** "gmsh 4.15.2 · Frontal-Delaunay": the tool as the graph names it, with the algorithm this stage ran. */
 export function toolWords(node) {
   const t = node && node.tool;
-  if (!t || !t.name || node.kind === "check") return "";      // (the check is Hexera's own: its version is in Details)
+  if (!t || !t.name || node.kind === "check" || node.kind === "review") return "";     // (Hexera's own check, and Opus: named already)
   const parts = [`${t.name}${t.version ? ` ${t.version}` : ""}`];
   if (node.kind === "cad" && t.occ_version) parts.push(`OpenCASCADE ${t.occ_version}`);
   if (node.kind === "surface" && t.surface_algorithm) parts.push(t.surface_algorithm);
@@ -89,6 +90,30 @@ function elementWords(node) {
   return s;
 }
 
+/** Which mesh a step's numbers are of, where the run made more than one: "After Fix 2", "First mesh". */
+export function meshWords(node) {
+  const m = (node && node.mesh) || "";
+  return !m || /^first/i.test(m) ? m : `After ${m}`;
+}
+
+/** What a mesh has open, in a few words: "1.2 mm on the tube: asked 1.2 mm, built 0.794 mm; and 1 more". */
+function openWords(node) {
+  const open = (node.open || []).filter((o) => o && o.says);
+  const said = open.slice(0, 2).map((o) => {
+    const much = o.much || (isNum(o.value) ? (Number.isInteger(o.value) ? count(o.value) : dec(o.value)) : "");
+    return o.says + (much ? `: ${much}` : "");
+  });
+  return said.join("; ") + (open.length > 2 ? `; and ${open.length - 2} more` : "");
+}
+
+/** "15 layers · 98.8 % of those asked": the wall layers as built. */
+function layerWords(node) {
+  const d = node.detail || {}, every = (d.shares || {}).every_pct;
+  return [isNum(d.built) ? `${dec(d.built)} ${d.built === 1 ? "layer" : "layers"}` : "",
+    isNum(every) ? `on ${dec(every)} % of the wall` : isNum(d.cover_pct) ? `${dec(d.cover_pct)} % of those asked` : ""]
+    .filter(Boolean).join(" \u00b7 ");
+}
+
 /** The check's pass count over the checks that were judged: {passed, of} or null. */
 function passCount(node) {
   const cs = (node.checks || []).filter((c) => c && isNum(c.passed));
@@ -99,10 +124,6 @@ function passCount(node) {
 /** The step's one key line: {text, role?}. Empty text when the graph has nothing to say. */
 export function keyOf(node) {
   const k = node.kind;
-  if (node.status === "skipped") {
-    const n = (node.skipped || {}).check_errors;
-    return { text: isNum(n) ? `${plural(n, "check problem", "check problems")} kept` : "" };
-  }
   if (k === "cad") {
     const b = outOf(node, "bodies"), f = outOf(node, "faces");
     return { text: [isNum(b) ? plural(b, "body", "bodies") : "", isNum(f) ? plural(f, "face", "faces") : ""]
@@ -111,20 +132,25 @@ export function keyOf(node) {
   if (k === "check") {
     const cs = (node.checks || []).filter((c) => c && c.name);
     if (cs.length) return { text: plain(cs.map((c) => c.name).join(", ")) };
-    return { text: outOf(node, "clean") === true ? "clean" : "" };
+    return { text: "" };
   }
   if (k === "surface") {
     const t = outOf(node, "surface_triangles"), q = outOf(node, "surface_quads");
     return { text: [isNum(t) && t > 0 ? plural(t, "triangle", "triangles") : "", isNum(q) && q > 0 ? plural(q, "quad", "quads") : ""]
       .filter(Boolean).join(", ") };
   }
-  if (k === "volume" || k === "fix" || k === "layers") return { text: elementWords(node) };
+  if (k === "fix") return { text: (node.fix || {}).name || "" };
+  if (k === "volume") return { text: elementWords(node) };
+  if (k === "layers") return { text: layerWords(node) };
   if (k === "quality") {
     const pc = passCount(node);
     if (!pc) return { text: "" };
     return { text: `${pc.passed} of ${pc.of} pass`, role: pc.passed === pc.of ? "ok" : null };
   }
-  if (k === "review") return { text: (node.review || {}).summary || "" };
+  if (k === "review") {
+    const c = node.handed;
+    return { text: [meshWords(node), c ? `${c.passed} of ${c.of} pass` : ""].filter(Boolean).join(" \u00b7 ") };
+  }
   if (k === "export") {
     const files = (node.outputs || []).filter((o) => o && o.label);
     return { text: files.map((o) => (/\((\.[a-z0-9]+)\)/i.exec(o.label) || [])[1] || (o.key === "report" ? "report" : o.label))
@@ -154,21 +180,34 @@ export function linesOf(node) {
     }
   } else if (k === "check") {
     for (const l of (node.log || []).slice(0, 2)) if (l && l.text) out.push(l.text);
-  } else if (k === "repair" && node.status !== "skipped") {
+  } else if (k === "repair") {
     for (const l of (node.log || []).slice(0, 2)) if (l && l.text) out.push(l.text);
-  } else if (k === "surface" || k === "fix") {
+  } else if (k === "fix") {
+    const f = node.fix || {};
+    out.push(...[f.wrong, f.why].filter(Boolean));
+  } else if (k === "surface") {
     const s = sizeWords(node.inputs);
     if (s) out.push(s);
+    if (node.mesh) out.push(meshWords(node));
+  } else if (k === "far_field") {
+    const b = (node.detail || {}).box_mm, flow = ((node.inputs || []).find((i) => i.key === "flow") || {}).value;
+    if (Array.isArray(b) && b.length === 6 && b.every(isNum)) out.push(`${dec(b[3] - b[0])} \u00d7 ${dec(b[4] - b[1])} \u00d7 ${dec(b[5] - b[2])} mm`);
+    if (flow && typeof flow.direction === "string") out.push(`Flow ${flow.direction}`);
+  } else if (k === "volume" || k === "layers") {
+    if (node.mesh) out.push(meshWords(node));
   } else if (k === "quality") {
+    if (node.mesh) out.push(meshWords(node));
     const q = outOf(node, "quality"), under = outOf(node, "under_floor"), floor = outOf(node, "floor");
     const worst = q && isNum(q.min) ? `worst ${dec(q.min)}` : "";
     const below = isNum(under) && isNum(floor) ? `${count(under)} under ${dec(floor)}` : "";
     if (worst || below) out.push([worst, below].filter(Boolean).join(" \u00b7 "));
-    const failed = [...new Set((node.checks || []).filter((x) => x && x.result === "failed" && x.name).map((x) => x.name))];
+    const failed = [...new Set((node.checks || []).filter((x) => x && x.result === "failed" && x.name).map((x) => x.row || x.name))];
     for (const name of failed.slice(0, 2)) out.push(`! ${name}`);
   } else if (k === "review") {
-    const dcs = node.decision;
-    if (dcs && dcs.why) out.push(`${dcs.action === "rebuild" ? "\u21ba " : ""}${dcs.why}`);
+    // (what it found, and what it decided: its whole review stands in the panel)
+    const off = openWords(node), dcs = node.decision || {}, said = (node.review || {}).summary;
+    if (off) out.push(`Still open: ${off}`);
+    if (dcs.why) out.push(`${dcs.action === "rebuild" ? "\u21ba " : ""}${dcs.why}`); else if (said) out.push(said);
   } else if (k === "export") {
     const s = (node.outputs || []).map((o) => bytes(o && o.bytes)).filter(Boolean);
     if (s.length) out.push(s.join(" \u00b7 "));
@@ -176,9 +215,8 @@ export function linesOf(node) {
   return out;
 }
 
-/** The name's time: "48 s", "skipped", or nothing. */
+/** The name's time: "48 s", or nothing. */
 function timeOf(node) {
-  if (node.status === "skipped") return "skipped";
   return isNum(node.seconds) ? stepTime(Math.max(1, node.seconds)) : "";
 }
 
@@ -386,7 +424,7 @@ export function createPipelineView(deps) {
     if (going) tick();
     // a step that has ended and whose picture, or Opus's view of it, is still on its way: asked for again
     const waits = S.graph.nodes.some((n) => PICTURED.has(n.kind) && (n.status === "done" ? !(n.views || []).length || !n.look
-      : (n.status === "failed" || n.status === "tried") && !(n.views || []).length));
+      : ["failed", "tried", "stopped"].includes(n.status) && !(n.views || []).length));
     S.beats = (S.beats || 0) + 1;
     if (waits && S.beats % (going ? 5 : 10) === 0) refreshSoon(0);
     if (!going || !run) return;
@@ -448,7 +486,7 @@ export function createPipelineView(deps) {
       }
     } else {
       const word = statusWord(g.status);
-      status.title = "";
+      status.title = openWords(g.nodes.findLast((x) => x.kind === "review") || {});      // (what the concern is: said in that row)
       status.dataset.role = statusRole(g.status);
       status.append(h("i", { class: "wpl-dot" }), word);
       status.hidden = !word;
@@ -468,7 +506,8 @@ export function createPipelineView(deps) {
   }
 
   function subRows(node, live) {
-    const steps = (node.steps || []).filter((s) => s && (s.label || s.key));
+    // (a fix's row is its words: of its sub-steps only the one at work)
+    const steps = (node.steps || []).filter((s) => s && (s.label || s.key) && (node.kind !== "fix" || s.status === "running"));
     if (!steps.length) return null;
     return h("ul", { class: "wpl-sss" }, steps.map((s) => {
       const running = s.status === "running";
@@ -479,14 +518,16 @@ export function createPipelineView(deps) {
     }));
   }
 
-  /** A step's marker: a hexagon with a core. The core says done, the ring alone waiting or skipped. */
+  /** A step's marker: a hexagon with a core. The core says done, the ring alone waiting. */
   function markOf(node, live) {
     const st = node.status;
-    const how = st === "running" ? "is-run" : st === "waiting" ? "is-todo" : st === "skipped" ? "is-skip"
-      : st === "failed" ? "is-bad" : live && st === "done" ? "is-tick" : st === "done" ? "is-done" : "";
+    const how = st === "running" ? "is-run" : st === "waiting" ? "is-todo"
+      : st === "failed" ? "is-bad" : st === "stopped" ? "is-stop" : st === "tried" ? "is-tried"
+      : live && st === "done" ? "is-tick" : st === "done" ? "is-done" : "";
     const g = sv("svg", { viewBox: "0 0 18 18" });
     sv("path", { class: "wpl-hex", pathLength: 6, d: "M9 1.5 15.5 5.25V12.75L9 16.5 2.5 12.75V5.25Z" }, g);
-    if (how === "is-tick") sv("path", { class: "wpl-hex-tick", d: "M6 9.2 8.2 11.4 12.2 6.9" }, g);
+    const drawn = { "is-tick": "M6 9.2 8.2 11.4 12.2 6.9", "is-stop": "M6.2 9H11.8", "is-tried": "M6.8 6.8 11.2 11.2M11.2 6.8 6.8 11.2" }[how];
+    if (drawn) sv("path", { class: "wpl-hex-tick", d: drawn }, g);
     else if (["is-done", "is-run", "is-bad"].includes(how)) sv("path", { class: "wpl-hex-core", d: "M9 5.4 12.1 7.2V10.8L9 12.6 5.9 10.8V7.2Z" }, g);
     return h("span", { class: `wpl-mk ${how}`.trim(), "aria-hidden": "true", title: node.label }, g);
   }
@@ -497,36 +538,38 @@ export function createPipelineView(deps) {
     const todo = st === "waiting";
     const time = timeOf(node);
     const key = keyOf(node);
-    const tool = st === "skipped" ? ((node.skipped || {}).why || "") : toolWords(node);
+    const told = node.kind === "fix" || node.kind === "review";        // (a row of sentences: whole, under its name)
+    const tool = node.kind === "fix" ? "" : toolWords(node);
     const tx = h("div", { class: "wpl-tx" },
       h("div", { class: "wpl-n" }, h("b", { class: "wpl-name" }, node.label || cap(node.kind)),
+        told && key.text ? h("span", { class: "wpl-fixname" }, key.text) : null,
         time ? h("span", { class: "wpl-time" }, time)
           : st === "running" && node.started_at ? h("span", { class: "wpl-time", "data-since": node.started_at }) : null),
       !todo && tool ? h("div", { class: "wpl-tool", title: tool }, tool) : null,
-      !todo && key.text ? h("div", { class: "wpl-key", "data-role": key.role || null, title: key.text }, key.text) : null,
+      !todo && key.text && !told ? h("div", { class: "wpl-key", "data-role": key.role || null, title: key.text }, key.text) : null,
       st === "running" ? h("div", { class: "wpl-key wpl-nomesh" }, "running") : null);
     const mid = h("div", { class: "wpl-mid" });
     if (!todo) {
       // the bar: this step's real share of the build's time (a finished single build only: nothing is estimated)
-      if (!live && isNum(node.seconds) && isNum(g.seconds) && g.seconds > 0 && st !== "skipped") {
+      if (!live && isNum(node.seconds) && isNum(g.seconds) && g.seconds > 0) {
         const share = Math.min(1, node.seconds / g.seconds);
         mid.append(h("div", { class: "wpl-bar", "data-share": share.toFixed(4), title: `${Math.round(share * 100)} % of the build's time` },
           h("i", { style: `width:${Math.max(share * 100, 0.6).toFixed(2)}%` })));
       }
-      for (const l of linesOf(node)) mid.append(h("div", { class: "wpl-line", title: l }, l));
-      // the mesher's own sub-steps: rows against the clock on the step at work, one quiet line on a finished one
-      if (st === "running") {
-        const rows = subRows(node, live);
-        if (rows) mid.append(rows);
-      } else {
-        const said = (node.steps || []).filter((x) => x && (x.label || x.key))
-          .map((x) => `${x.label || cap(x.key)}${isNum(x.seconds) ? ` ${stepTime(Math.max(1, x.seconds))}` : ""}`);
-        if (said.length) mid.append(h("div", { class: "wpl-said", title: said.join("\n") }, said.join(" \u00b7 ")));
+      if (node.stopped) mid.append(h("div", { class: "wpl-line wpl-stop" }, node.stopped));
+      for (const l of linesOf(node)) mid.append(h("div", { class: "wpl-line", title: told ? null : l }, l));
+      const came = node.result || {};
+      if (RESULT[came.state]) {
+        mid.append(h("div", { class: "wpl-line wpl-came" }, h("b", { "data-state": came.state }, RESULT[came.state]),
+          came.says ? ` \u00b7 ${came.says}` : ""));
       }
+      // the mesher's own sub-steps, on the step at work only: a finished one says what came out of it (they stay in its panel)
+      const rows = st === "running" ? subRows(node, live) : null;
+      if (rows) mid.append(rows);
     }
-    const pic = h("div", { class: `wpl-pic ${slotClass(st, isLive())}`, "data-node": node.id });
+    const pic = h("div", { class: `wpl-pic ${slotClass(isLive())}`, "data-node": node.id });
     const words = [node.label, time, tool, key.text].filter(Boolean).join(", ");
-    return h("li", { class: `wpl-step is-${st || "none"}`, "data-node": node.id, "data-i": i, tabindex: 0, role: "button",
+    return h("li", { class: `wpl-step is-${st || "none"}${told ? " is-told" : ""}`, "data-node": node.id, "data-i": i, tabindex: 0, role: "button",
                      "aria-label": words, "aria-expanded": "false", "aria-controls": "wpl-pop" },
       pic, markOf({ ...node, status: st }, live), tx, mid);
   }
@@ -540,8 +583,7 @@ export function createPipelineView(deps) {
   /** a picture slot with no picture: while the build is at work every step waits in a dashed slot, done or not (a mesh
    *  is shown only once the build is done; the CAD stages' pictures replace theirs); on a finished or failed build it
    *  is an empty box of the same size (the spine stays aligned), never a frame */
-  function slotClass(st, running) {
-    if (st === "skipped") return "is-none";
+  function slotClass(running) {
     return running ? "is-empty" : "is-blank";
   }
 
@@ -571,7 +613,7 @@ export function createPipelineView(deps) {
   async function fillPictures() {
     const g = S.graph, my = S.seq;
     // (a step that waits has none but the place its build stopped at)
-    const allowed = (graph, node) => node && node.status !== "skipped" && node.status !== "running"
+    const allowed = (graph, node) => node && node.status !== "running"
       && (node.status !== "waiting" || (node.views || []).length > 0);
     const place = (slot, pic) => {
       if (!slot || !pic || !pic.el) return;
@@ -586,7 +628,7 @@ export function createPipelineView(deps) {
       const r = slot.getBoundingClientRect();
       return r.width > 0 && r.height > 0 ? { width: Math.round(r.width), height: Math.round(r.height) } : null;
     };
-    const sz = sizeOf(".wpl-pic:not(.is-none)");
+    const sz = sizeOf(".wpl-pic");
     const slotOf = (node) => list.querySelector(`.wpl-pic[data-node="${CSS.escape(node.id)}"]`);
     const keyOf = (node) => JSON.stringify([S.sid, S.n, node.id, (node.views || []).map((v) => v.url.replace(/[?&](X-|sig|Expires).*$/i, "")), node.look, sz]);
     const due = [];
@@ -607,8 +649,8 @@ export function createPipelineView(deps) {
     }
   }
 
-  /** The spine, one straight line from step to step (dashed after the running one), and the return track: every fix
-   *  round leaves the spine to the left and joins ONE line back up to the mesh it remade. */
+  /** The spine, one straight line from step to step (dashed after the running one), and the return tracks: every fix
+   *  leaves the spine to the left and goes back up to the step it is for. */
   function drawLines() {
     if (!S.el || !S.graph || !list.isConnected) return;
     const base = pipe.getBoundingClientRect(), top = base.top - pipe.scrollTop;
@@ -628,15 +670,15 @@ export function createPipelineView(deps) {
                    class: `wpl-spine${firstTodo > 0 && i >= firstTodo ? " is-todo" : ""}` }, lines);
     }
     const at = (id) => marks.find((m) => m.id === id);
-    const to = at("volume") || at("surface");
-    const loops = (S.graph.edges || []).filter((e) => e.kind === "loop").map((e) => at(e.to)).filter((m) => m && to && m.y > to.y);
-    if (!loops.length) return;
+    const loops = (S.graph.edges || []).filter((e) => e.kind === "loop").map((e) => [at(e.to), at(e.from)]).filter(([m, to]) => m && to && m.y > to.y);
     const lane = X - 24, near = X - 13, R = 8;
-    for (const m of loops) {
+    for (const [m, to] of loops) {
       sv("path", { class: "wpl-loop", "data-from": m.id, "data-to": to.id,
                    d: `M${near} ${m.y}H${lane + R}Q${lane} ${m.y} ${lane} ${m.y - R}V${to.y + R}Q${lane} ${to.y} ${lane + R} ${to.y}H${near}` }, lines);
     }
-    sv("path", { class: "wpl-ah", d: `M${near - 4} ${to.y - 3.5}L${near} ${to.y}L${near - 4} ${to.y + 3.5}` }, lines);
+    for (const to of new Set(loops.map(([, step]) => step))) {
+      sv("path", { class: "wpl-ah", d: `M${near - 4} ${to.y - 3.5}L${near} ${to.y}L${near - 4} ${to.y + 3.5}` }, lines);
+    }
   }
 
   /* ---------------------------------------------------------------- the slide -------------------------------- */
@@ -652,7 +694,7 @@ export function createPipelineView(deps) {
     S.stack = null;
   }
   function fillPanel(node) {
-    const meta = [node.status === "skipped" ? "skipped" : timeOf(node), toolWords(node)]
+    const meta = [node.kind === "fix" || node.kind === "review" ? keyOf(node).text : meshWords(node), timeOf(node), toolWords(node)]
       .filter(Boolean).join(" \u00b7 ");
     popHead.replaceChildren(h("b", { class: "wpl-pop-name" }, node.label || cap(node.kind)),
       h("span", { class: "wpl-pop-meta" }, meta),

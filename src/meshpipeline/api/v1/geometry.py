@@ -127,10 +127,6 @@ class ConfirmIn(BaseModel):
     #: right?" - True keeps the check's reading (the part inside is meshed), False meshes the file as uploaded; left
     #: out, the check's reading stands (application/geometry_confirmation.confirmed_air_region).
     air_region: bool | None = None
-    #: SET BY THE SERVER from the stored check, never taken from the form: which of the set-up the
-    #: user's own words stated (the ground, the flow direction, a yaw angle) and the user kept on the
-    #: form - said in the declaration as theirs (SETUP-1, geometry_confirmation.setup_said).
-    setup_said: str = ""
     #: SET BY THE SERVER from the stored check: what the check told the user about the part that the
     #: plan must carry too - a doubt about what they called it, what a fitting's flow region leaves
     #: out (CHECK-1, CHECK-3; geometry_confirmation.check_said).
@@ -386,7 +382,7 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     if stored is None:
         return {"status": STATUS_NONE}
     # OPUS'S PART (engineer_chat.owns): the marker the naming reads follows the session, and a flow stage drawn under
-    # the other reading - the user's words read by rule, or what Opus set from them (engineer/ws_tools/stage_flow) - is
+    # the other reading - the user's words read by rule, or what Opus set from them (engineer/ws_tools/route_set) - is
     # drawn again from the stored check (geometry_check.sync_opus_stage). Not once a run has started from it.
     _owned = await _opus_reads(session)
     if not _owned:
@@ -1123,7 +1119,7 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     if not body.check_mode and not _owned:
         # FLOW-said: a flow the user stated in words is never replaced by the preview's default, nor declared
         # through the part with its ends unknown - one plain line, the way on in it. Off Opus's part only: Opus
-        # reads "through it" itself, sets the stage's flow (engineer/ws_tools/stage_flow) and asks for the ends
+        # reads "through it" itself, sets the stage's flow (engineer/ws_tools/route_set) and asks for the ends
         from meshpipeline.application.geometry_confirmation import said_flow_held
         held = said_flow_held(body.flow, body.openings, _stored_check, session.messages)
         if held:
@@ -1145,8 +1141,7 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     _leaks = (_stored_check.get("facts") or {}).get("leaks") if body.flow == "internal" and not body.check_mode else None
     _size, _said = leak_closing_answer(_leaks, body.close_leaks_mm)
     body = body.model_copy(update={"close_leaks_mm": _size, "leaks_summary": _said})
-    # WHAT THE USER'S OWN WORDS SET (SETUP-1): the ground, the direction, a yaw - said as theirs
-    from meshpipeline.application.geometry_confirmation import check_said, setup_said
+    from meshpipeline.application.geometry_confirmation import check_said
     # ON OPUS'S PART, WHAT THE STAGE SHOWED (api R1, wave 6): a check not named yet is served drawn again with what Opus
     # set (geometry_check.served_for_opus), so the scout's rule-written part doubt and fitting note never stood on the
     # stage - and the declaration Opus reads never says the check told the user lines it did not
@@ -1154,8 +1149,7 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     if _owned:
         from meshpipeline.application.geometry_check import served_for_opus
         _shown = await asyncio.to_thread(served_for_opus, str(session_id), _stored_check)
-    body = body.model_copy(update={"setup_said": setup_said(body, _shown.get("proposal")),
-                                   "check_said": check_said(body, _shown.get("proposal"))})
+    body = body.model_copy(update={"check_said": check_said(body, _shown.get("proposal"))})
     if body.input_kind == "solid-assembly" and not body.regions:
         # an assembly's regions are the file's, as the check read them: named in the declaration
         facts = (_read_json(check_object_key(str(session_id), "scout.json")) or {}).get("facts") or {}

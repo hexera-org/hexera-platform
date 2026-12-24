@@ -125,7 +125,10 @@ async def test_the_press_on_a_change_card_carries_the_run_it_changes(monkeypatch
     from meshpipeline.application import card_press as CP
     from meshpipeline.application import card_rule as CR
     assert CR.OF_DELIVERED == "of_delivered"
+    from tests.engine_workspaces import with_flow_set
     from tests.unit.agents.intake import kept_part
+
+    from meshpipeline.application import card_form as CF
 
     # the delivered run's session: its upload, the external flow Opus set and planned, the old job on it - the real
     # check (card_press._opus: engineer_chat.owns) says Opus's part, so the press reads no notes
@@ -138,7 +141,8 @@ async def test_the_press_on_a_change_card_carries_the_run_it_changes(monkeypatch
                         AsyncMock(return_value=SimpleNamespace(ok=True, job_id="new-job", message="Started.")))
     ask = CP._Ask(session_id=SID, owner_id="alice", organization_id="", plan="", session_repo=None,
                   db_factory=None, send_change=None)
-    got = await CP._start_plan(ask, session, {"kind": "plan", "data": data, "form": None, "part": {
+    form = CF.plan_form({"engine": "bodyfit", "controls": with_flow_set([]), "card_plan": "Hexahedra."}, purpose="cfd", flow="external")
+    got = await CP._start_plan(ask, session, {"kind": "plan", "data": data, "form": form, "part": {
         "analysis": "external_cfd", "unit": "mm", "scale_to_m": 0.001, "stage": {"flow": "external",
                                                                                 "size_mm": [10, 20, 30]}}})
     assert got["job_id"] == "new-job" and got.get("change_of") == want

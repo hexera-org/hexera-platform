@@ -7,9 +7,12 @@ import { WorkbenchGuard } from "./workbench-guard";
 
 export function Workbench({
   bootJobId,
+  nonce,
   ownerId,
 }: {
   bootJobId: string | null;
+  /** This request's CSP script nonce (src/proxy.ts), for the two inline scripts below. */
+  nonce?: string;
   ownerId: string;
 }) {
   const publicApiBaseUrl = process.env.NEXT_PUBLIC_HEXERA_API_BASE_URL ?? "";
@@ -31,6 +34,7 @@ export function Workbench({
           __html: sessionScript({ bootJobId, ownerId, publicApiBaseUrl }),
         }}
         id="hexera-console-session"
+        nonce={nonce}
       />
 
       <div id="lb">
@@ -118,7 +122,7 @@ export function Workbench({
             <p className="stv-fail">This page did not load in full. Reload it to try again.</p>
           </section>
         </div>
-        <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT }} id="hexera-first-paint" />
+        <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT }} id="hexera-first-paint" nonce={nonce} />
 
         <div id="input-bar">
           <div id="input-inner">

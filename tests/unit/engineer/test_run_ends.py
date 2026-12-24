@@ -16,7 +16,16 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
-from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply, result, session  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402
+    SAID,
+    Recorded,
+    checker_passes,
+    decide,
+    derived,
+    reply,
+    result,
+    session,
+)
 from tests.unit.engineer.test_engineer_review_3 import _Store  # noqa: E402
 
 from meshpipeline.contracts import build_stop as BS  # noqa: E402
@@ -480,7 +489,7 @@ def test_the_closest_mesh_is_asked_for_before_none_and_the_end_says_where_and_wh
 def test_choosing_repair_goes_on_to_the_closest_mesh(world, monkeypatch):
     from meshpipeline.application import card_rule
     monkeypatch.setattr(card_rule, "repair_when_over", lambda *_a: True)
-    eng = Recorded([reply(*FIRST), reply(("fix_spot", {"how": "repair", "why": "two faces cross"})),
+    eng = Recorded([reply(*FIRST), reply(("fix_spot", {**SAID, "how": "repair", "why": "two faces cross"})),
                     reply(decide("rebuild", "another size"), size(5.0), ("build", {})), reply(LOOKS, decide()), reply(decide())], when_empty=REPORT)
     s = world(eng)
     nothing_builds(s, monkeypatch, until=2)

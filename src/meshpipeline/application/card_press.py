@@ -815,7 +815,7 @@ async def _start_plan(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str,
         try:
             run = await asyncio.to_thread(CARD.run_of, row.get("form"), row.get("part") or {})
         except ValueError as exc:
-            raise Refused(NOT_STARTED.format(why=str(exc))) from exc
+            raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
     why, held = await msg.arm_for_press(ask.session_id, ask.owner_id, organization_id=ask.organization_id,
                                         session_repo=ask.session_repo, db_factory=ask.db_factory, plan=run)
     if why or held is None:

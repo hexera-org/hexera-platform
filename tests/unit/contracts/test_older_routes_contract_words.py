@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 
 from meshpipeline.application import final_result as FR
-from meshpipeline.cad import flow_reading as fr
 from meshpipeline.contracts import flow_conditions as FC
 from meshpipeline.contracts import solver_limits as SL
 from meshpipeline.contracts import user_notes as UN
@@ -38,13 +37,6 @@ def test_a_conversation_stored_with_the_old_question_still_counts_as_asked_and_a
         assert UN.answers_now(convo)
         assert UN.answer(convo) == (1, "a finer mesh at the fins")
     assert not UN.asked([{"role": "assistant", "content": "Anything specific about the mesh?"}])
-
-
-# BEFORE THE PLAN STEP: the upload's read of a vehicle on its wheels (geometry_fields.flow_axis_from shows the reason)
-def test_a_vehicle_with_ends_alike_states_the_fact_and_asks_nothing():
-    said = fr.vehicle_said({"supports": 4, "axis": "x", "nose": None})
-    assert "two ends look alike" in said["reason"]
-    _plain(said["reason"])
 
 
 def test_kept_notes_reader_words_are_plain_facts():

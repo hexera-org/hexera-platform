@@ -69,18 +69,6 @@ def test_the_form_spec_carries_what_the_console_needs():
     assert axis["applies"] == "external" and ["unknown", "not sure"] in axis["options"]
 
 
-def test_external_defaults_follow_the_model_when_it_chose_an_axis_and_the_code_otherwise():
-    facts = {"size_mm": [4200.0, 1800.0, 1400.0]}
-    chosen = gf.external_defaults(facts, "-x")
-    assert chosen["flow_axis"] == "-x" and chosen["flow_axis_guessed"] is False
-    assert chosen["reference_length_mm"] == 4200.0
-    guessed = gf.external_defaults(facts, "unknown")
-    assert guessed["flow_axis"] == "+x" and guessed["flow_axis_guessed"] is True
-    assert guessed["extents"] == gf.DEFAULT_EXTENTS and guessed["grounded"] is False
-    tall = gf.external_defaults({"size_mm": [10.0, 300.0, 900.0], "grounded": True}, None)
-    assert tall["flow_axis"] == "+y" and tall["reference_length_mm"] == 300.0 and tall["grounded"] is True
-
-
 # ------------------------------------------------------------------- the declaration ----
 def test_a_body_in_a_flow_declares_its_axis_lengths_and_ground():
     body = ConfirmIn(input_kind="solid-body", flow="external", part="a car", flow_axis="-x",

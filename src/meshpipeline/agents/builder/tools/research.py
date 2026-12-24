@@ -95,11 +95,19 @@ def run_python(workspace: Path, code: str) -> dict:
                 "local numeric computation only - no network I/O, no subprocess, and "
                 "no reading process environment variables.")}
     from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
-    from meshpipeline.sandbox.sandbox_exec import jail_preexec, seccomp_supported
-    if polcfg.RUN_PYTHON_REQUIRE_SANDBOX and not seccomp_supported():
-        return {"error": ("run_python sandbox unavailable on this host (seccomp could "
-                          "not be initialised) and RUN_PYTHON_REQUIRE_SANDBOX is on - "
-                          "refusing to run un-jailed model code.")}
+    from meshpipeline.sandbox.sandbox_exec import jail_preexec, landlock_supported, seccomp_supported
+    # BOTH CONTROLS OR NOTHING (pen test F-01): the network block AND filesystem confinement.
+    _missing = [name for name, ok in (("seccomp", seccomp_supported()),
+                                      ("landlock", landlock_supported())) if not ok]
+    if _missing:
+        if polcfg.RUN_PYTHON_REQUIRE_SANDBOX:
+            logger.error("run_python refused: sandbox control(s) unavailable on this host: %s",
+                         ", ".join(_missing))
+            return {"error": (f"run_python sandbox unavailable on this host ({', '.join(_missing)} "
+                              "could not be initialised) and RUN_PYTHON_REQUIRE_SANDBOX is on - "
+                              "refusing to run un-jailed model code.")}
+        logger.warning("run_python: running with a DEGRADED jail (missing: %s) because "
+                       "RUN_PYTHON_REQUIRE_SANDBOX is off", ", ".join(_missing))
     import os as _os
     _ws_fd = None
     # PROTECTED-FILE INTEGRITY: the jail confines the child to the workspace (rw), so the snippet
@@ -124,11 +132,16 @@ def run_python(workspace: Path, code: str) -> dict:
             _ws_fd = _os.open(str(workspace), _o_path | _os.O_CLOEXEC | _os.O_DIRECTORY)
         except OSError:
             _ws_fd = None
+        if _ws_fd is None and polcfg.RUN_PYTHON_REQUIRE_SANDBOX:
+            logger.error("run_python refused: the workspace could not be opened for Landlock")
+            return {"error": ("run_python could not confine itself to the job workspace and "
+                              "RUN_PYTHON_REQUIRE_SANDBOX is on - refusing to run un-jailed model code.")}
         proc = subprocess.run(
             ["python3", str(f)], cwd=str(workspace),
             capture_output=True, text=True, timeout=15,
             env=scrubbed_subprocess_env(),
             preexec_fn=jail_preexec(require_seccomp=polcfg.RUN_PYTHON_REQUIRE_SANDBOX,
+                                    require_landlock=polcfg.RUN_PYTHON_REQUIRE_SANDBOX,
                                     workspace_fd=_ws_fd),
         )
         _reverted = _restore_protected(workspace, _snap)

@@ -12,8 +12,10 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 #: the steps in the order a run goes through them: (key, the title the page shows)
-ROWS = (("repair", "Checking your CAD"), ("engine", "Choosing the engine"), ("design", "Designing the mesh"),
+ROWS = (("repair", "Reading your part"), ("engine", "Choosing the engine"), ("design", "Designing the mesh"),
         ("build", "Creating the mesh"), ("review", "Reviewing the mesh"))
+#: what the first step is called once the CAD is checked for a repair, and once something is repaired
+CHECKS, REPAIRS = "Checking your CAD", "Repairing your CAD"
 #: which step each backend stage feeds
 STAGE_ROW = {"intake": "repair", "repair": "repair", "geometry_admission": "repair", "engine_select": "engine",
              "builder": "build", "executor": "review", "classifier": "review", "reviewer": "review", "outcome": "review"}
@@ -35,6 +37,17 @@ def moves(e: Mapping[str, Any]) -> bool:
 
 def _starts_build(e: Mapping[str, Any]) -> bool:
     return e.get("type") == "meshing" or (e.get("type") == "narrate" and e.get("kind") == "machine")
+
+
+def _first_title(e: Mapping[str, Any], was: str) -> str:
+    """What the first step is called from this event on: reading the part, until a check or a repair of the CAD speaks (the
+    page's rule: render/stage._repairRow, _repairTitle)."""
+    if e.get("type") == "repair_progress":
+        got = e.get("progress")
+        got = got if isinstance(got, Mapping) else {}
+        mends = bool(got.get("problem_total")) or got.get("stage") not in ("checking", "done", None)
+        return REPAIRS if mends or was == REPAIRS else CHECKS
+    return CHECKS if e.get("type") == "note" and e.get("stage") == "repair" and not was else was
 
 
 def _parsed(events: Iterable[Any]) -> list[Mapping[str, Any]]:
@@ -87,7 +100,7 @@ def step_of(events: Iterable[Any]) -> dict[str, Any]:
     now, since, doing, lane, waits = "", "", "", "", ""
     building = asked = named = opened = begun = False
     attempt: int | None = None
-    again_at = moved = moved_at = up_at = ""
+    again_at = moved = moved_at = up_at = first = ""
     failed: list[str] = []
     sent_back: list[str] = []
 
@@ -102,6 +115,7 @@ def step_of(events: Iterable[Any]) -> dict[str, Any]:
         said_by = str(e.get("stage") or "")
         if typ == "closing":
             continue
+        first = _first_title(e, first)
         if waits and not moves(e):
             up_at, waits = at, ""
         if typ == "attempt":
@@ -150,7 +164,7 @@ def step_of(events: Iterable[Any]) -> dict[str, Any]:
         to(row, at)
         if (line := _live_line(e)) and row == now:
             doing = line
-    out = {"key": now, "name": _TITLE.get(now, ""), "since": since, "doing": doing, "attempt": attempt,
+    out = {"key": now, "name": (first if now == "repair" else "") or _TITLE.get(now, ""), "since": since, "doing": doing, "attempt": attempt,
            "begun_again_at": again_at, "moved": moved, "moved_at": moved_at, "up_at": up_at, "waits": waits,
            "sent_back": [x for x in dict.fromkeys(sent_back) if x]}
     return {k: v for k, v in out.items() if v not in ("", None, [])}

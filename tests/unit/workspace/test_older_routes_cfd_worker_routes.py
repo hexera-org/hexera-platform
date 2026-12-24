@@ -48,13 +48,15 @@ def test_a_study_s_build_round_a_part_gets_the_plan_s_direction_and_reference_le
     make, _name, _check = EP._route_for(tmp_path, "s1", "o", None, "cfd", flow=around, engine=engine)
     route = make(_part(tmp_path))
     assert not hasattr(route, "inside_strategy") and route.state["up_axis"] == "+x"
-    HC.flow_round(tmp_path, route.state)
+    HC.flow_round(tmp_path, route.state, [])
     asked = json.loads((tmp_path / "far_field_request.json").read_text())
-    assert asked == {"flow_axis": "-y", "reference_length_m": 0.25, "up_axis": "+x"}
-    # (a run's own staged request stands)
-    (tmp_path / "far_field_request.json").write_text("{}")
-    HC.flow_round(tmp_path, route.state)
-    assert (tmp_path / "far_field_request.json").read_text() == "{}"
+    assert asked == {"flow_axis": "-y", "reference_length_m": 0.25, "up_axis": "+x"} and "which way" not in HC.not_set(tmp_path, [])
+    far = {"op": "domain", "unit": "lengths", "upstream": 4, "downstream": 9, "sides": 3, "bottom": 3}
+    assert "how far the far field reaches" in HC.not_set(tmp_path, []) and HC.not_set(tmp_path, [far]) == ""
+    # (the plan's own commands stand over what the run staged, whichever mesher reads it)
+    HC.flow_round(tmp_path, route.state, [{"op": "flow", "direction": "+z"}, {"op": "ground", "up": "-x", "on": False}])
+    asked = json.loads((tmp_path / "far_field_request.json").read_text())
+    assert asked == {"flow_axis": "+z", "reference_length_m": 0.25, "up_axis": "-x"}
 
 
 def test_an_engine_that_cannot_mesh_the_flow_leaves_the_worker_on_the_hex_core(tmp_path):

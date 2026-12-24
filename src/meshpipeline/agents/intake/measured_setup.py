@@ -74,9 +74,9 @@ def _symmetry_errors(args: dict, facts: dict, up_axis: str = "") -> list[str]:
     from meshpipeline.engines.ground_plane import floor_of, ground_patch_name
 
     ground = ground_patch_name(_patches(args))
-    # the floor is the box side under the up axis the user confirmed (INS-9); none confirmed is +z up
-    floor = floor_of(up_axis)
-    if ground and all((k, side) == tuple(floor) for k, side in sides):
+    # the floor is the box side under the up axis (INS-9); with none set, nothing can be said of it
+    floor = floor_of(up_axis) if up_axis else ()
+    if ground and floor and all((k, side) == tuple(floor) for k, side in sides):
         return [
             f"patches declare both the ground {ground!r} and the symmetry plane {name!r}, but the "
             "only side of the measured part on a plane through the origin is the bottom it stands "

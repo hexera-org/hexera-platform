@@ -26,13 +26,13 @@ def _by(g: dict) -> dict:
 # ------------------------------------------------------------------------------------------------- one finished build
 def test_a_finished_build_is_its_stages_in_the_order_they_ran():
     g = R.graph()
-    assert [n["id"] for n in g["nodes"]] == ["cad", "check", "repair", "surface", "volume", "quality", "review",
-                                             "fix:b2", "export"]
+    # (Opus's review of the first mesh, the fix it led to, and its last word on the mesh that is handed over; no repair was
+    # chosen, so no check of the CAD and no repair)
+    assert [n["id"] for n in g["nodes"]] == ["cad", "surface", "volume", "quality", "review", "fix:b2", "review:last", "export"]
     assert g["live"] is False and g["seconds"] == 640.0 and "now" not in g
     by = _by(g)
     # the mesher and its own version, as the build recorded them (never a default)
     assert by["volume"]["tool"] == R.GMSH and by["cad"]["tool"] == {"name": "gmsh", "version": "4.15.2", "occ_version": "7.8.1"}
-    assert by["check"]["tool"] == {"name": "clean check", "version": "clean-1"}
     # the mesher's own steps, split by what they are, with their times on one clock
     assert [s["key"] for s in by["surface"]["steps"]] == ["edges", "surface"]
     assert [s["key"] for s in by["volume"]["steps"]] == ["volume", "optimising", "curving", "writing"]
@@ -41,9 +41,9 @@ def test_a_finished_build_is_its_stages_in_the_order_they_ran():
                    "ended_at": "2026-12-21T09:03:21+00:00", "seconds": 113.0, "status": "done", "n": 398112,
                    "unit": "elements", "mesher_seconds": 112.4}
     assert by["surface"]["ended_at"] == by["volume"]["started_at"]
-    # the commands as inputs of the stage they act on; a fix round's inputs are what it changed
-    assert [i["id"] for i in by["surface"]["inputs"]] == ["C1", "C2"]
-    assert [i["id"] for i in by["volume"]["inputs"]] == ["C3", "C6"]
+    # the commands of the mesh handed over, as inputs of the stage they act on; a fix round's inputs are what it changed
+    assert [i["id"] for i in by["surface"]["inputs"]] == ["C1", "C7"]
+    assert [i["id"] for i in by["volume"]["inputs"]] == ["C3", "C6", "C5"]
     assert by["fix:b2"]["inputs"] == [
         {"key": "size", "id": "C7", "value": {"size_mm": 0.6, "where": {"faces": ["F12", "F13"]}}},
         {"key": "optimise", "id": "C5", "value": {"method": "netgen"}}]
@@ -52,29 +52,33 @@ def test_a_finished_build_is_its_stages_in_the_order_they_ran():
 
 def test_checks_carry_their_pass_counts_and_the_delivered_build_the_parts_limits():
     by = _by(R.graph())
-    q = {(c["name"], c["by"]): c for c in by["quality"]["checks"]}
+    # Quality speaks of the mesh handed over, and says which one that is
+    fix = {c["name"]: c for c in by["fix:b2"]["checks"]}
+    assert by["quality"]["checks"] == by["fix:b2"]["checks"] and by["quality"]["mesh"] == "Fix 1"
+    assert fix["0.8 mm on the bolt holes"]["passed"] == 1
+    assert fix["Worst shape"]["by"] == "limits" and fix["Worst shape"]["passed"] == 1
+    assert fix["Product check"]["result"] == "passed"
+    # while that fix was still at work, it was the first mesh's: what it missed, by whose check
+    q = {(c["name"], c["by"]): c for c in _by(R.graph(False))["quality"]["checks"]}
     assert q[("0.8 mm on the bolt holes", "opus")]["passed"] == 1
     assert q[("every element's scaled Jacobian at least 0.1", "product")] | {} == {
         "name": "every element's scaled Jacobian at least 0.1", "value": 0.04, "by": "product", "result": "failed",
         "passed": 0, "of": 1}
-    fix = {c["name"]: c for c in by["fix:b2"]["checks"]}
-    assert fix["Worst shape"]["by"] == "limits" and fix["Worst shape"]["passed"] == 1
-    assert fix["Product check"]["result"] == "passed"
     # the review: its summary, how many of Opus's lines it passed, and the decision after it
     assert by["review"]["review"]["passed"] == 1 and by["review"]["review"]["of"] == 2
     assert by["review"]["decision"]["action"] == "rebuild"
     assert by["review"]["log"] == [{"at": "2026-12-21T09:05:10+00:00",
                                     "text": "Rebuilding with a shape pass at the rib root"}]
     # pictures and bad spots with the build that was delivered
-    assert by["fix:b2"]["pictures"] == [{"url": "/api/v1/parts/s/builds/3/compare/worst.png",
+    assert by["fix:b2"]["pictures"] == [{"url": R.WORST,
                                         "caption": "Rib root, coloured by shape"}]
-    assert by["fix:b2"]["delivered"] is True and "pictures" not in by["quality"]
-    worst = next(o for o in by["quality"]["outputs"] if o["key"] == "worst_elements")
+    assert by["fix:b2"]["delivered"] is True and by["quality"]["pictures"] == by["fix:b2"]["pictures"]
+    worst = next(o for o in _by(R.graph(False))["quality"]["outputs"] if o["key"] == "worst_elements")
     assert worst["value"][0]["at_mm"] == [41.2, 8.0, 12.5]
 
 
 def _checked(shape, tmp_path, **facts) -> dict:
-    """The graph over the product's own clean check of this shape, as a run with the repair off has it."""
+    """The graph over the product's own clean check of this shape, as a run that asked for a repair has it."""
     from OCP.STEPControl import STEPControl_StepModelType, STEPControl_Writer
 
     from meshpipeline.cad.validity import check_cad_file
@@ -83,7 +87,12 @@ def _checked(shape, tmp_path, **facts) -> dict:
     w.Transfer(shape, STEPControl_StepModelType.STEPControl_AsIs)
     w.Write(str(p))
     v = check_cad_file(p).as_dict()
-    return _by(R.graph(check={"facts": {"source_format": "step", "validity": v, **facts}})) | {"v": v}
+    return _by(_mended({"facts": {"source_format": "step", "validity": v, **facts}})) | {"v": v}
+
+
+def _mended(check: dict, trace: dict | None = None) -> dict:
+    """The same build, of a user who asked for the repair before it."""
+    return BG.graph_of(R.build_row(), trace=trace or R.trace(), events=R.events(), check=check, repair=R.REPAIR_ON)
 
 
 def _plate():
@@ -119,13 +128,12 @@ def test_a_part_read_as_a_surface_is_told_as_one_and_its_open_edges_are_no_fault
     assert chk["log"] == [{"text": said}]
     assert not chk.get("checks") and {"key": "clean", "value": True} in chk["outputs"]
     assert chk["detail"]["clean"] is True and not chk["detail"].get("findings")
-    assert not by["repair"]["skipped"].get("check_errors")                # (its outline is no problem kept)
 
 
 def test_an_open_triangle_file_keeps_what_was_found():
     hole = {"code": "open_boundary", "severity": "error", "message": "1 hole in the surface", "count": 1}
     v = {"clean": False, "kind": "triangles", "complete": True, "summary": "The geometry is not clean: 1 hole in the surface", "reasons": [hole]}
-    chk = _by(R.graph(check={"facts": {"source_format": "stl", "solids": 0, "validity": v}}))["check"]
+    chk = _by(_mended({"facts": {"source_format": "stl", "solids": 0, "validity": v}}))["check"]
     assert chk["log"][0]["text"] == v["summary"] and [c["code"] for c in chk["checks"]] == ["open_boundary"]
 
 
@@ -136,46 +144,93 @@ def test_an_assemblys_overlap_is_no_fault_and_a_real_one_is_still_said(tmp_path)
 
     def said(reasons, solids):
         v = {"clean": False, "kind": "brep", "complete": True, "summary": "as it was", "reasons": reasons}
-        chk = _by(R.graph(check={"facts": {"source_format": "step", "solids": solids, "validity": v}}))["check"]
+        chk = _by(_mended({"facts": {"source_format": "step", "solids": solids, "validity": v}}))["check"]
         return chk["log"][0]["text"], [c["code"] for c in chk.get("checks") or []]
-    assert said([overlap], 3) == ("The geometry is clean.", [])
+    assert said([overlap], 3) == ("No problem found so far.", [])
     assert said([overlap, bad], 3) == ("The geometry is not clean: OpenCASCADE finds 1 face(s) invalid", ["invalid_brep"])
     assert said([overlap], 1) == ("as it was", ["bodies_overlap"])
     assert said([flat, bad], 0) == ("The part is read as a flat section. The geometry is not clean: OpenCASCADE finds "
                                     "1 face(s) invalid", ["invalid_brep"])
 
 
-def test_the_check_and_a_skipped_repair_say_what_was_found():
-    by = _by(R.graph())
+@pytest.mark.parametrize("repair", [R.REPAIR_OFF, {"choice": "off"}, None, {"choice": "meshing", "ran": False}])
+def test_with_no_repair_chosen_or_made_neither_the_check_nor_the_repair_is_a_step(repair):
+    """The same on every route, and for a run from before: its job says the repair was off."""
+    for row, trace, check, events in ((R.build_row(), R.trace(), R.CHECK, R.events()),
+                                      ({**R.build_row(), "engine": "snappy"}, R.cfd_trace(), R.CFD_CHECK, R.cfd_events()[4:])):
+        g = BG.graph_of(row, trace=trace, events=events, check=check, repair=repair)
+        ids = [n["id"] for n in g["nodes"]]
+        assert ids[:2] == ["cad", "surface"] and not {"check", "repair"} & set(ids)
+        assert {"from": "cad", "out": "part", "to": "surface", "in": "part"} in g["edges"]
+        assert not {"check", "repair"} & {e[k] for e in g["edges"] for k in ("from", "to")}
+
+
+def test_the_check_before_a_repair_says_what_was_found():
+    by = _by(_mended(R.CHECK))
     assert [(c["code"], c["severity"], c.get("count")) for c in by["check"]["checks"]] == [
         ("open_edges", "error", 2), ("loose_tolerance", "error", 1), ("small_edges", "warning", 6)]
-    assert by["repair"] == {"id": "repair", "kind": "repair", "label": "Repair", "status": "skipped",
-                            "skipped": {"why": "Repair not used; meshing your file as uploaded",
-                                        "by": "request", "check_errors": 3}}
+    assert by["check"]["tool"] == {"name": "clean check", "version": "clean-1"}
+
+
+NOTHING = {"clean": True, "kind": "brep", "complete": True, "summary": "The geometry is clean.", "reasons": []}
+
+
+def test_the_check_says_what_the_repairs_own_inspection_found():
+    """The repair's inspection is the one that decides what is mended, so the step in front of it says its findings."""
+    looked = {"clean": False, "count": 3, "summary": "3 problems in the CAD: 2 gaps between faces; 1 face folded over itself.",
+              "problems": [{"code": "gap", "class": "gaps", "words": "gaps between faces", "count": 2, "where": "F3, F4"},
+                           {"code": "folded_face", "class": "folds", "words": "a face folded over itself", "count": 1, "where": ""}]}
+    chk = _by(_mended({"facts": {"validity": NOTHING, "cad_check": looked}}))["check"]
+    assert chk["log"][0]["text"] == looked["summary"] and {"key": "clean", "value": False} in chk["outputs"]
+    assert [(c["name"], c.get("count")) for c in chk["checks"]] == [("Gaps between faces at F3, F4", 2), ("A face folded over itself", 1)]
+
+
+@pytest.mark.parametrize(("kind", "more", "said"), [
+    ("crossing", {"count": 906}, "A build stopped at meshing the wall: 906 crossing triangles."),
+    ("open", {"spots": 2}, "A build stopped at meshing the wall: 2 places."),
+    ("cells", {"count": 12}, "No problem found so far."),                      # (nothing the CAD is to blame for)
+])
+def test_the_check_never_says_less_than_a_build_of_the_part_has_met(kind, more, said):
+    stop = {"at": "surface", "step": "meshing the wall", "kind": kind, **more}
+    tr = {**R.trace(), "delivered": "b2"}
+    tr["builds"] = [{**tr["builds"][0], "ok": False, "stop": stop}, {**tr["builds"][1], "fix": {}}]
+    check = {"facts": {"validity": NOTHING}}
+    chk = _by(_mended(check, tr))["check"]
+    assert chk["log"][0]["text"] == said and {"key": "clean", "value": kind == "cells"} in chk["outputs"]
+    # Opus has looked at the place: its words are the ones that say it
+    tr["builds"][1]["fix"] = {"wrong": "The two skins of the rib pass through each other at its foot."}
+    chk = _by(_mended(check, tr))["check"]
+    assert (chk["log"][0]["text"] == tr["builds"][1]["fix"]["wrong"]) is (kind != "cells")
 
 
 def test_the_wires_follow_the_nodes_that_are_there():
     edges = [(e["from"], e["out"], e["to"], e["in"], e.get("kind")) for e in R.graph()["edges"]]
-    assert ("cad", "part", "surface", "part", None) in edges          # a skipped repair passes the part on
-    assert ("review", "decision", "fix:b2", "commands", "loop") in edges
+    assert ("cad", "part", "surface", "part", None) in edges
+    assert ("review", "decision", "fix:b2", "commands", "loop") in edges        # back to the review that asked for it
+    assert ("fix:b2", "mesh", "review:last", "mesh", None) in edges
     assert ("fix:b2", "mesh", "export", "mesh", None) in edges          # the delivered build feeds the export
-    assert not any(a == "repair" for a, *_ in edges)
 
 
 def test_a_repair_that_ran_is_its_own_stage_with_its_steps():
     ev = [json.dumps({"type": "repair_progress", "ts": R.iso(s), "progress": {"stage": k, "text": t}})
-          for s, k, t in ((2, "checking", "Checking 3 problems"), (9, "repairing", "Closing 2 open edges"),
-                          (30, "done", "Repaired"))]
+          for s, k, t in ((2, "checking", "Checking your CAD"), (4, "checking", "Found 3 problems to fix"),
+                          (9, "repairing", "Repairing a thin gap — problem 1 of 3"), (30, "done", "Repair finished: 3 of 3 fixed"))]
     repair = {"choice": "meshing", "ran": True, "engine": "v5", "outcome": "repaired", "seconds": 28.0,
               "problems": [{"type": "open_edges", "type_text": "Open edges", "status": "fixed"}],
               "max_change_mm": 0.02, "summary": "Two open edges were closed; the part is the same."}
     g = BG.graph_of(R.build_row(), trace=R.trace(), events=ev + R.events(), check=R.CHECK, repair=repair)
     rep = _by(g)["repair"]
     assert rep["status"] == "done" and rep["tool"] == {"name": "CAD repair", "version": "v5"}
-    assert [s["key"] for s in rep["steps"]] == ["checking", "repairing", "done"]
+    assert [(s["key"], s["label"]) for s in rep["steps"]] == [("checking", "Checking your CAD"), ("repairing", "Repairing what was found")]
     assert rep["steps"][0]["seconds"] == 7.0 and rep["checks"] == [{"name": "Open edges", "result": "fixed"}]
     edges = [(e["from"], e["to"]) for e in g["edges"]]
     assert ("repair", "surface") in edges and ("cad", "surface") not in edges
+    # at work, it says what it is at: the CAD's own words, never a mesher's (there are no cells to check yet)
+    for upto, words in ((1, ["Checking your CAD"]), (2, ["Found 3 problems to fix"]),
+                        (3, ["Checking your CAD", "Repairing a thin gap — problem 1 of 3"])):
+        now = _by(BG.graph_of({"number": 1, "status": "building"}, events=ev[:upto], check=R.CHECK))
+        assert now["repair"]["status"] == "running" and [s["label"] for s in now["repair"]["steps"]] == words
+        assert now["check"]["status"] == "done"
 
 
 # ---------------------------------------------------------------------------------------------------------- live
@@ -276,7 +331,8 @@ def test_a_family_says_how_many_of_its_meshes_finished_each_stage():
     assert lines["0.8 mm on the bolt holes"] == {"name": "0.8 mm on the bolt holes", "passed": 2, "of": 2,
                                                  "by": "opus"}
     floor = [c for c in by["quality"]["checks"] if c["name"].startswith("every element")]
-    assert sorted((c["by"], c["passed"], c["of"]) for c in floor) == [("opus", 0, 2), ("product", 0, 2)]
+    # (the finished one's last count, and the one so far of the mesh that is being mended)
+    assert sorted((c["by"], c["passed"], c["of"]) for c in floor) == [("opus", 1, 2), ("product", 0, 1)]
     assert by["volume"]["tool"] == R.GMSH
     without = BG.family_of({"id": "st_9", "kind": "study"}, rows[:1])
     assert without["of"] == 1                          # no budget on record: the meshes it has
@@ -432,7 +488,7 @@ def test_the_build_graph_endpoint(client, fake_ledger):
     got = client.get(f"/api/v1/parts/{SID}/builds/{n}/graph")
     assert got.status_code == 200, got.text
     g = got.json()
-    assert [x["id"] for x in g["nodes"]][:4] == ["cad", "check", "repair", "surface"] and g["build"] == n
+    assert [x["id"] for x in g["nodes"]][:3] == ["cad", "surface", "volume"] and g["build"] == n
     assert client.read == ["4f1c0e2a-0000-4000-8000-000000000003"]
     by = {x["id"]: x for x in g["nodes"]}
     assert by["cad"]["views"] == [{"kind": "cad_skin", "url": f"/api/v1/geometry/{SID}/check/skin"}]
@@ -500,7 +556,9 @@ def test_a_step_that_a_fix_got_through_is_green_and_says_so():
     refs = {"round_surface@b2": "/b2/surface"}
     by = _by(BG.graph_of({**R.build_row(), "status": "passed"}, trace=tr, views=refs))
     for step in ("surface", "far_field", "volume", "layers"):
-        assert by[step]["status"] == "done" and by[step]["went_through"] == "b2", step
+        # (a step the first build never came to is the second build's own)
+        assert by[step]["status"] == "done" and "b2" in (by[step].get("went_through"), by[step]["build"]), step
+    assert by["layers"]["build"] == "b2" and by["volume"]["went_through"] == "b2" and "stopped" not in by["volume"]
     assert [ln["text"] for ln in by["volume"]["log"]][-2:] == [
         "the fill could not close at the tip", "The first try stopped here. Fix 1 went through it."]
     assert "failed" not in {n.get("status") for n in by.values()}
@@ -510,9 +568,21 @@ def test_a_step_that_a_fix_got_through_is_green_and_says_so():
 
 def test_while_it_is_being_fixed_nothing_is_red_and_what_was_finished_stays_finished():
     by = _by(BG.graph_of({**R.build_row(), "status": "building"}, trace=_stopped_in_the_fill(delivered=None, done=False)))
-    assert [by[k]["status"] for k in ("surface", "far_field", "volume", "layers")] == ["done", "done", "waiting", "waiting"]
+    assert [by[k]["status"] for k in ("surface", "far_field", "volume", "layers")] == ["done", "done", "stopped", "waiting"]
+    assert by["volume"]["stopped"] == "The build stopped here."          # (an older record: it says only that)
     by = _by(BG.graph_of({**R.build_row(), "status": "building"}, trace=_stopped_in_the_fill(False, delivered=None, done=False)))
     assert by["fix:b2"]["status"] == "tried" and "failed" not in {n.get("status") for n in by.values()}
+
+
+def test_a_fix_whose_record_does_not_say_where_it_stopped_blames_no_later_step():
+    """It was made for the step the first build stopped at: that one failed, and the steps after it were never reached."""
+    tr = _stopped_in_the_fill(delivered=None)
+    tr["builds"][0].update(steps=tr["builds"][0]["steps"][:1], stop={"at": "surface", "step": "the surface mesh", "kind": "crossing", "count": 4})
+    tr["builds"].append({**tr["builds"][0], "id": "b2", "started_at": R.at(100), "ended_at": R.at(140), "steps": [], "stop": None, "error": "again"})
+    by = _by(BG.graph_of({**R.build_row(), "status": "not_delivered"}, trace=tr))
+    assert [by[k]["status"] for k in ("surface", "volume", "layers")] == ["failed", "waiting", "waiting"]
+    assert by["surface"]["stopped"] == "Stopped at the surface mesh: 4 crossing triangles." and "stopped" not in by["volume"]
+    assert by["fix:b2"]["fixes"] == "surface" and by["fix:b2"]["result"] == {"state": "not_solved", "says": "The build stopped again."}
 
 
 def test_a_step_is_red_only_where_the_run_ended():
@@ -535,13 +605,13 @@ def test_a_step_shows_its_own_picture_and_the_step_that_stopped_shows_where():
     # while Opus is at it: the same, on the step that waits for it
     got = seen(status="building", delivered=None, done=False)
     assert got["surface"] == ["/b1/round_surface"] and got["volume"] == ["/b1/stopped_at"] and not got["layers"]
-    # a second build that stopped earlier: the place on its own step, and on the step the run ended in
+    # a second build that stopped earlier: the place on its own step and on the step it stopped at; the first keeps its own
     got = seen(False, delivered=None)
-    assert got["fix:b2"] == ["/b2/stopped_at"] and got["surface"] == ["/b2/stopped_at"] and not got["volume"]
-    # a build that went through: no step shows a stop any more, and the first build's surface stays its own
+    assert got["fix:b2"] == ["/b2/stopped_at"] and got["surface"] == ["/b2/stopped_at"] and got["volume"] == ["/b1/stopped_at"]
+    # a build that went through: no step shows a stop any more, and every picture is of the mesh that was handed over
     got = seen(True, status="passed", delivered="b2", refs={k: u for k, u in refs.items() if k != "stopped_at@b2"})
     assert not [u for us in got.values() for u in us if "stopped_at" in u]
-    assert "/b1/round_surface" in got["surface"] and "/b1/round_surface" not in got["volume"]
+    assert "/b2/round_surface" in got["surface"] and not [u for us in got.values() for u in us if u.startswith("/b1/")]
 
 
 def test_only_the_build_after_a_stop_or_a_miss_is_a_fix_and_only_the_first_to_get_through_is_named():
@@ -558,9 +628,9 @@ def test_only_the_build_after_a_stop_or_a_miss_is_a_fix_and_only_the_first_to_ge
     assert by["fix:b2"]["label"] == "Fix 1" and by["fix:b3"]["label"] == "Change 1"
     assert by["volume"]["log"][-1] == {"text": "The first try stopped here. Fix 1 went through it."}
     for step in ("surface", "far_field", "volume", "layers"):
-        assert by[step]["status"] == "done" and by[step]["went_through"] == "b2", step
-    # (the step shows the build that got through it; the finished mesh is the delivered build's own)
-    assert [v["url"] for v in by["surface"]["views"]] == ["/b2/surface"]
+        assert by[step]["status"] == "done" and by[step]["build"] == "b3", step
+    # (the step shows the mesh that was handed over)
+    assert [v["url"] for v in by["surface"]["views"]] == ["/mesh", "/b3/surface"]
     assert "/mesh" in [v["url"] for v in by["fix:b3"]["views"]]
     # while the third is still being made, nothing about the second changes
     going = {**tr, "delivered": None, "done": False, "builds": [*tr["builds"][:2], {**third, "ok": None, "ended_at": None}]}

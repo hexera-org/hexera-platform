@@ -58,7 +58,7 @@ START = [{"t": 0, "type": "stage", "stage": "engine_select"},
          {"t": 2, "type": "stage", "stage": "repair"},
          {"t": 7, "type": "repair_progress", "stage": "repair", "step": "checking", "text": "Checking your CAD"}]
 ROWS = ["repair", "engine", "design", "build", "review"]
-NAMES = {"Checking your CAD": "repair", "Repairing your CAD": "repair", "Choosing the engine": "engine",
+NAMES = {"Reading your part": "repair", "Checking your CAD": "repair", "Repairing your CAD": "repair", "Choosing the engine": "engine",
          "Designing the mesh": "design", "Creating the mesh": "build", "Reviewing the mesh": "review"}
 ENGINE = {"type": "note", "stage": "engine_select", "tone": "info",
           "text": "Mesh engine: Tetrahedral mesh - the part has curved faces a block mesh cannot follow"}
@@ -117,10 +117,14 @@ RUNS = {
 }
 
 
-def _in_order(rows, where):
-    """ONE STEP RUNS: the ones above it have ended, the ones below it have not started and say nothing."""
+def _in_order(rows, where, worked_on=False):
+    """ONE STEP RUNS: the ones above it have ended, the ones below it have not started and say nothing. While the CAD is
+    worked on (`worked_on`: the check has told of its progress) nothing of the mesh stands there yet; a check that only
+    says it found nothing is over with that. Where nothing was done to the CAD, its row does not stand either."""
     dots = [r["dot"] for r in rows.values()]
-    assert [NAMES[n] for n in rows] == ROWS, (where, list(rows))
+    first, shown = next(iter(rows.items())), [NAMES[n] for n in rows]
+    mends = worked_on and first[0] in ("Checking your CAD", "Repairing your CAD") and first[1]["dot"] == "active"
+    assert shown in ([["repair"]] if mends else [ROWS, ROWS[1:]]), (where, list(rows))
     started = [d != "" for d in dots]
     assert started == sorted(started, reverse=True), (where, dots)                 # none starts before the one above it
     assert dots.count("active") <= 1, (where, dots)
@@ -140,7 +144,7 @@ def test_the_steps_run_strictly_in_order_after_every_event(page, base_url, run):
     ran = []
     for n, e in enumerate(RUNS[run]):
         rows = _play(page, [e])
-        _in_order(rows, (run, n, e))
+        _in_order(rows, (run, n, e), any(x["type"] == "repair_progress" for x in RUNS[run][:n + 1]))
         for name in _running(rows)[0]:
             if NAMES[name] not in ran:
                 ran.append(NAMES[name])
@@ -167,7 +171,7 @@ def test_while_the_cad_is_repaired_the_rows_below_have_not_started(page, base_ur
                                 problem_type="close_faces", problem_index=1, problem_total=2)])
     active, live = _running(rows)
     assert active == ["Repairing your CAD"] and "1 of 2 problems" in live["Repairing your CAD"][0], rows
-    _in_order(rows, "repairing")
+    _in_order(rows, "repairing", True)
     assert_clean(page, "the run box while the repair runs")
     if FEATURE_SHOTS:
         _shots(page, "runbox_repairing")
@@ -193,8 +197,7 @@ def test_the_engine_is_said_with_its_reason_once_it_is_chosen_and_then_the_desig
 def test_an_engine_settled_before_the_run_waits_for_its_turn(page, base_url):
     _open(page, base_url)
     rows = _play(page, [START[0], {"t": 1, **SETTLED}, *START[1:]])
-    assert _running(rows)[0] == ["Checking your CAD"], rows
-    assert rows["Choosing the engine"]["dot"] == "" and rows["Choosing the engine"]["said"] == [], rows
+    assert _running(rows)[0] == ["Checking your CAD"] == list(rows), rows          # (the engine's row waits for its turn)
     rows = _play(page, REPAIR)
     engine = rows["Choosing the engine"]
     assert engine["dot"] == "done" and engine["said"] == ["Hex core (wall layers + cube core)",

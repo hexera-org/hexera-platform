@@ -23,12 +23,11 @@ def _skin() -> dict:
 #: the plate of the 5 Dec screenshot: 0.182 x 0.182 x 0.0254 m, drawn in metres, its file name as uploaded
 PROPOSAL = {"part": "Abc 00000007 b33a step 000", "file": "abc_00000007_b33a_step_000.step",
             "input_kind": "solid-body", "flow": "external", "openings": [], "size_mm": [182.1, 182.0, 25.4],
-            "seed_point_mm": None, "flow_axis": "+x", "flow_axis_guessed": True, "flow_axis_check": True,
+            "seed_point_mm": None, "flow_axis": "+x",
             "reference_length_mm": 182.1, "extents": {"upstream": 5, "downstream": 10, "lateral": 5, "vertical": 5},
             "grounded": False, "unit": "m", "unit_basis": "file_declared", "scale_to_m": 1.0,
             "repair_auto_accept_allowed": False,
-            "notes": ["The flow is proposed along +x: the part is longest along x. Please confirm it on the picture."],
-            "setup_question": ""}
+            "notes": []}
 
 FEA = {"question": "Is this your part and are the units right?", "bodies": 1, "clean": True,
        "clean_summary": "watertight", "single_part_only": "", "can_proceed": True}
@@ -182,7 +181,6 @@ def test_the_flow_panel_is_clean_keeps_its_setup_and_has_no_proceed(live):
                  .map(e => e.className || e.tagName),
                keys: [...panel.querySelectorAll('.rc-k')].map(k => k.textContent.trim()).filter(Boolean),
                extents: [...panel.querySelectorAll('.gc-extents input')].map((i) => i.dataset.k + ' ' + i.value).join(' · '), axis: (root.querySelector('.gc-axis') || {{}}).value,
-               axisTag: (panel.querySelector('.gc-axis').parentElement.querySelector('.gc-guess') || {{}}).textContent,
                unit: t('.gc-unit-v'), unitHint: t('.gc-unit-hint'),
                repair: !!panel.querySelector('.rc-choice'), hint: t('.gc-hint')}};
     }})()""")
@@ -193,7 +191,7 @@ def test_the_flow_panel_is_clean_keeps_its_setup_and_has_no_proceed(live):
     for k in ("File", "Unit", "Flow", "Flow along", "Ref. length", "Far field", "On the ground"):
         assert k in out["keys"], (k, out["keys"])
     assert out["extents"] == "upstream 5 · downstream 10 · lateral 5 · vertical 5", out
-    assert out["axis"] == "+x" and out["axisTag"] == "check", out
+    assert out["axis"] == "+x", out
     assert out["unit"] == "metres" and out["unitHint"] == "stated by the file", out
     assert out["repair"] is False and out["hint"] == "", out
     for gone in ("what Hexera sees", "Air flows along", "In free air", "Which way does the air flow",

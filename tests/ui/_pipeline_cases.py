@@ -19,6 +19,8 @@ if _ROOT not in sys.path:
 
 from tests.unit.workspace import build_graph_records as R  # noqa: E402
 
+from meshpipeline.contracts.fix_words import MOST  # noqa: E402
+
 #: a word with nowhere to break, longer than any column
 LONG_WORD = ("F3F6F7F12F13E28near0.35mmfar0.7mmover5mm" * 5)[:200]
 #: a number of 12 digits
@@ -65,6 +67,10 @@ def _mesh(bid: str, start: float, *, engine: str, tool: dict | None, steps: str,
     return {k: v for k, v in row.items() if v is not None}
 
 
+#: Opus's words for a fix
+FIX = {"name": "Finer triangles along the fillet", "wrong": "A row of thin triangles runs along both edges of the inside fillet.",
+       "why": "A size that grows away from the fillet lets its rows meet the flat faces without a jump."}
+
 #: a picture a review drew (the step panel shows it under the numbers): the mock layer serves none, so it is its own file
 PICTURE = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'%3E%3Crect width='1200' "
            "height='800' fill='gray'/%3E%3C/svg%3E")
@@ -78,6 +84,7 @@ def _graph(builds: list[dict[str, Any]], *, number: int, status: str = "passed",
                   "why": (whys or [])[i] if i < len(whys or []) else
                   "clearly better shapes and grading than the mesh before; the remaining seam is the CAD face boundary",
                   "after": b["id"], "at": b["ended_at"] + 6} for i, b in enumerate(builds) if b.get("ok")]
+    builds = [b if not i else {"fix": FIX, **b} for i, b in enumerate(builds)]
     trace = {"version": 1, "job_id": "j", "done": done, "cad": R.trace()["cad"], "builds": builds,
              "decisions": decisions, **({"delivered": delivered} if delivered else {})}
     row = {**R.build_row("building" if not done else status), "number": number, "status": status if done else "building"}
@@ -217,6 +224,23 @@ def failed() -> dict[str, Any]:
     return _graph(rows, number=10, status="not_delivered", views=_views([], R.VIEWS, ()))
 
 
+def fixing() -> dict[str, Any]:
+    """A hex core whose wall crossed itself: one try that did not help, and the second at work."""
+    controls = [{"id": "C1", "op": "size", "size_mm": 5.0}]
+    stop = {"at": "surface", "step": "the wall surface", "kind": "crossing", "count": 906}
+    rows = [_mesh(f"b{i + 1}", 40 + 90 * i, engine="hexcore", tool=None, steps="uploading wall wall_mend", kinds={}, controls=controls,
+                  ok=False, error=ERROR, checklist=None, review=None, numbers=None, surface=None, stop={**stop, "count": 906 - 500 * i})
+            for i in range(2)]
+    g = R.graph(done=False)
+    from meshpipeline.application.build_graph import graph_of
+    rows[1]["fix"] = FIX
+    trace = {"version": 1, "job_id": "j", "done": False, "cad": R.trace()["cad"], "builds": rows, "decisions": [],
+             "building": {"build": "b3", "engine": "hexcore", "started_at": R.at(230), "controls": controls,
+                          "fix": {**FIX, "name": "Wrap the wall there"}}}
+    return graph_of({**R.build_row("building"), "number": 15}, trace=trace, check=R.CHECK, repair=R.REPAIR_OFF, now=g["now"],
+                    views=_views([], R.VIEWS, (), live=True))
+
+
 def _live_events(keys: str, start: float = 40, each: float = 30) -> list[str]:
     import json
     out = [json.dumps({"ts": R.iso(start), "stage": "", "type": "meshing", "engine": "x", "budget_s": 0})]
@@ -253,7 +277,7 @@ def bare() -> dict[str, Any]:
 
 
 CASES = {f.__name__: f for f in (solid_fixed, sheets, mixed, flat, flow_outside, flow_inside, flow_cfmesh, flow_netgen,
-                                 flow_vmtk, failed, running, running_long, running_layers, bare)}
+                                 flow_vmtk, failed, fixing, running, running_long, running_layers, bare)}
 
 #: what the page reads as a key, a state, a link or a time: never stretched (a server never sends another value there)
 KEPT = {"id", "kind", "status", "result", "by", "op", "from", "to", "in", "out", "url", "started_at", "ended_at", "at", "now",
@@ -296,9 +320,14 @@ def stretched(g: dict[str, Any]) -> dict[str, Any]:
         for r in ([d["round"]] if d.get("round") else []) + list(d.get("rounds") or []):
             one = (r.get("changed") or [{"key": "graded_size", "value": {"near_mm": 1.0, "from": "x"}, "was": {"near_mm": 2.0}}])[0]
             r["changed"] = [{**one, "key": f"graded_size_{i}", "was": one.get("was") or one.get("value")} for i in range(MANY)]
-        for k in ("detail", "outputs", "inputs", "checks", "log", "review", "decision", "skipped", "steps", "tool"):
+        for k in ("detail", "outputs", "inputs", "checks", "log", "review", "decision", "steps", "tool"):
             if n.get(k):
                 n[k] = [{**s, "label": LONG_WORD} for s in n[k]] if k == "steps" else _stretch(n[k])
+        if n.get("stopped"):
+            n["stopped"] = LONG_WORD
+        if n["kind"] == "fix":
+            n["fix"] = {k: LONG_WORD[:MOST[k]] for k in MOST}
+            n["result"] = {**n["result"], "says": LONG_WORD} if n.get("result") else None
         if n.get("tool"):
             n["tool"] = {k: LONG_WORD[:60] if isinstance(v, str) else v for k, v in n["tool"].items()}
     return g

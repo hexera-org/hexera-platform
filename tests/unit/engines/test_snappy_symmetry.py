@@ -18,7 +18,7 @@ def test_box_face_map_is_consistent_with_the_farfield_list():
 
 def _domain(symmetry):
     """The far-field box the engineer's route lays (engines/far_field), fitted as configure_mesh fits it."""
-    dmin, dmax = FF.far_field_box(_ANALYSIS["bbox_min"], _ANALYSIS["bbox_max"], FF.DEFAULT_MARGINS, flow_axis="+x")
+    dmin, dmax = FF.far_field_box(_ANALYSIS["bbox_min"], _ANALYSIS["bbox_max"], {"up": 5.0, "down": 10.0, "side": 5.0, "vert": 5.0}, flow_axis="+x")
     R.fit_box(dmin, dmax, _ANALYSIS["bbox_min"], ground=False, symmetry=symmetry)
     return dmin, dmax
 

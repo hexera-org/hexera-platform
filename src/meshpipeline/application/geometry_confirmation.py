@@ -146,32 +146,6 @@ def reference_length_along_the_flow(body, stored_size_mm=None, proposed_mm=None)
     return body.model_copy(update={"reference_length_mm": along}), note
 
 
-def setup_said(body, proposal: dict | None) -> str:
-    """THE SET-UP THE USER'S OWN WORDS STATED (SETUP-1), as the declaration says it: the ground or
-    free air, the flow direction, a yaw angle - each only when the check took it from their words
-    (application/external_setup) and the form still holds it. '' when nothing came from their words,
-    or the flow is not around the part."""
-    if getattr(body, "flow", None) != "external" or not isinstance(proposal, dict):
-        return ""
-    parts = []
-    grounded = bool(getattr(body, "grounded", False))
-    if proposal.get("grounded_by") == "words" and grounded == bool(proposal.get("grounded")):
-        quote = str(proposal.get("grounded_said") or "").strip()
-        parts.append(("on the ground" if grounded else "in free air, with no ground")
-                     + (f" (\"{quote}\")" if quote else ""))
-    axis = getattr(body, "flow_axis", None)
-    if proposal.get("flow_axis_by") == "words" and axis and axis == proposal.get("flow_axis"):
-        quote = str(proposal.get("flow_axis_said") or "").strip()
-        parts.append(f"the flow along {axis}" + (f" (\"{quote}\")" if quote else ""))
-    out = ("The user's own words set this: " + "; ".join(parts) + ".") if parts else ""
-    yaw = proposal.get("yaw_deg")
-    if isinstance(yaw, (int, float)) and not isinstance(yaw, bool) and axis:
-        out = (out + " " if out else "") + (
-            f"The user asked for {float(yaw):g} degrees of yaw: the far field is laid along {axis} and wide enough "
-            "for it; the inflow angle itself is set in the solver.")
-    return out
-
-
 #: How the declaration says what the check told the user about the part (CHECK-1, CHECK-3); the brief reads it back
 #: for the plan card (application/intake_brief, `check_said_of`).
 CHECK_MARK = "The check told the user:"
@@ -256,9 +230,7 @@ def confirmed_air_region(session_id: str) -> bool:
 def stored_lengths(stored_check: dict | None, scale_to_m: float) -> tuple[list[float] | None, tuple[float, ...]]:
     """The part's size and every reference length the check proposed, from the stored check (read
     under the scout's own scale), re-read in `scale_to_m` - what a confirmation is compared with.
-    The lengths are the stored proposal's and the measuring step's own guess, which the naming's
-    proposal replaced in the store but a form drawn before it landed still shows. The size is
-    None, and the lengths empty, when the check holds none."""
+    The size is None, and the lengths empty, when the check holds none."""
     facts = (stored_check or {}).get("facts") or {}
     proposal = (stored_check or {}).get("proposal") or {}
     try:
@@ -270,28 +242,11 @@ def stored_lengths(stored_check: dict | None, scale_to_m: float) -> tuple[list[f
         sizes: list[float] | None = [round(float(v) * k, 6) for v in (facts.get("size_mm") or proposal.get("size_mm") or [])]
     except (TypeError, ValueError):
         sizes = None
-    offered = []
-    for length in (proposal.get("reference_length_mm"), _measuring_steps_guess(facts)):
-        try:
-            if length:
-                offered.append(round(float(length) * k, 6))
-        except (TypeError, ValueError):
-            continue
-    return (sizes if sizes and len(sizes) == 3 else None), tuple(offered)
-
-
-def _measuring_steps_guess(facts: dict) -> float | None:
-    """The reference length the measuring step proposed before the naming answered: the part's
-    length along its own guess of the flow axis, across the up axis the shape alone decides -
-    what the scouted form showed. None when the facts cannot say."""
     try:
-        from meshpipeline.application.geometry_check import decide_up
-        from meshpipeline.contracts.geometry_fields import external_defaults
-
-        up = decide_up(str(facts.get("flow") or ""), facts.get("up_evidence"), None)["up_axis"]
-        return float(external_defaults(facts, None, up)["reference_length_mm"])
-    except (KeyError, TypeError, ValueError, IndexError):
-        return None
+        offered = (round(float(proposal["reference_length_mm"]) * k, 6),) if proposal.get("reference_length_mm") else ()
+    except (TypeError, ValueError):
+        offered = ()
+    return (sizes if sizes and len(sizes) == 3 else None), offered
 
 
 def unit_sentence(body) -> str:
@@ -640,8 +595,8 @@ def confirmed_repair_goal(session_id: str) -> dict:
 
 def confirmed_up_axis(session_id: str) -> str:
     """Which way is up in the file, as the user confirmed it on the stage ("+z", "-y", ...): the
-    ground is laid under it (INS-9). "" when nothing was confirmed or it cannot be read - the run
-    then takes +z up, as before."""
+    ground is laid under it (INS-9). "" when nothing was confirmed or it cannot be read: a run
+    round a part then stops before it lays its box (engineer/routes/hexcore.not_set)."""
     import json
 
     from meshpipeline.contracts.geometry_fields import UP_AXES
@@ -652,7 +607,7 @@ def confirmed_up_axis(session_id: str) -> str:
     from meshpipeline.contracts.object_storage import get_object_store
     try:
         record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-    except Exception:  # noqa: BLE001 - unknown is +z up, never a refusal
+    except Exception:  # noqa: BLE001 - unknown is unknown: the run says so before it builds
         return ""
     up = str((record or {}).get("up_axis") or "").strip().lower() if isinstance(record, dict) else ""
     return up if up in UP_AXES else ""

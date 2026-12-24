@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.contracts import fix_words as WORDS
 from meshpipeline.contracts import stop_places as PLACES
 
 OP, FILE = "fix_spot", "spot.json"
@@ -67,9 +68,10 @@ PROPERTIES: dict[str, Any] = {
     "size_mm": _NUM, "by": {"type": "string"}, "count": {"type": "integer"}, "height": _NUM,
     "code": {"type": "string"},
     "more": {"type": "object", "description": "what else a way takes, by the names its line gives"},
-    "why": {"type": "string", "description": "for the user: what is wrong there and what this does about it"}}
-REQUIRED = ["how", "why"]
-EXAMPLE = {"how": "layers", "count": 2, "why": "the layers of two walls meet there before they are full"}
+    **WORDS.PROPERTIES}
+REQUIRED = ["how", *WORDS.PROPERTIES]
+EXAMPLE = {"how": "layers", "count": 2, "name": "Two layers in the narrow gap", "wrong": "The layers of two walls meet in the gap behind the flange, before they are full.",
+           "why": "Two layers there leave room between them; every other wall keeps all of its own."}
 TOOL: dict[str, Any] = {"type": "function", "function": {"name": OP, "description": SAYS, "parameters": {
     "type": "object", "properties": PROPERTIES, "required": REQUIRED}}}
 
@@ -196,7 +198,7 @@ def given(v: Any) -> bool:
 def _unused(a: Mapping[str, Any], how: str, w: Way) -> str:
     """The arguments this way would not carry out, by name, with what it does take ("" when there are none)."""
     uses = w.uses()
-    odd = {k: v for k, v in a.items() if k not in ("how", "why", "more", "step", *uses) and given(v)}
+    odd = {k: v for k, v in a.items() if k not in ("how", "more", "step", *WORDS.PROPERTIES, *uses) and given(v)}
     odd.update({f"more.{k}": v for k, v in dict(a.get("more") or {}).items() if k not in w.more and given(v)})
     if not odd:
         return ""
@@ -220,7 +222,7 @@ def lost(a: Mapping[str, Any], command: Mapping[str, Any]) -> str:
         inside = v.values() if isinstance(v, Mapping) else v if isinstance(v, list) else ()
         return {one(v), *(x for w in inside for x in every(w))}
     there = set().union(*(every(v) for v in command.values()))
-    gave = {**{k: v for k, v in a.items() if k not in ("how", "why", "more", "step")}, **{f"more.{k}": v for k, v in dict(a.get("more") or {}).items()}}
+    gave = {**{k: v for k, v in a.items() if k not in ("how", "more", "step", *WORDS.PROPERTIES)}, **{f"more.{k}": v for k, v in dict(a.get("more") or {}).items()}}
     gone = [k for k, v in gave.items() if given(v) and one(v) not in there
             and not (isinstance(v, list) and all(one(x) in there for x in v))]
     return (f"{', '.join(gone)}: {a.get('how')} cannot carry {'it' if len(gone) == 1 else 'them'} out together with the rest you gave, so "
@@ -277,7 +279,7 @@ def wrong(a: Mapping[str, Any], ways: Mapping[str, Way]) -> str:
         return "at_mm: points [x, y, z] in mm"
     if given(a.get("where")) and (said := _places_wrong(a["where"])):
         return said
-    return "" if str(a.get("why") or "").strip() else "why: the reason, told to the user"
+    return ""           # (its words to the user are asked for apart: contracts/fix_words.ask_once)
 
 
 #: what makes two answers the same try

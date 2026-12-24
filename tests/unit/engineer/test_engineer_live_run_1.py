@@ -406,6 +406,6 @@ def test_the_run_box_hears_each_step_and_why_a_mesh_is_built_again(tmp_path):
     s.s["builds"]["b1"] = {"ok": False}
     got, _, _ = asyncio.run(s._call("decide", {"action": "rebuild", "status": "the grading is 1.82 at the tip, "
                                                "against 1.7"}, S.TurnOutcome()))
-    assert got == {"ok": True, "next": "change the commands, then build"}, got
+    assert got == {"ok": True, "next": "change the commands, then build, with `fix`: what the user reads beside it"}, got
     n = len(s._user_meshes()) + 1
     assert s.doing_words("build") == f"Building mesh {n} again: the grading is 1.82 at the tip, against 1.7"

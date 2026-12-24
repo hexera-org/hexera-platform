@@ -1,7 +1,6 @@
 # Responsibility: Verify the whole-shape reading (cad/flow_reading) on parts built on paper: a
 # straight round bar, a bladed rotor, a car-like body, a half wing, an annular fluid passage and a
-# thin pipe, a diffuser feeding a chamber - and that the proposal reads its direction across the
-# up axis (contracts.geometry_fields.axis_from_reading) and weighs it against the pictures' nose.
+# thin pipe, a diffuser feeding a chamber - and that no body's shape says which way it is passed.
 # Boundaries: numpy triangles only; no file, no model, no storage.
 from __future__ import annotations
 
@@ -9,10 +8,8 @@ import math
 
 import numpy as np
 
-from meshpipeline.application.geometry_check import nose_sureness, weigh_flow_axis
 from meshpipeline.cad import flow_reading as fr
 from meshpipeline.cad.stl_io import _box_triangles
-from meshpipeline.contracts.geometry_fields import axis_from_reading, external_defaults
 
 
 # ------------------------------------------------------------------------- parts on paper ----
@@ -135,7 +132,7 @@ def test_a_straight_round_bar_is_a_body_in_cross_flow_not_a_pipe_full_of_fluid()
     assert [o["id"] for o in facts["openings"]] == [1, 2] and facts["seed_point_m"] is None
     from meshpipeline.application.geometry_check import stickered
     assert stickered(facts) == []
-    assert axis_from_reading(facts["flow_axis_reading"], "+z")[0] == "+x"        # across its span
+    assert not ({"flow_axis_reading", "grounded"} & set(facts))        # (which way it is passed is Opus's to say)
 
 
 def test_blades_round_a_hub_turn_the_flow_along_their_axis_and_are_no_passage():
@@ -146,27 +143,17 @@ def test_blades_round_a_hub_turn_the_flow_along_their_axis_and_are_no_passage():
     reading = _read(rotor, facts)
     assert reading["symmetry"]["order"][0] == 5 and not any(reading["symmetry"]["revolution"])
     assert facts["flow"] == "external" and facts["body_kind"] == "rotor"
-    axis, said = axis_from_reading(facts["flow_axis_reading"], "+z")
-    assert axis == "+x" and said["confidence"] >= 0.7 and "5-fold" in said["reason"]
+    assert "direction" not in reading and not ({"flow_axis_reading", "grounded"} & set(facts))
 
 
-def test_a_car_like_body_flows_in_its_mirror_plane():
+def test_a_car_like_body_is_mirrored_and_its_direction_is_not_read():
     reading = fr.read_flow(_car(), _facts(flow="external", kind="solid-body", openings=()))
     assert reading["symmetry"]["mirror"] == [False, True, False]
-    assert axis_from_reading(reading["direction"], "+z")[0] == "+x"
+    assert "direction" not in reading and "vehicle" not in reading
     assert "kind" not in reading                                     # already a body: nothing overruled
 
 
-def test_a_half_wing_flows_along_its_root_across_its_span():
-    root = _airfoil(0.3, 0.12, 0.04)
-    tip = [(0.08 + 0.6 * x, 0.6 * z) for x, z in root]
-    wing = _loft(root, tip, 1.0)
-    reading = fr.read_flow(wing, _facts(flow="external", kind="solid-body"))
-    assert not any(reading["symmetry"]["mirror"])                   # cambered, swept, half: no mirror
-    assert axis_from_reading(reading["direction"], "+z")[0] == "+x"  # the longest side would say +y
-
-
-def test_a_whole_wing_wider_than_long_flows_in_its_mirror_plane():
+def test_a_whole_wing_wider_than_long_is_mirrored_across_its_span():
     root = _airfoil(0.3, 0.12, 0.04)
     tip = [(0.08 + 0.6 * x, 0.6 * z) for x, z in root]
     half = _loft(root, tip, 1.0)
@@ -174,15 +161,7 @@ def test_a_whole_wing_wider_than_long_flows_in_its_mirror_plane():
     other[..., 1] *= -1.0
     reading = fr.read_flow(np.concatenate([half, other[:, ::-1]]), _facts(flow="external", kind="solid-body"))
     assert reading["symmetry"]["mirror"][1]                        # mirrored across its 2 m span, its longest side
-    assert axis_from_reading(reading["direction"], "+z")[0] == "+x"
-
-
-def test_a_part_mirrored_across_its_own_length_says_nothing_about_the_flow():
-    connector = np.asarray(_box_triangles((-0.02, -0.006, 0.0), (0.02, 0.006, 0.012)), dtype=float)
-    pin = np.asarray(_box_triangles((-0.001, 0.006, 0.002), (0.001, 0.009, 0.004)), dtype=float)
-    reading = fr.read_flow(np.concatenate([connector, pin]), _facts(flow="external", kind="solid-body"))
-    assert reading["symmetry"]["mirror"][0]
-    assert not any(d["rule"] == "across" and d["axes"] == ["x"] and "mirror" in d["reason"] for d in reading["direction"])
+    assert "direction" not in reading
 
 
 def test_an_annulus_as_thick_as_a_blade_row_is_the_fluid_and_its_mouths_are_the_ring_faces():
@@ -250,60 +229,6 @@ def test_of_equally_wide_openings_the_first_along_their_run_is_the_feed():
     assert fr.widest_tie(tee) is None
 
 
-def test_the_reading_settles_the_direction_across_the_up_axis_surest_first():
-    mirror_and_flat_bottom = [{"rule": "across", "axes": ["z"], "confidence": 0.7, "reason": "mirror"},
-                              {"rule": "across", "axes": ["y"], "confidence": 0.6, "reason": "cut"}]
-    assert axis_from_reading(mirror_and_flat_bottom, "+z")[0] == "+x"     # across the up axis says nothing
-    assert axis_from_reading([{"rule": "across", "axes": ["x", "y"]}], "+z") == (None, {})
-    assert axis_from_reading({"rule": "along", "axes": ["z"]}, "+z")[0] == "+z"
-    out = external_defaults({"size_mm": [100.0, 600.0, 100.0],
-                             "flow_axis_reading": [{"rule": "across", "axes": ["y"], "confidence": 0.6, "reason": "a bar"}]}, None)
-    assert out["flow_axis"] == "+x" and out["flow_axis_guessed"] and out["flow_axis_confidence"] == 0.6
-    assert out["reference_length_mm"] == 100.0
-    plain = external_defaults({"size_mm": [100.0, 600.0, 100.0]}, None)
-    assert plain["flow_axis"] == "+y" and plain["flow_axis_confidence"] == 0.3
-
-
-def test_a_sure_shape_axis_stands_against_the_pictures_nose_but_never_against_the_user():
-    facts = {"flow_axis_reading": [{"rule": "along", "axes": ["x"], "confidence": 0.75, "reason": "rotor"}]}
-    assert weigh_flow_axis(facts, {"flow_from": "the nose"}, "-y", "+z")[0] is None
-    assert weigh_flow_axis(facts, {"flow_from": "the nose"}, "-x", "+z") == ("-x", "")    # the nose gives the sign
-    assert weigh_flow_axis(facts, {"flow_from": "the user's words"}, "-y", "+z") == ("-y", "")
-    unsure = {"flow_axis_reading": [{"rule": "across", "axes": ["y"], "confidence": 0.6, "reason": "cut"}]}
-    assert weigh_flow_axis(unsure, {"flow_from": "the nose"}, "+y", "+z") == ("+y", "")
-
-
-def test_a_nose_across_a_vehicles_length_or_across_any_sure_reading_is_set_aside():
-    # the Camaro on dev (4 Nov): wheels said -x (0.55, under the bar, so first), its mirror plane
-    # said across y (0.7); the model read a "nose" off the end-on side picture as +y. The first
-    # reading alone never outranked it, so the car was proposed flowing sideways
-    car = {"reading": {"vehicle": {"axis": "x", "supports": 4}},
-           "flow_axis_reading": [
-               {"rule": "along", "axes": ["x"], "confidence": 0.55, "reason": "wheels", "sign": "-"},
-               {"rule": "across", "axes": ["y"], "confidence": 0.7, "reason": "mirror"}]}
-    assert weigh_flow_axis(car, {"flow_from": "the nose"}, "-y", "+z") == (None, "the pictures' nose said -y")
-    assert axis_from_reading(car["flow_axis_reading"], "+z")[0] == "-x"
-    # along the length the nose gives the sign, even against the wheels' own guess
-    assert weigh_flow_axis(car, {"flow_from": "the nose"}, "+x", "+z") == ("+x", "")
-    # the vehicle's length alone (no mirror reading) still rules out a nose across it
-    wheels_only = {"reading": {"vehicle": {"axis": "x"}},
-                   "flow_axis_reading": [{"rule": "along", "axes": ["x"], "confidence": 0.55, "reason": "wheels"}]}
-    assert weigh_flow_axis(wheels_only, {"flow_from": "the nose"}, "+y", "+z")[0] is None
-    # an unsure reading that is not a vehicle leaves the nose to speak, as before
-    cut = {"flow_axis_reading": [{"rule": "along", "axes": ["x"], "confidence": 0.55, "reason": "cut"}]}
-    assert weigh_flow_axis(cut, {"flow_from": "the nose"}, "+y", "+z") == ("+y", "")
-    # the user's words still decide
-    assert weigh_flow_axis(car, {"flow_from": "the user's words"}, "-y", "+z") == ("-y", "")
-
-
-def test_a_nose_from_the_pictures_says_where_it_came_from_and_how_sure_it_is():
-    rotor = {"flow_axis_reading": [{"rule": "along", "axes": ["x"], "confidence": 0.75, "reason": "rotor"}]}
-    agree = nose_sureness(rotor, "-x", "+z")
-    assert agree["flow_axis_confidence"] == 0.75 and "along the shape's own axis (rotor)" in agree["flow_axis_from"]
-    alone = nose_sureness({}, "-y", "+z")
-    assert alone == {"flow_axis_confidence": 0.6, "flow_axis_from": "the nose in the pictures"}
-
-
 def test_a_shape_too_small_to_read_says_so():
     assert fr.read_flow(np.zeros((2, 3, 3)), _facts()) == {
         "read": False, "reason": "the skin is too small or too large to read quickly"}
@@ -332,28 +257,6 @@ def _road_car(nose_drop: bool = True) -> np.ndarray:
     return np.concatenate([body, *wheels])
 
 
-def test_a_car_on_its_wheels_stands_on_the_ground_and_flows_from_its_nose():
-    facts = _facts(flow="external", kind="solid-body", openings=())
-    reading = _read(_road_car(), facts)
-    wheels = reading["vehicle"]
-    assert wheels["supports"] == 4 and wheels["axis"] == "x" and wheels["nose"] == "+x"
-    assert facts["grounded"] is True and "wheels" in " ".join(facts["notes"])
-    axis, said = axis_from_reading(facts["flow_axis_reading"], "+z")
-    assert axis == "-x" and said["confidence"] == fr.CONF_VEHICLE_NOSE
-    out = external_defaults({**facts, "size_mm": [4800.0, 1900.0, 1400.0]}, None)
-    # surer than the longest side, said as a guess to confirm on the picture
-    assert out["flow_axis"] == "-x" and out["grounded"] and out["flow_axis_confidence"] == 0.55
-    assert "lower one" in out["flow_axis_from"]
-
-
-def test_a_vehicle_with_ends_alike_gets_its_length_and_no_sign():
-    facts = _facts(flow="external", kind="solid-body", openings=())
-    reading = _read(_road_car(nose_drop=False), facts)
-    assert reading["vehicle"]["nose"] is None and facts["grounded"] is True
-    axis, said = axis_from_reading(facts["flow_axis_reading"], "+z")
-    assert axis == "+x" and said["confidence"] == fr.CONF_VEHICLE_AXIS and "not read from the shape" in said["reason"]
-
-
 def _yawed(tris: np.ndarray, degrees: float) -> np.ndarray:
     t = math.radians(degrees)
     rz = np.array([[math.cos(t), -math.sin(t), 0.0], [math.sin(t), math.cos(t), 0.0], [0.0, 0.0, 1.0]])
@@ -361,16 +264,11 @@ def _yawed(tris: np.ndarray, degrees: float) -> np.ndarray:
 
 
 def test_a_car_drawn_yawed_a_few_degrees_is_still_mirrored_left_to_right():
-    # SETUP-2: the WindsorML body of the 3 Dec run is drawn turned 2.6 degrees: no plane square to
-    # x, y or z mirrors it, so nothing in the shape said where the air goes and a picture's nose
-    # across its width was taken. Its own mirror plane, turned, holds and names the length.
+    # (a body drawn turned 2.6 degrees: no plane square to x, y or z mirrors it, its own mirror plane, turned, does)
     skin = fr.read_skin(_yawed(_car(), 2.6))
     sym = fr.symmetry(skin)
     assert not any(sym.mirror)
     assert sym.turned[1] is not None and abs(sym.turned[1] - 2.6) < 0.5
-    said = fr.direction(skin, sym)
-    axis, reading = axis_from_reading(said, "+z")
-    assert axis == "+x" and reading["confidence"] == fr.CONF_MIRROR and "turned" in reading["reason"]
 
 
 def test_a_part_square_to_its_axes_has_no_turned_mirror():
@@ -379,40 +277,3 @@ def test_a_part_square_to_its_axes_has_no_turned_mirror():
     assert "turned" not in sym.as_dict()
 
 
-def _on_pins(pins_xy, size=(1.05, 0.43, 0.34), clear=0.05, pin=0.02) -> np.ndarray:
-    """A box body held `clear` above the floor on square pins at `pins_xy` (the WindsorML body on its four stilts)."""
-    from meshpipeline.cad.stl_io import _box_triangles
-    body = _box_triangles((0.0, 0.0, clear), (size[0], size[1], clear + size[2]))
-    legs = [_box_triangles((x - pin / 2, y - pin / 2, 0.0), (x + pin / 2, y + pin / 2, clear)) for x, y in pins_xy]
-    return np.concatenate([np.asarray(body, dtype=float).reshape(-1, 3, 3)]
-                          + [np.asarray(leg, dtype=float).reshape(-1, 3, 3) for leg in legs])
-
-
-def test_a_body_on_four_inset_stilts_stands_on_the_ground():
-    # SETUP-4: the WindsorML body's four pins are inset under it - their polygon covers 0.218 of the footprint, under
-    # the old 0.25, so it read "free in the flow". On the public external corpus (21 parts with supports) bodies on
-    # the ground spread 0.218 to 0.85, aircraft gear and drone legs 0.033 to 0.081, a floating platform 0.163.
-    w = fr.on_wheels(fr.read_skin(_on_pins([(0.27, 0.12), (0.79, 0.12), (0.27, 0.31), (0.79, 0.31)])))
-    assert w is not None and w["supports"] == 4 and 0.2 <= w["spread"] < 0.25, w
-    # an aircraft's gear: a nose wheel and two mains close in under a long body - no ground
-    gear = _on_pins([(0.25, 0.215), (0.6, 0.17), (0.6, 0.26)])
-    assert fr.on_wheels(fr.read_skin(gear)) is None
-
-
-def test_a_body_on_one_flat_underside_or_floating_is_no_vehicle():
-    floating = _car()
-    floating[..., 2] += 0.5
-    assert fr.on_wheels(fr.read_skin(floating)) is None              # one patch at its lowest plane
-    wing = _loft([(0.0, 0.0), (0.5, 0.05), (1.0, 0.0), (0.5, -0.02)], [(0.0, 0.0), (0.5, 0.05), (1.0, 0.0), (0.5, -0.02)], 3.0)
-    assert fr.on_wheels(fr.read_skin(wing)) is None
-
-
-def test_a_vehicle_read_as_a_passage_is_on_the_ground_once_the_flow_goes_round_it():
-    # DrivAerML's car came out of the scout as a passage: the vehicle reading still says it stands on
-    # its wheels, and only a body in a flow reads that (the proposal's external defaults)
-    facts = _facts(flow="internal", kind="fluid-domain", openings=())
-    fr.apply_reading(facts, {"read": True, "vehicle": {"supports": 4, "spread": 0.5, "axis": "x", "nose": None},
-                             "direction": []})
-    assert facts["grounded"] is True and facts["flow"] == "internal"
-    from meshpipeline.contracts.unit_plausibility import INTERNAL_PASSAGE, shape_kind
-    assert shape_kind("internal", [4.8, 1.9, 1.4], grounded=True) is INTERNAL_PASSAGE

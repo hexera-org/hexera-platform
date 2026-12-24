@@ -71,6 +71,11 @@ class SaveIn(BaseModel):
     ops: list[dict[str, Any]] = Field(min_length=1, max_length=40)
 
 
+class WorkingIn(BaseModel):
+    """The rows the user has changed on the card and not saved, as the page has them now ([{"key", "label", "value"}])."""
+    rows: list[dict[str, Any]] | None = Field(default=None, max_length=40)
+
+
 class PressOut(BaseModel):
     card: LiveCard | None = None
     reply: str = ""
@@ -177,14 +182,19 @@ async def save_card(session_id: uuid.UUID, body: SaveIn, owner_id: str = Depends
 
 
 @router.post("/card/{session_id}/working", status_code=204, response_class=Response,
-             description="The user is changing the card and has not saved yet: the page says so at most once a minute, so "
-                         "the machine their mesh runs on stays ready. Changes nothing.")
-async def working_on_card(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+             description="The user is changing the card and has not saved yet: the page says so, with the rows they have changed, so "
+                         "Opus leaves those alone and the machine their mesh runs on stays ready. Changes nothing on the card.")
+async def working_on_card(session_id: uuid.UUID, body: WorkingIn | None = None, owner_id: str = Depends(owner_dep),
                           organization_id: str = Depends(org_dep)) -> Response:
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
     async with get_db() as db:
         session = await SessionRepository().get_for_owner(db, session_id, owner_id, organization_id=organization_id)
     if session is None:
         raise HTTPException(404, "Session not found")
+    if body is not None and body.rows is not None:
+        import asyncio
+
+        from meshpipeline.application.card_form import hold_in_hand
+        await asyncio.to_thread(hold_in_hand, str(session_id), body.rows)
     user_at_work(session_id)
     return Response(status_code=204)

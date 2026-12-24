@@ -44,7 +44,8 @@ def test_the_code_reads_the_part_once_and_says_why_there_is_no_mesh(tmp_path, ca
 
 def test_opus_is_told_what_the_reading_did_and_its_no_ends_it(tmp_path, calls, monkeypatch):
     asked = []
-    said = iter([{"how": "walls", "step": S.step({"stage": "mid-surface"}), "more": {"slivers": False}, "why": "sewn across slivers"},
+    said = iter([{"how": "walls", "step": S.step({"stage": "mid-surface"}), "more": {"slivers": False},
+                  "name": "Slivers left out", "wrong": "Slivers stand where two walls meet.", "why": "sewn across slivers"},
                  {"how": "give_up", "why": "nothing here can work"}])
 
     def answer(spot, _tried, _pics):

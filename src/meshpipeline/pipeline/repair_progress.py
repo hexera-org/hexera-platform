@@ -29,7 +29,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from meshpipeline.contracts.repair_plain import a_or_an, leaks, type_key, type_words
+from meshpipeline.contracts.repair_plain import STAGE_WORDS, a_or_an, leaks, type_key, type_words
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +41,11 @@ VERIFYING = "verifying"
 DONE = "done"
 
 #: The fixed lines. Every line the lane can say is one of these or `_repairing_line`/`_done_line`.
-CHECKING_TEXT = "Checking your CAD"
+CHECKING_TEXT = STAGE_WORDS[CHECKING]
 FIXED_TEXT = "Fixed"
 NOT_FIXED_TEXT = "Couldn't fix this one — left as is"
-BROADER_TEXT = "Trying a broader repair"
-VERIFYING_TEXT = "Checking the repaired part"
+BROADER_TEXT = STAGE_WORDS[BROADER]
+VERIFYING_TEXT = STAGE_WORDS[VERIFYING]
 NOTHING_FOUND_TEXT = "No problems found that need fixing"
 CHECKED_AGAIN_TEXT = "Checked again: no new problems"
 

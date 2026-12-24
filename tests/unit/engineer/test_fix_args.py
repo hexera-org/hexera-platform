@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID
 from tests.unit.engineer.test_foam_spot import DICT, GOT, SIZE, _build, _run
 from tests.unit.engineer.test_hexcore_spot import PLAN, _box, case  # noqa: F401 - the fixture
 
@@ -72,7 +73,8 @@ def _least(way):
 @pytest.mark.parametrize("mesher", STEPS)
 def test_every_argument_of_every_way_arrives_or_is_refused_by_name(mesher):
     step, stops = STEPS[mesher]
-    assert {*ODD, "how", "step", "by", "more", "why"} == set(FX.PROPERTIES), "a new argument needs its odd value here"
+    # (its words to the user go beside the fix, never into its command: contracts/fix_words)
+    assert {*ODD, "how", "step", "by", "more", *SAID} == set(FX.PROPERTIES), "a new argument needs its odd value here"
     seen, all_ = set(), set()
     for stop in stops:
         ways = step.ways(stop)
@@ -589,7 +591,7 @@ BOTH = ("box", "radius")
 
 
 def test_the_fans_own_ask_is_carried_out_or_refused_never_dropped(live):
-    ask = {"how": "layers", "height": 0.3, "why": "only at these spots"}
+    ask = {**SAID, "how": "layers", "height": 0.3, "why": "only at these spots"}
     said = live._t_fix_spot({**ask, "box": BOX, "radius": 4}, None)["refused"]
     assert all(k in said for k in BOTH) and "goes in where" in said and not live.s["controls"]
     got = live._t_fix_spot({**ask, "where": [{"box": BOX}]}, None)

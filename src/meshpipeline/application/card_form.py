@@ -54,6 +54,8 @@ logger = logging.getLogger(__name__)
 #: the saved-changes log, beside the card record
 LOG = "card_changes.json"
 MAX_LOG = 60
+#: the rows changed on the page and not saved yet, beside it
+HAND, MAX_HAND = "card_in_hand.json", 40
 #: ops one Save may carry
 MAX_OPS = 40
 OPS = ("set", "add_limit", "remove_limit", "add_local_size", "remove_local_size", "set_detail", "remove_detail", "tick_output")
@@ -183,6 +185,18 @@ def _last(controls: list[dict[str, Any]], op: str, where: Any = None, *, any_whe
         if c.get("op") == op and (any_where or _where_key(c.get("where")) == _where_key(where)):
             return c
     return None
+
+
+def why_of(c: Mapping[str, Any], field: str) -> dict[str, Any]:
+    """WHY OPUS SET THIS OF HOW THE FLOW MEETS THE PART (Areen, 23 Dec: it looks at the part and sets everything, and the card says
+    from what): {"why": its own line, "check": the pictures left it open}, for the row; {} for one the user gave, or on a
+    line without a reason of Opus's."""
+    from meshpipeline.engineer.controls import FROM_PICTURES
+    src = (c.get("sources") or {}).get(field) or {}
+    if src.get("from") not in (FROM_PICTURES, "derived"):
+        return {}
+    said = " ".join(str(src.get("why") or src.get("how") or "").split())
+    return {**({"why": said[0].upper() + said[1:]} if said else {}), **({"check": True} if src.get("sure") is False else {})}
 
 
 def group_names(controls: Any) -> dict[str, str]:
@@ -601,11 +615,11 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
                     settings.append(_setting(key, int(v) if key == "layers.count" else v, editable=True, where=where,
                                              place=place(where)))
         elif op == "flow" and c.get("direction") in _FLOWS:
-            settings.append(_setting("flow.direction", c["direction"], editable=True,
-                                     allowed=options("flow.direction", purpose)))
-        elif op == "ground" and c.get("up"):
-            settings.append(_setting("ground", bool(c.get("on", True)), editable=True,
-                                     allowed=options("ground", purpose)))
+            settings.append({**_setting("flow.direction", c["direction"], editable=True,
+                                        allowed=options("flow.direction", purpose)), **why_of(c, "direction")})
+        elif op == "ground" and isinstance(c.get("on", True), bool):
+            settings.append({**_setting("ground", c.get("on", True), editable=True, allowed=options("ground", purpose)),
+                             **why_of(c, "on")})
         elif op == "domain":
             # (every box here reaches the same distance above and below, `top` before `bottom`, and a ground is the
             # box's floor: one row)
@@ -613,8 +627,9 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
             for key in [k for k in SETTINGS if k.startswith("domain.")]:
                 v = _num(above if key == "domain.top" else c.get(SETTINGS[key][3]))
                 if v is not None:
-                    settings.append(_setting(key, v, editable=True,
-                                             unit="body lengths" if c.get("unit") == "lengths" else "mm"))
+                    field = SETTINGS[key][3]
+                    settings.append({**_setting(key, v, editable=True, unit="body lengths" if c.get("unit") == "lengths" else "mm"),
+                                     **why_of(c, field if c.get(field) is not None else "bottom")})
     ql = _last(ctl, "quality_limits", any_where=True) or {}
     form["limits"] = [_limit(k, _num(ql[k])) for k in LIMITS if k != COUNT and _num(ql.get(k)) is not None]
     ct = _last(ctl, "count_target", any_where=True) or {}
@@ -969,6 +984,23 @@ def _said_value(v: Any, unit: str = "") -> str:
     return f"{v} {unit}".strip()
 
 
+def said_label(row: Mapping[str, Any]) -> str:
+    return str(row.get("label") or row.get("key"))
+
+
+def said_value(row: dict[str, Any]) -> str:
+    """A row's value in the card's own words, with what is behind it: "Yes", "5 body lengths"; one not set yet says so."""
+    v = row.get("value")
+    return "not set: the card asks the user" if v in ("", None) else _choice_label(row, v) + (
+        f" ({row['assumed']})" if row.get("assumed") else "")
+
+
+def same(a: Any, b: Any) -> bool:
+    """Whether a row's value is this one, as a number or as a word."""
+    x, y = _num(a), _num(b)
+    return math.isclose(x, y, rel_tol=1e-6) if x is not None and y is not None else a == b
+
+
 def _choice_label(row: dict[str, Any], v: Any) -> str:
     for c in row.get("allowed") or []:
         if c.get("value") == v and type(c.get("value")) is type(v):
@@ -1179,15 +1211,22 @@ def _set(form: dict[str, Any], op: dict[str, Any]) -> str:
         form["order"] = [*(i for i in at if i not in mine), *(i for i in at if i in mine)]
     was = row.get("value")
     row["value"] = v
-    row.pop("unset", None)
-    row.pop("assumed", None)
+    for k in ("unset", "assumed", "why", "check"):             # (it is the user's now)
+        row.pop(k, None)
     count = _row_of(form, "layers.count", op.get("where")) if key.startswith("layers.") else None
     if count is not None and count.pop("assumed", None):
         # (a stack the mesher had made by itself is set now: as many layers as the card showed)
         op["count"] = count["value"]
     if key == "part.up":
-        for c in (c for c in form.get("commands") or [] if c.get("op") == "ground" and c.get("up")):
+        # (which way is up stands with the ground: until Opus's next turn takes the Save, the card's own copy of it has it)
+        grounds: list[dict[str, Any]] = [c for c in form.get("commands") or [] if c.get("op") == "ground"]
+        if not grounds:
+            grounds = [{"op": "ground", "on": next((r["value"] for r in form["settings"] if r["key"] == "ground"
+                                                    and isinstance(r["value"], bool)), None)}]
+            form["commands"] = [*(form.get("commands") or []), *grounds]
+        for c in grounds:
             c["up"] = v
+            (c.get("sources") or {}).pop("up", None)
     if key == "mesh_as" and op["where"] == ["all"]:
         # (said of the whole part: what was set part by part goes, as in the commands: actions)
         form["settings"] = [r for r in form["settings"] if not r["key"].startswith("mesh_as") or r.get("where") == ["all"]]
@@ -1339,6 +1378,28 @@ def _log(session_id: str) -> list[dict[str, Any]]:
     return [c for c in got.get("changes") or [] if isinstance(c, dict) and c.get("id")]
 
 
+def in_hand(session_id: str) -> list[dict[str, Any]]:
+    """THE ROWS THE USER HAS CHANGED ON THE PAGE AND NOT SAVED ([{"key", "label", "value", "where" for a row of its own place}]), as the page last said: theirs, so
+    Opus leaves them and says so (engineer/flow_setup.held)."""
+    from meshpipeline.application import card_rule as CR
+    got = CR._read(str(session_id), HAND) if session_id else None
+    return [r for r in (got or {}).get("rows") or [] if isinstance(r, dict) and r.get("key")]
+
+
+def hold_in_hand(session_id: str, rows: Any) -> None:
+    """Keep them; written only when they changed. Never raises."""
+    from meshpipeline.application import card_rule as CR
+    kept = [{"key": str(r["key"])[:60], "label": str(r.get("label") or "")[:60],
+             **({"where": [str(w)[:60] for w in r["where"][:MAX_HAND]]} if isinstance(r.get("where"), list) and r["where"] else {}),
+             "value": v if isinstance(v := r.get("value"), (int, float, bool)) else str(v)[:60]}
+            for r in (rows if isinstance(rows, list) else [])[:MAX_HAND] if isinstance(r, dict) and r.get("key")]
+    try:
+        if kept != in_hand(session_id):
+            CR._write(str(session_id), {"rows": kept}, HAND)
+    except Exception:  # noqa: BLE001 - the page says it again with its next change
+        logger.warning("card form: the rows in the user's hand were not kept - session=%s", session_id, exc_info=True)
+
+
 def _write_log(session_id: str, changes: list[dict[str, Any]]) -> bool:
     from meshpipeline.application import card_rule as CR
     return CR._write(str(session_id), {"changes": changes[-MAX_LOG:]}, LOG)
@@ -1386,8 +1447,8 @@ def save(session_id: str, card_id: str, revision: int, ops: Any, *,
         return "refused", row, None, str(exc)
     from meshpipeline.application.card_part import up_of
     # (the ground lies under the body: which way is up goes with it)
-    up = up_of(form, ((holds or row.get("part")) or {}).get("stage") or {}) or "+z"
-    ops = [{**op, "up": up} if op.get("key") == "ground" else op for op in ops]
+    up = up_of(form, ((holds or row.get("part")) or {}).get("stage") or {})
+    ops = [{**op, "up": up} if up and op.get("key") == "ground" else op for op in ops]
     now = time.time()
     change = {"id": f"cs_{uuid.uuid4().hex[:12]}", "card_id": str(row["id"]), "kind": row.get("kind"),
               "from_revision": int(row.get("revision") or 1), "revision": int(row.get("revision") or 1) + 1,
@@ -1398,6 +1459,7 @@ def save(session_id: str, card_id: str, revision: int, ops: Any, *,
            **({"part": holds} if holds else {})}
     if not _write_log(sid, [*_log(sid), change]) or not CR._write(sid, new):
         return "refused", row, None, NOT_KEPT
+    hold_in_hand(sid, [])
     CR.push_changed(sid)
     logger.info("card form: card %s saved by the user as revision %s (%s) - session=%s", new["id"], new["revision"],
                 change["id"], sid)
@@ -1460,9 +1522,10 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
             key, field = ROWS_WERE[key], SETTINGS[ROWS_WERE[key]][3]
             if (_last(ctl, SETTINGS[key][2], any_where=True) or {}).get(field) is not None:
                 return []                    # (that one is what is built, and the card says so)
-        ground = _last(ctl, "ground", any_where=True) if key == "part.up" else None
-        if ground is not None:              # (the ground lies under the body: it turns with it)
+        if key == "part.up":                # (which way is up stands with the ground, set or not: one place)
             c = _base(ctl, "ground", None, any_where=True)
+            if _last(ctl, "ground", any_where=True) is None:
+                c["on"] = None
             return [("add", {**c, "up": op.get("value"), "sources": {**c["sources"], "up": src}})]
         if key.startswith("part.") or key not in SETTINGS:
             return []                       # (the part check's stage has it already; a setting there is no more)
@@ -1473,8 +1536,8 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
             c["where"] = where
         if cop == "domain" and op.get("unit"):
             c["unit"] = "mm" if op["unit"] == "mm" else "lengths"        # (as its row was shown)
-        if cop == "ground" and not c.get("up"):
-            c["up"], c["sources"]["up"] = str(op.get("up") or "+z"), src
+        if cop == "ground" and not c.get("up") and op.get("up"):
+            c["up"], c["sources"]["up"] = str(op["up"]), src
         if key == "domain.top":
             c.pop("bottom", None)            # (one distance: the row's)
             c["sources"].pop("bottom", None)
@@ -1484,7 +1547,7 @@ def actions(s: dict[str, Any], op: dict[str, Any], change_id: str) -> list[tuple
         v = op.get("value")
         n = _num(v)
         c[field] = int(n) if rng and rng.get("whole") and n is not None else v
-        if rng is not None or key == "flow.direction":
+        if rng is not None or key in ("flow.direction", "ground"):
             c["sources"][field] = src
         if cop == "mesh_as":
             c.setdefault("as", "solid")
@@ -1596,7 +1659,8 @@ def take(session: Any, session_id: str, *, renamed: dict[str, Any] | None = None
     try:
         for ch in todo:
             before = copy.deepcopy(s.get("controls") or [])
-            have[ch["id"]] = {"at": time.time(), "set": [], "refused": []}
+            # (`words`: how many of the user's messages there were by then - only later ones stand over what they saved)
+            have[ch["id"]] = {"at": time.time(), "set": [], "refused": [], "words": len(s.get("said") or [])}
             try:
                 for op in ch.get("ops") or []:
                     for act, arg in actions(s, _renamed(op, renamed), ch["id"]):

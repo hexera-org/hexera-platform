@@ -176,7 +176,9 @@ def _row(r: dict[str, Any], key: str, goal: dict[str, Any]) -> dict[str, Any] | 
     one = {k: CF._num(v) for k, v in _dict(r.get("lengths_mm")).items() if k in ("x", "y", "z") and CF._num(v)}
     if key == CF.BASE:
         row["label"] = CF.base_label({"goal": goal})
-    return {**row, **({"lengths_mm": one} if one and unit != "mm" else {}), **{k: r[k] for k in CF.ROW_KEPT if k in r}}
+    why = str(r.get("why") or "")              # (Opus's own reason beside a row, and that it is not sure of it)
+    return {**row, **({"why": why} if why else {}), **({"check": True} if r.get("check") is True else {}),
+            **({"lengths_mm": one} if one and unit != "mm" else {}), **{k: r[k] for k in CF.ROW_KEPT if k in r}}
 
 
 def _limits(was: Any, said: list[str]) -> list[dict[str, Any]]:

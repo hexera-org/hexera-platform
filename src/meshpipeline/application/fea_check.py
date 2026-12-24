@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 from meshpipeline.cad import fea_pairs as FP
+from meshpipeline.cad.validity import NOTHING_FOUND, as_said, not_clean
 
 #: An assembly's connection answers (design 14): bonded is the default (the older route's rule; never served on a
 #: part Opus owns, assembly_view `opus`).
@@ -113,13 +114,13 @@ def clean_words(facts: dict | None) -> tuple[bool | None, str]:
         # A CHECK MADE BEFORE THE REPAIR'S INSPECTION JOINED IT (a stored or reused check, Dec 2026) has no
         # `cad_check`: its own clean check (cad/validity, #224) still says what it found - never "not checked"
         v = f.get("validity") or {}
-        clean, summary = v.get("clean"), str(v.get("summary") or "").strip()
+        clean, summary = v.get("clean"), as_said(v.get("summary") or "")
         if v.get("kind") in ("unchecked", "check_failed") or clean not in (True, False):
             return None, summary or ICC.UNCHECKED_SUMMARY
         return clean, summary or (ICC.CLEAN_SUMMARY if clean else "The geometry is not clean.")
     v = f.get(ICC.FACT_KEY) or {}
     clean = v.get("clean")
-    summary = str(v.get("summary") or "").strip()
+    summary = as_said(v.get("summary") or "")
     if clean not in (True, False):
         return None, summary or ICC.UNCHECKED_SUMMARY
     if clean is True:
@@ -145,7 +146,7 @@ def declared_clean(facts: dict | None, messages=None, *, opus: bool = False) -> 
     short = clean_line(facts, clean, blocked, [] if blocked else warnings(facts, opus=opus))
     if short == "Not checked":
         return said if said.lower().startswith("not checked") else f"Not checked: {said}"
-    if short == "Clean" or short.rstrip(".") in said:
+    if short == NONE_FOUND or short.rstrip(".") in said:
         return said
     return f"{short}. {said}"
 
@@ -239,7 +240,6 @@ def check_said(facts: dict | None) -> tuple[frozenset[str], bool | None, str]:
     whose faces do not close - has open edges and no volume by what it is (real Opus, 22 Dec: "not clean" over a healthy 2D
     section), and an assembly its interference (assembly_codes). Pure."""
     from meshpipeline.application.surface_check import SURFACE_REASONS, cad_without_solid
-    from meshpipeline.cad.validity import not_clean
 
     v = (facts or {}).get("validity") or {}
     reasons = [r for r in v.get("reasons") or [] if isinstance(r, dict) and r.get("code")]
@@ -249,12 +249,12 @@ def check_said(facts: dict | None) -> tuple[frozenset[str], bool | None, str]:
     left = [str(r.get("message") or r["code"]) for r in reasons if r["code"] not in own]
     clean = v.get("clean") if isinstance(v.get("clean"), bool) else None
     if len(left) == len(reasons) or clean is None:
-        return own, clean, str(v.get("summary") or "").strip()
+        return own, clean, as_said(v.get("summary") or "")
     if not left and v.get("complete") is False:
         left = ["The check did not finish."]
     said = [_read_as(v, flat)] if surface else []
     if left or not surface:
-        said.append(not_clean(left) if left else "The geometry is clean.")
+        said.append(not_clean(left) if left else NOTHING_FOUND)
     return own, not left, " ".join(said)
 
 
@@ -402,8 +402,12 @@ def _part_names(facts: dict) -> dict[str, str]:
     return {str(p.get("id")): str(p.get("name") or "") for p in (rec or {}).get("parts") or [] if isinstance(p, dict)}
 
 
+#: the CAD check's one short line where it found nothing (never "clean": it says what it found)
+NONE_FOUND = "No problem found"
+
+
 def clean_line(facts: dict | None, clean: bool | None, blocked: str, found: list[str] | None = None) -> str:
-    """The CAD check in ONE short line for the stage ("Clean", "2 problems: meshing goes ahead", "Not a closed
+    """The CAD check in ONE short line for the stage (NONE_FOUND, "2 problems: meshing goes ahead", "Not a closed
     solid"); the full words open under it (fea_view's clean_details)."""
     from meshpipeline.application import intake_cad_check as ICC
 
@@ -430,7 +434,7 @@ def clean_line(facts: dict | None, clean: bool | None, blocked: str, found: list
         who = next(iter(whos)) if len(whos) == 1 else f"{len(whos)} parts"
         return f"{who} may have {what}: meshing goes ahead"
     if clean is True and not (warnings(facts) if found is None else found):
-        return "Clean"
+        return NONE_FOUND
     if clean is None:
         return "Not checked"
     n = int(((facts or {}).get(ICC.FACT_KEY) or {}).get("count") or 0)

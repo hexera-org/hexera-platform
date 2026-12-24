@@ -81,11 +81,32 @@ def build_workspace(root: Path, engine: str, *, include_optional: bool = True,
     return ws
 
 
+#: how far the box round a body reaches, as a plan sets it: nothing assumes it (engines/far_field)
+FAR_FIELD = {"op": "domain", "unit": "lengths", "upstream": 5.0, "downstream": 10.0, "sides": 5.0, "top": 5.0}
+#: how a flow round the part meets it, as a plan has it before a build: no mesher starts without it, and none assumes it
+FLOW_SET = {"flow": {"op": "flow", "direction": "+x"}, "ground": {"op": "ground", "up": "+z", "on": False}, "domain": FAR_FIELD}
+
+
+def with_flow_set(commands: list[dict]) -> list[dict]:
+    """The commands with the flow's three beside them, each one given over what stands of it (engineer/flow_setup.put)."""
+    given = {c["op"]: c for c in commands if c["op"] in FLOW_SET}
+    return [*(c for c in commands if c["op"] not in FLOW_SET),
+            *({"id": op, **c, **given.get(op, {})} for op, c in FLOW_SET.items())]
+
+
+#: a case's record of a flow round a body, as the route writes it once all of it is set (engineer/routes/hexcore)
+FLOW_RECORD = {"flow_axis": "+x", "up_axis": "+z",
+               "requested_extents": {"upstream": 5.0, "downstream": 10.0, "lateral": 5.0, "vertical": 5.0}}
+
+
 def engineer_box(workspace: Path, surface) -> dict:
     """The far-field box Opus's cfMesh / snappyHexMesh route lays before it configures a body in the flow
-    (engineer/routes/foam_cfd.far_box, no commands), as the `args` that route passes to configure_mesh."""
+    (engineer/routes/foam_cfd.far_box, with FAR_FIELD set), as the `args` that route passes to configure_mesh."""
     from meshpipeline.cad.analysis import analyze_surface
     from meshpipeline.engineer.routes.foam_cfd import far_box
     from meshpipeline.engines.workspace_facts import read_far_field_request
-    dmin, dmax = far_box(analyze_surface(surface), [], read_far_field_request(workspace) or {}, [], [])
-    return {"domain_min": dmin, "domain_max": dmax}
+    # (the case's record of the flow lies in its folder by then: hexcore.flow_round)
+    record = {**FLOW_RECORD, **(read_far_field_request(workspace) or {})}
+    (Path(workspace) / "far_field_request.json").write_text(json.dumps(record))
+    dmin, dmax = far_box(analyze_surface(surface), [FAR_FIELD], record, [])
+    return {"domain_min": dmin, "domain_max": dmax, "up_axis": record["up_axis"]}

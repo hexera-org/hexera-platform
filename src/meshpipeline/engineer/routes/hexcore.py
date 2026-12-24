@@ -193,7 +193,7 @@ class HexCore(GmshCfd):
         for p in patches:
             name, kind = str(p["name"]), str(p.get("type") or "")
             if is_ground(name, kind):
-                out.append({"name": name, "is": f"the ground under the body (up is {self.state.get('up_axis') or '+z'})"})
+                out.append({"name": name, "is": f"the ground under the body (up is {self.state.get('up_axis') or 'not set'})"})
             elif name not in {r["name"] for r in out}:
                 extra = {k: v for k, v in p.items() if k not in ("name", "type") and v not in (None, "", [])}
                 out.append({"name": name, "is": kind or "a named patch", **extra})
@@ -861,7 +861,7 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                      f"{float(g['at_m']) * 1e3:.4g} mm (where the body meets it: {g.get('contact')})"
                      + ("; the box has its own inlet, outlet, sides and top" if plan.get("box_patches") else ""))
             else:
-                done("no ground was laid: " + str(plan.get("_ground_note") or "the hex core could not lay it"),
+                done("no ground was laid: the hex core could not lay it",
                      ok=False)
         elif op == "optimise":
             method = str(c.get("method") or "")
@@ -1102,7 +1102,8 @@ def _with_ground(state: dict[str, Any], c: dict[str, Any] | None, dom: dict[str,
         rows = [p for p in rows if not is_ground(str(p.get("name") or ""), str(p.get("type") or ""))]
         if c.get("on", True):
             rows.append({"name": "ground", "type": "wall"})
-            s["up_axis"] = str(c.get("up") or s.get("up_axis") or "+z")
+        if c.get("up"):          # (it says which sides of the box are above, below and beside, on the ground or in free air)
+            s["up_axis"] = str(c["up"])
     if dom is not None and dom.get("split_box"):
         names = {str(p.get("type") or "") for p in rows}
         rows += [p for p in ({"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"},
@@ -1575,12 +1576,51 @@ def commands_only(ws: Path, state: dict[str, Any] | None) -> dict[str, Any]:
     return {k: v for k, v in dict(state or {}).items() if k not in WORDS_STATE}
 
 
-def flow_round(ws: Path, state: dict[str, Any] | None) -> None:
-    """The flow's direction and reference length into a case that no run staged (a study's or family's build), where a
-    run's staging writes them (agents/builder/workspace)."""
-    ff = dict((state or {}).get("far_field") or {})
-    if ff and not (ws / "far_field_request.json").exists():
+def flow_round(ws: Path, state: dict[str, Any] | None, controls: list[dict[str, Any]]) -> None:
+    """THE CASE'S ONE RECORD OF HOW THE FLOW MEETS THE PART, on every mesher: the way it runs and which way is up as the plan's
+    own commands have them (engineer/flow_setup), beside the reference length the run staged. The box, the cells behind the
+    body, the floor and the names of the box's sides are read from here, so none of them can be laid for another flow."""
+    from meshpipeline.engines.workspace_facts import read_far_field_request
+    ff = {**dict((state or {}).get("far_field") or {}), **(read_far_field_request(ws) or {})}
+    for key, op, of in (("flow_axis", "flow", "direction"), ("up_axis", "ground", "up")):
+        set_ = next((str(c[of]) for c in reversed(controls) if c.get("op") == op and c.get(of)), "")
+        if v := set_ or ff.get(key) or (state or {}).get(key):
+            ff[key] = v
+    if ff:
         (ws / "far_field_request.json").write_text(json.dumps(ff), encoding="utf-8")
+
+
+def not_set(ws: Path, controls: list[dict[str, Any]]) -> str:
+    """WHY NO BOX IS LAID ROUND THE BODY: nobody set the way the flow runs, which way is up (flow_round) or how far the box
+    reaches; "" when all are set. The build stops there for Opus - nothing is taken from the body's shape or assumed."""
+    from meshpipeline.engineer.controls import box_open
+    from meshpipeline.engines.workspace_facts import read_far_field_request
+    ff = read_far_field_request(ws) or {}
+    open_ = [w for w, key in (("the way the flow runs (set_flow)", "flow_axis"), ("which way is up (set_ground)", "up_axis"))
+             if not ff.get(key)]
+    if sides := box_open(controls):
+        open_.append(f"how far the far field reaches (set_domain: {', '.join(sides)})")
+    return f"{' and '.join(open_)} {'is' if len(open_) == 1 else 'are'} not set, and nothing is assumed: set it and build again" if open_ else ""
+
+
+def _lay_sides(ws: Path, dom: dict[str, Any]) -> None:
+    """THE ENGINEER'S BOX: its sides kept with the case in the planner's unit (the body's length along the flow, or the
+    reference length typed), so the box, the cells behind the body and the estimate all follow."""
+    from meshpipeline.engines import far_field as FF
+    from meshpipeline.engines.bodyfit import staging as S
+    from meshpipeline.engines.workspace_facts import read_far_field_request
+    tris = S.body_triangles(ws)
+    if not len(tris):
+        return                               # (no body: the plan says so)
+    ff = read_far_field_request(ws) or {}
+    lo, hi = (tris.reshape(-1, 3).min(axis=0), tris.reshape(-1, 3).max(axis=0))
+    flow = ff.get("flow_axis")
+    one = 1.0 if str(dom.get("unit") or "mm") == "lengths" else \
+        1e-3 / max(FF.ruler_of(lo, hi, flow, FF.chosen_ruler(lo, hi, flow, ff)[0]), 1e-12)
+    sides = {"upstream": dom.get("upstream"), "downstream": dom.get("downstream"), "lateral": dom.get("sides"),
+             "vertical": dom.get("top") or dom.get("bottom")}
+    ff["requested_extents"] = {k: float(v) * one for k, v in sides.items() if v}
+    (ws / "far_field_request.json").write_text(json.dumps(ff), encoding="utf-8")
 
 
 def _planned_from(f: Path) -> bool:
@@ -1619,16 +1659,11 @@ def _plan(job: dict[str, Any]) -> None:
         base = str(job.get("base") or "")
         if not (base and _from_base(Path(base), ws)):
             _stage(job, ws, scene_path.with_suffix(".npz"))
-        flow_round(ws, job.get("state"))
+        flow_round(ws, job.get("state"), controls)
         state = commands_only(ws, job.get("state"))
-        flow = next((str(c["direction"]) for c in reversed(controls) if c.get("op") == "flow"), "")
-        if flow:      # the hex core reads a declared flow axis from the far-field request, beside what the run set
-            ffp = ws / "far_field_request.json"
-            try:
-                ff = json.loads(ffp.read_text()) if ffp.exists() else {}
-            except ValueError:
-                ff = {}
-            ffp.write_text(json.dumps({**(ff if isinstance(ff, dict) else {}), "flow_axis": flow}))
+        if why := not_set(ws, controls):
+            result["error"] = why
+            return
         if CW.on_triangles(job, controls, ws / "input.stl", result["applied"]):
             (ws / CAD_RECORD).unlink(missing_ok=True)       # (the wall is now those triangles, not the CAD's faces)
         wrap = ""
@@ -1639,43 +1674,15 @@ def _plan(job: dict[str, Any]) -> None:
         dom = next((c for c in reversed(controls) if c.get("op") == "domain"), None)
         if gnd is not None or (dom is not None and dom.get("split_box")):
             state = _with_ground(state, gnd, dom)
-        ground_note = ""
+        _lay_sides(ws, dom or {})
         try:
             plan = plan_case(ws, state, wrap_reason=wrap)
-        except GroundUnusable as exc:
-            if gnd is None:
-                result["error"] = str(exc)
-                return
-            # LOCAL FIX, NEVER FATAL: the engineer's ground cannot lie under this flow - planned in free air, said
-            ground_note = str(exc)
-            state = _with_ground(state, {"on": False}, dom)
-            plan = plan_case(ws, state, wrap_reason=wrap)
+        except GroundUnusable as exc:       # (a ground is never taken away by code: Opus decides which of the two is not so)
+            result["error"] = str(exc)
+            return
         if plan is None:
             result["error"] = "the hex core found no closed wall to plan on"
             return
-        sides = {k: v for k, v in (dom or {}).items() if k in ("upstream", "downstream", "sides", "top", "bottom")
-                 and v}
-        if sides:
-            # THE ENGINEER'S BOX: its margins in the planner's unit (the body's length along the flow), then planned
-            # again so the box, the wake and the estimate all follow
-            ruler = float(plan.get("ruler_m") or 0.0)
-            lengths = str(dom.get("unit") or "mm") == "lengths"
-            ext = {key: (float(sides[k]) if lengths else float(sides[k]) * 1e-3 / max(ruler, 1e-12))
-                   for k, key in (("upstream", "upstream"), ("downstream", "downstream"), ("sides", "lateral"),
-                                  ("top", "vertical")) if k in sides}
-            if "bottom" in sides and "vertical" not in ext:
-                ext["vertical"] = float(sides["bottom"]) if lengths else float(sides["bottom"]) * 1e-3 / max(ruler, 1e-12)
-            ffp = ws / "far_field_request.json"
-            try:
-                ff = json.loads(ffp.read_text()) if ffp.exists() else {}
-            except ValueError:
-                ff = {}
-            ff = ff if isinstance(ff, dict) else {}
-            ff["requested_extents"] = {**(ff.get("requested_extents") or {}), **ext}
-            ffp.write_text(json.dumps(ff))
-            plan = plan_case(ws, state, wrap_reason=wrap) or plan
-        if ground_note:
-            plan["_ground_note"] = ground_note
         plan["_scene_npz"] = str(scene_path.with_suffix(".npz"))
         plan["_count_known"] = job.get("count_known") or {}
         plan = plan_overrides(plan, controls, scene, result["applied"])
@@ -2105,7 +2112,6 @@ CELL_KINDS = ("hexahedron (cube)", "prism (layer)", "tetrahedron (band)", "pyram
 def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
     """What the hex core does with anything the engineer leaves unset (engines/bodyfit/plan, far_field), with the
     numbers for this body where its size gives them - told to the engineer BEFORE it decides (look_engines)."""
-    from meshpipeline.engines import far_field as FF
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     from meshpipeline.engines.bodyfit import edge_sizing as ES
     from meshpipeline.engines.bodyfit import plan as P
@@ -2124,9 +2130,6 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
                                 "wall, to the far cell"},
         "far_cell": {"rule": f"{P.FAR_RULERS:g} of the body's length along the flow (or the box's span over "
                      f"{P.FAR_SPAN_DIVISIONS:g}, when larger)"},
-        "box_body_lengths": dict(FF.DEFAULT_MARGINS, words="upstream, downstream, to the sides and up, in body "
-                                 "lengths (a body flat across the flow: half these; the sides and up more where the body would "
-                                 f"block over {FF.BLOCKAGE_MAX:.0%} of the flow)"),
         "wake": {"rule": f"a box from the body's back to {P.WAKE_RULERS:g} body lengths behind it, cells the larger "
                  f"of twice the wall cell and the body length over {P.WAKE_CELLS_PER_RULER:g}"},
         "layers": {"count": n, "growth": g, "first_mm": mm(first * 1e3) if first else None,

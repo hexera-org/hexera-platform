@@ -30,6 +30,7 @@ class ResolutionBasis(str, Enum):
 
     file_declared = "file_declared"      # read from the file AND verified by the parser
     user_confirmed = "user_confirmed"    # the user was asked and answered
+    opus_read = "opus_read"              # the file states none, and Opus read it from the part: the user's word stands over it
 
 
 class UnitResolutionError(ValueError):

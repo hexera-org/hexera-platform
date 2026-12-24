@@ -97,6 +97,7 @@ STAGES: dict[str, tuple[str, str]] = {
     "shell_quality": ("check",   "Improving the elements"),
     "shell_local":   ("machine", "Meshing on this machine"),
     "shell_thick":   ("fill",    "Finishing the thick regions as solid elements"),
+    "shell_tying":   ("fill",    "Joining the thin parts to the solid ones"),
     # (runs from before 22 Dec tidied the finished sheet: their steps are still read)
     "shell_tidy":    ("check",   "Tidying the mesh"),
 }

@@ -70,7 +70,7 @@ class Record:
 
     def _checker(self) -> Checker:
         return Checker(lambda r: r == "all" or r in FACES, 120.0, self.s["said"], set(self.s["looks"]), CAT.ENGINES,
-                       cards=set(self.s.get("card_changes") or {}))
+                       cards=set(self.s.get("card_changes") or {}), seen=bool(self.s.get("part_seen")))
 
     def _measured_expect(self):
         return None

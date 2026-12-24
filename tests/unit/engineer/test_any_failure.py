@@ -15,6 +15,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.unit.engineer.recorded import SAID as FIX_WORDS
 
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.sandbox import picture_jail
@@ -65,6 +66,14 @@ def cads(tmp_path_factory):
     return d
 
 
+def _round(route):
+    """How the flow meets a part it goes round, as every such plan sets it: with one of these open the build stops for that first."""
+    if route.purpose != "cfd" or (route.state or {}).get("flow_topology") != "external":
+        return []
+    return [{"id": "L1", "op": "flow", "direction": "+x"}, {"id": "L2", "op": "ground", "up": "+z", "on": False},
+            {"id": "L3", "op": "domain", "unit": "lengths", "upstream": 2.0, "downstream": 3.0, "sides": 2.0, "top": 2.0}]
+
+
 class Opus:
     """The session's own build-and-fix steps on a bare session, with what Opus would say given here."""
 
@@ -73,7 +82,7 @@ class Opus:
         self.s = s = EngineerSession.__new__(EngineerSession)
         route.scene(run)
         s.dir, s.routes, s.t, s.session_id = run, {engine: route}, {"warnings": []}, "x"
-        s.s = {"engine": engine, "builds": {}, "controls": [], "next_control": 100, "purpose": route.purpose}
+        s.s = {"engine": engine, "builds": {}, "controls": _round(route), "next_control": 100, "purpose": route.purpose}
         s.caps = SimpleNamespace(stall_s=600.0)
         s._checker = lambda: SimpleNamespace(review=lambda c: ([], []))
         self.route = route
@@ -100,7 +109,7 @@ class Opus:
         return got
 
     def script(self, code, **more):
-        got = _answer(self.s._t_fix_spot({"how": "script", "code": code, "why": "nothing else reaches it", **more}, None))
+        got = _answer(self.s._t_fix_spot({**FIX_WORDS, "how": "script", "code": code, "why": "nothing else reaches it", **more}, None))
         assert got.get("next") == "build", got
         return self.s.s["controls"][-1]
 
@@ -160,7 +169,7 @@ def test_a_script_that_fails_loses_nothing_of_the_stop_it_was_for(cads, tmp_path
     assert all(now[k] == first[k] for k in ("step", "reason", "kind", "faces", "parts", "places", "ways")), now
     assert "mine" in now["your_last_fix_stopped"] and "mine" in now["tried"][0]["then"]
     assert [c["id"] for c in o.s.s["controls"]] == ["C1"]
-    assert "did exactly this" in _answer(o.s._t_fix_spot({"how": "script", "code": "raise ValueError('mine')", "why": "y"}, None))["refused"]
+    assert "did exactly this" in _answer(o.s._t_fix_spot({**FIX_WORDS, "how": "script", "code": "raise ValueError('mine')", "why": "y"}, None))["refused"]
     o.script("gmsh.option.setNumber('Mesh.MeshSizeMax', 6)\ngmsh.model.mesh.generate(3)")
     assert o.build("b3").ok
 

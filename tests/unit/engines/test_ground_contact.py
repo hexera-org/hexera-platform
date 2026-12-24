@@ -207,3 +207,15 @@ class TestTheContactLine:
         with pytest.raises(ValueError):
             G.measure_contact(np.zeros((0, 3, 3)))
 
+
+@pytest.mark.parametrize("make", [_wheel, _sphere, _box, _rounded_nose])
+def test_the_share_of_every_way_up_is_the_height_the_floor_is_laid_at(make):
+    """The page draws the floor of the way up the card has from it (application/card_part): one measure, in any unit."""
+    from meshpipeline.engines.ground_plane import floor_of, to_up_frame
+    t = np.asarray(make(), float)
+    shares, size = G.raised_shares(1000.0 * t), np.ptp(t.reshape(-1, 3), axis=0)
+    assert set(shares) == {s + a for s in "+-" for a in "xyz"}
+    for up, share in shares.items():
+        laid = G.measure_contact(to_up_frame(t, floor_of(up)))
+        assert share * size["xyz".index(up[1])] == pytest.approx(laid.penetration_m, abs=1e-6 * size.max()), up
+    assert G.raised_shares(np.zeros((0, 3, 3))) == {}

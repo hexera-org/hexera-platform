@@ -52,8 +52,9 @@ def test_every_unit_has_a_scale():
     assert set(SCALE_TO_METRES) == set(LengthUnit)
 
 
-def test_there_is_no_inferred_basis():
-    assert {b.value for b in ResolutionBasis} == {"file_declared", "user_confirmed"}
+def test_no_rule_gives_a_unit():
+    """The file, the user, or Opus who saw the part: nothing a rule guessed."""
+    assert {b.value for b in ResolutionBasis} == {"file_declared", "user_confirmed", "opus_read"}
 
 
 def _interp(**over):
@@ -86,3 +87,15 @@ def test_different_units_give_different_identities():
 
 def test_the_same_bytes_and_unit_give_a_stable_identity():
     assert _interp(interpretation_id="a").identity() == _interp(interpretation_id="b").identity()
+
+
+def test_a_unit_opus_read_is_read_back_from_the_record_and_by_a_run():
+    """The release after this one writes it; this one has to open such a session, during that deploy and if it is put back after it."""
+    from types import SimpleNamespace
+
+    from meshpipeline.contracts.geometry_source import GeometryInterpretationRef
+    from meshpipeline.persistence.repositories.geometry_interpretation_repository import _to_domain
+    row = SimpleNamespace(id="i", owner_id="o", geometry_source_id="s", unit="m", scale_to_metres=1.0, basis="opus_read", evidence="a car 4.2 long")
+    assert _to_domain(row).basis is ResolutionBasis.opus_read
+    ref = GeometryInterpretationRef(interpretation_id="i", geometry_source_id="s", unit="m", scale_to_metres=1.0, basis="opus_read")
+    assert ref.basis == "opus_read"

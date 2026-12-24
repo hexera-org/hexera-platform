@@ -13,7 +13,7 @@
 # Boundaries: writes only what Opus set, beside the check (application/geometry_check.OPUS_STAGE, under INPUTS), and
 #   draws the stage again from the stored check (geometry_check.restage): no model, no measuring, no database. Any time
 #   but while a run goes. The check's own roles are suggestions: an opening counts once a role was set for it.
-# Collaborates with: engineer/ws_registry.py (loaded by load_all), engineer/ws_tools/stage_flow.py (the flow, which way
+# Collaborates with: engineer/ws_registry.py (loaded by load_all), engineer/flow_setup.py (which way
 #   is up, the direction, the ground), application/geometry_check.py (read_check, read_opus_stage, keep_opus_stage,
 #   restage), application/plan_record.py (the flow these belong to), application/card_rule.py (quoted),
 #   application/card_part.py (the card's rows of what this sets).
@@ -698,21 +698,18 @@ def _answered(given: Any, answers: Any) -> str:
 
 
 def _direction(p: dict[str, Any], controls: Any) -> list[str]:
-    """The flow's direction and the reference length along it, as the card shows them and the run takes them
-    (application/card_part), and what the direction was read from: a reason Opus is not told is one it makes up."""
+    """How the flow meets the part, as the card shows it and the run takes it (application/card_part), and what of it nobody has set."""
     from meshpipeline.application import card_part as CARD
-    from meshpipeline.application.external_setup import BY_WORDS
-    own = next((str(c["direction"]) for c in reversed(list(controls)) if c.get("op") == "flow" and c.get("direction")), "")
-    axis, why = own or CARD.flow_direction(p), str(p.get("flow_axis_from") or "")
-    if own:
-        said = "as set_flow has it"
-    elif p.get("flow_axis_by") == BY_WORDS:
-        said = why
-    else:
-        said = "nobody gave a direction, so this one is assumed" + (f", and read from this: {why}" if why else "") + \
-               ". When you read another from the part, set it (set_flow) and the card changes with it"
+    from meshpipeline.engineer import flow_setup as FS
+    ground = FS.last(controls, "ground")
+    axis, up = str(FS.last(controls, "flow").get("direction") or CARD.flow_direction(p)), str(ground.get("up") or p.get("up_axis") or "")
+    on = FS.ground_on(ground) if ground else p.get("grounded")
     ref = CARD.reference_mm(p, axis)
-    return [f"the flow runs along {axis} ({said})", *([f"reference length {ref:.6g} mm, along {axis}"] if ref else [])]
+    said = [*([f"up is {up}"] if up else []), *([f"the flow runs along {axis}"] if axis else []),
+            *([f"it {'stands on the ground' if on else 'is in free air'}"] if isinstance(on, bool) else []),
+            *([f"reference length {ref:.6g} mm, along {axis}"] if ref else [])]
+    open_ = CARD.and_words(FS.open_in(controls, p))
+    return [*said, *([f"NOT SET YET: {open_} (set_ground, set_flow, set_domain)"] if open_ else [])]
 
 
 def stage_text(p: dict[str, Any], controls: Any = ()) -> str:
@@ -761,7 +758,7 @@ def stage_text(p: dict[str, Any], controls: Any = ()) -> str:
     if isinstance(air, dict) and air.get("line"):
         answers = air.get("answers") or AIR_ANSWERS
         parts.append(f"air region: {air['line']} {_answered(air.get('answer'), answers)}")
-    return "THE PART AS MEASURED, for the flow you set (set_stage_openings, set_stage_inputs and set_stage_flow change " \
+    return "THE PART AS MEASURED, for the flow you set (set_stage_openings and set_stage_inputs change " \
            "it; the card shows it): " + "; ".join(parts)
 
 
