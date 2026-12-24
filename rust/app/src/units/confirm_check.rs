@@ -447,7 +447,7 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
     else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let (parts, body) = req.into_parts();
@@ -479,16 +479,17 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
         return to_python(req).await;
     };
     let counted = crate::rate_limit::plan(&req);
-    let given_back = crate::rate_limit::plan(&req);
+    // (a clone: on a hand-over, exactly the keys `enforce` incremented are given back)
+    let given_back = counted.clone();
     let headers = req.headers().clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => unreachable_proxy(),
+    let (p, plan_count) = match auth::resolve_counted(&headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return res,
+        (Credential::Proxy, _) => (unreachable_proxy(), auth::PlanCount::default()),
     };
     let Some((session, owner)) = part else {
         return card_view::not_found();
@@ -503,7 +504,7 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
         Err(Stop::Python(why)) => {
             // Python answers the same request whole: its middleware counts it, so the count made here is given back
             eprintln!("geometry confirm: left to Python - session={sid_text}: {why}");
-            crate::rate_limit::refund(given_back).await;
+            auth::give_back(given_back, plan_count).await;
             to_python(asked.request()).await
         }
     }

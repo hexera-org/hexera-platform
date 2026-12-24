@@ -91,7 +91,7 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
     // the `uuid.UUID` path parameter, read as FastAPI reads it before the handler runs
     let params = match crate::validation::path_uuids(&params, &["session_id"]) {
         Ok(canonical) => canonical,
-        Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
+        Err(_) if auth::left_to_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
     let Some(sid) = params
@@ -100,7 +100,7 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
     else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let declared = req
@@ -134,18 +134,17 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
     let req = Request::from_parts(parts, axum::body::Body::from(bytes));
     let sid_text = sid.hyphenated().to_string();
     let counted = crate::rate_limit::plan(&req);
-    // (the count given back on a hand-over: either before the writes, or after them)
-    let (given_back, given_back_late) =
-        (crate::rate_limit::plan(&req), crate::rate_limit::plan(&req));
+    // (the count given back on a hand-over, before the writes or after them: a clone of what `enforce` counted)
+    let given_back = counted.clone();
     let headers = req.headers().clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => unreachable_proxy(),
+    let (p, plan_count) = match auth::resolve_counted(&headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return res,
+        (Credential::Proxy, _) => (unreachable_proxy(), auth::PlanCount::default()),
     };
     match job_of(&p, sid).await {
         Ok(None) => return card_view::not_found(),
@@ -158,7 +157,7 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
     // decided before anything is written (the store is read only for the caller's own part, as Python reads it)
     if let Err(why) = readable(&sid_text).await {
         eprintln!("check stop: left to Python - session={sid_text}: {why}");
-        crate::rate_limit::refund(given_back).await;
+        auth::give_back(given_back, plan_count).await;
         return to_python(asked.request()).await;
     }
     match stop(&sid_text).await {
@@ -173,7 +172,7 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
         Err(Fail::Python(why)) => {
             // Python answers the same request whole: its middleware counts it, so the count made here is given back
             eprintln!("check stop: left to Python - session={sid_text}: {why}");
-            crate::rate_limit::refund(given_back_late).await;
+            auth::give_back(given_back, plan_count).await;
             to_python(asked.request()).await
         }
     }

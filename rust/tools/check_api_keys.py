@@ -19,6 +19,16 @@ Profiles:
           header), and 30 header callers without the signature (refused)
   limits  RATE_LIMIT_PER_MINUTE=5: the transport limiter's 429 and the plan's 429 (two keys of one owner share its
           plan window), on routes Rust answers
+  edges   the routes whose units read a key caller with care (tenant_scope's refusals of a key and its reads before
+          counting, the job socket, the cancel, the card's press and change, the reading stop, the check confirmation,
+          the review's decision and re-run), each asked with the owner's plan window set one short of its rate
+          (`plan:<owner>`, before the request) and again set at its rate: a request counted twice against the plan
+          (a read before counting that counted, or a hand-over to Python after the credential was resolved that did not
+          give its count back) is Python's 429 on one side only, and the window's count after each request is in the
+          answer line. A part whose stored check only Python reads (`scout.json` nested past the front door's reader)
+          makes the reading stop hand over after the credential; a job of no part is cancelled here. The job socket is
+          opened with a bearer key beside, or instead of, the header credentials (it reads no Authorization), and the
+          credential headers are sent twice (the limiter counts the last, the dependency reads the first)
 """
 from __future__ import annotations
 
@@ -93,7 +103,47 @@ def psql(sql: str) -> str:
     return subprocess.run(PG, input=sql.encode(), check=True, capture_output=True).stdout.decode()
 
 
-def prepare() -> None:
+#: the edges profile's own rows and objects (made-up): a job of no part still running, and a part (no run) whose stored
+#: check is a document only Python's json.loads reads (nested past the front door's reader)
+EDGE_JOB = "0d0e0000-0000-4000-8000-000000000001"
+EDGE_STOP = "0d5e0000-0000-4000-8000-000000000001"
+S7 = "0a5e0000-0000-4000-8000-000000000007"
+J1 = "0a10b000-0000-4000-8000-000000000001"
+S1 = "0a5e0000-0000-4000-8000-000000000001"
+
+
+def store():
+    from minio import Minio
+    return Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"),
+                 access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
+                 secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False,
+                 region=os.environ.get("MINIO_REGION", "us-east-1")), os.environ.get("MINIO_BUCKET", "mesh-artifacts")
+
+
+def clear_parts() -> None:
+    """The objects the edges profile's parts hold, gone (what a run of either side wrote there)."""
+    c, bucket = store()
+    for sid in (EDGE_STOP, S7):
+        for o in list(c.list_objects(bucket, prefix=f"sessions/{sid}/", recursive=True)):
+            c.remove_object(bucket, o.object_name)
+
+
+def prepare_edges() -> None:
+    import io
+    psql("INSERT INTO simulation_jobs (id, owner_id, organization_id, status, created_at, updated_at, started_at, "  # noqa: S608
+         "current_attempt, workspace_purged, dispatch_payload, pipeline_backend) VALUES "
+         f"('{EDGE_JOB}', 'recorder-user', '{ORG_A}', 'running', '2026-12-01 10:00:00+00', '2026-12-01 10:05:00+00', "
+         "'2026-12-01 10:01:00+00', 1, false, '{\"purpose\": \"structural\"}', 'celery');\n"
+         "INSERT INTO chat_sessions (id, owner_id, organization_id, messages, llm_metadata, intake_submitted, domain, "
+         f"created_at, updated_at) VALUES ('{EDGE_STOP}', 'recorder-user', '{ORG_A}', '[]', '[]', false, 'scratch', "
+         "'2026-12-01 10:00:00+00', '2026-12-01 10:00:00+00');\n")
+    clear_parts()
+    c, bucket = store()
+    nested = b"[" * 3000 + b"]" * 3000
+    c.put_object(bucket, f"sessions/{EDGE_STOP}/geometry_check/scout.json", io.BytesIO(nested), len(nested))
+
+
+def prepare(profile: str = "") -> None:
     rows = []
     for n, (name, (ident, owner, org, plan, used, revoked, expires, upper)) in enumerate(KEYS.items()):
         prefix, secret = key(ident, n)
@@ -106,9 +156,39 @@ def prepare() -> None:
     # every value is the check's own (no input reaches this text)
     psql("INSERT INTO api_keys (id, owner_id, organization_id, name, key_prefix, key_hash, plan, created_at, "
          "last_used_at, revoked_at, expires_at) VALUES\n" + ",\n".join(rows) + ";\n")  # noqa: S608
+    if profile == "edges":
+        prepare_edges()
 
 
 # ------------------------------------------------------------------ requests
+
+def ws_open(port: int, path: str, headers: dict) -> str:
+    """A WebSocket opened with these headers (a list value: the header sent once per value): what it saw, as
+    check_websocket.py tells it (the first three messages, the close, the handshake's refusal, or quiet)."""
+    import asyncio
+
+    import websockets
+
+    pairs = [(k, one) for k, v in headers.items() for one in (v if isinstance(v, list) else [v])]
+
+    async def go():
+        seen = []
+        try:
+            async with websockets.connect(f"ws://127.0.0.1:{port}{path}", additional_headers=pairs,
+                                          open_timeout=10) as ws:
+                while len(seen) < 3:
+                    msg = await asyncio.wait_for(ws.recv(), timeout=4)
+                    seen.append(mask(msg if isinstance(msg, str) else repr(msg)))
+        except websockets.ConnectionClosed as e:
+            seen.append(f"closed {e.rcvd.code if e.rcvd else None} {e.rcvd.reason if e.rcvd else None}")
+        except websockets.InvalidStatus as e:
+            seen.append(f"refused {e.response.status_code}")
+        except TimeoutError:
+            seen.append("quiet")
+        return " | ".join(seen)
+
+    return asyncio.run(go())
+
 
 def send(port: int, method: str, path: str, headers: dict, body: str | None):
     data = body.encode() if body is not None else b""
@@ -167,6 +247,17 @@ def mask(text: str) -> str:
     # a build's id is its record's uuid, cut (build_ledger_record); a build made in the run has a random one
     text = re.sub(r"\bb_([0-9a-f]{12})\b", lambda mo: mo.group(0) if mo.group(1) in SEEDED_HEADS else "b_<new>", text)
     return text
+
+
+def since_start(row: str) -> str:
+    """A row's `"seconds": N` blanked where N is the time from its `started_at` to now (within ten minutes)."""
+    try:
+        started = dt.datetime.fromisoformat(json.loads(row)["started_at"]).timestamp()
+    except (ValueError, KeyError, TypeError):
+        return row
+    return re.sub(r'"seconds": (\d+(?:\.\d+)?)',
+                  lambda mo: '"seconds": <since started>' if abs(float(mo.group(1)) - (NOW - started)) < 600
+                  else mo.group(0), row)
 
 
 def shown(status, headers, raw) -> str:
@@ -237,7 +328,7 @@ def signed(headers: dict) -> dict:
         return out
     if user and os.environ.get("MESH_API_KEY"):
         out["X-API-Key"] = os.environ["MESH_API_KEY"]
-    if user and os.environ.get("USER_TOKEN_SECRET"):
+    if user and os.environ.get("USER_TOKEN_SECRET") and "X-User-Sig" not in out:
         out["X-User-Sig"] = hmac.new(os.environ["USER_TOKEN_SECRET"].encode(), user.encode(), hashlib.sha256).hexdigest()
     return out
 
@@ -279,6 +370,15 @@ def management_cases():
         ("twice-key-then-basic", "GET", "/api/v1/credits", {"Authorization": [rec, basic]}, None),
         ("twice-basic-then-key", "GET", "/api/v1/credits", {"Authorization": [basic, rec]}, None),
         ("twice-user", "GET", "/api/v1/credits", {"X-User-Id": ["recorder-user", "other@example.com"]}, None),
+        ("twice-user-organization", "GET", "/api/v1/organization",
+         {"X-User-Id": ["other@example.com", "recorder@example.com"]}, None),
+        ("twice-key-standard", "GET", "/api/v1/organization/meshing-standard",
+         {"Authorization": ["Bearer " + PRESENTED["rita"], rec]}, None),
+        ("twice-basic-then-key-ticket", "POST", "/api/v1/ws/ticket",
+         {"Authorization": [basic, rec], "X-User-Id": "recorder-user", "Content-Type": "application/json"},
+         json.dumps({"job_id": "0a10b000-0000-4000-8000-000000000001"})),
+        ("twice-key-repair", "PUT", "/api/v1/organization/repair-settings",
+         {"Authorization": [rec, basic], "Content-Type": "application/json"}, json.dumps({"auto_accept_repairs": False})),
         # a key beside the header credentials (signed, in the gated profile): the key decides who calls
         ("key-and-user", "GET", "/api/v1/organization", {"Authorization": rec, "X-User-Id": "other@example.com"},
          None),
@@ -292,6 +392,15 @@ def management_cases():
          None),
         ("nel-before-scheme", "GET", "/api/v1/credits", {"Authorization": "\x85Bearer " + PRESENTED["rec"]}, None),
     ]
+    secret = os.environ.get("USER_TOKEN_SECRET", "")
+    if secret:  # (gated) the signature twice: the limiter proves the last, the dependency checks the first
+        import hmac
+        right = hmac.new(secret.encode(), b"recorder-user", hashlib.sha256).hexdigest()
+        wrong = "0" * 64
+        for label, sigs in (("twice-sig-wrong-first", [wrong, right]), ("twice-sig-right-first", [right, wrong])):
+            for path in ("/api/v1/credits", "/api/v1/organization"):
+                cases.append((f"{label}{path.replace('/', '-')}", "GET", path,
+                              {"X-User-Id": "recorder-user", "X-User-Sig": sigs}, None))
     # the routes that take `plan_dep`: a key naming a plan is Python's, one naming none is served
     direct = json.dumps({"filename": "bracket.step", "size_bytes": 2048})
     for name in ("rec", "team", "starter", "rita", "noorg"):
@@ -339,8 +448,109 @@ def limits_cases():
     return cases
 
 
+def edges_cases():
+    """(label, method, path, headers, body, owner whose plan window is set before the request or None, how far short
+    of the rate: 1 one short, 0 at it). Method WS: a WebSocket opened (`ws_open`)."""
+    rec, rita, team = ("Bearer " + PRESENTED[k] for k in ("rec", "rita", "team"))
+    basic = "Basic dXNlcjpwYXNz"
+    js = {"Content-Type": "application/json"}
+    cases = []
+
+    def both(label, method, path, headers, body, owner):
+        cases.append((label, method, path, headers, body, owner, 1))
+        cases.append((label + "@rate", method, path, headers, body, owner, 0))
+
+    rr, rw = "recorder-user", "recorder@example.com"
+    # tenant_scope: reads before counting peeked, the refusals of a key where the handler makes them
+    both("organization", "GET", "/api/v1/organization", {"Authorization": rita}, None, rw)
+    both("repair-view", "GET", "/api/v1/organization/repair-settings", {"Authorization": rita}, None, rw)
+    both("repair-save", "PUT", "/api/v1/organization/repair-settings", {"Authorization": rita, **js},
+         json.dumps({"auto_accept_repairs": True}), rw)
+    both("repair-save-bad-body", "PUT", "/api/v1/organization/repair-settings", {"Authorization": rita, **js},
+         json.dumps({"auto_accept_repairs": "maybe?"}), rw)
+    both("standard-view", "GET", "/api/v1/organization/meshing-standard", {"Authorization": rita}, None, rw)
+    both("standard-clear", "PUT", "/api/v1/organization/meshing-standard", {"Authorization": rita, **js},
+         json.dumps({"text": ""}), rw)
+    both("standard-triangles", "PUT", "/api/v1/organization/meshing-standard", {"Authorization": rita, **js},
+         json.dumps({"shell_elements": "triangles"}), rw)
+    both("standard-words", "PUT", "/api/v1/organization/meshing-standard", {"Authorization": rita, **js},
+         json.dumps({"text": "Quads on every shell, please."}), rw)
+    both("standard-bad-body", "PUT", "/api/v1/organization/meshing-standard", {"Authorization": rita, **js},
+         json.dumps({"text": 5}), rw)
+    both("export", "GET", "/api/v1/account/export", {"Authorization": rec}, None, rr)
+    both("erasure", "POST", "/api/v1/account/erasure", {"Authorization": rec, **js},
+         json.dumps({"confirm_email": "recorder-user"}), rr)
+    both("ticket", "POST", "/api/v1/ws/ticket", {"Authorization": rec, **js}, json.dumps({"job_id": J1}), rr)
+    both("ticket-other-tenant", "POST", "/api/v1/ws/ticket", {"Authorization": rec, **js},
+         json.dumps({"job_id": "0b10b000-0000-4000-8000-000000000001"}), rr)
+    both("ticket-bad-id", "POST", "/api/v1/ws/ticket", {"Authorization": rec, **js}, json.dumps({"job_id": "j1"}), rr)
+    both("chat-ticket", "POST", "/api/v1/ws/chat-ticket", {"Authorization": rec, **js},
+         json.dumps({"session_id": S1}), rr)
+    # the cancel: read before counting (peeked), then a job of no part cancelled here, the rest as found
+    both("cancel-finished", "POST", f"/api/v1/simulation/{J1}/cancel", {"Authorization": rec, **js},
+         json.dumps({"reason": "made-up"}), rr)
+    both("cancel-unknown", "POST", "/api/v1/simulation/0d0e0000-0000-4000-8000-0000000000ff/cancel",
+         {"Authorization": rec}, None, rr)
+    both("cancel-bad-body", "POST", f"/api/v1/simulation/{J1}/cancel", {"Authorization": rec, **js},
+         json.dumps({"reason": 5}), rr)
+    both("cancel-part-running", "POST", "/api/v1/simulation/0a10b000-0000-4000-8000-000000000004/cancel",
+         {"Authorization": rec}, None, rr)
+    cases.append(("cancel-no-part", "POST", f"/api/v1/simulation/{EDGE_JOB}/cancel", {"Authorization": rec, **js},
+                  json.dumps({"reason": "made-up stop"}), rr, 1))
+    both("cancel-again", "POST", f"/api/v1/simulation/{EDGE_JOB}/cancel", {"Authorization": rec}, None, rr)
+    # the reading stop: a part whose stored check only Python reads hands over after the credential (its counts given
+    # back), a part with no run stopped here, a part already meshing refused
+    both("stop-handed-over", "POST", f"/api/v1/geometry/{EDGE_STOP}/check/stop", {"Authorization": rec}, None, rr)
+    both("stop-here", "POST", f"/api/v1/geometry/{S7}/check/stop", {"Authorization": rec}, None, rr)
+    both("stop-meshing", "POST", f"/api/v1/geometry/{S1}/check/stop", {"Authorization": rec}, None, rr)
+    both("stop-bad-id", "POST", "/api/v1/geometry/not-an-id/check/stop", {"Authorization": rec}, None, rr)
+    # the card's press (plan_dep: a key naming a plan is Python's) and change, the confirmation, the review
+    press = json.dumps({"id": "card-made-up", "revision": 1})
+    both("approve", "POST", f"/api/v1/chat/card/{S1}/approve", {"Authorization": rec, **js}, press, rr)
+    both("approve-team", "POST", f"/api/v1/chat/card/{S1}/approve", {"Authorization": team, **js}, press, rw)
+    both("change", "POST", f"/api/v1/chat/card/{S1}/change", {"Authorization": rec, **js}, press, rr)
+    both("confirm", "POST", f"/api/v1/geometry/{S7}/check/confirm", {"Authorization": rec, **js},
+         json.dumps({"input_kind": "body_surface", "flow": "external"}), rr)
+    both("review-decision", "POST", f"/api/v1/simulation/{J1}/review/decision", {"Authorization": rec, **js},
+         json.dumps({"action": "accept", "item_id": "0d0e0000-0000-4000-8000-0000000000aa"}), rr)
+    both("review-decision-bad", "POST", f"/api/v1/simulation/{J1}/review/decision", {"Authorization": rec, **js},
+         json.dumps({"action": "shrug"}), rr)
+    both("review-run", "POST", f"/api/v1/simulation/{J1}/review/run", {"Authorization": rec}, None, rr)
+    # the credential headers twice: counted in the last's buckets, resolved from the first
+    both("twice-key-basic-stop", "POST", f"/api/v1/geometry/{S7}/check/stop", {"Authorization": [rec, basic]}, None,
+         rr)
+    both("twice-basic-key-organization", "GET", "/api/v1/organization", {"Authorization": [basic, rita],
+                                                                          "X-User-Id": "recorder-user"}, None, rw)
+    # the job socket: no Authorization read; the header credentials (the first of each) name the owner
+    stream = f"/api/v1/ws/{J1}/stream"
+    cases += [
+        ("socket-key-only", "WS", stream, {"Authorization": rec}, None, None, 1),
+        ("socket-key-and-user", "WS", stream, {"Authorization": rec, "X-User-Id": "recorder-user"}, None, None, 1),
+        ("socket-junk-and-user", "WS", stream, {"Authorization": "Bearer junk", "X-User-Id": "recorder-user"}, None,
+         None, 1),
+        ("socket-other-key-and-user", "WS", stream, {"Authorization": "Bearer " + PRESENTED["other"],
+                                                    "X-User-Id": "recorder-user"}, None, None, 1),
+        ("socket-user-twice", "WS", stream, {"X-User-Id": ["recorder-user", "other@example.com"]}, None, None, 1),
+        ("socket-user-twice-other-first", "WS", stream, {"X-User-Id": ["other@example.com", "recorder-user"]}, None,
+         None, 1),
+        ("socket-key-other-job", "WS", "/api/v1/ws/0b10b000-0000-4000-8000-000000000001/stream",
+         {"Authorization": rec, "X-User-Id": "recorder-user"}, None, None, 1),
+    ]
+    return cases
+
+
+def plan_window_key(owner: str, window: int) -> str:
+    return f"{os.environ.get('REDIS_KEY_PREFIX', '')}rl:plan:{owner}:{window}"
+
+
+def redis_cmd(*args) -> str:
+    return subprocess.run(REDIS + list(args), check=True, capture_output=True).stdout.decode().strip()
+
+
 def run(profile: str, port: int, log: str, out: str) -> None:
-    if profile == "limits":
+    if profile == "edges":
+        cases = edges_cases()
+    elif profile == "limits":
         # one minute's window for the whole sequence, in both runs
         while time.time() % 60 > 30:
             time.sleep(1)
@@ -353,23 +563,50 @@ def run(profile: str, port: int, log: str, out: str) -> None:
         cases = management_cases() + mix_cases() + tail_cases()
     got: dict = {}
     answers = []
+    rate = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "240"))
+    preset = set()
     for case in cases:
         label, method, path, headers, body = case[:5]
         headers = signed(headers)
-        if len(case) > 5:
+        owner = None
+        if profile == "edges":
+            owner, short = case[5], case[6]
+        elif len(case) > 5:
             headers["Authorization"] = case[5](got)
         if label == "console-revokes-minted":
             path = f"/api/v1/api-keys/{got.get('minted_id', 'none')}"
+        if owner:
+            # the owner's plan window (and the next, should the minute turn) set `short` of the rate, well inside one
+            # minute (the plan's rate is RATE_LIMIT_PER_MINUTE for a key naming no plan)
+            while time.time() % 60 > 50:
+                time.sleep(1)
+            window = int(time.time() // 60)
+            for w in (window, window + 1):
+                redis_cmd("SET", plan_window_key(owner, w), str(rate - short), "EX", "90")
+                preset.add(plan_window_key(owner, w))
+        if method == "WS":
+            answers.append(f"{label} WS {mask(path)} -> {ws_open(port, path, headers)}")
+            continue
         status, rh, raw = send(port, method, path, headers, body)
         if label == "mint" and status == 201:
             minted = json.loads(raw)
             got["minted"], got["minted_id"] = minted["presented"], minted["id"]
-        answers.append(f"{label} {method} {mask(path)} -> {shown(status, rh, raw)}")
+        line = f"{label} {method} {mask(path)} -> {shown(status, rh, raw)}"
+        if owner:
+            # what the request counted against the plan: the window's count after it, less the rate
+            counts = [redis_cmd("GET", plan_window_key(owner, w)) for w in (window, window + 1)]
+            line += " plan=" + ",".join(str(int(n) - rate) if n.lstrip("-").isdigit() else "none" for n in counts)
+        answers.append(line)
     time.sleep(1)
+    # the plan windows the edges profile set: what each request counted in them is in its answer line; how many of
+    # them are still held when the keys are read (90 s each) is the clock's, so they are not read again below
+    for k in sorted(preset):
+        redis_cmd("DEL", k)
     with open(out + ".answers", "w") as f:
         f.write("\n".join(answers) + "\n")
     with open(out + ".requests", "w") as f:
-        f.write("\n".join(f"{c[0]}\t{c[1]} {c[2] if c[0] != 'console-revokes-minted' else ''}" for c in cases) + "\n")
+        f.write("\n".join(f"{c[0]}\t{'GET' if c[1] == 'WS' else c[1]} {c[2] if c[0] != 'console-revokes-minted' else ''}"
+                          for c in cases) + "\n")
     tables = psql("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'alembic_version' "
                   "ORDER BY 1;").split()
     rows = []
@@ -378,6 +615,9 @@ def run(profile: str, port: int, log: str, out: str) -> None:
             continue
         # a table name from pg_tables, checked above; no input reaches this text
         for line in psql(f'SELECT row_to_json(t)::text FROM "{t}" t;').splitlines():  # noqa: S608
+            if t == "part_builds":
+                # a build the cancel stopped holds its seconds since it started (`facts.seconds`): the run's clock
+                line = since_start(line)
             line = mask(line)
             if t == "api_keys" and '"key_prefix":"<minted key>"' in line:  # a minted key's hash is random
                 line = re.sub(r'"key_hash":"[0-9a-f]{64}"', '"key_hash":"<hash>"', line)
@@ -466,7 +706,9 @@ def answered(out: str, fallbacks: str) -> None:
 def main(argv):
     cmd = argv[1]
     if cmd == "prepare":
-        prepare()
+        prepare(argv[2] if len(argv) > 2 else "")
+    elif cmd == "clear":
+        clear_parts()
     elif cmd == "run":
         run(argv[2], int(argv[3]), argv[4], argv[5])
     elif cmd == "writes":

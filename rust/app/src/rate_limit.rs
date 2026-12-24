@@ -5,7 +5,7 @@
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::extract::{ConnectInfo, Request};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
@@ -53,12 +53,32 @@ fn settings() -> Result<&'static Settings, String> {
     .map_err(Clone::clone)
 }
 
-/// A header as Python reads it: the raw bytes decoded as latin-1.
+/// A header as `client_address` reads it: the raw bytes of the FIRST one of that name (its loop over
+/// `scope["headers"]` breaks there), decoded as latin-1.
 fn latin1(headers: &HeaderMap, name: &str) -> String {
     headers
         .get(name)
         .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect())
         .unwrap_or_default()
+}
+
+/// A header as `caller_identity` reads it: `dict(scope["headers"])` keeps the LAST one of that name, its
+/// raw bytes (`b""` when there is none).
+fn last_raw<'h>(headers: &'h HeaderMap, name: &str) -> &'h [u8] {
+    headers
+        .get_all(name)
+        .iter()
+        .next_back()
+        .map(HeaderValue::as_bytes)
+        .unwrap_or_default()
+}
+
+/// `last_raw` decoded as latin-1.
+fn last_latin1(headers: &HeaderMap, name: &str) -> String {
+    last_raw(headers, name)
+        .iter()
+        .map(|&b| char::from(b))
+        .collect()
 }
 
 fn py_strip(s: &str) -> &str {
@@ -113,7 +133,7 @@ fn is_api_key(token: &str) -> bool {
 
 /// `caller_identity`: the bucket a request is counted in, and whether the caller proved it.
 fn caller_identity(req: &Request, s: &Settings) -> (String, bool) {
-    let auth = latin1(req.headers(), "authorization");
+    let auth = last_latin1(req.headers(), "authorization");
     let (scheme, presented) = py_strip(&auth)
         .split_once(' ')
         .unwrap_or((py_strip(&auth), ""));
@@ -130,17 +150,14 @@ fn caller_identity(req: &Request, s: &Settings) -> (String, bool) {
             );
         }
     }
-    let user = latin1(req.headers(), "x-user-id");
+    let user = last_latin1(req.headers(), "x-user-id");
     let user = py_strip(&user);
     if !user.is_empty() {
         if s.user_token_secret.is_empty() {
             return (format!("user:{user}"), false);
         }
-        let sig = req
-            .headers()
-            .get("x-user-sig")
-            .map(|v| v.as_bytes().trim_ascii())
-            .unwrap_or_default();
+        // `bytes.strip()`: ASCII whitespace (a header value holds no vertical tab, the one byte `trim_ascii` keeps)
+        let sig = last_raw(req.headers(), "x-user-sig").trim_ascii();
         if let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(s.user_token_secret.as_bytes()) {
             mac.update(user.as_bytes());
             if !sig.is_empty() && hex(&mac.finalize().into_bytes()).as_bytes() == sig {
@@ -208,8 +225,29 @@ pub fn plan(req: &Request) -> Option<Plan> {
     })
 }
 
+/// The store's timeouts (`adapters/rate_limit/redis.py`: `socket_connect_timeout=1, socket_timeout=1`): a
+/// connection (its handshake included) and each command within a second, else the store is unavailable and the
+/// limiter fails open.
+const STORE_TIMEOUT: Duration = Duration::from_secs(1);
+
+async fn timed<T>(
+    step: impl std::future::Future<Output = redis::RedisResult<T>>,
+) -> Result<T, String> {
+    match tokio::time::timeout(STORE_TIMEOUT, step).await {
+        Ok(Ok(got)) => Ok(got),
+        Ok(Err(e)) => Err(e.to_string()),
+        Err(_) => Err("Timeout reading from socket".to_owned()),
+    }
+}
+
+/// `logger.warning("rate limiter unavailable - failing open: %s", exc)`.
+fn failing_open<T>(got: Result<T, String>) -> Option<T> {
+    got.map_err(|e| eprintln!("WARNING rate limiter unavailable - failing open: {e}"))
+        .ok()
+}
+
 /// Count the request: `Some(429 response)` when it is over a limit, `None` to go on. Fails open, as
-/// the original does, when Redis cannot be reached.
+/// the original does, when Redis cannot be reached or does not answer within the store's timeouts.
 pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
     let Plan {
         buckets,
@@ -220,33 +258,29 @@ pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
         *c = Some(Vec::new());
     }
     let s = settings().ok()?;
-    let mut conn = s
-        .redis
-        .as_ref()?
-        .get_multiplexed_async_connection()
-        .await
-        .ok()?;
+    let client = failing_open(s.redis.as_ref().ok_or("no rate-limit store".to_owned()))?;
+    let mut conn = failing_open(timed(client.get_multiplexed_async_connection()).await)?;
     for (key, ceiling) in buckets {
         if ceiling <= 0 {
             continue;
         }
-        let n: i64 = redis::cmd("INCR")
-            .arg(&key)
-            .query_async(&mut conn)
-            .await
-            .ok()?;
+        let n: i64 =
+            failing_open(timed(redis::cmd("INCR").arg(&key).query_async(&mut conn)).await)?;
         if let Ok(mut c) = counted.lock()
             && let Some(keys) = c.as_mut()
         {
             keys.push(key.clone());
         }
         if n == 1 {
-            let _: () = redis::cmd("EXPIRE")
-                .arg(&key)
-                .arg(WINDOW_TTL_SECONDS)
-                .query_async(&mut conn)
-                .await
-                .ok()?;
+            let _: () = failing_open(
+                timed(
+                    redis::cmd("EXPIRE")
+                        .arg(&key)
+                        .arg(WINDOW_TTL_SECONDS)
+                        .query_async(&mut conn),
+                )
+                .await,
+            )?;
         }
         if n > ceiling {
             let retry = 60 - (now % 60.0) as i64;
@@ -312,18 +346,22 @@ pub async fn put_back(taken: &[String]) {
         return;
     };
     for key in taken {
-        let _: Result<i64, _> = redis::cmd("INCR").arg(key).query_async(&mut conn).await;
+        let _: Result<i64, _> = timed(redis::cmd("INCR").arg(key).query_async(&mut conn)).await;
     }
 }
 
+/// A connection for giving counts back, under the store's timeouts (the original never gives one back: a store that
+/// does not answer leaves the count, as a failed count leaves none).
 async fn connection() -> Option<redis::aio::MultiplexedConnection> {
-    settings()
-        .ok()?
-        .redis
-        .as_ref()?
-        .get_multiplexed_async_connection()
-        .await
-        .ok()
+    timed(
+        settings()
+            .ok()?
+            .redis
+            .as_ref()?
+            .get_multiplexed_async_connection(),
+    )
+    .await
+    .ok()
 }
 
 /// One count given back to each key that holds one (`GIVE_BACK`); the keys it was given back to.
@@ -336,12 +374,14 @@ async fn give_back(keys: Vec<String>) -> Vec<String> {
     };
     let mut done = Vec::new();
     for key in keys {
-        let left: Result<Option<i64>, _> = redis::cmd("EVAL")
-            .arg(GIVE_BACK)
-            .arg(1)
-            .arg(&key)
-            .query_async(&mut conn)
-            .await;
+        let left: Result<Option<i64>, _> = timed(
+            redis::cmd("EVAL")
+                .arg(GIVE_BACK)
+                .arg(1)
+                .arg(&key)
+                .query_async(&mut conn),
+        )
+        .await;
         if matches!(left, Ok(Some(_))) {
             done.push(key);
         }
@@ -363,12 +403,75 @@ fn given_back(buckets: &[(String, i64)], counted: &Mutex<Option<Vec<String>>>) -
 }
 
 /// `DECR` of a key that holds a positive count, else nothing (one step, so no other request's count comes between).
-const GIVE_BACK: &str = "local n = tonumber(redis.call('GET', KEYS[1])) \
+pub(crate) const GIVE_BACK: &str = "local n = tonumber(redis.call('GET', KEYS[1])) \
 if n and n > 0 then return redis.call('DECR', KEYS[1]) end return nil";
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn settings_with(secret: &str) -> Settings {
+        Settings {
+            per_caller: 5,
+            global: 10,
+            address_ceiling: 10,
+            trusted_hops: 1,
+            user_token_secret: secret.into(),
+            key_prefix: String::new(),
+            redis: None,
+        }
+    }
+
+    #[test]
+    fn credentials_are_read_as_dict_keeps_them_and_the_forwarded_hops_as_the_loop_meets_them() {
+        let mut req = Request::new(axum::body::Body::empty());
+        let h = req.headers_mut();
+        for (name, value) in [
+            ("x-user-id", "first@example.com"),
+            ("x-user-id", "second@example.com"),
+            ("x-forwarded-for", "203.0.113.1"),
+            ("x-forwarded-for", "203.0.113.2"),
+        ] {
+            h.append(name, HeaderValue::from_static(value));
+        }
+        let open = settings_with("");
+        assert_eq!(
+            caller_identity(&req, &open),
+            ("user:second@example.com".to_owned(), false)
+        );
+        assert_eq!(client_address(&req, &open), "203.0.113.1");
+        // signed: the last id with the last signature proves the caller, the first signature does not
+        let secret = "made-up-secret";
+        let sig = |user: &str| {
+            let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("a key");
+            mac.update(user.as_bytes());
+            hex(&mac.finalize().into_bytes())
+        };
+        let signed = settings_with(secret);
+        let h = req.headers_mut();
+        h.append(
+            "x-user-sig",
+            HeaderValue::from_str(&sig("first@example.com")).expect("hex"),
+        );
+        assert_eq!(caller_identity(&req, &signed).0, "addr:203.0.113.1");
+        req.headers_mut().append(
+            "x-user-sig",
+            HeaderValue::from_str(&format!(" {} ", sig("second@example.com"))).expect("hex"),
+        );
+        assert_eq!(
+            caller_identity(&req, &signed),
+            ("user:second@example.com".to_owned(), true)
+        );
+        // a key last: its bucket, whatever came first
+        let mut req = Request::new(axum::body::Body::empty());
+        req.headers_mut()
+            .append("authorization", HeaderValue::from_static("Basic x"));
+        req.headers_mut().append(
+            "authorization",
+            HeaderValue::from_static("Bearer hx_live_Ab3_s"),
+        );
+        assert!(caller_identity(&req, &open).0.starts_with("key:"));
+    }
 
     #[test]
     fn a_clone_gives_back_what_was_counted_and_a_plan_made_again_its_buckets() {

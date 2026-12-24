@@ -6,7 +6,13 @@
 //! A unit serves key callers once it decides with `left_to_python` instead of `needs_python`
 //! (which still hands every bearer credential to Python, for the units that have not been read for
 //! key callers yet), and reads the credential once, after counting, with `resolve` (a read made
-//! before counting, or a second read, is `peek`: no stamp, no plan count).
+//! before counting, or a second read, is `peek`: no stamp, no plan count). A unit that may hand the
+//! request to Python after it resolved the credential reads it with `resolve_counted` and, before it
+//! hands over, gives back what it counted (`give_back`): Python counts the request again, and the
+//! original counts each request once. The last-used stamp needs no giving back: Python stamps at
+//! most once a minute (`LAST_USED_RESOLUTION_SECONDS`), so its own stamp after Rust's, milliseconds
+//! later, is the no-op it would have made itself, and the row holds one stamp of the request's use
+//! (Python alone stamps at its own moment, a few milliseconds later: the same minute's stamp).
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -81,20 +87,13 @@ pub fn needs_python(h: &HeaderMap) -> bool {
 }
 
 /// Whether a unit that serves key callers hands this request to Python: a header credential whose
-/// compare raises in Python (`verify_identity`; a bearer credential never reaches it), or a credential
-/// header sent twice.
+/// compare raises in Python (`verify_identity`; a bearer credential never reaches it). A credential
+/// header sent twice is served: the transport limiter (`hardening.caller_identity`,
+/// `dict(scope["headers"])`) counts the LAST `Authorization`, `X-User-Id` and `X-User-Sig`, as
+/// `rate_limit.rs` does, and the dependency (`Header()`, Starlette's `Headers.get`) reads the first,
+/// as `header` does here.
 pub fn left_to_python(h: &HeaderMap) -> bool {
-    !key_presented(h) && compare_raises(h) || credential_sent_twice(h)
-}
-
-/// The transport limiter (`hardening.caller_identity`, `dict(scope["headers"])`) reads the LAST
-/// `Authorization`, `X-User-Id` and `X-User-Sig`, the dependency (`Header()`) the first: a request
-/// carrying one of them twice is counted in a bucket `rate_limit.rs` (the first) does not name, so it
-/// is Python's.
-fn credential_sent_twice(h: &HeaderMap) -> bool {
-    ["authorization", "x-user-id", "x-user-sig"]
-        .iter()
-        .any(|name| h.get_all(*name).iter().nth(1).is_some())
+    !key_presented(h) && compare_raises(h)
 }
 
 /// `security._bearer_credential(authorization)`: the presented key, "" when the request carries no
@@ -131,16 +130,60 @@ pub async fn resolve(h: &HeaderMap) -> Credential {
     principal(h, Effects::Commit).await
 }
 
+/// `resolve`, and what it counted against the key's plan (`_enforce_plan_rate`'s window), for a unit
+/// that may still hand the request to Python once the credential is resolved: it gives that count
+/// back (`give_back`) before it does.
+pub async fn resolve_counted(h: &HeaderMap) -> (Credential, PlanCount) {
+    let presented = bearer(h);
+    if presented.is_empty() {
+        return (principal(h, Effects::Commit).await, PlanCount::default());
+    }
+    principal_from_key(&presented, Effects::Commit).await
+}
+
 /// `resolve_principal`'s answer without the key's side effects (no `last_used_at` stamp, no plan
 /// count, so no plan 429): for a read made before counting, or a second read of the same request
 /// (FastAPI resolves the dependency once). A header credential has no side effects either way.
-#[expect(
-    dead_code,
-    reason = "for the units that read the credential before counting (tenant_scope, cancel_read, \
-              chat_message, dispute_read, card_press): they serve key callers once they read it with this"
-)]
 pub async fn peek(h: &HeaderMap) -> Credential {
     principal(h, Effects::None).await
+}
+
+/// The count `resolve_counted` made in the key owner's plan window: the window's Redis key, when it
+/// was incremented and the request went on (none for a header credential, a key refused, a plan
+/// with no rate, or a counter that failed open; a count over the rate is the 429, never handed over).
+#[derive(Default)]
+pub struct PlanCount(Option<String>);
+
+/// Give back what a unit counted for a request it now hands to Python, which counts it again: the
+/// transport limiter's buckets (`counted`, a clone of the plan `rate_limit::enforce` counted with) and
+/// the key's plan window (`plan`). Python never gives a count back, and counts each request once; so
+/// does the pair, once this ran. The plan window is given back as `rate_limit::refund` gives back a
+/// bucket (`GIVE_BACK`): in the window it was counted in, and only while it holds a count, so a window
+/// that expired meanwhile is not made again as a negative key with no expiry.
+pub async fn give_back(counted: Option<crate::rate_limit::Plan>, plan: PlanCount) {
+    crate::rate_limit::refund(counted).await;
+    let Some(key) = plan.0 else {
+        return;
+    };
+    if let Err(e) = give_back_window(&key).await {
+        // (as the counter fails open: a count not given back holds the owner a request nearer its rate for the
+        // rest of the minute; the key's name carries the owner, so only the failure is written)
+        eprintln!("WARNING plan rate count not given back: {e}");
+    }
+}
+
+async fn give_back_window(key: &str) -> Result<(), String> {
+    let (client, _) = rate_store().ok_or("no rate-limit store configured")?;
+    let mut conn = store_connection(client).await?;
+    let _: Option<i64> = timed(
+        redis::cmd("EVAL")
+            .arg(crate::rate_limit::GIVE_BACK)
+            .arg(1)
+            .arg(key)
+            .query_async(&mut conn),
+    )
+    .await?;
+    Ok(())
 }
 
 /// The plan of the key the request presents, read only: `Some` when the key resolves (`peek`), with
@@ -172,7 +215,7 @@ enum Effects {
 async fn principal(h: &HeaderMap, effects: Effects) -> Credential {
     let presented = bearer(h);
     if !presented.is_empty() {
-        return principal_from_key(&presented, effects).await;
+        return principal_from_key(&presented, effects).await.0;
     }
     let owner_id = match verify_identity(h) {
         Ok(owner_id) => owner_id,
@@ -311,26 +354,36 @@ impl From<(KeyRowTuple, chrono::DateTime<chrono::Utc>)> for KeyRow {
 }
 
 /// `_principal_from_key`: the 401 for every refusal, the use stamped (`_record_use`), then the plan's
-/// rate (`_enforce_plan_rate`), unless `effects` is `None`.
-async fn principal_from_key(presented: &str, effects: Effects) -> Credential {
+/// rate (`_enforce_plan_rate`), unless `effects` is `None`; with the plan window counted.
+async fn principal_from_key(presented: &str, effects: Effects) -> (Credential, PlanCount) {
     let row = match key_row(presented).await {
         Ok(Some(row)) => row,
-        Ok(None) => return refuse(KEY_REFUSED),
-        Err(e) => return Credential::Refused(crate::python_api::server_error("api key", e)),
+        Ok(None) => return (refuse(KEY_REFUSED), PlanCount::default()),
+        Err(e) => {
+            return (
+                Credential::Refused(crate::python_api::server_error("api key", e)),
+                PlanCount::default(),
+            );
+        }
     };
+    let mut counted = PlanCount::default();
     if effects == Effects::Commit {
         record_use(&row).await;
-        if let Some(limited) = enforce_plan_rate(&row.owner_id, &row.plan).await {
-            return Credential::Refused(limited);
+        match enforce_plan_rate(&row.owner_id, &row.plan).await {
+            Ok(window) => counted = PlanCount(window),
+            Err(limited) => return (Credential::Refused(limited), PlanCount::default()),
         }
     }
-    Credential::Resolved(Principal {
-        owner_id: row.owner_id,
-        organization_id: row
-            .organization_id
-            .map(|o| o.hyphenated().to_string())
-            .unwrap_or_default(),
-    })
+    (
+        Credential::Resolved(Principal {
+            owner_id: row.owner_id,
+            organization_id: row
+                .organization_id
+                .map(|o| o.hyphenated().to_string())
+                .unwrap_or_default(),
+        }),
+        counted,
+    )
 }
 
 /// `api_key_service._record_use`: `last_used_at` advanced at most once a minute; a failed write is
@@ -393,45 +446,59 @@ fn rate_store() -> Option<&'static (redis::Client, String)> {
         .as_ref()
 }
 
-/// `incr_window(identity, window, ttl)`: INCR, and the expiry set on the window's first count. The
-/// client's 1 s connect and socket timeouts make an unreachable store an error, not a wait.
-async fn incr_window(identity: &str, window: i64) -> Result<i64, String> {
-    let (client, prefix) = rate_store().ok_or("no rate-limit store configured")?;
-    let second = std::time::Duration::from_secs(1);
-    let mut conn = tokio::time::timeout(second, client.get_multiplexed_async_connection())
+/// The store's 1 s connect timeout (`RedisRateLimitStore`: `socket_connect_timeout=1`; the connection's
+/// handshake reads under its `socket_timeout=1`): an unreachable or stalled store is an error, not a wait.
+async fn store_connection(
+    client: &redis::Client,
+) -> Result<redis::aio::MultiplexedConnection, String> {
+    tokio::time::timeout(STORE_TIMEOUT, client.get_multiplexed_async_connection())
         .await
         .map_err(|_| "Timeout connecting to server".to_owned())?
-        .map_err(|e| e.to_string())?;
-    let key = format!("{prefix}rl:{identity}:{window}");
-    let n: i64 = tokio::time::timeout(second, redis::cmd("INCR").arg(&key).query_async(&mut conn))
+        .map_err(|e| e.to_string())
+}
+
+/// One command under the store's 1 s socket timeout (`socket_timeout=1`).
+async fn timed<T>(
+    command: impl std::future::Future<Output = redis::RedisResult<T>>,
+) -> Result<T, String> {
+    tokio::time::timeout(STORE_TIMEOUT, command)
         .await
         .map_err(|_| "Timeout reading from socket".to_owned())?
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| e.to_string())
+}
+
+const STORE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// `incr_window(identity, window, ttl)`: INCR, and the expiry set on the window's first count; the
+/// count and the key counted in.
+async fn incr_window(identity: &str, window: i64) -> Result<(i64, String), String> {
+    let (client, prefix) = rate_store().ok_or("no rate-limit store configured")?;
+    let mut conn = store_connection(client).await?;
+    let key = format!("{prefix}rl:{identity}:{window}");
+    let n: i64 = timed(redis::cmd("INCR").arg(&key).query_async(&mut conn)).await?;
     if n == 1 {
-        let _: () = tokio::time::timeout(
-            second,
+        let _: () = timed(
             redis::cmd("EXPIRE")
                 .arg(&key)
                 .arg(WINDOW_TTL_SECONDS)
                 .query_async(&mut conn),
         )
-        .await
-        .map_err(|_| "Timeout reading from socket".to_owned())?
-        .map_err(|e| e.to_string())?;
+        .await?;
     }
-    Ok(n)
+    Ok((n, key))
 }
 
 /// `_enforce_plan_rate`: the key's owner held to its plan's rate in `plan:<owner>`'s window; fails
-/// open (logged) when the counter cannot be reached. `Some` the 429.
-async fn enforce_plan_rate(owner_id: &str, plan: &str) -> Option<Response> {
+/// open (logged) when the counter cannot be reached. `Err` the 429; `Ok` the window's key when it was
+/// counted.
+async fn enforce_plan_rate(owner_id: &str, plan: &str) -> Result<Option<String>, Response> {
     let limit = match plan_limits(plan) {
         Ok(limits) => limits[2],
         // a setting int() refuses stops Python's start; there is no answer to match
-        Err(e) => return Some(crate::python_api::server_error("api key", e)),
+        Err(e) => return Err(crate::python_api::server_error("api key", e)),
     };
     if limit <= 0 {
-        return None;
+        return Ok(None);
     }
     let now = || {
         std::time::SystemTime::now()
@@ -439,15 +506,15 @@ async fn enforce_plan_rate(owner_id: &str, plan: &str) -> Option<Response> {
             .map_or(0.0, |d| d.as_secs_f64())
     };
     let window = (now() / 60.0).floor() as i64;
-    let used = match incr_window(&format!("plan:{owner_id}"), window).await {
-        Ok(used) => used,
+    let (used, key) = match incr_window(&format!("plan:{owner_id}"), window).await {
+        Ok(counted) => counted,
         Err(e) => {
             eprintln!("WARNING plan rate limiter unavailable - failing open: {e}");
-            return None;
+            return Ok(None);
         }
     };
     if used <= limit {
-        return None;
+        return Ok(Some(key));
     }
     let mut res = json(
         StatusCode::TOO_MANY_REQUESTS,
@@ -457,7 +524,7 @@ async fn enforce_plan_rate(owner_id: &str, plan: &str) -> Option<Response> {
     if let Ok(v) = axum::http::HeaderValue::from_str(&retry.to_string()) {
         res.headers_mut().insert("retry-after", v);
     }
-    Some(res)
+    Err(res)
 }
 
 /// `api/security.verify_identity`: the caller's owner id from `X-API-Key`, `X-User-Id` and `X-User-Sig`, or the
@@ -584,12 +651,19 @@ mod tests {
         let mut h = with_authorization(b"Bearer hx_live_Ab3_s");
         assert!(needs_python(&h));
         assert!(!left_to_python(&h));
-        // the limiter reads the last, the dependency the first: Python's
+        // a second Authorization: the limiter counts the last (rate_limit.rs reads it too), the dependency
+        // reads the first (`header`), so a key caller sending one twice is served as Python serves it
         h.append(
             "authorization",
             axum::http::HeaderValue::from_static("Basic x"),
         );
-        assert!(left_to_python(&h));
+        assert!(!left_to_python(&h));
+        assert!(needs_python(&h));
+        assert_eq!(
+            bearer(&h),
+            "hx_live_Ab3_s",
+            "the dependency reads the first"
+        );
     }
 
     #[test]

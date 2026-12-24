@@ -329,21 +329,23 @@ async fn answer(job_id: uuid::Uuid, req: Request) -> Response {
         return python_api::server_error(UNIT, "the request body could not be read");
     };
     let req = Request::from_parts(parts, axum::body::Body::empty());
-    // the buckets counted, named once more at the same moment for a count given back (the same minute's keys)
-    let (counted, to_give_back) = (crate::rate_limit::plan(&req), crate::rate_limit::plan(&req));
+    // the buckets counted, and a clone of them for a count given back (exactly the keys `enforce` incremented)
+    let counted = crate::rate_limit::plan(&req);
+    let to_give_back = counted.clone();
     let (parts, _) = req.into_parts();
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&parts.headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => return python_api::server_error(UNIT, "unexpected credential"),
+    let (p, plan_count) = match auth::resolve_counted(&parts.headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return res,
+        (Credential::Proxy, _) => return python_api::server_error(UNIT, "unexpected credential"),
     };
     match run(pool, job_id, &p).await {
         Ok(Some((status, body))) => python_api::json_dumps(status, &body),
         Ok(None) => {
-            crate::rate_limit::refund(to_give_back).await;
+            // Python counts it again: the transport's count and a key's plan count given back first
+            auth::give_back(to_give_back, plan_count).await;
             super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await
         }
         Err(e) => python_api::server_error(UNIT, e),

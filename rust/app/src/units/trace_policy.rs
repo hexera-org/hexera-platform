@@ -196,8 +196,10 @@ pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request)
         return to_python(req).await;
     }
     // a credential whose compare raises in Python is Python's; so is a path a regex reads with a final newline, and a
-    // handshake uvicorn or websockets answers otherwise
-    if ticket.is_empty() && auth::needs_python(req.headers())
+    // handshake uvicorn or websockets answers otherwise. (`ws._authenticate_ws` reads X-API-Key, X-User-Id and
+    // X-User-Sig alone, the first of each, as `auth::header` does: an `Authorization` header, a bearer key included,
+    // is read by nobody here, and no limiter counts a socket, so a header sent twice is no matter either)
+    if ticket.is_empty() && auth::compare_raises(req.headers())
         || job_text.contains('\n')
         || !plain_handshake(&req)
     {

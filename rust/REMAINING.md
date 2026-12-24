@@ -6,11 +6,12 @@ the 123 to Rust. Legend: GS = Rust only when `GEOMETRY_SERVICE_URL` is set, else
 ML = Rust only when the model layer is installed (rust/app/src/models.rs). MAP.md's rows list each unit's hand-overs.
 
 API-key callers (`Authorization: Bearer <api key>`): resolved in Rust (auth.rs, bearer-rs) and served by most units
-(check_api_keys.sh). Still handed to Python: tenant_scope (needs the export / repair-settings / standard 403s and `peek` at
-the ticket and GET standard), cancel (`peek` at cancel_read), chat message / dispute / approve (plan_dep and pre-count
-reads), and every unit that hands over after resolving (chat history, reading stop, confirm check, review decision/run:
-needs a plan-count give-back in auth). trace_policy's job socket can use `auth::compare_raises` (Python ignores
-Authorization there).
+(check_api_keys.sh: mix, gated, limits and edges profiles SAME), every unit gated with `auth::left_to_python` (tenant
+scope's 403s, the cancel, approve and change, reading stop, confirm check, review decision/run, the job socket through
+`auth::compare_raises`). Still `needs_python` (keys handed to Python before counting): chat/message (message_runs.rs),
+dispute (run_owner.rs), chat history and engineer (chat_history.rs): they need `auth::peek` before counting and
+`resolve_counted` + `give_back` on their hand-overs after resolving. studies.rs serves keys but must give the plan count
+back on its hand-over after resolving.
 
 Never answered by Rust:
 - `POST /api/v1/chat/attachments` (not wired: application/chat_attachments.accept, PIL re-encode and pypdf text).

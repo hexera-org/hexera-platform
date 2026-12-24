@@ -2,7 +2,7 @@
 # Callers with an API key (`Authorization: Bearer hx_live_...`) through the front door. rust/app/src/auth.rs resolves the
 # key itself (api/security._principal_from_key: the shape, the row by its prefix, the secret compared in constant time,
 # revoked and expired keys, the last-used stamp once a minute, the plan's rate in `plan:<owner>`), and every unit that
-# decides with `auth::left_to_python` serves key callers. Per profile (mix, gated, limits; rust/tools/check_api_keys.py
+# decides with `auth::left_to_python` serves key callers. Per profile (mix, gated, limits, edges; rust/tools/check_api_keys.py
 # says what each sends) the same requests go to the Python API alone and to the Rust front door, each from a fresh
 # database with the check's made-up keys: the answers, every table's rows, the rows each table had written
 # (inserted, updated, deleted), the audit lines and the Redis keys (the rate-limit counts per identity) must be the same. It also says how many of the requests Rust answered itself.
@@ -21,7 +21,9 @@ done
 cd "$ROOT"
 SERVER=""
 stop() { [ -n "$SERVER" ] && { kill -- "-$SERVER" 2>/dev/null || true; wait "$SERVER" 2>/dev/null || true; }; SERVER=""; }
-trap stop EXIT
+# the objects the edges profile wrote go too, so nothing of this check reaches the next one
+finish() { stop; (set -a; . "$(profile_env mix)"; set +a; "$PY" -I rust/tools/check_api_keys.py clear) >/dev/null 2>&1 || true; }
+trap finish EXIT
 
 profile_env() {  # $1 profile -> an env file for both servers (made-up values)
   local f="$OUT/$1.env"
@@ -37,11 +39,11 @@ profile_env() {  # $1 profile -> an env file for both servers (made-up values)
 }
 
 bad=0
-for profile in ${PROFILES:-mix gated limits}; do
+for profile in ${PROFILES:-mix gated limits edges}; do
   PENV="$(profile_env "$profile")"
   for side in python rust; do
     "$ROOT/rust/tools/db_reset.sh"
-    "$PY" -I rust/tools/check_api_keys.py prepare
+    (set -a; . "$PENV"; set +a; "$PY" -I rust/tools/check_api_keys.py prepare "$profile")
     "$PY" -I rust/tools/check_api_keys.py writes "$OUT/$profile.$side" before
     if [ $side = python ]; then
       (set -a; . "$PENV"; set +a; export HEXERA_RECORD_ENV="$PENV" HEXERA_RECORD_LIMITS=0

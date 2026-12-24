@@ -98,11 +98,15 @@ struct Took<T> {
 
 /// The steps before counting, as `card_view.write_prelude` takes them: the path and the body as FastAPI reads them
 /// (any it refuses or converts is Python's: its 422 lists every error), and the part's owner (a part no Opus path owns
-/// is Python's: its card sync writes first; so is a card whose reading would write what is not written here).
+/// is Python's: its card sync writes first; so is a card whose reading would write what is not written here). A key
+/// caller is served as a header caller is (the key's owner and organisation); on a route that takes `plan_dep` (the
+/// press: `plan` reaches a change card's start, `simulation.send_change`) a key that names a plan is Python's, as the
+/// starts here hold every caller to the deployment's own limits (`plan == ""`).
 async fn took<T>(
     params: HashMap<String, String>,
     req: Request,
     read: impl FnOnce(Option<&str>, &[u8]) -> Option<T>,
+    plan_dep: bool,
 ) -> Result<Took<T>, Response> {
     let canonical = crate::validation::path_uuids(&params, &["session_id"]).ok();
     let Some(sid) = canonical
@@ -134,7 +138,12 @@ async fn took<T>(
     let Some(asked) = asked else {
         return Err(to_python(req).await);
     };
-    if auth::needs_python(req.headers()) {
+    let python = if plan_dep {
+        auth::plan_needs_python(req.headers()).await
+    } else {
+        auth::left_to_python(req.headers())
+    };
+    if python {
         return Err(to_python(req).await);
     }
     let sid_text = sid.hyphenated().to_string();
@@ -151,39 +160,40 @@ async fn took<T>(
     })
 }
 
-/// The rate limit and the caller, then the owner-scoped 404: the caller, and the count to give back when the request
+/// The counts made here, to give back when the request turns out to be Python's after all (Python counts it again):
+/// a clone of the transport limiter's plan `enforce` counted with, and a key's plan window.
+struct Counts(Option<crate::rate_limit::Plan>, auth::PlanCount);
+
+impl Counts {
+    async fn give_back(self) {
+        auth::give_back(self.0, self.1).await;
+    }
+}
+
+/// The rate limit and the caller, then the owner-scoped 404: the caller, and the counts to give back when the request
 /// turns out to be Python's after all.
 async fn counted(
     req: Request,
     sid: uuid::Uuid,
     part: Option<(Session, Owner, Card)>,
-) -> Result<
-    (
-        auth::Principal,
-        Option<crate::rate_limit::Plan>,
-        Session,
-        Owner,
-        Card,
-    ),
-    Response,
-> {
+) -> Result<(auth::Principal, Counts, Session, Owner, Card), Response> {
     let counted = crate::rate_limit::plan(&req);
-    let given_back = crate::rate_limit::plan(&req);
+    let given_back = counted.clone();
     let headers = req.headers().clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return Err(limited);
     }
-    let p = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return Err(res),
-        Credential::Proxy => unreachable_proxy(),
+    let (p, plan_count) = match auth::resolve_counted(&headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return Err(res),
+        (Credential::Proxy, _) => (unreachable_proxy(), auth::PlanCount::default()),
     };
     let Some((session, owner, card)) = part else {
         return Err(not_found());
     };
     match owned(&p, sid).await {
-        Ok(true) => Ok((p, given_back, session, owner, card)),
+        Ok(true) => Ok((p, Counts(given_back, plan_count), session, owner, card)),
         Ok(false) => Err(not_found()),
         Err(e) => Err(python_api::server_error("card_press", e)),
     }
@@ -241,7 +251,7 @@ struct Pressing {
 
 /// `POST .../approve`: the card's Proceed.
 async fn press(params: HashMap<String, String>, req: Request) -> Response {
-    let t = match took(params, req, press_in).await {
+    let t = match took(params, req, press_in, true).await {
         Ok(t) => t,
         Err(res) => return res,
     };
@@ -268,7 +278,7 @@ async fn press(params: HashMap<String, String>, req: Request) -> Response {
                 "card press: the claim came out otherwise than foreseen; left to Python - session={}",
                 t.sid_text
             );
-            crate::rate_limit::refund(given_back).await;
+            given_back.give_back().await;
             to_python(t.again.request()).await
         }
         Err(e) => python_api::server_error("card_press", e),
@@ -308,9 +318,9 @@ async fn foresee(
         }
         // (a plan card's run, a version, a study's first round, a family's round and a change card's start are made
         // here, unless what they read is Python's; a change card's run is read in the caller's tenant scope, so the
-        // credential is read for it now - reads only)
+        // credential is read for it now - reads only: peeked, a key's use is stamped and counted once, after counting)
         let p = match row.get("kind").and_then(Value::as_str) {
-            Some("change") => match auth::resolve(headers).await {
+            Some("change") => match auth::peek(headers).await {
                 Credential::Resolved(p) => Some(p),
                 _ => None,
             },
@@ -672,7 +682,7 @@ fn plain_uuid(s: &str) -> bool {
 
 /// `POST .../change`: a started card's Change, once its run is over.
 async fn change_card(params: HashMap<String, String>, req: Request) -> Response {
-    let t = match took(params, req, change_in).await {
+    let t = match took(params, req, change_in, false).await {
         Ok(t) => t,
         Err(res) => return res,
     };
@@ -696,7 +706,7 @@ async fn change_card(params: HashMap<String, String>, req: Request) -> Response 
                 "card change: the locked row reads otherwise than foreseen; left to Python - session={}",
                 t.sid_text
             );
-            crate::rate_limit::refund(given_back).await;
+            given_back.give_back().await;
             to_python(t.again.request()).await
         }
         Err(e) => python_api::server_error("card_press", e),

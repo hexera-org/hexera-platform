@@ -85,8 +85,9 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
     if !body_ok(&parts.headers, &bytes) {
         return super::to_python(req_back(parts, bytes)).await;
     }
-    // decided before counting: a job still going is cancelled under its lock (job_cancel.rs), or by Python
-    let peeked = match auth::resolve(&parts.headers).await {
+    // decided before counting: a job still going is cancelled under its lock (job_cancel.rs), or by Python (the
+    // credential peeked: a key's use is stamped and counted once, after counting)
+    let peeked = match auth::peek(&parts.headers).await {
         Credential::Resolved(p) => match peek(&p, job_id).await {
             Ok(Some((status, _, payload)))
                 if !matches!(status.as_str(), "succeeded" | "failed" | "cancelled") =>

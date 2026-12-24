@@ -141,11 +141,15 @@ Open differences found by the socket work (2026-12-23), for the lift:
 - Escaped paths (`%2F` and the rest) on both sockets go to Python (Starlette matches the decoded path); the HTTP units
   decode their parameters as Python does (check_open_diffs.sh: 96 escaped requests agree).
 - Refunds (rate_limit.rs): Python never refunds. A refund now gives back only the keys `enforce` incremented, through a Lua
-  script that never makes a negative or TTL-less key; callers should refund with `counted.clone()` rather than a fresh
-  `plan(&req)` (card_press, review_run, job_cancel, reading_stop_rules, confirm_check still re-plan; a re-plan on a rebuilt
-  `Request` also loses its ConnectInfo, so it gives back the wrong address key; check_opus_message.sh and
-  check_chat_history.sh compare the net rate-limit count: a minute-boundary race and a fail-open over-refund remain there). `latin1()` reads the first
-  of a repeated header where Python's `dict(scope["headers"])` keeps the last (pre-existing).
+  script that never makes a negative or TTL-less key; every unit refunds with a clone of the plan
+  `enforce` counted with (a re-plan on a rebuilt `Request` would lose its ConnectInfo and give back the wrong address
+  key), and for a key also the plan window `auth::resolve_counted` INCR'd (`auth::give_back`); check_opus_message.sh,
+  check_chat_history.sh and check_api_keys.sh (edges) compare the counts. The limiter reads the last credential header, as
+  Python does. Left, by structure: Rust connects to Redis per request (Python pools), so on a slow or TLS store with
+  round trips of about 0.3 s or more Rust's 1 s connect-plus-handshake budget fails open where Python's pooled connection
+  still counts, and on a stalled store a warm pool lets Python's INCR land where Rust's handshake times out first (a
+  pooled client belongs with the shared `redis_client()`). An INCR that times out but lands is not given back on a later
+  hand-over; a give-back that fails leaves a double count (logged).
 - storage.rs accepts only minio-py's 200/204/206 (GCS 200/201); minio-py's urllib3 retries a 5xx up to 5 times, Rust does
   not (the create-only write tries 3 times).
 

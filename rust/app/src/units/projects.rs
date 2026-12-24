@@ -133,7 +133,8 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         | "POST /api/v1/simulation/{job_id}/review/decision"
         | "POST /api/v1/simulation/{job_id}/review/run"
         | "POST /api/v1/geometry/{session_id}/check/retry" => {
-            if auth::needs_python(req.headers()) {
+            // (key callers served: their 422 comes after the credential, as for a header caller)
+            if auth::left_to_python(req.headers()) {
                 return to_python(req).await;
             }
             let id = if route.starts_with("POST /api/v1/geometry") {
@@ -190,7 +191,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         || route == "POST /api/v1/simulation/{job_id}/review/run"
     {
         let job_id = canonical_param(&params, "job_id");
-        if auth::needs_python(req.headers()) || job_id.is_none() {
+        if auth::left_to_python(req.headers()) || job_id.is_none() {
             return to_python(req).await;
         }
         if review_read::review_off() {
@@ -211,7 +212,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         return to_python(req).await;
     }
     if route == "POST /api/v1/simulation/{job_id}/cancel" {
-        if auth::needs_python(req.headers()) {
+        if auth::left_to_python(req.headers()) {
             return to_python(req).await;
         }
         let Some(job_id) = canonical_param(&params, "job_id") else {
@@ -377,7 +378,7 @@ pub(super) async fn to_python(req: Request) -> Response {
     }
 }
 
-/// `needs_python` already routed every bearer credential to Python before counting.
+/// For `Credential::Proxy`, which `auth::resolve` no longer makes (it answers a bearer key itself since 2026-12-23).
 pub(super) fn unreachable_proxy() -> auth::Principal {
     auth::Principal {
         owner_id: String::new(),

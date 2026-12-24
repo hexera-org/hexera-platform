@@ -156,17 +156,19 @@ pub(super) async fn running(
     }
     let reason = reason_of(&bytes);
     let req = Request::from_parts(parts, axum::body::Body::empty());
-    // the buckets counted, named once more at the same moment for a count given back (the same minute's keys)
-    let (counted, to_give_back) = (crate::rate_limit::plan(&req), crate::rate_limit::plan(&req));
+    // the buckets counted, and a clone of them for a count given back (exactly the keys `enforce` incremented)
+    let counted = crate::rate_limit::plan(&req);
+    let to_give_back = counted.clone();
     let (parts, _) = req.into_parts();
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return Ran::Answered(limited);
     }
-    // the credential as Python's dependencies resolve it, after counting: the lock is scoped by this one
-    let p = match auth::resolve(&parts.headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return Ran::Answered(res),
-        Credential::Proxy => {
+    // the credential as Python's dependencies resolve it, after counting: the lock is scoped by this one (a key's
+    // plan count kept, to give back with the transport's on a hand-over)
+    let (p, plan_count) = match auth::resolve_counted(&parts.headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return Ran::Answered(res),
+        (Credential::Proxy, _) => {
             return Ran::Answered(python_api::server_error(
                 "job_cancel",
                 "unexpected credential",
@@ -181,7 +183,7 @@ pub(super) async fn running(
     };
     let (tx, row) = match locked {
         Ok(got) => got,
-        Err(_) => return given_back(to_give_back, parts, bytes).await,
+        Err(_) => return given_back(to_give_back, plan_count, parts, bytes).await,
     };
     if let Some(r) = &row
         && !terminal(&r.status)
@@ -193,7 +195,7 @@ pub(super) async fn running(
         };
         if !ours {
             drop(tx);
-            return given_back(to_give_back, parts, bytes).await;
+            return given_back(to_give_back, plan_count, parts, bytes).await;
         }
     }
     let answer = match row {
@@ -237,9 +239,15 @@ pub(super) async fn running(
     Ran::Answered(answer)
 }
 
-/// The request handed to Python after it was counted here: the count given back first (Python counts it again).
-async fn given_back(counted: Option<crate::rate_limit::Plan>, parts: Parts, bytes: Bytes) -> Ran {
-    crate::rate_limit::refund(counted).await;
+/// The request handed to Python after it was counted here: the counts given back first, the transport's and a key's
+/// plan window (Python counts it again).
+async fn given_back(
+    counted: Option<crate::rate_limit::Plan>,
+    plan_count: auth::PlanCount,
+    parts: Parts,
+    bytes: Bytes,
+) -> Ran {
+    auth::give_back(counted, plan_count).await;
     Ran::Python(parts, bytes)
 }
 

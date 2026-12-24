@@ -30,6 +30,14 @@ use crate::original;
 use crate::python_api::{self, json as respond};
 
 const NO_ORGANISATION: &str = "No organisation to hold a meshing standard.";
+/// `account._console_session`'s refusal of a key caller.
+const KEY_CANNOT_EXPORT: &str = "Sign in to the console to export or delete your account";
+/// `organization._KEY_CANNOT_SET_STANDARD`.
+const KEY_CANNOT_SET_STANDARD: &str =
+    "API keys cannot change the meshing standard. Sign in to the console to change it.";
+/// `organization._KEY_CANNOT_SET_REPAIR`.
+const KEY_CANNOT_SET_REPAIR: &str = "API keys cannot change the repair settings. Sign in to the console as the \
+                                     organisation's owner to change them.";
 const ADMIN_ROLE: &str = "owner";
 
 async fn to_python(req: Request) -> Response {
@@ -47,7 +55,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         // the console's sign-in seam: no credential dependency, its own gate
         return auth_session::handle(req).await;
     }
-    if auth::needs_python(req.headers()) {
+    // a key caller is served as Python serves it: the same principal (the key's owner and organisation), and the
+    // routes that refuse a key (`_console_session`, `_KEY_CANNOT_SET_*`) refuse it here, where the handler does
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     if route == "PUT /api/v1/organization/meshing-standard" {
@@ -95,7 +105,15 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             return python_api::server_error("tenant_scope", "unexpected credential");
         }
     };
+    // `principal.credential is Credential.api_key`: the key path resolved (`_console_session`, the handlers' first step)
+    let by_key = auth::key_presented(&headers);
     if route == "GET /api/v1/account/export" {
+        if by_key {
+            return respond(
+                StatusCode::FORBIDDEN,
+                &json!({ "detail": KEY_CANNOT_EXPORT }),
+            );
+        }
         return match account_export::export(&principal).await {
             Ok(res) => res,
             Err(e) => python_api::server_error("account_export", e),
@@ -109,6 +127,10 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             Some(b) => (StatusCode::OK, b),
             None => (StatusCode::NOT_FOUND, json!({ "detail": NO_ORGANISATION })),
         }),
+        (_, Some(_)) if by_key => Ok((
+            StatusCode::FORBIDDEN,
+            json!({ "detail": KEY_CANNOT_SET_REPAIR }),
+        )),
         (_, Some(allowed)) => save_repair(&principal, allowed).await,
     };
     match got {
@@ -303,9 +325,10 @@ async fn ws_ticket(req: Request, kind: Ticket, job_id: String) -> Response {
         return to_python(req).await;
     }
     // the model's read of the row raising is Python's 500 after counting: a row whose read raises or may (or that the
-    // peek cannot read) is Python's, decided before counting
+    // peek cannot read) is Python's, decided before counting (the credential peeked: a key's use is stamped and
+    // counted once, after counting, below)
     if v4_uuid(&job_id)
-        && let Credential::Resolved(p) = auth::resolve(req.headers()).await
+        && let Credential::Resolved(p) = auth::peek(req.headers()).await
         && !matches!(read_may_raise(kind, &p, &job_id).await, Ok(false))
     {
         return to_python(req).await;
@@ -578,7 +601,8 @@ fn pick_of(value: &str) -> &'static str {
 /// Python's response cannot encode (a lone surrogate) are Python's, decided before counting.
 async fn meshing_standard(req: Request) -> Response {
     let mut drawn = None;
-    let peeked = match auth::resolve(req.headers()).await {
+    // (peeked: a key's use is stamped and counted once, after counting, below)
+    let peeked = match auth::peek(req.headers()).await {
         Credential::Resolved(p) => match own_organization(&p).await {
             Ok(Some(org)) => match standard_row(org).await {
                 Ok(Some(row))
@@ -861,6 +885,14 @@ async fn save_standard(req: Request) -> Response {
             return python_api::server_error("tenant_scope", "unexpected credential");
         }
     };
+    // `principal.credential is Credential.api_key`: the handler's first step, after the body was judged (a body
+    // pydantic refuses, or words read only when the model layer is installed, went to Python above)
+    if auth::key_presented(&headers) {
+        return respond(
+            StatusCode::FORBIDDEN,
+            &json!({ "detail": KEY_CANNOT_SET_STANDARD }),
+        );
+    }
     let org = match own_organization(&p).await {
         Ok(Some(org)) => org,
         Ok(None) => {
