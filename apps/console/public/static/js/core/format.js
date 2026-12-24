@@ -4,8 +4,13 @@
 
 /* Pure formatting and escaping. No DOM, no network, no state.
    `esc` is the boundary every piece of backend text crosses before it is written into
-   innerHTML, so it is load-bearing for safety, not merely for looks. */
-export function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+   innerHTML, so it is load-bearing for safety, not merely for looks. It is used both in text and
+   inside quoted attributes (title="...", aria-label="...", href="..."), so it escapes both quote
+   characters too: a value like `x" onfocus="..."` must never close the attribute (pen test C-07/A-02).
+   The backtick is left alone: every attribute here is quoted, and the markdown helpers below match
+   `code` spans on the escaped text. */
+const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+export function esc(s){return String(s).replace(/[&<>"']/g,(c)=>ESC[c]);}
 
 /* NO CAD OR INTERNAL ID ON SCREEN (VER-mark24: "Confirmed: ID_1", "Case ID_1 Static stress FEA", "PART_1", 10 Dec).
    A name that is only an id (ID_1, PART_1, Body_2, Solid_3, Mid_7, Volume_4) is said as "Your part" when it is the

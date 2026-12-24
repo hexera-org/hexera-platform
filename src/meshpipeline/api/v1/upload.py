@@ -107,6 +107,21 @@ def named_as_read(filename: str, asked: str, found: str) -> str:
     return filename if asked in ACCEPTED_SUFFIXES or not found else f"{Path(filename).stem}{found}"
 
 
+_UNREADABLE_ARCHIVE = ("This 3MF file cannot be read: it is not a readable 3MF archive. "
+                       "Export it again from the program that made it, or upload the original.")
+
+
+def _is_zip_container(dest: Path, suffix: str) -> bool:
+    """A 3MF by name, or any file whose bytes open as a zip (PK magic)."""
+    if suffix.lower().lstrip(".") == "3mf":
+        return True
+    try:
+        with dest.open("rb") as fh:
+            return fh.read(4) == b"PK\x03\x04"
+    except OSError:
+        return False
+
+
 def checked_upload(dest: Path, suffix: str) -> tuple[Path, str]:
     """THE content check every upload makes, shared by the multipart and the direct route.
 
@@ -120,6 +135,13 @@ def checked_upload(dest: Path, suffix: str) -> tuple[Path, str]:
     try:
         verdict = check_upload(dest, suffix)
     except Exception as exc:  # noqa: BLE001 - a check that cannot run must not cost the upload
+        if _is_zip_container(dest, suffix):
+            # EXCEPT AN ARCHIVE (pen test F-03). The zip checks (bomb, unsafe paths, encrypted
+            # entries) are the point of checking a 3MF at upload; one that cannot run is a refusal,
+            # never a file kept unchecked.
+            logger.warning("upload: the archive check could not run (%s); the file is refused", exc)
+            dest.unlink(missing_ok=True)
+            raise HTTPException(status_code=422, detail=_UNREADABLE_ARCHIVE) from None
         logger.warning("upload: the content check could not run (%s); the file is kept and read "
                        "on the worker", exc)
         return dest, suffix

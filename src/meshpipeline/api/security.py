@@ -25,6 +25,15 @@ logger = logging.getLogger(__name__)
 _WINDOW_TTL_SECONDS = 90
 
 
+def secrets_equal(presented: str | None, expected: str | None) -> bool:
+    # COMPARED AS BYTES, never as str. hmac.compare_digest raises TypeError for a str holding any
+    # non-ASCII character, and a header can carry any byte (Starlette decodes it as latin-1) - so a
+    # str comparison turns a wrong credential into a 500 that also skips the refusal's audit line.
+    # Same discipline as the user-sig check in middleware/hardening.py.
+    return hmac.compare_digest((presented or "").encode("utf-8", "surrogateescape"),
+                               (expected or "").encode("utf-8", "surrogateescape"))
+
+
 def expected_user_sig(user_id: str) -> str:
     return hmac.new(
         polcfg.USER_TOKEN_SECRET.encode(), (user_id or "").encode(), sha256
@@ -34,7 +43,7 @@ def expected_user_sig(user_id: str) -> str:
 def verify_identity(x_api_key: str | None, x_user_id: str | None,
                     x_user_sig: str | None) -> str:
     if polcfg.MESH_API_KEY:
-        if not x_api_key or not hmac.compare_digest(x_api_key, polcfg.MESH_API_KEY):
+        if not x_api_key or not secrets_equal(x_api_key, polcfg.MESH_API_KEY):
             raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header")
 
     user_id = (x_user_id or "").strip()
@@ -42,7 +51,7 @@ def verify_identity(x_api_key: str | None, x_user_id: str | None,
     if polcfg.USER_TOKEN_SECRET:
         if not user_id:
             raise HTTPException(status_code=401, detail="Missing X-User-Id header")
-        if not x_user_sig or not hmac.compare_digest(x_user_sig, expected_user_sig(user_id)):
+        if not x_user_sig or not secrets_equal(x_user_sig, expected_user_sig(user_id)):
             raise HTTPException(status_code=401, detail="Invalid or missing X-User-Sig for the given X-User-Id")
         return user_id
 
