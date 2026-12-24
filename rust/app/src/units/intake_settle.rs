@@ -10,16 +10,19 @@
 //!   to words owed no answer; a check that did not finish (`hold_applies` "failed": the check-failed line, or a step run
 //!   again - by itself once when its worker went away, `rerun_due_now`, or because the words ask for it,
 //!   `asks_check_again` and `retry_step_now` - by the geometry service's `run_again`, `run_check_again`'s write); the
-//!   naming due (`hold_applies` "queue": queued by the geometry service's `queue_naming`, with the hold's line).
+//!   naming due (`hold_applies` "queue": queued by the geometry service's `queue_naming`, with the hold's line; a typed
+//!   answer to the purpose question said back first, CFDREQ-37: `Ack`, the intake model's sentence asked under the row
+//!   lock once the naming is queued);
+//! - each of those with the note owed when the unit is left to the stage before the part is measured (`unit_to_stage`:
+//!   `uc.ON_STAGE` before the wait or check-failed line, after the naming's line; no writer then).
 //!
 //! The rules are spelled here in `_settle`'s order, each over its port (approval-rs, flow-rs, flow-kind-rs,
 //! unit-clarification-rs, unit-leave-rs, message-words-rs, purpose-map-rs, check-hold-rs, check-again-rs,
 //! check-retry-rs, intake-formats-rs). None, for Python to answer, wherever another branch of `_settle` would act: a go
 //! in words, a live approval, a declaration the stage wrote, a unit named or left to us, a unit question the stage does
-//! not settle, a flow stated, no hold (the intake loop), a failed check the user went on without (`carried_on`), a
-//! typed answer to the purpose question with the naming queued (CFDREQ-37: `step_ack.sentence` asks the model under the
-//! lock), a step run again or a naming queued with no geometry service, an upload whose converter fixes the unit or
-//! that is no generic check's, and any read Python raises on.
+//! not settle, a flow stated, no hold (the intake loop, also after the unit left to the stage), a failed check the user
+//! went on without (`carried_on`: the intake loop), a step run again or a naming queued with no geometry service, an
+//! upload whose converter fixes the unit or that is no generic check's, and any read Python raises on.
 
 use serde_json::{Map, Value, json};
 
@@ -41,6 +44,8 @@ const THERMAL_WAIT_REPLY: &str = concat!(
     "moment and go on by itself."
 );
 const FEA_SOLID_HOLD: &str = "checking your part.";
+/// `intake_formats.THERMAL_CHECK`.
+const THERMAL_CHECK: &str = "thermal";
 /// `geometry_hold.THERMAL_OPENING_REPLY`, `THERMAL_HOLD_REPLY`'s tail, `CHECK_FAILED_LINE`; `purpose_map.ELECTRONICS_NOTE`.
 const THERMAL_OPENING_REPLY: &str = concat!(
     "GEOMETRY CHECK (drawing your part):",
@@ -74,11 +79,68 @@ pub(super) enum Hold {
     Line(String),
     /// a step of the failed check run again (`run_check_again`: the geometry service's `run_again` with these
     /// arguments); the hold's line when it runs (read after the write, as `stored_thermal` reads it), the check-failed
-    /// line when it could not be queued
-    Again(Value),
-    /// the naming queued (`queue_naming`: the geometry service's, with these arguments), and the hold's line; Python's
-    /// when it could not be queued (the intake loop goes on)
-    Queue(Value, String),
+    /// line when it could not be queued; the note this turn owes before it ("" for none)
+    Again(Value, String),
+    /// the naming queued (`queue_naming`: the geometry service's, with these arguments), and the hold's line (with the
+    /// note this turn owes after it); Python's when it could not be queued (the intake loop goes on). With a typed
+    /// answer to the purpose question, the model's sentence said back before the line (`Ack`)
+    Queue(Value, String, Option<Ack>),
+}
+
+/// CFDREQ-37: a typed answer to "What are you meshing this for?" said back - what the stage is opened under, in one
+/// short sentence the intake's model writes under a guard (`step_ack.sentence`, asked under the row lock once the
+/// naming is queued), before the stage line (`step_ack.before_stage_line`).
+#[derive(PartialEq)]
+pub(super) struct Ack {
+    /// `SA.facts(SA.PURPOSE, words=..., route=..., flow=..., analysis=..., analysis_label=..., the_file=...)`
+    pub(super) facts: Value,
+    /// the engineer's FEA solid with the plain hold (`pm.fea_hold_text(reading, solid=True) == pm.FEA_SOLID_HOLD`):
+    /// the model's sentence is the whole line, with the note owed
+    plain_hold: bool,
+    /// the note this turn owes ("" for none)
+    note: String,
+}
+
+impl Ack {
+    /// The reply with the sentence `said` ("" when none was said) before the hold's `line` (which carries the note).
+    pub(super) fn reply(&self, line: &str, said: &str) -> R<String> {
+        if self.plain_hold && !said.is_empty() {
+            let note = if self.note.is_empty() {
+                String::new()
+            } else {
+                format!(" {}", self.note)
+            };
+            return Ok(format!("{DRAWING_MARK} {said}{note}"));
+        }
+        step_ack_rs::port::before_stage_line(line.to_owned(), said.to_owned())
+    }
+}
+
+/// `unit_clarification.ON_STAGE`: the note owed when the unit is left to us before the part is measured (the stage
+/// proposes it).
+const ON_STAGE: &str = concat!(
+    "The file does not say its unit, so one is proposed from the part's size: it is shown ",
+    "with the part's length. If it is wrong, name the right one in the chat."
+);
+
+/// `purpose_map.ANALYSIS_LABELS` (`ANALYSES`' keys and labels).
+const ANALYSIS_LABELS: [(&str, &str); 7] = [
+    ("static", "Static stress"),
+    ("modal", "Vibration (modal)"),
+    ("buckling", "Buckling"),
+    ("thermal", "Thermal or thermal stress"),
+    ("nonlinear", "Nonlinear or contact"),
+    ("impact", "Impact or crash"),
+    ("fatigue", "Fatigue"),
+];
+
+/// `f"{note} {reply}"` when a note is owed.
+fn noted(note: &str, reply: String) -> String {
+    if note.is_empty() {
+        reply
+    } else {
+        format!("{note} {reply}")
+    }
 }
 
 fn truthy(v: &Value) -> bool {
@@ -396,6 +458,8 @@ pub(super) async fn settle(
         _ => return Ok(None),
     }
     let needs = session.source_id.is_some() && session.interpretation.is_none();
+    // the note this turn owes the hold's line (`uc.ON_STAGE` when the unit is left to the stage)
+    let mut note = "";
     let Ok(stated) = unit_clarification_rs::port::stated_unit_value(content.to_owned()) else {
         return Ok(None);
     };
@@ -406,19 +470,29 @@ pub(super) async fn settle(
         if holds {
             return unit_holds(p, sid, session, &gate, content, check).await;
         }
-        // the unit question asked, a unit said, or no stage to settle it: `_settle_unit` (Python's)
         let Ok(asked) = unit_clarification_rs::port::already_asked(Some(gate.clone())) else {
             return Ok(None);
         };
-        if asked || stated.is_some() {
-            return Ok(None);
-        }
-        // `fea_unit_on_stage` or `flow_unit_on_stage`
-        let Ok(fea) = message_words_rs::port::fea_words(messages.clone()) else {
-            return Ok(None);
-        };
-        if !fea && !stage_settles_unit(sid).await? {
-            return Ok(None);
+        if asked {
+            // `unit_to_stage` (`_unit_left_unmeasured`): the unit question asked, the unit left to us and the part not
+            // measured yet - the stage proposes it, and the hold's turn says so (`uc.ON_STAGE`); else `_settle_unit`
+            // (Python's)
+            match unit_leave_rs::port::leaves_unit_to_us(content.to_owned()) {
+                Ok(true) if measured_size_mm(check).is_none() => note = ON_STAGE,
+                _ => return Ok(None),
+            }
+        } else {
+            // a unit said, or no stage to settle it: `_settle_unit` (Python's)
+            if stated.is_some() {
+                return Ok(None);
+            }
+            // `fea_unit_on_stage` or `flow_unit_on_stage`
+            let Ok(fea) = message_words_rs::port::fea_words(messages.clone()) else {
+                return Ok(None);
+            };
+            if !fea && !stage_settles_unit(sid).await? {
+                return Ok(None);
+            }
         }
     } else if session.source_id.is_some() && stated.is_some() {
         // `_settle_unit_change` (Python's)
@@ -438,9 +512,9 @@ pub(super) async fn settle(
         return Ok(None);
     };
     match decision.as_deref() {
-        Some("wait") => wait(p, session, content, &reads, t).await,
-        Some("failed") => failed(p, sid, session, content, &reads, t).await,
-        Some("queue") => queue(p, sid, session, content, &reads).await,
+        Some("wait") => wait(p, session, content, &reads, t, note).await,
+        Some("failed") => failed(p, sid, session, content, &reads, t, note).await,
+        Some("queue") => queue(p, sid, session, content, &reads, note).await,
         // no hold: `proceed`, the intake loop (Python's)
         _ => Ok(None),
     }
@@ -462,28 +536,70 @@ fn stored_thermal(check: &Value) -> Option<(bool, String)> {
 }
 
 /// Whether the hold reads the upload as a whole thermal model: the stored check's reading, else the upload's format
-/// (`upload_check_mode`); None where only Python decides (an upload no generic check reads: a thermal model or a
-/// drawing, or a suffix only Python's reading tells), with the headline.
+/// (`upload_check_mode(...) == THERMAL_CHECK`); None where only Python decides (a suffix only Python's reading tells),
+/// with the headline.
 async fn thermal_of(p: &Principal, session: &Session, check: &Value) -> R<Option<(bool, String)>> {
     let Some((thermal, headline)) = stored_thermal(check) else {
         return Ok(None);
     };
-    if !thermal && generic_upload(p, session.source_id).await?.is_none() {
+    if thermal {
+        return Ok(Some((thermal, headline)));
+    }
+    Ok(upload_thermal(p, session.source_id)
+        .await?
+        .map(|thermal| (thermal, headline)))
+}
+
+/// `gh.upload_check_mode(...) == THERMAL_CHECK`: the format the upload's recorded suffix names
+/// (`format_for_suffix(suffix).check_mode`), not thermal with no upload, no row or an empty suffix (`_upload_suffix`'s
+/// None and ""). None for a suffix other than a plain `.ext` (`str.lower` beyond ASCII: Python's).
+async fn upload_thermal(p: &Principal, source: Option<uuid::Uuid>) -> R<Option<bool>> {
+    let hint = match upload_suffix(p, source).await? {
+        None => return Ok(Some(false)),
+        Some(hint) if hint.is_empty() => return Ok(Some(false)),
+        Some(hint) => hint,
+    };
+    let plain = hint.strip_prefix('.').is_some_and(|ext| {
+        !ext.is_empty()
+            && ext
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    });
+    if !plain {
         return Ok(None);
     }
-    Ok(Some((thermal, headline)))
+    let suffix = hint.to_ascii_lowercase();
+    let Ok(table) = intake_formats_rs::port::capability_payload() else {
+        return Ok(None);
+    };
+    let key = table["formats"].as_array().and_then(|formats| {
+        formats.iter().find_map(|f| {
+            let named = f["suffixes"]
+                .as_array()
+                .is_some_and(|s| s.iter().any(|x| x.as_str() == Some(suffix.as_str())));
+            named.then(|| f["key"].as_str().unwrap_or_default().to_owned())
+        })
+    });
+    Ok(Some(match key {
+        None => false,
+        Some(key) => {
+            intake_formats_rs::port::check_mode_of(key).ok().as_deref() == Some(THERMAL_CHECK)
+        }
+    }))
 }
 
 /// `gh.hold_applies` is "wait": the wait line (`wait_reply`), in the words the part is being checked under (the ones
-/// before this message). Words owed an answer are the writer's (`STAGE_CHECKING`), so the check must still be drawn by
-/// the clock alone when the reply has been written (`_after_the_check`'s `check_moved_on` then writes it again from the
-/// plan step's facts, `plan_reply.say`: Python's); other words get the wait line alone.
+/// before this message), after the note owed. Words owed an answer with no note are the writer's (`STAGE_CHECKING`), so
+/// the check must still be drawn by the clock alone when the reply has been written (`_after_the_check`'s
+/// `check_moved_on` then writes it again from the plan step's facts, `plan_reply.say`: Python's); other words get the
+/// wait line alone.
 async fn wait(
     p: &Principal,
     session: &Session,
     content: &str,
     reads: &HoldReads,
     t: f64,
+    note: &str,
 ) -> R<Option<Kept>> {
     let messages = &session.fields["messages"];
     let Some((thermal, _)) = thermal_of(p, session, &reads.check).await? else {
@@ -510,6 +626,10 @@ async fn wait(
             HOLD_REPLY.to_owned()
         }
     };
+    // (a note this turn owes, UNIT-6, is never swallowed by the hold: the line with it, no writer)
+    if !note.is_empty() {
+        return Ok(Some(Kept::Hold(Hold::Line(noted(note, reply)))));
+    }
     match message_words_rs::port::words_owed_an_answer(json!(content)) {
         Ok(true) if reads.at(t + super::CARD_AHEAD_S) == Ok(Some("wait".to_owned())) => {
             Ok(Some(Kept::Checking(reply)))
@@ -531,6 +651,7 @@ async fn failed(
     content: &str,
     reads: &HoldReads,
     t: f64,
+    note: &str,
 ) -> R<Option<Kept>> {
     let messages = &session.fields["messages"];
     match check_again_rs::port::carried_on(Some(messages.clone())) {
@@ -564,7 +685,8 @@ async fn failed(
         (Some(rerun), true)
     };
     let Some(step) = step else {
-        return Ok(Some(Kept::Hold(Hold::Line(CHECK_FAILED_LINE.to_owned()))));
+        let line = noted(note, CHECK_FAILED_LINE.to_owned());
+        return Ok(Some(Kept::Hold(Hold::Line(line))));
     };
     if !crate::geometry::configured() {
         return Ok(None);
@@ -572,19 +694,20 @@ async fn failed(
     Ok(cb::again_args(sid, session, p, &step, auto)
         .await
         .ok()
-        .map(|args| Kept::Hold(Hold::Again(args))))
+        .map(|args| Kept::Hold(Hold::Again(args, note.to_owned()))))
 }
 
 /// `gh.hold_applies` is "queue": the naming queued with everything the user has said (`purpose_from(messages)`) and the
 /// unit bound to the session (`interpretation_payload`), and the hold's line (`hold_reply`, in the words with this
-/// message). None for a typed answer to the purpose question (CFDREQ-37: the model's sentence said back, Python's), with
-/// no geometry service, or where Python raises.
+/// message), the note owed after it. A typed answer to the purpose question (CFDREQ-37) carries what the model is told
+/// to say back (`Ack`). None with no geometry service, or where Python raises.
 async fn queue(
     p: &Principal,
     sid: &str,
     session: &Session,
     content: &str,
     reads: &HoldReads,
+    note: &str,
 ) -> R<Option<Kept>> {
     let messages = &session.fields["messages"];
     let Some((thermal, headline)) = thermal_of(p, session, &reads.check).await? else {
@@ -601,12 +724,15 @@ async fn queue(
             Err(_) => return Ok(None),
         }
     };
-    if reading.is_some() {
-        match message_words_rs::port::typed_purpose_answer(json!(content), messages.clone()) {
-            Ok(false) => {}
-            _ => return Ok(None),
+    let typed = match &reading {
+        None => false,
+        Some(_) => {
+            match message_words_rs::port::typed_purpose_answer(json!(content), messages.clone()) {
+                Ok(typed) => typed,
+                Err(_) => return Ok(None),
+            }
         }
-    }
+    };
     let Ok(interpretation) =
         crate::units::check_retry::interpretation_payload(p, session.interpretation).await
     else {
@@ -623,12 +749,102 @@ async fn queue(
             Err(_) => return Ok(None),
         },
     };
-    let Some(reply) = hold_reply(thermal, &headline, reading.as_ref(), solid) else {
+    let Some(mut reply) = hold_reply(thermal, &headline, reading.as_ref(), solid) else {
         return Ok(None);
+    };
+    if !note.is_empty() {
+        reply = format!("{reply} {note}");
+    }
+    let ack = match (&reading, typed) {
+        (Some(r), true) => match ack_of(sid, messages, content, r, solid, note).await? {
+            Some(ack) => Some(ack),
+            None => return Ok(None),
+        },
+        _ => None,
     };
     let args = json!({ "session_id": sid, "owner_id": p.owner_id, "purpose_text": words,
                        "interpretation": interpretation });
-    Ok(Some(Kept::Hold(Hold::Queue(args, reply))))
+    Ok(Some(Kept::Hold(Hold::Queue(args, reply, ack))))
+}
+
+/// CFDREQ-37's facts for a typed answer to the purpose question, over the reading the stage is opened under (the route,
+/// and the flow or the analysis when the words gave it) and the part check's reading of a file with no closed solid
+/// (`_file_fact`); and whether the model's sentence is the whole line (the engineer's FEA solid). None where Python
+/// raises (after the naming is queued: its 500) or only Python reads on.
+async fn ack_of(
+    sid: &str,
+    messages: &Value,
+    content: &str,
+    reading: &Value,
+    solid: bool,
+    note: &str,
+) -> R<Option<Ack>> {
+    let field = |k: &str| match reading.get(k) {
+        Some(Value::String(s)) => Some(s.clone()),
+        _ => None,
+    };
+    let (Some(route), Some(flow), Some(analysis)) =
+        (field("route"), field("topology"), field("analysis"))
+    else {
+        return Ok(None);
+    };
+    let label = ANALYSIS_LABELS
+        .iter()
+        .find(|(k, _)| *k == analysis)
+        .map_or("", |(_, label)| label);
+    let the_file = file_fact(sid, messages).await?;
+    let Ok(facts) = step_ack_rs::port::facts(
+        "purpose".to_owned(),
+        content.to_owned(),
+        route,
+        flow,
+        analysis,
+        label.to_owned(),
+        Some(the_file),
+    ) else {
+        return Ok(None);
+    };
+    let plain_hold = if solid {
+        match purpose_map_rs::port::fea_hold_text_data(reading.clone(), true) {
+            Ok(text) => text == FEA_SOLID_HOLD,
+            Err(_) => return Ok(None),
+        }
+    } else {
+        false
+    };
+    Ok(Some(Ack {
+        facts,
+        plain_hold,
+        note: note.to_owned(),
+    }))
+}
+
+/// `message._file_fact(sid, messages)`: the part check's reading of a file with no closed solid
+/// (`surface_check.chat_fact` over the check as it stands, the user's words unread when Opus's stage marker is there),
+/// null for any other file or any failure (its `except`). Err for a check only Python reads.
+async fn file_fact(sid: &str, messages: &Value) -> R<Value> {
+    // `read_check(sid) or {}` (a store failure or bytes `json.loads` refuses raise: None)
+    let check = match stored(&check_key(sid, "scout.json")).await? {
+        Stored::Failed => return Ok(Value::Null),
+        Stored::Missing => json!({}),
+        Stored::Got(v) if !truthy(&v) => json!({}),
+        Stored::Got(v) => v,
+    };
+    // `read_opus_stage(sid) is not None`: the marker is there (any read but `ObjectNotFound`)
+    let opus = !matches!(
+        crate::storage::read_object(&check_key(sid, "opus_stage.json")).await,
+        Err(crate::storage::ReadError::NotFound)
+    );
+    // `check.get("facts") or {}` (a check that is no dict: AttributeError)
+    let Ok(facts) = turn_rs::port::at(&check, "facts") else {
+        return Ok(Value::Null);
+    };
+    let facts = Some(facts).filter(truthy).unwrap_or_else(|| json!({}));
+    let Ok(live) = fea_check_rs::port::check_live(Some(check.clone())) else {
+        return Ok(Value::Null);
+    };
+    let words = if opus { None } else { Some(messages.clone()) };
+    Ok(surface_chat_rs::port::chat_fact(Some(facts), words, Some(live)).unwrap_or(Value::Null))
 }
 
 /// `geometry_hold.hold_reply(thermal, headline, reading, solid=solid)`: an FEA part's line, the generic one (with the

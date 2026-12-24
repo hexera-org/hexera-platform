@@ -48,7 +48,12 @@
 # words owed an answer or not, asking for the check again or going on without it. With a geometry service (GS=1, the
 # default; runtime/geometry_service.py beside the front door, ADR-012) Rust runs a step again or queues the naming
 # through it; every Celery queue is then compared too (each message decoded, fresh ids and times blanked). GS=0 leaves
-# those writes to Python.
+# those writes to Python. The hold rounds also carry (PURPOSE_P weighs it) the purpose question last with the naming due
+# and a typed answer to it (CFDREQ-37: the intake model's said-back sentence, step_ack.sentence, asked through the fake
+# provider - ACKS the guard lets through or refuses, failures, the 3 s cap - over a CAD file with no closed solid now and
+# then), and the unit question asked and left to us before the part is measured (`unit_to_stage`: the note with the
+# wait, check-failed or naming line, alone or with the said-back sentence). SHOW_LEFT=1 prints those rounds Rust left
+# to Python.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -149,7 +154,13 @@ def say(text):
     return js(response([r_text(text)]))
 
 
-def answers():
+def answers(mode="running"):
+    if mode == "hold" and r.random() < 0.6:
+        # the intake model's said-back sentence (CFDREQ-37), or a failure then one
+        return r.choice([[say(r.choice(ACKS))]] * 6 + [[oa_err(500, "The server had an error"), say(r.choice(ACKS))],
+                                                       [say("")], [{"close": True}] * 2,
+                                                       [{"sleep": 2.6, **say(r.choice(ACKS))}] * 2,
+                                                       [js(response([r_call("look_up_mesh", "{}")]))]])
     roll = r.random()
     table = [
         (0.30, lambda: [say(r.choice(LINES))]),
@@ -565,8 +576,32 @@ CHECK_FAILED_LINE = "The part check did not finish. Check it again, or carry on 
 HOLD_WORDS = KEPT_WORDS + ["Check again", "check again", "retry", "try the check again", "run it again please",
                            "Carry on without the part check", "carry on", "ok", "thanks", "ok thanks", "\U0001f44d",
                            "Check\u00a0again!", "please check it again", "go on without it", "fine", "sure"]
-#: the purpose question (CFDREQ-37: a typed answer to it is said back by the model: Python's)
+#: the purpose question (CFDREQ-37: a typed answer to it, with the naming due, is said back in one sentence the intake's
+#: model writes under a guard, before the hold's line)
 PURPOSE_ASKED = "What are you meshing this for?"
+#: typed answers to it (a route, a flow, an analysis, a shell asked for, a question)
+PURPOSE_WORDS = ["CFD, external aero over this car", "it goes through it, it is a pipe", "FEA on this",
+                 "stress analysis of this bracket", "FEA shell mesh for static stress", "a modal one please",
+                 "cooling for the electronics in this box", "buckling check of the column", "CFD please",
+                 "  FEA, thermal stress  ", "the air flows through the inside", "CFD or FEA?", "Strömung außen herum"]
+#: replies that leave the asked unit to us (with the part not measured yet: the stage proposes it, and the hold's line
+#: carries the note, UNIT-6)
+LEAVE_WORDS = ["not sure - use your best guess", "I don't know", "you choose", "no idea, use your best guess"]
+#: both at once: the unit left to us and a typed purpose (the note with the said-back sentence; on an FEA solid the
+#: sentence is the whole line, the note after it)
+BOTH_WORDS = ["not sure, CFD around it", "no clue, FEA on this", "not sure - stress analysis",
+              "I dont know, use your best guess - its CFD through the pipe", "not sure, you choose - FEA please"]
+HOLD_WORDS = HOLD_WORDS + PURPOSE_WORDS + LEAVE_WORDS + BOTH_WORDS
+#: the intake model's said-back sentences (CFDREQ-37): ones the guard lets through and ones it refuses (another route, a
+#: question, a number, the next step's line, an exclamation, too long), quoted or spaced
+ACKS = ["Okay, a CFD mesh with the flow around the part.", "Okay, a CFD mesh with the flow through the part.",
+        "Right, an FEA mesh for a static stress analysis.", "\u201cOkay, an FEA shell mesh.\u201d",
+        "  \"Okay, an FEA mesh for a vibration (modal) analysis.\"  ", "Okay, an electronics cooling case.",
+        "All right, an FEA mesh for a buckling analysis.", "Okay, a CFD mesh!", "Is that a CFD mesh?",
+        "Okay, a 2 mm CFD mesh.", "Sure, CFD - press Proceed when it is ready.", "Okay, an FEA mesh.",
+        "Okay, an FEA shell mesh - the file holds surfaces only, with no closed solid.", "Okay, CFD " + "very " * 40,
+        "Okay, a CFD mesh around the part, not an FEA one.", "D'accord, un maillage CFD autour de la pièce.",
+        "Okay,\n  a   CFD   mesh\twith the flow around the part."]
 
 
 def hold_row(row):
@@ -586,15 +621,23 @@ def hold_row(row):
             [[], [], [{"role": "user", "content": "check again"}], [{"role": "user", "content": "go on"}],
              [{"role": "user", "content": "  "}], [{"role": "user", "content": "Retry"},
                                                    {"role": "assistant", "content": "ok"}]])
-    if r.random() < 0.12:
+    if r.random() < float(e.get("PURPOSE_P", "0.2")):
         row["messages"] = row["messages"] + [{"role": "assistant", "content": r.choice(
             [PURPOSE_ASKED, "Your part is in.\n\n" + PURPOSE_ASKED])}]
+    if row["geometry_source_id"] and r.random() < 0.2:
+        # the unit question asked and not answered (no unit bound, not holding the check): a reply that leaves it to us
+        # before the part is measured goes to the stage, the note said with the hold's line
+        row["interpretation"] = None
+        row["intake_gate"] = {**(gate or {}), "unit_question": r.choice(
+            [{"proposed": "mm"}, {"proposed": "in", "holds": False}, {"asked_at": 1.0}])}
 
 
-def hold_store(confirmed):
+def hold_store(confirmed, due=False):
     """{name under sessions/{sid}/: bytes} for a part whose words reach the hold: the check pending, scouted, ready or
     failed for each reason (with its one rerun or not), the naming's marker (none: the naming is due), the worker's
-    beats, a thermal check with its headline, a parts table, the confirmation now and then."""
+    beats, a thermal check with its headline, a parts table, the confirmation now and then. `due`: the purpose question
+    was asked last, so the naming is mostly due (no marker), now and then over a CAD file with no closed solid (SURF-20:
+    the check's reading the said-back sentence is told) or with Opus's stage marker."""
     now = time.time()
     objs = {}
 
@@ -606,7 +649,8 @@ def hold_store(confirmed):
 
     if confirmed is not None:
         put("geometry_check/confirmed.json", confirmed, 0.15)
-    status = r.choice(["failed"] * 5 + ["pending"] * 3 + ["scouted"] * 3 + ["ready"])
+    status = r.choice(["failed"] * 5 + ["pending"] * 3 + ["scouted"] * 3 + ["ready"]) if not due or r.random() < 0.2 \
+        else r.choice(["pending", "scouted"])
     s = {"status": status, "session_id": "s", "written_at": r.choice([now - 30, now - 5, now - 250, now - 4000,
                                                                       now - 90000])}
     if r.random() < 0.6:
@@ -629,8 +673,14 @@ def hold_store(confirmed):
     if r.random() < 0.1:
         s.update(check_mode="thermal", thermal=r.choice([{"headline": "Board: a thermal model with 3 parts"},
                                                          {"headline": "Set-top box, vented."}, {"headline": ""}, {}]))
+    if due and r.random() < 0.35:
+        s["facts"] = {"source_format": r.choice(["step", "STEP", "iges", "stl", "brep"]), "solids": r.choice([0, 0, 0, 1, "0", 0.0]),
+                      **r.choice([{}, {}, {"validity": {"kind": "triangles"}}, {"fea_measure": {"measured": True}},
+                                  {"fea_measure": {"measured": True, "surface": {"kind": "surface"}}}])}
+    if due and r.random() < 0.05:
+        put("geometry_check/opus_stage.json", {})
     put("geometry_check/scout.json", r.choice([s] * 40 + [[1, 2], "scouted"]))
-    if r.random() < 0.45:
+    if r.random() < (0.15 if due else 0.45):
         q = {"session_id": "s", "purpose_text": r.choice(["Structural FEA of the solid.", "air over it"]),
              "requested_at": r.choice([now - 5, now - 30, now - 400, now - 5000])}
         if r.random() < 0.15:
@@ -652,9 +702,17 @@ def hold_store(confirmed):
     return objs
 
 
-def body_of(sid, mode="running"):
-    b = {"session_id": sid, "content": r.choice(WORDS if mode == "running" else HOLD_WORDS if mode == "hold"
-                                                 else KEPT_WORDS)}
+def body_of(sid, mode="running", row=None):
+    words = WORDS if mode == "running" else HOLD_WORDS if mode == "hold" else KEPT_WORDS
+    if mode == "hold" and row and r.random() < 0.6:
+        # mostly an answer to what was asked last: the purpose question, or the unit question left to us
+        last = next((m["content"] for m in reversed(row["messages"]) if m.get("role") == "assistant"), "")
+        unit = bool((row.get("intake_gate") or {}).get("unit_question"))
+        if last.endswith(PURPOSE_ASKED):
+            words = BOTH_WORDS if unit and r.random() < 0.5 else PURPOSE_WORDS
+        elif unit:
+            words = LEAVE_WORDS + BOTH_WORDS[:1]
+    b = {"session_id": sid, "content": r.choice(words)}
     pick = r.random()
     if pick < 0.08:
         b["context"] = {"build": 2}
@@ -860,15 +918,18 @@ async def main():
         elif mode == "hold":
             hold_row(row)
             ran = mode
-            objs = hold_store(confirmed)
+            last = next((m["content"] for m in reversed(row["messages"]) if m.get("role") == "assistant"), "")
+            # (the purpose question last: the naming mostly due; the unit question alone keeps the ordinary mix - failed
+            # checks with their reruns, so the note before a step run again, waits and namings due)
+            objs = hold_store(confirmed, due=last.endswith(PURPOSE_ASKED))
         else:
             kept_row(row, mode)
             ran = mode
             objs = kept_store(mode, confirmed)
         times = {j: (r.choice([None, 0, 3, 17, 125]), r.choice([1, 4, 30, 200]), r.choice([0, 1, 1, 2]))
                  for j in LIVE_JOBS}
-        body = body_of(sid, mode)
-        queue = answers()
+        body = body_of(sid, mode, row)
+        queue = answers(mode)
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             stamped = await apply(db, sid, row, objs, times)
@@ -907,6 +968,23 @@ async def main():
             pk = (f"parts table{' + model' if has_model else ''} ({mode}): "
                   f"{'Rust' if by_rust else 'Python'} answered {ra[0] if by_rust else pa[0]}")
             tally[pk] = tally.get(pk, 0) + 1
+        if mode == "hold":
+            # what Python said on each hold round, and who answered it on the Rust side
+            said = (json.loads(pa[2]).get("reply") or "") if pa[0] == 200 else ""
+            cls = (f"status {pa[0]}" if pa[0] != 200 else "the check-failed line" if CHECK_FAILED_LINE in said else
+                   "a hold line" if said.startswith("GEOMETRY CHECK") or "proposed from the part's size" in said else
+                   "another reply")
+            if "proposed from the part's size" in said:
+                cls += " with the unit's note"
+            if any("Write the sentence for this answer" in json.dumps(q[3]) for q in pl[2]):
+                cls += f" said back (the sentence asked {len(pl[2])}x)"
+            elif len(pl[2]):
+                cls += f" (model asked {len(pl[2])}x)"
+            hk = f"hold, Python said {cls}: {'Rust' if by_rust else 'Python'} answered"
+            tally[hk] = tally.get(hk, 0) + 1
+            if e.get("SHOW_LEFT") and not by_rust and ("said back" in cls or "note" in cls):
+                print("LEFT", rnd, kind, row["geometry_source_id"], row.get("interpretation"), row["intake_gate"],
+                      sorted(objs), body[:100], "->", said[:200])
         if not by_rust:
             if pa[0] != ra[0]:
                 bad += 1
@@ -919,6 +997,10 @@ async def main():
             what = ("the check-failed line" if CHECK_FAILED_LINE in said else
                     "queued: " + ", ".join(k for k, v in pl[6].items() if v != "[]") if any(
                         v != "[]" for v in pl[6].values()) else "the line alone")
+            if any("Write the sentence for this answer" in json.dumps(q[3]) for q in pl[2]):
+                what += f", said back (model asked {n_asked}x)"
+            if "proposed from the part's size" in said:
+                what += ", with the unit's note"
             tally[f"Rust hold: {what}"] = tally.get(f"Rust hold: {what}", 0) + 1
         if pa[0] == 200 and mode not in ("running", "hold"):
             got_body = json.loads(pa[2])

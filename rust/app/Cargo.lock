@@ -3789,10 +3789,12 @@ dependencies = [
  "spread-records-rs",
  "sqlx",
  "standard-lines-rs",
+ "step-ack-rs",
  "step-times-rs",
  "study-pool-rs",
  "study-reap-rs",
  "subtle",
+ "surface-chat-rs",
  "swarm-trials-rs",
  "tenant-scope-rs",
  "terminal-closing-rs",
@@ -4473,6 +4475,27 @@ dependencies = [
  "serde",
  "serde_json",
  "turn-rs",
+]
+
+[[package]]
+name = "step-ack-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "flow-rs",
+ "ground-plane-rs",
+ "mesh-as-table-rs",
+ "mimalloc",
+ "purpose-map-rs",
+ "pyo3",
+ "reply-rules-rs",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]

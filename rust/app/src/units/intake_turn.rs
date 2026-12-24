@@ -23,7 +23,10 @@
 //! (by itself once when its worker went away, or because the words ask for it) by the geometry service's `run_again`,
 //! answered with the hold's line drawn from the check as the write left it, or the check-failed line when it could not
 //! be queued; the naming queued by the geometry service's `queue_naming` with the hold's line (withdrawn when the commit
-//! then fails; not queued: Python's, nothing written).
+//! then fails; not queued: Python's, nothing written) - for a typed answer to the purpose question with the intake
+//! model's sentence said back before it (CFDREQ-37, agent JJ: `step_ack.sentence` over `call_intake_model` "StepAck",
+//! 3 s in all, the guard, the plain sentence; asked under the row lock as Python asks it); each with the note owed when
+//! the unit is left to the stage (`unit_to_stage`, `uc.ON_STAGE`).
 //!
 //! The decisions are ports: reply-reads-rs (agents/intake/reply_reads.py: the running note, the app's facts, the
 //! bodies' names, the one-body facts of a check with no parts table, the run's state), model-spec-facts-rs
@@ -41,8 +44,8 @@
 //! model: the treatments, the spec), a parts model only Python's `json.loads` reads (its `RecursionError` escapes
 //! `_facts`), a value the ports do not carry (a str holding U+10F800..U+10FFFF), words that want the part's views
 //! (`with_part_seen` / `part_views`: pictures and the vision look); a check record only Python reads; with no run,
-//! every other `_settle` outcome (intake_settle.rs: among them CFDREQ-37's sentence said back, a failed check the user
-//! went on without, and a run again or a naming with no geometry service) and a reading of the notes kept while the
+//! every other `_settle` outcome (intake_settle.rs: among them a failed check the user went on without - the intake
+//! loop - and a run again or a naming with no geometry service) and a reading of the notes kept while the
 //! part is sized (`waits_for_sizing`); an ended run (`release_job` writes). The same reads are made again under the row
 //! lock (`accept`); when the row differs, nothing is written: the count is given back and Python answers.
 //! Race-only differences: the store records the note is made from are read before the lock (Python reads them while
@@ -51,7 +54,11 @@
 //! from the plan step's facts in Python; the clock alone moving it on is foreseen: Python's). Timing-only: the
 //! note's `seconds_this_message_has_waited` is read on each side's own clock from when the message reached the app
 //! (rounded seconds: a Python slower by half a second says 1 where Rust says 0); the 25 s / 15 s caps on the model's
-//! two tries are not reached by the live check (the route's own 2 s attempts end first there).
+//! two tries are not reached by the live check (the route's own 2 s attempts end first there). The said-back sentence's
+//! 3 s cap covers the whole call here, the decision record's write and the telemetry included; Python's
+//! `asyncio.wait_for` cannot cut those once the answer is in (they are synchronous there), so an answer landing within
+//! that write's time of the cap is said by Python and is the plain sentence here (and a record read back slower than
+//! 3 s is replayed by Python): timing-only.
 
 use model_inference::router::RoundRequest;
 use serde_json::{Map, Value, json};
@@ -373,22 +380,35 @@ async fn accept(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -
             Hold::Line(line) => line.clone(),
             // `run_check_again` (a write that fails is the turn's 500, nothing committed), then `hold_reply` of the check
             // as the write left it, or the check-failed line when it could not be queued
-            Hold::Again(args) => {
-                if crate::geometry::call("run_again", args).await? == json!(true) {
+            Hold::Again(args, note) => {
+                let line = if crate::geometry::call("run_again", args).await? == json!(true) {
                     let thermal = settle::thermal_now(sid_text).await?;
                     settle::hold_reply(thermal, "", None, false)
                         .ok_or("the hold's line was not drawn")?
                 } else {
                     settle::CHECK_FAILED_LINE.to_owned()
+                };
+                if note.is_empty() {
+                    line
+                } else {
+                    format!("{note} {line}")
                 }
             }
             // `queue_naming`: not queued, the intake loop goes on (Python's)
-            Hold::Queue(args, line) => {
+            Hold::Queue(args, line, ack) => {
                 if crate::geometry::call("queue_naming", args).await? != json!(true) {
                     return Ok(None);
                 }
                 queued = true;
-                line.clone()
+                match ack {
+                    None => line.clone(),
+                    // CFDREQ-37: the model's sentence, asked while the row is held (as Python asks it), before the
+                    // line (a reply that cannot be made is the turn's 500, the naming left queued, as in Python)
+                    Some(ack) => {
+                        let said = sentence(&ack.facts, sid_text, &p.owner_id).await;
+                        ack.reply(line, &said)?
+                    }
+                }
             }
         };
         // `append_message(db, sid, "assistant", reply)`: kept as the chat shows it again, with no tool's name
@@ -513,6 +533,69 @@ pub(super) async fn turn(
     Ok(Some(
         answered(p, sid, &sid_text, &reply, None, json!([])).await,
     ))
+}
+
+/// `step_ack.MODEL_NAME`, `TIMEOUT_S`; the quotes `written` strips from the model's sentence.
+const STEP_ACK_MODEL: &str = "StepAck";
+const STEP_ACK_TIMEOUT_S: f64 = 3.0;
+const STEP_ACK_QUOTES: [char; 3] = ['"', '\u{201c}', '\u{201d}'];
+
+/// `step_ack.sentence(f, session_id=sid, user_id=user)`: the said-back sentence (`written`'s text), "" when nothing was
+/// taken (no model asked) or the guard's check raised (`sentence`'s `except`). The model is the intake's own
+/// (`call_intake_model`, "StepAck", `job_id` `step-ack-{sid}`), capped at `TIMEOUT_S` in all; a failure, a slower answer
+/// or one the guard refuses says the plain sentence. (`never_on_opus`'s tripwire only logs in a deployed process.)
+async fn sentence(f: &Value, sid: &str, user: &str) -> String {
+    let plain = match f.get("plain_version_that_is_exactly_right") {
+        Some(Value::String(s)) => s.clone(),
+        _ => step_ack_rs::port::plain(f.clone()).unwrap_or_default(),
+    };
+    if plain.is_empty() {
+        return String::new();
+    }
+    let asked = async {
+        let messages = step_ack_rs::port::messages_for(f.clone())?;
+        let mut r = RoundRequest::new(messages);
+        r.job_id = format!("step-ack-{sid}");
+        r.user_id = user.to_owned();
+        r.name = Some(STEP_ACK_MODEL.to_owned());
+        match model_inference::router::call_intake_model(r).await {
+            Err(e) => Err(e.class.clone()),
+            Ok(got) if !got.ok() => Err("RuntimeError".to_owned()),
+            Ok(got) => Ok(py_compat::strip(&got.assistant_text).to_owned()),
+        }
+    };
+    let said = match tokio::time::timeout(
+        std::time::Duration::from_secs_f64(STEP_ACK_TIMEOUT_S),
+        asked,
+    )
+    .await
+    {
+        Ok(Ok(said)) => said,
+        Ok(Err(why)) => {
+            eprintln!("step ack: the plain sentence (CFDREQ-37, purpose, {why}) - session={sid}");
+            return plain;
+        }
+        Err(_) => {
+            eprintln!(
+                "step ack: the plain sentence (CFDREQ-37, purpose, TimeoutError) - session={sid}"
+            );
+            return plain;
+        }
+    };
+    let said = turn_rs::port::joined(py_compat::strip(&said).trim_matches(STEP_ACK_QUOTES));
+    match step_ack_rs::port::check(said.clone(), f.clone()) {
+        Ok(why) if why.is_empty() => said,
+        Ok(why) => {
+            eprintln!(
+                "step ack: the model's sentence refused by the check '{why}' (CFDREQ-37) - session={sid}"
+            );
+            plain
+        }
+        Err(e) => {
+            eprintln!("step ack: not said (CFDREQ-37: {e}) - session={sid}");
+            String::new()
+        }
+    }
 }
 
 /// `purpose_map.choices_for(reply)`: the buttons under the application's own question (`own_choices`), the check-failed

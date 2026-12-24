@@ -110,6 +110,8 @@ flow-kind-rs = { path = "../flow-kind-rs", default-features = false }
 reply-did-rs = { path = "../reply-did-rs", default-features = false }
 model-spec-facts-rs = { path = "../model-spec-facts-rs", default-features = false }
 check-again-rs = { path = "../check-again-rs", default-features = false }
+step-ack-rs = { path = "../step-ack-rs", default-features = false }
+surface-chat-rs = { path = "../surface-chat-rs", default-features = false }
 reply-plan-rs = { path = "../reply-plan-rs", default-features = false }
 reply-guard-rs = { path = "../reply-guard-rs", default-features = false }
 part-matches-rows-rs = { path = "../part-matches-rows-rs", default-features = false }

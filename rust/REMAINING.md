@@ -35,10 +35,10 @@ Partly in Rust (the main cases still handed to Python):
 - `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own, except a typed message
   while its run goes, or with no run while the file's unit holds the part check (STAGE_UNIT), while the check is drawn
   (STAGE_CHECKING when the words are owed an answer, the wait line alone when not), or when the hold says "failed" (the
-  check-failed line, or a step run again under GS) or "queue" (the naming queued under GS) (units/message_runs/
+  check-failed line, or a step run again under GS) or "queue" (the naming queued under GS, with a typed answer to the purpose question said back by the intake model,
+  CFDREQ-37), each with the note owed when the unit is left to the stage (units/message_runs/
   intake_turn.rs, intake_settle.rs; Python's when the note would carry the model spec or part views, the card sync
-  writes, a reading of the notes waits for the sizing, the check would move on within 90 s, a typed answer to the
-  purpose question meets the queued naming (CFDREQ-37), the user carried on past a failed check, or a hold write has no
+  writes, a reading of the notes waits for the sizing, the check would move on within 90 s, the user carried on past a failed check, or a hold write has no
   geometry service; the plan step's turns stay Python's); the part check's bookkeeping without a geometry service
   (under GS it is in Rust: units/check_bookkeeping.rs); a card or plan record that writes first.
 - `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_route_set`'s apply
