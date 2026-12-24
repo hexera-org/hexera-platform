@@ -34,7 +34,7 @@ export default async function RootLayout({
       {/* Injected HERE rather than per page: `beforeInteractive` is only honoured from the root
           layout in the App Router, and every page that touches the Firebase SDK - the three auth
           pages and the console's own verification banner - needs the config before hydration. */}
-      <FirebaseConfigScript />
+      <FirebaseConfigScript nonce={nonce} />
       <body>{children}</body>
     </html>
   );

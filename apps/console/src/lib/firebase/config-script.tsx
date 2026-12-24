@@ -1,4 +1,5 @@
 import Script from "next/script";
+import React from "react";
 
 import { firebaseConfiguredOnServer } from "@/lib/firebase/server-config";
 
@@ -18,7 +19,9 @@ export const FIREBASE_CONFIG_GLOBAL = "__HEXERA_FIREBASE_CONFIG__";
 // is promoted across environments, so a value frozen at build time would ship dev's project to
 // prod. Injecting at render keeps the image environment-agnostic, which is what promotion by
 // digest requires.
-export function FirebaseConfigScript() {
+// `nonce` is this request's CSP script nonce (src/proxy.ts): Next writes this script into the page itself, and without it
+// the page policy refuses it - the sign-in forms would have no configuration.
+export function FirebaseConfigScript({ nonce }: { nonce?: string }) {
   if (!firebaseConfiguredOnServer()) {
     // Nothing to inject. The pages already render "not configured" in this case, and emitting an
     // empty object would make a misconfiguration look like a Firebase fault instead.
@@ -38,7 +41,7 @@ export function FirebaseConfigScript() {
        required, not cosmetic: the config must exist before hydration or the SDK initialises with
        an undefined key, which is the bug this file exists to fix. */
     // eslint-disable-next-line @next/next/no-before-interactive-script-outside-document
-    <Script id="hexera-firebase-config" strategy="beforeInteractive">
+    <Script id="hexera-firebase-config" nonce={nonce} strategy="beforeInteractive">
       {`globalThis.${FIREBASE_CONFIG_GLOBAL} = ${JSON.stringify(config)};`}
     </Script>
   );
