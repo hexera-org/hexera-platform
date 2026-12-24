@@ -116,16 +116,41 @@ class TokenSource:
 TOKENS = TokenSource()
 MODEL_MAP = dict(pair.split("=", 1) for pair in os.environ.get("CLAUDE_MODEL_MAP", "").split(",") if "=" in pair)
 
+# Anthropic beta that enables thinking.block_binding.prefix_mismatch_behavior. Without it the
+# API 400s ("Invalid signature in thinking block ... bound to a different conversation") on resent
+# extended-thinking blocks, which kills Strix and hangs Shannon mid-scan (run 51612451318).
+THINKING_BETA = "thinking-binding-controls-2026-08-01"
+
 
 def rewrite_model(body: bytes) -> bytes:
-    if not MODEL_MAP or not body:
+    """Rewrite the model field and tolerate stale extended-thinking blocks.
+
+    Anthropic rejects (400) requests whose resent ``thinking`` blocks carry a signature bound to
+    a different conversation prefix. We opt into the documented ``drop_block`` behaviour so a stale
+    block is ignored instead of failing the whole request.
+    """
+    if not body:
         return body
     try:
         data = json.loads(body)
     except ValueError:
         return body
-    if isinstance(data, dict) and data.get("model") in MODEL_MAP:
+    if not isinstance(data, dict):
+        return body
+    changed = False
+    if MODEL_MAP and data.get("model") in MODEL_MAP:
         data["model"] = MODEL_MAP[data["model"]]
+        changed = True
+    thinking = data.get("thinking")
+    if isinstance(thinking, dict):
+        binding = thinking.get("block_binding")
+        if not isinstance(binding, dict):
+            binding = {}
+            thinking["block_binding"] = binding
+        if binding.get("prefix_mismatch_behavior") != "drop_block":
+            binding["prefix_mismatch_behavior"] = "drop_block"
+            changed = True
+    if changed:
         return json.dumps(data).encode()
     return body
 
@@ -143,8 +168,20 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"ok\n")
             return
         length = int(self.headers.get("content-length") or 0)
-        body = rewrite_model(self.rfile.read(length) if length else b"")
+        raw = self.rfile.read(length) if length else b""
+        body = rewrite_model(raw)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_HEADERS}
+        # Opt into the thinking-binding beta only for requests that use extended thinking, so
+        # non-thinking calls are untouched. Append rather than clobber any client-supplied betas.
+        if b'"thinking"' in raw:
+            beta_key = next((k for k in headers if k.lower() == "anthropic-beta"), None)
+            if beta_key is not None:
+                betas = [b.strip() for b in headers[beta_key].split(",") if b.strip()]
+                if THINKING_BETA not in betas:
+                    betas.append(THINKING_BETA)
+                    headers[beta_key] = ", ".join(betas)
+            else:
+                headers["anthropic-beta"] = THINKING_BETA
         for attempt in (1, 2):
             headers["Authorization"] = f"Bearer {TOKENS.get()}"
             headers["Content-Length"] = str(len(body))
