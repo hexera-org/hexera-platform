@@ -55,7 +55,7 @@ def test_a_bspline_sliver_between_two_plates_is_taken_in(tmp_path):
     assert _bspline_model(tmp_path / "in.brep", build) == 3
     own0 = ["big", "sliver", "mid"]
     own, rec = SJ.absorb_slivers(tmp_path / "in.brep", own0, tmp_path / "out.brep", size_mm=5.0,
-                                 walls=dict.fromkeys(own0, 2.0))
+                                 walls=dict.fromkeys(own0, SJ.Wall("Part_1", 2.0)))
     assert rec.get("faces") == [3, 2] and list(rec["absorbed"]) == ["sliver"], rec
     assert sorted(own) == ["big", "mid"]
     assert rec["absorbed"]["sliver"]["into"] in ("big", "mid")
@@ -74,11 +74,12 @@ def test_a_narrow_fillet_is_not_a_sliver(tmp_path):
 
     _bspline_model(tmp_path / "in.brep", build)
     own, rec = SJ.absorb_slivers(tmp_path / "in.brep", ["plate", "round"], tmp_path / "out.brep", size_mm=5.0,
-                                 walls={"plate": 2.0, "round": 2.0})
+                                 walls=dict.fromkeys(("plate", "round"), SJ.Wall("Part_1", 2.0)))
     assert own is None and not rec["absorbed"] and rec["why"].get("it turns (a fillet or bend)") == 1, rec
 
 
-def test_a_sliver_of_another_wall_stays(tmp_path):
+@pytest.mark.parametrize("sliver", [SJ.Wall("Part_1", 3.0), SJ.Wall("Part_2", 2.0)])
+def test_a_sliver_of_another_wall_stays(tmp_path, sliver):
     def build(occ):
         a = occ.addRectangle(0, 0, 0, 50, 40)
         b = occ.addRectangle(50, 0, 0, 1, 40)
@@ -86,7 +87,7 @@ def test_a_sliver_of_another_wall_stays(tmp_path):
 
     _bspline_model(tmp_path / "in.brep", build)
     own, rec = SJ.absorb_slivers(tmp_path / "in.brep", ["big", "sliver"], tmp_path / "out.brep", size_mm=5.0,
-                                 walls={"big": 2.0, "sliver": 3.0})
+                                 walls={"big": SJ.Wall("Part_1", 2.0), "sliver": sliver})
     assert own is None and rec["why"].get("another wall") == 1
 
 

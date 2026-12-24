@@ -7,15 +7,19 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 import numpy as np
+
+from meshpipeline.cad.fork_map import shared
 
 logger = logging.getLogger(__name__)
 
 #: points spread over the whole part by area, and the least each face gets (a small face can be the thinnest place)
 POINTS, LEAST_ON_A_FACE, MOST = 4000, 4, 16000
+#: the lines one core follows at a time: some hundredths of a second
+RAYS = 512
 #: a wall is across from a point only when it faces back at it (the cosine cad/shape_traits reads its chords with): beside
 #: a corner the ray meets the next face at a glance, and that length is no thickness
 FACING = 0.5
@@ -45,7 +49,8 @@ def _picks(area: np.ndarray, face: np.ndarray, rng: Any) -> tuple[np.ndarray, np
 
 
 class Caster:
-    """The triangles a ray meets, by a search tree."""
+    """The triangles met between two places (three plain numbers each: arrays take vtk longer to read than the search does), by a
+    search tree."""
 
     def __init__(self, X: np.ndarray, T: np.ndarray) -> None:
         from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
@@ -66,14 +71,14 @@ class Caster:
         self._hit, self._where = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
         self._places, self._cells = vtkPoints(), vtkIdList()
 
-    def __call__(self, a: np.ndarray, d: np.ndarray, reach: float) -> tuple[int, np.ndarray] | None:
-        """The first triangle from `a` along `d` and where it is met, None for none within `reach`."""
+    def first(self, a: list[float], b: list[float]) -> tuple[int, np.ndarray] | None:
+        """The first triangle on the way from `a` to `b` and where it is met, None for none."""
         cell: Any = self._cell
-        if not self._tree.IntersectWithLine(a, a + reach * d, 1e-12, self._along, self._hit, self._where, self._sub, cell):
+        if not self._tree.IntersectWithLine(a, b, 1e-12, self._along, self._hit, self._where, self._sub, cell):
             return None
         return int(cell.get()), np.array(self._hit)
 
-    def every(self, a: np.ndarray, b: np.ndarray) -> list[int]:
+    def every(self, a: list[float], b: list[float]) -> list[int]:
         """Every triangle between two places."""
         self._cells.Reset()
         self._tree.IntersectWithLine(a, b, 1e-12, self._places, self._cells)
@@ -116,17 +121,25 @@ def _measure(X: np.ndarray, T: np.ndarray, F: np.ndarray, sides: dict[int, tuple
     reach = float(np.linalg.norm(X.max(axis=0) - X.min(axis=0))) or 1.0
     eps = 1e-7 * reach
     cast = Caster(X, T)
-    ends = {way: (np.full(len(tri), -1, dtype=np.int64), np.zeros((len(tri), 3))) for way in (-1, 1)}
-    shared = np.array([sides[int(s)][1] > 1 for s in F[tri]])
-    for way, (cell, end) in ends.items():
-        for i in range(len(tri)):
-            if way > 0 and shared[i]:
-                continue                                       # (a face two solids share has solid on both sides)
-            d = way * out[tri[i]]
-            got = cast(at[i] + eps * d, d, reach)
+    common = np.array([sides[int(s)][1] > 1 for s in F[tri]])
+
+    def across_from(way: int, first: int) -> list[tuple[int, int, np.ndarray]]:
+        rows = np.arange(first, min(first + RAYS, len(tri)))
+        rows = rows[~common[rows]] if way > 0 else rows        # (a face two solids share has solid on both sides)
+        along = way * out[tri[rows]]
+        start = at[rows] + eps * along
+        found = []
+        for i, d, a, b in zip(rows.tolist(), along, start.tolist(), (start + reach * along).tolist(), strict=True):
+            got = cast.first(a, b)
             # the wall across faces back: into the solid the ray leaves it there, over open space it meets it there
             if got is not None and -way * float(out[got[0]] @ d) >= FACING:
-                cell[i], end[i] = got
+                found.append((i, *got))
+        return found
+    ends = {way: (np.full(len(tri), -1, dtype=np.int64), np.zeros((len(tri), 3))) for way in (-1, 1)}
+    pieces = [(way, first) for way in ends for first in range(0, len(tri), RAYS)]
+    for (way, _first), found in zip(pieces, shared(lambda p: across_from(*p), pieces, "narrow places"), strict=True):
+        for i, hit, where in found:
+            ends[way][0][i], ends[way][1][i] = hit, where
     face = F[tri].astype(np.int64)
 
     def lengths(way: int) -> np.ndarray:
@@ -146,6 +159,24 @@ def _measure(X: np.ndarray, T: np.ndarray, F: np.ndarray, sides: dict[int, tuple
     solid, gap = lengths(-1), lengths(1)
     across = np.where(np.isfinite(gap), F[np.maximum(ends[1][0], 0)], 0).astype(np.int64)
     return dict(zip(KEYS, (at, face, stands, solid, gap, across), strict=True))
+
+
+def nearest_across(near: dict[str, np.ndarray], parts_of: Mapping[str, list[str]]) -> dict[str, dict[str, Any]]:
+    """Per face the narrowest open space measured over it and the face across; per part the same to ANOTHER part, from whichever
+    side it was measured. `parts_of`: the parts each face belongs to. Nothing for one that no wall faces at any point."""
+    found: dict[str, dict[str, Any]] = {}
+    if not near:
+        return found
+    gap = near["near_gap"]
+    for i in np.argsort(gap, kind="stable")[:int(np.isfinite(gap).sum())].tolist():
+        a, b, wide = f"F{int(near['near_face'][i])}", f"F{int(near['near_across'][i])}", float(f"{gap[i]:.4g}")
+        found.setdefault(a, {"gap_mm": wide, "gap_to": b})
+        at = [float(f"{v:.4g}") for v in near["near_at"][i]]
+        for one, other, faces in ((a, b, [a, b]), (b, a, [b, a])):
+            for p in parts_of.get(one, []):
+                if p not in found and (q := next((q for q in parts_of.get(other, []) if q not in parts_of[one]), None)):
+                    found[p] = {"part": q, "gap_mm": wide, "faces": faces, "at_mm": at}
+    return found
 
 
 def width(near: dict[str, np.ndarray], share: float = 0.05) -> float | None:

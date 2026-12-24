@@ -131,26 +131,6 @@ def _spread(gmsh, s: int, uv: np.ndarray, cell: list[float], many: np.ndarray) -
     return np.asarray(gmsh.model.getValue(2, s, at.ravel().tolist()), float).reshape(-1, 3)
 
 
-def distance(gmsh, points: np.ndarray) -> int:
-    """A field of the distance from `points`. gmsh measures it from points of the model, and takes them once, when the field
-    is first read: they are put on it, the field is read, and they go, so that none is meshed. (From gmsh's own geometry too:
-    a point placed by hand is kept there, and it would come back with the next thing drawn in it.)"""
-    from meshpipeline.engineer.gmsh_sizes import field_at
-    first = max((t for _d, t in gmsh.model.getEntities(0)), default=0) + 1
-    tags = range(first, first + len(points))
-    try:
-        for t, p in zip(tags, points, strict=True):
-            gmsh.model.addDiscreteEntity(0, t)
-            gmsh.model.setCoordinates(t, *map(float, p))
-        d = gmsh.model.mesh.field.add("Distance")
-        gmsh.model.mesh.field.setNumbers(d, "PointsList", list(tags))
-        field_at(gmsh, d, points[:1])
-    finally:
-        gmsh.model.removeEntities([(0, t) for t in tags])
-        gmsh.model.geo.remove([(0, t) for t in tags])
-    return int(d)
-
-
 def boxes(points: np.ndarray, size: float, most: int = 8) -> list[dict[str, Any]]:
     """The places as a few boxes in a row along them, for what a build's facts keep of its finer places."""
     along = points[:, np.ptp(points, axis=0).argmax()]
@@ -158,4 +138,4 @@ def boxes(points: np.ndarray, size: float, most: int = 8) -> list[dict[str, Any]
     return [{"box": [round(float(v), 6) for v in (*(p.min(axis=0) - size / 2), *(p.max(axis=0) + size / 2))]} for p in parts]
 
 
-__all__ = ["Bend", "boxes", "distance", "keeps", "read"]
+__all__ = ["Bend", "boxes", "keeps", "read"]

@@ -42,10 +42,12 @@ import math
 import re
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from meshpipeline.application import card_details as DETAILS
+from meshpipeline.engineer import bodies as BODIES
+from meshpipeline.engineer import record as REC
 
 logger = logging.getLogger(__name__)
 
@@ -193,8 +195,8 @@ def group_names(controls: Any) -> dict[str, str]:
     return names
 
 
-def place_words(where: Any, names: dict[str, str] | None = None) -> str:
-    """Where a setting applies, in the user's terms: the whole part, a group's name, or the places' ids."""
+def place_words(where: Any, names: dict[str, str] | None = None, said: Mapping[str, str] | None = None) -> str:
+    """Where a setting applies, in the user's terms: the whole part, a group's name, what a place is called (`said`), or its id."""
     items = where if isinstance(where, list) else [where] if where else []
     if items == ["all"]:
         return WHOLE
@@ -202,7 +204,7 @@ def place_words(where: Any, names: dict[str, str] | None = None) -> str:
         named = (names or {}).get(_where_key(sorted(items)))
         if named:
             return named
-        return ", ".join(items)
+        return ", ".join((said or {}).get(w, w) for w in items)
     return "A region" if len(items) == 1 else f"{len(items)} regions"
 
 
@@ -544,10 +546,12 @@ def plan_form(s: dict[str, Any], *, purpose: str, facts: Any = None, flow: str =
     ctl = effective(one_size(list(s.get("controls") or []))[0])
     names = {**(s.get("names") or {}), **group_names(s.get("controls"))}
     parts = {str(p.get("id")) for p in (facts.get("parts") or [] if isinstance(facts, dict) else []) if isinstance(p, dict)}
+    # (before an assembly is joined its bodies have ids nobody but Opus reads)
+    bodies = BODIES.said_all(facts["parts"]) if BODIES.as_drawn(facts) else {}
 
     def place(where: Any) -> str:
         whole = parts and isinstance(where, list) and parts <= {w for w in where if isinstance(w, str)}
-        return WHOLE if whole else place_words(where, names)
+        return WHOLE if whole else place_words(where, names, bodies)
     settings: list[dict[str, Any]] = [_setting("mesher", engine, editable=True, allowed=_engines(purpose, flow))]
     goal = {"analysis": purpose, "text": plan_line(s), **({"flow": flow} if purpose == "cfd" and flow else {})}
     form: dict[str, Any] = {"version": 1, "goal": goal, "settings": settings, "limits": [], "limit_choices": [],
@@ -1563,19 +1567,13 @@ def _swap(session: Any, gone: list[Any], come: list[dict[str, Any]]) -> str:
     return ""
 
 
-def _renamed(op: dict[str, Any], renamed: dict[str, str] | None) -> dict[str, Any]:
-    """The op with the places the part's new reading renamed (engines/fea_engineer: REC.match_ids)."""
-    if not renamed:
-        return op
-
-    def now(v: Any) -> Any:
-        return renamed.get(v, v) if isinstance(v, str) else [now(x) for x in v] if isinstance(v, list) else v
-    of = op.get("of")
-    return {**op, **({"where": now(op["where"])} if isinstance(op.get("where"), list) else {}), **({"of": {
-        k: now(v) if k in DETAILS.PLACES else v for k, v in of.items()}} if isinstance(of, dict) else {})}
+def _renamed(op: dict[str, Any], renamed: dict[str, Any] | None) -> dict[str, Any]:
+    """The op with the places the part's new reading renamed (engines/fea_engineer: REC.match_ids); a body of an assembly that was not
+    joined yet is several parts now (engineer/bodies)."""
+    return {**op, **{k: REC.rename(op[k], renamed) for k in ("where", "of") if renamed and op.get(k)}}
 
 
-def take(session: Any, session_id: str, *, renamed: dict[str, str] | None = None, for_next_turn: bool = True) -> list[str]:
+def take(session: Any, session_id: str, *, renamed: dict[str, Any] | None = None, for_next_turn: bool = True) -> list[str]:
     """THE CARD'S SAVES INTO OPUS'S RECORD: every Save not taken yet, in order, as commands whose source is
     the card (each checked as Opus's own are: places exist, values a mesher takes). Run before a talk turn and before a
     build, so Proceed builds what the card shows. Each change is taken once (s["card_changes"]); a command the record

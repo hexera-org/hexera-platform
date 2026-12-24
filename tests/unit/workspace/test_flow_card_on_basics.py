@@ -13,6 +13,7 @@ from meshpipeline.application import card_rule as CR
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import engineer_part as EP
 from meshpipeline.contracts.object_storage import get_object_store
+from meshpipeline.engineer import kept_reading as KEPT
 
 from .test_live_card_rule import live  # noqa: F401
 from .test_plan_is_the_card import KIND, WORDS, _facts, _plan, chat, tube  # noqa: F401
@@ -31,7 +32,7 @@ def stages(chat, tmp_path, monkeypatch):
     end, _loaded = EP._read_and_keep(get_object_store(), str(SID), "alice", None, tmp_path / "read", basics=basics,
                                      step=lambda words: None)
     assert end["state"] == "done" and kept["waiting"], (end, kept)
-    assert EP._fetch_scene(get_object_store(), str(SID), tmp_path / "all")
+    assert KEPT.fetch(get_object_store(), str(SID), tmp_path / "all")
 
     def at(stage):
         def take(here, *_a, **_k):

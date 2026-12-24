@@ -381,3 +381,31 @@ def test_the_line_says_fea_words_only_when_the_stage_is_fea():
     said = {"purpose_text": "structural stress analysis of a bracket", "requested_at": T0}
     assert gp.progress_view(_pending(), said, rec, T0 + 14, **LIMITS) == \
         gp.progress_view(_pending(), said, rec, T0 + 14, fea=False, **LIMITS)
+
+
+def test_the_log_says_how_long_each_step_of_a_check_took_and_one_that_goes_on_while_it_does(monkeypatch, caplog):
+    import logging
+
+    now = [1000.0]
+    monkeypatch.setattr(gp.time, "time", lambda: now[0])
+    monkeypatch.setattr(gp.Tracker, "_write", lambda self, force=False: None)
+    tracker = gp.Tracker("s1", "scout")
+    tracker.begin()
+    token = gp.track(tracker)
+    try:
+        with caplog.at_level(logging.INFO):
+            gp.mark(gp.READING)
+            now[0] += 20.0
+            gp.mark(gp.MEASURING)
+            gp.doing("joining the bodies that touch")
+            for _ in range(10):
+                now[0] += 30.0
+                tracker.beat()
+            gp.doing("classing its edges")
+            now[0] += 1.0
+            tracker.finish(ok=True)
+    finally:
+        gp.untrack(token)
+    said = [r.getMessage() for r in caplog.records]
+    assert said == [f"geometry check: the scout is still joining the bodies that touch after {n} s - session=s1" for n in (30, 60, 120, 240)] + [
+        "geometry check: the scout's steps: reading your CAD 20.0 s, joining the bodies that touch 300.0 s, classing its edges 1.0 s - session=s1"]

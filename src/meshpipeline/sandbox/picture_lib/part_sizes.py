@@ -1,12 +1,14 @@
 # Responsibility: THE SIZES OF THE BUILD INSIDE OPUS'S OWN SCRIPT (the_pipeline step 7): the size field the build itself meshes by,
 #   written down where the build stopped and made again on the script's copy of the part: size() says it at any point, use_sizes()
 #   meshes by it.
-# Owns: written (in the build), Sizes (in the box), field_at (what a field says at points).
+# Owns: written (in the build), Sizes (in the box), field_at (what a field says at points), from_points (a field of the distance
+#   from points).
 # Boundaries: copied into each run's lib folder and imported by the jailed child too: numpy and gmsh, nothing of the app. It
 #   chooses no size: what cannot be carried is said, with the reason.
 # Collaborates with: engineer/gmsh_script.py (given), engineer/gmsh_sizes.py (makes the field), sandbox/picture_child.py (the room).
 from __future__ import annotations
 
+import base64
 import re
 from collections.abc import Sequence
 from typing import Any
@@ -62,6 +64,55 @@ def field_at(gmsh, field: int, points: Any) -> Any:
         model.geo.remove([(0, body)])          # (gmsh's own geometry keeps it otherwise, and brings it back)
 
 
+#: the points a field made here stands on, and the curve they were laid as: nothing of them is on the model any more
+_LAID: dict[tuple[str, int], tuple[int, np.ndarray]] = {}
+
+
+def from_points(gmsh, points: Any) -> int:
+    """A field of the distance from `points`. gmsh measures it from what is on the model, and takes that once, when the field is
+    first read: the points are put on it as the nodes of ONE curve of their own, the field is read, and the curve goes, so that
+    none is meshed. (A point of the model for each of them comes off again only by a look at every edge of the part: 457 s and
+    no end on an assembly of 10,500 faces, 24 Dec, and no build of it reached its first face. From gmsh's own geometry too:
+    what is placed by hand is kept there, and it would come back with the next thing drawn in it.)"""
+    model, points = gmsh.model, np.asarray(points, dtype=float).reshape(-1, 3)
+    first = int(model.mesh.getMaxNodeTag()) + 1
+    curve = model.addDiscreteEntity(1)
+    try:
+        model.mesh.addNodes(1, curve, list(range(first, first + len(points))), points.ravel().tolist())
+        d = model.mesh.field.add("Distance")
+        model.mesh.field.setNumbers(d, "CurvesList", [curve])
+        model.mesh.field.setNumber(d, "Sampling", 0)          # (its nodes, and nothing between them)
+        field_at(gmsh, d, points[:1])
+    finally:
+        model.mesh.clear([(1, curve)])
+        model.removeEntities([(1, curve)])
+        model.geo.remove([(1, curve)])
+    _LAID[model.getCurrent(), int(d)] = int(curve), points
+    return int(d)
+
+
+def _stands_on(gmsh, t: int) -> tuple[list[list[int]], np.ndarray]:
+    """What a distance field measures from: the part's own faces and edges, and points."""
+    f = gmsh.model.mesh.field
+    on = {name: [int(v) for v in f.getNumbers(t, name)] for name in ("SurfacesList", "CurvesList", "PointsList")}
+    curve, points = _LAID.get((gmsh.model.getCurrent(), t), (0, np.zeros((0, 3))))
+    if on["CurvesList"] != [curve]:             # (a field with this number made some other way)
+        points = np.zeros((0, 3))
+    elif len(points):
+        on["CurvesList"] = []
+    own = [gmsh.model.getValue(0, v, []) for v in on["PointsList"]]
+    return [[STAND_ON[name], v] for name in ("SurfacesList", "CurvesList") for v in on[name]], np.vstack([points, np.reshape(own, (-1, 3))])
+
+
+def _packed(points: np.ndarray) -> str:
+    """Points in the text of a build's sizes (an assembly has a million of them)."""
+    return base64.b64encode(points.astype("<f4").tobytes()).decode("ascii")
+
+
+def _unpacked(text: str) -> np.ndarray:
+    return np.frombuffer(base64.b64decode(text), dtype="<f4").reshape(-1, 3).astype(float)
+
+
 def written(gmsh, top: int | None, inside: float = 1.0) -> dict[str, Any]:
     """The size field in force and the options beside it, as numbers and words; `inside`: what the build multiplies them by
     before it fills the volume. "why": it could not be written, and why."""
@@ -74,7 +125,7 @@ def written(gmsh, top: int | None, inside: float = 1.0) -> dict[str, Any]:
         kind = f.getType(t)
         if kind not in KINDS:
             raise ValueError(f"the build sizes by a field of gmsh's kind {kind}, which is not carried into a script")
-        row: dict[str, Any] = {"kind": kind, "n": {k: float(f.getNumber(t, k)) for k in KINDS[kind]}, "of": [], "on": [], "points": [],
+        row: dict[str, Any] = {"kind": kind, "n": {k: float(f.getNumber(t, k)) for k in KINDS[kind]}, "of": [], "on": [], "points": "",
                                "says": {k: f.getString(t, k) for k in SAYS.get(kind, ())}}
         rows[t] = row
         if any(re.search(r"F\d", text) for text in row["says"].values()):
@@ -85,9 +136,11 @@ def written(gmsh, top: int | None, inside: float = 1.0) -> dict[str, Any]:
             row["of"] = [int(f.getNumber(t, "InField"))]
         if kind == "Param":                     # (the build's reading of a size far off the part: engines/gmsh/field_far.py)
             row["moved"] = {k: f.getString(t, k) for k in ("FX", "FY", "FZ")}
-        if kind in ("Constant", "Distance", "Restrict"):
-            row["on"] = [[d, int(v)] for name, d in STAND_ON.items() if d < 3 or kind != "Distance" for v in f.getNumbers(t, name)]
-            row["points"] = [[float(x) for x in gmsh.model.getValue(0, int(v), [])] for v in f.getNumbers(t, "PointsList")]
+        if kind == "Distance":
+            row["on"], points = _stands_on(gmsh, t)
+            row["points"] = _packed(points)
+        elif kind in ("Constant", "Restrict"):
+            row["on"] = [[d, int(v)] for name, d in STAND_ON.items() for v in f.getNumbers(t, name)]
         for v in row["of"]:
             one(v)
     try:
@@ -237,7 +290,7 @@ class Sizes:
                 made[key] = of[0]
                 return of[0]
             size = (n["VIn"] if t in hit else n["VOut"]) if kind == "Constant" else NOTHING
-            kind, n, row = "Constant", {"VIn": size, "VOut": size}, {**row, "on": [], "points": [], "says": {}}
+            kind, n, row = "Constant", {"VIn": size, "VOut": size}, {**row, "on": [], "points": "", "says": {}}
         new = f.add(kind)
         for k, v in n.items():
             f.setNumber(new, k, v)
@@ -253,13 +306,7 @@ class Sizes:
         for k, v in (row.get("moved") or {}).items():
             f.setString(new, k, v)
         if kind == "Distance" and row["points"]:
-            # (points of the build's own model: their distance as a formula, so that none is put on this one)
-            # (gmsh reads no exponent in one)
-            away = ["sqrt(" + "+".join(f"({a}-({v:.20f}))*({a}-({v:.20f}))" for a, v in zip("xyz", at, strict=True)) + ")" for at in row["points"]]
-            while len(away) > 1:
-                away = [f"min({a[0]},{a[1]})" if len(a) > 1 else a[0] for a in (away[i:i + 2] for i in range(0, len(away), 2))]
-            by_points = f.add("MathEval")
-            f.setString(by_points, "F", away[0])
+            by_points = from_points(self.g, _unpacked(row["points"]))
             if row["on"]:
                 least = f.add("Min")
                 f.setNumbers(least, "FieldsList", [new, by_points])

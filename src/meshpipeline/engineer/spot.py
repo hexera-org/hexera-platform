@@ -22,6 +22,7 @@ import numpy as np
 from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.contracts import stop_places as PLACES
 from meshpipeline.contracts.fix_spot import Way
+from meshpipeline.engineer import bodies as BODIES
 from meshpipeline.engineer import fix_args as FA
 from meshpipeline.engineer import gmsh_script as GS
 from meshpipeline.engines.bodyfit import wall_spot as WS
@@ -395,6 +396,7 @@ def say(folder: Path, stop: Stopped, scene: dict[str, Any] | None = None, **more
         **({"all_mm": np.asarray(stop.every, dtype=float).reshape(-1, 3).round(4).tolist()} if stop.every is not None else {}),
         "they_touch_in_the_cad": stop.touch, "surface_kept": (Path(folder) / SURFACE).exists(),
         **({"parts_in_all": n} if (n := len((scene or {}).get("parts") or [])) else {}),
+        **({"bodies_of_the_file": of} if (of := {p: " and ".join(b) for p in parts if (b := BODIES.of_part(p, scene))}) else {}),
         **({"parts_that_share_faces": PLACES.words(both)} if (both := _sharing(scene)) else {}),
         **({"pairs": stop.pairs} if stop.pairs else {}), **({"surface_made": made["surface"]} if made else {}),
         **({"triangles_there_mm": float(f"{stop.size:.4g}")} if stop.size else {}), **stop.more, **more}),

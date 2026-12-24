@@ -209,6 +209,41 @@ def test_a_body_with_a_face_in_it_that_bounds_nothing_is_not_closed_though_its_v
     assert volume(box) == pytest.approx(1000.0) and PREP._broken_pieces(g, volume, set(bodies)) == {box}
 
 
+def _row_of_blocks(g):
+    """1 and 2 overlap, 3 only touches 2, 4 stands alone, the bar 5 goes through the plate 6 (a frame and a plug)."""
+    occ = g.model.occ
+    for x, y, z, dx, dy, dz in ((0, 0, 0, 10, 10, 10), (8, 0, 0, 10, 10, 10), (18, 0, 0, 5, 10, 10), (100, 0, 0, 4, 4, 4),
+                                (0, 50, 0, 30, 10, 10), (14, 45, -5, 2, 20, 20)):
+        occ.addBox(x, y, z, dx, dy, dz)
+    occ.synchronize()
+
+
+@pytest.mark.parametrize("leave", [[], [2]])
+def test_every_body_is_followed_through_the_join_by_the_tags_it_has_after_it(g, leave):
+    def rebuild():
+        g.model.remove()
+        g.model.add("blocks")
+        _row_of_blocks(g)
+
+    g.model.add("blocks")
+    _row_of_blocks(g)
+    occ = g.model.occ
+    drawn = {t: (occ.getMass(3, t), occ.getCenterOfMass(3, t)) for _d, t in g.model.getEntities(3)}
+    faces = len(g.model.getEntities(2))
+    got = PREP.bond(g, rebuild, leave=leave)
+    assert got["as_drawn"] == {"bodies": 6, "faces": faces} and faces == 36
+    assert set(got["bodies"]) == set(drawn)
+    assert {v for now in got["bodies"].values() for v in now} == {t for _d, t in g.model.getEntities(3)}
+    for t, now in got["bodies"].items():            # (by size and place, not by number: a number can be given again)
+        held = [(occ.getMass(3, v), occ.getCenterOfMass(3, v)) for v in now]
+        volume = sum(v for v, _c in held)
+        assert volume == pytest.approx(drawn[t][0])
+        assert [sum(v * c[i] for v, c in held) / volume for i in range(3)] == pytest.approx(drawn[t][1])
+    assert {t: len(now) for t, now in got["bodies"].items()} == {1: 1 if leave else 2, 2: 1 if leave else 2, 3: 1, 4: 1, 5: 3, 6: 2}
+    assert len(set(got["bodies"][1]) & set(got["bodies"][2])) == (0 if leave else 1)
+    assert got["bodies"][4] == [4] and (not leave or got["bodies"][2] == [2])
+
+
 def test_a_part_left_out_of_the_join_because_opus_said_so_is_no_stop(g, tmp_path, monkeypatch):
     step = tmp_path / "bolted.step"
     vols = _assembly(step)
@@ -649,6 +684,7 @@ def test_every_face_on_the_card_of_a_part_planned_on_before_is_still_that_face_i
     gmsh.finalize()
     with monkeypatch.context() as m:
         m.setattr(GF, "load", functools.partial(GF.load, scene={"loaded": {}}))
+        m.setattr(PREP.Joined, "put", lambda *_a: 1 / 0)               # (nor did a scene keep its join then)
         FEA._scene({"cad": str(cad), "out": str(out), "unit_to_mm": 1.0})
     scene = json.loads((out / "scene.json").read_text())
     assert scene["loaded"].pop("numbers") == 1

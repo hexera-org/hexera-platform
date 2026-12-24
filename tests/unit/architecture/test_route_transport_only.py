@@ -73,7 +73,11 @@ def test_the_intake_approval_authority_imports_no_transport():
 
 def test_the_route_module_does_not_import_the_persistence_repositories_for_approval():
     src = _src(SRC / "api" / "v1" / "chat.py")
-    assert "JobRepository" not in src, "the chat route reaches for the job repository again"
+    # (one place reads it: what a message sent while a run goes on is answered from, asked for with the owner's id)
+    uses = {f.name for f in ast.walk(ast.parse(src))
+            if isinstance(f, ast.FunctionDef | ast.AsyncFunctionDef) and "JobRepository" in ast.unparse(f)}
+    assert uses <= {"_while_running_reply"}, f"the chat route reaches for the job repository again: {uses}"
+    assert src.count("JobRepository().get_for_owner(") == src.count("JobRepository()"), "a job's row is read without its owner"
     assert "GeometrySourceRepository" not in src, (
         "the chat route reads the geometry source rows again")
 

@@ -7,9 +7,10 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import partial
 
 from meshpipeline.contracts.event_stream import ExecutionEventPublisher
 
@@ -116,8 +117,16 @@ def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,
         await N.astep(publish, kind, words, n=n, of=of, unit=unit, op_id=op_id)
 
     pending: list = []
+    # ONE LINE AFTER ANOTHER, as the mesher said them: each waits for its publisher's own check of the run, and a quick mesh
+    # names several stages between two looks at its log - said side by side, a later one was on the page first (23 Dec)
+    turn = asyncio.Lock()
 
-    def _quiet(fut) -> None:
+    async def _in_turn(say: Callable[[], Coroutine]) -> None:
+        async with turn:
+            await say()
+
+    def _quiet(say: Callable[[], Coroutine]) -> None:
+        fut = asyncio.run_coroutine_threadsafe(_in_turn(say), loop)
         fut.add_done_callback(lambda f: f.exception() if not f.cancelled() else None)
         pending[:] = [f for f in pending if not f.done()] + [fut]
 
@@ -144,11 +153,9 @@ def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,
                 return
             count[0] += 1
             kind, words = N.stage_words(said["stage"])
-            words = said["own"] or words
-            _quiet(asyncio.run_coroutine_threadsafe(
-                _narrate(kind, N.still_words(words, time.monotonic() - said["since"],
-                                                left=f"{said['n']:,} {said['unit']}" if said["n"] and said["unit"] else ""),
-                         f"{op_prefix}:beat:{count[0]}"), loop))
+            still = N.still_words(said["own"] or words, time.monotonic() - said["since"],
+                                  left=f"{said['n']:,} {said['unit']}" if said["n"] and said["unit"] else "")
+            _quiet(partial(_narrate, kind, still, f"{op_prefix}:beat:{count[0]}"))
             return
         if not (stage.get("key") or stage.get("label")):
             return
@@ -168,16 +175,15 @@ def publishing_sink(publish: ExecutionEventPublisher, loop, *, op_prefix: str,
             said["key"], said["stage"], said["since"] = ident, key, time.monotonic()
             said["again"] = not own and ident in before
             before.add(ident)
-            _quiet(asyncio.run_coroutine_threadsafe(_publish_stage(key, str(stage.get("label") or ""), op), loop))
+            _quiet(partial(_publish_stage, key, str(stage.get("label") or ""), op))
         said.update(n=n, own=own, unit=str(stage.get("unit") or ""))
         kind, words = N.stage_words(key)
         words = own or (N.again_words(words) if said["again"] else words)
         _of = _int(stage.get("of")) or (of if n is not None else None)
         if _of is not None and n is not None and n > _of:
             _of = None      # past its estimate: the count stands alone (see the docstring)
-        _quiet(asyncio.run_coroutine_threadsafe(
-            _narrate(kind, words, f"{op}:say", n=n, of=_of,
-                     unit=str(stage.get("unit") or (unit if n is not None else ""))), loop))
+        _quiet(partial(_narrate, kind, words, f"{op}:say", n=n, of=_of,
+                       unit=str(stage.get("unit") or (unit if n is not None else ""))))
 
     _sink.settle = _settle      # type: ignore[attr-defined]
     return _sink

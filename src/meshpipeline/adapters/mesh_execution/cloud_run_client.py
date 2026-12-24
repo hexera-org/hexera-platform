@@ -103,6 +103,10 @@ class CloudRunMeshExecutor:
         from meshpipeline.adapters.mesh_execution.gce_vm import had
         return had(job_id)
 
+    def machine_replaced(self, job_id: str) -> str:
+        from meshpipeline.adapters.mesh_execution.gce_vm import replaced
+        return "yes" if replaced(job_id) else ""
+
     def ready_machine(self, job_id: str) -> str:
         if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
             return ""
@@ -903,6 +907,12 @@ def collect_mesh_remote(workspace, *, engine: str, timeout: int, operation_key: 
                      submit=False)
 
 
+def _new_in_its_place() -> bool:
+    """The machine the job had was gone, and a new one like it starts for this run: once a loss."""
+    from meshpipeline.adapters.mesh_execution.gce_vm import replaced
+    return replaced(vm_holder())
+
+
 def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
               submit: bool, lender: str = "", only_lent: bool = False) -> dict:
     """`lender`: the conversation whose own VM the run is offered first, or only (a run of no job: run_aside)."""
@@ -970,6 +980,8 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                 operation, fell, timeout = _start_or_fall_back(on_vm, bucket_name, in_key, out_key, engine=engine,
                                                                timeout=timeout, operation_key=operation_key,
                                                                machine=machine)
+                if _new_in_its_place() and fell is None:        # (another machine after all has its own line)
+                    mesh_progress.report({"key": "machine_next", "label": "machine_next"})
             if fell is not None:
                 # RUN-10: on a rung below after all (the next fast VM, or the Cloud Run job), or on the VM lent to it -
                 # waited for, stopped and told as a run there
@@ -1029,6 +1041,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                     operation, fell, timeout = _start_or_fall_back(on_vm, bucket_name, in_key, out_key, engine=engine,
                                                                    timeout=timeout, operation_key=operation_key,
                                                                    machine=machine)
+                    _new_in_its_place()             # (told above)
                 except (ConfigurationError, SubmissionIndeterminate):
                     raise
                 except Exception as exc:  # noqa: BLE001 - told with what came before it

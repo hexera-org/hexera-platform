@@ -21,6 +21,7 @@ import math
 from collections.abc import Callable, Collection, Iterable, Mapping
 from typing import Any
 
+from meshpipeline.engineer import bodies as BODIES
 from meshpipeline.engineer.formula import check as check_formula
 
 #: the shape passes the engineer can run (engineer/routes/gmsh_fea.OPTIMISERS, plus straight midside nodes on a
@@ -271,6 +272,8 @@ class Checker:
         if not isinstance(refs, list) or not refs:
             return f"{what}: name at least one place"
         for r in refs:
+            if isinstance(r, dict) and "called" in r:
+                return f"{what}: no part of this file is called {r['called']!r}"      # (the ones that are stand here by their ids)
             if isinstance(r, dict):
                 p = _region_problem(r)
                 if p:
@@ -378,7 +381,7 @@ class Checker:
             if str(c.get("as") or "") not in (*KINDS, FLOW_2D):
                 add("as: one of " + ", ".join((*KINDS, FLOW_2D)))
             places = [str(p) for p in c.get("where") or []]
-            if not places or any(p != "all" and not p.startswith("P") for p in places):
+            if not places or any(p != "all" and not BODIES.is_part(p) for p in places):
                 add("where: parts (P1...) or 'all'")
             elif [p for p in places if p != "all"]:
                 add(self.places([p for p in places if p != "all"], "where"))
@@ -512,7 +515,7 @@ class Checker:
                     add("pairs: a list of part pairs [['P1', 'P2'], ...], or leave it out for every pair that meets")
                 else:
                     for pr in pairs:
-                        if not isinstance(pr, list) or len(pr) != 2 or not all(str(r).startswith("P") for r in pr) \
+                        if not isinstance(pr, list) or len(pr) != 2 or not all(BODIES.is_part(str(r)) for r in pr) \
                                 or str(pr[0]) == str(pr[1]):
                             add(f"pairs: {pr!r} is not two different parts like ['P1', 'P2']")
                             break

@@ -342,9 +342,56 @@ def test_the_solves_own_settings_are_part_of_what_it_was_made_on(tmp_path, monke
     assert DC.solved_on(tmp_path, "bodyfit") != before
 
 
+class _Told:
+    """A publisher that keeps the lines the user would read."""
+
+    def __init__(self):
+        self.lines: list[str] = []
+
+    async def anote(self, text, **_k):
+        self.lines.append(str(text))
+
+    def __getattr__(self, _name):
+        async def say(*_a, **_k):
+            return None
+        return say
+
+
+@pytest.mark.parametrize("engine,tried", [("bodyfit", True), ("gmsh", False)])
+def test_a_trial_solve_is_told_only_of_a_mesh_it_is_made_on(tmp_path, monkeypatch, engine, tried):
+    """An FEA solid has none: "Trying a solver run on it" stood on the page over a mesh nothing was tried on."""
+    import meshpipeline.settings.policy as polcfg
+    told, fake = _Told(), _Solver(True if tried else None)
+    _checks(tmp_path, monkeypatch, engine, lambda _k: (True, ""), fake)          # (every gate of the mesher passes)
+    _mesh_files(tmp_path)
+
+    async def owner(*_a, **_k):
+        return None
+    monkeypatch.setattr(X, "get_engine", lambda *_a: fake)
+    monkeypatch.setattr(X, "execution_publisher", lambda *_a, **_k: told)
+    monkeypatch.setattr("meshpipeline.application.execution_fence.assert_current_owner", owner)
+    monkeypatch.setattr(OR, "owns", lambda _s: True)
+    monkeypatch.setattr(OR, "builds", lambda _s: True)
+    monkeypatch.setattr(X, "TrainingLogger", lambda _j: SimpleNamespace(log=lambda *_a, **_k: None))
+    monkeypatch.setattr(polcfg, "SOLVABILITY_GATE_ENABLED", True)
+    out = asyncio.run(X.node_executor({"job_id": "j", "engine": engine, "openfoam_workspace": str(tmp_path)}))
+    assert out["executor_success"] is True and fake.solves == 1
+    assert ("Trying a solver run on it" in told.lines) is tried, told.lines
+
+
+def test_every_mesher_that_solves_says_so_and_no_other():
+    """has_trial_solve reads the mesher's own `solvability` module: the adapters that answer None have none."""
+    import importlib
+    for name in registry.engine_names():
+        adapter = importlib.import_module(f"meshpipeline.engines.{name}.adapter")
+        own = [c for c in vars(adapter).values() if inspect.isclass(c) and "check_solvability" in vars(c)]
+        none = bool(own) and inspect.getsource(own[0].check_solvability).split(":", 1)[1].split() == ["return", "None"]
+        assert DC.has_trial_solve(name) is not none, name
+
+
 def test_decide_makes_it_before_the_second_review():
     from meshpipeline.engineer.session import EngineerSession
-    src = inspect.getsource(EngineerSession._t_decide)
+    src = inspect.getsource(EngineerSession._decide)
     assert src.index("_checked_for_delivery(best)") < src.index("_run_checker(best)")
 
 

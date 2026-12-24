@@ -54,6 +54,19 @@ def test_each_step_and_since_when():
                                                          "Looking at the mesh")
 
 
+def test_the_part_being_read_is_a_step_of_its_own():
+    """The page named a later step while the run read the part (23 Dec)."""
+    line = "Reading your part · measuring wall thickness"
+    reading = (_e("geometry_admission", "stage"), _e("geometry_admission", "narrate", kind="read", text=line))
+    got = RR.step_of(_log(*reading))
+    assert (got["name"], got["doing"]) == ("Checking your CAD", line)
+    begun = (_e("builder", "attempt", n=1), _e("builder", "note", text="Designing the mesh"))
+    assert RR.step_of(_log(*reading, *begun))["name"] == "Designing the mesh"
+    settled = (_e("engine_select", "stage"), _e("engine_select", "note", text="Mesh engine: Hex core"))
+    assert RR.step_of(_log(reading[0], *settled, reading[1]))["doing"] == line
+    assert RR.step_of(_log(reading[0], *settled, reading[1], *begun))["name"] == "Designing the mesh"
+
+
 def test_a_late_line_of_an_earlier_step_does_not_take_the_run_back():
     late = _log(*REVIEWED, _e("builder", "narrate", kind="step", text="Late words of the build"))
     assert RR.step_of(late)["name"] == "Reviewing the mesh"
