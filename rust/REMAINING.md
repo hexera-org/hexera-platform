@@ -1,29 +1,49 @@
 # What is left before the lift
 
-The Python app serves 125 routes (enumerated through FastAPI's effective routers, as rust/tools/gen_python_routes.py
-does). On 2026-12-23, 120 are wired to Rust units (MAP.md lists them; some still hand particular inputs to Python, as
-each unit's row says). The 5 left are the settings-dependent pages; two wired routes still hand most of their work to Python:
+Audited route by route on 2026-12-23 (after 18bb86ac2). FastAPI declares 123 method-routes (2 WebSockets) plus
+`/static`, `/metrics`, `/openapi.json`, `/api/docs`, `/api/redoc` and `/docs/oauth2-redirect`. units/mod.rs wires 118 of
+the 123 to Rust. Legend: GS = Rust only when `GEOMETRY_SERVICE_URL` is set, else Python (rust/app/src/geometry.rs);
+ML = Rust only when the model layer is installed (rust/app/src/models.rs). MAP.md's rows list each unit's hand-overs.
 
-- `POST /api/v1/simulation/{job_id}/dispute`: in Rust are the outcomes that change nothing (units/dispute_read.rs) and the
-  send-back with words and no marks on a kept conversation whose part Opus owns (units/send_back.rs; check_dispute.sh).
-  Python keeps marks (the face map), parts Opus does not own (the kept routes: face map, card put up,
-  `change_reply.written`'s model call, the 409s after `_to_opus`), a colleague's session, and a card whose reading writes
-  first (plan record settled, part check drawn again). The child job, operation key and enqueue are reached only from the
-  card's Proceed;
-- `POST /api/v1/chat/message`: the outcomes that change nothing, and a typed message (with or without a context) on Opus's
-  part at the plan step with no run, are in Rust (units/chat_message.rs, units/opus_turn.rs; check_opus_message.sh). Python
-  keeps faces and attachments; Opus's part before the plan step is in Rust when its bookkeeping writes nothing (units/opus_early.rs, check-hold-rs);
-  Python keeps the check run again by itself and the naming queued once the route is set; runs going or dispatched; ended unasked turns; a card or plan record that must be
-  written first; an internal flow on the record; every model call.
-- (left) settings-dependent pages: `/api/docs`, `/api/redoc`, `/docs/oauth2-redirect`, `/openapi.json`, `/metrics`, which
-  move at the lift.
-- the card's Proceed: the plan card's run, the version card's save, the study card's first round and the family card's round on a part Opus owns are in Rust; the change card's start on Opus's part is in Rust too (units/press_change.rs); a kept route's change press, marks and odd card shapes stay Python's.
+Applies to every route: a caller with `Authorization: Bearer <api key>` is handed to Python before routing
+(auth.rs `Credential::Proxy`, the units' `needs_python`); `api/security._principal_from_key` is not yet in Rust.
 
-(`POST /api/v1/geometry/{session_id}/check/stop` is in Rust since 2026-12-23: the Celery remote-control broadcast is
-rust/app/src/control.rs, reusable for other `control.broadcast` callers such as the cancel's revoke.)
+Never answered by Rust:
+- `POST /api/v1/chat/attachments` (not wired: application/chat_attachments.accept, PIL re-encode and pypdf text).
+- `POST /api/v1/geometry/{session_id}/check/retry` after its 422 check (projects.rs: geometry_check.time_boxed /
+  retry_step / start_scout / restart_naming, geometry_progress.read_progress, geometry_hold.interpretation_payload).
 
-The sections below are the older per-blocker notes (2026-12-21); where they list a route not in the list above, that
-route has since moved to Rust or left main.
+Rust only under GS: `GET .../check`, plan-sizes, thickness, both faces/at, `builds/{n}/grid-surface`,
+`upload/direct/{id}/finalize`, `upload/step-file` (single file part; assembly `parts` stays Python).
+
+Partly in Rust (the main cases still handed to Python):
+- `PUT`/`GET /api/v1/organization/meshing-standard`: words under ML, else GS, else Python.
+- `POST .../review/decision`: under ML; `apply_all` is Python. `POST .../review/run`: Rust bar a non-Celery launcher or
+  odd stored JSON. `POST /api/v1/admin/repair/jobs/{id}/standalone`: Python when `CAD_REPAIR_STANDALONE_JOBS=live`.
+- `GET parts/{sid}/studies/{id}` and `/graph` on a running study (get_study reaps it), `POST .../stop` on a live
+  study: the study engine (stop_study, study_ended hooks, the pool's pump).
+- `POST /api/v1/chat/message`: face picks (face map) and attachments; parts Opus does not own (agents/intake model
+  calls); runs going or dispatched, ended unasked turns, a card or plan record that writes first, run_check_again,
+  queue_naming.
+- `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_after_reply`
+  (`_part_again` reopen, `_route_set` apply).
+- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own (older-route card sync),
+  card_part.settle_record, stage_inputs._stage restage, a Save of `part.*` rows.
+- `POST .../card/approve` and `/change`: parts Opus does not own, a region swarm's trials, a study whose read reaps
+  it, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks (face map), a kept
+  route's change (change_reply.written's model call).
+- `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
+  served_for_opus would redraw, user openings (geometry_check.restage).
+- `GET .../check/parts`: a reply owed to the last requirement (model call), part_cost_said, read_kept, with_faces /
+  reader_asks / notes_lines.
+- `POST /api/v1/simulation/{job_id}/cancel`: see "Multi-unit chains" below.
+- `POST /api/v1/simulation/{job_id}/dispute`: marks (face map), parts Opus does not own (kept-route card and reply,
+  change_reply.written's model call, the child job), a colleague's session, a card that writes first.
+
+Moving at the lift: `/`, `/ui`, `/ui/{path}`, `/static/*`, `/readyz`, `/metrics`, `/openapi.json`, `/api/docs`,
+`/api/redoc`, `/docs/oauth2-redirect`. (`/health` and both WebSockets are in Rust.)
+
+The sections below are the older per-blocker notes (2026-12-21), kept for their detail; the list above is current.
 
 ## Blocked by a subsystem not yet in Rust
 
@@ -71,14 +91,12 @@ Plan (2026-12-20):
   rules engine; check_standard.sh 0 differ, with and without a geometry service. With the model layer not installed, the
   geometry service reads and draws as before. Left: route-general `MS.lines` and `MS.merge` / `decide` (the run-time merge, for
   the routes), and readings nested over 400 deep or holding U+10F800..U+10FFFF.)
-- `POST /api/v1/chat/message`, `GET /api/v1/chat/engineer/{session_id}/{key}`, `POST /api/v1/chat/engineer/{session_id}/stop`.
 
 ### The chat card and engineer state (`application/card_press`, `application/engineer_chat`, `application/chat_extras`)
 
 - `GET /api/v1/chat/history/{session_id}`: it keeps owed and unasked replies (writes), decorates the stored
   messages with the workspace's extras, draws the live card (`card_press.current`), the brief and the restage.
 - `GET /api/v1/chat/card/{session_id}`, `POST .../approve`, `POST .../repair`.
-- `POST /api/v1/chat/notes`, `DELETE /api/v1/chat/notes/{session_id}/{note_id}`, `POST /api/v1/chat/attachments`.
 
 ### The geometry worker seam (ADR-001: the geometry core stays Python)
 
@@ -88,8 +106,7 @@ Python geometry workers through (an open design item in HANDOFF.md).
 - (upload finalize and step-file are in Rust through the geometry service when it is configured; assembly uploads with `parts`, and multipart shapes other than one file part, stay Python's)
 - (both face picks, the stage's `.../check/faces/at` and a finished run's `/simulation/{job_id}/faces/at`, are in Rust
   through the geometry service (ADR-012) when `GEOMETRY_SERVICE_URL` is set, Python's otherwise)
-- `POST /api/v1/geometry/{session_id}/check/model`, `.../check/model/read`, `.../check/parts`,
-  `.../check/parts/finalize`, `.../check/retry`, `.../check/confirm` (writes that enqueue worker steps).
+- `POST .../check/retry` (Python), `.../check/parts` and `.../check/confirm` (partly in Rust: see the list above).
 
 ### Stored geometry data read with numpy (face maps, plan sizes)
 
@@ -142,5 +159,5 @@ cad 143k) stays Python by ADR-001.
 
 - `GET /readyz`: it describes the serving process, including its in-process circuit breakers, which the front
   door cannot see while Python serves behind it. After the lift Rust reports its own.
-- `GET /health`, the docs, `/metrics` and the static UI. (Both WebSockets, `/api/v1/ws/{job_id}/stream` and
+- The docs, `/metrics` and the static UI (`/health` is in Rust). (Both WebSockets, `/api/v1/ws/{job_id}/stream` and
   `/api/v1/ws/chat/{session_id}/stream`, are in Rust: units/trace_policy.rs and units/chat_push_frame.rs.)

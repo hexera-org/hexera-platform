@@ -1,7 +1,7 @@
 //! Glue from the front door to `version-service-rs`: the workspace versions reads
 //! (`api/v1/workspace/versions.py`): a part's versions, one version, the diff between two and a
-//! fresh signed bundle link, with `SqlStore`'s reads of `mesh_versions` as SQL. The soft delete
-//! writes the build ledger's label and stays in Python.
+//! fresh signed bundle link, with `SqlStore`'s reads of `mesh_versions` as SQL, and the soft delete
+//! (`delete_route`), which writes the build ledger's label.
 
 use std::collections::HashMap;
 

@@ -2,7 +2,7 @@
 //! the talk turn running now ends before Opus's next call. The turn to stop is the worker's running one, else the
 //! newest message's turn being answered and any turn nobody typed that has not ended (engineer-state-rs,
 //! chat-extras-view-rs); the ask is `extras/stop.json` in the conversation's engineer folder, read by the worker
-//! between its calls. `GET .../engineer/{session_id}/{key}` stays Python's: it draws the live card and the brief.
+//! between its calls. `GET .../engineer/{session_id}/{key}` is answered in chat_history.rs.
 
 use std::collections::HashMap;
 
