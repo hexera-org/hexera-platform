@@ -749,3 +749,95 @@ def _no_wait_for_opus():
     was, session.REACH_AGAIN_S = session.REACH_AGAIN_S, (0.0,) * len(session.REACH_AGAIN_S)
     yield
     session.REACH_AGAIN_S = was
+
+
+# --------------------------------------------------------------------------- the composed ports go back
+#
+# runtime/composition.install_adapters() binds the PRODUCTION adapters into some forty process-wide ports: the real
+# model router behind the decision cache, Redis-backed model admission, inference telemetry, the Cloud Run mesh
+# executor, the enqueuers, the pipeline launcher... A test that calls it (the composition tests do) and puts back only
+# the port it asserts on - or any code that installs its own router and admission (cad/repair/model_route.install_router,
+# runtime/shell_ai_entry) - left the rest composed for every test the shard ran after it. The shell tests then asked the
+# real router, waited out minutes of refused admissions against an absent Redis and fell through to a solid mesh - only
+# in the shards that happened to hold both (#677, #679). WHICH ports composition binds is found by running it once, here,
+# and diffing every loaded meshpipeline module, so a port added to composition is covered without touching this file;
+# each test, and each module (whose module-scoped fixtures run outside any one test), gets them back as it found them.
+
+def _module_globals() -> dict:
+    return {(name, attr): value
+            for name, mod in list(sys.modules.items())
+            if name.startswith("meshpipeline") and mod is not None
+            for attr, value in list(vars(mod).items()) if not attr.startswith("__")}
+
+
+def _put_back(saved: list) -> None:
+    for mod, attr, old in saved:
+        if old is _MISSING:
+            if hasattr(mod, attr):
+                delattr(mod, attr)
+        elif getattr(mod, attr, _MISSING) is not old:
+            setattr(mod, attr, old)
+
+
+@_pytest.fixture(scope="session")
+def _composition_ports() -> list:
+    try:
+        from meshpipeline.runtime.composition import install_adapters
+    except Exception:  # noqa: BLE001 - a tier that cannot import composition has nothing composed to put back
+        return []
+    before = _module_globals()
+    try:
+        install_adapters()
+    except Exception:  # noqa: BLE001 - what it bound before it failed is still a port
+        pass
+    ports = [(sys.modules[name], attr) for (name, attr), value in _module_globals().items()
+             if (name, attr) in before and before[(name, attr)] is not value]
+    _put_back([(mod, attr, before[(mod.__name__, attr)]) for mod, attr in ports])
+    return ports
+
+
+def _snapshot(ports: list) -> list:
+    return [(mod, attr, getattr(mod, attr, _MISSING)) for mod, attr in ports]
+
+
+@_pytest.fixture(scope="module", autouse=True)
+def _composed_ports_put_back_per_module(_composition_ports):
+    saved = _snapshot(_composition_ports)
+    yield
+    _put_back(saved)
+
+
+@_pytest.fixture(autouse=True)
+def _composed_ports_put_back_per_test(_composition_ports):
+    saved = _snapshot(_composition_ports)
+    yield
+    _put_back(saved)
+
+
+# --------------------------------------------------------------------------- gmsh closed between modules
+#
+# gmsh is one native library per process, and its options are process-wide. Product code keeps it OPEN between meshes
+# on purpose (engines/plate_fallback._gmsh_start only clears the model), so a test that meshes a plate leaves gmsh
+# initialized with that mesh's options set - Mesh.MeshSizeMax, MeshSizeMin, MeshSizeFromCurvature, Algorithm and
+# RecombinationAlgorithm among them. A later test's own gmsh.initialize() is then a no-op and its mesh is made under
+# the plate's options: a region field measured at the wrong size (test_engineer_gmsh_regions after test_plate_cells),
+# a box with no volume elements (test_fea_writers_parallel), a crash in the next mesher (signal 11 in
+# test_hexcore_spot_everywhere after test_hex_route_result). Closing it between test MODULES, not tests, because some
+# modules open gmsh in a module fixture and hold it across their own tests (test_region_bonded_bodies, test_fast_rework).
+
+def _close_gmsh() -> None:
+    gmsh = sys.modules.get("gmsh")
+    if gmsh is None:
+        return
+    try:
+        if gmsh.isInitialized():
+            gmsh.finalize()
+    except Exception:  # noqa: BLE001 - nothing open to close
+        pass
+
+
+@_pytest.fixture(scope="module", autouse=True)
+def _gmsh_closed_between_modules():
+    _close_gmsh()
+    yield
+    _close_gmsh()
