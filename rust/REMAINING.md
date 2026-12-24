@@ -51,7 +51,10 @@ Partly in Rust (the main cases still handed to Python):
   route's change (change_reply.written's model call).
 - `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
   served_for_opus would redraw, user openings (geometry_check.restage).
-- `GET .../check/parts`: a reply owed to the last requirement (model call), part_cost_said (count line), read_kept.
+- `GET .../check/parts`: a reply owed to the last requirement (answer_owed -> plan_reply.say: card_now/card_read,
+  next_run_plan, the plan card, the writer's model call), a count line owed after a chat note (card_sets_nothing /
+  count_due: model_spec.view, card_read, model_plan, plan_talk.cost_line kept as a message), kept notes whose unread card
+  would owe either.
 - `POST /api/v1/simulation/{job_id}/cancel`: see "Multi-unit chains" below.
 - `POST /api/v1/simulation/{job_id}/dispute`: marks on a Mid_ patch or a map Rust does not read, parts Opus does not own (kept-route card and reply,
   change_reply.written's model call, the child job), a colleague's session, a card that writes first.

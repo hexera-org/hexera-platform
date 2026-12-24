@@ -2701,6 +2701,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "part-words-queue-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "parts-poll-rs"
 version = "0.1.0"
 dependencies = [
@@ -3738,6 +3750,7 @@ dependencies = [
  "part-matches-rows-rs",
  "part-matches-view-rs",
  "part-seen-chat-rs",
+ "part-words-queue-rs",
  "parts-poll-rs",
  "payload-facts-rs",
  "percent-encoding",

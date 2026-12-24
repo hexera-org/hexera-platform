@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/application/part_words_queue.py",
+  "files": 3,
+  "fingerprint": "fd12b7b16a96f8ef",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/part_words_queue.py": "66a50ad897d54ce1706f6ab780f23b47d996df7f30b1df8169b97b0ea01f907e"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 560,
+  "cases_hash": "4187917f44d558a8",
+  "coverage": {
+    "lines": 17,
+    "reached": 17,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/part_words_queue.py",
+        "lines": 17,
+        "reached": 17,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 560,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "part-words-queue-rs",
+      "--messages",
+      "--inputs",
+      "part-words-queue-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

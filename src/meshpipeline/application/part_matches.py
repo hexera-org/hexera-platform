@@ -73,6 +73,7 @@ from meshpipeline.application.part_matches_view import (  # noqa: F401 - re-expo
     shown_reading,
     with_faces,
 )
+from meshpipeline.application.part_words_queue import part_words_kwargs, reading_mark
 from meshpipeline.application.parts_poll import (  # noqa: F401 - re-exported
     COST_AFTER_SIZING,
     RULE_COST_AFTER_SIZING,
@@ -377,16 +378,9 @@ def enqueue_reading(session_id: str, key: str, user_notes, request_txt, *, owner
     with no parts to tie the words to (NOTES-CFD-1): the worker reads the notes alone."""
     from meshpipeline.contracts.geometry_check import enqueue_part_words
     try:
-        last = previous if (previous or {}).get("status") == "done" else (previous or {}).get("previous")
-        _write(session_id, MATCHES, {"key": key, "status": "reading", "at": time.time(),
-                                     **({"notes_only": True} if notes_only else {}),
-                                     **({"previous": dict(last)} if isinstance(last, Mapping) else {})})
-        return enqueue_part_words(session_id=session_id, key=key, owner_id=owner_id,
-                                  user_notes=json.loads(json.dumps(list(user_notes or []), default=str)),
-                                  request_txt=str(request_txt or ""),
-                                  # NOTE-26: the team's standard, for the cost of an FEA solid's requirements
-                                  **({"meshing_standard": json.loads(json.dumps(dict(standard), default=str))}
-                                     if isinstance(standard, Mapping) else {}))
+        # (the mark and the task's arguments: application/part_words_queue, written first, then queued)
+        _write(session_id, MATCHES, reading_mark(key, time.time(), previous, notes_only))
+        return enqueue_part_words(**part_words_kwargs(session_id, key, owner_id, user_notes, request_txt, standard))
     except Exception as exc:  # noqa: BLE001 - no reading before approval; the run reads the notes itself
         logger.warning("part matches: the reading was not queued (%s) - session=%s", type(exc).__name__, session_id)
         return False

@@ -15,9 +15,13 @@
 #     its asks), the CFD reader's notes (rust/notes-acted-rs and notes-said-rs inputs: its lines, with the acts the
 #     session's engine, purpose and plan take), a row's own words sent with faces picked; cut off, not a dict) and the
 #     count line's record (`part_cost_said.json`: this reading's key, another, none); the session's `mesh_engine`;
+#   the team's meshing standard (none, words, the Triangles switch, a reading kept) and, now and then, a Celery queue
+#   that refuses the publish (the geometry queue's key holding no list);
 # The same request is asked of the Python API alone and of the Rust front door, the part put back between the two:
 # status and body must be the same bytes, and so must what each side leaves (the session's messages, every object
-# under the part's folder, times and fresh ids aside, and the Celery queues). The model is out of reach (its base URLs
+# under the part's folder, times and fresh ids aside, the Celery queues, and every message put on the geometry queue
+# byte for byte, its body decoded, the process's own `origin`, `reply_to` and `delivery_tag` aside: kept notes the card's
+# poll reads, `read_kept`). The model is out of reach (its base URLs
 # point at a closed port), so a reply owed is the reply writer's own fallback on both sides. The tally says how many
 # Rust answered itself, and why it handed the rest to Python. Needs the recording stack up and rust/app built
 # (target/debug/run_api). Exit 0 when they agree.
@@ -49,7 +53,7 @@ trap 'kill $PY $RS 2>/dev/null || true; rm -f "$PARTS_ENV"; "$ROOT/rust/tools/db
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
-import asyncio, copy, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
+import asyncio, base64, copy, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import asyncpg
 import redis
@@ -65,6 +69,7 @@ OTHERS = ["0b5e0000-0000-4000-8000-000000000001", "0a5e0000-0000-4000-8000-00000
 SOURCES = {"0a90e000-0000-4000-8000-000000000001": ".step", "0a90e000-0000-4000-8000-000000000002": ".stp",
            "0a90e000-0000-4000-8000-000000000003": ".stl", "0a90e000-0000-4000-8000-000000000005": ".step"}
 JOB = "0a10b000-0000-4000-8000-000000000001"
+ORG = "0a000000-0000-4000-8000-000000000001"
 r = random.Random(int(os.environ.get("SEED", "29")))
 
 
@@ -280,7 +285,17 @@ def a_case_once(sid, now):
                                      "External aero: air at 30 m/s around the car"]),
             "mesh_engine": r.choice([None, "", "snappy", "gmsh", "cfmesh", "vmtk"]),
             "source": source, "confirmed": confirmed, "check": check, "matches": matches,
-            "said": None if said is None else {"key": reading["key"] if said == "same" else "1" * 20, "at": 1.0}}
+            "said": None if said is None else {"key": reading["key"] if said == "same" else "1" * 20, "at": 1.0},
+            # (text, switch, switch set, reading kept, saved by, saved at); None: the organisation has no standard
+            "standard": r.choice([None, ("", "quads", False, None, "", "2026-11-10 09:00:00+00"),
+                                  ("  Quads on thin walls  ", "quads", True, None, "lead@example.com",
+                                   "2026-11-10 09:00:00.5+00"),
+                                  ("Second-order tets near holes.", "Triangles ", False,
+                                   '{"arguments": "{\\"rows\\": []}", "key": "k1"}', "", "2026-12-01 10:00:00.123456+00"),
+                                  ("\u2003Global size 10 mm.\n", "triangles", False, '{"arguments": "x", "key": 7}',
+                                   "recorder@example.com", "2026-11-10 09:00:00+00"),
+                                  ("", "triangles", False, '{"arguments": 5, "key": "k2"}', "", "2026-11-10 09:00:00+00")]),
+            "broken": r.random() < float(os.environ.get("BROKEN", "0.15"))}
 
 
 def put(k, value):
@@ -336,6 +351,12 @@ async def apply(db, case, now):
         json.dumps(case["messages"]), j(gate), j(s.get("intake_patches")),
         uuid.UUID(case["source"]) if case["source"] else None, uuid.UUID(JOB) if case["job"] else None,
         j(case["notes"]), case["request_txt"], case["mesh_engine"])
+    await db.execute("DELETE FROM organization_meshing_standards WHERE organization_id = $1", uuid.UUID(ORG))
+    if case["standard"] is not None:
+        text, shell, shell_set, reading, by, when = case["standard"]
+        await db.execute("INSERT INTO organization_meshing_standards (organization_id, text, reading, updated_by, updated_at, "
+                         "shell_elements, shell_elements_set) VALUES ($1, $2, $3::jsonb, $4, $5::text::timestamptz, $6, $7)",
+                         uuid.UUID(ORG), text, reading, by, when, shell, shell_set)
     clear(sid)
     gc = f"sessions/{sid}/geometry_check/"
     if case["confirmed"] is not None:
@@ -366,6 +387,28 @@ def ask(port, sid):
 
 
 Q = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
+#: the geometry worker's queue (`task_routes`): read_kept's reading is put there (worker.tasks.read_part_words)
+GEOMETRY = os.environ.get("REDIS_KEY_PREFIX", "") + "geometry_checks"
+
+
+def taken():
+    """Every message on the geometry queue, oldest first, taken off (no worker serves this stack)."""
+    if Q.type(GEOMETRY) != b"list":
+        Q.delete(GEOMETRY)
+        return []
+    got = Q.lrange(GEOMETRY, 0, -1)[::-1]
+    Q.delete(GEOMETRY)
+    return [message_seen(m) for m in got]
+
+
+def message_seen(raw):
+    """A Celery message as compared: byte for byte, with the process's own marks aside and its body decoded."""
+    raw = re.sub(rb'"(origin|reply_to|delivery_tag)": "[^"]*"', rb'"\1": "*"', raw)
+    found = re.search(rb'"body": "([A-Za-z0-9+/=]*)"', raw)
+    body = base64.b64decode(found.group(1)) if found else b""
+    if found:
+        raw = raw.replace(found.group(1), b"BODY")
+    return afresh(raw), body  # (the body holds nothing made afresh: its kwargs are compared as they are)
 
 
 def queues():
@@ -417,13 +460,29 @@ async def main():
             got = []
             for port in (18100, 18200):
                 await apply(db, case, time.time())
+                taken()
+                if case["broken"]:  # a queue that refuses the publish (WRONGTYPE)
+                    Q.set(GEOMETRY, "not a list")
                 q0 = queues()
                 had = len(lines())
                 answer = await asyncio.to_thread(ask, port, sid)
                 q1 = queues()
-                got.append((answer, await left(db, sid), {k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
-                                                          if q1.get(k, 0) != q0.get(k, 0)}, len(lines()) == had))
+                sent = taken()
+                got.append((answer, await left(db, sid), ({k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
+                                                           if q1.get(k, 0) != q0.get(k, 0)}, sent), len(lines()) == had))
             (pa, pl, pq, _), (ra, rl, rq, by_rust) = got
+            if pq[1]:
+                k = f"{'Rust' if by_rust else 'Python'} queued a reading" + \
+                    ("+notes_only" if b'"notes_only": true' in pl[1].get("geometry_check/part_matches.json", b"") else "") + \
+                    ("+standard" if b'"meshing_standard"' in pq[1][0][1] else "")
+                shapes[k] = shapes.get(k, 0) + 1
+            marked = isinstance(pl, tuple) and b'"status": "reading", "at": <now>' in pl[1].get("geometry_check/part_matches.json", b"")
+            if marked and not pq[1]:
+                k = f"{'Rust' if by_rust else 'Python'}: marked, the queue refused"
+                shapes[k] = shapes.get(k, 0) + 1
+            if isinstance(pl, tuple) and b"<now>" in pl[1].get("geometry_check/part_cost_said.json", b""):
+                k = f"{'Rust' if by_rust else 'Python'}: the count marked as said"
+                shapes[k] = shapes.get(k, 0) + 1
             asked += 1
             statuses[pa[0]] = statuses.get(pa[0], 0) + 1
             k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
