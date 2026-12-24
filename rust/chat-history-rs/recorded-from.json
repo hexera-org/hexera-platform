@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/chat_history.py",
   "files": 18,
-  "fingerprint": "f4621f03f1dd8c04",
+  "fingerprint": "c1bc0aaa7f02b5d2",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -20,7 +20,7 @@
     "src/meshpipeline/persistence/session.py": "757db90879130dd9d06d91fa970ae1af8a6c7c9f58c16dc1624d4b084fdb0730",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b",
-    "src/meshpipeline/settings/providers.py": "7e5c146cb4e5a6508f7ad9d2feba9bf06fada89921935b8d6c42c5f485248b04"
+    "src/meshpipeline/settings/providers.py": "493708bd209bfcfa5bfe634478dec6c4f2bc3a66438a78ea4e292512f437e51c"
   },
   "closure": 2,
   "loosened": {
