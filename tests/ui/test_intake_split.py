@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import pytest
+from conftest import workspace_in
 
 pytestmark = pytest.mark.ui
 
@@ -28,7 +29,12 @@ WIDTHS = """(() => {
 def _desktop(live):
     live._send("Emulation.setDeviceMetricsOverride",
                {"width": 1500, "height": 900, "deviceScaleFactor": 1, "mobile": False})
-    live.evaluate("localStorage.removeItem('hexera.intake.chat-share')")
+    # THE DEFAULT SPLIT, whatever ran before in this browser: a chat width set by hand earlier in the session
+    # (workspace/frame/chat_width.js, kept in localStorage and read once at boot) sized the chat 512 px instead of a
+    # third under some test orders. Both kept widths are cleared, then the page is opened again so it boots without them.
+    live.evaluate("localStorage.removeItem('hexera.intake.chat-share'); localStorage.removeItem('hexera.chat.width'); true")
+    live.open(live.evaluate("location.href"), ready="document.getElementById('stage').children.length > 0")
+    workspace_in(live)
 
 
 def test_the_conversation_takes_a_third_and_the_viewer_the_rest(live):

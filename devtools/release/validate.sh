@@ -765,12 +765,30 @@ PY
 have compared the artifact's browser against the checkout's backend"
     KEEP_WORK=1
     docker rm -f -v "${UI_C}" >/dev/null 2>&1
-  elif UI_BROWSER_BASE_URL="http://${UI_BROWSER_HOST:-127.0.0.1}:${UI_PORT}" UI_EVENT_VOCABULARY="${UI_VOCAB}" \
+  # THE PAGE UNDER TEST IS THE IMAGE'S, copied out of it (docker cp from a created, never-started container: still
+  # no mount), and it must be byte-identical to this commit's tree - otherwise the suite's own reads of the page's
+  # sources would be judging a different page from the one the browser is served.
+  elif ! { docker rm -f -v "${UI_C}-static" >/dev/null 2>&1; rm -rf "${WORK}/ui-static"; \
+           docker create --name "${UI_C}-static" --label "amp-release=${STAMP}" "${IMAGE_TAG[app]}" >/dev/null 2>&1 \
+           && docker cp "${UI_C}-static:/srv/apps/console/public/static" "${WORK}/ui-static" >/dev/null 2>&1; } \
+       || ! UI_STATIC_DIFF="$(diff -rq "${WORK}/ui-static" apps/console/public/static 2>&1)"; then
+    record "UI behaviour + real-browser smoke (from the app image)" failed 1 \
+      "the app image's page (/srv/apps/console/public/static) could not be copied out, or differs from this commit's: $(echo "${UI_STATIC_DIFF:-}" | head -5 | tr '\n' ' ')"
+    KEEP_WORK=1
+    docker rm -f -v "${UI_C}" "${UI_C}-static" >/dev/null 2>&1
+  # THE SUITE RUNS THE WAY CI RUNS IT ("UI in a real browser": `make test-ui`, the application in the test process),
+  # serving the image's page. It used to run against the image's own server through a test-side HTTP proxy, and
+  # that is a different suite: the proxy closes every websocket, buffers every response and cannot see the stand-ins
+  # the tests install in their own process. On v0.2.23 and again on this branch (seed 3693511533) that mode failed
+  # tests that pass in CI and then ended the pytest process outright (exit 13, no summary) at ~60-88%; run in-process
+  # with the same seed, the same suite completed. The image's own serving of /ui is proved above (UI_UP, no mounts).
+  elif docker rm -f -v "${UI_C}" "${UI_C}-static" >/dev/null 2>&1; \
+       STATIC_DIR="${WORK}/ui-static" UI_SERVE_HOST="${UI_BROWSER_HOST:-127.0.0.1}" UI_EVENT_VOCABULARY="${UI_VOCAB}" \
        CHROME_CDP_URL="${UI_CDP}" \
        timeout --signal=INT --kill-after=60 4200 \
        "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider \
          -o faulthandler_timeout=420 tests/ui \
-         >"${WORK}/ui-browser.log" 2>&1; then
+       >"${WORK}/ui-browser.log" 2>&1; then
     record "UI behaviour + real-browser smoke (from the app image)" passed 1 \
       "$(tail -1 "${WORK}/ui-browser.log")  [Mounts=[] Binds=null] [${UI_BROWSER_NOTE}]"
   else

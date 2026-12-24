@@ -58,7 +58,8 @@ class FixtureOverlay:
 
     async def _shell(self) -> str:
         if self.app is not None:
-            return (STATIC / "index.html").read_text(encoding="utf-8")
+            # the tree the in-process app serves (STATIC_DIR - release validation points it at the app image's copy)
+            return (Path(os.environ.get("STATIC_DIR") or STATIC) / "index.html").read_text(encoding="utf-8")
         import httpx
         async with httpx.AsyncClient() as c:
             r = await c.get(f"{self.upstream}/ui")
@@ -128,8 +129,11 @@ def base_url():
     os.environ.setdefault("WORKSPACE_BASE", str(_runtime / "workspaces"))
     from meshpipeline.api.app import app
 
-    server, thread, port = _serve(FixtureOverlay(app))
-    yield f"http://127.0.0.1:{port}"
+    # UI_SERVE_HOST: where a browser in another network namespace reaches this server (release validation's
+    # published-port browser fallback); loopback otherwise, as in CI
+    host = os.environ.get("UI_SERVE_HOST") or "127.0.0.1"
+    server, thread, port = _serve(FixtureOverlay(app), host=host)
+    yield f"http://{host}:{port}"
     server.should_exit = True
     thread.join(timeout=15)
     shutil.rmtree(_runtime, ignore_errors=True)
