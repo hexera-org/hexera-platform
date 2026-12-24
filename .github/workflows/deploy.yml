@@ -288,6 +288,7 @@ jobs:
       postgres_password_secret: ${{ steps.pick.outputs.postgres_password_secret }}
       worker_mig: ${{ steps.pick.outputs.worker_mig }}
       worker_mig_zone: ${{ steps.pick.outputs.worker_mig_zone }}
+      worker_service_account: ${{ steps.pick.outputs.worker_service_account }}
       redis_key_prefix: ${{ steps.pick.outputs.redis_key_prefix }}
       queue_depth_service_account: ${{ steps.pick.outputs.queue_depth_service_account }}
       # THE OBJECT STORE. BOTH branches emit these now. They used to be prod-only, and that is
@@ -586,6 +587,11 @@ jobs:
               echo "queue_depth_service_account=dev-queue-depth"
               echo "worker_mig=${_did}-workers"
               echo "worker_mig_zone=us-central1-a"
+              # The fleet's identity: EMPTY here, so a personal fleet keeps the project's default
+              # compute account. A dedicated dev-<slug>-worker would need project-level grants
+              # (self-retire, log and metric writers) the deploy identity cannot make - the same
+              # reason the queue-depth publisher above reuses shared dev's account.
+              echo "worker_service_account="
               # Published by create-worker-fleet.sh when the object is absent, from .env.example -
               # the settings inventory's own output. It carries policy, model routing and limits and
               # no credential; endpoints and secrets are injected onto the instance at boot.
@@ -747,6 +753,9 @@ jobs:
               # having a provisioning script.
               echo "worker_mig=dev-workers"
               echo "worker_mig_zone=us-central1-a"
+              # EMPTY for now: shared dev's fleet stays on the default compute account until an
+              # owner has made the grants deploy/gcp/runbooks/worker-identity.md lists for dev-worker.
+              echo "worker_service_account="
               # THE WORKER'S NON-SECRET SETTINGS, as a GCS object the instance fetches at startup.
               # create-worker-fleet.sh requires it, which is why the workers tier could never run
               # from CI before this line existed - and why the fleet in this project was built by
@@ -911,6 +920,15 @@ jobs:
             echo "postgres_password_secret=postgres-password"
             echo "worker_mig=prod-workers"
             echo "worker_mig_zone=us-central1-a"
+            # THE FLEET'S OWN IDENTITY (pen test B-03, 2026-12-24). The fleet used to run as the
+            # project's default compute account, which could read most runtime secrets and act as
+            # prod-mesh. prod-worker holds only what a worker needs: secretAccessor on the secrets
+            # startup.sh reads, its two buckets, the mesh job, the image repository, log and metric
+            # writers and self-retire. An OWNER creates it and makes the project-level grants
+            # BEFORE the first release that carries this line: deploy/gcp/runbooks/worker-identity.md.
+            # preflight.sh refuses the release while the account does not exist, so a missed step
+            # stops the deploy before anything rolls.
+            echo "worker_service_account=prod-worker"
             echo "worker_env_uri=gs://prod-artifacts-688073002171/deploy/worker.env"
             # THE CRS v3 POSTURE: production runs the same live set as shared dev (owner's call,
             # 2026-11-27: CRS v5 beta with every CRS capability on). To turn it off, state `crs_v3=`.
@@ -1497,6 +1515,10 @@ jobs:
       # zero instances can still be woken (platform-buildout-plan.md, Decisions 4).
       WORKER_MIG: ${{ needs.target.outputs.worker_mig }}
       WORKER_MIG_ZONE: ${{ needs.target.outputs.worker_mig_zone }}
+      # THE FLEET'S IDENTITY. Empty keeps the default compute account (dev, personal); prod pins
+      # prod-worker. bootstrap-env.sh carries it into the deployment env for create-worker-fleet.sh,
+      # create-secrets.sh and preflight.sh.
+      WORKER_SERVICE_ACCOUNT: ${{ needs.target.outputs.worker_service_account }}
       # ONE REDIS, MANY ENVIRONMENTS. Empty for shared dev and production - they own their
       # keyspaces - and `dev-<slug>:` for a personal environment, which shares a Memorystore
       # instance with every other one. create-queue-depth-publisher.sh reads this too, because the

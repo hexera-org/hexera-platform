@@ -279,6 +279,26 @@ if [ -n "${WORKER_MIG:-}" ]; then
 else
   pend "no worker fleet declared - the queue-depth publisher is skipped"
 fi
+# THE FLEET'S OWN IDENTITY must exist BEFORE a run that builds a worker template. Creating it needs
+# iam.serviceAccountAdmin, which a deploy identity is deliberately not given, so on a project like
+# hexera-prod an owner creates it once (deploy/gcp/runbooks/worker-identity.md). Without this check
+# that gap surfaced only at the workers stage, after the API had already rolled to the new release.
+case ",${DEPLOY_COMPONENTS:-all}," in
+  ,all,|*,workers,*)
+    if [ -n "${WORKER_MIG:-}" ] && [ -n "${WORKER_SERVICE_ACCOUNT:-}" ]; then
+      _worker_sa_email="${WORKER_SERVICE_ACCOUNT}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+      if sa_exists "${_worker_sa_email}"; then
+        ok "worker identity ${_worker_sa_email} exists"
+      elif printf '%s' "${GRANTED:-}" | grep -q '"iam.serviceAccounts.create"'; then
+        pend "worker identity ${_worker_sa_email} will be created by the workers stage"
+      else
+        bad "worker identity ${_worker_sa_email} does not exist, and this deploy identity cannot create it.
+       An owner runs deploy/gcp/runbooks/worker-identity.md step 1, then reruns the deploy:
+         gcloud iam service-accounts create ${WORKER_SERVICE_ACCOUNT} --project ${GCP_PROJECT_ID} --display-name 'Hexera pipeline worker'"
+      fi
+    fi
+    ;;
+esac
 
 echo
 info "Deployment summary"
