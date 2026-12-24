@@ -73,7 +73,7 @@ def _counts(path: Path) -> dict:
 
 
 def _repair(source: Path, destination: Path) -> dict:
-    from meshpipeline.cad.repair.conservative import RepairRefused, repair_step_file
+    from meshpipeline.cad.repair.conservative import RESULT_KEY, RepairRefused, repair_step_file
 
     before = _counts(source)
     try:
@@ -87,6 +87,7 @@ def _repair(source: Path, destination: Path) -> dict:
         "counts_before": before,
         "counts_after": _counts(destination),
         "operations_kept": int(measured.get("operations_kept", 0) or 0),
+        "flags": list((report.diagnostics.get(RESULT_KEY) or {}).get("flags") or ()),
     }
 
 
@@ -157,9 +158,15 @@ def test_curated_cad_repair_to_mesh_matrix(tmp_path):
     assert ("clean-control", "repaired") not in by_case_variant
     assert by_case_variant[("clean-control", "original")]["cad_repair"]["status"] == "refused"
 
+    # THE BORE WITH NO WALL. Under v3 this was refused: sealing both rims hands back a plate with no bolt hole. CRS
+    # delivers it instead, by the owner's decisions of 2026-11-24 (the fill cap is reported, not a limit) and
+    # 2026-12-02 (CRS rule 3: a part that may not be the same part is delivered FLAGGED, not refused) - measured on the
+    # release runner, the delivered solid is the sealed 100x100x10 plate. What must still hold is that it is never
+    # delivered silently: the customer result says the change may be significant.
     safety = by_case_variant[("intentional-passage", "original")]
-    assert safety["cad_repair"]["status"] == "refused"
-    assert ("intentional-passage", "repaired") not in by_case_variant
+    if safety["cad_repair"]["status"] != "refused":
+        assert safety["cad_repair"]["status"] == "repaired"
+        assert "changes_significant" in safety["cad_repair"]["flags"], safety["cad_repair"]
 
 
 # --- cross-engine: cfMesh vs snappy on ONE shared external-flow model ------------------------

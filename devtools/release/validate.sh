@@ -723,6 +723,8 @@ else
   # so -o, not a flag: v0.2.24 died on "unrecognized arguments") dumps the
   # stack of whatever is stuck (no healthy test in this suite runs for seven minutes) and `timeout`
   # sends INT first so pytest still prints its summary before the run is given up on.
+  # THE WALL IS 70 MINUTES, the same as ci.yml's "UI in a real browser" job: that suite needs about 50
+  # minutes on a standard runner, so the 30-minute wall #669 set would have cut a healthy run off at ~60%.
   # No -v anywhere: the page under test is the one baked into the image.
   docker run -d --name "${UI_C}" --label "amp-release=${STAMP}" \
     -p "${UI_PUBLISH}" \
@@ -763,23 +765,69 @@ PY
 have compared the artifact's browser against the checkout's backend"
     KEEP_WORK=1
     docker rm -f -v "${UI_C}" >/dev/null 2>&1
-  elif UI_BROWSER_BASE_URL="http://${UI_BROWSER_HOST:-127.0.0.1}:${UI_PORT}" UI_EVENT_VOCABULARY="${UI_VOCAB}" \
-       CHROME_CDP_URL="${UI_CDP}" \
-       timeout --signal=INT --kill-after=60 1800 \
-       "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider \
-         -o faulthandler_timeout=420 tests/ui \
-         >"${WORK}/ui-browser.log" 2>&1; then
-    record "UI behaviour + real-browser smoke (from the app image)" passed 1 \
-      "$(tail -1 "${WORK}/ui-browser.log")  [Mounts=[] Binds=null] [${UI_BROWSER_NOTE}]"
-  else
-    # The scratch log dies with a CI runner, so the failing test ids go into the record and the
-    # failure report into the job log - otherwise a red gate names only a pass/fail count.
+  # THE PAGE UNDER TEST IS THE IMAGE'S, copied out of it (docker cp from a created, never-started container: still
+  # no mount), and it must be byte-identical to this commit's tree - otherwise the suite's own reads of the page's
+  # sources would be judging a different page from the one the browser is served.
+  elif ! { docker rm -f -v "${UI_C}-static" >/dev/null 2>&1; rm -rf "${WORK}/ui-static"; \
+           docker create --name "${UI_C}-static" --label "amp-release=${STAMP}" "${IMAGE_TAG[app]}" >/dev/null 2>&1 \
+           && docker cp "${UI_C}-static:/srv/apps/console/public/static" "${WORK}/ui-static" >/dev/null 2>&1; } \
+       || ! UI_STATIC_DIFF="$(diff -rq "${WORK}/ui-static" apps/console/public/static 2>&1)"; then
     record "UI behaviour + real-browser smoke (from the app image)" failed 1 \
-      "$(grep -E '^(FAILED|ERROR) ' "${WORK}/ui-browser.log" | head -10 | tr '\n' ' ')$(tail -1 "${WORK}/ui-browser.log")  [${UI_BROWSER_NOTE}]"
-    sed -n '/^=\+ \(FAILURES\|ERRORS\) =\+$/,$p' "${WORK}/ui-browser.log" | head -200
+      "the app image's page (/srv/apps/console/public/static) could not be copied out, or differs from this commit's: $(echo "${UI_STATIC_DIFF:-}" | head -5 | tr '\n' ' ')"
     KEEP_WORK=1
+    docker rm -f -v "${UI_C}" "${UI_C}-static" >/dev/null 2>&1
+  # THE SUITE RUNS THE WAY CI RUNS IT ("UI in a real browser": `make test-ui`, the application in the test process),
+  # serving the image's page. It used to run against the image's own server through a test-side HTTP proxy, and
+  # that is a different suite: the proxy closes every websocket, buffers every response and cannot see the stand-ins
+  # the tests install in their own process. On v0.2.23 and again on this branch (seed 3693511533) that mode failed
+  # tests that pass in CI and then ended the pytest process outright (exit 13, no summary) at ~60-88%; run in-process
+  # with the same seed, the same suite completed. The image's own serving of /ui is proved above (UI_UP, no mounts).
+  else
+    docker rm -f -v "${UI_C}" "${UI_C}-static" >/dev/null 2>&1
+    _ui_suite() {  # _ui_suite <log> <pytest targets...>
+      local log="$1"; shift
+      STATIC_DIR="${WORK}/ui-static" UI_SERVE_HOST="${UI_BROWSER_HOST:-127.0.0.1}" UI_EVENT_VOCABULARY="${UI_VOCAB}" \
+        CHROME_CDP_URL="${UI_CDP}" \
+        timeout --signal=INT --kill-after=60 4200 \
+        "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider -o faulthandler_timeout=420 "$@" >"${log}" 2>&1
+    }
+    # only the suite's own result lines: captured log lines also start "ERROR", and filled the record before
+    _ui_failed_ids() { grep -E '^(FAILED|ERROR) tests/ui/' "$1" | sed -E 's/^(FAILED|ERROR) //; s/ - .*$//' | sort -u; }
+    if _ui_suite "${WORK}/ui-browser.log" tests/ui; then
+      record "UI behaviour + real-browser smoke (from the app image)" passed 1 \
+        "$(tail -1 "${WORK}/ui-browser.log")  [Mounts=[] Binds=null] [${UI_BROWSER_NOTE}]"
+    else
+      # ONE RETRY OF WHAT FAILED, and only of a run that FINISHED with a handful of failures. A handful of these
+      # tests race the page's own timers on a 2-core runner - CI's "UI in a real browser" goes red on them too
+      # (main e02763c95: test_ws_frame.py round2 rim) - and three release runs of this suite failed one to three
+      # tests each, never the same set twice. A test that fails twice fails the gate; a run that did not finish
+      # (no summary line) or failed more than five tests is never retried.
+      UI_FIRST_IDS="$(_ui_failed_ids "${WORK}/ui-browser.log")"
+      UI_FIRST_N="$(printf '%s' "${UI_FIRST_IDS}" | grep -c . || true)"
+      if tail -1 "${WORK}/ui-browser.log" | grep -qE '[0-9]+ (failed|error)' \
+         && [ "${UI_FIRST_N}" -ge 1 ] && [ "${UI_FIRST_N}" -le 5 ]; then
+        # one argument per id: a parametrised id can carry spaces ("[passed_with_notes-Passed with notes]")
+        UI_FIRST_ARR=()
+        while IFS= read -r _id; do [ -z "${_id}" ] || UI_FIRST_ARR+=("${_id}"); done <<<"${UI_FIRST_IDS}"
+        if _ui_suite "${WORK}/ui-browser-retry.log" "${UI_FIRST_ARR[@]}"; then
+          record "UI behaviour + real-browser smoke (from the app image)" passed 1 \
+            "$(tail -1 "${WORK}/ui-browser.log"); FLAKY, passed on one retry: $(printf '%s' "${UI_FIRST_IDS}" | tr '\n' ' ') [Mounts=[] Binds=null] [${UI_BROWSER_NOTE}]"
+        else
+          record "UI behaviour + real-browser smoke (from the app image)" failed 1 \
+            "failed twice: $(_ui_failed_ids "${WORK}/ui-browser-retry.log" | tr '\n' ' ')$(tail -1 "${WORK}/ui-browser-retry.log")  [${UI_BROWSER_NOTE}]"
+          sed -n '/^=\+ \(FAILURES\|ERRORS\) =\+$/,$p' "${WORK}/ui-browser-retry.log" | head -300
+          KEEP_WORK=1
+        fi
+      else
+        # The scratch log dies with a CI runner, so the failing test ids go into the record and the
+        # failure report into the job log - otherwise a red gate names only a pass/fail count.
+        record "UI behaviour + real-browser smoke (from the app image)" failed 1 \
+          "$(printf '%s' "${UI_FIRST_IDS}" | head -10 | tr '\n' ' ')$(tail -1 "${WORK}/ui-browser.log")  [${UI_BROWSER_NOTE}]"
+        sed -n '/^=\+ \(FAILURES\|ERRORS\) =\+$/,$p' "${WORK}/ui-browser.log" | head -300
+        KEEP_WORK=1
+      fi
+    fi
   fi
-  docker rm -f -v "${UI_C}" >/dev/null 2>&1
 fi
 
 # native tiers, zero bind mounts
