@@ -48,8 +48,9 @@ fi
 #   dev-pranav-migrate@hexera-dev.iam.gserviceaccount.com (or it may not exist)
 #
 # That is the migration stage creating its identity and then, seconds later, deploying a Cloud Run
-# job that runs AS it. The deployer holds iam.serviceAccountUser project-wide, so the permission is
-# genuinely granted - the account simply is not visible to the actAs check yet. The parenthesis in
+# job that runs AS it. On the personal-environment host the deployer holds iam.serviceAccountUser
+# project-wide, so the permission is genuinely granted - the account simply is not visible to the
+# actAs check yet. (Elsewhere actAs is per identity and an owner creates the identity first.) The parenthesis in
 # Google's own message ("or it may not exist") is the tell.
 #
 # Creating them all at stage 6 puts MINUTES between creation and first use instead of seconds, for

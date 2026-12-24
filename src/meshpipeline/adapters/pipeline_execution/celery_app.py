@@ -59,8 +59,9 @@ _SOCKET_OPTIONS = {
 
 celery_app = Celery(
     "meshpipeline",
-    broker=provcfg.REDIS_URL,
-    backend=provcfg.REDIS_URL,
+    # REDIS_URL plus the AUTH password and the TLS scheme, built in memory (settings/providers.py).
+    broker=provcfg.redis_connection_url(),
+    backend=provcfg.redis_connection_url(),
     include=["meshpipeline.adapters.pipeline_execution.celery",
              "meshpipeline.adapters.pipeline_execution.stop_reading",
              "meshpipeline.adapters.pipeline_execution.maintenance_tasks"],
@@ -85,6 +86,10 @@ celery_app.conf.update(
                               "visibility_timeout": BROKER_VISIBILITY_TIMEOUT_SECONDS,
                               **_SOCKET_OPTIONS},
     result_backend_transport_options={"global_keyprefix": provcfg.REDIS_KEY_PREFIX},
+    # IN-TRANSIT ENCRYPTION (REDIS_TLS). None when it is off, which is Celery's own default; when on,
+    # both connections verify the instance's server CA.
+    broker_use_ssl=provcfg.redis_ssl_options() or None,
+    redis_backend_use_ssl=provcfg.redis_ssl_options() or None,
     # The broker connection's lifecycle (see _SOCKET_OPTIONS above): retry at startup as well as
     # after a loss - the Celery 6 default flips, and a worker that boots before Redis answers must
     # wait for it, not exit - and stop retrying after a bounded run so the process is replaced.

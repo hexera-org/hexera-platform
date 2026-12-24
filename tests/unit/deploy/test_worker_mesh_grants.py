@@ -145,7 +145,8 @@ def _startup_mapped_keys() -> set[str]:
 def test_every_setting_the_fleet_writes_is_read_by_the_worker():
     written, mapped = _fleet_metadata_keys(), _startup_mapped_keys()
     # attributes the startup script consumes by name rather than through the mapping table
-    consumed_directly = {"mesh-image", "startup-script", "enable-guest-attributes"}
+    # (redis-tls: startup.sh reads it with `md redis-tls` to fetch and mount the broker's server CA)
+    consumed_directly = {"mesh-image", "startup-script", "enable-guest-attributes", "redis-tls"}
     orphans = written - mapped - consumed_directly
     assert not orphans, (
         f"these worker metadata attributes have no reader in deploy/gcp/worker/startup.sh, so the "
