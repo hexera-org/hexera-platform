@@ -130,7 +130,8 @@ def repair_step_file(source: Path, destination: Path, *,
         summary=f"repaired: {fixed} of {len(run.result.problems)} problems fixed",
         measurements=(RepairMeasurement("engine", "crs"),
                       RepairMeasurement("resolved", contract["outcome"] == "repaired"),
-                      RepairMeasurement("delivery_source", REPAIRED_SOURCE)),
+                      RepairMeasurement("delivery_source", REPAIRED_SOURCE),
+                      RepairMeasurement("operations_kept", int(run.trace.get("operations_kept") or 0))),
         diagnostics=facts)
 
 

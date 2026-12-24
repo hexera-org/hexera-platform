@@ -488,6 +488,13 @@ else
        ${WORKER_SA_EMAIL}, which every other VM in this project also runs as. Set it to give the
        workers an identity of their own."
 fi
+# THE SCOPE STAYS cloud-platform, deliberately. Access scopes are a legacy second filter on top of
+# IAM, and two of the APIs a worker calls - Secret Manager and Cloud Run jobs - accept no scope
+# narrower than cloud-platform, so a "minimal" scope list would either still contain it or break
+# those calls. What limits a worker is the short list of grants this script makes to its
+# own identity (per-secret accessor, the mesh job, two buckets, the image repository, log and
+# metric writers, self-retire) - not the scope. On the default compute account the same scope is
+# the finding, because that account is shared with every other VM in the project.
 WORKER_SCOPES="${WORKER_SCOPES:-https://www.googleapis.com/auth/cloud-platform}"
 
 # 1b) THE RIGHT TO LEAVE. A worker removes its own VM from the group (deleteInstances) or recreates
@@ -540,6 +547,26 @@ if [ "${WORKER_SELF_RETIRE}" = true ]; then
   fi
 fi
 
+# 1c) WRITING ITS OWN LOGS AND METRICS. A dedicated identity starts with nothing, so the two writer
+#     roles the default compute account carried (or had by convention) are granted here by name:
+#     roles/logging.logWriter for whatever ships the VM's and containers' logs to Cloud Logging
+#     (the guest agent, a logging driver or agent), roles/monitoring.metricWriter for metrics. Both
+#     WRITE-only: neither reads a log, a metric or anything else. They are project-level because
+#     neither service has a narrower resource to bind on. A deploy identity cannot set project IAM,
+#     so a refusal prints the command; nothing fails without them except the logs and metrics.
+for _writer_role in roles/logging.logWriter roles/monitoring.metricWriter; do
+  if gc projects add-iam-policy-binding "${GCP_PROJECT_ID}" \
+       --member "serviceAccount:${WORKER_SA_EMAIL}" \
+       --role "${_writer_role}" --condition None >/dev/null 2>&1; then
+    log "project += ${_writer_role} -> ${WORKER_SA_EMAIL}"
+  else
+    warn "could not grant ${_writer_role} to ${WORKER_SA_EMAIL} (this deploy identity cannot change
+       project IAM). If an owner already granted it nothing more is needed; if not, the workers run
+       but their ${_writer_role#roles/} output is dropped. An owner runs, ONCE:
+         gcloud projects add-iam-policy-binding ${GCP_PROJECT_ID} --member serviceAccount:${WORKER_SA_EMAIL} --role ${_writer_role} --condition None"
+  fi
+done
+
 # 2) the credentials the instance will fetch, BY NAME. Each entry is
 #    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the seven
 #    deploy/gcp/worker/startup.sh already reads. MESH_API_KEY and USER_TOKEN_SECRET are among them
@@ -548,6 +575,10 @@ fi
 #    key at all - startup.sh treats an absent key as "not used here" and carries on. (The Anthropic
 #    key - the AI mesh engineer's and the shell AI fix's where a route is set to anthropic - is named
 #    only once ANTHROPIC_API_KEY_SECRET is set - empty by default.)
+#    The last two are Redis AUTH and TLS (pen test B-08), also empty by default: the AUTH string
+#    becomes REDIS_PASSWORD like the others, and the server CA is written to a root-owned file that
+#    startup.sh mounts read-only into each container (deploy/gcp/runbooks/redis-auth-tls.md).
+redis_runtime_wiring   # validates REDIS_TLS / REDIS_TLS_CA_SECRET together; the arrays are the API's
 WORKER_SECRET_METADATA=()
 WORKER_SECRET_NAMES=()
 for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
@@ -556,7 +587,9 @@ for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
             "openai-api-key-secret:OPENAI_API_KEY_SECRET" \
             "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET" \
             "mesh-api-key-secret:MESH_API_KEY_SECRET" \
-            "user-token-secret-secret:USER_TOKEN_SECRET_SECRET"; do
+            "user-token-secret-secret:USER_TOKEN_SECRET_SECRET" \
+            "redis-password-secret:REDIS_PASSWORD_SECRET" \
+            "redis-tls-ca-secret:REDIS_TLS_CA_SECRET"; do
   meta_key="${pair%%:*}"
   holder="${pair##*:}"
   secret_name="${!holder:-}"
@@ -566,17 +599,17 @@ for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
 done
 
 # The grant is PER SECRET, on the identity that opens them, rather than project-wide. A deploy
-# identity may not hold secretmanager.admin; the attempt is made, a failure is reported with the
-# command that fixes it, and the instance itself is the verdict - startup.sh refuses to start a
-# worker whose credential it cannot read, so a missing binding cannot pass as a healthy fleet.
+# identity may not hold secretmanager.admin; the attempt is made, and a refusal is JUDGED in step
+# 2d below from the secret's own IAM policy, before any template exists: startup.sh refuses to
+# start a worker whose credential it cannot read, so a binding proven absent stops the deploy with
+# the fleet still on its old template, rather than surfacing as a roll whose new VMs never start.
+# That matters most on the move to a dedicated identity, which starts with no secret at all.
+WORKER_SECRET_UNGRANTED=()
 for secret_name in ${WORKER_SECRET_NAMES[@]+"${WORKER_SECRET_NAMES[@]}"}; do
   if grant_secret_accessor "${secret_name}" "${WORKER_SA_EMAIL}"; then
     log "secret/${secret_name} += roles/secretmanager.secretAccessor -> ${WORKER_SA_EMAIL}"
   else
-    warn "could not set IAM on secret ${secret_name}. If the binding is already in place the fleet
-       still starts; if it is not, every instance exits at startup and this is the command:
-         gcloud secrets add-iam-policy-binding ${secret_name} --project ${GCP_PROJECT_ID} \\
-           --member serviceAccount:${WORKER_SA_EMAIL} --role roles/secretmanager.secretAccessor"
+    WORKER_SECRET_UNGRANTED+=("${secret_name}")
   fi
 done
 
@@ -774,6 +807,17 @@ else
     "$(gcloud storage buckets get-iam-policy "gs://${_worker_env_bucket}" --project "${GCP_PROJECT_ID}" --format=json 2>/dev/null || true)" \
     "${_bucket_ancestors}"
 fi
+# Each credential startup.sh reads, for a secret whose grant above was refused. The secret's own
+# policy is the authority, with the project's ancestors for an inherited secretAccessor.
+for secret_name in ${WORKER_SECRET_UNGRANTED[@]+"${WORKER_SECRET_UNGRANTED[@]}"}; do
+  _cmd="gcloud secrets add-iam-policy-binding ${secret_name} --project ${GCP_PROJECT_ID} --member serviceAccount:${WORKER_SA_EMAIL} --role roles/secretmanager.secretAccessor"
+  WORKER_BOOT_GRANTS+="     ${_cmd}"$'\n'
+  _boot_access "read secret ${secret_name}" secretmanager.versions.access \
+    roles/secretmanager.secretAccessor,roles/secretmanager.admin,roles/owner \
+    "${_cmd}" \
+    "$(gc secrets get-iam-policy "${secret_name}" --format=json 2>/dev/null || true)" \
+    "${_ancestors_policy}"
+done
 [ -z "${_boot_missing}" ] || die "${WORKER_SA_EMAIL}, which every worker runs as, cannot boot a worker. Its IAM
    policies show no grant for:
 ${_boot_missing}   Nothing was rolled: a worker made now would start no container. This deploy identity cannot
@@ -937,6 +981,10 @@ resolve_ai_models
 # The snappy rank pin: the worker passes it to the mesher, whose container carries no env of its own.
 [ -z "${MESH_SNAPPY_RANKS:-}" ] || WORKER_METADATA+=("mesh-snappy-ranks=${MESH_SNAPPY_RANKS}")
 WORKER_METADATA+=(${WORKER_SECRET_METADATA[@]+"${WORKER_SECRET_METADATA[@]}"})
+# In-transit encryption on the broker, only once REDIS_TLS is stated (its CA is a secret NAME in the
+# list above). Absent rather than "false" otherwise, so a fleet that has not turned it on keeps a
+# byte-identical template and is not rolled by this change.
+[ ${#REDIS_RUNTIME_ENV[@]} -eq 0 ] || WORKER_METADATA+=("redis-tls=true")
 
 # The metadata list is handed to gcloud with '|' as its delimiter. Neither of the obvious
 # separators works: a comma is legal inside a URL, and '@' is in every image digest - passing this

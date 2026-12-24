@@ -1,4 +1,4 @@
-# Strix scope & rules of engagement: Hexera monthly AI security scan (SOC 2 recurring control)
+# Strix scope & rules of engagement: Hexera AI security scan (SOC 2 control, run manually)
 
 Authorized penetration test of Hexera, owner-approved 2026-12-24. You are acting under that
 authorization. Follow these rules exactly; they are advisory to you (not code-enforced), so be

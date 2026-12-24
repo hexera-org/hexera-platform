@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from meshpipeline.settings.env import (
     ConfigurationError,
+    bool_env,
     normalize_database_url,
     optional_env,
 )
@@ -196,6 +197,14 @@ DB_POOL_TIMEOUT: int  = int(optional_env("DB_POOL_TIMEOUT", "30"))
 DB_POOL_RECYCLE: int  = int(optional_env("DB_POOL_RECYCLE", "1800"))   # recycle before an idle cut
 
 REDIS_URL: str = optional_env("REDIS_URL", "redis://localhost:6379/0")
+# AUTH AND IN-TRANSIT ENCRYPTION (pen test B-08), each OFF by default so a deployment that has not
+# enabled them on its instance connects exactly as before. REDIS_URL stays host/port/db only - it is
+# written into specs, metadata and the worker env object - and the password arrives on its own from
+# Secret Manager. Clients dial redis_connection_url() and redis_ssl_options(), never REDIS_URL.
+REDIS_PASSWORD: str = optional_env("REDIS_PASSWORD", "").strip()
+REDIS_TLS: bool = bool_env("REDIS_TLS", "false")
+REDIS_TLS_CA_CERT_FILE: str = optional_env("REDIS_TLS_CA_CERT_FILE", "")
+REDIS_TLS_CHECK_HOSTNAME: bool = bool_env("REDIS_TLS_CHECK_HOSTNAME", "false")
 # Empty means this deployment has the keyspace to itself. See celery_app.py for what a non-empty
 # value is for and why the default has to be this one.
 REDIS_KEY_PREFIX: str = optional_env("REDIS_KEY_PREFIX", "")
@@ -239,3 +248,18 @@ LLM_PROVIDER_KEY_ENV: dict[str, str] = {
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
 }
+
+
+def redis_connection_url() -> str:
+    """The URL every Redis client dials: REDIS_URL plus the AUTH password and the TLS scheme.
+    Read at call time, so a test that patches REDIS_URL is honoured. Holds the password: never log
+    it or write it anywhere."""
+    from meshpipeline.settings.redis_connection import connection_url
+    return connection_url(REDIS_URL, REDIS_PASSWORD, REDIS_TLS)
+
+
+def redis_ssl_options() -> dict[str, object]:
+    """TLS keyword arguments for redis-py, kombu's broker_use_ssl and Celery's
+    redis_backend_use_ssl; empty when REDIS_TLS is off."""
+    from meshpipeline.settings.redis_connection import ssl_options
+    return ssl_options(REDIS_TLS, REDIS_TLS_CA_CERT_FILE, REDIS_TLS_CHECK_HOSTNAME)

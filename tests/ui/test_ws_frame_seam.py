@@ -11,13 +11,13 @@ import json
 import shutil
 
 import pytest
-from conftest import REPO, assert_clean
+from conftest import REPO, SERVED_STATIC, assert_clean
 
 pytestmark = pytest.mark.ui
 
 MOCK_DATA = REPO / "tests" / "ui" / "fixtures" / "static" / "js" / "api" / "mock_data"
 FIXTURES = REPO / "tests" / "fixtures" / "workspace"
-WORKSPACE_JS = REPO / "apps" / "console" / "public" / "static" / "js" / "workspace"
+WORKSPACE_JS = SERVED_STATIC / "js" / "workspace"      # where the served page's package loader looks
 DUMMY = "_seam_dummy"
 
 REGISTRY_NAMES = ["registerWindow", "openWindow", "openInViewer", "registerCard", "registerSidePanel", "onPush", "onHistoryMessage",

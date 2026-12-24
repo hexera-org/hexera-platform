@@ -415,11 +415,21 @@ def test_round2_the_box_lines_up_with_the_column_and_its_rim_is_faint(page, base
                    boxLeft: b.left, boxRight: b.right, sbw: s.scrollbarWidth, sbc: s.scrollbarColor, tok };
         })()""")
         rim = "getComputedStyle(document.getElementById('input-inner'), '::before').borderTopColor"
+        # POLLED, not slept: the rim eases over .12s, and the demo's own reply can still be settling focus, so a fixed
+        # 0.4 s read caught it mid-way (0.15 in CI on main, 0.28 on a release runner). Either colour not reached in a
+        # few seconds is still a failure, with the colour it had.
         page.evaluate("document.activeElement && document.activeElement.blur(); true")
-        page.settle(0.4)
+        try:
+            page.wait_for(f"(document.activeElement && document.activeElement.blur(), {rim}.endsWith('.14)'))",
+                          timeout=5, what="the faint rim with nothing focused")
+        except AssertionError:
+            pass
         got["before"] = page.evaluate(rim)
         page.evaluate("document.getElementById('chat-input').focus(); true")
-        page.settle(0.4)
+        try:
+            page.wait_for(f"{rim}.endsWith('.28)')", timeout=5, what="the brighter rim while typing")
+        except AssertionError:
+            pass
         got["focused"] = page.evaluate(rim)
         page.settle(1.2)   # the scrollbar fades out a moment after the last scroll (the demo's own)
         got["sbc"] = page.evaluate("getComputedStyle(document.querySelector('#stage > .scroll')).scrollbarColor")

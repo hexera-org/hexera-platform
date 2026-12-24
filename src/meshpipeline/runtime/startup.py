@@ -29,6 +29,9 @@ from meshpipeline.settings.providers import (
     DEEPINFRA_CALL_TIMEOUT,
     DEEPINFRA_READ_TIMEOUT,
     POSTGRES_PASSWORD,
+    REDIS_PASSWORD,
+    REDIS_TLS,
+    REDIS_TLS_CA_CERT_FILE,
     REDIS_URL,
     WEB_SEARCH_BASE_URL,
     WEB_SEARCH_ENABLED,
@@ -146,11 +149,15 @@ def validate() -> None:
                 "Model/search calls to them will fail until the keys are set (or the routes point "
                 "elsewhere). Local/test profiles that make no such calls can ignore this.",
                 RuntimeWarning, stacklevel=2)
-    if "redis://" in REDIS_URL and "@" not in REDIS_URL:
+    if "redis://" in REDIS_URL and "@" not in REDIS_URL and not REDIS_PASSWORD:
         _warnings.warn(
-            "REDIS_URL has no password (no '@' found) - set requirepass in Redis config "
-            "and include credentials in REDIS_URL before deploying to production.",
+            "Redis has no password (REDIS_PASSWORD is empty and REDIS_URL carries none) - enable "
+            "AUTH on the instance and set REDIS_PASSWORD before deploying to production.",
             RuntimeWarning, stacklevel=2)
+    if REDIS_TLS and not REDIS_TLS_CA_CERT_FILE:
+        raise ConfigurationError(
+            "REDIS_TLS is on but REDIS_TLS_CA_CERT_FILE is empty - the server cannot be verified. "
+            "Point it at the instance's server CA (gcloud redis instances describe).")
 
     if not Path(OPENFOAM_BASHRC).exists():
         import warnings

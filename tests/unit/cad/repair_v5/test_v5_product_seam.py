@@ -35,13 +35,16 @@ def test_crs_runs_and_carries_the_contract(monkeypatch, files):
 
     def fake(source, destination, **kw):
         Path(destination).write_bytes(b"repaired")
-        return engine.CrsRun(delivered=True, result=_contract(), trace={"lines": ["x"]}, progress=[{"text": "t"}])
+        return engine.CrsRun(delivered=True, result=_contract(), trace={"lines": ["x"], "operations_kept": 2},
+                             progress=[{"text": "t"}])
 
     monkeypatch.setattr(engine, "repair_file", fake)
     report = conservative.repair_step_file(src, dest)
     assert report.diagnostics["engine"] == "crs"
     assert report.diagnostics[conservative.RESULT_V5_KEY]["outcome"] == "repaired"
-    assert report.diagnostics[conservative.TRACE_V5_KEY] == {"lines": ["x"]}
+    assert report.diagnostics[conservative.TRACE_V5_KEY] == {"lines": ["x"], "operations_kept": 2}
+    # the kept-edit count the hand-back summary and review minting read rides the report's measurements
+    assert {m.name: m.value for m in report.measurements}["operations_kept"] == 2
     assert dest.read_bytes() == b"repaired"
 
 

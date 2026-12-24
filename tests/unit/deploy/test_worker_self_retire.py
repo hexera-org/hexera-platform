@@ -188,8 +188,12 @@ def test_the_workers_are_granted_exactly_the_right_to_manage_their_own_group(run
     (role,) = _lines(calls, "iam roles create hexeraWorkerSelfRetire")
     from meshpipeline.runtime.idle_retire import REQUIRED_PERMISSIONS
     assert f"--permissions {','.join(REQUIRED_PERMISSIONS)}" in role
-    (bind,) = _lines(calls, "projects add-iam-policy-binding")
-    assert f"--member serviceAccount:{_SA}" in bind and f"--role {_ROLE}" in bind
+    binds = _lines(calls, "projects add-iam-policy-binding")
+    (bind,) = [b for b in binds if f"--role {_ROLE}" in b]
+    assert f"--member serviceAccount:{_SA}" in bind
+    # the only other project grants are the two write-only log and metric roles (pen test B-03)
+    others = sorted(b.split("--role ")[1].split()[0] for b in binds if b != bind)
+    assert others == ["roles/logging.logWriter", "roles/monitoring.metricWriter"]
     assert "instanceAdmin" not in calls
 
 

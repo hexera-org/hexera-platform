@@ -1,6 +1,6 @@
-# Responsibility: Monthly AI security scans of Hexera with open-source agents (Strix, Shannon),
-#   as a recurring SOC 2 control. Reports are uploaded as run artifacts for the evidence log.
-# Owns: scheduling, Claude API sign-in via Workload Identity Federation (no stored API key),
+# Responsibility: On-demand AI security scans of Hexera with open-source agents (Strix, Shannon,
+#   ARTEX, Nuclei), run manually as a SOC 2 control. Manual only: Shannon in particular is costly. Reports are uploaded as run artifacts for the evidence log.
+# Owns: the manual trigger, Claude API sign-in via Workload Identity Federation (no stored API key),
 #   per-run spend and time caps, report upload.
 # Boundaries: SOURCE / SAST-ONLY by default. Strix reads the checked-out code; Shannon runs with
 #   exploit: "false". Neither mutates prod. Live exploit runs are a separate, owner-approved step.
@@ -16,16 +16,17 @@
 # The repo is PUBLIC: logs are public. Never echo tokens.
 
 name: security-ai-scans
-run-name: monthly AI security scans (${{ github.event_name }})
+run-name: AI security scans (manual)
 
 on:
-  schedule:
-    - cron: '0 6 1 * *'  # 06:00 UTC on the 1st of every month
   workflow_dispatch:
     inputs:
       run_strix: { description: 'Run Strix (source mode)', type: boolean, default: true }
       run_shannon: { description: 'Run Shannon (SAST-only)', type: boolean, default: true }
       strix_budget: { description: 'Strix hard spend cap, USD (--max-budget)', required: true, default: '15' }
+      shannon_exploits: { description: 'Shannon exploitation phase (LIVE; pentest-* data only). Off = SAST-only.', type: boolean, default: false }
+      run_artex: { description: 'Run ARTEX (autonomous pentest) vs Hexera targets. Owner-gated; dispatch only.', type: boolean, default: false }
+      run_nuclei: { description: 'Run Nuclei (rate-limited, DoS-excluded) vs Hexera domains. Owner-gated; dispatch only.', type: boolean, default: false }
 
 permissions:
   contents: read
@@ -45,7 +46,7 @@ env:
 
 jobs:
   strix:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.run_strix)
+    if: github.ref == 'refs/heads/main' && inputs.run_strix
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -87,9 +88,12 @@ jobs:
           retention-days: 90
 
   shannon:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.run_shannon)
+    if: github.ref == 'refs/heads/main' && inputs.run_shannon
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # A full Shannon run (architecture, threat model, plan, dedupe, review, report) on this codebase
+    # takes about 2.5-3 h; 150 min cut the first runs off in review before any report was written.
+    # 360 is the GitHub-hosted maximum.
+    timeout-minutes: 360
     permissions:
       contents: read
       id-token: write
@@ -110,10 +114,16 @@ jobs:
           nohup python3 security/ai-scans/claude_wif_proxy.py > /tmp/claude-wif-proxy.log 2>&1 &
           for _ in $(seq 1 30); do curl -sf "$PROXY_URL/healthz" >/dev/null && break; sleep 1; done
           curl -sf "$PROXY_URL/healthz" >/dev/null || { cat /tmp/claude-wif-proxy.log; exit 1; }
-      - name: Build SAST-only config
+      - name: Build Shannon config (SAST-only unless owner enabled exploit)
         run: |
           cp security/ai-scans/shannon-config.yml /tmp/shannon-run.yml
-          sed -i 's/^exploit: .*/exploit: "false"/' /tmp/shannon-run.yml
+          if [ "${{ inputs.shannon_exploits }}" = "true" ]; then
+            sed -i 's/^exploit: .*/exploit: "true"/' /tmp/shannon-run.yml
+          else
+            sed -i 's/^exploit: .*/exploit: "false"/' /tmp/shannon-run.yml
+          fi
+          echo "exploit phase: ${{ inputs.shannon_exploits }}"
+          grep '^exploit:' /tmp/shannon-run.yml
       - name: Run Shannon (SAST-only)
         run: |
           npx --yes @keygraph/shannon@latest start \
@@ -131,5 +141,181 @@ jobs:
         with:
           name: shannon-report
           path: shannon-out/**
+          if-no-files-found: warn
+          retention-days: 90
+  artex:
+    if: github.ref == 'refs/heads/main' && inputs.run_artex
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      # ARTEX's own console owns host port 8787, so the WIF proxy moves to 8799 for this job.
+      PROXY_URL: http://claude-wif-proxy:8799
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - name: Start Claude WIF proxy (port 8799)
+        run: |
+          echo "127.0.0.1 claude-wif-proxy" | sudo tee -a /etc/hosts >/dev/null
+          PROXY_PORT=8799 nohup python3 security/ai-scans/claude_wif_proxy.py > /tmp/artex-wif-proxy.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf "$PROXY_URL/healthz" >/dev/null && break; sleep 1; done
+          curl -sf "$PROXY_URL/healthz" >/dev/null || { cat /tmp/artex-wif-proxy.log; exit 1; }
+      - name: Bring up ARTEX (prebuilt images, LLM -> WIF proxy)
+        run: |
+          git clone --depth 1 --branch v0.7.2 https://github.com/BaaRai/ARTEX /tmp/artex
+          cd /tmp/artex
+          # The ARTEX app/runner reach the host WIF proxy via host-gateway (Anthropic surface).
+          cat > docker-compose.override.yml <<'EOY'
+          services:
+            artex:
+              extra_hosts:
+                - "host.docker.internal:host-gateway"
+            artex-runner:
+              extra_hosts:
+                - "host.docker.internal:host-gateway"
+              environment:
+                ARTEX_TASK_EXTRA_HOSTS: "host.docker.internal:host-gateway"
+          EOY
+          {
+            echo "ARTEX_BIND_ADDR=127.0.0.1"
+            echo "ARTEX_IMAGE_TAG=0.7.1"
+            echo "POSTGRES_PASSWORD=*** rand -hex 16)"
+            echo "ARTEX_RUNNER_TOKEN=*** rand -hex 32)"
+            echo "ARTEX_LLM_PROVIDER=anthropic"
+            printf '%s=%s\n' "ANTHROPIC_API_KEY" "wif-proxy"
+            printf '%s=%s\n' "ARTEX_LLM_API_KEY" "wif-proxy"
+            echo "ARTEX_LLM_BASE_URL=http://host.docker.internal:8799"
+            echo "ARTEX_LLM_MODEL=claude-sonnet-5"
+            echo "ARTEX_LLM_REQUEST_TIMEOUT=10m"
+          } > .env
+          docker compose -f docker-compose.ghcr.yml -f docker-compose.override.yml up -d
+      - name: Wait for ARTEX health
+        run: |
+          cd /tmp/artex
+          up=0
+          for i in $(seq 1 120); do
+            if curl -sf http://127.0.0.1:8787/api/health 2>/dev/null | grep -q '"ok":true'; then up=1; echo "ARTEX healthy after ~$((i*5))s"; break; fi
+            sleep 5
+          done
+          [ "$up" = "1" ] || { docker compose -f docker-compose.ghcr.yml -f docker-compose.override.yml logs --tail=80; exit 1; }
+      - name: ARTEX first-run setup, login, run task
+        run: |
+          set -uo pipefail
+          cd /tmp/artex
+          ADMIN_PWD="artex-ci-$(openssl rand -hex 8)"
+          SETUP=$(docker compose -f docker-compose.ghcr.yml -f docker-compose.override.yml logs artex 2>/dev/null \
+            | grep -oE 'Setup token for the /setup page: [A-Za-z0-9]+' | head -1 | awk '{print $NF}')
+          if [ -n "${SETUP:-}" ]; then
+            curl -sf -X POST http://127.0.0.1:8787/api/auth/init -H 'Content-Type: application/json' \
+              -d "{\"password\":\"${ADMIN_PWD}\",\"setup_token\":\"${SETUP}\"}" \
+              && echo "initialized" || echo "init already done (ok)"
+          fi
+          JWT=$(curl -sf -X POST http://127.0.0.1:8787/api/auth/login -H 'Content-Type: application/json' \
+            -d "{\"username\":\"ARTEX\",\"password\":\"${ADMIN_PWD}\"}" \
+            | python3 -c 'import sys,json;print(json.load(sys.stdin).get("token",""))')
+          [ -n "${JWT:-}" ] || { echo "login failed"; exit 1; }
+          echo "logged in (token acquired)"
+          python3 - <<'PY'
+          import os, json, pathlib
+          base = pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          scope = (base / "security" / "ai-scans" / "artex-scope.md").read_text().strip()
+          payload = {
+            "name": "hexera-monthly-artex",
+            "description": "SOC 2 ARTEX pentest of Hexera console/admin/prod API (owner-approved 2026-12-24).",
+            "goal": scope,
+            "task_mode": "goal",
+            "coverage_enabled": True,
+            "coverage_profile": "web_api",
+            "turbo": True,
+            "target_gate": True,
+            "timeout_seconds": 5400,
+            "intercept_rules": [
+              {"enabled": True, "action": "allow", "kind": "exact_domain", "pattern": "console.hexera.ai"},
+              {"enabled": True, "action": "allow", "kind": "exact_domain", "pattern": "admin.hexera.ai"},
+              {"enabled": True, "action": "allow", "kind": "exact_domain", "pattern": "prod-api-688073002171.us-central1.run.app"},
+              {"enabled": True, "action": "block", "kind": "domain_suffix", "pattern": "stripe.com"},
+              {"enabled": True, "action": "block", "kind": "domain_suffix", "pattern": "googleapis.com"},
+              {"enabled": True, "action": "block", "kind": "domain_suffix", "pattern": "firebaseio.com"},
+              {"enabled": True, "action": "block", "kind": "domain_suffix", "pattern": "github.com"},
+              {"enabled": True, "action": "block", "kind": "domain_suffix", "pattern": "anthropic.com"},
+              {"enabled": True, "action": "block", "kind": "domain_suffix", "pattern": "openai.com"},
+            ],
+          }
+          pathlib.Path("/tmp/artex-task.json").write_text(json.dumps(payload, indent=2))
+          print("task payload built; goal chars =", len(scope))
+          PY
+          RESP=$(curl -sf -X POST http://127.0.0.1:8787/api/tasks \
+            -H "Authorization: Bearer ${JWT}" -H 'Content-Type: application/json' \
+            -d @/tmp/artex-task.json)
+          echo "$RESP" > /tmp/artex-task-resp.json
+          echo "$RESP" | head -c 800; echo
+          TASK_ID=$(echo "$RESP" | python3 -c 'import sys,json;d=json.load(sys.stdin);t=d.get("task",d);print(t.get("id") or d.get("id") or "")' 2>/dev/null)
+          echo "task_id=${TASK_ID}"
+          [ -n "${TASK_ID:-}" ] || { echo "task create failed"; exit 1; }
+          for i in $(seq 1 200); do
+            ST=$(curl -sf "http://127.0.0.1:8787/api/tasks/${TASK_ID}" -H "Authorization: Bearer ${JWT}" 2>/dev/null \
+              | python3 -c 'import sys,json;d=json.load(sys.stdin);t=d.get("task",d);print(t.get("status") or t.get("state") or "")' 2>/dev/null)
+            echo "poll ${i}: status=${ST:-?}"
+            case "${ST}" in done|completed|complete|finished|failed|error|cancelled|canceled) break;; esac
+            sleep 30
+          done
+          curl -sf "http://127.0.0.1:8787/api/tasks/${TASK_ID}/outcome" -H "Authorization: Bearer ${JWT}" > /tmp/artex-outcome.json 2>/dev/null || true
+          curl -sf "http://127.0.0.1:8787/api/tasks/${TASK_ID}" -H "Authorization: Bearer ${JWT}" > /tmp/artex-task-detail.json 2>/dev/null || true
+          cp /tmp/artex-outcome.json /tmp/artex-task-detail.json /tmp/artex-task.json /tmp/artex-task-resp.json /tmp/artex-wif-proxy.log "${GITHUB_WORKSPACE}" 2>/dev/null || true
+      - name: Proxy log
+        if: always()
+        run: cat /tmp/artex-wif-proxy.log || true
+      - name: Upload ARTEX artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: artex-artifacts
+          path: |
+            artex-outcome.json
+            artex-task-detail.json
+            artex-task.json
+            artex-task-resp.json
+            artex-wif-proxy.log
+          if-no-files-found: warn
+          retention-days: 90
+
+  nuclei:
+    if: github.ref == 'refs/heads/main' && inputs.run_nuclei
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+      - name: Run Nuclei (DoS-excluded, 2 req/s, Hexera domains only)
+        run: |
+          set -uo pipefail
+          export PATH="$HOME/go/bin:$HOME/.local/bin:$PATH"
+          VER=$(curl -fsSL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest \
+            | grep -oE '"tag_name": *"v?[0-9]+\.[0-9]+\.[0-9]+"' | sed -E 's/.*"v?([0-9]+\.[0-9]+\.[0-9]+)".*/\1/' | head -1)
+          if [ -n "${VER:-}" ]; then
+            curl -fsSL "https://github.com/projectdiscovery/nuclei/releases/download/v${VER}/nuclei_${VER}_linux_amd64.zip" -o /tmp/nuclei.zip \
+              && (command -v unzip >/dev/null 2>&1 || (sudo apt-get update -y && sudo apt-get install -y unzip)) \
+              && unzip -o /tmp/nuclei.zip -d /tmp/nuclei-bin \
+              && cp /tmp/nuclei-bin/nuclei "$HOME/.local/bin/nuclei"
+          fi
+          command -v nuclei >/dev/null 2>&1 || go install -v github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest
+          nuclei -version
+          nuclei -u "https://console.hexera.ai,https://admin.hexera.ai" \
+            -rl 2 \
+            -etags dos,fuzzing,fuzz,bad-banner \
+            -tags exposure,exposures,domain-takeover,misconfig,tech,headers,csp,tls,cve,misconfiguration \
+            -severity medium,high,critical \
+            -timeout 5 -retries 1 -mc 25 \
+            -o "${GITHUB_WORKSPACE}/nuclei-out.txt" -jsonl -o json "${GITHUB_WORKSPACE}/nuclei-out.jsonl" || true
+      - name: Upload Nuclei results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: nuclei-results
+          path: |
+            nuclei-out.txt
+            nuclei-out.jsonl
           if-no-files-found: warn
           retention-days: 90
