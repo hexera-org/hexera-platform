@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import asyncio
-import hmac
 import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Header, HTTPException
 
 import meshpipeline.settings.policy as polcfg
+from meshpipeline.api.security import secrets_equal
 from meshpipeline.application import account_service, audit
 from meshpipeline.contracts import firebase_token
 from meshpipeline.persistence.session import get_db
@@ -35,7 +35,7 @@ async def create_session(
     # outside the product, so it must not be a surface the public can reach even to have refused.
     # An unset MESH_API_KEY is local dev, where nothing is gated - identical to verify_identity.
     if polcfg.MESH_API_KEY:
-        if not x_api_key or not hmac.compare_digest(x_api_key, polcfg.MESH_API_KEY):
+        if not x_api_key or not secrets_equal(x_api_key, polcfg.MESH_API_KEY):
             raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header")
 
     try:
