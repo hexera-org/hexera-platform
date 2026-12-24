@@ -176,7 +176,15 @@ def test_native_to_terminal_agreement(engine, tmp_path, monkeypatch, canonical_p
         assert surf["rest_msg"] == surf["ws_msg"]
         assert len(surf["redis_closings"]) == 1, surf["redis_closings"]
         assert surf["redis_closings"][0] == surf["rest_msg"]
-        assert "ready to download" in surf["rest_msg"]
+        # The message no longer says "N file(s) ready to download": the download button sits beside the
+        # mesh, so final_result.py says a deliverable line only when the file is NOT ready yet. The
+        # delivery itself is already proven above - the bundle exists and its marker matches the native
+        # output byte for byte - so what the message has to carry is the success and the verdict, and
+        # above all not a claim that the file is still being prepared.
+        assert "Mesh generation completed successfully." in surf["rest_msg"]
+        assert "Verdict: passed" in surf["rest_msg"], surf["rest_msg"]
+        assert "Required deliverable: prepared" not in surf["rest_msg"], (
+            "the run says the deliverable is still being prepared after delivering it")
         return {"engine": engine, "job_id": job_id, "final_result": surf["final_result"],
                 "artifacts": surf["artifacts"], "native_marker_sha256": native_marker_sha,
                 "rest_msg": surf["rest_msg"]}

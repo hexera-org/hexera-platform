@@ -337,8 +337,18 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
         searches: list[dict[str, Any]] = []
 
         def fallback(best: Any, start_verdict: Any, left_s: float) -> Any:
+            # A PROCESS WITHOUT A MODEL ROUTER STILL REPAIRS. model_inference.router_installed() is the
+            # contract's own answer to "may this process ask a model" - "a run's own process may have none:
+            # it then asks no model" - and the search_ai arm asks for the route's prices while it is being
+            # built, so on a routerless process it raised ModelInferenceError from inside repair_loop's
+            # fallback and took the whole repair down with it. The deterministic sweep needs no model, so
+            # that is the arm to take: the file is still repaired, with the AI arm simply absent. Found by
+            # release validation, which runs the native tier with no router configured.
+            from meshpipeline.contracts.model_inference import router_installed
+
+            arm = "search_ai" if router_installed() else "search_det"
             generators, proposer = S.arm_generators(
-                "search_ai", route=route, ledger=ledger, max_turns=MAX_TURNS, usd_ceiling=search_cap, file_id=digest,
+                arm, route=route, ledger=ledger, max_turns=MAX_TURNS, usd_ceiling=search_cap, file_id=digest,
                 job_id=job_id)
             sbudget = S.Budget(wall_s=left_s, ops=SEARCH_OPS, model_calls=MAX_TURNS, model_usd=search_cap)
             # lane F: the start's verdict the loop already has, so the search does not mesh it again (later, and
