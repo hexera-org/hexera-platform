@@ -541,8 +541,10 @@ if [ "${WORKER_SELF_RETIRE}" = true ]; then
 fi
 
 # 2) the credentials the instance will fetch, BY NAME. Each entry is
-#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the five
-#    deploy/gcp/worker/startup.sh already reads. A credential this deployment does not use has no
+#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the seven
+#    deploy/gcp/worker/startup.sh already reads. MESH_API_KEY and USER_TOKEN_SECRET are among them
+#    because the worker image imports settings/policy.py, which refuses to start under a hardened ENV
+#    (prod) without both: v0.2.24's fleet crash-looped on exactly that once ENV=prod was stated. A credential this deployment does not use has no
 #    key at all - startup.sh treats an absent key as "not used here" and carries on. (The Anthropic
 #    key - the AI mesh engineer's and the shell AI fix's where a route is set to anthropic - is named
 #    only once ANTHROPIC_API_KEY_SECRET is set - empty by default.)
@@ -552,7 +554,9 @@ for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
             "minio-secret-key-secret:MINIO_SECRET_KEY_SECRET" \
             "deepinfra-api-key-secret:DEEPINFRA_API_KEY_SECRET" \
             "openai-api-key-secret:OPENAI_API_KEY_SECRET" \
-            "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET"; do
+            "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET" \
+            "mesh-api-key-secret:MESH_API_KEY_SECRET" \
+            "user-token-secret-secret:USER_TOKEN_SECRET_SECRET"; do
   meta_key="${pair%%:*}"
   holder="${pair##*:}"
   secret_name="${!holder:-}"
