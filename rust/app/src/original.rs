@@ -3,6 +3,7 @@ use std::io::Write;
 use std::net::{Ipv6Addr, SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -622,6 +623,15 @@ async fn websocket(original: &Original, mut req: Request) -> Response {
         let mut chunk = [0u8; 4096];
         match upstream.read(&mut chunk).await {
             Ok(0) | Err(_) => {
+                // the original dropped the handshake unanswered (uvicorn's websockets reader does for a header byte
+                // past 0x7F): the client's connection is dropped unanswered too, where it can be
+                if buf.is_empty()
+                    && let Some(axum::extract::ConnectInfo(peer)) =
+                        req.extensions()
+                            .get::<axum::extract::ConnectInfo<SocketAddr>>()
+                {
+                    cut(*peer);
+                }
                 return (
                     StatusCode::BAD_GATEWAY,
                     "front door: the original closed the handshake",
@@ -680,4 +690,127 @@ async fn websocket(original: &Original, mut req: Request) -> Response {
     response
         .body(Body::empty())
         .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
+}
+
+/// The open client connections a handler may end with no answer at all (`cut`), by the client's address.
+static CUTTABLE: std::sync::LazyLock<
+    Mutex<std::collections::HashMap<SocketAddr, Arc<AtomicBool>>>,
+> = std::sync::LazyLock::new(Mutex::default);
+
+/// The front door's listener: each connection it accepts can be cut (`cut`), so that the response its handler
+/// returns is never written and the connection just closes.
+pub struct Cuttable(pub tokio::net::TcpListener);
+
+impl axum::serve::Listener for Cuttable {
+    type Io = CutIo;
+    type Addr = SocketAddr;
+
+    async fn accept(&mut self) -> (CutIo, SocketAddr) {
+        let (io, peer) = axum::serve::Listener::accept(&mut self.0).await;
+        let cut = Arc::new(AtomicBool::new(false));
+        if let Ok(mut open) = CUTTABLE.lock() {
+            open.insert(peer, Arc::clone(&cut));
+        }
+        (CutIo { io, peer, cut }, peer)
+    }
+
+    fn local_addr(&self) -> std::io::Result<SocketAddr> {
+        self.0.local_addr()
+    }
+}
+
+/// An accepted connection: once cut, every write fails, so hyper drops it without a byte of the answer.
+pub struct CutIo {
+    io: tokio::net::TcpStream,
+    peer: SocketAddr,
+    cut: Arc<AtomicBool>,
+}
+
+impl CutIo {
+    pub fn tcp(&self) -> &tokio::net::TcpStream {
+        &self.io
+    }
+
+    fn refused(&self) -> Option<std::io::Error> {
+        self.cut
+            .load(Ordering::Acquire)
+            .then(|| std::io::Error::from(std::io::ErrorKind::ConnectionAborted))
+    }
+}
+
+impl Drop for CutIo {
+    fn drop(&mut self) {
+        if let Ok(mut open) = CUTTABLE.lock()
+            && open
+                .get(&self.peer)
+                .is_some_and(|c| Arc::ptr_eq(c, &self.cut))
+        {
+            open.remove(&self.peer);
+        }
+    }
+}
+
+impl tokio::io::AsyncRead for CutIo {
+    fn poll_read(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.get_mut().io).poll_read(cx, buf)
+    }
+}
+
+impl tokio::io::AsyncWrite for CutIo {
+    fn poll_write(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        if let Some(e) = self.refused() {
+            return std::task::Poll::Ready(Err(e));
+        }
+        std::pin::Pin::new(&mut self.get_mut().io).poll_write(cx, buf)
+    }
+
+    fn poll_write_vectored(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        bufs: &[std::io::IoSlice<'_>],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        if let Some(e) = self.refused() {
+            return std::task::Poll::Ready(Err(e));
+        }
+        std::pin::Pin::new(&mut self.get_mut().io).poll_write_vectored(cx, bufs)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.io.is_write_vectored()
+    }
+
+    fn poll_flush(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        if let Some(e) = self.refused() {
+            return std::task::Poll::Ready(Err(e));
+        }
+        std::pin::Pin::new(&mut self.get_mut().io).poll_flush(cx)
+    }
+
+    fn poll_shutdown(
+        self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.get_mut().io).poll_shutdown(cx)
+    }
+}
+
+/// Ends the client connection from `peer` with no answer: the response its handler returns is never written. Only for
+/// the hand-over of a WebSocket handshake the original dropped unanswered (`websocket`).
+fn cut(peer: SocketAddr) {
+    if let Ok(open) = CUTTABLE.lock()
+        && let Some(c) = open.get(&peer)
+    {
+        c.store(true, Ordering::Release);
+    }
 }

@@ -8,7 +8,8 @@
 # surrogates), no JSON, no UTF-8; with silences past the 5 s poll, client messages, and client closes in between.
 # Every frame, close code and reason, and every refusal (status and body) must be the same. Then raw clients: the
 # keepalive (no pong: 1011 after 40 s; a pong: none), the 32-message queue, a text that is no UTF-8, an unmasked frame,
-# a message over 16 MiB, and handshakes websockets refuses (left to Python: must be the same answer too). Last, both
+# a message over 16 MiB, and handshakes websockets refuses (left to Python: must be the same answer too; a header byte
+# past 0x7F: dropped with no answer by both). Last, both
 # servers again with a 7 s session cap: the 1012 `resume`. Needs the recording stack up (rust/HANDOFF.md).
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -293,8 +294,13 @@ async def raw_open(port, path, key=None, version="13", extra="", http="HTTP/1.1"
     target = target.format(port=port) if target else path
     wr.write((f"GET {target} {http}\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
               f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: {version}\r\nOrigin: https://app.example.com\r\n"
-              f"{extra}\r\n").encode())
-    head = await rd.readuntil(b"\r\n\r\n")
+              f"{extra}\r\n").encode("latin-1"))
+    try:
+        head = await rd.readuntil(b"\r\n\r\n")
+    except (asyncio.IncompleteReadError, ConnectionResetError) as e:
+        # dropped with no answer (uvicorn's websockets reader drops a handshake holding a header byte past 0x7F)
+        wr.close()
+        return ("no answer", getattr(e, "partial", "reset")), None, None
     status = int(head.split()[1])
     if status != 101:
         lines = [l.split(b":", 1) for l in head.split(b"\r\n")[1:] if b":" in l]
@@ -349,6 +355,7 @@ async def raw_case(port, name, sid):
                 "ext-bad": {"extra": "Sec-WebSocket-Extensions: permessage-deflate;\r\n"},
                 "ext-space": {"extra": "Sec-WebSocket-Extensions: a b\r\n"},
                 "two-connection": {"extra": "Connection: keep-alive\r\n"},
+                "latin1": {"extra": "X-Note: caf\xe9 \xff\r\n"}, "latin1-agent": {"extra": "User-Agent: Bj\xf6rn/1.0\r\n"},
                 "absolute": {"target": "http://127.0.0.1:{port}" + path}}[kind]
         refused, rd, wr = await raw_open(port, path, **args)
         return [refused] if refused else await raw_read(rd, wr, 3)
@@ -439,6 +446,7 @@ async def raw_all():
     names = ["no-pong", "pong", "queue", "queue-under", "pong-then-close", "offer", "no-utf8", "unmasked", "rsv", "binary", "big",
              "handshake-bad-key", "handshake-key-15", "handshake-version-12", "handshake-two-keys", "handshake-http10",
              "handshake-ext-bad", "handshake-ext-space", "handshake-two-connection", "handshake-absolute",
+             "handshake-latin1", "handshake-latin1-agent",
              "refused-ticket", "refused-sid"]
     async def both(i, name):
         sid = S[i % 3]
@@ -446,6 +454,10 @@ async def raw_all():
     for name, (py, rs) in await asyncio.gather(*(both(i, n) for i, n in enumerate(names))):
         sockets += 1
         count(f"raw {name}")
+        # uvicorn's websockets reader drops a handshake holding a header byte past 0x7F with no answer: so must both
+        if name.startswith("handshake-latin1") and py != [("no answer", b"")]:
+            bad += 1
+            print("DIFF raw", name, "python answered", str(py)[:300])
         if py != rs:
             bad += 1
             print("DIFF raw", name, "\n  python", str(py)[:600], "\n  rust  ", str(rs)[:600])

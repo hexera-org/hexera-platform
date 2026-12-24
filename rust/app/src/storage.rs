@@ -176,15 +176,22 @@ async fn internal(
     key: &str,
     body: Option<(Vec<u8>, &str)>,
 ) -> Result<reqwest::Response, String> {
-    internal_with(method, key, &[], body).await
+    internal_with(
+        method,
+        key,
+        &[],
+        body.map(|(bytes, kind)| (bytes, Some(kind))),
+    )
+    .await
 }
 
-/// `internal` with sub-resource query parameters (`uploads`, `partNumber`, `uploadId`), signed with the rest.
+/// `internal` with sub-resource query parameters (`uploads`, `partNumber`, `uploadId`), signed with the rest; a body
+/// with no content type is sent with no Content-Type header (as minio-py sends a multipart upload's parts).
 async fn internal_with(
     method: &str,
     key: &str,
     extra: &[(&str, String)],
-    body: Option<(Vec<u8>, &str)>,
+    body: Option<(Vec<u8>, Option<&str>)>,
 ) -> Result<reqwest::Response, String> {
     let key = normalize_key(key)?;
     let s = store();
@@ -203,9 +210,10 @@ async fn internal_with(
         other => return Err(format!("no {other} to the store")),
     };
     let req = match body {
-        Some((bytes, content_type)) => req
+        Some((bytes, Some(content_type))) => req
             .header(reqwest::header::CONTENT_TYPE, content_type)
             .body(bytes),
+        Some((bytes, None)) => req.body(bytes),
         None => req,
     };
     req.send()
@@ -366,6 +374,28 @@ async fn read_range(path: &std::path::Path, start: u64, len: u64) -> Result<Vec<
     Ok(buf)
 }
 
+/// Where the bytes of an upload are: `len` bytes of a file from an offset, or held in memory.
+enum Bytes<'a> {
+    File(&'a std::path::Path, u64),
+    Held(&'a [u8]),
+}
+
+impl Bytes<'_> {
+    /// `size` bytes from `offset`.
+    async fn piece(&self, offset: u64, size: u64) -> Result<Vec<u8>, String> {
+        match self {
+            Self::File(path, start) => read_range(path, start + offset, size).await,
+            Self::Held(data) => {
+                let from = usize::try_from(offset).map_err(|e| e.to_string())?;
+                let to = usize::try_from(offset + size).map_err(|e| e.to_string())?;
+                data.get(from..to)
+                    .map(<[u8]>::to_vec)
+                    .ok_or_else(|| "a piece past the held bytes".to_owned())
+            }
+        }
+    }
+}
+
 /// `MinioStore.upload_file(local_path, object_key)` for the `len` bytes of `path` from `start`, as minio-py's
 /// `fput_object` sends them (Content-Type `application/octet-stream`): one PUT for a file of at most one part,
 /// else a multipart upload of `MIN_PART_SIZE` parts (so the stored object, its ETag included, is the one Python
@@ -376,15 +406,40 @@ pub async fn upload_range(
     start: u64,
     len: u64,
 ) -> Result<(), String> {
-    const OCTETS: &str = "application/octet-stream";
+    fput(
+        key,
+        Bytes::File(path, start),
+        len,
+        "application/octet-stream",
+    )
+    .await
+}
+
+/// `MinioStore.upload_file(local_path=tmp, object_key=key, content_type=content_type)` of a file holding `data` (as
+/// `chat_attachments._put` writes it), sent as `upload_range` sends a file: one PUT up to one part, else the
+/// multipart upload, the content type on the PUT or on the upload's initiation (`content_type or
+/// "application/octet-stream"`), which is what the stored object keeps.
+pub async fn upload_held(key: &str, data: &[u8], content_type: &str) -> Result<(), String> {
+    let content_type = if content_type.is_empty() {
+        "application/octet-stream"
+    } else {
+        content_type
+    };
+    fput(key, Bytes::Held(data), data.len() as u64, content_type).await
+}
+
+/// minio-py 7.2's `fput_object` -> `put_object` with no part size: the headers (`Content-Type` only) go on the single
+/// PUT or on `_create_multipart_upload`; each `_upload_part` carries none; `_complete_multipart_upload` sends its XML
+/// as `application/xml`; a failed step aborts the upload.
+async fn fput(key: &str, bytes: Bytes<'_>, len: u64, content_type: &str) -> Result<(), String> {
     if len <= MIN_PART_SIZE {
-        return put_bytes(key, read_range(path, start, len).await?, OCTETS).await;
+        return put_bytes(key, bytes.piece(0, len).await?, content_type).await;
     }
     let res = internal_with(
         "POST",
         key,
         &[("uploads", String::new())],
-        Some((Vec::new(), OCTETS)),
+        Some((Vec::new(), Some(content_type))),
     )
     .await?;
     let status = res.status();
@@ -403,12 +458,12 @@ pub async fn upload_range(
         let mut number = 1u32;
         while offset < len {
             let size = MIN_PART_SIZE.min(len - offset);
-            let data = read_range(path, start + offset, size).await?;
+            let data = bytes.piece(offset, size).await?;
             let res = internal_with(
                 "PUT",
                 key,
                 &[("partNumber", number.to_string()), ("uploadId", upload_id.clone())],
-                Some((data, OCTETS)),
+                Some((data, None)),
             )
             .await?;
             let etag = res
@@ -435,7 +490,7 @@ pub async fn upload_range(
             "POST",
             key,
             &[("uploadId", upload_id.clone())],
-            Some((body.into_bytes(), "application/xml")),
+            Some((body.into_bytes(), Some("application/xml"))),
         )
         .await?;
         let status = res.status();

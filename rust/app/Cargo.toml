@@ -62,6 +62,7 @@ build-graph-rs = { path = "../build-graph-rs", default-features = false }
 engineer-state-rs = { path = "../engineer-state-rs", default-features = false }
 chat-extras-view-rs = { path = "../chat-extras-view-rs", default-features = false }
 turn-rs = { path = "../turn-rs", default-features = false }
+ground-plane-rs = { path = "../ground-plane-rs", default-features = false }
 event-wire-rs = { path = "../event-wire-rs", default-features = false }
 trace-policy-rs = { path = "../trace-policy-rs", default-features = false }
 terminal-closing-rs = { path = "../terminal-closing-rs", default-features = false }

@@ -23,17 +23,15 @@
 //! `session_id` (`form-data; name="session_id"`, ASCII, at most 1024 bytes) and a file `file` (`form-data;
 //! name="file"; filename="F"`), in either order. A form with no form content type has neither (both missing, 422).
 //! Everything else is Python's, decided before anything is counted: other part names, a repeated part, a file named
-//! `session_id`, a text field named `file`, a header line past 4096 bytes (python-multipart's 400 past 4224), a body
+//! `session_id`, a text field named `file`, a header line past python-multipart's 4224 bytes (its 400), a body
 //! with no Content-Length or one past `BODY_MOST`, the request of a credential only Python reads, a file that must be
 //! read when no geometry service is deployed, and a filename holding a character Unicode 15.0 assigned (U+0CF3,
 //! U+0ECE, or past the BMP: the API image's CPython 3.11 reads `str.isprintable` with Unicode 14.0, the name rules'
 //! port with 15.0).
 //!
 //! Python's, decided after counting and before anything is written, with the count given back: a part whose
-//! ownership card_view does not read as data, a session whose attachment index is not a JSON object, a kept file
-//! past one minio-py part (5 MiB: `storage::upload_range` stores only `application/octet-stream`; a text, PDF or Word
-//! file that size is handed over before counting), a read text that cannot be stored as UTF-8 (a lone surrogate), and
-//! a geometry service that gives no answer (unreachable, refused, timed out: Python reads in process; a `read` that
+//! ownership card_view does not read as data, a session whose attachment index is not a JSON object, a read text that
+//! cannot be stored as UTF-8 (a lone surrogate), and a geometry service that gives no answer (unreachable, refused, timed out: Python reads in process; a `read` that
 //! raised in the service is the route's 500, as in Python).
 
 use std::path::Path;
@@ -47,7 +45,8 @@ use sqlx::Row;
 
 use super::to_python;
 use super::upload_step_file::{
-    FileSource, Kind, Source, Spool, content_kind, disposition, find, find_from, read,
+    FileSource, HEADER_LINE_MOST, Kind, Source, Spool, content_kind, disposition, find, find_from,
+    read,
 };
 use crate::auth::{self, Credential};
 use crate::python_api;
@@ -59,11 +58,6 @@ const TEXT_MAX_BYTES: u64 = 20 * 1024 * 1024;
 const MAX_PER_SESSION: usize = 30;
 /// The largest body read here: a file past `TEXT_MAX_BYTES` is refused as Python refuses it; a larger body is Python's.
 const BODY_MOST: u64 = TEXT_MAX_BYTES + 4 * 1024 * 1024;
-/// minio-py's `MIN_PART_SIZE`: a file of at most this many bytes is stored with one PUT (`storage::put_bytes`).
-const ONE_PART: usize = 5 * 1024 * 1024;
-/// The longest part header line read here: python-multipart refuses one past 4224 bytes (`MultipartParseError`,
-/// FastAPI's 400 before the credential), so a longer one is Python's.
-const HEADER_LINE_MOST: usize = 4096;
 /// The read of a file the service bounds itself (a PDF's 15 s, a picture's pixel cap): this only catches a hang.
 const READ_WITHIN_S: u64 = 600;
 
@@ -337,9 +331,7 @@ pub async fn handle(req: Request) -> Response {
         return hand_over(&asked, spool).await;
     }
     let reading = reading_of(&data);
-    if matches!(reading, Reading::Service)
-        && (!crate::geometry::configured() || (!is_image(&data) && data.len() > ONE_PART))
-    {
+    if matches!(reading, Reading::Service) && !crate::geometry::configured() {
         return hand_over(&asked, spool).await;
     }
 
@@ -689,9 +681,6 @@ async fn accept(
         Reading::Refused(status, line) => return refused(status, line),
         Reading::Service => read_on_service(data, path, start).await?,
     };
-    if got.data.len() > ONE_PART {
-        return Err(Fail::Python("a kept picture past one minio-py part".into()));
-    }
     let aid = new_id()?;
     let fallback = if got.kind == KIND_IMAGE {
         "pasted.png"
@@ -701,10 +690,11 @@ async fn accept(
     let shown = chat_attachment_rules_rs::port::clean_name(json!(filename), fallback.to_owned())?;
     let entry = entry_for(&aid, &shown, &got, sid);
     let file_key = object_key(sid, &aid, "file");
-    crate::storage::put_bytes(&file_key, got.data.clone(), &got.mime).await?;
+    // `_put`: a kept file past one minio-py part (5 MiB) goes up in parts, its content type on the upload
+    crate::storage::upload_held(&file_key, &got.data, &got.mime).await?;
     let text_key = (got.kind == KIND_TEXT).then(|| object_key(sid, &aid, "text.txt"));
     if let Some(key) = &text_key {
-        crate::storage::put_bytes(key, got.text.clone(), "text/plain; charset=utf-8").await?;
+        crate::storage::upload_held(key, &got.text, "text/plain; charset=utf-8").await?;
     }
 
     // the entry under the session row lock (`add_attachment`): the run may have started, or another file filled the

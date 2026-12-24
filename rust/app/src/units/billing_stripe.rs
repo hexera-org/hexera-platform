@@ -58,7 +58,7 @@ fn extra_credit_pack() -> Result<(String, i64), String> {
     } else {
         amount
     };
-    let credits = super::int_env_value(&amount)?;
+    let credits = crate::python_api::py_int(&amount)?;
     let price = optional_env("STRIPE_PRICE_EXTRA_CREDITS", "");
     Ok((py_compat::strip(&price).to_owned(), credits))
 }

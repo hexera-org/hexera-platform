@@ -16,8 +16,8 @@ back on its hand-over after resolving.
 Never answered by Rust: none (2026-12-24).
 
 Rust only under GS: `POST /api/v1/chat/attachments` (without GEOMETRY_SERVICE_URL Rust answers only the refusals made
-before any read: form 422, 404, 409, 30-file 422, empty, sizes, kind; files to read, other form shapes, Unicode 15.0
-names and files past 5 MiB are Python's), `GET .../check`, plan-sizes, thickness, `builds/{n}/grid-surface`,
+before any read: form 422, 404, 409, 30-file 422, empty, sizes, kind; files to read, other form shapes and Unicode 15.0
+names are Python's), `GET .../check`, plan-sizes, thickness, `builds/{n}/grid-surface`,
 `upload/direct/{id}/finalize`, `upload/step-file` (single file part; assembly `parts` stays Python), `POST .../check/retry`
 (decided in Rust; the writes and the check served through the service: retry_scout, restart_naming, stage_check),
 the part check's bookkeeping and Opus's reopen (chat message before the plan step, history, engineer poll).

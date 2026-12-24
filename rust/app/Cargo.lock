@@ -3516,6 +3516,7 @@ dependencies = [
  "geometry-units-rs",
  "getrandom 0.3.4",
  "goog4-rs",
+ "ground-plane-rs",
  "held-payload-rs",
  "hmac",
  "hyper",

@@ -15,8 +15,9 @@
 //! `application/x-www-form-urlencoded` form, a multipart content type with other parameters, quotes or a boundary
 //! outside those characters, no `Content-Length` or one past the size limit (so Python's own 413 stays Python's),
 //! more than one part (the assembly's `parts`, text fields, a second file), a part named `parts`, a text field, a
-//! name or filename with a quote or a backslash, other part headers, repeated headers, LF line ends, a preamble or
-//! epilogue, a missing close, and a content holding the delimiter.
+//! name or filename with a quote or a backslash, other part headers, repeated headers, a header line past
+//! python-multipart's 4224 bytes (its 400), LF line ends, a preamble or epilogue, a missing close, and a content
+//! holding the delimiter.
 
 use std::path::PathBuf;
 
@@ -33,6 +34,12 @@ use super::upload_finalize::{
 use super::{MAX_FILE_BYTES, STORE_DOWN, checked_name, quota_refusal, to_python};
 use crate::auth::{self, Credential, Principal};
 use crate::python_api::{self, json as respond};
+
+/// python-multipart 0.0.31's `DEFAULT_MAX_HEADER_SIZE` (4096 + 128), which Starlette's parser keeps: a part header
+/// line (its name, the colon, the spaces after it and its value, as `advance_header_size` counts them; here the whole
+/// line, as the one shape read has one space and no blank around the value) past it raises `MultipartParseError`,
+/// FastAPI's 400 "There was an error parsing the body". Such a form is Python's.
+pub(super) const HEADER_LINE_MOST: usize = 4096 + 128;
 
 /// The read-back and check of an upload of up to the size limit ran with no bound in process: only a hang ends it.
 const UPLOAD_CHECK_WITHIN_S: u64 = 3600;
@@ -240,6 +247,9 @@ pub(super) fn parse<S: Source + ?Sized>(boundary: &[u8], src: &S) -> std::io::Re
         };
         let line = &head[pos..pos + eol];
         pos += eol + 2;
+        if line.len() > HEADER_LINE_MOST {
+            return Ok(Form::Python);
+        }
         if line.is_empty() {
             break;
         }
@@ -616,6 +626,51 @@ mod tests {
         let two = b"--ab\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.step\"\r\n\r\nx\r\n--ab\r\n\
                     Content-Disposition: form-data; name=\"parts\"; filename=\"b.step\"\r\n\r\ny\r\n--ab--";
         assert_eq!(parse(b"ab", &two[..]).expect("read"), Form::Python);
+    }
+
+    /// python-multipart 0.0.31 (the venv's) reads a part header line of 4223 and 4224 bytes and raises
+    /// "Maximum header size exceeded" at 4225, a Content-Type line or a Content-Disposition line alike, however the
+    /// body is cut into chunks: the first two are read here, the third is Python's (its 400).
+    #[test]
+    fn header_lines_up_to_python_multiparts_limit() {
+        for (len, read_here) in [(4223, true), (4224, true), (4225, false)] {
+            let ct = [
+                b"Content-Type: application/octet-stream; pad=".as_slice(),
+                &b"x".repeat(len - 44),
+            ]
+            .concat();
+            let cd = [
+                b"Content-Disposition: form-data; name=\"file\"; filename=\"".as_slice(),
+                &b"p".repeat(len - 61),
+                b".step\"",
+            ]
+            .concat();
+            assert_eq!((ct.len(), cd.len()), (len, len));
+            let with_type = [
+                b"--ab\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.step\"\r\n"
+                    .as_slice(),
+                &ct,
+                b"\r\n\r\nxyz\r\n--ab--\r\n",
+            ]
+            .concat();
+            let named = [b"--ab\r\n".as_slice(), &cd, b"\r\n\r\nxyz\r\n--ab--\r\n"].concat();
+            for (body, filename) in [
+                (with_type, "a.step".to_owned()),
+                (named, format!("{}.step", "p".repeat(len - 61))),
+            ] {
+                let start = find(&body, b"xyz").expect("content") as u64;
+                let want = if read_here {
+                    Form::File {
+                        filename,
+                        start,
+                        end: start + 3,
+                    }
+                } else {
+                    Form::Python
+                };
+                assert_eq!(parse(b"ab", &body[..]).expect("read"), want, "{len}");
+            }
+        }
     }
 
     /// Every multipart case `rust/tools/check_validation.py` had FastAPI judge (`*-multipart.json` beside the cases

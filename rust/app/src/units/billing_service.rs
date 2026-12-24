@@ -79,7 +79,7 @@ fn read_plans() -> Result<Value, String> {
     }
     // int(optional_env("EXTRA_CREDITS_AMOUNT", "1000") or "1000"): an empty setting reads as 1000
     let amount = optional_env("EXTRA_CREDITS_AMOUNT", "1000");
-    let per_pack = int_env_value(if amount.is_empty() { "1000" } else { &amount })?;
+    let per_pack = python_api::py_int(if amount.is_empty() { "1000" } else { &amount })?;
     let extra_price = optional_env("STRIPE_PRICE_EXTRA_CREDITS", "");
     let enabled = billing_enabled();
     Ok(json!({
@@ -90,13 +90,6 @@ fn read_plans() -> Result<Value, String> {
             "purchasable": enabled && !py_compat::strip(&extra_price).is_empty() && per_pack > 0,
         },
     }))
-}
-
-fn int_env_value(text: &str) -> Result<i64, String> {
-    text.trim()
-        .replace('_', "")
-        .parse::<i64>()
-        .map_err(|_| format!("ValueError: invalid literal for int() with base 10: '{text}'"))
 }
 
 fn iso(t: DateTime<Utc>) -> String {

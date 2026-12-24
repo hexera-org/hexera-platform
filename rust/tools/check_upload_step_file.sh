@@ -7,12 +7,13 @@
 # uploaded bytes (`upload_check`, the bytes as its body) and for the scout (`start_scout`).
 # Uploads: a STEP (unit declared), an STL from a caller with no organisation, a 6.8 MB STL (stored in two parts, as
 # minio-py stores it), an empty file, a non-geometry file, refused names, a file named without an extension, a form
-# with no `file` part, a JSON body; and three requests the front door leaves to Python (a form with a text field
-# too, LF line ends, a body past the size limit: Python's 413).
+# with no `file` part, a JSON body, part header lines of 4223 and 4224 bytes; and five requests the front door leaves to
+# Python (part header lines of 4225 bytes, python-multipart's 400; a form with a text field too, LF line ends, a body
+# past the size limit: Python's 413).
 # Compared per step: status and body (ids numbered by first appearance), the rows written (chat_sessions,
 # geometry_sources, geometry_interpretations, source_object_cleanups, all columns but their timestamps), every stored
 # source object (size, ETag, Content-Type, sha256 of its bytes), the session's stored check markers (clock fields
-# blanked) and the Celery messages queued in Redis. Then the requests left to Python must be exactly the three.
+# blanked) and the Celery messages queued in Redis. Then the requests left to Python must be exactly the five.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -84,6 +85,18 @@ def form(parts, eol=b"\r\n"):
 
 MP = f"multipart/form-data; boundary={BND}"
 OCT = "application/octet-stream"
+
+
+def padded(line):
+    """A part content type whose header line (`Content-Type: ...`) is `line` bytes long."""
+    return "application/octet-stream; pad=" + "x" * (line - 44)
+
+
+def named(line):
+    """A filename whose header line (`Content-Disposition: form-data; name="file"; filename="..."`) is `line` bytes."""
+    return "p" * (line - 61) + ".step"
+
+
 # (label, user, content type, body or ("file", path) for the huge one)
 STEPS = [
     ("a STEP (unit declared: interpretation)", U, MP, form([("file", "Plate v2.STEP", OCT, STEP)])),
@@ -100,6 +113,12 @@ STEPS = [
     ("no `file` part (422)", U, MP, form([("upload", "x.step", OCT, STEP)])),
     ("a JSON body (422)", U, "application/json", b'{"file": "x.step"}'),
     ("no credential header, empty form (dev-user, 422)", None, MP, form([("other", "x.step", OCT, b"x")])),
+    # a part header line at, below and past python-multipart's 4224 bytes (past it: Python's 400)
+    ("a Content-Type line of 4223 bytes", NOBODY, MP, form([("file", "pad.step", padded(4223), STEP)])),
+    ("a Content-Type line of 4224 bytes", NOBODY, MP, form([("file", "pad.step", padded(4224), STEP)])),
+    ("a Content-Disposition line of 4224 bytes", NOBODY, MP, form([("file", named(4224), OCT, STEP)])),
+    ("LEFT: a Content-Type line of 4225 bytes (400)", NOBODY, MP, form([("file", "pad.step", padded(4225), STEP)])),
+    ("LEFT: a Content-Disposition line of 4225 bytes (400)", NOBODY, MP, form([("file", named(4225), OCT, STEP)])),
     # left to Python, by shape or size
     ("LEFT: a text field beside the file", U, MP, form([("file", "plate.step", OCT, STEP), ("note", None, None, b"hi")])),
     ("LEFT: LF line ends", U, MP, form([("file", "plate.step", OCT, STEP)], eol=b"\n")),

@@ -44,8 +44,9 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port)))
         .await
         .expect("binding the port");
-    let listener = listener.tap_io(|tcp| {
-        let _ = tcp.set_nodelay(true);
+    // (a connection the front door may drop unanswered, as Python drops some WebSocket handshakes: original::Cuttable)
+    let listener = original::Cuttable(listener).tap_io(|io| {
+        let _ = io.tcp().set_nodelay(true);
     });
     let serving = axum::serve(
         listener,

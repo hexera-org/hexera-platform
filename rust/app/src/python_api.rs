@@ -415,14 +415,29 @@ pub fn optional_env(name: &str, default: &str) -> String {
     }
 }
 
-/// Python `str.strip()` whitespace.
-fn py_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+/// CPython 3.12's `_PyUnicode_TransformDecimalAndSpaceToASCII`, which `int()` and `float()` run first: ASCII kept
+/// as it is (so `\x1c`-`\x1f` stay, unlike `str.strip`), a non-ASCII space made `' '`, a decimal digit of any script
+/// made its ASCII digit; None where any other character stands (CPython cuts the text there and refuses it).
+fn py_number_ascii(s: &str) -> Option<String> {
+    s.chars()
+        .map(|c| match c {
+            _ if c < '\u{7f}' => Some(c),
+            // (Rust's `char::is_whitespace` names the same non-ASCII characters as Python's `str.isspace`)
+            _ if c.is_whitespace() => Some(' '),
+            _ => ground_plane_rs::port::digit(c).map(|d| char::from(b'0' + d)),
+        })
+        .collect()
+}
+
+/// The spaces `int()` and `float()` strip once the text is ASCII (`Py_ISSPACE`): never `\x1c`-`\x1f`.
+fn py_number_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r')
 }
 
 /// The text Python's `float()` / `int()` accept, without `_` (only between digits) and outer spaces.
 fn py_number_text(s: &str) -> Option<String> {
-    let t = s.trim_matches(py_space);
+    let ascii = py_number_ascii(s)?;
+    let t = ascii.trim_matches(py_number_space);
     let b = t.as_bytes();
     let ok = b.iter().enumerate().all(|(i, &c)| {
         c.is_ascii()
@@ -436,19 +451,36 @@ fn py_number_text(s: &str) -> Option<String> {
 
 /// `float(optional_env(name, default))`; `Err` with Python's message where it raises.
 pub fn float_env(name: &str, default: &str) -> Result<f64, String> {
-    let raw = optional_env(name, default);
-    py_number_text(&raw)
+    py_float(&optional_env(name, default))
+}
+
+/// `float(raw)` of a `str`; `Err` with Python's message where it raises.
+fn py_float(raw: &str) -> Result<f64, String> {
+    py_number_text(raw)
         .and_then(|t| t.parse::<f64>().ok())
-        .ok_or_else(|| format!("ValueError: could not convert string to float: '{raw}'"))
+        .ok_or_else(|| {
+            format!(
+                "ValueError: could not convert string to float: {}",
+                py_compat::repr_str(raw)
+            )
+        })
 }
 
 /// `int(optional_env(name, default))`; `Err` with Python's message where it raises.
 pub fn int_env(name: &str, default: &str) -> Result<i64, String> {
-    let raw = optional_env(name, default);
-    py_number_text(&raw)
+    py_int(&optional_env(name, default))
+}
+
+/// `int(raw)` (base 10) of a `str`; `Err` with Python's message (`%.200R`) where it raises, and where the value
+/// does not fit 64 bits.
+pub fn py_int(raw: &str) -> Result<i64, String> {
+    py_number_text(raw)
         .filter(|t| !t.contains(['.', 'e', 'E']) && !t.to_ascii_lowercase().contains("inf"))
         .and_then(|t| t.parse::<i64>().ok())
-        .ok_or_else(|| format!("ValueError: invalid literal for int() with base 10: '{raw}'"))
+        .ok_or_else(|| {
+            let repr: String = py_compat::repr_str(raw).chars().take(200).collect();
+            format!("ValueError: invalid literal for int() with base 10: {repr}")
+        })
 }
 
 /// The running Python API, for glue that hands a request it does not answer back to it.
@@ -460,6 +492,80 @@ pub fn set_original(o: crate::original::Original) {
 
 pub fn original() -> Option<crate::original::Original> {
     ORIGINAL.get().cloned()
+}
+
+#[cfg(test)]
+mod number_tests {
+    use super::{py_float, py_int};
+
+    /// `int(s)` and `float(s)` as the venv's CPython 3.12.14 answers them: `\x1c`-`\x1f` are not their spaces
+    /// (though `str.strip` strips them), every other space Python names is, and any script's decimal digits count.
+    #[test]
+    fn int_and_float_read_text_as_cpython_does() {
+        let int_err = |s: &str| format!("ValueError: invalid literal for int() with base 10: {s}");
+        let float_err = |s: &str| format!("ValueError: could not convert string to float: {s}");
+        for (text, int_says, float_says) in [
+            (" 5\x1c", Err(r"' 5\x1c'"), Err(r"' 5\x1c'")),
+            ("\x1c5", Err(r"'\x1c5'"), Err(r"'\x1c5'")),
+            ("5\x1f", Err(r"'5\x1f'"), Err(r"'5\x1f'")),
+            (" 2.5\x1e", Err(r"' 2.5\x1e'"), Err(r"' 2.5\x1e'")),
+            ("\x1f2.5", Err(r"'\x1f2.5'"), Err(r"'\x1f2.5'")),
+            ("5\x1d", Err(r"'5\x1d'"), Err(r"'5\x1d'")),
+            (" 5 ", Ok(5), Ok(5.0)),
+            ("\t-5\n", Ok(-5), Ok(-5.0)),
+            ("\x0b+5\x0c", Ok(5), Ok(5.0)),
+            ("\u{a0}5\u{3000}", Ok(5), Ok(5.0)),
+            ("\u{85}5", Ok(5), Ok(5.0)),
+            ("\u{2028}5\u{2029}", Ok(5), Ok(5.0)),
+            ("1_0", Ok(10), Ok(10.0)),
+            ("1__0", Err("'1__0'"), Err("'1__0'")),
+            ("_1", Err("'_1'"), Err("'_1'")),
+            ("\u{665}\u{660}", Ok(50), Ok(50.0)),
+            ("\u{ff15}", Ok(5), Ok(5.0)),
+            ("\u{180e}5", Err(r"'\u180e5'"), Err(r"'\u180e5'")),
+            ("\u{200b}5", Err(r"'\u200b5'"), Err(r"'\u200b5'")),
+            ("5\x7f", Err(r"'5\x7f'"), Err(r"'5\x7f'")),
+            ("1e3", Err("'1e3'"), Ok(1000.0)),
+            ("1.5", Err("'1.5'"), Ok(1.5)),
+            ("1\u{a0}2", Err(r"'1\xa02'"), Err(r"'1\xa02'")),
+            ("0x10", Err("'0x10'"), Err("'0x10'")),
+        ] {
+            assert_eq!(py_int(text), int_says.map_err(int_err), "int({text:?})");
+            assert_eq!(
+                py_float(text),
+                float_says.map_err(float_err),
+                "float({text:?})"
+            );
+        }
+        assert_eq!(py_float("inf"), Ok(f64::INFINITY));
+        assert_eq!(py_float("-Infinity"), Ok(f64::NEG_INFINITY));
+        assert!(py_float("nan").is_ok_and(f64::is_nan));
+        for word in ["inf", "-Infinity", "nan"] {
+            assert_eq!(py_int(word), Err(int_err(&format!("'{word}'"))));
+        }
+        // `int()` cuts its message's repr at 200 characters (`%.200R`); `float()` does not
+        let long = format!("\u{e9}{}", "9".repeat(250));
+        assert_eq!(
+            py_int(&long),
+            Err(int_err(&format!("'\u{e9}{}", "9".repeat(198))))
+        );
+        assert_eq!(py_float(&long), Err(float_err(&format!("'{long}'"))));
+    }
+
+    /// The non-ASCII characters `str.isspace` names in CPython 3.12.14 (every one of them, listed by the venv's
+    /// Python) are the ones `char::is_whitespace` names, which `py_number_ascii` relies on.
+    #[test]
+    fn non_ascii_spaces_are_pythons() {
+        let python: [u32; 19] = [
+            0x85, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
+            0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
+        ];
+        let rust: Vec<u32> = ('\u{80}'..=char::MAX)
+            .filter(|c| c.is_whitespace())
+            .map(u32::from)
+            .collect();
+        assert_eq!(rust, python);
+    }
 }
 
 #[cfg(test)]

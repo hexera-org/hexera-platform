@@ -7,14 +7,14 @@
 # text included). Before each ask the session is written at random: its run (none, one going, one ended), its words
 # (Opus's route set or plain), its attachment index (none, a few, 29, 30, not an object). Files are made here: JPEG,
 # PNG (RGB, RGBA, P with transparency, L, LA, 16-bit), WEBP (lossy, lossless with alpha), GIF, BMP, EXIF-rotated and
-# CMYK JPEGs, a broken PNG, a pixel bomb, a picture past 10 MB, a noise picture whose re-encoding passes one minio-py
-# part, PDFs with and without text, locked, long and broken, Word files (with text, empty, no body, broken zips),
+# CMYK JPEGs, a broken PNG, a pixel bomb, a picture past 10 MB, files kept past one minio-py part (a noise picture's
+# re-encoding, text and CSV of 2 to 4 parts, a Word file and a PDF with text past 5 MiB: multipart uploads), PDFs with and without text, locked, long and broken, Word files (with text, empty, no body, broken zips),
 # text (plain, BOM, unicode, CSV, Markdown, past 40000 characters, a saved email, blank, binary, SVG, HTML), files
 # past 5 MB and past 20 MB, the empty file; names odd and plain; malformed and odd forms; callers by header (the
 # owner, a colleague in the same organisation, another tenant), by API key (no plan, team plan) and none. The same
 # request goes to the Python API alone and to the Rust front door, the state put back between the two: status and
 # body (attachment ids numbered), the session's row (its index with ids numbered and the new entries' clock blanked,
-# whether updated_at moved), every object under the session's attachments folder (size, content type, sha256), the
+# whether updated_at moved), every object under the session's attachments folder (size, content type, sha256, ETag), the
 # API keys' last use and the rate limiter's counts must be the same. Then a second Rust front door with no geometry
 # service deployed answers NOGS_ROUNDS asks (it reads no file: those go to Python before counting), and a third whose
 # service is down DOWN_ROUNDS (a file to read goes to Python after counting, the count given back). The tally says how
@@ -189,8 +189,33 @@ FILES = {
     "text past 5 MB": b"a" * (5 * MiB + 1), "text at 5 MB": b"b" * (5 * MiB), "text past 20 MB": b"c" * (20 * MiB + 1),
     "text past 20 MB by 9": b"d" * (20 * MiB + 9), "empty": b"",
 }
-BIG = ["png noise (re-encoding past one part)"]
-NOISE = noise_png(1568, 1568)  # 9.8 MB: under 10 MB sent, past 5 MiB kept
+def docx_big():
+    """A Word file past one minio-py part (kept as sent): its text plus 6 MiB of noise stored, not deflated."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>Big bore notes</w:t></w:r></w:p></w:body></w:document>")
+        z.writestr("word/media/noise.bin", random.Random(7).randbytes(6 * MiB))
+    return out.getvalue()
+
+
+def pdf_big():
+    """A PDF with text past one minio-py part (kept as sent): a 6 MiB stream of noise beside its page."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import DecodedStreamObject
+    w = PdfWriter(clone_from=PdfReader(io.BytesIO(pdf("Big fillet notes"))))
+    noise = DecodedStreamObject()
+    noise.set_data(random.Random(8).randbytes(6 * MiB))
+    w._add_object(noise)
+    out = io.BytesIO()
+    w.write(out)
+    return out.getvalue()
+
+
+# every file here is kept past one minio-py part (5 MiB), so the store gets it as a multipart upload
+BIG = {"png noise (re-encoding past one part)": noise_png(1568, 1568),  # 9.8 MB: under 10 MB sent, past 5 MiB kept
+       "text past 10 MB (3 parts)": b"e" * (10 * MiB + 7), "text past 15 MB (4 parts)": b"f" * (15 * MiB + 1),
+       "csv past 5 MB": b"d,s\n" + b"20,2\n" * (MiB + 7), "docx past 5 MB": docx_big(), "pdf with text past 5 MB": pdf_big()}
 
 
 # ------------------------------------------------------------------------------------------------------- the forms
@@ -207,13 +232,15 @@ def form(parts, eol=b"\r\n", close=True):
 MP = f"multipart/form-data; boundary={BND}"
 NAMES = ["shot.png", "Bore detail.JPG", "spec sheet (rev B).pdf", "notes.md", "W\u00e4rmetauscher \u2713.png", "\u65e5\u672c.txt",
          "", "   ", "zero\u200bwidth.png", "x" * 150 + ".png", "dir/sub/name.txt", "mail.eml", "a\u202eexe.txt",
-         "\U0001fae8 bore.png", "\U0001f600 face.jpg", "kannada\u0cf3.txt", "x" * 4300 + ".png", "y" * 4000 + ".png"]
+         "\U0001fae8 bore.png", "\U0001f600 face.jpg", "kannada\u0cf3.txt", "x" * 4300 + ".png", "y" * 4000 + ".png",
+         # the file part's Content-Disposition line at python-multipart's 4224 bytes and one past (its 400)
+         "z" * 4164 + ".png", "z" * 4165 + ".png"]
 
 
 def ask_of(sid, now):
     """One request at random: (label, caller, content type, body, sid shown)."""
-    fk = r.choice(list(FILES) + BIG * 2)
-    data = NOISE if fk in BIG else FILES[fk]
+    fk = r.choice(list(FILES) + list(BIG) * 2)
+    data = BIG[fk] if fk in BIG else FILES[fk]
     name = r.choice(NAMES)
     ctype = r.choice([None, "application/octet-stream", "image/png", "text/plain"])
     sid_text = sid
@@ -290,7 +317,9 @@ def objects(sid, seen):
     for o in sorted(store.list_objects(BUCKET, prefix=f"sessions/{sid}/attachments/", recursive=True), key=lambda o: o.object_name):
         st = store.stat_object(BUCKET, o.object_name)
         data = store.get_object(BUCKET, o.object_name).read()
-        out[numbered(o.object_name, seen)] = [st.size, st.content_type, hashlib.sha256(data).hexdigest()]
+        # (the ETag is the store's own: an MD5 for one PUT, the MD5 of the parts' MD5s and their count for a multipart
+        # upload, so it differs unless the parts were cut alike)
+        out[numbered(o.object_name, seen)] = [st.size, st.content_type, hashlib.sha256(data).hexdigest(), st.etag]
     return out
 
 

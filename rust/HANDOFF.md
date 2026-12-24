@@ -78,7 +78,9 @@ step at a time through `rust/capped.sh`).
      fea_view, unit_suggestion - are still Python and are units to port). POST /api/v1/upload/step-file is in Rust the same
      way (upload_check, streamed to the service with geometry::call_raw; Rust reads one multipart shape, the single
      file part browsers and HTTP libraries send, and leaves every other shape, assembly `parts` included, to Python;
-     check_upload_step_file.sh: 16 steps identical, objects and ETags included; check_validation.sh judges 528
+     check_upload_step_file.sh: 21 steps identical, objects and ETags included, 5 left to Python as expected; a part
+     header line past python-multipart 0.0.31's 4224 bytes is Python's 400 (`upload_step_file::HEADER_LINE_MOST`, also
+     used by chat attachments); check_validation.sh judges 528
      multipart forms). Rust does not leave the empty JOBS_DIR/<session_id>/ folder Python's route leaves. Deploy notes for the service: upload_evidence is bounded at 3600 s; if the service
      cannot be reached for start_scout the upload still stands (as in process) but no pending marker is written. GET .../check/parts waits for the intake agent (step 3): it writes the reply owed. Putting the service in the worker image and deploying it is a human's step.
   3. The agents over rust/model-inference (ADR-004: plain Rust state machines): the intake agent first (chat
@@ -102,8 +104,9 @@ step at a time through `rust/capped.sh`).
   check_api_keys gated/text). `auth::compare_raises` remains only for a `USER_TOKEN_SECRET` that is not UTF-8 (Python
   cannot make the signature: its 500); units that decide with `left_to_python` hand those over, the others
   (auth_session, admin, counted 422s) do not (a misconfiguration; check_api_keys rawsecret). A socket handshake with a
-  header byte past 0x7F is dropped by uvicorn's websockets with no answer; `plain_handshake` hands it over and the proxy
-  answers 502 (open: `original.rs` would have to drop the client).
+  header byte past 0x7F is dropped by uvicorn's websockets with no answer; `plain_handshake` hands it over and, when Python
+  sends not one byte back, the front door drops the client unanswered too (`original::Cuttable`, `cut(peer)` from
+  `websocket()`; check_chat_stream.sh / check_job_stream.sh `handshake-latin1*` assert Python's own no-answer).
 
 ## Merging main into this branch
 
@@ -156,6 +159,17 @@ Open differences found by the socket work (2026-12-23), for the lift:
   check_redis_pool.sh, check_redis_tls.sh (10 phases, clients and front door), the parse table in redis_client/tests.rs.
   Left (module doc): a server's close seen through the connection task, whole-reply timeouts, the broker's PING at
   checkout only, webpki vs OpenSSL certificate rules, no 10-connection cap on the broker pool.
+- Env numbers (python_api `int_env`/`float_env`) read text as CPython 3.12's `int()`/`float()`:
+  `_PyUnicode_TransformDecimalAndSpaceToASCII` (any script's decimal digits, non-ASCII spaces), then only the six ASCII
+  spaces stripped (never `\x1c`-`\x1f`), the repr in the message (`%.200R` for int); `number_tests` holds 24 cases
+  from the venv's CPython. Left: an int past 64 bits is an Err (Python reads it); a non-UTF-8 value reads with U+FFFD
+  (only the message differs).
+- `storage::upload_held(key, data, content_type)` stores held bytes as `MinioStore.upload_file` does (minio-py 7.2.11
+  `fput_object`: one PUT up to 5 MiB, else 5 MiB parts, the content type on the PUT or the initiate, parts with none,
+  a failed step aborting). Left: a complete-multipart answered 200 with an `<Error>` body is a failure here and
+  success to minio-py (carried from `upload_range`).
+- uvicorn hands any request with `Connection: upgrade` + `Upgrade: websocket` to websockets whatever the route;
+  Rust-answered HTTP routes answer it as plain HTTP, and `original::is_websocket` reads `Upgrade` alone.
 - Escaped paths (`%2F` and the rest) on both sockets go to Python (Starlette matches the decoded path); the HTTP units
   decode their parameters as Python does (check_open_diffs.sh: 96 escaped requests agree).
 - Refunds (rate_limit.rs): Python never refunds. A refund now gives back only the keys `enforce` incremented, through a Lua
