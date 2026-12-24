@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/render/mesh_report.py",
-  "files": 17,
-  "fingerprint": "396ba269bde074a0",
+  "files": 18,
+  "fingerprint": "c7a6bd14f4dc3bff",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
@@ -16,8 +16,9 @@
     "src/meshpipeline/contracts/solver_limits.py": "d44b0571bdcbc330efeb947f3160e6f43d7a456c56391a5401d6f6ba95e7adf9",
     "src/meshpipeline/contracts/stage_words.py": "fb06200224192736b4192a933ef59f4988d8c376bc48da3dfdb3f6b6bfd006cf",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/mesh_requirements.py": "b4320fc6904160dbf567d80c5bd77e064b6aff909200ea5d034b43b5144e9415",
+    "src/meshpipeline/engines/mesh_requirements.py": "13a1f1cca03cbd23b04fcb901b3a558ba6751237a1c100d7162b8f33eb89335a",
     "src/meshpipeline/engines/notes_question.py": "8cf55573ec1fdd0e86e9aff7a84487005867e739277525c5d15054ed5a1c43d2",
+    "src/meshpipeline/engines/notes_rules.py": "055d8f8a809c3cc446b6defcc058958373feb7e8a5deef56ecedeef44dc6d1ae",
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
     "src/meshpipeline/render/mesh_report.py": "34454564af4dbd4e5bedbad9c539704522b8952e18d41dda22c933808bd5fcd0"
   },
@@ -73,6 +74,7 @@
     "src/meshpipeline/engines/__init__.py",
     "src/meshpipeline/engines/mesh_requirements.py",
     "src/meshpipeline/engines/notes_question.py",
+    "src/meshpipeline/engines/notes_rules.py",
     "src/meshpipeline/render/__init__.py"
   ],
   "runtime": {

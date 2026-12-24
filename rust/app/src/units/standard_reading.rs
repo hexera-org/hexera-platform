@@ -11,9 +11,15 @@
 //! is no reading, and the words are saved unread. An answer whose arguments are malformed is still the reading
 //! (Python keeps it: the page's lines then say it was not read).
 //!
-//! Kept in Python: the page's lines for a read standard (`MS.understood`, the reader's whole rules engine,
-//! engines/mesh_requirements.check), which `tenant_scope::standard_view` asks the geometry service for. Used only
-//! when `crate::models::ready()`; otherwise the geometry service reads the words as before.
+//! The page's lines for a read standard (`MS.understood`: the reader's rules engine, engines/notes_rules.check, and
+//! the standard's lines, engines/standard_lines) are standard-lines-rs over notes-rules-rs (`understood`), drawn
+//! here whenever the model layer is installed; otherwise the geometry service reads the words and draws the lines
+//! as before. Lines Rust cannot draw exactly are not drawn here (`Drawn::Python`), decided from the reading alone:
+//! arguments nested deeper than `DEPTH` (Python's own recursion limit is near 1000 and moves with its stack) and
+//! arguments holding U+10F800..U+10FFFF, raw or escaped (the notes ports carry lone surrogates there). Lines that
+//! carry a lone surrogate from the arguments are Python's 500 (its response cannot encode them): `held` says so.
+//!
+//! Used only when `crate::models::ready()`; otherwise the geometry service reads the words as before.
 
 use model_inference::router::RoundRequest;
 use notes_question_rs::port as question;
@@ -132,4 +138,95 @@ async fn read_at_save(text: &str, user_id: &str) -> Result<Option<Value>, String
         "arguments": args,
         "read_at": chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S+00:00").to_string(),
     })))
+}
+
+/// How deep a reading's arguments may nest for Rust to draw its lines (Python reads them to about 1000 deep).
+const DEPTH: usize = 400;
+/// The stack the lines are drawn on: a release build reads past 2,000 levels on 8 MiB.
+const STACK: usize = 32 << 20;
+
+/// The page's lines for a read standard, or why Rust does not draw them.
+pub enum Drawn {
+    /// `MS.understood(text, reading)`: lines holding a stand-in for a lone surrogate are Python's 500 (`held`).
+    Lines(Value),
+    /// Not drawn exactly here: the geometry service's, or Python's, to draw.
+    Python,
+}
+
+/// Whether a text holds a stand-in for a lone surrogate (or U+10F800..U+10FFFF itself).
+pub fn held_in(text: &str) -> bool {
+    held(text)
+}
+
+/// The deepest `[`/`{` nesting of a JSON text, strings aside.
+fn depth(text: &str) -> usize {
+    let (mut d, mut most, mut in_str, mut esc) = (0usize, 0usize, false, false);
+    for c in text.chars() {
+        match (in_str, esc, c) {
+            (true, true, _) => esc = false,
+            (true, false, '\\') => esc = true,
+            (true, false, '"') => in_str = false,
+            (true, ..) => {}
+            (false, _, '"') => in_str = true,
+            (false, _, '[' | '{') => {
+                d += 1;
+                most = most.max(d);
+            }
+            (false, _, ']' | '}') => d = d.saturating_sub(1),
+            _ => {}
+        }
+    }
+    most
+}
+
+/// Whether a JSON text escapes a high surrogate of U+10F800..U+10FFFF (`\udbfe`, `\udbff`).
+fn escapes_held(text: &str) -> bool {
+    let low = text.to_ascii_lowercase();
+    low.contains("\\udbfe") || low.contains("\\udbff")
+}
+
+/// `MS.understood(text, reading)` for a stored or new reading with words (`view_of`'s `read`).
+pub fn understood(text: &str, reading: &Value) -> Result<Drawn, String> {
+    let args = reading
+        .get("arguments")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if depth(args) > DEPTH || held(args) || escapes_held(args) {
+        return Ok(Drawn::Python);
+    }
+    // on a thread of its own with a stack of `STACK` (a tokio worker's 2 MiB is near its end for arguments a
+    // thousand deep in a debug build); a carried lone surrogate lives for this call only
+    let (text, reading) = (text.to_owned(), reading.clone());
+    let drawn = std::thread::Builder::new()
+        .name("standard-lines".into())
+        .stack_size(STACK)
+        .spawn(move || {
+            let _call = turn_rs::port::carry::call();
+            standard_lines_rs::port::app::understood(&text, &reading)
+        })
+        .map_err(|e| e.to_string())?
+        .join()
+        .map_err(|_| "meshing standard: drawing the lines failed".to_owned())??;
+    Ok(Drawn::Lines(json!(drawn)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn readings_rust_does_not_draw() {
+        assert_eq!(depth(r#"{"a": [{"b": "[[[{"}]}"#), 3);
+        assert!(escapes_held(r#"{"q": "\uDBFF\uDC00"}"#) && !escapes_held(r#"{"q": "\ud83d"}"#));
+        let deep = format!("{}{}", "[".repeat(DEPTH + 1), "]".repeat(DEPTH + 1));
+        let r = json!({"key": "k", "arguments": deep});
+        assert!(matches!(
+            understood("Max element 5 mm", &r),
+            Ok(Drawn::Python)
+        ));
+        let r = json!({"key": "k", "arguments": r#"{"sizes": [{"what": "max_edge", "value": 5, "unit": "mm", "quote": "Max element 5 mm"}]}"#});
+        assert!(
+            matches!(understood("Max element 5 mm", &r), Ok(Drawn::Lines(l)) if l == json!(["Longest element edge under 5 mm."]))
+        );
+    }
 }

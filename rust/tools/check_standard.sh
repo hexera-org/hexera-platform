@@ -24,6 +24,11 @@
 # the store (stored_at left out). Every step is also checked to be answered by the side it belongs to: a body Rust
 # reads is never proxied, a body only pydantic judges (or words holding U+10F800..U+10FFFF) always is. The tally says
 # how many word saves Rust answered and how many reached the model. Not compared: the audit and warning log lines.
+# The page's lines for a read standard (MS.understood: engines/notes_rules' rules engine and engines/standard_lines) are
+# drawn in Rust (standard-lines-rs) when the model layer is installed: NS_ROUNDS more rounds (default 30) save and read
+# against a Rust front door with no GEOMETRY_SERVICE_URL at all, with readings built from the words' own lines to reach
+# the rules' branches (sizes, multiples, contradictions, counts, layers, places, flow numbers, element kinds, limits
+# with allowances, controls, strictness, mesh kinds, what fits no field, a lone surrogate in a quote: Python's 500).
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -31,9 +36,10 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 FAKE="${MODELS_FAKE_PORT:-18350}" PY_PORT="${PY_PORT:-18100}" RS_PORT="${RS_PORT:-18200}" GS_PORT="${GS_PORT:-18300}"
-SLOW_PY="${SLOW_PY_PORT:-18101}" SLOW_RS="${SLOW_RS_PORT:-18201}" SLOW="${SLOW:-1}"
+SLOW_PY="${SLOW_PY_PORT:-18101}" SLOW_RS="${SLOW_RS_PORT:-18201}" SLOW="${SLOW:-1}" NS_RS="${NS_RS_PORT:-18202}"
 STD_ENV="$(mktemp -p "$LOGS" standard-env.XXXX)" SLOW_ENV="$(mktemp -p "$LOGS" standard-slow-env.XXXX)"
-trap 'rm -f "$STD_ENV" "$SLOW_ENV"' EXIT
+NS_ENV="$(mktemp -p "$LOGS" standard-noservice-env.XXXX)"
+trap 'rm -f "$STD_ENV" "$SLOW_ENV" "$NS_ENV"' EXIT
 # a made-up key: the only provider reachable is the fake one; retries short; a breaker that does not open within the
 # check (each side sees the same failures, in its own process)
 { grep -v '^GEOMETRY_SERVICE_\|^OPENAI_API_KEY=\|^OPENAI_BASE_URL=\|^BUILDER_PROVIDER=\|^BUILDER_MODEL=\|^BUILDER_TIMEOUT=\|^BUILDER_MAX_ATTEMPTS=\|^BUILDER_BACKOFF_\|^BUILDER_STANDBY_\|^AI_DECISION_CACHE=\|^CIRCUIT_\|^LANGFUSE_' "$ENV_FILE"
@@ -43,10 +49,12 @@ trap 'rm -f "$STD_ENV" "$SLOW_ENV"' EXIT
   echo 'BUILDER_BACKOFF_BASE=0.05'; echo 'BUILDER_BACKOFF_MAX=0.1'
   echo 'CIRCUIT_FAILURE_THRESHOLD=100000'; echo "AI_DECISION_CACHE=${CACHE:-reuse}"; } > "$STD_ENV"
 { grep -v '^BUILDER_TIMEOUT=' "$STD_ENV"; echo 'BUILDER_TIMEOUT=90.0'; } > "$SLOW_ENV"
+# the front door with no geometry service: word saves and their lines are Rust's alone
+grep -v '^GEOMETRY_SERVICE_' "$STD_ENV" > "$NS_ENV"
 set -a; . "$STD_ENV"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$STD_ENV" FALLBACKS="$LOGS/standard-fallbacks.log" ROOT FAKE PY_PORT RS_PORT SLOW SLOW_PY SLOW_RS
+export HEXERA_RECORD_ENV="$STD_ENV" FALLBACKS="$LOGS/standard-fallbacks.log" ROOT FAKE PY_PORT RS_PORT SLOW SLOW_PY SLOW_RS NS_RS
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in $PY_PORT $RS_PORT $GS_PORT $FAKE $SLOW_PY $SLOW_RS; do
+for port in $PY_PORT $RS_PORT $GS_PORT $FAKE $SLOW_PY $SLOW_RS $NS_RS; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -63,6 +71,8 @@ sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the develo
 sys.path.insert(0, sys.argv[1])
 runpy.run_module("meshpipeline.runtime.geometry_service", run_name="__main__")' "$ROOT/src" >"$LOGS/std-service.log" 2>&1 & GROUPS_+=($!)
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" setsid "$ROOT/rust/app/target/debug/run_api" >"$LOGS/std-rust.log" 2>&1 & GROUPS_+=($!)
+(set -a; . "$NS_ENV"; . "$ROOT/rust/tools/record.env"; set +a; unset GEOMETRY_SERVICE_URL GEOMETRY_SERVICE_TOKEN
+ HEXERA_RECORD_ENV="$NS_ENV" RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$NS_RS" exec setsid "$ROOT/rust/app/target/debug/run_api") >"$LOGS/std-rust-noservice.log" 2>&1 & GROUPS_+=($!)
 if [ "$SLOW" = 1 ]; then
   HEXERA_RECORD_ENV="$SLOW_ENV" setsid "$ROOT/rust/tools/run_api.sh" "$SLOW_PY" >"$LOGS/std-python-slow.log" 2>&1 & GROUPS_+=($!)
   (set -a; . "$SLOW_ENV"; . "$ROOT/rust/tools/record.env"; set +a
@@ -70,9 +80,9 @@ if [ "$SLOW" = 1 ]; then
 fi
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
 # (a session each: the Rust app's own Python child sits in a process group of its own, in the app's session)
-trap 'if [ -n "${DRIVER:-}" ]; then kill "$DRIVER" 2>/dev/null || true; fi; for g in "${GROUPS_[@]}"; do pkill -TERM -s "$g" 2>/dev/null || true; done; rm -f "$STD_ENV" "$SLOW_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'if [ -n "${DRIVER:-}" ]; then kill "$DRIVER" 2>/dev/null || true; fi; for g in "${GROUPS_[@]}"; do pkill -TERM -s "$g" 2>/dev/null || true; done; rm -f "$STD_ENV" "$SLOW_ENV" "$NS_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 trap 'exit 143' TERM INT HUP  # a stopped check still runs the EXIT trap: no server outlives it
-wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
+wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"; wait_ready "http://127.0.0.1:$NS_RS/health"
 if [ "$SLOW" = 1 ]; then wait_ready "http://127.0.0.1:$SLOW_PY/health"; wait_ready "http://127.0.0.1:$SLOW_RS/health"; fi
 for p in $GS_PORT $FAKE; do
   for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/"$p") 2>/dev/null && break; sleep 1; done
@@ -91,7 +101,7 @@ from model_scenarios import js, oa_err, r_call, r_reason, r_stream, r_text, resp
 
 e = os.environ
 FAKE, PY, RS = int(e["FAKE"]), int(e["PY_PORT"]), int(e["RS_PORT"])
-SLOW_PY, SLOW_RS = int(e["SLOW_PY"]), int(e["SLOW_RS"])
+SLOW_PY, SLOW_RS, NS_RS = int(e["SLOW_PY"]), int(e["SLOW_RS"]), int(e["NS_RS"])
 r = random.Random(int(e.get("SEED", "41")))
 TOOL = "mesh_requirements"
 TIMING = ("started_at", "ended_at", "latency_s", "ttft_s", "queue_wait_s")
@@ -204,6 +214,133 @@ def slow():
     for ev in s["sse"][1:-1]:
         ev["sleep"] = 1.5
     return [s]
+
+
+# the rules engine's branches: (a line of the standard, the answer's list, its entry or entries); a reading is built
+# from the very lines a save's words hold, then varied (a slipped quote, one not in the words, a value not in the
+# quote, a wrong field, unit or shape)
+RICH = [
+    ("Global element size 10 mm", "sizes", {"what": "global", "value": 10, "unit": "mm"}),
+    ("mesh at 0.2 in", "sizes", {"what": "global", "value": 0.2, "unit": "in"}),
+    ("element size 3", "sizes", {"what": "global", "value": 3, "unit": "none"}),
+    ("Nominal element size = 5 mm", "sizes", {"what": "min_edge", "value": 5, "unit": "mm"}),
+    ("Max element 5 mm", "sizes", {"what": "max_edge", "value": 5, "unit": "mm"}),
+    ("min element 0.5 x Global Size", "sizes", {"what": "min_edge", "value": 0.5, "unit": "x_global"}),
+    ("Max. Element Length < 1.5 x Global Size", "sizes", {"what": "max_edge", "value": 1.5, "unit": "x_global"}),
+    ("element size 1-2 mm", "sizes", [{"what": "min_edge", "value": 1, "unit": "mm"}, {"what": "max_edge", "value": 2, "unit": "mm"}]),
+    ("growth rate 1.2", "sizes", {"what": "growth", "value": 1.2, "unit": "none"}),
+    ("grow by no more than 25% from one to the next", "sizes", {"what": "growth", "value": 25, "unit": "none"}),
+    ("2 mm sheet", "sizes", {"what": "thickness", "value": 2, "unit": "mm"}),
+    ("surface cells 2 mm", "sizes", {"what": "near_wall", "value": 2, "unit": "mm"}),
+    ("3/8 inch elements", "sizes", {"what": "global", "value": 0.375, "unit": "in"}),
+    ("2 mm rather than 5 mm", "sizes", {"what": "global", "value": 5, "unit": "mm"}),
+    ("FEA: global size 4 mm", "sizes", {"what": "global", "value": 4, "unit": "mm"}),
+    ("CFD: base cell 10 mm", "sizes", {"what": "global", "value": 10, "unit": "mm"}),
+    ("at least 3 elements through the thickness", "controls", {"key": "wall_elements", "value": 3, "choice": "", "unit": "none", "where": "", "strict": False}),
+    ("4 elements through every wall of the left flange", "controls", {"key": "wall_elements", "value": 4, "choice": "", "unit": "none", "where": "the left flange", "strict": True}),
+    ("export in mm", "controls", {"key": "file_units", "value": 0, "choice": "mm", "unit": "", "where": "", "strict": False}),
+    ("30 cells across the pipe", "controls", {"key": "cells_across", "value": 30, "choice": "", "unit": "none", "where": "the pipe", "strict": False}),
+    ("surface refinement level 3", "controls", {"key": "surface_level", "value": 3, "choice": "", "unit": "none", "where": "", "strict": False}),
+    ("max 8 million cells", "counts", {"what": "ceiling", "value": 8000000}),
+    ("about 500k elements", "counts", {"what": "target", "value": 500000}),
+    ("at least 1 million cells", "counts", {"what": "floor", "value": 1000000}),
+    ("5 prism layers", "layers", {"what": "count", "value": 5, "unit": "none"}),
+    ("no boundary layers", "layers", {"what": "count", "value": 0, "unit": "none"}),
+    ("first cell height 1e-5 m", "layers", {"what": "first_height", "value": 1e-5, "unit": "m"}),
+    ("layers 3 mm thick in total", "layers", {"what": "total_thickness", "value": 3, "unit": "mm"}),
+    ("each layer 20% thicker", "layers", {"what": "growth", "value": 20, "unit": "none"}),
+    ("y+ around 1", "layers", {"what": "y_plus", "value": 1, "unit": "none"}),
+    ("3 prism layers instead of 8", "layers", {"what": "count", "value": 8, "unit": "none"}),
+    ("refine around the wing to 2 mm", "local", {"where": "the wing", "what": "size", "value": 2, "unit": "mm"}),
+    ("finer near the inlet", "local", {"where": "the inlet", "what": "finer", "value": 0, "unit": "none"}),
+    ("about half the size at the bolt holes", "local", {"where": "the bolt holes", "what": "size", "value": 0.5, "unit": "none"}),
+    ("air at 30 m/s", "physics", [{"what": "velocity", "value": 30, "unit": "m/s"}, {"what": "air", "value": 0, "unit": "none"}]),
+    ("Re = 3e6", "physics", {"what": "reynolds", "value": 3000000, "unit": "none"}),
+    ("no triangles", "element_kind", {"what": "triangles_only", "value": 0}),
+    ("mostly quads, triangles where they fit better", "element_kind", {"what": "triangles_only", "value": 0}),
+    ("triangles only", "element_kind", {"what": "triangles_only", "value": 0}),
+    ("at most 5% trias", "element_kind", {"what": "max_triangle_percent", "value": 5}),
+    ("second order elements", "element_kind", {"what": "quadratic", "value": 0}),
+    ("free mesh", "element_kind", {"what": "free_mesh", "value": 0}),
+    ("washers round holes", "element_kind", {"what": "structured", "value": 0}),
+    ("finer at fillets", "element_kind", {"what": "features_medium", "value": 0}),
+    ("Warpage < 15° (1% between 15° and 30° is acceptable)", "limits", {"measure": "warpage", "shape": "any", "direction": "max", "target": 15, "allowed_percent": 1, "outer": 30, "has_outer": True}),
+    ("Jacobian > 0.6", "limits", {"measure": "jacobian", "shape": "any", "direction": "min", "target": 0.6, "allowed_percent": 0, "outer": 0, "has_outer": False}),
+    ("Quad min angle 45°", "limits", {"measure": "min_angle", "shape": "quad", "direction": "min", "target": 45, "allowed_percent": 0, "outer": 0, "has_outer": False}),
+    ("aspect ratio under 4", "limits", {"measure": "aspect_ratio", "shape": "any", "direction": "max", "target": 4, "allowed_percent": 0, "outer": 0, "has_outer": False}),
+    ("Aspect ratio < 5 (5% of elements may exceed it)", "limits", {"measure": "aspect_ratio", "shape": "any", "direction": "max", "target": 5, "allowed_percent": 5, "outer": 0, "has_outer": False}),
+    ("min volume 0.001 mm3", "limits", {"measure": "min_volume", "shape": "cell", "direction": "min", "target": 0.001, "allowed_percent": 0, "outer": 0, "has_outer": False}),
+    ("warpage under 10 instead of 15", "limits", {"measure": "warpage", "shape": "any", "direction": "max", "target": 15, "allowed_percent": 0, "outer": 0, "has_outer": False}),
+    ("taper below 0.5 (2% up to 0.8)", "limits", {"measure": "taper", "shape": "any", "direction": "max", "target": 0.5, "allowed_percent": 2, "outer": 0.8, "has_outer": True}),
+    ("We're flexible around the minimum of 5 mm", "strictness", {"target": "min_edge", "strictness": "flexible"}),
+    ("These limits are hard", "strictness", {"target": "quality", "strictness": "hard"}),
+    ("Keep the bolts tidy", "other", {"kind": "mesh"}),
+    ("Shell mesh.", "other", {"kind": "elsewhere"}),
+    ("Nastran BDF output", "other", {"kind": "not_mesh"}),
+    ("we care about fatigue at the fillets", "other", {"kind": "mesh"}),
+    ("Units: inches", "other", {"kind": "not_mesh"}),
+    ("node ids from 100001", "other", {"kind": "not_mesh"}),
+    ("chordal deviation 0.1 mm on curved faces", "other", {"kind": "mesh"}),
+    ("the rest looks good", "other", {"kind": "not_mesh"}),
+    ("finish within 30 minutes", "other", {"kind": "not_mesh"}),
+    ("export CGNS for the solver", None, None),
+    ("keep the wake cells uniform", None, None),
+    ("Shell elements: triangles", None, None),
+    ("It costs at most $50", None, None),
+]
+
+
+def rich_args(picked):
+    base = {"stated_unit": "none", "sizes": [], "counts": [], "layers": [], "local": [], "physics": [],
+            "element_kind": [], "limits": [], "other": [], "controls": [], "strictness": [],
+            "applies_to": {"whole": [], "lines": []}}
+    vary = r.choice([0, 0.15, 0.4])
+    for line, key, ent in picked:
+        if key is None:
+            continue
+        for x in (ent if isinstance(ent, list) else [ent]):
+            x = dict(x)
+            roll = r.random()
+            x["quote"] = (line if roll >= vary * 0.6 else r.choice([line[:len(line) // 2] + line[len(line) // 2 + 1:],
+                                                                     "not in the words", "", line.upper()]))
+            if r.random() < vary * 0.4:
+                for k in ("value", "target"):
+                    if k in x:
+                        x[k] = r.choice([x[k] * 10, "x", None, -1, 0, 1e9, str(x[k])])
+            if r.random() < vary * 0.2 and "unit" in x:
+                x["unit"] = r.choice(["cm", "x_global", "parsec", None])
+            base[key].append(x)
+    if r.random() < 0.25:
+        base["stated_unit"] = r.choice(["in", "mm", "m", "parsec"])
+    if r.random() < 0.2:
+        lines = [l for l, *_ in picked]
+        base["applies_to"] = {"whole": r.sample(["shell", "solid", "cfd", "any"], r.randint(1, 2)),
+                              "lines": [{"kinds": [r.choice(["cfd", "solid", "shell"])], "quote": r.choice(lines)}]}
+    if r.random() < 0.04:
+        # a lone surrogate in a quote: the dropped line holds it, and Python's response cannot encode it (500)
+        return json.dumps(base)[:-1] + ', "other": [{"quote": "Keep the bolts tidy \\ud83d", "kind": "mesh"}]}'
+    return json.dumps(base, ensure_ascii=r.random() < 0.5)
+
+
+def rich_round():
+    """A round of saves whose readings are built from their own words, and reads of what was saved."""
+    steps, asks, saved = [], [], []
+    for _ in range(r.randint(3, 7)):
+        roll = r.random()
+        if roll < 0.6 or not saved:
+            picked = r.sample(RICH, r.choice([1, 2, 3, 5, 8, 12]))
+            sep = r.choice(["\n", "\r\n", ". ", "\n\n"])
+            w = sep.join(l for l, *_ in picked) + r.choice(["", "", "\nGröße 2 mm — fertig ✓", " 😀"])
+            steps.append(("PUT", *body(w), U, False))
+            saved.append(w)
+            asks.append(r_stream(response([r_call(TOOL, rich_args(picked))])))
+        elif roll < 0.72:
+            steps.append(("PUT", *body(saved[-1]), U, False))
+        elif roll < 0.92:
+            steps.append(("GET", None, None, U, False))
+        else:
+            steps.append(("PUT", *r.choice([body(""), body(None)]), U, False))
+    return steps, asks
 
 
 def body(text=None, **extra):
@@ -360,8 +497,11 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     bad, tally, steps_n, misplaced = 0, {}, 0, 0
     word_saves = rust_words = rust_model = rust_kept = slow_seen = 0
+    ns_saves = ns_rust = ns_lines = 0
     t0 = time.time()
     rounds = [(PY, RS, *a_round()) for _ in range(int(e.get("ROUNDS", "40")))]
+    # the front door with no geometry service: the reading and the page's lines are Rust's alone
+    rounds += [(PY, NS_RS, *rich_round()) for _ in range(int(e.get("NS_ROUNDS", "30")))]
     if e.get("SLOW") == "1":
         # the servers whose own attempt outlives the save's 60 s: the save's wait is what ends the call
         rounds.append((SLOW_PY, SLOW_RS, [("PUT", *body("Max element 5 mm\nKeep the bolts tidy"), U, False)], slow()))
@@ -373,6 +513,10 @@ async def main():
             method, data, _, headers, python_only = step
             words_ = method == "PUT" and headers is U and a["answer"][0] == 200 and \
                 json.loads(a["answer"][1]).get("text")
+            if rs_port == NS_RS:
+                ns_saves += bool(words_)
+                ns_rust += bool(words_) and not b["proxied"]
+                ns_lines += (not b["proxied"]) and a["answer"][0] == 200 and bool(json.loads(a["answer"][1]).get("lines"))
             if words_:
                 word_saves += 1
                 if not b["proxied"]:
@@ -386,7 +530,9 @@ async def main():
             same = {k: v for k, v in a.items() if k != "proxied"} == {k: v for k, v in b.items() if k != "proxied"}
             if a["bad_read_at"] or b["bad_read_at"]:
                 same = False
-            if b["proxied"] != python_only:
+            # a stored reading whose lines hold a lone surrogate: Python's own 500, the read handed to it
+            surrogate_read = rs_port == NS_RS and method == "GET" and a["answer"][0] == 500
+            if b["proxied"] != python_only and not surrogate_read:
                 misplaced += 1
                 same = False
                 print("MISPLACED round", rnd, "step", i, method, (data or b"")[:90], "proxied" if b["proxied"] else "answered by Rust")
@@ -401,7 +547,11 @@ async def main():
     await db.close()
     print(f"steps {steps_n} in {time.time() - t0:.0f} s, differ {bad} (answered by the wrong side {misplaced}); word saves {word_saves}: Rust answered "
           f"{rust_words} ({rust_model} asked the model, {rust_kept} kept or replayed); slow stream (status, "
-          f"provider requests python, rust): {slow_seen!r}; {tally}")
+          f"provider requests python, rust): {slow_seen!r}; no geometry service: {ns_saves} word saves, {ns_rust} "
+          f"answered by Rust, {ns_lines} answers with lines drawn in Rust; {tally}")
+    if e.get("NS_ROUNDS", "30") != "0" and not (ns_rust and ns_lines):
+        print("NOTHING CHECKED: with no geometry service Rust answered no word save, or drew no lines")
+        return 1
     if not rust_words or not rust_model:
         print("NOTHING CHECKED: Rust answered no word save, or none of its saves asked the model")
         return 1

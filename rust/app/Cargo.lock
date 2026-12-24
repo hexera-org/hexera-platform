@@ -2164,6 +2164,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "notes-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "brief-rows-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "patch-names-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3166,6 +3187,7 @@ dependencies = [
  "signoff-report-rs",
  "spread-records-rs",
  "sqlx",
+ "standard-lines-rs",
  "step-times-rs",
  "study-pool-rs",
  "subtle",
@@ -3783,6 +3805,20 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "standard-lines-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "notes-rules-rs",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
 ]
 
 [[package]]

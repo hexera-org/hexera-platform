@@ -109,6 +109,7 @@ study-pool-rs = { path = "../study-pool-rs", default-features = false }
 chat-push-frame-rs = { path = "../chat-push-frame-rs", default-features = false }
 send-back-rs = { path = "../send-back-rs", default-features = false }
 notes-question-rs = { path = "../notes-question-rs", default-features = false }
+standard-lines-rs = { path = "../standard-lines-rs", default-features = false }
 step-times-rs = { path = "../step-times-rs", default-features = false }
 followup-card-rs = { path = "../followup-card-rs", default-features = false }
 goog4-rs = { path = "../goog4-rs", default-features = false }

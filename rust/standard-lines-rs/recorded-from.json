@@ -1,0 +1,96 @@
+{
+  "unit": "src/meshpipeline/engines/standard_lines.py",
+  "files": 19,
+  "fingerprint": "ef497560e337edad",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/bolt_places.py": "b89f381f5ee11243e02ffc733656cf0385f30a3f43e417cb863d05f5a11edb45",
+    "src/meshpipeline/cad/part_words.py": "e0fe163896d74df87c43121095a9f1e51cea6b2b1bf066da8b421e41f0ee1d17",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/mesh_controls.py": "eecbe784b4e80a02a51854fd424f785ee46ed293031dec810e24b985defe46f8",
+    "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b",
+    "src/meshpipeline/contracts/solver_limits.py": "d44b0571bdcbc330efeb947f3160e6f43d7a456c56391a5401d6f6ba95e7adf9",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/mesh_requirements.py": "13a1f1cca03cbd23b04fcb901b3a558ba6751237a1c100d7162b8f33eb89335a",
+    "src/meshpipeline/engines/notes_question.py": "8cf55573ec1fdd0e86e9aff7a84487005867e739277525c5d15054ed5a1c43d2",
+    "src/meshpipeline/engines/notes_rules.py": "055d8f8a809c3cc446b6defcc058958373feb7e8a5deef56ecedeef44dc6d1ae",
+    "src/meshpipeline/engines/shell_mesh.py": "abf2406d2a49192b7c24fcbcb3cb242c338e52d06d38271e23cf83d9109b209e",
+    "src/meshpipeline/engines/shell_quality.py": "8bf5f3b6e19aa3213802633fc3f00c4e4d186a152318870ddf6a5b3dcaf98742",
+    "src/meshpipeline/engines/shell_requirements.py": "488af7c4d26c8f51ff1c96bd58cf9ea828fa592dc812d7a8bd996b90f8d3b129",
+    "src/meshpipeline/engines/standard_lines.py": "a6af52a246ffa2333265dc8cc3d395cae625b6ba0efad5c7460be9a7f5560c3e"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2558,
+  "cases_hash": "0b948b41e4539954",
+  "coverage": {
+    "lines": 256,
+    "reached": 244,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/standard_lines.py",
+        "lines": 256,
+        "reached": 244,
+        "missed": "256, 258, 260, 262, 264, 322, 324, 331, 344, 346-348"
+      }
+    ]
+  },
+  "generated": 2558,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/bolt_places.py",
+    "src/meshpipeline/cad/part_words.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/mesh_controls.py",
+    "src/meshpipeline/contracts/run_outcome.py",
+    "src/meshpipeline/contracts/solver_limits.py",
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/mesh_requirements.py",
+    "src/meshpipeline/engines/notes_question.py",
+    "src/meshpipeline/engines/notes_rules.py",
+    "src/meshpipeline/engines/shell_mesh.py",
+    "src/meshpipeline/engines/shell_quality.py",
+    "src/meshpipeline/engines/shell_requirements.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/standard-lines-rs",
+      "--messages",
+      "--inputs",
+      "rust/standard-lines-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

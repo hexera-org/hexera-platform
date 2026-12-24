@@ -472,18 +472,35 @@ fn pick_of(value: &str) -> &'static str {
 }
 
 /// `GET /api/v1/organization/meshing-standard` (`meshing_standard_service.view`). A standard that
-/// was read and has words needs the reader's own understanding (`MS.understood`): that one is
-/// Python's, decided before counting.
+/// was read and has words shows the reader's own understanding (`MS.understood`), drawn before counting: in Rust
+/// when the model layer is installed (units/standard_reading.rs), else by the geometry service. Lines Rust does not
+/// draw exactly, and lines Python's response cannot encode (a lone surrogate), are Python's, as is a read standard
+/// with words and neither the model layer nor the service; decided before counting.
 async fn meshing_standard(req: Request) -> Response {
+    let mut drawn = None;
     let peeked = match auth::resolve(req.headers()).await {
         Credential::Resolved(p) => match own_organization(&p).await {
             Ok(Some(org)) => match standard_row(org).await {
                 Ok(Some(row))
-                    if was_read(row.1.as_ref())
-                        && !py_compat::strip(&row.0).is_empty()
-                        && !crate::geometry::configured() =>
+                    if was_read(row.1.as_ref()) && !py_compat::strip(&row.0).is_empty() =>
                 {
-                    return to_python(req).await;
+                    if crate::models::ready() {
+                        match row
+                            .1
+                            .as_ref()
+                            .map(|r| standard_reading::understood(&row.0, r))
+                        {
+                            Some(Ok(standard_reading::Drawn::Lines(lines)))
+                                if !standard_reading::held_in(&lines.to_string()) =>
+                            {
+                                drawn = Some(lines);
+                            }
+                            _ => return to_python(req).await,
+                        }
+                    } else if !crate::geometry::configured() {
+                        return to_python(req).await;
+                    }
+                    Some(Some(row))
                 }
                 Ok(row) => Some(row),
                 Err(_) => return to_python(req).await,
@@ -534,6 +551,7 @@ async fn meshing_standard(req: Request) -> Response {
         updated_at,
         &shell,
         shell_set,
+        drawn,
     )
     .await
     {
@@ -543,7 +561,7 @@ async fn meshing_standard(req: Request) -> Response {
 }
 
 /// `meshing_standard_service.view_of` for a stored row: a read standard with words has the reader's own
-/// understanding (`MS.understood`), drawn by the geometry service (engines stay Python, ADR-001/012).
+/// understanding (`MS.understood`): `drawn` when the caller drew it, else drawn now (`page_lines`).
 async fn standard_view(
     text: &str,
     reading: Option<&Value>,
@@ -551,6 +569,7 @@ async fn standard_view(
     updated_at: chrono::DateTime<chrono::Utc>,
     shell: &str,
     shell_set: bool,
+    drawn: Option<Value>,
 ) -> Result<Value, String> {
     let read = was_read(reading);
     let words = !py_compat::strip(text).is_empty();
@@ -561,11 +580,10 @@ async fn standard_view(
     } else {
         "unread"
     };
-    let lines = if read && words {
-        let args = json!({ "text": text, "reading": reading });
-        crate::geometry::call("standard_lines", &args).await?
-    } else {
-        json!([])
+    let lines = match (read && words, drawn) {
+        (true, Some(lines)) => lines,
+        (true, None) => page_lines(text, reading).await?,
+        (false, _) => json!([]),
     };
     let pick = pick_of(shell);
     Ok(json!({
@@ -577,6 +595,28 @@ async fn standard_view(
         "updated_by": if updated_by.is_empty() { Value::Null } else { json!(updated_by) },
         "updated_at": iso_utc(updated_at),
     }))
+}
+
+/// `MS.understood(text, reading)`: in Rust when the model layer is installed (units/standard_reading.rs), else, and
+/// for lines Rust does not draw exactly, by the geometry service (an error without one: only a save reaches here
+/// then, its reading made in Rust, and Python would have drawn them). Lines holding a lone surrogate's stand-in
+/// are returned as they are: the save answers Python's 500 for them.
+async fn page_lines(text: &str, reading: Option<&Value>) -> Result<Value, String> {
+    if crate::models::ready() {
+        if let Some(r) = reading
+            && let standard_reading::Drawn::Lines(lines) = standard_reading::understood(text, r)?
+        {
+            return Ok(lines);
+        }
+        if !crate::geometry::configured() {
+            return Err(
+                "meshing standard: lines Rust does not draw exactly, and no geometry service"
+                    .into(),
+            );
+        }
+    }
+    let args = json!({ "text": text, "reading": reading });
+    Ok(crate::geometry::call("standard_lines", &args).await?)
 }
 
 /// `datetime.isoformat()` of a UTC timestamp as Postgres hands it back (microseconds only when there are any).
@@ -636,9 +676,11 @@ fn standard_body(
 /// with the same words, else read now by the builder model (units/standard_reading.rs on rust/model-inference; the
 /// geometry service's own reading when the model layer is not installed); the model is asked outside any
 /// transaction and its answer never decides whether the words are saved. The page's lines for a read standard
-/// (`MS.understood`) come from the geometry service (engines stay Python, ADR-012): without a service, words are
-/// Python's, and so are words holding U+10F800..U+10FFFF (the notes ports carry lone surrogates there). The save
-/// runs to its end in a task of its own, as uvicorn runs Python's handler to its end when the client goes.
+/// (`MS.understood`) are drawn in Rust too when the model layer is installed (standard-lines-rs), else by the
+/// geometry service: with neither, words are Python's, and so are words holding U+10F800..U+10FFFF (the notes ports
+/// carry lone surrogates there). Lines holding a lone surrogate from the model's answer are Python's 500 after the
+/// row and the audit line are written (its response cannot encode them). The save runs to its end in a task of its
+/// own, as uvicorn runs Python's handler to its end when the client goes.
 async fn save_standard(req: Request) -> Response {
     let (parts, body) = req.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
@@ -651,7 +693,8 @@ async fn save_standard(req: Request) -> Response {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     };
     if !words.is_empty()
-        && (!crate::geometry::configured() || words.chars().any(|c| u32::from(c) >= 0x10_F800))
+        && ((!crate::models::ready() && !crate::geometry::configured())
+            || words.chars().any(|c| u32::from(c) >= 0x10_F800))
     {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     }
@@ -715,6 +758,10 @@ async fn save_standard(req: Request) -> Response {
         got
     });
     match task.await {
+        // a lone surrogate in the lines: Python's response cannot encode it
+        Ok(Ok(view)) if standard_reading::held_in(&view.to_string()) => {
+            python_api::server_error("tenant_scope", "lines holding a lone surrogate")
+        }
         Ok(Ok(view)) => respond(StatusCode::OK, &view),
         Ok(Err(e)) => python_api::server_error("tenant_scope", e),
         Err(e) => python_api::server_error("tenant_scope", e.to_string()),
@@ -767,5 +814,5 @@ async fn save_words(
     .fetch_one(pool)
     .await
     .map_err(|e| e.to_string())?;
-    standard_view(&text, saved.as_ref(), &by, at, &shell, shell_set).await
+    standard_view(&text, saved.as_ref(), &by, at, &shell, shell_set, None).await
 }
