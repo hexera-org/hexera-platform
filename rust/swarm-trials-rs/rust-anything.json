@@ -1,0 +1,38 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/swarm_trials.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "swarm-trials-rs",
+  "exports": [
+    {
+      "name": "planned_trials",
+      "file": "src/meshpipeline/application/swarm_trials.py",
+      "line": 14,
+      "params": [
+        {
+          "name": "meta",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "study",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

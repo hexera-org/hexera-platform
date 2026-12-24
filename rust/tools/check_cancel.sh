@@ -15,7 +15,9 @@
 #     one waiting, another run's, cut off, none), its engineer record (notes taken or not, with words or blank, asked
 #     about or not; cut off; none) and mid-run slots (with an answer kept, with pictures), the claims already made on its
 #     messages (by this run or another), the conversation's row (an upload or none, purposes that make the part Opus's
-#     or a kept route's, another owner, earlier turns, messages that are no list) and a study of the part waiting or not;
+#     or a kept route's, another owner, earlier turns, messages that are no list) and a study of the part waiting or not
+#     (a study or a family; the lead's state none, this part's, closed, replaced, of no part or cut off; now and then a
+#     round of one worker waiting, sent, silent or done): a waiting study the new card stops (`card_rule._retire`);
 #   - now and then (more_focused) a run on a kept route whose leftovers come from a stored engineer record (written by
 #     engineer/record.pack itself, with pax headers, or by hand: no pax, a folder entry, setuid bits, cut off, a spoiled
 #     tar number, a long path; session.json missing, cut, with a BOM or holding odd values; build paths, some climbing out;
@@ -43,7 +45,8 @@
 # job's row (times as set or not, changed or not), the parks, the outbox rows (the record's `finalized_at` aside), the
 # job's event log and keys in Redis (the closing's `ts` aside), the part's ledger rows (ids, `ended_at` and the build's
 # seconds aside: each side cancels at its own moment), the conversation's messages, run and whether it was written, and
-# every object kept under the part in the store (the card,
+# the part's studies, their rounds and every object under studies/st_check_ (the lead's state), every object kept
+# under the part in the store (the card,
 # the record, the slots, the claims and the run's over and settled marks; times and fresh keys aside) and under the
 # run's jobs/ folder (the light grid and the spreads, byte for byte, and their content types), and the
 # commands that reached Redis for the run: the fence revoke, the closing's emit, the card's push on the part's chat
@@ -653,6 +656,12 @@ def a_part(job):
                                                        '{"role": "assistant", "content": "Use cfMesh? No: done."}]',
                                                        'null', '{"not": "a list"}'])},
         "study": r.choice([None] * 6 + ["waiting_proceed", "running", "ended"]),
+        # (the study's kind, the lead's state, a round of it: what a waiting study's stop - `_retire` - reads)
+        "study_kind": r.choice(["study", "study", "family"]),
+        "study_lead": r.choice([None, None, {"session_id": SID}, {"session_id": SID, "closed": True, "woken": [1]},
+                                {"session_id": SID, "replaced": True}, {"kind": "study"}, "cut"]),
+        "study_round": r.choice([None] * 5 + ["waiting", "sent", "stale", "done"]),
+        "study_ledger": r.random() < 0.7,
         "claims": {i: r.choice([job, "0c4ce000-0000-4000-8000-0000000000bb"]) for i in ids if r.random() < 0.8},
         "marks": r.random() < 0.1,
     }
@@ -785,6 +794,8 @@ async def apply_part(db, case):
     await db.execute("DELETE FROM chat_sessions WHERE id = $1", uuid.UUID(SID))
     await db.execute("DELETE FROM study_rounds WHERE study_id LIKE 'st_check_%'")
     await db.execute("DELETE FROM studies WHERE session_id = $1", uuid.UUID(SID))
+    for o in STORE.list_objects(BUCKET, prefix="studies/st_check_", recursive=True):
+        STORE.remove_object(BUCKET, o.object_name)
     for d in os.listdir(WORKSPACES) if os.path.isdir(WORKSPACES) else []:
         if d.startswith("0c4ce000-"):
             shutil.rmtree(os.path.join(WORKSPACES, d), ignore_errors=True)
@@ -810,6 +821,28 @@ async def apply_part(db, case):
                 "('st_check_1', $1, 'recorder-user', $2, 'study', 'Base size', $3, '{}', '[]', 'as_set', '', 3, 0, '[]', "
                 "false, '2026-03-05 10:00:00+00', '2026-03-05 10:00:00+00')", uuid.UUID(SID), uuid.UUID(ORG_A),
                 part["study"])
+            await db.execute("UPDATE studies SET kind = $1 WHERE id = 'st_check_1'", part.get("study_kind") or "study")
+            lead = part.get("study_lead")
+            if lead is not None:
+                raw = b'{"session_id": ' if lead == "cut" else json.dumps(lead).encode()
+                STORE.put_object(BUCKET, "studies/st_check_1/lead.json", io.BytesIO(raw), len(raw),
+                                 content_type="application/json")
+            rnd = part.get("study_round")
+            if rnd:
+                w = {"build": 61, "state": "waiting" if rnd in ("waiting", "sent") else "working" if rnd == "stale"
+                     else "done", "doing": "Waiting for a place", "step": None, "of": None, "status": None,
+                     "numbers": {}, "since": "2026-03-05T09:00:00Z", "dispatched": rnd != "waiting"}
+                await db.execute("INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) "
+                                 "VALUES ($1, 'st_check_1', 1, '', $2::jsonb, false, now(), '2026-03-05 10:00:00+00')",
+                                 uuid.uuid4(), json.dumps([w]))
+                if part.get("study_ledger"):
+                    # (the worker's build in the ledger: a cancelled worker's build is recorded as stopped)
+                    await db.execute(
+                        "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, study_id, round, "
+                        "status, engine, started_by, facts, checks, summary, final, created_at, updated_at) VALUES ($1, $2, "
+                        "'recorder-user', $3, 61, NULL, 'st_check_1', 1, 'building', 'gmsh', 'opus', '{}'::jsonb, "
+                        "'[]'::jsonb, '', false, '2026-03-05 10:00:00+00', '2026-03-05 10:20:00+00')",
+                        uuid.UUID("0c4b0000-0000-4000-8000-000000000061"), uuid.UUID(SID), uuid.UUID(ORG_A))
         used = set()
         for n, of, final, facts, checks in part["builds"]:
             of = None if of in used else of
@@ -1143,7 +1176,16 @@ async def left(db, job, keys):
     chat = [tuple(blank(x, job) if isinstance(x, str) else x for x in row) for row in await db.fetch(
         "SELECT messages::text, job_id::text, updated_at = '2026-03-05 10:00:00+00' FROM chat_sessions WHERE id = $1",
         uuid.UUID(SID))]
-    return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws, chat, talk_left(job, keys)
+    # the part's study as a waiting card's stop (`_retire`) leaves it: its row, its rounds, the lead's state
+    studies = [tuple(x) for x in await db.fetch(
+        "SELECT id, kind, status, used_builds, ended_hook, ended_at IS NULL, updated_at = '2026-03-05 10:00:00+00' "
+        "FROM studies WHERE session_id = $1 ORDER BY id", uuid.UUID(SID))]
+    studies += [(x[0], x[1], re.sub(r'"20[0-9-]+T[0-9:]+Z"', '"<t>"', x[2]), x[3], x[4]) for x in await db.fetch(
+        "SELECT study_id, n, workers::text, done_hook, updated_at = '2026-03-05 10:00:00+00' FROM study_rounds "
+        "WHERE study_id LIKE 'st_check_%' ORDER BY n")]
+    for o in STORE.list_objects(BUCKET, prefix="studies/st_check_", recursive=True):
+        studies.append((o.object_name, STORE.get_object(BUCKET, o.object_name).read()))
+    return jobs, parks, outbox, stream, builds, sorted(kept.items()), ws, chat, talk_left(job, keys), studies
 
 
 async def main():
@@ -1153,6 +1195,9 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/cancel" in l]
+    # (the seed's running study holds a worker of no build: a pool the Rust side reads as Python's, so every waiting study
+    # a cancel's card stops would be Python's; its rounds go, so that stop is checked)
+    await db.execute("DELETE FROM study_rounds WHERE study_id NOT LIKE 'st_check_%'")
     bad, asked, statuses, rust, tally = 0, 0, {}, {}, {}
     # (both Python processes load the workspace's hooks first, as a process that has ended a job of a part has - the
     # card_emitted hook keeps a replaced card's push loose only then: a part id in another spelling is Python's on both
@@ -1205,8 +1250,10 @@ async def main():
             logs = [x for x in (part.get("workspace") or []) if x[0].endswith("fea_stage_log.jsonl")]
             replaced = any("PUBLISH chat:" in c and "replaced" in c for c in ps)
             restored = part.get("record") == "packed" and (claims or card)
+            retired = any(st[2] == "stopped" and not st[5] for st in pl[9] if len(st) == 7) and part.get("study") == \
+                "waiting_proceed"
             for name, here in (("record restored and taken up", restored),
-                               ("replaced card pushed", replaced), ("message claimed", claims), ("change card put up", card), ("line kept in the chat", said),
+                               ("replaced card pushed", replaced), ("waiting study stopped", retired), ("message claimed", claims), ("change card put up", card), ("line kept in the chat", said),
                                ("step log", logs),
                                ("viewer", part.get("viewer")), ("viewer past the cap", (part.get("viewer") or {}).get("raw") is BIG and BIG is not None),
                                ("workspace", part.get("workspace")),
@@ -1224,7 +1271,8 @@ async def main():
             bad += 1
             if bad < 8:
                 print("DIFF", rnd, job, user, case, body[:200], ctype, "\n  python", pa, "\n  rust  ", ra)
-                for name, a, b in zip(("job", "parks", "outbox", "stream", "ledger", "store", "workspace", "chat", "talk"), pl, rl):
+                for name, a, b in zip(("job", "parks", "outbox", "stream", "ledger", "store", "workspace", "chat", "talk",
+                                       "studies"), pl, rl):
                     if a != b:
                         print(f"  {name} python", a, f"\n  {name} rust  ", b)
                 if ps != rs:

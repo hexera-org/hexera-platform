@@ -3324,7 +3324,9 @@ dependencies = [
  "standard-lines-rs",
  "step-times-rs",
  "study-pool-rs",
+ "study-reap-rs",
  "subtle",
+ "swarm-trials-rs",
  "tenant-scope-rs",
  "terminal-closing-rs",
  "tokio",
@@ -4042,10 +4044,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "study-reap-rs"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
+
+[[package]]
+name = "swarm-trials-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "syn"

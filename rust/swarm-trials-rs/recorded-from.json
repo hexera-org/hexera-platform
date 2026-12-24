@@ -1,0 +1,72 @@
+{
+  "unit": "src/meshpipeline/application/swarm_trials.py",
+  "files": 7,
+  "fingerprint": "b8625af2da39f8da",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/study_lead.py": "55c7af0c0656b647c395398dbf1d111d98b3cea2a9b711ba74e2fb4a12b08ed5",
+    "src/meshpipeline/application/study_pick.py": "823379f603a3350586edfaa7219bbdb854f8390cb9aafcfad317502437a6a850",
+    "src/meshpipeline/application/swarm_trials.py": "b4f7939c17ad7075a36250542696767f7466a0019350afa095f5e1bd58ca023a",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/region_swarm.py": "e2c9c3f53d34bb458dfd392d75d87f0bfa663fbb59ad1f92cb13d01edbbaebb4"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1112,
+  "cases_hash": "4f2dcc6e4b1c5bc7",
+  "coverage": {
+    "lines": 21,
+    "reached": 21,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/swarm_trials.py",
+        "lines": 21,
+        "reached": 21,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1112,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/study_lead.py",
+    "src/meshpipeline/application/study_pick.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/region_swarm.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/swarm-trials-rs",
+      "--messages",
+      "--inputs",
+      "rust/swarm-trials-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -25,8 +25,9 @@ Partly in Rust (the main cases still handed to Python):
 - `PUT`/`GET /api/v1/organization/meshing-standard`: words under ML, else GS, else Python.
 - `POST .../review/decision`: under ML; `apply_all` is Python. `POST .../review/run`: Rust bar a non-Celery launcher or
   odd stored JSON. `POST /api/v1/admin/repair/jobs/{id}/standalone`: Python when `CAD_REPAIR_STANDALONE_JOBS=live`.
-- `GET parts/{sid}/studies/{id}` and `/graph` on a running study (get_study reaps it), `POST .../stop` on a live
-  study: the study engine (stop_study, study_ended hooks, the pool's pump).
+- `GET .../studies/{id}` and `/graph`, `POST .../stop`: Rust bar a hook that would act (the lead's wake -> Opus turn; a
+  started family's set save, versions.finish_family), a read a hook would reap again, odd worker or pool shapes, a
+  non-Celery launcher.
 - `POST /api/v1/chat/message`: kept faces (opus_turn takes no faces; the refusal of faces not on the map is in Rust) and attachments; parts Opus does not own (agents/intake model
   calls); the bookkeeping's run_check_again and queue_naming (geometry_check.run_again, the naming enqueue); a card or
   plan record that writes first.
@@ -35,8 +36,7 @@ Partly in Rust (the main cases still handed to Python):
   back, or whose bookkeeping queues the naming or reruns the check.
 - `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own (older-route card sync),
   card_part.settle_record, stage_inputs._stage restage, a Save of `part.*` rows.
-- `POST .../card/approve` and `/change`: parts Opus does not own, a region swarm's trials, a study whose read reaps
-  it, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks tied to a kept face map, a kept
+- `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks tied to a kept face map, a kept
   route's change (change_reply.written's model call).
 - `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
   served_for_opus would redraw, user openings (geometry_check.restage).
@@ -150,7 +150,7 @@ cad 143k) stays Python by ADR-001.
   of a part Opus is asked about whose turn reads what only Python reads (a flow through the part on the plan's record:
   flow_set; an upload GeometrySourceRef refuses; records only json.loads reads) or whose owner cannot be read as data,
   whose new card would stop a waiting
-  study or family (card_rule._retire -> study_lead.retire: stop_study, the study_ended hooks, pump); a viewer payload past
+  study whose stop wakes the lead or saves a started family; a viewer payload past
   the grid cap with no grid kept and no geometry service (grid_of's thinning: an exact port needs scipy's cKDTree tie
   order); a record archive that is not plain or that safe_extract_tar refuses, a build path climbing out with ..; a step log
   of a line past 200 brackets, or of 64+ steps with a time that is no finite number; the odd stored files and values listed
@@ -162,7 +162,7 @@ cad 143k) stays Python by ADR-001.
     workspace's `job_end` hooks.
 - The card's Proceed: the plan card's run, the version card's save, the study card's first round and the family card's round
   (first, or adding) and the change card's start on a part Opus owns are in Rust (units/press_start.rs, press_version.rs,
-  press_study.rs, press_family.rs, press_change.rs). Python keeps a region swarm's first round, a study whose read reaps it,
+  press_study.rs, press_family.rs, press_change.rs). Python keeps a study whose read reaps a worker,
   a kept route's change press (the change run, change_reply.written's model call, the child job), a change card with marks
   tied to a kept face map or of odd shapes, a plan whose part is not Opus's once armed,
   family payloads of odd shapes or that fail only after a write, and a launcher other than Celery.

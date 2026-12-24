@@ -20,14 +20,15 @@
 //! reads (send_back.rs `turn_reads`: the latest view, the question asked last, the list of turns nobody typed, the
 //! purpose, the named faces, an older flow - a flow through the part on the plan's record is read from its stage - and
 //! an upload `GeometrySourceRef` takes); the card in front is one Python's reader reads as this side does, a card it
-//! replaces is pushed as the `Card` model shapes it, no study or family waits that the new one would stop, and the
-//! conversation's messages are a list.
+//! replaces is pushed as the `Card` model shapes it, each study or family waiting that the new one stops
+//! (`card_rule._retire` -> `study_lead.retire`: its lead state closed and replaced, the engine's `stop_study`, its hooks,
+//! the pool's pump) is one units/study_engine.rs `foresee_stop` makes here, and the conversation's messages are a list.
 //!
 //! Python's alone: a part whose owner `engineer_owner` cannot read as data (`owns`' fallback), an Opus turn whose reads
 //! `turn_reads` leaves to Python (a flow through the part read from its stage, an upload `GeometrySourceRef` refuses: its
-//! raise ends Python's follow-up), and a study or family the new card would stop (`card_rule._retire` ->
-//! `study_lead.retire`: the study engine's stop, its `study_ended` hooks - a family's set saved and its table card - and
-//! the pool's pump, which may start any study's waiting workers).
+//! raise ends Python's follow-up), and a study or family the new card would stop whose stop is Python's (a study the
+//! Study model refuses, a worker a hook's read would reap, a started family whose set the `study_ended` hook saves, a
+//! launcher other than Celery, rows of shapes read otherwise there).
 //!
 //! The `card_emitted` hook runs in Python only once the workspace's hooks are loaded in its process (`ws_registry.load_all`,
 //! done by the first job end, cancel or study settle a process handles); here the replaced card is always kept loose, as
@@ -316,21 +317,77 @@ fn replaced_card(r: &Value) -> Result<Option<Value>, String> {
     Ok(Some(Value::Object(card)))
 }
 
-/// The older cards `put_up` would replace (`put_replaced`), each as `emit_card` would push it (None: not sent); Err where
-/// it is Python's: a study or family waiting that it would stop (`_retire`: the study engine's stop, its hooks and the
-/// pool's pump), a card in front only Python reads, or a push this side does not shape exactly.
-async fn replaced(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<Vec<Option<Value>>, String> {
+/// The studies and families `put_up` stops (`_waiting_studies`: every study of the part through the Study model, those
+/// waiting for their Proceed), each with its `replaced` entry; Err where it is Python's: a study the model refuses (Python
+/// then stops none), or one whose stop (`study_lead.retire`: closed and replaced, then the engine's `stop_study`) units/
+/// study_engine.rs does not foresee as made here exactly.
+async fn waiting_studies(sid: &str) -> Result<Vec<(String, Value)>, String> {
+    use crate::units::study_engine as engine;
     let part = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
-    let waiting: bool = sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM studies WHERE studies.session_id = $1 AND studies.status::text = 'waiting_proceed')",
+    let mut conn = engine::pool()?.acquire().await.map_err(engine::col)?;
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT studies.id FROM studies WHERE studies.session_id = $1 ORDER BY studies.created_at, studies.id",
     )
     .bind(part)
-    .fetch_one(pool)
+    .fetch_all(&mut *conn)
     .await
     .map_err(|e| e.to_string())?;
-    if waiting {
-        return Err("a study waits that the card would stop".into());
+    let mut out = Vec::new();
+    for id in ids {
+        let st = engine::study_row(&mut conn, &id, false)
+            .await?
+            .ok_or("a study went away")?;
+        let rounds = engine::rounds_of(&mut conn, &id)
+            .await?
+            .ok_or("a study's rounds are not read here")?;
+        let study = engine::study_dump(&st, &rounds)?;
+        if study.get("status").and_then(Value::as_str) != Some("waiting_proceed") {
+            continue;
+        }
+        let kind = if study.get("kind").and_then(Value::as_str) == Some("family") {
+            "family"
+        } else {
+            "study"
+        };
+        let name = match study.get("name") {
+            Some(v) if truthy(v) => v.clone(),
+            _ => json!(""),
+        };
+        let meta = engine::read_lead(&id)
+            .await
+            .ok_or("a study's lead state is not read here")?;
+        if !matches!(
+            engine::foresee_stop(&mut conn, &st, &rounds, &engine::retired_meta(&meta)).await?,
+            engine::Foreseen::Stop
+        ) {
+            return Err("a waiting study's stop is Python's".into());
+        }
+        let title = card_rules_rs::port::title(kind.into(), Some(name))?;
+        out.push((id.clone(), json!({"kind": kind, "ref": id, "title": title})));
     }
+    Ok(out)
+}
+
+/// `card_rule._same(row, kind, ref)`.
+fn same(row: &Value, kind: &str, r#ref: &str) -> Result<bool, String> {
+    if !truthy(row) {
+        return Ok(false);
+    }
+    let said = match row.get("ref") {
+        Some(v) if truthy(v) => py_str(v)?,
+        _ => String::new(),
+    };
+    Ok(row.get("kind").and_then(Value::as_str) == Some(kind) && said == r#ref)
+}
+
+/// The older cards `put_up` would replace (`put_replaced`, then each study or family it stops), each as `emit_card`
+/// would push it (None: not sent), and the studies it stops; Err where it is Python's: a study it stops that
+/// `waiting_studies` leaves to Python, a card in front only Python reads, or a push this side does not shape exactly.
+async fn replaced(
+    sid: &str,
+    job: &str,
+    stopped: &[(String, Value)],
+) -> Result<(Vec<Option<Value>>, Vec<String>), String> {
     // `json.loads(get_bytes(...))` of the card's record: one only Python's reader reads is Python's
     let key = artifact_keys_rs::port::engineer_chat_key(sid.to_owned(), "front_card.json".into())?;
     if let Ok(raw) = crate::storage::get_bytes(&key).await
@@ -342,9 +399,22 @@ async fn replaced(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<Vec<Optio
     let prev = super::front(sid).await?;
     let prev = (!prev.is_null()).then_some(prev);
     let replaced = card_rules_rs::port::put_replaced(prev, json!("change"), json!(job))?;
-    let Value::Array(replaced) = replaced else {
+    let Value::Array(mut replaced) = replaced else {
         return Err("put_replaced gave no list".into());
     };
+    for (id, entry) in stopped {
+        let kind = entry
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let mut there = false;
+        for r in &replaced {
+            there |= same(r, kind, id)?;
+        }
+        if !there {
+            replaced.push(entry.clone());
+        }
+    }
     let pushes: Vec<Option<Value>> = replaced
         .iter()
         .map(replaced_card)
@@ -361,7 +431,7 @@ async fn replaced(pool: &sqlx::PgPool, sid: &str, job: &str) -> Result<Vec<Optio
             }
         }
     }
-    Ok(pushes)
+    Ok((pushes, stopped.iter().map(|(id, _)| id.clone()).collect()))
 }
 
 /// `ws_registry.emit_card(sid, card)` of a shaped card: the `card` push, then the `card_emitted` hook
@@ -497,7 +567,10 @@ pub(super) async fn plan(
             // its row as put_up makes it (put_row raises on a card it cannot read: Python's); only a card that changes
             // replaces an older one (`put_same` returns first)
             if card_row(sid, &card, 0.0, "c_000000000000").await?.is_ok()
-                && replaced(pool, sid, &job).await.is_err()
+                && match waiting_studies(sid).await {
+                    Ok(stopped) => replaced(sid, &job, &stopped).await.is_err(),
+                    Err(_) => true,
+                }
             {
                 return Ok(Plan::Python);
             }
@@ -586,7 +659,7 @@ async fn write_card(sid: &str, row: &Value) -> bool {
 }
 
 /// `card_rule.put_up(sid, **card_of(...))` for a card `plan` read as one this side puts up.
-async fn put_up(pool: &sqlx::PgPool, sid: &str, job: &str, card: &Value) -> Result<(), String> {
+async fn put_up(sid: &str, job: &str, card: &Value) -> Result<(), String> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64());
@@ -600,7 +673,21 @@ async fn put_up(pool: &sqlx::PgPool, sid: &str, job: &str, card: &Value) -> Resu
         }
         Ok(row) => row,
     };
-    let older = replaced(pool, sid, job).await?;
+    // (a waiting study whose stop became Python's since the plan - a race - is left waiting, logged: the card still
+    // goes up, as Python's own card always does)
+    let waiting = waiting_studies(sid).await.unwrap_or_else(|e| {
+        eprintln!(
+            "card rule: the part's waiting studies are not stopped here - session={sid}: {e}"
+        );
+        Vec::new()
+    });
+    let (older, stopped) = replaced(sid, job, &waiting).await?;
+    // `_retire` of each waiting study or family, in the part's order (a failure is logged; the card still goes up)
+    for id in &stopped {
+        if let Err(e) = crate::units::study_engine::retire(id).await {
+            eprintln!("card rule: study {id} was not stopped: {e}");
+        }
+    }
     let pushes = older.len();
     write_card(sid, &row).await;
     for card in older {
@@ -768,7 +855,7 @@ pub(super) async fn take_up(
     }
     let done = async {
         let card = followup_card_rs::port::card_of(json!(job), Value::Array(ours), json!(false))?;
-        put_up(pool, sid, &job, &card).await?;
+        put_up(sid, &job, &card).await?;
         let line = followup_card_rs::port::ended_line(
             json!(true),
             json!(false),

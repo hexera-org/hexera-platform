@@ -27,6 +27,7 @@ mod reading_stop_rules;
 mod repair_job_state;
 mod run_contract;
 mod run_owner;
+mod study_engine;
 mod tenant_scope;
 mod trace_policy;
 mod upload;

@@ -1,0 +1,70 @@
+{
+  "unit": "src/meshpipeline/application/study_reap.py",
+  "files": 6,
+  "fingerprint": "fab529fcde72fa47",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/study_reap.py": "9c271eb560abcefbc21408669b41abb8db59629fef3a0af7b516ef3ac76bbc56",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/routes/__init__.py": "3882311b7547a29ef9a11dbd92f0f4853779727987ad1b8c4b1b358b4a26ccc1",
+    "src/meshpipeline/engineer/routes/base.py": "479009262e94e66d8b55641e31a15da5a5e66096471692560ca1e19b4db6eaed"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1122,
+  "cases_hash": "730a35567402501d",
+  "coverage": {
+    "lines": 33,
+    "reached": 33,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/study_reap.py",
+        "lines": 33,
+        "reached": 33,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1122,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/routes/__init__.py",
+    "src/meshpipeline/engineer/routes/base.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/study-reap-rs",
+      "--messages",
+      "--inputs",
+      "rust/study-reap-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -35,19 +35,20 @@ from meshpipeline.application.study_pool import (  # noqa: F401 - the engine's p
     round_brief,
     round_worker,
 )
+from meshpipeline.application.study_reap import (  # noqa: F401 - the reap's rules, moved there
+    LOST_AFTER_BEATS,
+    WORKER_SILENT_S,
+    _stamp_s,
+    lost,
+    reaped,
+)
 from meshpipeline.application.study_store import MemoryStudyStore, StudyStore, now_iso
 from meshpipeline.contracts.failure_cause import GO_AGAIN
-from meshpipeline.engineer.routes.base import STALL_S
 from meshpipeline.settings import study as cfg
 
 logger = logging.getLogger(__name__)
 
 RULE = "WS-04"
-#: a working worker that has said nothing for this long is stalled: the engineer's own stall rule (STALL_S) doubled - a
-#: build may be quiet for a whole stall window and still be alive. Only for a worker row WITHOUT a heartbeat (one
-#: started before the heartbeat below existed); a worker with one is judged by it.
-WORKER_SILENT_S = 2 * STALL_S
-
 # A BUILD LOST TO A MACHINE LOSS RESTARTS BY ITSELF (shared dev, 20 Dec, family st_ebe9feedba884c97ad7a90c1: Google
 # preempted the spot worker at 03:44, the group recreated it and its containers came up idle at 03:46, and rebuilds
 # #4-#6 showed "Building" for 9 hours). The study task was acknowledged on receipt, so the broker never gave it to
@@ -56,9 +57,6 @@ WORKER_SILENT_S = 2 * STALL_S
 #: THE MEASURED HEARTBEAT: a working worker's own thread writes `beat` this often while its process is alive
 #: (study_workers.run_worker), and says it does by keeping `beat_s` on its row
 BEAT_S = 60.0
-#: a worker whose heartbeat is this many beats old is lost: one late beat is a slow write, three in a row is a process
-#: that is no longer running. Measured on the row's own beat period, never a guess of how long a build takes.
-LOST_AFTER_BEATS = 3
 #: how many times a build lost with its machine is started again FROM THE START. One, as the job reaper does
 #: (application/maintenance/cleanup.RERUN_MARK): a build that loses its machine twice may be what is killing the
 #: machine (a mesh that runs it out of memory), and a third machine would go the same way - so the second loss ends
@@ -455,23 +453,6 @@ def pump() -> list[tuple[str, int, int]]:
     return chosen
 
 
-def _stamp_s(stamp: Any) -> float | None:
-    try:
-        return datetime.strptime(str(stamp), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).timestamp()
-    except (TypeError, ValueError):
-        return None
-
-
-def lost(w: Mapping[str, Any], now_s: float) -> bool:
-    """Whether a working worker's process is gone, by its MEASURED heartbeat: its beat older than LOST_AFTER_BEATS of
-    its own beat period. A row without a heartbeat (`beat_s`) is never judged lost here - the silence rule
-    (WORKER_SILENT_S) still covers it."""
-    if w.get("state") != "working" or not w.get("beat_s"):
-        return False
-    t = _stamp_s(w.get("beat") or w.get("since"))
-    return t is not None and now_s - t > LOST_AFTER_BEATS * float(w["beat_s"])
-
-
 def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]], *, restart: bool = True) -> bool:
     """Settle the working workers that are gone. True when one was.
     - A worker with a heartbeat whose beat stopped (lost): its build starts again FROM THE START, once (MAX_LOSS_RESTARTS),
@@ -480,19 +461,7 @@ def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]], *, restart: bool =
     - A worker without one, silent for longer than the engineer's own stall rule allows (WORKER_SILENT_S): recorded as
       Not delivered, so its round can end."""
     now_s = _ports.clock().timestamp()
-    limit = now_s - WORKER_SILENT_S
-    stale, gone = [], []
-    for r in rounds:
-        for w in r["workers"]:
-            if w.get("state") != "working":
-                continue
-            if w.get("beat_s"):
-                if restart and lost(w, now_s):
-                    gone.append((r["n"], dict(w)))
-                continue
-            t = _stamp_s(w.get("beat") or w.get("since"))
-            if t is not None and t < limit:
-                stale.append(int(w["build"]))
+    stale, gone = reaped(rounds, now_s, restart=restart)
     for b in stale:
         minutes = int(WORKER_SILENT_S // 60)
         worker_finished(st["id"], b, ok=False, status="not_delivered",

@@ -337,6 +337,7 @@ async fn round_of(
         n: i64::try_from(rounds.len()).map_err(|e| e.to_string())? + 1,
         ceiling,
         briefs: read,
+        swarm: false,
     })))
 }
 

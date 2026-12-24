@@ -150,6 +150,11 @@ Open differences found by the socket work (2026-12-23), for the lift:
   still counts, and on a stalled store a warm pool lets Python's INCR land where Rust's handshake times out first (a
   pooled client belongs with the shared `redis_client()`). An INCR that times out but lands is not given back on a later
   hand-over; a give-back that fails leaves a double count (logged).
+- units/study_engine.rs holds the study engine (rows, pushes, pool, worker_failed, reap, stop, retire); its `foresee_read`
+  and `foresee_stop` simulate a reap or stop and its hooks before counting, and hooks run in Rust only as no-ops. A
+  Rust-answered settle leaves the Python child's workspace hooks unloaded: checks that need them warm must use a read
+  Rust hands over (check_card_press.sh warms with a build kept as text). A broker refusing a pump's publish runs
+  `worker_failed` without the round/study hooks its settle would fire (logged; Python would run them).
 - storage.rs accepts only minio-py's 200/204/206 (GCS 200/201); minio-py's urllib3 retries a 5xx up to 5 times, Rust does
   not (the create-only write tries 3 times).
 

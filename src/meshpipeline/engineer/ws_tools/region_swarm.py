@@ -14,6 +14,7 @@ from typing import Any
 
 from meshpipeline.application import study_lead as LEAD
 from meshpipeline.application import study_pick as PICK
+from meshpipeline.application.swarm_trials import planned_trials
 from meshpipeline.engineer import region_swarm as RS
 from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import ws_registry as REG
@@ -119,22 +120,7 @@ def plan_region_swarm(session, args: dict[str, Any]) -> dict[str, Any]:
 def trial_briefs(study: dict[str, Any]) -> list[dict[str, Any]]:
     """The planned swarm's trials: one brief per region, each a rework of the base on its own copy."""
     meta = LEAD.study_meta(study["id"])
-    if meta.get("trials_started"):
-        raise LEAD.Refused("the trials of this swarm have started already: join the kept reworks with join_reworks")
-    base = meta.get("base")
-    regions = list(meta.get("regions") or [])
-    if base is None or not regions:
-        raise LEAD.Refused("this swarm has no planned regions; give the points")
-    out = []
-    for r in regions:
-        commands = [RS.command(r, int(base))] if r.get("tool") else []
-        out.append({"commands": commands, "mode": "fix", "report": list(study.get("card_numbers") or []),
-                    "parent": int(base), "rework_of": int(base),
-                    "note": (f"Region “{r['name']}” of #{base}. {r.get('note') or ''} Try fixes in this area only, "
-                             f"with rework_region on base #{base} where {r.get('where')}: every element outside it "
-                             "stays as it was. Report the rework that worked (tool, where, args) with its numbers and "
-                             "seconds.").replace("  ", " ")})
-    return out
+    return planned_trials(meta, study)
 
 
 def trials_started(study: dict[str, Any]) -> None:

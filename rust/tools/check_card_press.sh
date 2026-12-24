@@ -36,7 +36,9 @@
 # content types and bytes; each archive rebuilt with Python's own `zipfile` from its members must be its bytes exactly,
 # its members alike, their DOS times aside, and every deflated member zlib's own stream of its content).
 #   - presses of a study card (STUDY of those, 0.3): a study put up as `study_lead.propose` puts it (the study row, the
-#     lead's state with its first round of 1-4 points, the card; its kind now and then a region swarm or a family),
+#     lead's state with its first round of 1-4 points, the card; its kind now and then a family or a region swarm - its
+#     base build and planned regions as plan_region_swarm keeps them, its trials started already now and then, or
+#     regions its trials cannot be made from),
 #     beside studies of the other parts building now (workers out holding the pool's places, workers waiting that the
 #     press's pump may start); now and then a study no longer waiting or running, a lead state of another shape or of
 #     another part, a budget used, a study of another part, a round already run (a worker working in it), a brief the
@@ -338,7 +340,7 @@ def plain(raw, known):
     brought back, a run started) that were not there before named alike."""
     if raw is None:
         return None
-    raw = re.sub(rb'"(at|pressed_at|approved_at|confirmed_at|created_at|expires_at|dispatched_at|invalidated_at)": '
+    raw = re.sub(rb'"(at|pressed_at|approved_at|confirmed_at|created_at|expires_at|dispatched_at|invalidated_at|started)": '
                  rb'-?[0-9][0-9.e+-]*', rb'"\1": *', raw)
     raw = CARD_ID_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"c_NEW", raw)
     raw = HEX32_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"NEW-HEX", raw)
@@ -908,6 +910,15 @@ async def pool_seed(db, sid, now):
                          "($1, $2, 1, '', $3::jsonb, false, now(), now())", uuid.uuid4(), stid, json.dumps(workers))
 
 
+SWARM_REGIONS = [
+    [{"name": "the fillet", "where": {"faces": ["F7"]}, "note": "slivers along its edge", "tool": "improve_quality"},
+     {"name": "the large hole", "where": {"point": [40, 12, 5], "radius_mm": 4}, "tool": "remesh_size",
+      "args": {"size_mm": 0.6}}],
+    [{"name": "Wärme ✓", "where": {"box_mm": [0, 0, 0, 10, 10, 2.5]}}],
+    [{"name": "a", "where": {"faces": ["F1", "F2"]}, "tool": "smooth", "note": "  two  spaces  "}] * 3,
+    [], [{"where": {"faces": ["F3"]}}], ["x"]]
+
+
 async def ready_study(db, sid, card):
     """A study card on the part of `ready_plan`, put up as the lead puts it (study_lead.propose: the study row, the lead's
     state with its first round, the card), and now and then a study no longer waiting, one of another part, a lead state
@@ -919,7 +930,7 @@ async def ready_study(db, sid, card):
     now = time.time()
     await pool_seed(db, sid, now)
     pts = points()
-    kind = r.choice(["study"] * 10 + ["region_swarm", "family"])
+    kind = r.choice(["study"] * 8 + ["region_swarm"] * 3 + ["family"])
     try:
         got = await asyncio.to_thread(lambda: LEAD.propose(
             sid, name=r.choice(["Base size sweep", "Wärmetauscher ✓", "x" * 90, ""]) or "Sweep",
@@ -932,6 +943,14 @@ async def ready_study(db, sid, card):
         return card, None
     stid = got["study"]
     lead = f"studies/{stid}/lead.json"
+    if kind == "region_swarm" and r.random() < 0.85:
+        # (the swarm as plan_region_swarm keeps it: its base build and regions; now and then its trials started already,
+        # or regions its trials cannot be made from)
+        meta = json.loads(get(lead) or b"{}")
+        meta.update({"base": r.choice([1, 2, 2, "3", 99, "#2"]), "regions": r.choice(SWARM_REGIONS)})
+        if r.random() < 0.1:
+            meta["trials_started"] = True
+        put(lead, meta)
     pick = r.random()
     if pick < 0.06:
         await db.execute("UPDATE studies SET status = $2 WHERE id = $1", stid, r.choice(["ended", "stopped"]))
@@ -1234,7 +1253,9 @@ async def warm_hooks(db):
                          stid, uuid.UUID(OWN[3]), uuid.UUID(ORG))
         await db.execute("INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) VALUES "
                          "($1, $2, 1, '', $3::jsonb, false, now(), now())", uuid.uuid4(), stid,
-                         json.dumps([{"build": 999, "state": "working", "since": "2020-01-01T00:00:00Z", "dispatched": True}]))
+                         # (a build kept as text: Rust hands the read to the Python behind it, which settles it - a
+                         # read Rust makes itself would leave that process's hooks unloaded)
+                         json.dumps([{"build": "999", "state": "working", "since": "2020-01-01T00:00:00Z", "dispatched": True}]))
         req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/parts/{OWN[3]}/studies/{stid}",
                                      headers={"X-User-Id": "recorder-user"})
         try:
@@ -1373,7 +1394,8 @@ async def main():
                 rsstudy = await study_seen(db, held, known)
                 if stid is not None:
                     k = f"  study press {by} {rs[0][0]}" + (" round" if any('"new"' in x.decode() and b"study_rounds" in x
-                                                                         for x in rsstudy[0]) else "")
+                                                                         for x in rsstudy[0]) else "") \
+                        + (" (swarm trials)" if any(b"Region \\u201c" in x and b'"new"' in x for x in rsstudy[0]) else "")
                     seen[k] = seen.get(k, 0) + 1
                     if any(b"study_rounds" in x and b'"new"' in x for x in rsstudy[0]):
                         rounds_made[by] = rounds_made.get(by, 0) + 1

@@ -1,8 +1,11 @@
 //! A part's studies (`api/v1/workspace/studies.py`): `GET /parts/{sid}/studies` (every study of the
 //! part, oldest first, as `study_service.list_studies` shapes it from the `studies` and
 //! `study_rounds` rows), one study, the stop of a study already over, and a study build's picture.
-//! A read of a running study reaps its workers and a stop of a live one ends them (writes, pushes,
-//! queued work): those are decided before counting, from the study's row, and go to Python.
+//! A read of a running study reaps its workers (`get_study`) and a stop of a live one ends it (`stop_study`): both
+//! are made here by units/study_engine.rs where it foresees them exactly (a reap with nothing to settle is a plain
+//! read), decided before counting from the study's rows and decided again after; the rest goes to Python (with the
+//! count given back when only the second reading finds it so): shapes read otherwise there, a launcher other than
+//! Celery, and a hook that would act (the lead woken, a started family's set saved) or would reap again.
 
 use std::collections::HashMap;
 
@@ -18,6 +21,7 @@ use super::super::projects::{canonical_param, scope, to_python, unreachable_prox
 use super::contract::{STUDY, shaped};
 use crate::auth::{self, Credential};
 use crate::python_api::{self, json as respond};
+use crate::units::study_engine::{self, Foreseen};
 
 const NO_PART: &str = "This part was not found.";
 const STUDY_NOT_FOUND: &str = "This study was not found.";
@@ -43,18 +47,13 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     let one = route.ends_with("/studies/{study_id}") || route.ends_with("/graph");
     let graph = route.ends_with("/graph");
     let stop = route.ends_with("/stop");
-    if one || stop {
-        match peek(study.as_deref().unwrap_or("")).await {
-            // `get_study` reaps a running study; `stop_study` ends a live one: Python's
-            Ok(Some((status, working)))
-                if (one && (status == "running" || working))
-                    || (stop && status != "stopped" && status != "ended") =>
-            {
-                return to_python(req).await;
-            }
-            Ok(_) => {}
-            Err(_) => return to_python(req).await,
-        }
+    if (one || stop)
+        && !matches!(
+            engine_plan(study.as_deref().unwrap_or(""), stop).await,
+            Ok(Some(_))
+        )
+    {
+        return to_python(req).await;
     }
     let picture = if route.ends_with("/pictures/{name}") {
         // `build: int`: plain digits only; Python reads (and refuses) the rest
@@ -79,16 +78,34 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
+    // (run to the end even when the client goes away: the engine's writes, and a count given back with its hand-over,
+    // are never cut off half way)
+    let served = tokio::spawn(counted(req, sid, study, picture, (one, stop, graph)));
+    served
+        .await
+        .unwrap_or_else(|e| python_api::server_error("studies", e))
+}
+
+/// The ask from its count on: the caller resolved, the part's ownership, then the answer (or, found Python's only
+/// after resolving, both counts given back - the transport's and an API key's plan window - and the ask handed over).
+async fn counted(
+    req: Request,
+    sid: uuid::Uuid,
+    study: Option<String>,
+    picture: Option<(String, i64, String)>,
+    (one, stop, graph): (bool, bool, bool),
+) -> Response {
     let counted = crate::rate_limit::plan(&req);
+    // (the plan counted with: a refund gives back exactly the keys it incremented)
+    let given_back = counted.clone();
     let headers = req.headers().clone();
-    drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let principal = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => unreachable_proxy(),
+    let (principal, plan_count) = match auth::resolve_counted(&headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return res,
+        (Credential::Proxy, _) => (unreachable_proxy(), auth::PlanCount::default()),
     };
     let not_found = |detail: &str| respond(StatusCode::NOT_FOUND, &json!({ "detail": detail }));
     match owns_part(&principal, sid).await {
@@ -98,14 +115,82 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     }
     let answered = match (picture, study) {
         (Some((study, build, name)), _) => picture_route(sid, &study, build, &name).await,
-        (None, Some(study)) if graph => one_study(&principal, sid, &study, Ask::Graph).await,
         (None, Some(study)) if one || stop => {
-            let ask = if stop { Ask::Stop } else { Ask::Study };
-            one_study(&principal, sid, &study, ask).await
+            let ask = match (graph, stop) {
+                (true, _) => Ask::Graph,
+                (_, true) => Ask::Stop,
+                _ => Ask::Study,
+            };
+            match one_study(&principal, sid, &study, ask).await {
+                // (found Python's only now: both counts given back, the ask handed over)
+                Ok(None) => {
+                    auth::give_back(given_back, plan_count).await;
+                    return to_python(req).await;
+                }
+                Ok(Some(res)) => Ok(res),
+                Err(e) => Err(e),
+            }
         }
         _ => list(sid).await.map(|body| respond(StatusCode::OK, &body)),
     };
+    drop(req);
     answered.unwrap_or_else(|e| python_api::server_error("studies", e))
+}
+
+/// What the engine does for a read (`get_study`) or a stop (`stop_study`) of the study, read now; None: Python's.
+async fn engine_plan(study: &str, stop: bool) -> Result<Option<Engine>, String> {
+    let mut conn = study_engine::pool()?
+        .acquire()
+        .await
+        .map_err(study_engine::col)?;
+    let Some(st) = study_engine::study_row(&mut conn, study, false).await? else {
+        return Ok(Some(Engine::Nothing));
+    };
+    let Some(rounds) = study_engine::rounds_of(&mut conn, study).await? else {
+        return Ok(None);
+    };
+    let got = if stop {
+        let Some(meta) = study_engine::read_lead(study).await else {
+            return Ok(None);
+        };
+        study_engine::foresee_stop(&mut conn, &st, &rounds, &meta).await?
+    } else {
+        study_engine::foresee_read(&mut conn, &st, &rounds).await?
+    };
+    Ok(match got {
+        Foreseen::Python => None,
+        Foreseen::Quiet => Some(Engine::Nothing),
+        Foreseen::Reap(plan) => Some(Engine::Reap(Box::new((st, plan)))),
+        Foreseen::Stop => Some(Engine::Stop),
+    })
+}
+
+/// The engine's part of an ask.
+enum Engine {
+    /// Nothing written.
+    Nothing,
+    /// The reap of the study as read.
+    Reap(Box<(serde_json::Map<String, Value>, study_engine::Reap)>),
+    /// The stop.
+    Stop,
+}
+
+/// The engine's writes, run to their end even when the client goes away (Python's thread is not cancelled by a
+/// disconnect).
+async fn run_engine(study: &str, engine: Engine) -> Result<(), String> {
+    let study = study.to_owned();
+    tokio::spawn(async move {
+        match engine {
+            Engine::Nothing => Ok(()),
+            Engine::Reap(held) => {
+                let (st, plan) = *held;
+                study_engine::reap(&st, &plan).await
+            }
+            Engine::Stop => study_engine::stop_study(&study).await,
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 pub(super) async fn owns_part(p: &auth::Principal, sid: uuid::Uuid) -> Result<bool, String> {
@@ -328,27 +413,19 @@ async fn picture_route(
     Ok(python_api::with_security_headers(res))
 }
 
-/// The study's status and whether any of its workers is working; `None` when there is no such study.
-async fn peek(study: &str) -> Result<Option<(String, bool)>, String> {
-    let pool = crate::db::pool().ok_or("database settings unreadable")?;
-    let row = sqlx::query(
-        "SELECT studies.status, EXISTS (SELECT 1 FROM study_rounds, jsonb_array_elements(CASE WHEN jsonb_typeof(study_rounds.workers) = 'array' \
-         THEN study_rounds.workers ELSE '[]'::jsonb END) AS w WHERE study_rounds.study_id = studies.id AND w ->> 'state' = 'working') AS working \
-         FROM studies WHERE studies.id = $1",
+/// The study's row as `study_json` reads it; `None` when there is no such study.
+async fn study_read(
+    pool: &sqlx::PgPool,
+    study: &str,
+) -> Result<Option<sqlx::postgres::PgRow>, String> {
+    sqlx::query(
+        "SELECT id, session_id::text AS session_id, kind, name, status, aim, limits, vary, worker_mode, plan, budget_builds, \
+         used_builds, estimate, card_numbers, best, started_at, ended_at FROM studies WHERE studies.id = $1",
     )
     .bind(study)
     .fetch_optional(pool)
     .await
-    .map_err(|e| e.to_string())?;
-    row.map(|r| {
-        Ok((
-            r.try_get("status")
-                .map_err(|e: sqlx::Error| e.to_string())?,
-            r.try_get("working")
-                .map_err(|e: sqlx::Error| e.to_string())?,
-        ))
-    })
-    .transpose()
+    .map_err(|e| e.to_string())
 }
 
 /// What is asked of one study.
@@ -359,44 +436,51 @@ enum Ask {
     Graph,
 }
 
-/// `get_study` of a study at rest (the peek sent the others to Python), `stop_study` of one already over (a no-op),
-/// or `study_graph`: `_own_study` first, the study must be this part's.
+/// `get_study` (with its reap), `stop_study`, or `study_graph`: `_own_study` first, the study must be this part's; then
+/// the engine's part read again (None: Python's now), made, and the answer.
 async fn one_study(
     p: &auth::Principal,
     sid: uuid::Uuid,
     study: &str,
     ask: Ask,
-) -> Result<Response, String> {
+) -> Result<Option<Response>, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
-    let row = sqlx::query(
-        "SELECT id, session_id::text AS session_id, kind, name, status, aim, limits, vary, worker_mode, plan, budget_builds, \
-         used_builds, estimate, card_numbers, best, started_at, ended_at FROM studies WHERE studies.id = $1",
-    )
-    .bind(study)
-    .fetch_optional(pool)
-    .await
-    .map_err(|e| e.to_string())?;
+    let row = study_read(pool, study).await?;
     let owned = row
         .as_ref()
         .and_then(|r| r.try_get::<String, _>("session_id").ok())
         == Some(sid.hyphenated().to_string());
-    let (Some(row), true) = (row, owned) else {
-        return Ok(respond(
+    if row.is_none() || !owned {
+        return Ok(Some(respond(
             StatusCode::NOT_FOUND,
             &json!({ "detail": STUDY_NOT_FOUND }),
-        ));
-    };
-    if ask == Ask::Stop {
-        return Ok(respond(StatusCode::OK, &json!({ "ok": true })));
+        )));
     }
+    let Some(engine) = engine_plan(study, ask == Ask::Stop).await? else {
+        return Ok(None);
+    };
+    let acted = !matches!(engine, Engine::Nothing);
+    run_engine(study, engine).await?;
+    if ask == Ask::Stop {
+        return Ok(Some(respond(StatusCode::OK, &json!({ "ok": true }))));
+    }
+    // (the study as it stands after the reap)
+    let row = if acted {
+        study_read(pool, study).await?
+    } else {
+        row
+    };
+    let Some(row) = row else {
+        return Err("StudyNotFound: That study was not found.".into());
+    };
     let dumped = study_json(pool, &row).await?;
     if ask == Ask::Graph {
-        return Ok(respond(
+        return Ok(Some(respond(
             StatusCode::OK,
             &family(p, sid, study, dumped).await?,
-        ));
+        )));
     }
-    Ok(respond(StatusCode::OK, &dumped))
+    Ok(Some(respond(StatusCode::OK, &dumped)))
 }
 
 /// `study_graph`: one canvas for a family or a study - every stage its meshes ran (application/build_graph.family_of),
