@@ -1,0 +1,57 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/acted_facts.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "acted-facts-rs",
+  "exports": [
+    {
+      "name": "facts_of",
+      "file": "src/meshpipeline/engines/acted_facts.py",
+      "line": 22,
+      "params": [
+        {
+          "name": "state",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "model_facts",
+      "file": "src/meshpipeline/engines/acted_facts.py",
+      "line": 43,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

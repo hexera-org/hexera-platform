@@ -1,0 +1,176 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/notes_acted.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "notes-acted-rs",
+  "exports": [
+    {
+      "name": "sentences",
+      "file": "src/meshpipeline/engines/notes_acted.py",
+      "line": 82,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_asked",
+      "file": "src/meshpipeline/engines/notes_acted.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "same_engine",
+      "file": "src/meshpipeline/engines/notes_acted.py",
+      "line": 106,
+      "params": [
+        {
+          "name": "asked",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "used",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "why_not",
+      "file": "src/meshpipeline/engines/notes_acted.py",
+      "line": 117,
+      "params": [
+        {
+          "name": "asked",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "used",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "apply",
+      "file": "src/meshpipeline/engines/notes_acted.py",
+      "line": 376,
+      "params": [
+        {
+          "name": "sec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "notes",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_entry",
+      "file": "src/meshpipeline/engines/notes_acted.py",
+      "line": 467,
+      "params": [
+        {
+          "name": "sec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "report_row",
+      "file": "src/meshpipeline/engines/notes_acted.py",
+      "line": 475,
+      "params": [
+        {
+          "name": "sec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

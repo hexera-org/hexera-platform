@@ -27,6 +27,10 @@ from collections.abc import Mapping
 from typing import Any
 
 from meshpipeline.contracts import element_words as EW
+from meshpipeline.engines.acted_facts import (  # noqa: F401 - moved there unchanged; read here as before
+    facts_of,
+    model_facts,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -69,31 +73,6 @@ _UNIT_NAME = frozenset("mm millimetre millimetres millimeter millimeters cm cent
 #: the words of the flow conditions and the wall treatment
 _FLOW_WORDS = frozenset("flow fluid speed velocity inlet at conditions condition wall walls functions function "
                         "resolved treatment y y+ yplus m/s s m km h kph mph knots knot l min lpm kg".split())
-
-
-# #
-# the run's facts
-# #
-
-def facts_of(state: Mapping | None, engine: str = "") -> dict:
-    """What the product acted on for this attempt: the engine it meshes with, the ladder's attempts so far, the flow
-    topology of the purpose, the conditions the user confirmed. Never raises."""
-    s = state if isinstance(state, Mapping) else {}
-    out: dict = {"engine": str(engine or s.get("engine") or "").strip().lower(), "attempts": [], "topology": "",
-                 "conditions": None}
-    try:
-        ladder = s.get("engine_ladder") if isinstance(s.get("engine_ladder"), Mapping) else {}
-        out["attempts"] = [dict(a) for a in (ladder or {}).get("attempts") or [] if isinstance(a, Mapping)]
-        from meshpipeline.engines.fea_review import is_fea
-        from meshpipeline.engines.purposes import topology_of
-        purpose = str(s.get("purpose") or "")
-        out["topology"] = "fea" if purpose and is_fea(purpose) else topology_of(purpose)
-        from meshpipeline.contracts import flow_conditions as FC
-        out["conditions"] = FC.read(str(s.get("request_txt") or ""), s.get("intake_patches") or [])
-        out["model"] = model_facts(s.get("model_spec"))
-    except Exception:  # noqa: BLE001 - a fact not read is an act not claimed
-        logger.debug("notes acted: facts not read", exc_info=True)
-    return out
 
 
 # #
@@ -234,23 +213,6 @@ _TREAT_SAID = {"solid_hex": EW.HEX_RX,                    # CHAT-N2: the one sha
 #: the words a clause that only asks for bricks is made of ("hex mesh", "all hexahedral elements", "8-node bricks")
 _HEX_WORDS = frozenset("hex hexa hexes hexahedral hexahedra hexahedron hexahedrons hexahedrals brick bricks element "
                        "elements solid swept sweep structured mapped 8 node nodes noded all fully pure only".split())
-
-
-def model_facts(spec: Any) -> dict:
-    """NOTE-spec25: what the user's model sets a part to be meshed as: {"kinds": the treatments it sets, "quotes": the
-    user's words its reader set a treatment from}. {} with none. Never raises."""
-    try:
-        from meshpipeline.contracts import model_spec as MS
-        kinds = sorted(set(MS.treatments(spec).values())) if isinstance(spec, Mapping) else []
-        if not kinds:
-            return {}
-        quotes = [str(r.get("quote") or "") for r in spec.get("brief") or [] if isinstance(r, Mapping)
-                  and any(str((s or {}).get("path") or "").endswith(".treatment") for s in r.get("set") or []
-                          if isinstance(s, Mapping))]
-        return {"kinds": kinds, "quotes": [q for q in quotes if q.strip()]}
-    except Exception:  # noqa: BLE001 - a fact not read is an act not claimed
-        logger.debug("notes acted: the model's treatments not read", exc_info=True)
-        return {}
 
 
 def _only_treatment(quote: str, model: Mapping | None, covered: list[str]) -> bool:
@@ -525,5 +487,6 @@ def report_row(sec: Mapping | None, engine: str) -> dict | None:
             "delivered": str(e.get("delivered") or "")}
 
 
-__all__ = ["ENGINE_FIELD", "KEY", "apply", "engine_asked", "engine_entry", "facts_of", "report_row",
-           "same_engine", "sentences", "why_not"]
+#: (facts_of moved to engines/acted_facts, imported back above: callers read it here as before)
+__all__ = ["ENGINE_FIELD", "KEY", "apply", "engine_asked", "engine_entry", "report_row", "same_engine", "sentences",
+           "why_not"]

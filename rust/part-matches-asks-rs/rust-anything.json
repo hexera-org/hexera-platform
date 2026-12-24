@@ -1,0 +1,65 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/part_matches_asks.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "part-matches-asks-rs",
+  "exports": [
+    {
+      "name": "mesh_kind",
+      "file": "src/meshpipeline/application/part_matches_asks.py",
+      "line": 25,
+      "params": [
+        {
+          "name": "check",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reader_asks",
+      "file": "src/meshpipeline/application/part_matches_asks.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "sec",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "route",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "here",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -1,0 +1,88 @@
+{
+  "unit": "src/meshpipeline/engines/picked_faces.py",
+  "files": 15,
+  "fingerprint": "84ca5592eb464623",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/bolt_places.py": "b89f381f5ee11243e02ffc733656cf0385f30a3f43e417cb863d05f5a11edb45",
+    "src/meshpipeline/cad/face_hits.py": "ba682449c317efd66b185d1a68551453bd782161404d5d9670993240336c0f11",
+    "src/meshpipeline/cad/face_map.py": "e8d4c101dffb999fe4625fa0feb6389d1b61f6c86ab1ee3c173ae4804ba98cac",
+    "src/meshpipeline/cad/part_words.py": "e0fe163896d74df87c43121095a9f1e51cea6b2b1bf066da8b421e41f0ee1d17",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/mesh_controls.py": "eecbe784b4e80a02a51854fd424f785ee46ed293031dec810e24b985defe46f8",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/notes_question.py": "8cf55573ec1fdd0e86e9aff7a84487005867e739277525c5d15054ed5a1c43d2",
+    "src/meshpipeline/engines/notes_rules.py": "055d8f8a809c3cc446b6defcc058958373feb7e8a5deef56ecedeef44dc6d1ae",
+    "src/meshpipeline/engines/picked_faces.py": "b34993f9b6de9645368be4cb7c688da5d7cd761d42c622a3a1eb040ff84bbec2"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 936,
+  "cases_hash": "a029998c66d861d2",
+  "coverage": {
+    "lines": 49,
+    "reached": 49,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/picked_faces.py",
+        "lines": 49,
+        "reached": 49,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 936,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/bolt_places.py",
+    "src/meshpipeline/cad/face_hits.py",
+    "src/meshpipeline/cad/face_map.py",
+    "src/meshpipeline/cad/part_words.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/mesh_controls.py",
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/notes_question.py",
+    "src/meshpipeline/engines/notes_rules.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/picked-faces-rs",
+      "--messages",
+      "--inputs",
+      "rust/picked-faces-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

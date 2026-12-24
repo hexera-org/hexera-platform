@@ -3,6 +3,22 @@
 version = 4
 
 [[package]]
+name = "acted-facts-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "flow-conditions-rs",
+ "mimalloc",
+ "purposes-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-file-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "admission-rules-rs"
 version = "0.1.0"
 dependencies = [
@@ -2385,6 +2401,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "notes-acted-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-selection-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "notes-question-rs"
 version = "0.1.0"
 dependencies = [
@@ -2417,6 +2451,19 @@ dependencies = [
  "turn-rs",
  "unicode-general-category",
  "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "notes-said-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "notes-rules-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
  "vocabulary-rs",
 ]
 
@@ -2559,6 +2606,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "part-matches-asks-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mesh-as-table-rs",
+ "mimalloc",
+ "notes-rules-rs",
+ "notes-said-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "part-matches-faces-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "part-matches-rows-rs",
+ "picked-faces-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "part-matches-notes-rs"
 version = "0.1.0"
 dependencies = [
@@ -2676,6 +2755,22 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "picked-faces-rs"
+version = "0.1.0"
+dependencies = [
+ "ask-words-rs",
+ "display-names-rs",
+ "mimalloc",
+ "notes-rules-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "pin-project-lite"
@@ -3545,6 +3640,7 @@ dependencies = [
 name = "run_api"
 version = "0.1.0"
 dependencies = [
+ "acted-facts-rs",
  "api-key-rs",
  "approval-rs",
  "artifact-keys-rs",
@@ -3618,10 +3714,14 @@ dependencies = [
  "message-words-rs",
  "model-inference",
  "model-spec-facts-rs",
+ "notes-acted-rs",
  "notes-question-rs",
+ "notes-said-rs",
  "num-bigint",
  "pagination-rs",
  "part-facts-rs",
+ "part-matches-asks-rs",
+ "part-matches-faces-rs",
  "part-matches-notes-rs",
  "part-matches-rows-rs",
  "part-matches-view-rs",

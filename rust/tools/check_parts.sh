@@ -11,8 +11,10 @@
 #     pending, scouted, done with the parts table of rust/part-matches-*-rs inputs or none, with and without the stage's
 #     sizing marker, cut off, not a dict), the stored reading (`part_matches.json`, drawn from rust/part-matches-view-rs
 #     inputs: reading, done, failed, for the notes' own key or an older one, with `previous`, cost, cost pending, a cost
-#     waiting for the sizing, sections used or not, the CFD reader's notes; cut off, not a dict) and the count line's
-#     record (`part_cost_said.json`: this reading's key, another, none);
+#     waiting for the sizing, sections used or not, the FEA reader's own reading (rust/part-matches-asks-rs inputs:
+#     its asks), the CFD reader's notes (rust/notes-acted-rs and notes-said-rs inputs: its lines, with the acts the
+#     session's engine, purpose and plan take), a row's own words sent with faces picked; cut off, not a dict) and the
+#     count line's record (`part_cost_said.json`: this reading's key, another, none); the session's `mesh_engine`;
 # The same request is asked of the Python API alone and of the Rust front door, the part put back between the two:
 # status and body must be the same bytes, and so must what each side leaves (the session's messages, every object
 # under the part's folder, times and fresh ids aside, and the Celery queues). The model is out of reach (its base URLs
@@ -127,10 +129,28 @@ STORED = [s for s in dicts(drawn("part-matches-view-rs/inputs.jsonl", "shown", 3
 DONE = [s for s in STORED if s.get("status") == "done"]
 SECTIONS = [s for s in drawn("part-matches-rows-rs/inputs.jsonl", "rows_of", 0) if isinstance(s, dict) and storable(s)]
 CHECKS = [c for c in dicts(drawn("fea-check-rs/inputs.jsonl", "stage_route", 0)) if storable(c)]
+# the reader's own sections (its asks, read by reader_asks) and the CFD reader's notes (notes_acted.apply, then words)
+ASK_SECTIONS = [s for s in dicts(drawn("part-matches-asks-rs/inputs.jsonl", "reader_asks", 0)) if storable(s)]
+NOTE_SECTIONS = [s for s in dicts(drawn("notes-acted-rs/inputs.jsonl", "apply", 0))
+                 + dicts(drawn("notes-said-rs/inputs.jsonl", "words", 0)) if storable(s)]
 print(f"drawing from {len(SESSIONS)} sessions, {len(CONVERSATIONS)} conversations, {len(OWED)} replies owed, {len(NOTES)} notes, "
-      f"{len(SEEN)} parts tables, {len(STORED)} readings ({len(DONE)} done), {len(SECTIONS)} sections, {len(CHECKS)} checks")
+      f"{len(SEEN)} parts tables, {len(STORED)} readings ({len(DONE)} done), {len(SECTIONS)} sections, {len(CHECKS)} checks, "
+      f"{len(ASK_SECTIONS)} reader sections, {len(NOTE_SECTIONS)} notes sections")
 
-FACES = [{"id": "F12", "label": "Face 12 · round Ø15 mm"}, {"id": "F3"}]
+FACES = [{"id": "F12", "label": "Face 12 · round Ø15 mm"}, {"id": "F3"}, {"id": "Face_5", "label": "Face 5 · flat 40 × 25 mm"},
+         {"id": "Face_6", "label": "Face_6"}, {"id": "Face_7", "label": "Part 2 Face 7 · rounded edge R3 mm"}]
+#: notes the CFD reader's acts take (an engine named, the flow conditions, the kind of mesh, the unit, the wall)
+ACTS = ["use snappyHexMesh. water at 2 m/s. resolve the wall", "units: mm. internal flow mesh", "mesh it with cfmesh please",
+        "Use gmsh. wall functions are fine", "hex mesh on the block, 3 mm"]
+
+
+def quotes_in(v):
+    """Every quote a reading's section holds (the words its rows were read from)."""
+    if isinstance(v, dict):
+        return [q for k, x in v.items() for q in ([x] if k == "quote" and isinstance(x, str) and x.strip() else quotes_in(x))]
+    if isinstance(v, list):
+        return [q for x in v for q in quotes_in(x)]
+    return []
 
 
 def opus(case):
@@ -170,12 +190,17 @@ def a_case(sid, now):
 def a_case_once(sid, now):
     """Everything one ask is made on (its times put again before each side, around that side's now)."""
     s = copy.deepcopy(r.choice(SESSIONS))
+    # RICH: a done reading of the notes as they stand on a measured part, so the card shows its rows, its reader's asks,
+    # the CFD reader's lines and the faces picked with the words (one time in RICH, by default about one in three)
+    rich = r.random() < float(os.environ.get("RICH", "0.35"))
     pick = r.random()
     if pick < 0.35 and OWED:
         messages, notes = copy.deepcopy(r.choice(OWED))
     else:
         messages = copy.deepcopy(r.choice(CONVERSATIONS) if pick < 0.7 else s.get("messages") or [])
         notes = copy.deepcopy(r.choice(NOTES)) if r.random() < 0.85 else r.choice([None, []])
+    if isinstance(notes, list) and r.random() < 0.15:  # the CFD reader's acts in the user's words
+        notes = [*notes, {"id": "n8", "text": r.choice(ACTS), "source": "console", "at": "2026-12-22T09:00:00+00:00"}]
     if notes and r.random() < 0.15:  # words sent with faces picked on the model
         i = r.randrange(len(notes))
         if isinstance(notes[i], dict):
@@ -192,7 +217,7 @@ def a_case_once(sid, now):
     confirmed = r.choices([{"fea_mesh_as": "shell"}, {"fea_mesh_as": "mixed"}, {"fea_mesh_as": "", "fea_mesh_as_picked": "solid"},
                            None], [0.45, 0.1, 0.1, 0.35])[0]
     # the stored check
-    cp = r.random()
+    cp = r.uniform(0.2, 0.7) if rich else r.random()
     seen = copy.deepcopy(r.choice(SEEN))
     plan = r.choice([None, {"sized": True}, {"sizing": True, "until": "+"}, {"sizing": True, "until": "-"},
                      {"sizing": True}, {"sized": False}])
@@ -215,11 +240,12 @@ def a_case_once(sid, now):
     table = (parts_seen(check) if isinstance(check, dict) else None) or {"table": []}
     key = key_of(notes_of(notes, None), table["table"])
     reading = copy.deepcopy(r.choice(STORED))
-    reading["key"] = key if r.random() < 0.65 else r.choice(["9dad57924788df7e5372", "0" * 20])
-    reading["status"] = r.choices(["done", "reading", "failed", reading.get("status")], [0.5, 0.2, 0.05, 0.25])[0]
+    reading["key"] = key if rich or r.random() < 0.65 else r.choice(["9dad57924788df7e5372", "0" * 20])
+    reading["status"] = "done" if rich else r.choices(["done", "reading", "failed", reading.get("status")],
+                                                      [0.5, 0.2, 0.05, 0.25])[0]
     if r.random() < 0.3:
         reading["previous"] = copy.deepcopy(r.choice(DONE)) if r.random() < 0.8 else {"status": "reading"}
-    if r.random() < 0.3 and SECTIONS:
+    if r.random() < (0.7 if rich else 0.3) and SECTIONS:
         reading["section"] = copy.deepcopy(r.choice(SECTIONS))
     for k, p in (("notes", 0.75), ("fea_inputs", 0.6), ("cost", 0.4), ("cost_pending", 0.6), ("previous", 0.85)):
         if k in reading and r.random() > p:
@@ -232,11 +258,27 @@ def a_case_once(sid, now):
         reading["cost_after_sizing"] = {"user_notes": notes or [], "request_txt": "FEA static", "owner_id": "recorder-user"}
     if r.random() < 0.1:
         reading["fea_inputs"] = {"asked": {"status": r.choice(["used", "none", "failed"]), "requirements": {"rows": []}}}
+    if r.random() < (0.6 if rich else 0.3) and ASK_SECTIONS:  # the FEA reader's own reading, its asks shown
+        reading["fea_inputs"] = {"asked": copy.deepcopy(r.choice(ASK_SECTIONS))}
+    if r.random() < (0.6 if rich else 0.3) and NOTE_SECTIONS:  # the CFD reader's notes, its lines shown
+        reading["notes"] = copy.deepcopy(r.choice(NOTE_SECTIONS + ASK_SECTIONS))
+    quotes = quotes_in(reading.get("section"))
+    if quotes and isinstance(notes, list) and r.random() < (0.6 if rich else 0.35):
+        # a row's own words sent with faces picked: the row shows those faces as its place (with_faces)
+        notes = [*notes, {"id": "n7", "text": f"{r.choice(quotes)} please", "source": "console",
+                          "at": "2026-12-22T09:30:00+00:00", "faces": r.sample(FACES, r.randint(1, 4))}]
+        was = reading["key"] == key
+        key = key_of(notes_of(notes, None), table["table"])
+        if was:
+            reading["key"] = key
     mp = r.random()
     matches = None if mp < 0.15 else (r.choice([b'{"key": "', b"[1]", b"null"]) if mp < 0.2 else reading)
     said = r.choices([None, "same", "other"], [0.5, 0.3, 0.2])[0]
     return {"sid": sid, "session": s, "messages": messages, "notes": notes, "gate": gate, "job": r.random() < 0.15,
-            "request_txt": r.choice([None, "", "FEA static stress on the bracket, 2 mm on the base plate"]),
+            "request_txt": r.choice([None, "", "FEA static stress on the bracket, 2 mm on the base plate",
+                                     "Internal flow of water at 2 m/s through the pipe, wall functions",
+                                     "External aero: air at 30 m/s around the car"]),
+            "mesh_engine": r.choice([None, "", "snappy", "gmsh", "cfmesh", "vmtk"]),
             "source": source, "confirmed": confirmed, "check": check, "matches": matches,
             "said": None if said is None else {"key": reading["key"] if said == "same" else "1" * 20, "at": 1.0}}
 
@@ -287,13 +329,13 @@ async def apply(db, case, now):
     await db.execute(
         "UPDATE chat_sessions SET purpose = $2, dimensionality = $3, input_kind = $4, messages = $5::jsonb, "
         "intake_gate = $6::jsonb, intake_patches = $7::jsonb, geometry_source_id = $8, job_id = $9, user_notes = $10::jsonb, "
-        "request_txt = $11, updated_at = '2026-01-01 00:00:00+00' WHERE id = $1", uuid.UUID(sid),
+        "request_txt = $11, mesh_engine = $12, updated_at = '2026-01-01 00:00:00+00' WHERE id = $1", uuid.UUID(sid),
         s.get("purpose") if isinstance(s.get("purpose"), str) else None,
         s.get("dimensionality") if isinstance(s.get("dimensionality"), str) else None,
         s.get("input_kind") if isinstance(s.get("input_kind"), str) else None,
         json.dumps(case["messages"]), j(gate), j(s.get("intake_patches")),
         uuid.UUID(case["source"]) if case["source"] else None, uuid.UUID(JOB) if case["job"] else None,
-        j(case["notes"]), case["request_txt"])
+        j(case["notes"]), case["request_txt"], case["mesh_engine"])
     clear(sid)
     gc = f"sessions/{sid}/geometry_check/"
     if case["confirmed"] is not None:
@@ -392,7 +434,8 @@ async def main():
                 body = json.loads(pa[2])
                 shape = f"{'Rust' if by_rust else 'Python'}: {body.get('status')}" + \
                     "".join(f"+{x}" for x in ("reply", "count_line", "rows", "lines", "asks", "cost_pending", "failed")
-                            if body.get(x))
+                            if body.get(x)) + \
+                    ("+picked" if any(isinstance(x, dict) and x.get("picked") is True for x in body.get("rows") or []) else "")
                 shapes[shape] = shapes.get(shape, 0) + 1
             if not (pa == ra and pl == rl and pq == rq):
                 bad += 1

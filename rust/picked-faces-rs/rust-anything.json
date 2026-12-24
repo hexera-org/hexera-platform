@@ -1,0 +1,104 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/picked_faces.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "picked-faces-rs",
+  "exports": [
+    {
+      "name": "picked_where",
+      "file": "src/meshpipeline/engines/picked_faces.py",
+      "line": 20,
+      "params": [
+        {
+          "name": "faces",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "owner_note",
+      "file": "src/meshpipeline/engines/picked_faces.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "quote",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Mapping | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "faces_for",
+      "file": "src/meshpipeline/engines/picked_faces.py",
+      "line": 79,
+      "params": [
+        {
+          "name": "quote",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "picked_for",
+      "file": "src/meshpipeline/engines/picked_faces.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "quote",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "notes",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

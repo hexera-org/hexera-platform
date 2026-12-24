@@ -114,6 +114,11 @@ reply-guard-rs = { path = "../reply-guard-rs", default-features = false }
 part-matches-rows-rs = { path = "../part-matches-rows-rs", default-features = false }
 part-matches-view-rs = { path = "../part-matches-view-rs", default-features = false }
 parts-poll-rs = { path = "../parts-poll-rs", default-features = false }
+part-matches-faces-rs = { path = "../part-matches-faces-rs", default-features = false }
+part-matches-asks-rs = { path = "../part-matches-asks-rs", default-features = false }
+notes-said-rs = { path = "../notes-said-rs", default-features = false }
+notes-acted-rs = { path = "../notes-acted-rs", default-features = false }
+acted-facts-rs = { path = "../acted-facts-rs", default-features = false }
 held-payload-rs = { path = "../held-payload-rs", default-features = false }
 reading-stop-rules-rs = { path = "../reading-stop-rules-rs", default-features = false }
 run-owner-rs = { path = "../run-owner-rs", default-features = false }

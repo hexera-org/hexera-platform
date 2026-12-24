@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/engines/notes_rules.py",
-  "files": 18,
-  "fingerprint": "ce4c1d44720829d3",
+  "files": 20,
+  "fingerprint": "a2e7d9ae66da34e2",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
@@ -15,9 +15,11 @@
     "src/meshpipeline/contracts/solver_limits.py": "d44b0571bdcbc330efeb947f3160e6f43d7a456c56391a5401d6f6ba95e7adf9",
     "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
     "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
-    "src/meshpipeline/engines/mesh_requirements.py": "13a1f1cca03cbd23b04fcb901b3a558ba6751237a1c100d7162b8f33eb89335a",
+    "src/meshpipeline/engines/mesh_requirements.py": "ab9d3169e4abf12b25ee60a9c8e586c4f30885b3342863f410252c90198d77cc",
     "src/meshpipeline/engines/notes_question.py": "8cf55573ec1fdd0e86e9aff7a84487005867e739277525c5d15054ed5a1c43d2",
     "src/meshpipeline/engines/notes_rules.py": "055d8f8a809c3cc446b6defcc058958373feb7e8a5deef56ecedeef44dc6d1ae",
+    "src/meshpipeline/engines/notes_said.py": "ee977286873e20cdbf7de7fe11847482674468493193b768ddcb1a0c4a6377d0",
+    "src/meshpipeline/engines/picked_faces.py": "b34993f9b6de9645368be4cb7c688da5d7cd761d42c622a3a1eb040ff84bbec2",
     "src/meshpipeline/engines/shell_mesh.py": "abf2406d2a49192b7c24fcbcb3cb242c338e52d06d38271e23cf83d9109b209e",
     "src/meshpipeline/engines/shell_quality.py": "8bf5f3b6e19aa3213802633fc3f00c4e4d186a152318870ddf6a5b3dcaf98742",
     "src/meshpipeline/engines/shell_requirements.py": "488af7c4d26c8f51ff1c96bd58cf9ea828fa592dc812d7a8bd996b90f8d3b129"
@@ -73,6 +75,8 @@
     "src/meshpipeline/engines/__init__.py",
     "src/meshpipeline/engines/mesh_requirements.py",
     "src/meshpipeline/engines/notes_question.py",
+    "src/meshpipeline/engines/notes_said.py",
+    "src/meshpipeline/engines/picked_faces.py",
     "src/meshpipeline/engines/shell_mesh.py",
     "src/meshpipeline/engines/shell_quality.py",
     "src/meshpipeline/engines/shell_requirements.py"

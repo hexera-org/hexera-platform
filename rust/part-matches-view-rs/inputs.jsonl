@@ -780,3 +780,40 @@
 {"fn": "shown_reading", "args": [false, 0]}
 {"fn": "shown_reading", "args": [true, {"previous": {"status": "done"}}]}
 {"fn": "shown_reading", "args": [false, {"previous": {"status": "done"}}]}
+{"fn": "shown_reading", "args": [true, {"status": "reading?", "previous": {"status": "done", "key": "a"}}], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"at": 1797950347.329517, "key": "829f94c27058dc8cc10d", "status": ",reading"}], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"at": 1797950320.7995148, "key": "44211372b728a0e4a142", "status": "reading?"}], "kwargs": {}}
+{"fn": "shown_reading", "args": [false, ""], "kwargs": {}}
+{"fn": "shown", "args": [[{"id": "n1", "source": "chat", "text": "y+ of 1 on the walls please", "turn": 1}], {"route": "cfd", "table": []}, true, {"key": "k", "section": {"status": "none"}, "status": "done"}, false, "", null, [], ["From your notes: 3 mm on the rail."]], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"status": "READING", "previous": [1]}], "kwargs": {}}
+{"fn": "shown_reading", "args": [false, "s "], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"previous": {"status": "done x"}}], "kwargs": {}}
+{"fn": "shown", "args": [[{"id": "n1", "source": "chat", "text": "y+ of 1 on the walls please", "turn": 1}], {"route": "cfd", "table": []}, true, {"key": "k", "section": {"status": "none"}, "status": "done"}, true, " ", null, [], []], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"status": "reading x", "previous": [1]}], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"at": 1797950321.3608859, "key": "44211372b728a0e4a142", "status": "READING"}], "kwargs": {}}
+{"fn": "shown", "args": [null, null, true, {"$undefined": true}, false, "e\u0301", {"a": {"b": "c."}}, null, [{}, {"a": {"b": "c"}}, []]], "kwargs": {}}
+{"fn": "shown", "args": [{}, null, true, {"a": {"b": "c"}}, false, ": x", {"$undefined": true}, [], [null, true]], "kwargs": {}}
+{"fn": "shown", "args": [null, {}, true, {"$undefined": true}, false, "X", "x x", [{"a": "b"}, true, []], [[], ["a", 1]]], "kwargs": {}}
+{"fn": "shown_reading", "args": [false, {"status": "READING", "previous": null}], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, "x "], "kwargs": {}}
+{"fn": "shown", "args": ["  pdde", null, false, {"$undefined": true}, false, "  padded  ", [], true, ["x"]], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"at": 1797950321.3608859, "key": "44211372b728a0e4a142", "status": "reading?"}], "kwargs": {}}
+{"fn": "shown", "args": [[], ["a", 1], false, true, true, "\ud83d\ude00", true, [[",a", 1]], [null, 0]], "kwargs": {}}
+{"fn": "shown_reading", "args": [false, ["", 1]], "kwargs": {}}
+{"fn": "shown", "args": [[{"id": "n1?", "source": "chat", "text": "y+ of 1 on the walls please", "turn": 1}], [1], true, {"key": "k", "section": {"status": "none"}, "status": "done"}, false, "", null, [], []], "kwargs": {}}
+{"fn": "shown", "args": [{"a": {"b": "c"}}, [], false, {"a": {"b": "c"}}, false, "\ufeffBOM", {"$undefined": true}, [["a", 1], true], [null]], "kwargs": {}}
+{"fn": "shown", "args": [0, true, true, true, true, "\u00fcn\u00efc\u00f6d\u00e9", ["a", 1], [{"a": "b"}], []], "kwargs": {}}
+{"fn": "shown", "args": [{"a": "b"}, [], true, "x", true, "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\u00e9\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8", 0, [{"a": "b"}], []], "kwargs": {}}
+{"fn": "shown_reading", "args": [false, {"previous": {"status": "doe"}}], "kwargs": {}}
+{"fn": "shown", "args": [{"a": {"b": "c"}}, 0, true, ["a x", 1], true, "stra\u00dfe", {"$undefined": true}, [{"a": "b"}], []], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, {"a": {"b": "\u00e9c"}}], "kwargs": {}}
+{"fn": "shown_reading", "args": [true, ["", 1]], "kwargs": {}}
+{"fn": "shown", "args": [{"a": "b"}, null, false, 0, false, "\ud83d\udc4d\ud83c\udffd thumbs", {"a": {"b": "c"}}, [[]], [["a", 1], [], ["a", 1]]], "kwargs": {}}
+{"fn": "shown", "args": [{}, {"a": {"b": "c"}}, false, {"a": {"b": "c"}}, true, "E\u0301", {}, [0], [{}, {}]], "kwargs": {}}
+{"fn": "shown_reading", "args": [false, ["a.", 1]], "kwargs": {}}
+{"fn": "shown_reading", "args": [false, ["A", 1]], "kwargs": {}}
+{"fn": "shown", "args": [[{"id": "n1", "source": "chat", "text": "y+ of 1 on the walls please", "turn": 1}], {"route": "cfd", "table": []}, true, {"key": "k", "section": {"status": "none"}, "status": "done"}, true, "", null, {"what": "x "}, []], "kwargs": {}}
+{"fn": "shown", "args": ["x", {}, false, {"$undefined": true}, false, "a\ud83d\ude00b\ud83d\ude00c", {"a": {"b": "c"}}, "x", [{"a": {"b": "c?"}}, [], []]], "kwargs": {}}
+{"fn": "shown", "args": [{}, [], false, "x", true, "x", {"a": {"b": "c"}}, [[]], [{}, {"a": "b"}]], "kwargs": {}}
+{"fn": "shown", "args": [true, {"a": {"b": "c"}}, true, {"$undefined": true}, true, ".leading", null, {"a": {"b": "c"}}, [null]], "kwargs": {}}
+{"fn": "shown", "args": ["x", true, true, {"$undefined": true}, true, "\u00fcnc\u00f6d\u00e9", {}, [null, {}], [null]], "kwargs": {}}

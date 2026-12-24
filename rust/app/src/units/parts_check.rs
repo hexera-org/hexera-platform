@@ -3,15 +3,18 @@
 //! requirement. On a part Opus owns (engineer_chat.owns, read as card_view reads it) it is `{"status": "none"}`.
 //! Off Opus's part the card's view is drawn here as `part_matches.view` draws it (part-matches-notes-rs,
 //! part-matches-rows-rs, part-matches-view-rs, fea-check-rs, parts-poll-rs) from the session's row, the stored check
-//! and the stored reading.
+//! and the stored reading: the rows with the faces picked with the words (`with_faces`, part-matches-faces-rs), every
+//! ask the notes' reader holds (`reader_asks` and `mesh_kind`, part-matches-asks-rs over notes-said-rs) and the CFD
+//! reader's lines (`notes_lines`: engines/notes_acted.apply, notes-acted-rs, with the session's facts from
+//! acted-facts-rs, then engines/mesh_requirements.words, notes-said-rs; the two calls are chained here as
+//! `notes_lines` chains them, since one crate holding both would pass the checker's 20 path crates).
 //!
 //! Python's, decided from reads before the request is counted (nothing is written here): a reply owed to the user's
 //! last requirement (the model writes it, the conversation keeps it), a count line owed for the notes as they stand
 //! (`part_cost_said.json` and maybe a message written), kept notes the card's poll reads now (`read_kept`: a reading
-//! queued, `notes_owed.json`, the team standard read), a done reading whose own notes carry picked faces
-//! (`with_faces` asks engines/mesh_requirements), whose reader section was used (`reader_asks`) or which holds the CFD
-//! reader's notes (`notes_lines`), an intake gate that is no dict or an approval `is_live` refuses (Python's 500), a
-//! part whose owner cannot be read as data, and a stored document only Python's `json.loads` reads.
+//! queued, `notes_owed.json`, the team standard read), an intake gate that is no dict or an approval `is_live` refuses
+//! (Python's 500), a part whose owner cannot be read as data, and a stored document only Python's `json.loads`
+//! reads.
 
 use std::collections::HashMap;
 
@@ -123,11 +126,11 @@ async fn read_dict(sid: &str, name: &str) -> Result<Option<Value>, Python> {
     })
 }
 
-/// The session's columns the checklist reads besides the card's: `request_txt` and `user_notes`.
-async fn notes_columns(sid: uuid::Uuid) -> Result<(Value, Value), Python> {
+/// The session's columns the checklist reads besides the card's: `request_txt`, `user_notes` and `mesh_engine`.
+async fn notes_columns(sid: uuid::Uuid) -> Result<(Value, Value, Value), Python> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let row = sqlx::query(
-        "SELECT request_txt, user_notes::text AS user_notes FROM chat_sessions WHERE id = $1",
+        "SELECT request_txt, user_notes::text AS user_notes, mesh_engine FROM chat_sessions WHERE id = $1",
     )
     .bind(sid)
     .fetch_optional(pool)
@@ -148,7 +151,11 @@ async fn notes_columns(sid: uuid::Uuid) -> Result<(Value, Value), Python> {
             stored_json::loads_for_ports(raw.as_bytes()).ok_or("user_notes: not JSON as stored")?
         }
     };
-    Ok((request_txt, notes))
+    let mesh_engine = json!(
+        row.try_get::<Option<String>, _>("mesh_engine")
+            .map_err(col)?
+    );
+    Ok((request_txt, notes, mesh_engine))
 }
 
 /// The answer, decided before counting: none when there is no such session (404 after counting); Err when the
@@ -163,7 +170,7 @@ async fn answer_of(sid: uuid::Uuid, sid_text: &str) -> Result<Option<Value>, Pyt
         Some(false) => {}
         None => return Err("the owner could not be read as data".into()),
     }
-    let (request_txt, user_notes) = notes_columns(sid).await?;
+    let (request_txt, user_notes, mesh_engine) = notes_columns(sid).await?;
     let check = read(sid_text, "scout.json").await?;
     let stored = read_dict(sid_text, MATCHES).await?;
     let part = Part {
@@ -171,6 +178,7 @@ async fn answer_of(sid: uuid::Uuid, sid_text: &str) -> Result<Option<Value>, Pyt
         session: &session,
         request_txt,
         user_notes,
+        mesh_engine,
         check,
         stored,
     };
@@ -202,6 +210,7 @@ struct Part<'a> {
     session: &'a Session,
     request_txt: Value,
     user_notes: Value,
+    mesh_engine: Value,
     check: Read,
     stored: Option<Value>,
 }
@@ -304,33 +313,22 @@ impl Part<'_> {
                     json!(self.sid)
                 ));
                 // with_faces: rows read from words sent with faces picked show those faces (mesh_requirements)
-                if rows.as_ref().is_some_and(truthy) {
-                    let notes = or_none!(user_notes_rs::port::own_notes(own.clone()));
-                    let picked = notes
-                        .iter()
-                        .any(|n| at(n, "faces").is_ok_and(|f| truthy(&f)));
-                    if picked {
-                        return Err("rows of notes with faces picked (with_faces)".into());
-                    }
-                }
-                rows
+                or_none!(part_matches_faces_rs::port::with_faces(rows, own.clone()))
             }
         };
         let route = or_none!(text_at(&seen, "route"));
-        if done {
+        let (asks, lines) = if done {
             let sec = or_none!(part_matches_notes_rs::port::reader_section(
                 stored.clone(),
                 json!(route)
             ));
-            if let Some(sec) = sec
-                && equal(&or_none!(at(&sec, "status")), &json!("used"))
-            {
-                return Err("a reader section used (reader_asks)".into());
-            }
-            if is_mapping(&or_none!(at(&was, "notes"))) {
-                return Err("the CFD reader's notes (notes_lines)".into());
-            }
-        }
+            let here = or_none!(part_matches_asks_rs::port::mesh_kind(Some(check)));
+            let asks = or_none!(part_matches_asks_rs::port::reader_asks(sec, route, here));
+            let lines = or_none!(self.notes_lines(&was, &notes));
+            (json!(asks), json!(lines))
+        } else {
+            (json!([]), json!([]))
+        };
         Ok(soft(part_matches_view_rs::port::shown(
             own,
             seen,
@@ -339,9 +337,56 @@ impl Part<'_> {
             current,
             json!(waits),
             faced,
-            json!([]),
-            json!([]),
+            asks,
+            lines,
         )))
+    }
+
+    /// `part_matches.notes_lines(stored, notes=notes, facts=_acted_facts(session))`: the CFD reader's lines for a
+    /// reading - engines/notes_acted.apply (notes-acted-rs) over its "notes" section, then
+    /// engines/mesh_requirements.words (notes-said-rs).
+    fn notes_lines(&self, stored: &Value, notes: &Value) -> Result<Vec<String>, String> {
+        let sec = turn_rs::port::at_or(stored, "notes")?;
+        if !is_mapping(&sec) {
+            return Ok(Vec::new());
+        }
+        let sec = if truthy(notes) {
+            let facts = self.acted_facts();
+            notes_acted_rs::port::apply(Some(sec), turn_rs::port::py_str(notes)?, Some(facts))?
+        } else {
+            sec
+        };
+        notes_said_rs::port::words(Some(sec))
+    }
+
+    /// `part_matches._acted_facts(session)`: the engine the session meshes with (the gate's selection, else the
+    /// session's own), its purpose and its plan, as engines/acted_facts.facts_of reads them; {} when any is no data.
+    fn acted_facts(&self) -> Value {
+        let read = || -> Result<Value, String> {
+            let gate = &self.session.fields["intake_gate"];
+            let gate = if truthy(gate) {
+                gate.clone()
+            } else {
+                json!({})
+            };
+            let selection = at(&gate, "selection")?;
+            let selection = if truthy(&selection) {
+                selection
+            } else {
+                json!({})
+            };
+            let mut engine = at(&selection, "engine")?;
+            if !truthy(&engine) {
+                engine = self.mesh_engine.clone();
+            }
+            let engine = turn_rs::port::str_or_empty(&engine)?;
+            let state = json!({
+                "purpose": turn_rs::port::str_or_empty(&self.session.fields["purpose"])?,
+                "request_txt": turn_rs::port::str_or_empty(&self.request_txt)?,
+            });
+            acted_facts_rs::port::facts_of(Some(state), engine)
+        };
+        read().unwrap_or_else(|_| json!({}))
     }
 
     /// `plan_reply.answer_owed` and `plan_reply.count_owed` with nothing owed: Err when either would say something

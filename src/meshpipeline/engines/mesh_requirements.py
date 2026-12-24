@@ -230,6 +230,25 @@ from meshpipeline.engines.notes_rules import (  # noqa: F401 - moved there uncha
     section,
     strictness_words,
 )
+from meshpipeline.engines.notes_said import (  # noqa: F401 - moved there unchanged; read here as before
+    _NO_LAYERS_HERE,
+    HERE_KEY,
+    NOT_PLACED,
+    NOT_PLACED_WHY,
+    not_on_route,
+    words,
+)
+from meshpipeline.engines.picked_faces import (  # noqa: F401 - moved there unchanged; read here as before
+    _TOKEN,
+    OWNER_SHARE,
+    _carrying,
+    _faces_in,
+    _tokens,
+    faces_for,
+    owner_note,
+    picked_for,
+    picked_where,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -278,16 +297,6 @@ def is_empty(req: Mapping | None) -> bool:
 RULE_PICKED = "NOTE-17"
 
 
-def picked_where(faces) -> str:
-    """The place as the user saw it, in the face picker's own words: "the face you picked (the round face, Ø15 mm)";
-    a face known only by its id is not named ("the face you picked")."""
-    from meshpipeline.cad.part_words import face_said
-    faces = list(faces or ())
-    said = [w for w in (face_said(str(f.get("label") or "")) for f in faces) if w]
-    head = "the face you picked" if len(faces) == 1 else f"the {len(faces)} faces you picked"
-    return f"{head} ({'; '.join(said[:3])}{'; ...' if len(said) > 3 else ''})" if said else head
-
-
 def spot_where(faces) -> str:
     """A spot marked by a click, as the user saw it: "the place you marked (on the curved face, 876 × 545 mm)"."""
     from meshpipeline.cad.part_words import face_said
@@ -304,67 +313,12 @@ def _is_spot(notes, ordinal: int) -> bool:
     return False
 
 
-def _carrying(notes) -> list[tuple[str, list]]:
-    # the note's own words and (NOTE-22) the earlier words its click answers
-    from meshpipeline.contracts.user_notes import said
-    return [(_squash(said(n)), list(n.get("faces") or ()))
-            for n in notes or () if isinstance(n, Mapping) and n.get("faces")]
-
-
-def _faces_in(carrying: list[tuple[str, list]], quote, notes=None) -> list | None:
-    q = _squash(str(quote or ""))
-    hit = next((f for text, f in carrying if len(q) >= 2 and q in text), None)
-    if hit is not None or notes is None:
-        return hit
-    owner = owner_note(quote, notes)
-    return list(owner.get("faces") or ()) if owner is not None else None
-
-
-#: NOTE-34: a quote the reader paraphrased (a typo mended, two sentences joined, a word dropped) still belongs to the
-#: note it was read from: the note with faces that holds this share of its words and every one of its numbers
-OWNER_SHARE = 0.75
-_TOKEN = re.compile(r"[a-z]{3,}|\d+(?:[.,]\d+)?")
-
-
-def _tokens(text) -> set[str]:
-    return {t.replace(",", ".") for t in _TOKEN.findall(str(text or "").lower())}
-
-
-def owner_note(quote, notes) -> Mapping | None:
-    """NOTE-34: the own note sent with faces picked that the reading's `quote` was read from - word for word, else the
-    one holding OWNER_SHARE of its words and all its numbers (the reader mends typos and joins sentences: "selected"
-    for "sslected" is still the pick's) - or None. Never a mark's note (scope_marks owns those). Pure."""
-    from meshpipeline.contracts.user_notes import mark_of, said
-    cands = [n for n in notes or () if isinstance(n, Mapping) and n.get("faces") and not mark_of(n)]
-    q = _squash(str(quote or ""))
-    hit = next((n for n in cands if len(q) >= 2 and q in _squash(said(n))), None)
-    if hit is not None:
-        return hit
-    qt = _tokens(quote)
-    nums = {t for t in qt if t[0].isdigit()}
-    if len(qt) < 2:
-        return None
-    best, share = None, 0.0
-    for n in cands:
-        nt = _tokens(said(n))
-        s = len(qt & nt) / len(qt)
-        if nums <= nt and s > share:
-            best, share = n, s
-    return best if share >= OWNER_SHARE else None
-
-
 def change_of(quote, notes) -> str:
     """VER-9: the finished run the own note whose words hold `quote` was asked on ("Request a change"), or ""."""
     from meshpipeline.contracts.user_notes import said
     q = _squash(str(quote or ""))
     return next((str(n.get("change_of") or "") for n in notes or ()
                  if isinstance(n, Mapping) and n.get("faces") and len(q) >= 2 and q in _squash(said(n))), "")
-
-
-def faces_for(quote, notes) -> list | None:
-    """NOTE-17: the faces picked with the own note whose words hold `quote` - the match bind_picks makes - or None.
-    `notes` as bind_picks takes them."""
-    return _faces_in(_carrying(notes), quote, notes)
 
 
 def flow_sizes_picked_faces(engine: str) -> bool:
@@ -424,13 +378,6 @@ def one_per_pick(req: dict) -> dict:
         req["rows"] = [r for r in req.get("rows") or [] if not (isinstance(r, Mapping) and r.get("field") == "local"
                                                                 and str(r.get("id")) in gone)]
     return req
-
-
-def picked_for(quote, notes) -> list | None:
-    """NOTE-17, THE ONE RULE the run (bind_picks) and the checklist (application/part_matches.with_faces) both use:
-    words in a note sent with faces picked are for those faces - whatever place the words name - unless they say
-    the whole mesh. The faces, or None."""
-    return None if says_whole_mesh(quote) else faces_for(quote, notes)
 
 
 #: VER-mark16: the requirements' key for a step of the whole mesh's size asked on a delivered mesh (whole_change)
@@ -544,10 +491,6 @@ RULE_PICK_OWNS_ALL = "NOTE-34"
 _POINTS_AT_PICK = re.compile(
     r"\b(?:here|these|those|s+e?l+e?ct\w*|pick(?:ed|s)?|click(?:ed)?|highlight\w*|"
     r"this\s+(?:face|area|region|spot|edge|hole|fillet|bore|surface|wall|corner|place|feature|part))\b", re.I)
-#: the field of a row so moved: what it was, never applied anywhere (engines/*_requirements report it, unplaced_row)
-NOT_PLACED = "not_placed:"
-NOT_PLACED_WHY = ("this mesh cannot set that on some faces only, so it was not applied - and not applied to the whole "
-                  "mesh either; a value asked for the whole mesh applies everywhere")
 
 
 def _unset(req: dict, row: Mapping) -> bool:
@@ -1230,40 +1173,6 @@ def read(workspace) -> dict:
         return {}
 
 
-def words(sec: Mapping | None) -> list[str]:
-    """Before meshing, in plain words: what was read from the notes, one short line each; then what was not applied."""
-    if not sec or sec.get("status") == "none":
-        return []
-    if isinstance(sec.get("lines"), list):
-        # merged with the team's meshing standard (engines/meshing_standard): said by where each came from
-        return [str(w) for w in sec["lines"]]
-    # NOTE-15: what the product acted on outside the reading (the engine the notes name, ...), one line each
-    acted = [str(e["line"]) for e in sec.get("acted") or [] if isinstance(e, Mapping) and e.get("line")]
-    if sec.get("status") != "used":
-        return [str(sec.get("note") or UNREAD_WORDS), *acted]
-    req = sec.get("requirements") or {}
-    here = str(sec.get(HERE_KEY) or "")
-    out = []
-    for r in req.get("rows") or []:
-        # NOTE-new1: a row this kind of mesh never takes is never said as applied - the result's own reason, now
-        why = not_on_route(str(r.get("field") or ""), "fea", here, r, req) if here else ""
-        if why:
-            out.append(f"{NOT_HERE_LEAD}: {r['asked']} - {why}.")
-        elif r.get("proposed") is True:
-            # NOTE-xx: a row nobody typed is the default, never "from your notes"
-            out.append(f"{DEFAULT_LEAD}: {r['asked']}.")
-        else:
-            out.append(f"From your notes: {r['asked']}.")
-    out += strictness_words(sec.get("requirements"))
-    if sec.get("source") == "saved" and sec.get("note"):
-        out.append(str(sec["note"]))
-    out += acted
-    out += [f"Not applied: {d}." for d in sec.get("dropped") or []]
-    out += [not_applied_line(q) for q in sec.get("not_applied") or []]
-    out += not_mesh_words((sec.get("requirements") or {}).get("not_mesh"))
-    return out
-
-
 def decisions(sec: Mapping | None, stage: str = "notes") -> list[dict]:
     """The why-record entries (contracts/decision_record.cite shape, source ai-lever)."""
     if not sec or sec.get("status") == "none":
@@ -1574,39 +1483,6 @@ def tell_count_why(rep: Mapping | None, why: str) -> None:
         if (why and isinstance(r, dict) and str(r.get("field") or "").startswith("cells:") and r.get("met") is False
                 and not r.get("why")):
             r.update(why=why, delivered=f"{r.get('delivered')}: {why}")
-
-
-#: NOTE-new1: the kind of FEA mesh the run builds ("solid", "shell", "mixed"), kept on the reading it says
-HERE_KEY = "mesh_as"
-_NO_LAYERS_HERE = "a solid or shell mesh has no boundary layers or wall cells; they are a CFD setting"
-
-
-def not_on_route(field: str, route: str, here: str = "", row: Mapping | None = None, req: Mapping | None = None) -> str:
-    """Why a row of `field` cannot be applied on this route at all - the same reason the result's row gives - else
-    "": on a solid or shell (route "fea") boundary layers and a size at the walls; on any route a control every one of
-    the route's lanes declares NotHere (contracts/mesh_controls: files in millimetres). NOTE-new1: with the kind of
-    FEA mesh the run builds (`here`, "solid" or "shell") and the row, what that kind never takes (a skew limit on a
-    solid's tetrahedra, a thickness on either: engines/fea_requirements and shell_requirements never_here)."""
-    f = str(field or "")
-    if f.startswith(NOT_PLACED):
-        return NOT_PLACED_WHY            # NOTE-34: typed with a pick, placed nowhere (_picked_kinds)
-    if route == "fea" and (f == "near_wall" or f.startswith("layers:")):
-        return _NO_LAYERS_HERE
-    if route == "fea" and here in ("solid", "shell") and row is not None:
-        if here == "solid":
-            from meshpipeline.engines.fea_requirements import never_here
-        else:
-            from meshpipeline.engines.shell_requirements import never_here
-        why = never_here(row, req)
-        if why:
-            return why
-    if f.startswith("control:") and route in ("fea", "flow"):
-        c = _MC.CONTROLS.get(f.split(":", 1)[1])
-        lanes = [ln for ln, (_e, r) in _MC.LANES.items() if r == route]
-        got = [c.lanes.get(ln) for ln in lanes] if c else []
-        if got and all(isinstance(x, _MC.NotHere) for x in got):
-            return str(got[0].why)  # type: ignore[union-attr]
-    return ""
 
 
 def elements_row(field: str, req: Mapping, n: int, kind: str, *, why: str = "") -> dict | None:

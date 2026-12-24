@@ -1,16 +1,18 @@
 {
   "unit": "src/meshpipeline/application/part_matches_view.py",
-  "files": 15,
-  "fingerprint": "1341d9060ec836f9",
+  "files": 17,
+  "fingerprint": "3929aff271c7a603",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
     "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
     "src/meshpipeline/agents/intake/plan_talk.py": "bd388af5db435312e7f8e5fbf0c047b2abc151e0b0ec9fbba5dcb7f9bc73c73e",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/part_matches_asks.py": "80b816d4aec60c252a8a9306660986b86f6d004f2e5bb377061c2ff87cb2c25c",
+    "src/meshpipeline/application/part_matches_faces.py": "c1c45542495537ac568a01d387f3c13c09ecc4eb6b6fc9ad015c1cf89e2af76a",
     "src/meshpipeline/application/part_matches_notes.py": "6a294e51c27304781d4dbb115fa7f2e66b6e18716043a7ef04731e50b50e247f",
     "src/meshpipeline/application/part_matches_rows.py": "ca8a00a4d5677fda962f987da44279df1c7af438b4f1890cf455fe48ebe9f1bd",
-    "src/meshpipeline/application/part_matches_view.py": "80b625c07d199d5400eec275081555230faa3fc2c48ff932de174700c51252f4",
+    "src/meshpipeline/application/part_matches_view.py": "99b8a10cd5b3dec748334cd071e26e3778ca9992cad5a06b9912548bae5c5763",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
     "src/meshpipeline/cad/bolt_places.py": "b89f381f5ee11243e02ffc733656cf0385f30a3f43e417cb863d05f5a11edb45",
     "src/meshpipeline/cad/part_words.py": "e0fe163896d74df87c43121095a9f1e51cea6b2b1bf066da8b421e41f0ee1d17",
@@ -36,21 +38,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 1039,
-  "cases_hash": "bcc9bcdef2ab47ed",
+  "cases": 1064,
+  "cases_hash": "76b3a7c7529b2963",
   "coverage": {
-    "lines": 104,
-    "reached": 42,
+    "lines": 38,
+    "reached": 38,
     "files": [
       {
         "file": "src/meshpipeline/application/part_matches_view.py",
-        "lines": 104,
-        "reached": 42,
-        "missed": "39-43, 53-66, 68-86, 95-101, 103-104, 106-110, 112-119, 121-122"
+        "lines": 38,
+        "reached": 38,
+        "missed": ""
       }
     ]
   },
-  "generated": 1039,
+  "generated": 1064,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -61,6 +63,8 @@
     "src/meshpipeline/agents/intake/__init__.py",
     "src/meshpipeline/agents/intake/plan_talk.py",
     "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/part_matches_asks.py",
+    "src/meshpipeline/application/part_matches_faces.py",
     "src/meshpipeline/application/part_matches_notes.py",
     "src/meshpipeline/application/part_matches_rows.py",
     "src/meshpipeline/cad/__init__.py",

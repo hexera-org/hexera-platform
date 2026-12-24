@@ -1,0 +1,90 @@
+{
+  "unit": "src/meshpipeline/engines/acted_facts.py",
+  "files": 16,
+  "fingerprint": "c019e354315b0eb4",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2",
+    "src/meshpipeline/contracts/flow_conditions.py": "9198183ec9e8382402d762d913a36e3c4fcf7d9aba650893772352d137abaefb",
+    "src/meshpipeline/contracts/model_spec.py": "9b589902c41030368119f20dddc16a13db737a88fe9a170f996bb77251e612cb",
+    "src/meshpipeline/contracts/review_evidence.py": "a7be2ccadadf15a94e030475151d6032ddd323674da15de6b1066edcd78e0d5b",
+    "src/meshpipeline/contracts/spec_card.py": "b42612f76bb88ea184ca5af5dbf43670b28e85205dd5408076e90735249160ae",
+    "src/meshpipeline/contracts/spec_edits.py": "24d53de14777d148984c1b707621ac15d62c5b1351d4f10f3030e6089132e6f9",
+    "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f",
+    "src/meshpipeline/contracts/spec_file.py": "27ffaefbbb076c1fc7c742b358134f8941aae9079ece36a3a627f6a707fcd4e9",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/acted_facts.py": "008d2c6a100078458afe99e084825f9c889082a4f1107752bd9f785f949b1fa5",
+    "src/meshpipeline/engines/fea_review.py": "2309266e41d6faaf438731f308561846c29c47068916de6b670b850e896b99c6",
+    "src/meshpipeline/engines/purpose_review_axes.py": "1165df3b8725e5013d7544fef2b72030e4e28086de81a53a9506d8ecac9fa7e0",
+    "src/meshpipeline/engines/purposes.py": "e44db2b5f5a21013491251b9d9303302686b5c25ade68136265a416e874b7889",
+    "src/meshpipeline/engines/review_types.py": "6e697930276fc9283e018e7bb92138d0fe347035a6b5a8ab3d4dc3bc2103635d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 301,
+  "cases_hash": "de648655251b796a",
+  "coverage": {
+    "lines": 36,
+    "reached": 36,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/acted_facts.py",
+        "lines": 36,
+        "reached": 36,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 301,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/body_names.py",
+    "src/meshpipeline/contracts/flow_conditions.py",
+    "src/meshpipeline/contracts/model_spec.py",
+    "src/meshpipeline/contracts/review_evidence.py",
+    "src/meshpipeline/contracts/spec_card.py",
+    "src/meshpipeline/contracts/spec_edits.py",
+    "src/meshpipeline/contracts/spec_fields.py",
+    "src/meshpipeline/contracts/spec_file.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/fea_review.py",
+    "src/meshpipeline/engines/purpose_review_axes.py",
+    "src/meshpipeline/engines/purposes.py",
+    "src/meshpipeline/engines/review_types.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/acted-facts-rs",
+      "--messages",
+      "--inputs",
+      "rust/acted-facts-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
