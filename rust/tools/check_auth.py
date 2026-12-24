@@ -454,9 +454,30 @@ def profile_cases(m: Minter, profile: str, gate_key: str):
             # httptools keeps it and hyper trims it, before either application sees the header)
             sign_in("key-leading-space", t, headers={"X-API-Key": f"  {gate_key}"}),
             sign_in("key-inner-space", t, headers={"X-API-Key": f"{gate_key[:4]} {gate_key[4:]}"}),
-            # left to Python: a header beyond ASCII, two keys
+            # beyond ASCII, compared as bytes since pen test C-08 (the latin-1 reading's UTF-8): a wrong key
             sign_in("key-latin1", t, headers={"X-API-Key": "w\xe9"}),
+            sign_in("key-right-then-latin1", t, headers={"X-API-Key": gate_key + "\xe9"}),
+            sign_in("key-last-latin1", t, headers={"X-API-Key": gate_key[:-1] + "\xe9"}),
+            sign_in("key-all-ff", t, headers={"X-API-Key": "\xff" * len(gate_key)}),
+            sign_in("key-nbsp-after", t, headers={"X-API-Key": gate_key + "\xa0"}),
+            sign_in("key-latin1-empty-token", "", headers={"X-API-Key": "w\xe9"}),
+            # left to Python: two keys
             sign_in("key-twice", t, headers={"X-API-Key": [gate_key, gate_key]}),
+        ]
+    elif profile == "gated-text":
+        # MESH_API_KEY beyond ASCII (UTF-8 in the environment): the header whose latin-1 reading is that text is the
+        # right key; the same text's UTF-8 bytes sent raw are a wrong one
+        text = os.environ["MESH_API_KEY"]
+        t = m.token(c("gate-1", "gate@example.com"))
+        out += [
+            sign_in("text-no-key", t),
+            sign_in("text-key-utf8-bytes", t, headers={"X-API-Key": text.encode().decode("latin-1")}),
+            sign_in("text-key-folded", t, headers={"X-API-Key": text.replace("\xe9", "e")}),
+            sign_in("text-key-upper", t, headers={"X-API-Key": text.upper()}),
+            sign_in("text-key-short", t, headers={"X-API-Key": text[:-1]}),
+            sign_in("text-key-right-empty-token", "", headers={"X-API-Key": text}),
+            sign_in("text-key-right", t, headers={"X-API-Key": text}),
+            sign_in("text-key-right-again", m.token(c("gate-1", "gate@example.com")), headers={"X-API-Key": text}),
         ]
     elif profile == "closed":
         out += [

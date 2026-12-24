@@ -17,7 +17,8 @@ fn key(name: &str) -> String {
 
 /// `RedisRunLogStore.read`: the records with `seq` > `after`, oldest first, at most `limit`.
 async fn store_read(job: &str, after: i64, limit: i64) -> Result<Vec<Value>, String> {
-    let client = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
+    // `RedisRunLogStore`'s client: `sync_client(socket_timeout=2.0, socket_connect_timeout=2.0)`
+    let client = crate::redis_client::open_profile(crate::redis_client::sync_timeouts(2, 2))
         .map_err(|e| e.to_string())?;
     let mut conn = client
         .get_multiplexed_async_connection()

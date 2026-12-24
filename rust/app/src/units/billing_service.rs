@@ -197,25 +197,21 @@ pub(super) enum Admin {
     Wrong,
 }
 
+/// `configured = polcfg.ADMIN_API_KEY.strip()`, then `secrets_equal((x_admin_key or "").strip(), configured)`
+/// (pen test C-08): both stripped as `str.strip` strips (`\x1c`-`\x1f`, NBSP and NEL included), compared as
+/// bytes, so a key beyond ASCII is a wrong one (the audited 403) unless its bytes are the setting's.
 pub(super) fn admin_check(headers: &axum::http::HeaderMap) -> Admin {
     let configured = optional_env("ADMIN_API_KEY", "");
-    let configured = configured.trim();
+    let configured = auth::py_strip(&configured);
     if configured.is_empty() {
         return Admin::NotConfigured;
     }
-    let given: String = headers
-        .get("x-admin-key")
-        .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect())
-        .unwrap_or_default();
-    let given =
-        given.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c));
-    let same = given.len() == configured.len()
-        && given
-            .bytes()
-            .zip(configured.bytes())
-            .fold(0u8, |a, (x, y)| a | (x ^ y))
-            == 0;
-    if same { Admin::Allowed } else { Admin::Wrong }
+    let given = auth::header(headers, "x-admin-key").unwrap_or_default();
+    if auth::secrets_equal(auth::py_strip(&given), configured) {
+        Admin::Allowed
+    } else {
+        Admin::Wrong
+    }
 }
 
 /// `admin_dep`'s refusal: 404 with no admin key configured, 403 with the audit line for a wrong one.

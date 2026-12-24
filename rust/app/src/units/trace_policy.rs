@@ -66,9 +66,9 @@ pub(super) fn uuid_like(s: &str) -> bool {
         })
 }
 
-fn redis_client() -> Result<redis::Client, String> {
-    redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
-        .map_err(|e| e.to_string())
+/// `event_stream.redis._get_async_redis()`: `async_client(decode_responses=True)`, pooled (`redis_client`).
+fn redis_client() -> Result<crate::redis_client::Client, String> {
+    crate::redis_client::open_profile(crate::redis_client::ASYNC).map_err(|e| e.to_string())
 }
 
 fn prefixed(name: &str) -> String {
@@ -195,8 +195,9 @@ pub async fn handle(_route: &str, params: HashMap<String, String>, req: Request)
     if escaped(&req) {
         return to_python(req).await;
     }
-    // a credential whose compare raises in Python is Python's; so is a path a regex reads with a final newline, and a
-    // handshake uvicorn or websockets answers otherwise. (`ws._authenticate_ws` reads X-API-Key, X-User-Id and
+    // a signature Python cannot make (`auth::compare_raises`; a credential beyond ASCII is compared here, as bytes) is
+    // Python's; so is a path a regex reads with a final newline, and a handshake uvicorn or websockets answers
+    // otherwise. (`ws._authenticate_ws` reads X-API-Key, X-User-Id and
     // X-User-Sig alone, the first of each, as `auth::header` does: an `Authorization` header, a bearer key included,
     // is read by nobody here, and no limiter counts a socket, so a header sent twice is no matter either)
     if ticket.is_empty() && auth::compare_raises(req.headers())

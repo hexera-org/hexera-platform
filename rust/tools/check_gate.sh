@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The X-API-Key gate (MESH_API_KEY set; the recording env runs without it) through the front door: the
-# right key, a wrong one, none, and keys that are not ASCII (hmac.compare_digest raises on them: Python's
-# blameless 500) must get the same status from the Python API alone and from the Rust front door. One known
+# right key, a wrong one, none, and keys that are not ASCII (compared as bytes since pen test C-08: a wrong key,
+# the 401) must get the same status from the Python API alone and from the Rust front door. One known
 # transport difference is left out on purpose: a key with TRAILING whitespace. hyper drops trailing
 # whitespace from a header value before Rust sees it, uvicorn keeps it (Python refuses the key); behind the
 # front door Python receives the stripped value too. Exit 0 when they agree.

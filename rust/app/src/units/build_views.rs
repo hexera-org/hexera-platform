@@ -632,8 +632,9 @@ async fn events(job: &str) -> Vec<String> {
     let prefix = python_api::optional_env("REDIS_KEY_PREFIX", "");
     let key = format!("{prefix}jobs:{job}:eventlog");
     let read = async {
-        let url = python_api::optional_env("REDIS_URL", "redis://localhost:6379/0");
-        let client = redis::Client::open(url).map_err(|e| e.to_string())?;
+        // `RedisEventSubscription.backlog`: `_get_async_redis()`, `async_client(decode_responses=True)`
+        let client = crate::redis_client::open_profile(crate::redis_client::ASYNC)
+            .map_err(|e| e.to_string())?;
         let mut conn = client
             .get_multiplexed_async_connection()
             .await

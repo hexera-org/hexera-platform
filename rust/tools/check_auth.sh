@@ -9,9 +9,9 @@
 #     and certificate variants, and verifies crafted RSA blocks, all with the adapter's own code and a frozen
 #     clock; the Rust test `every_python_verdict_is_the_same_here` must give the same verdict for each, or
 #     leave it to Python.
-#  2. The HTTP sequence: per profile (open; MESH_API_KEY set; CONSOLE_SIGNUP_ENABLED off; certificate
-#     endpoint down) the same requests go to the Python API alone and to the Rust front door, each from a
-#     fresh database. The answers, the rows written (users, organisations, memberships, the credit ledger,
+#  2. The HTTP sequence: per profile (open; MESH_API_KEY set; MESH_API_KEY beyond ASCII; CONSOLE_SIGNUP_ENABLED
+#     off; certificate endpoint down) the same requests go to the Python API alone and to the Rust front door,
+#     each from a fresh database. The answers, the rows written (users, organisations, memberships, the credit ledger,
 #     the signup claims) and the audit lines must be the same, and the requests the front door handed to
 #     Python must be exactly the expected ones.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when everything agrees.
@@ -36,6 +36,8 @@ KEYS="$OUT/keys"
 "$PY" -I rust/tools/check_auth.py keys "$KEYS"
 GATE_KEY="$("$PY" -I -c 'import secrets; print(secrets.token_hex(16))')"
 export GATE_KEY
+# a gate key beyond ASCII (UTF-8 in the environment; made up): a header must carry its latin-1 bytes to match
+GATE_TEXT="clé-$GATE_KEY"
 
 # the certificate set, served as Google serves it; each request is logged with its client
 CERT_LOG="$OUT/cert-requests"
@@ -95,7 +97,7 @@ profile_env() {  # $1 profile -> an env file for both servers (made-up values, n
       outage) echo "FIREBASE_CERTS_URL=http://127.0.0.1:1/certs" ;;
       *) echo "FIREBASE_CERTS_URL=http://127.0.0.1:$CERT_PORT/certs" ;;
     esac
-    case "$1" in gated) echo "MESH_API_KEY=$GATE_KEY" ;; *) echo "MESH_API_KEY=" ;; esac
+    case "$1" in gated) echo "MESH_API_KEY=$GATE_KEY" ;; gated-text) echo "MESH_API_KEY=$GATE_TEXT" ;; *) echo "MESH_API_KEY=" ;; esac
     case "$1" in closed) echo "CONSOLE_SIGNUP_ENABLED=false" ;; *) echo "CONSOLE_SIGNUP_ENABLED=true" ;; esac
   } > "$f"
   echo "$f"
@@ -105,12 +107,12 @@ expected_fallbacks() {
   case "$1" in
     open) printf '%s\n' alg-es256 email-number email-beyond-ascii uid-beyond-ascii nan-exp digest-sha1 malleated \
       org-name-nul name-nul ;;
-    gated) printf '%s\n' key-latin1 key-twice ;;
+    gated) printf '%s\n' key-twice ;;
     outage) printf '%s\n' outage-valid ;;
   esac | sed 's|^|POST /auth/session?case=|' | sort
 }
 
-for profile in open gated closed outage; do
+for profile in ${PROFILES:-open gated gated-text closed outage}; do
   PENV="$(profile_env "$profile")"
   : > "$CERT_LOG"
   prepare

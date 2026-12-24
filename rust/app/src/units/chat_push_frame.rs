@@ -142,8 +142,10 @@ pub(super) async fn linger(socket: &mut WebSocket) {
 /// Whether uvicorn hands the request to websockets as a socket and websockets' `check_request` (with its request
 /// reader and `parse_extension`) takes the handshake as it is: an origin-form target, HTTP/1.1, one `Connection` header
 /// (uvicorn reads the last) whose tokens hold `upgrade`, one `Upgrade: websocket`, one Sec-WebSocket-Key of 16 bytes in
-/// base64, one `Sec-WebSocket-Version: 13`, extension offers that parse, and headers few and short enough. Stricter
-/// than websockets is safe: Python answers the rest.
+/// base64, one `Sec-WebSocket-Version: 13`, extension offers that parse, and headers few and short enough, every value
+/// ASCII (websockets' legacy reader decodes a value with `surrogateescape` and its `Headers` refuses the surrogates, so
+/// a byte past 0x7F in any header drops the connection with no answer at all). Stricter than websockets is safe: Python
+/// answers the rest.
 pub(super) fn plain_handshake(req: &Request) -> bool {
     let h = req.headers();
     let one = |name: &str| {
@@ -158,6 +160,7 @@ pub(super) fn plain_handshake(req: &Request) -> bool {
         .unwrap_or_default();
     let key = one("sec-websocket-key")
         .and_then(|k| base64::engine::general_purpose::STANDARD.decode(k).ok());
+    let ascii = h.values().all(|v| v.as_bytes().is_ascii());
     let short = h.len() <= 100
         && h.iter().all(|(n, v)| n.as_str().len() + v.len() < 8000)
         && req.uri().to_string().len() < 8000;
@@ -166,6 +169,7 @@ pub(super) fn plain_handshake(req: &Request) -> bool {
         && req.uri().scheme().is_none()
         && req.uri().authority().is_none()
         && short
+        && ascii
         && connection.iter().all(|t| is_token(t))
         && connection.iter().any(|t| t.eq_ignore_ascii_case("upgrade"))
         && one("upgrade").is_some_and(|u| u.eq_ignore_ascii_case("websocket"))
@@ -216,11 +220,12 @@ pub(super) async fn consume(ticket: &str) -> Result<Option<(String, String)>, St
         return Ok(None);
     }
     let second = Duration::from_secs(1);
-    let client = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
+    // pooled, a new connection under the store's timeouts (`redis_client`)
+    let client = crate::redis_client::open_profile(crate::redis_client::async_timeouts(1, 1))
         .map_err(|e| e.to_string())?;
-    let mut conn = timeout(second, client.get_multiplexed_async_connection())
+    let mut conn = client
+        .get_multiplexed_async_connection()
         .await
-        .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
     let key = format!("{}wsticket:{ticket}", optional_env("REDIS_KEY_PREFIX", ""));
     let raw: Option<String> = timeout(second, redis::cmd("GETDEL").arg(key).query_async(&mut conn))
@@ -487,7 +492,8 @@ impl Client {
 /// websockets failing the connection), Err where Python's loop raises (then `websocket.close()`: 1000).
 async fn pushes(socket: &mut WebSocket, sid: &str, opened: Instant) -> Result<(), String> {
     let deadline = session_deadline(Instant::now());
-    let mut pubsub = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
+    // `RedisChatListener.open`: `async_client(decode_responses=True).pubsub()`, a connection of its own
+    let mut pubsub = crate::redis_client::open_profile(crate::redis_client::ASYNC)
         .map_err(|e| e.to_string())?
         .get_async_pubsub()
         .await

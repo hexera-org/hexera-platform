@@ -52,13 +52,6 @@ fn refused(status: StatusCode, detail: &str) -> Response {
     python_api::json_dumps(status, &json!({ "detail": detail }))
 }
 
-/// `hmac.compare_digest` on two ASCII `str`: time independent of where they differ.
-fn compare_digest(a: &[u8], b: &[u8]) -> bool {
-    use subtle::ConstantTimeEq;
-    // the lengths are compared first, as CPython's `_tscmp` lets them show; the bytes in constant time
-    a.len() == b.len() && bool::from(a.ct_eq(b))
-}
-
 /// The settings the route reads, as Python parses them at import.
 struct Settings {
     mesh_api_key: String,
@@ -113,11 +106,12 @@ pub async fn handle(req: Request) -> Response {
         }
         match first.map(|k| k.as_bytes()) {
             None | Some([]) => gate_refused = true,
-            // `compare_digest` raises on text beyond ASCII (latin-1 decoded header bytes)
-            Some(k) if !k.is_ascii() || !s.mesh_api_key.is_ascii() => {
-                return to_python(req).await;
+            // BYTES, not str (pen test C-08): the UTF-8 of the header's latin-1 reading against the setting's
+            // (`auth::secrets_equal`), so a header beyond ASCII is a wrong key, never Python's 500
+            Some(k) => {
+                let presented: String = k.iter().map(|&b| char::from(b)).collect();
+                gate_refused = !crate::auth::secrets_equal(&presented, &s.mesh_api_key);
             }
-            Some(k) => gate_refused = !compare_digest(k, s.mesh_api_key.as_bytes()),
         }
     }
     let verdict = if gate_refused {
@@ -690,10 +684,14 @@ mod tests {
             slug_for("AbC"),
             format!("org-abc-{}", &format!("{:x}", Sha256::digest(b"AbC"))[..8])
         );
-        assert!(compare_digest(b"abc", b"abc"));
-        assert!(!compare_digest(b"abc", b"abd"));
-        assert!(!compare_digest(b"ab", b"abc"));
-        assert!(!compare_digest(b"abc", b"ab"));
-        assert!(!compare_digest(b"", b"a"));
+        use crate::auth::secrets_equal;
+        assert!(secrets_equal("abc", "abc"));
+        assert!(!secrets_equal("abc", "abd"));
+        assert!(!secrets_equal("ab", "abc"));
+        assert!(!secrets_equal("abc", "ab"));
+        assert!(!secrets_equal("", "a"));
+        // a latin-1 header byte against a setting beyond ASCII: the same character is the same key
+        assert!(secrets_equal("w\u{e9}", "w\u{e9}"));
+        assert!(!secrets_equal("w\u{c3}\u{a9}", "w\u{e9}"));
     }
 }

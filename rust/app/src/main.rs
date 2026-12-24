@@ -10,6 +10,7 @@ mod python_api;
 mod python_routes;
 mod queue;
 mod rate_limit;
+mod redis_client;
 mod storage;
 mod stored_json;
 mod units;
@@ -27,6 +28,10 @@ async fn main() {
     let original = original::Original::start().await;
     python_api::set_original(original.clone());
     let app = units::router()
+        .layer(axum::middleware::from_fn_with_state(
+            original.clone(),
+            redis_client::python_when_unsupported,
+        ))
         .layer(axum::middleware::from_fn(not_found::unknown_path))
         .layer(axum::middleware::from_fn(python_api::gzip_like_starlette))
         .layer(axum::middleware::from_fn(python_api::relay_encoding))

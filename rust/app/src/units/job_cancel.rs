@@ -420,27 +420,25 @@ async fn cancel(
 
 // ------------------------------------------------------------------------------------------------ Redis
 
-fn redis_client() -> Result<redis::Client, String> {
-    redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
-        .map_err(|e| e.to_string())
+/// The broker's client (Celery's connection, read as kombu reads `REDIS_URL`).
+fn redis_client() -> Result<crate::redis_client::Client, String> {
+    crate::redis_client::open_profile(crate::redis_client::BROKER).map_err(|e| e.to_string())
 }
 
 /// `adapters/_shared/redis_client.sync_client()`: `redis.from_url(REDIS_URL)`, with no connect or socket timeout.
-async fn redis_conn() -> Result<redis::aio::MultiplexedConnection, redis::RedisError> {
-    let client = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))?;
-    client
-        .get_multiplexed_async_connection_with_config(&redis::AsyncConnectionConfig::new())
+async fn redis_conn() -> Result<crate::redis_client::Conn, redis::RedisError> {
+    crate::redis_client::open_profile(crate::redis_client::SYNC)?
+        .get_multiplexed_async_connection()
         .await
 }
 
 /// A connection to the broker with celery_app's socket bounds (BROKER_CONNECT_TIMEOUT_SECONDS,
-/// BROKER_SOCKET_TIMEOUT_SECONDS).
-async fn broker_conn(client: &redis::Client) -> Result<redis::aio::MultiplexedConnection, String> {
-    let config = redis::AsyncConnectionConfig::new()
-        .set_connection_timeout(Duration::from_secs(CONNECT_S))
-        .set_response_timeout(Duration::from_secs(SOCKET_S));
+/// BROKER_SOCKET_TIMEOUT_SECONDS; `redis_client::BROKER`).
+async fn broker_conn(
+    client: &crate::redis_client::Client,
+) -> Result<crate::redis_client::Conn, String> {
     client
-        .get_multiplexed_async_connection_with_config(&config)
+        .get_multiplexed_async_connection()
         .await
         .map_err(|e| e.to_string())
 }
@@ -463,9 +461,13 @@ fn fence_fingerprint(job_id: &str, generation: i32, worker_token: &str) -> Strin
 /// `adapters/event_stream/fence._REVOKE_LUA`.
 const REVOKE_LUA: &str = "\nif redis.call('GET', KEYS[1]) == ARGV[1] then\n  return redis.call('DEL', KEYS[1])\nend\nreturn 0\n";
 
-/// `fence.revoke(job_id, value)`.
+/// `fence.revoke(job_id, value)` (`sync_client()` made at the call: a connection of its own).
 async fn revoke_fence(job_id: &str, value: &str) -> Result<(), String> {
-    let mut conn = redis_conn().await.map_err(|e| e.to_string())?;
+    let mut conn = crate::redis_client::open_profile(crate::redis_client::SYNC)
+        .map_err(|e| e.to_string())?
+        .get_unpooled_connection()
+        .await
+        .map_err(|e| e.to_string())?;
     redis::cmd("EVAL")
         .arg(REVOKE_LUA)
         .arg(1)
@@ -637,9 +639,6 @@ async fn deliver(pool: &sqlx::PgPool, job_id: uuid::Uuid, ttl: i64) -> Result<()
 
 /// celery's `control_exchange`.
 const NAMESPACE: &str = "celery";
-/// celery_app's broker socket bounds (BROKER_CONNECT_TIMEOUT_SECONDS, BROKER_SOCKET_TIMEOUT_SECONDS).
-const CONNECT_S: u64 = 10;
-const SOCKET_S: u64 = 30;
 /// The reconnects the revoke makes after its first try (celery_app's `broker_connection_max_retries`).
 const BROKER_CONNECTION_MAX_RETRIES: u32 = 20;
 /// `celery.app.control.Control.broadcast`'s default `timeout`, which `revoke` keeps: the message's `expires`.
@@ -657,7 +656,7 @@ fn forward() -> i64 {
 async fn revoke_launch(job_id: &str) -> Result<(), String> {
     let prefix = optional_env("REDIS_KEY_PREFIX", "");
     let client = redis_client()?;
-    let db = client.get_connection_info().redis.db;
+    let db = client.db();
     let exchange = format!("{NAMESPACE}.pidbox");
     let message = json!({
         "method": "revoke",

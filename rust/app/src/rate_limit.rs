@@ -33,7 +33,7 @@ struct Settings {
     trusted_hops: i64,
     user_token_secret: String,
     key_prefix: String,
-    redis: Option<redis::Client>,
+    redis: Option<crate::redis_client::Client>,
 }
 
 fn settings() -> Result<&'static Settings, String> {
@@ -46,7 +46,7 @@ fn settings() -> Result<&'static Settings, String> {
             trusted_hops: int_env("RATE_LIMIT_TRUSTED_PROXY_HOPS", "1")?,
             user_token_secret: optional_env("USER_TOKEN_SECRET", ""),
             key_prefix: optional_env("REDIS_KEY_PREFIX", ""),
-            redis: redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0")).ok(),
+            redis: crate::redis_client::open_profile(STORE).ok(),
         })
     })
     .as_ref()
@@ -225,9 +225,11 @@ pub fn plan(req: &Request) -> Option<Plan> {
     })
 }
 
-/// The store's timeouts (`adapters/rate_limit/redis.py`: `socket_connect_timeout=1, socket_timeout=1`): a
-/// connection (its handshake included) and each command within a second, else the store is unavailable and the
+/// The store's client (`adapters/rate_limit/redis.py`: `async_client(socket_connect_timeout=1, socket_timeout=1)`):
+/// pooled as redis-py pools it, a new connection's connect and TLS handshake within a second and each of its handshake
+/// commands within another (`redis_client`), and each command within a second, else the store is unavailable and the
 /// limiter fails open.
+pub(crate) const STORE: crate::redis_client::Profile = crate::redis_client::async_timeouts(1, 1);
 const STORE_TIMEOUT: Duration = Duration::from_secs(1);
 
 async fn timed<T>(
@@ -259,7 +261,12 @@ pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
     }
     let s = settings().ok()?;
     let client = failing_open(s.redis.as_ref().ok_or("no rate-limit store".to_owned()))?;
-    let mut conn = failing_open(timed(client.get_multiplexed_async_connection()).await)?;
+    let mut conn = failing_open(
+        client
+            .get_multiplexed_async_connection()
+            .await
+            .map_err(|e| e.to_string()),
+    )?;
     for (key, ceiling) in buckets {
         if ceiling <= 0 {
             continue;
@@ -352,16 +359,14 @@ pub async fn put_back(taken: &[String]) {
 
 /// A connection for giving counts back, under the store's timeouts (the original never gives one back: a store that
 /// does not answer leaves the count, as a failed count leaves none).
-async fn connection() -> Option<redis::aio::MultiplexedConnection> {
-    timed(
-        settings()
-            .ok()?
-            .redis
-            .as_ref()?
-            .get_multiplexed_async_connection(),
-    )
-    .await
-    .ok()
+async fn connection() -> Option<crate::redis_client::Conn> {
+    settings()
+        .ok()?
+        .redis
+        .as_ref()?
+        .get_multiplexed_async_connection()
+        .await
+        .ok()
 }
 
 /// One count given back to each key that holds one (`GIVE_BACK`); the keys it was given back to.

@@ -95,8 +95,15 @@ step at a time through `rust/capped.sh`).
 - Open (found by check_auth.sh, 2026-12-20): hyper trims a header value's trailing whitespace, uvicorn's httptools
   keeps it, so `X-API-Key: <key> ` matches `MESH_API_KEY` in Rust and not in Python alone (behind the front door Python
   sees the trimmed value too). It applies to every header credential `auth.rs` compares (`X-API-Key`, `X-User-Sig`).
-  Also: `hmac.compare_digest` raises on a non-ASCII header (latin-1 bytes), a 500 at `/auth/session` (which
-  therefore hands such a request to Python); `auth.rs` answers that input with a 401 for the other routes.
+  Pen test C-08 (merged 2026-12-24): Python compares `X-API-Key`, `X-User-Sig` and `X-Admin-Key` as bytes
+  (`security.secrets_equal`: the UTF-8 of the header's latin-1 reading against the setting's), so a header beyond ASCII
+  is a wrong credential (401; the admin key's audited 403), not a 500. `auth::secrets_equal` does the same;
+  `/auth/session`, every header-credential route and the admin key answer it in Rust (check_auth gated-text,
+  check_api_keys gated/text). `auth::compare_raises` remains only for a `USER_TOKEN_SECRET` that is not UTF-8 (Python
+  cannot make the signature: its 500); units that decide with `left_to_python` hand those over, the others
+  (auth_session, admin, counted 422s) do not (a misconfiguration; check_api_keys rawsecret). A socket handshake with a
+  header byte past 0x7F is dropped by uvicorn's websockets with no answer; `plain_handshake` hands it over and the proxy
+  answers 502 (open: `original.rs` would have to drop the client).
 
 ## Merging main into this branch
 
@@ -142,12 +149,13 @@ goog4-rs); it has run only against local MinIO: prove its GCS branch in a person
 (`_ensure_bucket`, a local convenience) and signs the body's sha256.
 
 Open differences found by the socket work (2026-12-23), for the lift:
-- `rediss://` works with rustls and native roots (check_redis_tls.sh; `SSL_CERT_FILE` honoured). Still different:
-  redis-py 5.2.1 does not check the hostname by default (rustls does), and the crate reads no `ssl_*` (e.g.
-  `ssl_cert_reqs=none`), `ssl_ca_certs`, client-certificate or `?db=N` query parameter. Fix: one shared `redis_client()`
-  parsing the URL as redis-py's `parse_url` does, used at every `redis::Client::open` (~18 sites), with
-  `tls-rustls-insecure` for the host-skip and `none` modes. Celery's backend demands `ssl_cert_reqs` on rediss URLs, so a
-  real deployment carries query parameters. When Rust's Redis fails, its rate limiter fails open silently.
+- Redis (2026-12-24): every site uses rust/app/src/redis_client.rs: REDIS_URL read as redis-py 5.2.1's `parse_url`
+  (kombu's reading for the broker profile, Celery's result-backend `ssl_cert_reqs` rule), a refused URL sending every
+  request to Python; redis-py-shaped pools per profile (`SYNC`/`ASYNC`/timeouts/`BROKER`), unpooled for per-call Python
+  clients, its own rustls TLS (hostname checked only with `ssl_check_hostname=true`, as redis-py). Checks:
+  check_redis_pool.sh, check_redis_tls.sh (10 phases, clients and front door), the parse table in redis_client/tests.rs.
+  Left (module doc): a server's close seen through the connection task, whole-reply timeouts, the broker's PING at
+  checkout only, webpki vs OpenSSL certificate rules, no 10-connection cap on the broker pool.
 - Escaped paths (`%2F` and the rest) on both sockets go to Python (Starlette matches the decoded path); the HTTP units
   decode their parameters as Python does (check_open_diffs.sh: 96 escaped requests agree).
 - Refunds (rate_limit.rs): Python never refunds. A refund now gives back only the keys `enforce` incremented, through a Lua
@@ -155,10 +163,8 @@ Open differences found by the socket work (2026-12-23), for the lift:
   `enforce` counted with (a re-plan on a rebuilt `Request` would lose its ConnectInfo and give back the wrong address
   key), and for a key also the plan window `auth::resolve_counted` INCR'd (`auth::give_back`); check_opus_message.sh,
   check_chat_history.sh and check_api_keys.sh (edges) compare the counts. The limiter reads the last credential header, as
-  Python does. Left, by structure: Rust connects to Redis per request (Python pools), so on a slow or TLS store with
-  round trips of about 0.3 s or more Rust's 1 s connect-plus-handshake budget fails open where Python's pooled connection
-  still counts, and on a stalled store a warm pool lets Python's INCR land where Rust's handshake times out first (a
-  pooled client belongs with the shared `redis_client()`). An INCR that times out but lands is not given back on a later
+  Python does. The limiter's connections come from `redis_client`'s pool (check_redis_pool.sh, check_rate_limit.sh's
+  slow store). An INCR that times out but lands is not given back on a later
   hand-over; a give-back that fails leaves a double count (logged).
 - units/study_engine.rs holds the study engine (rows, pushes, pool, worker_failed, reap, stop, retire); its `foresee_read`
   and `foresee_stop` simulate a reap or stop and its hooks before counting, and hooks run in Rust only as no-ops. A

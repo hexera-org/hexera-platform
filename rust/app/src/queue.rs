@@ -17,9 +17,6 @@ use serde_json::{Map, Value, json};
 use crate::python_api::optional_env;
 use crate::stored_json;
 
-/// celery_app's `BROKER_CONNECT_TIMEOUT_SECONDS` and `BROKER_SOCKET_TIMEOUT_SECONDS`.
-const BROKER_CONNECT_S: u64 = 10;
-const BROKER_SOCKET_S: u64 = 30;
 /// Celery's default `task_publish_retry_policy` (`max_retries` 3, `interval_start` 0, `interval_step` 0.2): the
 /// waits before each try again.
 const PUBLISH_WAITS_MS: [u64; 3] = [0, 200, 400];
@@ -170,13 +167,11 @@ async fn publish(queue: &str, payload: &str) -> Result<(), (bool, String)> {
         e.is_io_error() || e.is_timeout() || e.is_connection_dropped() || e.is_connection_refusal()
     };
     let failed = |e: redis::RedisError| (recoverable(&e), e.to_string());
-    let client = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
+    // the broker's pooled connection, with celery_app's socket bounds (`redis_client::BROKER`)
+    let client = crate::redis_client::open_profile(crate::redis_client::BROKER)
         .map_err(|e| (false, e.to_string()))?;
-    let config = redis::AsyncConnectionConfig::new()
-        .set_connection_timeout(StdDuration::from_secs(BROKER_CONNECT_S))
-        .set_response_timeout(StdDuration::from_secs(BROKER_SOCKET_S));
     let mut conn = client
-        .get_multiplexed_async_connection_with_config(&config)
+        .get_multiplexed_async_connection()
         .await
         .map_err(failed)?;
     let _: i64 = redis::cmd("SADD")

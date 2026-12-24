@@ -360,11 +360,8 @@ pub(in crate::units) async fn publish_event(session: &str, status: &str, body: V
     };
     let body = stored_json::dumps(&plain(got));
     let sent = async {
-        let client = redis::Client::open(python_api::optional_env(
-            "REDIS_URL",
-            "redis://localhost:6379/0",
-        ))
-        .map_err(|e| e.to_string())?;
+        let client = crate::redis_client::open_profile(crate::redis_client::SYNC)
+            .map_err(|e| e.to_string())?;
         let mut conn = client
             .get_multiplexed_async_connection()
             .await

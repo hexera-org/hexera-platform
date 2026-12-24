@@ -1060,23 +1060,19 @@ async fn not_queued(sid: &str, key: &str) {
 
 // ------------------------------------------------------------------------------------------------ the talk task
 
-/// `celery_app.BROKER_CONNECT_TIMEOUT_SECONDS` and `BROKER_SOCKET_TIMEOUT_SECONDS`: the producer's Redis timeouts.
-const BROKER_CONNECT_S: u64 = 10;
-const BROKER_SOCKET_S: u64 = 30;
 /// `talk_order._default_client`: `sync_client(socket_timeout=5, socket_connect_timeout=5)`.
 const LINE_TIMEOUT_S: u64 = 5;
 /// Celery's `task_publish_retry_policy` (its defaults): the publish tried again 3 times, waiting 0, 0.2 and 0.4 s.
 const PUBLISH_WAITS_MS: [u64; 3] = [0, 200, 400];
 
 /// A Redis connection with Python's timeouts for it.
-async fn redis_with(connect_s: u64, socket_s: u64) -> R<redis::aio::MultiplexedConnection> {
-    let client = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
-        .map_err(|e| e.to_string())?;
-    let config = redis::AsyncConnectionConfig::new()
-        .set_connection_timeout(std::time::Duration::from_secs(connect_s))
-        .set_response_timeout(std::time::Duration::from_secs(socket_s));
+async fn redis_with(connect_s: u64, socket_s: u64) -> R<crate::redis_client::Conn> {
+    let client =
+        crate::redis_client::open_profile(crate::redis_client::sync_timeouts(connect_s, socket_s))
+            .map_err(|e| e.to_string())?;
+    // `talk_order` makes its client at each call: a connection of its own
     client
-        .get_multiplexed_async_connection_with_config(&config)
+        .get_unpooled_connection()
         .await
         .map_err(|e| e.to_string())
 }
@@ -1138,14 +1134,11 @@ async fn enqueue_talk(sid: &str, key: &str, kwargs: Value) -> R<()> {
         e.is_io_error() || e.is_timeout() || e.is_connection_dropped() || e.is_connection_refusal()
     };
     let publish = || async {
-        let client = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
+        let client = crate::redis_client::open_profile(crate::redis_client::BROKER)
             .map_err(|e| (false, e.to_string()))?;
-        let config = redis::AsyncConnectionConfig::new()
-            .set_connection_timeout(std::time::Duration::from_secs(BROKER_CONNECT_S))
-            .set_response_timeout(std::time::Duration::from_secs(BROKER_SOCKET_S));
         let failed = |e: redis::RedisError| (recoverable(&e), e.to_string());
         let mut conn = client
-            .get_multiplexed_async_connection_with_config(&config)
+            .get_multiplexed_async_connection()
             .await
             .map_err(failed)?;
         let _: i64 = redis::cmd("SADD")

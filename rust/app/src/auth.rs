@@ -57,14 +57,18 @@ fn refuse(detail: &str) -> Credential {
     ))
 }
 
-/// `hmac.compare_digest` on two `str` (non-ASCII text never matches; Python raises, which the
-/// framework turns into the same refusal path the caller sees as a mismatch).
-fn same(a: &str, b: &str) -> bool {
-    a.len() == b.len()
-        && a.bytes()
-            .zip(b.bytes())
-            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
-            == 0
+/// `security.secrets_equal(presented, expected)` (pen test C-08): `hmac.compare_digest` over
+/// `.encode("utf-8", "surrogateescape")` of each, so it never raises. A header is the latin-1 reading of
+/// its bytes (`header`), whose UTF-8 is what Python encodes (a raw 0xE9 is C3 A9). A setting is read
+/// here as `optional_env` reads it (a byte that is not UTF-8 becomes U+FFFD), and the verdict is still
+/// Python's: Python's bytes for such a setting hold a byte that is not UTF-8, these hold EF BF BD, and
+/// the UTF-8 of a latin-1 reading holds neither (only ASCII and C2/C3-led pairs), so neither matches any
+/// header. (Python reads the environment as UTF-8: PEP 538/540 under the C locale; the images set no
+/// locale.) The lengths show, as in CPython's `_tscmp`; the bytes are compared in constant time.
+pub(crate) fn secrets_equal(presented: &str, expected: &str) -> bool {
+    use subtle::ConstantTimeEq;
+    let (a, b) = (presented.as_bytes(), expected.as_bytes());
+    a.len() == b.len() && bool::from(a.ct_eq(b))
 }
 
 fn expected_user_sig(secret: &str, user_id: &str) -> String {
@@ -80,20 +84,21 @@ fn expected_user_sig(secret: &str, user_id: &str) -> String {
 }
 
 /// Whether a unit that has not been read for key callers hands this request to Python: any bearer
-/// credential, and a header credential whose compare raises in Python. Decided from the headers
-/// alone, before anything is counted, so a request handed to Python is counted once.
+/// credential, and a request whose credential check raises in Python (`compare_raises`). Decided from
+/// the headers alone, before anything is counted, so a request handed to Python is counted once.
 pub fn needs_python(h: &HeaderMap) -> bool {
     key_presented(h) || left_to_python(h)
 }
 
-/// Whether a unit that serves key callers hands this request to Python: a header credential whose
-/// compare raises in Python (`verify_identity`; a bearer credential never reaches it). A credential
-/// header sent twice is served: the transport limiter (`hardening.caller_identity`,
-/// `dict(scope["headers"])`) counts the LAST `Authorization`, `X-User-Id` and `X-User-Sig`, as
-/// `rate_limit.rs` does, and the dependency (`Header()`, Starlette's `Headers.get`) reads the first,
-/// as `header` does here.
+/// Whether a unit that serves key callers hands this request to Python: one whose credential check
+/// raises in Python (`compare_raises`: only a `USER_TOKEN_SECRET` that is not UTF-8, since pen test
+/// C-08). A credential header beyond ASCII is served: it is a wrong credential (the 401) unless its
+/// bytes are the configured value's. A credential header sent twice is served: the transport limiter
+/// (`hardening.caller_identity`, `dict(scope["headers"])`) counts the LAST `Authorization`,
+/// `X-User-Id` and `X-User-Sig`, as `rate_limit.rs` does, and the dependency (`Header()`, Starlette's
+/// `Headers.get`) reads the first, as `header` does here.
 pub fn left_to_python(h: &HeaderMap) -> bool {
-    !key_presented(h) && compare_raises(h)
+    compare_raises(h)
 }
 
 /// `security._bearer_credential(authorization)`: the presented key, "" when the request carries no
@@ -108,20 +113,26 @@ pub fn key_presented(h: &HeaderMap) -> bool {
     !bearer(h).is_empty()
 }
 
-/// `verify_identity` compares the key (and the signature) with `hmac.compare_digest`, which raises
-/// on text that is not ASCII: Python answers those with its blameless 500, so they are Python's. A
-/// route that reads the header credentials alone, whatever `Authorization` holds (the job socket:
-/// `ws._authenticate` calls `verify_identity` directly), hands over on this.
+/// Whether Python raises while it checks the header credentials (its blameless 500), so the request
+/// is Python's. Since pen test C-08 `verify_identity` compares as bytes (`secrets_equal`), so no
+/// credential header raises there, whatever bytes it holds, and no configured key does either. What
+/// still raises is `expected_user_sig`: `USER_TOKEN_SECRET.encode()` is strict UTF-8, and a setting
+/// whose bytes are not UTF-8 is read by Python with surrogates it cannot encode. The signature is made
+/// once a request names a user and carries a signature: in `verify_identity` (the first X-User-Id),
+/// and before it in the transport limiter (`hardening.caller_identity`, the last), so any X-User-Id
+/// that is not blank counts here. A route that reads the header credentials alone, whatever
+/// `Authorization` holds (the job socket: `ws._authenticate_ws` calls `verify_identity` directly),
+/// hands over on this too. Wider than Python's raise, never narrower, for the units that decide with
+/// it (`left_to_python`, `needs_python`); a unit that counts without asking it (`auth_session`, the
+/// admin routes, a 422 counted before any credential) answers such a request itself, as it did
+/// before C-08: that setting is a misconfiguration no check runs.
 pub fn compare_raises(h: &HeaderMap) -> bool {
-    let set = |name: &str| !crate::python_api::optional_env(name, "").is_empty();
-    let non_ascii = |name: &str| header(h, name).is_some_and(|v| !v.is_empty() && !v.is_ascii());
-    // a configured key that is not ASCII makes every compare raise
-    let key = crate::python_api::optional_env("MESH_API_KEY", "");
-    (!key.is_empty() && !key.is_ascii())
-        || (set("MESH_API_KEY") && non_ascii("x-api-key"))
-        || (set("USER_TOKEN_SECRET")
-            && header(h, "x-user-id").is_some_and(|v| !py_strip(&v).is_empty())
-            && non_ascii("x-user-sig"))
+    std::env::var_os("USER_TOKEN_SECRET").is_some_and(|v| v.to_str().is_none())
+        && h.get_all("x-user-id").iter().any(|v| {
+            let text: String = v.as_bytes().iter().map(|&b| char::from(b)).collect();
+            !py_strip(&text).is_empty()
+        })
+        && h.contains_key("x-user-sig")
 }
 
 /// `resolve_principal`, as the route's dependency runs it: once, after the transport limiter
@@ -431,30 +442,36 @@ pub(crate) fn plan_limits(plan: &str) -> Result<[i64; 4], String> {
     Ok([0, 1, 2, 3].map(|i| over[i].unwrap_or(base[i])))
 }
 
-/// The Redis client `adapters/rate_limit/redis.py` counts with (`REDIS_URL`), and the key prefix
-/// (`redis_keys.k`).
-fn rate_store() -> Option<&'static (redis::Client, String)> {
-    static STORE: std::sync::OnceLock<Option<(redis::Client, String)>> = std::sync::OnceLock::new();
+/// The Redis client `adapters/rate_limit/redis.py` counts with (`REDIS_URL`, pooled: `redis_client`), and the key
+/// prefix (`redis_keys.k`).
+fn rate_store() -> Option<&'static (crate::redis_client::Client, String)> {
+    static STORE: std::sync::OnceLock<Option<(crate::redis_client::Client, String)>> =
+        std::sync::OnceLock::new();
     STORE
         .get_or_init(|| {
-            let url = optional_env("REDIS_URL", "redis://localhost:6379/0");
             Some((
-                redis::Client::open(url).ok()?,
+                crate::redis_client::open_profile(crate::rate_limit::STORE).ok()?,
                 optional_env("REDIS_KEY_PREFIX", ""),
             ))
         })
         .as_ref()
 }
 
-/// The store's 1 s connect timeout (`RedisRateLimitStore`: `socket_connect_timeout=1`; the connection's
-/// handshake reads under its `socket_timeout=1`): an unreachable or stalled store is an error, not a wait.
+/// A connection from the store's pool (`RedisRateLimitStore`: `socket_connect_timeout=1`, its handshake's reads
+/// under `socket_timeout=1`): an unreachable or stalled store is an error, not a wait.
 async fn store_connection(
-    client: &redis::Client,
-) -> Result<redis::aio::MultiplexedConnection, String> {
-    tokio::time::timeout(STORE_TIMEOUT, client.get_multiplexed_async_connection())
+    client: &crate::redis_client::Client,
+) -> Result<crate::redis_client::Conn, String> {
+    client
+        .get_multiplexed_async_connection()
         .await
-        .map_err(|_| "Timeout connecting to server".to_owned())?
-        .map_err(|e| e.to_string())
+        .map_err(|e| {
+            if e.is_timeout() {
+                "Timeout connecting to server".to_owned()
+            } else {
+                e.to_string()
+            }
+        })
 }
 
 /// One command under the store's 1 s socket timeout (`socket_timeout=1`).
@@ -528,7 +545,8 @@ async fn enforce_plan_rate(owner_id: &str, plan: &str) -> Result<Option<String>,
 }
 
 /// `api/security.verify_identity`: the caller's owner id from `X-API-Key`, `X-User-Id` and `X-User-Sig`, or the
-/// refusal's words (its 401). A caller whose compare would raise in Python is Python's (`needs_python`).
+/// refusal's words (its 401). Both compares are `secrets_equal` (bytes), so a value beyond ASCII is answered here; a
+/// caller whose signature Python cannot make (`compare_raises`) is Python's.
 pub fn verify_identity(h: &HeaderMap) -> Result<String, &'static str> {
     verify(
         header(h, "x-api-key"),
@@ -544,24 +562,39 @@ pub fn verify(
     x_user_id: Option<String>,
     x_user_sig: Option<String>,
 ) -> Result<String, &'static str> {
-    let mesh_api_key = optional_env("MESH_API_KEY", "");
+    verify_with(
+        &optional_env("MESH_API_KEY", ""),
+        &optional_env("USER_TOKEN_SECRET", ""),
+        x_api_key,
+        x_user_id,
+        x_user_sig,
+    )
+}
+
+/// `verify_identity` under these settings (`polcfg.MESH_API_KEY`, `polcfg.USER_TOKEN_SECRET`).
+fn verify_with(
+    mesh_api_key: &str,
+    secret: &str,
+    x_api_key: Option<String>,
+    x_user_id: Option<String>,
+    x_user_sig: Option<String>,
+) -> Result<String, &'static str> {
     if !mesh_api_key.is_empty()
         && !x_api_key
             .as_deref()
-            .is_some_and(|k| !k.is_empty() && same(k, &mesh_api_key))
+            .is_some_and(|k| !k.is_empty() && secrets_equal(k, mesh_api_key))
     {
         return Err("Invalid or missing X-API-Key header");
     }
     let user_id = x_user_id
         .map(|u| py_strip(&u).to_owned())
         .unwrap_or_default();
-    let secret = optional_env("USER_TOKEN_SECRET", "");
     if !secret.is_empty() {
         if user_id.is_empty() {
             return Err("Missing X-User-Id header");
         }
         let sig = x_user_sig.unwrap_or_default();
-        if sig.is_empty() || !same(&sig, &expected_user_sig(&secret, &user_id)) {
+        if sig.is_empty() || !secrets_equal(&sig, &expected_user_sig(secret, &user_id)) {
             return Err("Invalid or missing X-User-Sig for the given X-User-Id");
         }
         return Ok(user_id);
@@ -664,6 +697,55 @@ mod tests {
             "hx_live_Ab3_s",
             "the dependency reads the first"
         );
+    }
+
+    /// `test_admin_key_non_ascii.py`'s `secrets_equal` cases, and `verify_identity` over headers beyond ASCII
+    /// (pen test C-08): a wrong credential, never a raise; a header whose UTF-8 is the setting's matches.
+    #[test]
+    fn credentials_beyond_ascii_are_compared_as_bytes() {
+        assert!(secrets_equal("abc", "abc"));
+        assert!(!secrets_equal("caf\u{e9}", "cafe"));
+        assert!(!secrets_equal("", "x"));
+        // the raw header byte 0xE9 reads as U+00E9 (latin-1) and is compared as C3 A9
+        let mut h = HeaderMap::new();
+        h.insert(
+            "x-api-key",
+            axum::http::HeaderValue::from_bytes(b"cl\xe9").expect("a header value"),
+        );
+        let key = header(&h, "x-api-key");
+        assert_eq!(
+            verify_with("cl\u{e9}", "", key.clone(), None, None),
+            Ok("cl\u{e9}".into())
+        );
+        // the UTF-8 bytes sent raw read as two characters, compared as four bytes: wrong
+        let utf8 = Some("cl\u{c3}\u{a9}".to_owned());
+        assert_eq!(
+            verify_with("cl\u{e9}", "", utf8, None, None),
+            Err("Invalid or missing X-API-Key header")
+        );
+        assert_eq!(
+            verify_with("check-gate-key", "", key, None, None),
+            Err("Invalid or missing X-API-Key header")
+        );
+        // a signature beyond ASCII is a wrong one, under a secret beyond ASCII too
+        let secret = "s\u{e9}cret-\u{2603}";
+        let user = "r\u{e9}corder";
+        let right = expected_user_sig(secret, user);
+        let sig = |s: &str| Some(s.to_owned());
+        assert_eq!(
+            verify_with("", secret, None, sig(user), sig(&right)),
+            Ok(user.to_owned())
+        );
+        for wrong in [
+            format!("{}\u{e9}", &right[1..]),
+            format!("{right}\u{a0}"),
+            "\u{ff}".repeat(64),
+        ] {
+            assert_eq!(
+                verify_with("", secret, None, sig(user), Some(wrong)),
+                Err("Invalid or missing X-User-Sig for the given X-User-Id")
+            );
+        }
     }
 
     #[test]

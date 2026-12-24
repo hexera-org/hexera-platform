@@ -503,11 +503,9 @@ async fn issue_ticket(owner_id: &str, job_id: &str) -> Result<String, String> {
         }
     }
     let prefix = crate::python_api::optional_env("REDIS_KEY_PREFIX", "");
-    let client = redis::Client::open(crate::python_api::optional_env(
-        "REDIS_URL",
-        "redis://localhost:6379/0",
-    ))
-    .map_err(|e| e.to_string())?;
+    // `RedisWsTicketStore`'s client: `async_client(socket_connect_timeout=1, socket_timeout=1)`
+    let client = crate::redis_client::open_profile(crate::redis_client::async_timeouts(1, 1))
+        .map_err(|e| e.to_string())?;
     let mut conn = client
         .get_multiplexed_async_connection()
         .await

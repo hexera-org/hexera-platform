@@ -1474,11 +1474,8 @@ async fn push_changed(sid: &str) {
     let body = stored_json::dumps(&stored_json::from_port(got));
     // `redis.publish_chat`: one message on `chat:{sid}:live` (no key prefix)
     let sent = async {
-        let client = redis::Client::open(python_api::optional_env(
-            "REDIS_URL",
-            "redis://localhost:6379/0",
-        ))
-        .map_err(|e| e.to_string())?;
+        let client = crate::redis_client::open_profile(crate::redis_client::SYNC)
+            .map_err(|e| e.to_string())?;
         let mut conn = client
             .get_multiplexed_async_connection()
             .await

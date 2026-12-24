@@ -21,10 +21,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use redis::AsyncCommands;
-use redis::aio::MultiplexedConnection;
 use serde_json::{Map, Value, json};
 
 use crate::python_api::optional_env;
+use crate::redis_client::Conn;
 use crate::stored_json;
 
 /// celery's `control_exchange`.
@@ -35,9 +35,6 @@ const SEP: &str = "\x06\x16";
 const PRIORITY_STEPS: [u8; 4] = [0, 3, 6, 9];
 /// The seconds one BRPOP waits (kombu's `Channel._brpop_start(timeout=1)`).
 const BRPOP_S: u64 = 1;
-/// celery_app's broker socket bounds (BROKER_CONNECT_TIMEOUT_SECONDS, BROKER_SOCKET_TIMEOUT_SECONDS).
-const CONNECT_S: u64 = 10;
-const SOCKET_S: u64 = 30;
 
 /// The mailbox's `LamportClock`.
 static CLOCK: Mutex<i64> = Mutex::new(0);
@@ -133,7 +130,7 @@ fn lists(prefix: &str, queue: &str) -> Vec<String> {
 }
 
 /// `Channel._size` of each of the queue's lists, in one MULTI (what `queue_declare` asks).
-async fn sizes(conn: &mut MultiplexedConnection, keys: &[String]) -> Result<(), String> {
+async fn sizes(conn: &mut Conn, keys: &[String]) -> Result<(), String> {
     let mut pipe = redis::pipe();
     pipe.atomic();
     for k in keys {
@@ -208,7 +205,7 @@ fn received(raw: &[u8], ticket: &str) -> Result<Option<Value>, String> {
 
 /// `Mailbox._collect(ticket, limit=None, timeout=timeout)`: the bodies of this broadcast's replies.
 async fn collect(
-    conn: &mut MultiplexedConnection,
+    conn: &mut Conn,
     keys: &[String],
     ticket: &str,
     timeout: f64,
@@ -249,14 +246,12 @@ pub async fn broadcast(
     timeout: f64,
 ) -> Result<Vec<Value>, String> {
     let prefix = optional_env("REDIS_KEY_PREFIX", "");
-    let client = redis::Client::open(optional_env("REDIS_URL", "redis://localhost:6379/0"))
+    // the broker's pooled connection, with celery_app's socket bounds (`redis_client::BROKER`)
+    let client = crate::redis_client::open_profile(crate::redis_client::BROKER)
         .map_err(|e| e.to_string())?;
-    let db = client.get_connection_info().redis.db;
-    let config = redis::AsyncConnectionConfig::new()
-        .set_connection_timeout(Duration::from_secs(CONNECT_S))
-        .set_response_timeout(Duration::from_secs(SOCKET_S));
+    let db = client.db();
     let mut conn = client
-        .get_multiplexed_async_connection_with_config(&config)
+        .get_multiplexed_async_connection()
         .await
         .map_err(|e| e.to_string())?;
     // the mailbox's oid: a uuid3 under NAMESPACE_OID, as `kombu.common.generate_oid` makes it (here of a fresh seed, so

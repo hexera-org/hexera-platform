@@ -6,6 +6,8 @@
 # says what each sends) the same requests go to the Python API alone and to the Rust front door, each from a fresh
 # database with the check's made-up keys: the answers, every table's rows, the rows each table had written
 # (inserted, updated, deleted), the audit lines and the Redis keys (the rate-limit counts per identity) must be the same. It also says how many of the requests Rust answered itself.
+# The gated and text profiles also send X-API-Key, X-User-Sig, X-User-Id and X-Admin-Key beyond ASCII (pen test C-08:
+# compared as bytes), on header routes, the admin routes and the job socket, under settings in ASCII and beyond it.
 # Needs the recording stack up. Exit 0 when everything agrees.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -27,11 +29,20 @@ trap finish EXIT
 
 profile_env() {  # $1 profile -> an env file for both servers (made-up values)
   local f="$OUT/$1.env"
-  { grep -vE '^(MESH_API_KEY|USER_TOKEN_SECRET|RATE_LIMIT_PER_MINUTE)=' "$ENV_FILE"
-    cat "$ROOT/rust/tools/record.env" | grep -vE '^(#|RATE_LIMIT_PER_MINUTE=)'
+  { grep -vE '^(MESH_API_KEY|USER_TOKEN_SECRET|RATE_LIMIT_PER_MINUTE|ADMIN_API_KEY)=' "$ENV_FILE"
+    cat "$ROOT/rust/tools/record.env" | grep -vE '^(#|RATE_LIMIT_PER_MINUTE=|ADMIN_API_KEY=)'
     case "$1" in
       gated) echo "MESH_API_KEY=check-gate-key-0123456789"; echo "USER_TOKEN_SECRET=check-user-token-secret-0123" ;;
+      # beyond ASCII, as UTF-8 in the environment (the gate key in latin-1's range, so a header can carry it; the
+      # admin key ends in a unit separator, \x1f, which str.strip strips)
+      text) echo "MESH_API_KEY=clé-de-contrôle-0123"; echo "USER_TOKEN_SECRET=sécret-☃-0123" ;;
+      # a secret whose bytes are not UTF-8 (a lone latin-1 0xE9)
+      rawsecret) echo "MESH_API_KEY="; printf 'USER_TOKEN_SECRET=s\351cret-0123\n' ;;
       *) echo "MESH_API_KEY="; echo "USER_TOKEN_SECRET=" ;;
+    esac
+    case "$1" in
+      text) printf 'ADMIN_API_KEY=clé-admin-0123\037\n' ;;
+      *) grep -E '^ADMIN_API_KEY=' "$ROOT/rust/tools/record.env" ;;
     esac
     case "$1" in limits) echo "RATE_LIMIT_PER_MINUTE=5" ;; *) echo "RATE_LIMIT_PER_MINUTE=1000000" ;; esac
   } > "$f"
@@ -39,7 +50,7 @@ profile_env() {  # $1 profile -> an env file for both servers (made-up values)
 }
 
 bad=0
-for profile in ${PROFILES:-mix gated limits edges}; do
+for profile in ${PROFILES:-mix gated limits edges text rawsecret}; do
   PENV="$(profile_env "$profile")"
   for side in python rust; do
     "$ROOT/rust/tools/db_reset.sh"

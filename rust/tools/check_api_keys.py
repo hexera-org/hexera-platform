@@ -16,7 +16,12 @@ Profiles:
           (revoked, expired, forged, malformed, wrong prefix, unknown prefix, empty bearer); keys minted, used,
           refused their own management (403) and revoked through the API
   gated   MESH_API_KEY and USER_TOKEN_SECRET set: the management cases and the first 240 of mix (a key needs neither
-          header), and 30 header callers without the signature (refused)
+          header), 30 header callers without the signature (refused), and the credentials beyond ASCII
+          (`credential_cases`, pen test C-08: compared as bytes, so a wrong credential, not a 500)
+  text    MESH_API_KEY, USER_TOKEN_SECRET and ADMIN_API_KEY beyond ASCII (the admin key with a trailing \\x1f that
+          str.strip strips): 120 console requests of http-inputs.jsonl, signed (their X-API-Key the setting's latin-1
+          bytes), and the credentials beyond ASCII
+  rawsecret  USER_TOKEN_SECRET not UTF-8 (`rawsecret_cases`): Python's 500 wherever it would make a signature
   limits  RATE_LIMIT_PER_MINUTE=5: the transport limiter's 429 and the plan's 429 (two keys of one owner share its
           plan window), on routes Rust answers
   edges   the routes whose units read a key caller with care (tenant_scope's refusals of a key and its reads before
@@ -168,8 +173,12 @@ def ws_open(port: int, path: str, headers: dict) -> str:
     import asyncio
 
     import websockets
+    import websockets.datastructures
 
     pairs = [(k, one) for k, v in headers.items() for one in (v if isinstance(v, list) else [v])]
+    # each header value sent as its latin-1 bytes, as `send` sends them (websockets encodes the handshake as UTF-8,
+    # the same bytes for ASCII), so a value beyond ASCII reaches the server as the byte it names
+    websockets.datastructures.Headers.serialize = lambda self: str(self).encode("latin-1")
 
     async def go():
         seen = []
@@ -183,6 +192,9 @@ def ws_open(port: int, path: str, headers: dict) -> str:
             seen.append(f"closed {e.rcvd.code if e.rcvd else None} {e.rcvd.reason if e.rcvd else None}")
         except websockets.InvalidStatus as e:
             seen.append(f"refused {e.response.status_code}")
+        except websockets.InvalidMessage:
+            # no HTTP answer at all (uvicorn's websockets drops a handshake with a header byte past 0x7F)
+            seen.append("dropped")
         except TimeoutError:
             seen.append("quiet")
         return " | ".join(seen)
@@ -328,10 +340,11 @@ def signed(headers: dict) -> dict:
     user = out.get("X-User-Id")
     if isinstance(user, list):
         return out
-    if user and os.environ.get("MESH_API_KEY"):
+    if user and os.environ.get("MESH_API_KEY") and "X-API-Key" not in out:
         out["X-API-Key"] = os.environ["MESH_API_KEY"]
     if user and os.environ.get("USER_TOKEN_SECRET") and "X-User-Sig" not in out:
-        out["X-User-Sig"] = hmac.new(os.environ["USER_TOKEN_SECRET"].encode(), user.encode(), hashlib.sha256).hexdigest()
+        out["X-User-Sig"] = hmac.new(os.environ["USER_TOKEN_SECRET"].encode("utf-8", "surrogateescape"), user.encode(),
+                                     hashlib.sha256).hexdigest()
     return out
 
 
@@ -412,6 +425,83 @@ def management_cases():
                   json.dumps({"filename": ""}), lambda got: rec))
     cases.append(("finalize-unknown", "POST", "/api/v1/upload/direct/0d0ec000-0000-4000-8000-0000000000ff/finalize",
                   {"Content-Type": "application/json"}, json.dumps({"filename": "bracket.step"}), lambda got: rec))
+    return cases
+
+
+def console_cases():
+    """The requests of http-inputs.jsonl that carry the X-User-Id of an owner the seed knows, as the console sends them
+    (`signed` adds X-API-Key and X-User-Sig as the settings ask)."""
+    inputs = [json.loads(line) for line in open(os.path.join(ROOT, "rust/app-cases/http-inputs.jsonl"))]
+    return [(f"console-{d['name']}", d["method"], d["path"], dict(d["headers"]), d.get("body")) for d in inputs
+            if d.get("headers", {}).get("X-User-Id") in VALID_OF and d["path"] not in UNORDERED
+            and not d["path"].startswith("/api/v1/admin/")]  # (behind X-Admin-Key, asked in `credential_cases`)
+
+
+def credential_cases():
+    """(gated, text) Credential headers beyond ASCII (pen test C-08). Python compares X-API-Key, X-User-Sig and the
+    admin key as the UTF-8 of their latin-1 reading (`security.secrets_equal`), so each is a wrong credential (the 401,
+    the admin key's audited 403) unless its bytes are the setting's; the transport limiter proves the signature on the
+    raw bytes. On header routes, the job's ticket and the admin routes; the job socket in ASCII (see below)."""
+    import hmac
+    mesh, secret = os.environ.get("MESH_API_KEY", ""), os.environ.get("USER_TOKEN_SECRET", "")
+    admin = os.environ.get("ADMIN_API_KEY", "").strip()
+    user = "recorder-user"
+    right = hmac.new(secret.encode("utf-8", "surrogateescape"), user.encode(), hashlib.sha256).hexdigest()
+    spellings = [
+        ("key-latin1", {"X-User-Id": user, "X-API-Key": "w\xe9"}),
+        ("key-right-then-latin1", {"X-User-Id": user, "X-API-Key": mesh + "\xe9"}),
+        ("key-utf8-bytes", {"X-User-Id": user, "X-API-Key": mesh.encode().decode("latin-1")}),
+        ("key-all-ff", {"X-User-Id": user, "X-API-Key": "\xff" * len(mesh)}),
+        ("sig-latin1", {"X-User-Id": user, "X-User-Sig": right[:-1] + "\xe9"}),
+        ("sig-nbsp-after", {"X-User-Id": user, "X-User-Sig": right + "\xa0"}),
+        ("sig-all-ff", {"X-User-Id": user, "X-User-Sig": "\xff" * 64}),
+        # a user id beyond ASCII, signed over its latin-1 reading's UTF-8 (`signed`), and with another's signature
+        ("user-latin1-signed", {"X-User-Id": "r\xe9corder-user"}),
+        ("user-latin1-wrong-sig", {"X-User-Id": "r\xe9corder-user", "X-User-Sig": right}),
+    ]
+    js = {"Content-Type": "application/json"}
+    job = "0a10b000-0000-4000-8000-000000000001"
+    routes = [("GET", "/api/v1/credits", {}, None), ("GET", "/api/v1/organization", {}, None),
+              ("GET", "/api/v1/projects", {}, None), ("GET", "/api/v1/simulation?limit=5", {}, None),
+              ("POST", "/api/v1/ws/ticket", js, json.dumps({"job_id": job}))]
+    cases = [(f"{label}{path.split('?')[0].replace('/', '-')}", method, path, {**extra, **h}, body)
+             for label, h in spellings for method, path, extra, body in routes]
+    # The job socket never sees a header byte past 0x7F in Python: uvicorn's websockets drops such a handshake with no
+    # answer (its `Headers` refuses the surrogates), and the front door hands it over (`plain_handshake`), whose proxy
+    # then answers 502 for the dropped connection: a transport difference, not a credential one, so those are not asked
+    # here (nor any socket under a gate key beyond ASCII, which a socket client must send as such bytes). Asked: the
+    # socket's own credential reading, in ASCII.
+    if mesh.isascii():
+        stream = f"/api/v1/ws/{job}/stream"
+        wrong = right[:-1] + ("1" if right[-1] == "0" else "0")
+        cases += [("socket-signed", "WS", stream, {"X-User-Id": user}, None),
+                  ("socket-key-wrong", "WS", stream, {"X-User-Id": user, "X-API-Key": mesh[:-1]}, None),
+                  ("socket-sig-wrong", "WS", stream, {"X-User-Id": user, "X-User-Sig": wrong}, None),
+                  ("socket-sig-tab-before", "WS", stream, {"X-User-Id": user, "X-User-Sig": "\t" + right}, None),
+                  ("socket-user-spaced", "WS", stream, {"X-User-Id": f"  {user}"}, None)]
+    admins = [("admin-none", {}), ("admin-latin1", {"X-Admin-Key": "w\xe9"}), ("admin-right", {"X-Admin-Key": admin}),
+              ("admin-right-then-latin1", {"X-Admin-Key": admin + "\xe9"}),
+              ("admin-nbsp-nel-around", {"X-Admin-Key": "\xa0" + admin + "\x85"}),
+              ("admin-utf8-bytes", {"X-Admin-Key": admin.encode().decode("latin-1")}),
+              ("admin-all-ff", {"X-Admin-Key": "\xff" * len(admin)})]
+    cases += [(f"{label}{path.split('?')[0].replace('/', '-')}", "GET", path, h, None) for label, h in admins
+              for path in ("/api/v1/admin/billing/organizations", "/api/v1/admin/ops/activity")]
+    return cases
+
+
+def rawsecret_cases():
+    """(rawsecret) USER_TOKEN_SECRET whose bytes are not UTF-8: Python cannot make a signature (`.encode()` of the
+    surrogates it read), so a request naming a user and carrying a signature is its 500, in the limiter or in
+    `verify_identity`; the front door hands those over (`auth::compare_raises`) and answers the rest."""
+    user = "recorder-user"
+    spellings = [("signed", {"X-User-Id": user}), ("sig-junk", {"X-User-Id": user, "X-User-Sig": "x"}),
+                 ("no-sig", {"X-User-Id": user, "X-User-Sig": ""}), ("no-user", {"X-User-Sig": "x"}),
+                 ("blank-user-first", {"X-User-Id": [" ", user], "X-User-Sig": "x"}),
+                 ("blank-user-last", {"X-User-Id": [user, " "], "X-User-Sig": "x"})]
+    cases = [(f"{label}{path.replace('/', '-')}", "GET", path, h, None) for label, h in spellings
+             for path in ("/api/v1/credits", "/api/v1/organization", "/api/v1/projects")]
+    job = "0a10b000-0000-4000-8000-000000000001"
+    cases += [(f"socket-{label}", "WS", f"/api/v1/ws/{job}/stream", h, None) for label, h in spellings[:4]]
     return cases
 
 
@@ -579,6 +669,11 @@ def run(profile: str, port: int, log: str, out: str) -> None:
         # MESH_API_KEY and USER_TOKEN_SECRET set: a key needs neither; a header caller without them is refused
         cases = management_cases() + mix_cases()[:240]
         cases += [(f"unsigned-{c[0]}", c[1], c[2], {"X-User-Id": "recorder-user"}, c[4]) for c in mix_cases()[:30]]
+        cases += credential_cases()
+    elif profile == "text":
+        cases = console_cases()[:120] + credential_cases()
+    elif profile == "rawsecret":
+        cases = rawsecret_cases()
     else:
         cases = management_cases() + mix_cases() + tail_cases()
     got: dict = {}
