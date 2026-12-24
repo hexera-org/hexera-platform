@@ -207,6 +207,28 @@ def test_a_script_cannot_hand_over_a_file_it_may_not_read(box, tmp_path):
     assert not run.ok and run.left is None and not got.exists()
 
 
+def test_a_folder_put_in_place_of_its_own_brings_nothing_in(box, tmp_path):
+    away = tmp_path / "away"
+    away.mkdir()
+    for name in ("mesh.npz", "mesh.brep", "left.npz"):
+        with open(away / name, "wb") as f:
+            np.savez(f, P=np.zeros((1, 3)))
+    run, got = _run(box, tmp_path, f"import os\nos.rename('out', 'was')\nos.symlink({str(away)!r}, 'out')\nraise SystemExit")
+    assert not run.ok and run.left is None and not got.exists()
+    assert sorted(f.name for f in away.iterdir()) == ["left.npz", "mesh.brep", "mesh.npz"]
+
+
+def test_what_is_checked_while_the_script_runs_is_out_of_its_reach(box, tmp_path):
+    seen = []
+
+    def check(f):
+        seen.append(((f.parent / "work").is_dir(), sorted(p.name for p in (f.parent / "work").glob("ask_*")), f.is_file()))
+        return ""
+    JAIL.run("import os, time\nopen('ask_1.part', 'wb').write(b'1')\nos.rename('ask_1.part', 'ask_1.npz')\ntime.sleep(2)", {"part.brep": box},
+             limits=JAIL.Limits(cpu_s=None, wall_s=None), mesh_to=tmp_path / "m.npz", check=check)
+    assert seen == [(True, [], True)]
+
+
 def test_a_surface_drawn_after_the_parts_faces_were_taken_away_is_the_scripts_own(box, tmp_path):
     """Real Opus, 22 Dec: the kernel gave its new surface the number of a face it had removed, and we took it for the part's."""
     code = """

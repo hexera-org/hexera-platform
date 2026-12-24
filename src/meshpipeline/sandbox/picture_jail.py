@@ -363,24 +363,25 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
         if proc.returncode == JAIL_FAILED:
             return Run(False, printed="", error="the picture jail could not be applied on this machine: nothing ran",
                        seconds=time.monotonic() - t0)
-        res_file = work / "result.json"
-        result = json.loads(res_file.read_text(encoding="utf-8")) if res_file.is_file() else {}
+        # The child could rearrange work/ and out/: read back only regular files reached without a link.
+        res_file = _plain_file(work, "result.json")
+        result = json.loads(res_file.read_text(encoding="utf-8")) if res_file is not None else {}
         if proc.returncode != 0 or not result:
             why = _signal_words(proc.returncode) or (se or b"").decode("utf-8", "replace")[-1500:]
             return Run(False, printed=printed, error=stood or f"the code stopped: {why}".strip(), jailed=True,
                        seconds=time.monotonic() - t0, mesher=mesher)
         if mesh_to is not None:
-            made = next((p for p in (out / "mesh.npz", out / "mesh.brep") if _is_own(p)), None)
+            made = _plain_file(out, "mesh.npz") or _plain_file(out, "mesh.brep")
             if not result.get("error") and made is not None:
                 shutil.move(str(made), str(mesh_to))
                 return Run(True, [], printed, "", time.monotonic() - t0, True, mesher)
             return Run(False, [], printed, str(result.get("error") or "it made no mesh"), time.monotonic() - t0, True, mesher,
-                       _left(out / "left.npz"), bool(result.get("looked")))
+                       _left(out), bool(result.get("looked")))
         pics = []
         for name in result.get("saved") or []:
-            p = out / Path(str(name)).name
-            if p.is_file() and p.stat().st_size <= limits.picture_bytes:
-                body = p.read_bytes()
+            pic = _plain_file(out, Path(str(name)).name)
+            if pic is not None and pic.stat().st_size <= limits.picture_bytes:
+                body = pic.read_bytes()
                 if body.startswith(PNG):
                     pics.append(body)
         return Run(not result.get("error") and bool(pics), pics[: limits.pictures], printed,
@@ -402,11 +403,6 @@ def _clear(root: Path) -> None:
     shutil.rmtree(root, ignore_errors=True)
     if root.exists():
         logger.warning("picture jail: a call's folder could not be cleared")
-
-
-def _is_own(f: Path) -> bool:
-    """A file the code itself wrote: never a link to another one, which this process could read and the code could not."""
-    return f.is_file() and not f.is_symlink()
 
 
 def _where(root: Path, over_s: float) -> str:
@@ -445,10 +441,11 @@ def _warnings(log: Path) -> str:
     return "\n".join(dict.fromkeys(rows))
 
 
-def _left(f: Path) -> dict[str, Any] | None:
+def _left(out: Path) -> dict[str, Any] | None:
     """What a script that stopped had meshed by then."""
     import numpy as np
-    if not _is_own(f):
+    f = _plain_file(out, "left.npz")
+    if f is None:
         return None
     try:
         with np.load(f, allow_pickle=False) as z:
@@ -477,10 +474,14 @@ def _watched(proc: subprocess.Popen, root: Path, work: Path, check: Check | None
             break
         except subprocess.TimeoutExpired:
             look = min(LOOK_S, look * 1.5)
-        q = work / f"ask_{asked + 1}.npz"
-        if _is_own(q):
+        if _plain_file(work, f"ask_{asked + 1}.npz") is not None:
             asked += 1
+            # (out of the code's reach before it is read: the code runs on, and could put a link in its place)
+            q = root / f"asked_{asked}.npz"
             try:
+                os.replace(work / f"ask_{asked}.npz", q)
+                if _plain_file(root, q.name) is None:
+                    raise Refused("what it left to be checked is no file of its own")
                 why = check(q) if check is not None else "nothing here can check it before it is left"
             except Refused as exc:
                 why = str(exc)
@@ -512,6 +513,14 @@ def _watched(proc: subprocess.Popen, root: Path, work: Path, check: Check | None
             return (f"it said nothing for {silent_s / 60:.3g} minutes, so it was ended" + (f" at {at}" if at else "") + ": nothing "
                     "printed, no word of gmsh and no file in all that time. A script that prints as it goes runs as long as it needs")
     return ""
+
+
+def _plain_file(folder: Path, name: str) -> Path | None:
+    # A regular file `name` directly in `folder`, where neither is a symlink - else None.
+    p = folder / name
+    if folder.is_symlink() or p.is_symlink() or not p.is_file():
+        return None
+    return p
 
 
 def _signal_words(rc: int | None) -> str:

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import logging
-import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -464,18 +463,19 @@ def _same_dir(a: Path, b: Path) -> bool:
 
 def _carry_forward(prev: Path, workspace: Path, engine: str, job_id: str) -> None:
     from meshpipeline.agents.builder.tools import get_spec_run_files
+    from meshpipeline.agents.builder.tools.workspace import _copy_inside, _plain_file_inside
 
-    for name in CARRY_FILES:
-        source = prev / name
-        if source.exists():
-            shutil.copy2(source, workspace / name)
+    # The previous workspace was writable by jailed model code, so only REGULAR files reached without
+    # a symlink are carried, and they are written without following links in the new workspace - a
+    # planted link can neither pull an outside file in nor push one out.
     # The authored mesh spec is the ENGINE's declared required files - nothing is hardcoded.
-    for relative in get_spec_run_files(engine):
-        source = prev / relative
-        if source.exists():
-            target = workspace / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+    for relative in (*CARRY_FILES, *get_spec_run_files(engine)):
+        source = _plain_file_inside(prev, str(relative))
+        if source is None:
+            if (prev / relative).is_symlink():
+                logger.warning("Builder retry: not carrying %s - it is a link (job_id=%s)", relative, job_id)
+            continue
+        _copy_inside(source, workspace, str(relative))
     logger.info("Builder retry: new workspace=%s  prev=%s  job_id=%s", workspace, prev, job_id)
 
 
