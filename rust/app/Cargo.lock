@@ -744,6 +744,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "check-facts-rs"
+version = "0.1.0"
+dependencies = [
+ "edge-health-rs",
+ "fea-check-rs",
+ "loose-chat-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "surface-chat-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "check-hold-rs"
 version = "0.1.0"
 dependencies = [
@@ -2111,6 +2127,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "loose-chat-rs"
+version = "0.1.0"
+dependencies = [
+ "fea-check-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "lru-slab"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2165,6 +2197,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mesh-plan-reads-rs"
+version = "0.1.0"
+dependencies = [
+ "fea-check-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "mesh-report-rs"
 version = "0.1.0"
 dependencies = [
@@ -2187,6 +2234,24 @@ dependencies = [
  "mimalloc",
  "num-bigint",
  "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "message-words-rs"
+version = "0.1.0"
+dependencies = [
+ "flow-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "plan-talk-rs",
+ "purpose-map-rs",
+ "pyo3",
+ "said-kind-rs",
  "serde",
  "serde_json",
  "turn-rs",
@@ -2401,6 +2466,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "part-facts-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "reply-note-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "part-matches-notes-rs"
 version = "0.1.0"
 dependencies = [
@@ -2444,6 +2524,18 @@ dependencies = [
  "ground-plane-rs",
  "mimalloc",
  "part-matches-notes-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "part-seen-chat-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
  "pyo3",
  "serde",
  "serde_json",
@@ -3392,6 +3484,7 @@ dependencies = [
  "chat-history-rs",
  "chat-push-frame-rs",
  "chat-push-payloads-rs",
+ "check-facts-rs",
  "check-hold-rs",
  "check-retry-rs",
  "chrono",
@@ -3416,6 +3509,7 @@ dependencies = [
  "fea-check-rs",
  "final-result-rs",
  "flate2",
+ "flow-kind-rs",
  "flow-rs",
  "followup-card-rs",
  "futures-util",
@@ -3428,15 +3522,19 @@ dependencies = [
  "hyper-util",
  "intake-formats-rs",
  "md-5",
+ "mesh-plan-reads-rs",
  "mesh-report-rs",
  "message-runs-rs",
+ "message-words-rs",
  "model-inference",
  "notes-question-rs",
  "num-bigint",
  "pagination-rs",
+ "part-facts-rs",
  "part-matches-notes-rs",
  "part-matches-rows-rs",
  "part-matches-view-rs",
+ "part-seen-chat-rs",
  "parts-poll-rs",
  "payload-facts-rs",
  "percent-encoding",
@@ -3453,6 +3551,7 @@ dependencies = [
  "repair-job-state-rs",
  "repair-redirect-rs",
  "repair-report-rs",
+ "reply-did-rs",
  "reply-guard-rs",
  "reply-note-rs",
  "reply-plan-rs",
@@ -3486,6 +3585,9 @@ dependencies = [
  "trace-policy-rs",
  "triage-rs",
  "turn-rs",
+ "unit-clarification-rs",
+ "unit-inference-rs",
+ "unit-leave-rs",
  "upload-rs",
  "user-notes-rs",
  "uuid",
@@ -4217,6 +4319,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "surface-chat-rs"
+version = "0.1.0"
+dependencies = [
+ "fea-check-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "shell-thickness-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "swarm-trials-rs"
 version = "0.1.0"
 dependencies = [
@@ -4607,6 +4723,35 @@ dependencies = [
  "unicode-general-category",
  "unit-plausibility-rs",
  "vocabulary-rs",
+]
+
+[[package]]
+name = "unit-inference-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unit-plausibility-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "unit-leave-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "fancy-regex 0.16.2",
+ "mimalloc",
+ "py-re",
+ "pyo3",
+ "serde_json",
+ "turn-rs",
+ "unit-clarification-rs",
 ]
 
 [[package]]

@@ -1,0 +1,76 @@
+{
+  "unit": "src/meshpipeline/agents/intake/unit_clarification.py",
+  "files": 9,
+  "fingerprint": "2172dc2be553e9d1",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
+    "src/meshpipeline/agents/intake/__init__.py": "3ddb8da793fcda7da956a80fe8a56771b6e56a9e17330867a06e97e9d5fb5d89",
+    "src/meshpipeline/agents/intake/consent.py": "7a9eed92a9074336c319234c0b4f9b8d3dcebbd75509501fb465e9bac7a91821",
+    "src/meshpipeline/agents/intake/turn.py": "b7267a44f036432cd03ee66aefafd8bca637bb5c9b7aacb4c94af7e220f6c929",
+    "src/meshpipeline/agents/intake/unit_clarification.py": "168cbbee0900a34f6467d4a87b8945b0ed1edb142c141dc71a52d36b03bc3569",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/geometry_units.py": "fdd3c6b110e725b6d2f879dc7be5c69b875629874842cc202e2cef69ea1260f7",
+    "src/meshpipeline/contracts/unit_plausibility.py": "01a035419567099ebad6f9262726b835a0b51167447c42fc361da5973fadb99c"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 315,
+  "cases_hash": "0dc1deff37b7dc1d",
+  "coverage": {
+    "lines": 217,
+    "reached": 94,
+    "files": [
+      {
+        "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+        "lines": 217,
+        "reached": 94,
+        "missed": "79, 128-130, 143-146, 155-162, 177-186, 192-195, 201-202, 204-208, 214, 218, 222-223, 227, 232-236, 245-260, 299-300, 303-315, 318-322, 346-355, 372-375, 379-382, 386-388, 396, 400, 404, 408, 412, 416, 420, 424, 428, 432, 436, 440, 444, 449-450, 453-456"
+      }
+    ]
+  },
+  "generated": 315,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/agents/__init__.py",
+    "src/meshpipeline/agents/intake/__init__.py",
+    "src/meshpipeline/agents/intake/consent.py",
+    "src/meshpipeline/agents/intake/turn.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/geometry_units.py",
+    "src/meshpipeline/contracts/unit_plausibility.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/unit-leave-rs",
+      "--messages",
+      "--inputs",
+      "rust/unit-leave-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -96,6 +96,16 @@ geometry-units-rs = { path = "../geometry-units-rs", default-features = false }
 part-matches-notes-rs = { path = "../part-matches-notes-rs", default-features = false }
 reply-reads-rs = { path = "../reply-reads-rs", default-features = false }
 reply-note-rs = { path = "../reply-note-rs", default-features = false }
+part-facts-rs = { path = "../part-facts-rs", default-features = false }
+check-facts-rs = { path = "../check-facts-rs", default-features = false }
+mesh-plan-reads-rs = { path = "../mesh-plan-reads-rs", default-features = false }
+part-seen-chat-rs = { path = "../part-seen-chat-rs", default-features = false }
+message-words-rs = { path = "../message-words-rs", default-features = false }
+unit-clarification-rs = { path = "../unit-clarification-rs", default-features = false }
+unit-leave-rs = { path = "../unit-leave-rs", default-features = false }
+unit-inference-rs = { path = "../unit-inference-rs", default-features = false }
+flow-kind-rs = { path = "../flow-kind-rs", default-features = false }
+reply-did-rs = { path = "../reply-did-rs", default-features = false }
 reply-plan-rs = { path = "../reply-plan-rs", default-features = false }
 reply-guard-rs = { path = "../reply-guard-rs", default-features = false }
 part-matches-rows-rs = { path = "../part-matches-rows-rs", default-features = false }

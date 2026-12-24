@@ -564,7 +564,7 @@ pub async fn handle(req: Request) -> Response {
             .await
         }
         Some(Peek::Intake) => {
-            super::intake_turn::respond(p, session_id, words, again, given_back).await
+            super::intake_turn::respond(p, session_id, words, again, (given_back, plan_count)).await
         }
         Some(Peek::Refused) => {
             refused(

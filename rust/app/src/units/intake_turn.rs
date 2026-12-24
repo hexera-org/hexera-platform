@@ -8,6 +8,13 @@
 //! the model gives nothing), then the reply with the part's live card (`chat_message`: `without_lead`,
 //! `card_press.current` on a kept part, `_waits`). The reply is not kept in the conversation (as in Python).
 //!
+//! With no run at all (agent BB), the two turns the authority leaves to the reply writer after its lock (intake_settle.rs
+//! decides them): `STAGE_UNIT` (the file's unit all the part check waits for: `_before_route_reply` ->
+//! `reply_writer.unit_holds`, the writer's words then the unit question, or the question alone) and `STAGE_CHECKING`
+//! (the part check being drawn: `_while_checking_reply` -> `reply_writer.while_checking`, the drawing mark then the
+//! writer's words, or the hold's wait line), each told the part's facts (`reply_writer.part_facts`, read before the
+//! turn) and kept in the conversation (`append_message`), answered with `done` false and no run.
+//!
 //! The decisions are ports: reply-reads-rs (agents/intake/reply_reads.py: the running note, the app's facts, the
 //! bodies' names, the one-body facts of a check with no parts table, the run's state), reply-note-rs (`wants_views`,
 //! `with_part_names`, `messages_for`), reply-plan-rs (`part_check_of`, `one_story`), reply-guard-rs (`check`,
@@ -22,10 +29,13 @@
 //! or whose records only Python reads; a model spec record (`parts_as_set` reads the user's model:
 //! the treatments, the spec); a parts table or a parts model (`model_spec.facts_of`'s measured bodies, boxes and holes);
 //! words that want the part's views (`with_part_seen` / `part_views`: pictures and the vision look); a check record
-//! only Python reads. The same reads are made again under the row lock (`accept`); when the row differs, nothing is
+//! only Python reads; with no run, every other `_settle` outcome (intake_settle.rs) and a reading of the notes kept
+//! while the part is sized (`waits_for_sizing`); an ended run (`release_job` writes). The same reads are made again under the row lock (`accept`); when the row differs, nothing is
 //! written: the count is given back and Python answers.
 //! Race-only differences: the store records the note is made from are read before the lock (Python reads them while
-//! writing the reply), and the card is read without `sync_plan` when a plan changed between the two. Timing-only: the
+//! writing the reply), and the card is read without `sync_plan` when a plan changed between the two; a part check that
+//! lands or is confirmed by another request while the checking reply is written (`_after_the_check` then writes it again
+//! from the plan step's facts in Python; the clock alone moving it on is foreseen: Python's). Timing-only: the
 //! note's `seconds_this_message_has_waited` is read on each side's own clock from when the message reached the app
 //! (rounded seconds: a Python slower by half a second says 1 where Rust says 0); the 25 s / 15 s caps on the model's
 //! two tries are not reached by the live check (the route's own 2 s attempts end first there).
@@ -38,6 +48,10 @@ use super::super::card_view::{self, Session, card_press};
 use super::opus_turn::{Stored, stored, unasked_done};
 use crate::auth::Principal;
 use crate::stored_json;
+
+#[path = "intake_settle.rs"]
+mod settle;
+use settle::{Kept, Part};
 
 type R<T> = Result<T, String>;
 
@@ -78,10 +92,19 @@ struct Reads {
     names: Value,
 }
 
-/// What `fit` found: the session with the message appended, the run going and what the note is made from.
+/// The turn `fit` found.
+enum Slice {
+    /// `already_dispatched`: the run going
+    Running(uuid::Uuid),
+    /// no run: a turn the reply writer answers after the lock (`STAGE_UNIT`, `STAGE_CHECKING`), with the part's facts
+    /// it is told (`reply_writer.part_facts`, read now)
+    Kept(Kept, Part),
+}
+
+/// What `fit` found: the session with the message appended, the turn and what the note is made from.
 struct Fit {
     session: Session,
-    run: uuid::Uuid,
+    slice: Slice,
     reads: Reads,
 }
 
@@ -158,21 +181,26 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
     let Some(session) = with_message(session, content, &extra) else {
         return Ok(None);
     };
-    // `_last_run`: a run, still going
+    // `_last_run`: a run, still going; or none at all (an ended run is Python's: `release_job` writes)
     let job = session.job_id.map(|j| j.hyphenated().to_string());
-    let Ok(Some(id)) = card_press::last_run(
+    let run = match card_press::last_run(
         job,
         &session.fields["messages"],
         &session.fields["intake_gate"],
-    ) else {
-        return Ok(None);
-    };
-    let Ok(run) = uuid::Uuid::parse_str(&id) else {
-        return Ok(None);
+    ) {
+        Ok(Some(id)) => match uuid::Uuid::parse_str(&id) {
+            Ok(run) => Some(run),
+            Err(_) => return Ok(None),
+        },
+        Ok(None) => None,
+        Err(_) => return Ok(None),
     };
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
-    let live = card_press::live(&mut tx, &id).await?;
+    let live = match run {
+        Some(run) => card_press::live(&mut tx, &run.hyphenated().to_string()).await?,
+        None => None,
+    };
     // a date the ORM cannot hold on the session, its upload, the run or its artifacts: `accept` raises reading them
     let dates_out: bool = sqlx::query_scalar(&format!(
         "SELECT ({} OR {} OR {}) OR COALESCE((SELECT {} FROM simulation_jobs WHERE simulation_jobs.id = $2), false) \
@@ -188,7 +216,7 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
     .await
     .map_err(|e| e.to_string())?;
     tx.rollback().await.map_err(|e| e.to_string())?;
-    if live != Some(true) || dates_out {
+    if (run.is_some() && live != Some(true)) || dates_out {
         return Ok(None);
     }
     // `_opus_turn`: not Opus's part
@@ -211,8 +239,8 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
     {
         return Ok(None);
     }
-    let check = stored(&check_key(sid_text, "scout.json")).await?;
-    let Some(names) = names_of_check(&check) else {
+    let checked = stored(&check_key(sid_text, "scout.json")).await?;
+    let Some(names) = names_of_check(&checked) else {
         return Ok(None);
     };
     // words that want the part's views: the look at its pictures and the renders (Python's)
@@ -223,13 +251,25 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
         Ok(false) => {}
         _ => return Ok(None),
     }
-    let check = match check {
+    let slice = match run {
+        Some(run) => Slice::Running(run),
+        None => {
+            let Some(kept) = settle::settle(p, sid_text, &session, content, &checked).await? else {
+                return Ok(None);
+            };
+            let Some(part) = settle::part_facts(sid_text, &checked).await? else {
+                return Ok(None);
+            };
+            Slice::Kept(kept, part)
+        }
+    };
+    let check = match checked {
         Stored::Got(v) => Some(v),
         Stored::Missing | Stored::Failed => None,
     };
     Ok(Some(Fit {
         session,
-        run,
+        slice,
         reads: Reads { check, names },
     }))
 }
@@ -269,7 +309,9 @@ async fn accept(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -
     if locked.is_none() || locked != read {
         return Ok(None);
     }
-    if card_press::live(&mut tx, &fit.run.hyphenated().to_string()).await? != Some(true) {
+    if let Slice::Running(run) = &fit.slice
+        && card_press::live(&mut tx, &run.hyphenated().to_string()).await? != Some(true)
+    {
         return Ok(None);
     }
     let written = stored_json::dumps(&stored_json::from_port(
@@ -299,7 +341,7 @@ pub(super) async fn turn(
     let Some(fit) = accept(p, sid, &sid_text, content).await? else {
         return Ok(None);
     };
-    // `_while_running_reply`: the conversation (the caller's session read again) and the run as its owner sees it
+    // the reply's conversation: the caller's session read again (`get_for_owner`; none when it cannot be read)
     let held = match card_view::owned(p, sid).await {
         Ok(true) => card_view::session_of(sid).await.ok().flatten(),
         _ => None,
@@ -308,18 +350,183 @@ pub(super) async fn turn(
         Some(Value::Array(m)) => Value::Array(m.clone()),
         _ => json!([]),
     };
-    let run = run_facts(p, fit.run).await;
-    let reply = while_running(
-        &conversation,
-        content,
-        &sid_text,
-        &p.owner_id,
-        &run,
+    let user = p.owner_id.as_str();
+    let (kept, part) = match fit.slice {
+        Slice::Running(run) => {
+            // `_while_running_reply`: the run as its owner sees it
+            let facts = run_facts(p, run).await;
+            let reply = while_running(
+                &conversation,
+                content,
+                &sid_text,
+                user,
+                &facts,
+                at,
+                &fit.reads,
+            )
+            .await;
+            return Ok(Some(answered(p, sid, &sid_text, &reply, Some(run)).await));
+        }
+        Slice::Kept(kept, part) => (kept, part),
+    };
+    let ask = Asked {
+        conversation: &conversation,
+        text: content,
+        sid: &sid_text,
+        user,
         at,
-        &fit.reads,
+        reads: &fit.reads,
+    };
+    let reply = match kept {
+        // `_before_route_reply`
+        Kept::Unit(question) => unit_holds(&ask, &question, part).await,
+        // `_while_checking_reply`, then `_after_the_check`
+        Kept::Checking(fallback) => {
+            let reply = while_checking(&ask, &fallback, part).await;
+            if settle::check_moved_on(&sid_text).await {
+                // (Python writes the reply again from the plan step's facts, `plan_reply.say`: a check that moves on
+                // between the reads before the turn and the reply's end is the one race this side answers as written)
+                eprintln!(
+                    "chat: the check moved on while the reply was written - answered as written - session={sid_text}"
+                );
+            }
+            reply
+        }
+    };
+    // kept in the conversation (`append_message`; said, not kept, when it fails)
+    if let Err(e) = super::opus_turn::append_assistant(sid, &reply).await {
+        eprintln!("chat: the reply was not kept ({e}) - session={sid_text}");
+    }
+    Ok(Some(answered(p, sid, &sid_text, &reply, None).await))
+}
+
+/// What every reply the writer gives on a turn is asked with.
+struct Asked<'a> {
+    /// the conversation as the caller's session holds it after the message
+    conversation: &'a Value,
+    /// their words
+    text: &'a str,
+    sid: &'a str,
+    user: &'a str,
+    /// when the message reached the app
+    at: f64,
+    reads: &'a Reads,
+}
+
+/// `reply_writer.UNIT_STAGE`.
+const UNIT_STAGE: &str = concat!(
+    "the part is measured; nothing is being drawn or worked out now. The app is waiting for one thing from the ",
+    "user: what unit the file's numbers are in"
+);
+/// `reply_did.NOTHING`.
+const NOTHING: &str = "nothing_to_set";
+/// `reply_plan.RULE_CARD_SAID`, `ENGINE_NOT_CHOSEN`, `CHECK_DRAWN`.
+const RULE_CARD_SAID: &str = "CHAT-N11";
+const ENGINE_NOT_CHOSEN: &str = concat!(
+    "not chosen yet: the app picks it from the part check once the check is done and confirmed, and ",
+    "the plan card names it then - say that; never name an engine before the card does"
+);
+const CHECK_DRAWN: &str = "being drawn on screen: nothing is chosen or set yet";
+
+/// `reply_note.brief(words=text, stage=stage, did=[item(text, NOTHING, why=why)], part=part, facts=facts,
+/// next_step=next, plain=next)`.
+fn brief_of(text: &str, stage: &str, why: &str, part: Value, facts: Value, next: &str) -> R<Value> {
+    let did = reply_did_rs::port::item(
+        text.to_owned(),
+        NOTHING.to_owned(),
+        String::new(),
+        why.to_owned(),
+        String::new(),
+    )?;
+    reply_note_rs::port::brief(
+        text.to_owned(),
+        stage.to_owned(),
+        Some(json!([did])),
+        None,
+        0,
+        String::new(),
+        Some(part),
+        None,
+        Some(facts),
+        next.to_owned(),
+        String::new(),
+        next.to_owned(),
     )
+}
+
+/// `reply_writer.unit_holds`: their words answered by the writer, the unit question after them; the question alone
+/// when the writer gives nothing (or `part_facts` raised).
+async fn unit_holds(ask: &Asked<'_>, question: &str, part: Part) -> String {
+    let Part::Facts(part) = part else {
+        return question.to_owned();
+    };
+    let got = async {
+        let b = brief_of(
+            ask.text,
+            UNIT_STAGE,
+            "no unit was named",
+            part,
+            json!({ "the_app_asks_after_your_reply": question }),
+            "",
+        )?;
+        write(b, ask, "").await
+    }
     .await;
-    Ok(Some(answered(p, sid, &sid_text, &reply, fit.run).await))
+    match got {
+        Ok(w) if w.by_model && !w.text.is_empty() => format!("{}\n\n{question}", w.text),
+        Ok(_) => question.to_owned(),
+        Err(e) => {
+            eprintln!(
+                "chat reply: the unit reply fell back ({e}) - session={}",
+                ask.sid
+            );
+            question.to_owned()
+        }
+    }
+}
+
+/// `reply_writer.while_checking`: their words answered by the writer while the part is drawn, starting with the
+/// drawing mark; the hold's own line (`fallback`) when the writer gives nothing (or `part_facts` raised).
+async fn while_checking(ask: &Asked<'_>, fallback: &str, part: Part) -> String {
+    let plain = fallback.to_owned();
+    let said = match plain.strip_prefix(settle::DRAWING_MARK) {
+        Some(rest) => py_compat::strip(rest).to_owned(),
+        None => plain.clone(),
+    };
+    let Part::Facts(part) = part else {
+        return plain;
+    };
+    let got = async {
+        // CHAT-N11: no engine is chosen while the part is drawn
+        let facts = json!({
+            "the_plan_card_on_screen": {"rule": RULE_CARD_SAID, "engine": ENGINE_NOT_CHOSEN},
+            "the_part_check": {"rule": RULE_CARD_SAID, "state": CHECK_DRAWN},
+        });
+        let b = brief_of(
+            ask.text,
+            "the part check is being drawn on screen; nothing is meshed yet",
+            concat!(
+                "the part is still being checked; it goes on by itself once the ",
+                "check is done - there is nothing for the user to press or confirm"
+            ),
+            part,
+            facts,
+            &said,
+        )?;
+        write(b, ask, "").await
+    }
+    .await;
+    match got {
+        Ok(w) if w.by_model && !w.text.is_empty() => format!("{} {}", settle::DRAWING_MARK, w.text),
+        Ok(_) => plain,
+        Err(e) => {
+            eprintln!(
+                "chat reply: the part-check reply fell back ({e}) - session={}",
+                ask.sid
+            );
+            plain
+        }
+    }
 }
 
 /// `RW.run_facts(await owned_run(db, job_id, owner_id, organization_id=...))`: {} when the run is not the caller's in
@@ -385,8 +592,16 @@ async fn while_running(
     let Ok(b) = reply_reads_rs::port::running_note(text.to_owned(), run) else {
         return plain;
     };
-    match write(b, conversation, &plain, sid, user, at, reads).await {
-        Ok(said) => said,
+    let ask = Asked {
+        conversation,
+        text,
+        sid,
+        user,
+        at,
+        reads,
+    };
+    match write(b, &ask, &plain).await {
+        Ok(said) => said.text,
         Err(e) => {
             eprintln!("chat reply: the running reply fell back ({e}) - session={sid}");
             plain
@@ -394,18 +609,24 @@ async fn while_running(
     }
 }
 
+/// What `reply_writer.write` gives: the words, and whether the model wrote them (`source` is not the fallback).
+struct Written {
+    text: String,
+    by_model: bool,
+}
+
 /// `reply_writer.write` for a turn whose words want no views: the note made whole, the model asked (a correction asked
 /// once when the truth check names a miss), `fallback` when it gives nothing. Err where Python's `write` raises (its
 /// caller then says its own line).
-async fn write(
-    b: Value,
-    conversation: &Value,
-    fallback: &str,
-    sid: &str,
-    user: &str,
-    at: f64,
-    reads: &Reads,
-) -> R<String> {
+async fn write(b: Value, asked: &Asked<'_>, fallback: &str) -> R<Written> {
+    let Asked {
+        conversation,
+        sid,
+        user,
+        at,
+        reads,
+        ..
+    } = *asked;
     // `with_part_check`: no treatments set (`parts_as_set` is None here); what the part check settled, when said
     let mut b = b;
     if let Ok(Some(settled)) = reply_plan_rs::port::part_check_of(conversation.clone(), None)
@@ -460,7 +681,10 @@ async fn write(
             break;
         }
         if why.is_empty() || attempt == 2 {
-            return Ok(raw);
+            return Ok(Written {
+                text: raw,
+                by_model: true,
+            });
         }
         msgs.push(json!({"role": "assistant", "content": raw}));
         msgs.push(json!({"role": "user", "content": format!(
@@ -468,10 +692,14 @@ async fn write(
         )}));
     }
     let said = fallback.to_owned();
-    Ok(if reply_guard_rs::port::leaks(said.clone())?.is_empty() {
+    let text = if reply_guard_rs::port::leaks(said.clone())?.is_empty() {
         said
     } else {
         reply_guard_rs::port::without_internal(said)?
+    };
+    Ok(Written {
+        text,
+        by_model: false,
     })
 }
 
@@ -489,14 +717,15 @@ async fn ask(messages: Vec<Value>, sid: &str, user: &str) -> Result<String, Stri
     }
 }
 
-/// `ChatResponse` as `chat_message` sends it for a message while the run goes: the reply without the app's lead (and
-/// no tool's name), done with the run, no brief, the part's live card after the turn and whether it waits for Proceed.
+/// `ChatResponse` as `chat_message` sends it for these turns: the reply without the app's lead (and no tool's name),
+/// done with the run when one goes (`run`), no brief, the part's live card after the turn and whether it waits for
+/// Proceed.
 async fn answered(
     p: &Principal,
     sid: uuid::Uuid,
     sid_text: &str,
     reply: &str,
-    run: uuid::Uuid,
+    run: Option<uuid::Uuid>,
 ) -> Value {
     let words = |t: &str| -> String {
         engine_text_rs::port::without_tool_names(t.to_owned()).unwrap_or_else(|_| t.to_owned())
@@ -531,8 +760,8 @@ async fn answered(
     json!({
         "session_id": sid_text,
         "reply": words(&shown),
-        "done": true,
-        "job_id": run.hyphenated().to_string(),
+        "done": run.is_some(),
+        "job_id": run.map(|r| r.hyphenated().to_string()),
         "awaiting_confirmation": waits,
         "brief": null,
         "choices": [],
@@ -559,7 +788,7 @@ pub(super) async fn respond(
         axum::http::HeaderMap,
         axum::body::Bytes,
     ),
-    given_back: Option<crate::rate_limit::Plan>,
+    given_back: (Option<crate::rate_limit::Plan>, crate::auth::PlanCount),
 ) -> axum::response::Response {
     let at = now();
     let served = tokio::spawn(async move { turn(&p, session_id, &words, at).await });
@@ -571,7 +800,7 @@ pub(super) async fn respond(
             *req.method_mut() = method;
             *req.uri_mut() = uri;
             *req.headers_mut() = headers;
-            crate::rate_limit::refund(given_back).await;
+            crate::auth::give_back(given_back.0, given_back.1).await;
             super::super::projects::to_python(req).await
         }
         Ok(Err(e)) => crate::python_api::server_error("chat_message", e),

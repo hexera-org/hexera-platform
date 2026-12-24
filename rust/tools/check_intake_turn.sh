@@ -18,7 +18,14 @@
 #     a correction); a function call and no words; a refusal; a 500 then an answer, two 500s, a 400, a 429 with
 #     Retry-After, a malformed body, a dropped connection, a stream past the route's timeout; a tool's name in the
 #     words;
-# and the message is words (plain, non-ASCII, quotes, asking about the part's look, now and then a NUL). The same message
+# and the message is words (plain, non-ASCII, quotes, asking about the part's look, now and then a NUL).
+# Two more kinds of round (RUN_W / UNIT_W / CHECK_W weigh the three) seed a part with no run: the file's unit all the
+# part check waits for (`_settle_unit_that_holds` -> `_before_route_reply` -> `reply_writer.unit_holds`, the unit question
+# after the reply), or the check being drawn with the naming's marker (`_settle_geometry_hold` "wait" ->
+# `_while_checking_reply` -> `reply_writer.while_checking`), with the check's size and unit reading, the plan's reads the
+# part facts make (the reading of the notes, the kept plans, the plan with the notes), the look at the part, a thermal
+# check, a parts table, a live approval, a declared or converted unit, a check queued, ready or unreadable, and words that
+# are no unit, a unit, an ok, a unit left to us, a go, a flow, or owed no answer. The same message
 # is then asked of the Python API alone and of the Rust front door, the session, the jobs, the store and the decision
 # cache written again between the two. Compared: status and body; the session's messages and whether it was updated;
 # every object under the session's store prefix; the provider requests both sides made (method, path, the headers that
@@ -268,8 +275,101 @@ def store_seed(confirmed):
     return objs
 
 
-def body_of(sid):
-    b = {"session_id": sid, "content": r.choice(WORDS)}
+#: words on a part with no run: the unit holding the check or the check being drawn (no unit, a unit, the proposal's ok,
+#: a unit left to us, a go, a bare ok, words owed an answer, asking about the part's look, a flow stated)
+KEPT_WORDS = ["how long will this take?", "is this a good part to mesh?", "make it finer near the holes",
+              "why is it taking so long?", "can you hurry up a bit", "Wärmetauscher bitte feiner vernetzen ✓",
+              "\U0001f600 any news?", "what will I get at the end?", "use quads instead", "it\"s fine", "line one\nline two",
+              "the file is in mm", "metres", "it's in inches I think", "ok", "okay", "yes", "go ahead", "thanks",
+              "not sure", "you choose", "no idea, use your best guess", "what does the part look like?",
+              "the air flows through the inside", "around it", "thermal analysis please", "x" * 1500, "a\u0000b",
+              "use snappyHexMesh next time", "is it 2D?", "stop", "proceed", "what happens next?",
+              "will the mesh be fine enough for stress?", "how many elements roughly?", "can I add a note later?"]
+
+
+def kept_row(row, mode):
+    """A part with no run: the file's unit all the part check waits for ("unit"), or the check being drawn
+    ("checking"); now and then a plan's approval (a live one is the plan step's: Python's)."""
+    row["job_id"] = None
+    gate = None
+    if r.random() < 0.15:
+        gate = {"approval": r.choice([{"status": "awaiting_confirmation", "payload": {"mesh_engine": "gmsh"},
+                                       "expires_at": 4e9},
+                                      {"status": "invalidated", "payload": {"mesh_engine": "gmsh"}},
+                                      {"status": "approved", "payload": {"mesh_engine": "gmsh"}}])}
+    if mode == "unit":
+        row["geometry_source_id"] = r.choice([STEP, STEP, STL, STL, STL, STL, STL, ECXML])
+        row["interpretation"] = r.choice(INTERPRETATIONS) if r.random() < 0.08 else None
+        uq = {"holds": r.random() < 0.85, "proposed": r.choice(["mm", "m", "in", None, "furlong"])}
+        gate = {**(gate or {}), "unit_question": uq}
+    else:
+        if row["geometry_source_id"]:
+            row["interpretation"] = r.choice(INTERPRETATIONS) if r.random() < 0.5 else None
+        if r.random() < 0.1:
+            gate = {**(gate or {}), "unit_question": {"proposed": "mm"}}
+    row["intake_gate"] = gate
+
+
+def kept_store(mode, confirmed):
+    """{name under sessions/{sid}/: bytes} for a part with no run: the check (ready with its size, or being drawn
+    with the naming's marker), the plan's reads the part facts make (the reading of the notes, the kept plans, the
+    plan with the notes), the look at the part, the card in front."""
+    now = time.time()
+    objs = {}
+
+    def put(name, value, sometimes=1.0):
+        if r.random() > sometimes:
+            return
+        raw = json.dumps(value).encode()
+        objs[name] = raw[:-2] if r.random() < 0.03 else raw
+
+    if confirmed is not None:
+        put("geometry_check/confirmed.json", confirmed)
+    size = r.choice([[120.5, 40.0, 3.25], [4.7, 1.8, 1.4], [1040, 390, 290], [4700, 1800, 1400], [3, 1], "x", None])
+    facts = {"size_mm": size, "unit_assumed": r.random() < 0.85, "source_format": r.choice(["stl", "step", ".GLB", ""])}
+    if r.random() < 0.3:
+        facts["fea_measure"] = {"counts": {"fillet": r.choice([0, 2, 5]), "hole": r.choice([0, 3])}}
+    if r.random() < 0.08:
+        facts["part_words"] = {"table": [{"id": "Part_1", "name": "Plate", "size_mm": [10, 5, 1]}]}
+    proposal = {"size_mm": size if r.random() < 0.7 else None,
+                "part": r.choice(["Bracket", "Ahmed body", "Car body", "", "Duct", "city block"]),
+                "flow": r.choice(["external", "internal", None]), "grounded": r.choice([True, False]),
+                "up_axis": r.choice(["Z", "y", None])}
+    status = r.choice(["ready", "ready", "scouted", "done"]) if mode == "unit" else \
+        r.choice(["scouted", "pending", "scouted", "scouted", "pending", "ready"])
+    check = {"status": status, "written_at": now - 30, "facts": facts, "proposal": proposal}
+    if r.random() < 0.08:
+        check.update(check_mode="thermal", thermal={"headline": "Board: a thermal model with 3 parts."})
+    put("geometry_check/scout.json", r.choice([check] * 30 + [[1, 2], "scouted"]))
+    if mode == "unit":
+        put("geometry_check/confirmed.json", {"flow": r.choice(["internal", ""]), "part": "Duct", "grounded": None},
+            0.08)
+    else:
+        put("geometry_check/naming.json", {"requested_at": now - r.choice([5, 30, 90, 5, 30, 150]), "purpose_text": "air over it",
+                                           **({"withdrawn": True} if r.random() < 0.05 else {})}, 0.88)
+    put("geometry_check/progress.json", {"naming": {"beat_at": now - 2}}, 0.2)
+    put("geometry_check/part_matches.json",
+        {"status": r.choice(["reading", "done", "done"]), "at": now - 10,
+         **({"cost": {"after": {"plan": {"thin_walls_held": {"size_mm": 2.0, "walls": 2, "through": 0.84}}}}}
+            if r.random() < 0.4 else {}),
+         **({"cost_pending": True} if r.random() < 0.2 else {}),
+         **({"cost_after_sizing": {"standard": "x"}} if r.random() < 0.2 else {})}, 0.35)
+    zones = [{"kind": "wall", "faces": ["Face_7"], "thickness_m": 0.00168, "size_m": 0.0007, "at_m": [0.01, 0.02, 0.0]},
+             {"kind": "wall_spot", "faces": ["Face_3", "Face_4"], "thickness_m": 0.0025, "size_m": 0.0012}]
+    put("geometry_check/fea_plans.json", {"full": {"zones": zones[:r.choice([1, 2])]}}, 0.3)
+    put("geometry_check/fea_plan_with_notes.json", {"zones": zones[1:], "at": now}, 0.15)
+    put("geometry_check/part_understanding.json", {"summary": "A flat bracket with two holes.",
+                                                   "features": ["two holes"], "views_used": ["iso", "top"],
+                                                   "confidence": "medium"}, 0.25)
+    put("geometry_check/model_spec.json", r.choice([{"route": "fea", "edits": {}}, {}]), 0.05)
+    put("engineer/front_card.json", {"id": "c_3f9a1b2c4d5e", "kind": "plan", "revision": 2,
+                                     "state": r.choice(["waiting", "approved", "withdrawn"]),
+                                     "title": "Mesh plan", "rows": [["Size", "2 mm"]], "at": now - 30}, 0.15)
+    return objs
+
+
+def body_of(sid, mode="running"):
+    b = {"session_id": sid, "content": r.choice(WORDS if mode == "running" else KEPT_WORDS)}
     pick = r.random()
     if pick < 0.08:
         b["context"] = {"build": 2}
@@ -429,11 +529,19 @@ async def main():
         sid = r.choice(OWN)
         kind = r.choice(KINDS)
         row, confirmed = session_row(kind)
-        ran = with_run(row)
-        objs = store_seed(confirmed)
+        mode = r.choices(["running", "unit", "checking"],
+                         weights=[float(e.get(w, d)) for w, d in (("RUN_W", "0.3"), ("UNIT_W", "0.35"),
+                                                                    ("CHECK_W", "0.35"))])[0]
+        if mode == "running":
+            ran = with_run(row)
+            objs = store_seed(confirmed)
+        else:
+            kept_row(row, mode)
+            ran = mode
+            objs = kept_store(mode, confirmed)
         times = {j: (r.choice([None, 0, 3, 17, 125]), r.choice([1, 4, 30, 200]), r.choice([0, 1, 1, 2]))
                  for j in LIVE_JOBS}
-        body = body_of(sid)
+        body = body_of(sid, mode)
         queue = answers()
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
@@ -473,7 +581,14 @@ async def main():
                 print("DIFF status", rnd, sid, body[:120], "\n  python", pa[0], pa[2][:300], "\n  rust  ", ra[0], ra[2][:300])
             continue
         n_asked = len(pl[2])
-        tally[f"provider asked {n_asked}x"] = tally.get(f"provider asked {n_asked}x", 0) + 1
+        tally[f"provider asked {n_asked}x ({mode})"] = tally.get(f"provider asked {n_asked}x ({mode})", 0) + 1
+        if pa[0] == 200 and mode != "running":
+            got_body = json.loads(pa[2])
+            opus = got_body.get("engineer_reply") or got_body.get("reply_later")
+            what = "an Opus part's turn" if opus else f"{mode} reply by the writer"
+            tally[f"Rust: {what}"] = tally.get(f"Rust: {what}", 0) + 1
+        if e.get("SHOW"):
+            print("ROUND", rnd, mode, kind, n_asked, body[:80], "->", pa[2][:300])
         if pa[0] == 200 and json.loads(pa[2]).get("reply") == ("The mesh is still being made; its progress shows here, "
                                                                "and nothing in this run can change now. Once it finishes: "
                                                                "To go again, say so in this chat, with anything to change "

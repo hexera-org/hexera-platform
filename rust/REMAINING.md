@@ -30,8 +30,11 @@ Partly in Rust (the main cases still handed to Python):
   started family's set save, versions.finish_family), a read a hook would reap again, odd worker or pool shapes, a
   non-Celery launcher.
 - `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own, except a typed message
-  while its run goes (units/message_runs/intake_turn.rs; Python's when the note would carry the model spec, a parts table
-  or model, or part views, or the card sync writes); the part check's bookkeeping without a geometry service (under GS it
+  while its run goes, or with no run while the file's unit holds the part check (STAGE_UNIT) or while the check is drawn
+  and the words are owed an answer (STAGE_CHECKING) (units/message_runs/intake_turn.rs, intake_settle.rs; Python's when
+  the note would carry the model spec, a parts table or model, or part views, the card sync writes, a reading of the
+  notes waits for the sizing, or the check would move on within 90 s; the geometry hold's queue/failed outcomes and the
+  plan step's turns stay Python's); the part check's bookkeeping without a geometry service (under GS it
   is in Rust: units/check_bookkeeping.rs); a card or plan record that writes first.
 - `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_route_set`'s apply
   where its keep writes the conversation or dimensionality (a hand-over, a 2D case taken back); without a geometry

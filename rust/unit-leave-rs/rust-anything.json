@@ -1,0 +1,213 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/unit_clarification.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "unit-leave-rs",
+  "exports": [
+    {
+      "name": "leaves_unit_to_us",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 114,
+      "params": [
+        {
+          "name": "message",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "size_hint",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 125,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "mentions_unit",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 133,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "believable",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 139,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "proposal_for",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 149,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "question_for",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 170,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "before_run",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 189,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "holding",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 198,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "holds_check",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 212,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "noted",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 217,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "needs_confirmation",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 221,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "already_asked",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 226,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "proposed",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 230,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "classify",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 239,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "stated_unit",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 294,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "says_file_unit_wrong",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 340,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "only_states_unit",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 368,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "asked",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 378,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "answered",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 385,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "believable_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 403,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "proposal_for_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 407,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "question_for_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 411,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "before_run_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 415,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "holding_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 419,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "noted_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 423,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "proposed_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 427,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "classify_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 431,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "stated_unit_value",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 435,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "says_file_unit_wrong_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 439,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "asked_data",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 443,
+      "reason": "ported_in_unit-clarification-rs"
+    },
+    {
+      "name": "record",
+      "file": "src/meshpipeline/agents/intake/unit_clarification.py",
+      "line": 447,
+      "reason": "async: calling it returns a coroutine, not its result"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

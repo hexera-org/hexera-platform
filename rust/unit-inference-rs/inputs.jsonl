@@ -1,0 +1,208 @@
+{"fn": "unit_inference", "args": [{"size_mm": [4700, 1800, 1400], "part": "Car body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [4700, 1800, 1400], "part": "Car body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": {"fea_measure": {"x": 1}}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [4700, 1800, 1400], "part": "Car body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [4700, 1800, 1400], "part": "Car body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [4700, 1800, 1400], "part": "Car body", "flow": "external", "grounded": true, "up_axis": "Z"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [4.7, 1.8, 1.4], "part": "Ahmed body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [4.7, 1.8, 1.4], "part": "Ahmed body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [4.7, 1.8, 1.4], "part": "Ahmed body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [4.7, 1.8, 1.4], "part": "Ahmed body", "flow": "external", "grounded": true, "up_axis": "Z"}], "kwargs": {"facts": null, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [4.7, 1.8, 1.4], "part": "Ahmed body", "flow": "external", "grounded": true, "up_axis": "Z"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1.04, 0.39, 0.29], "part": "", "flow": "external", "grounded": true}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.04, 0.39, 0.29], "part": "", "flow": "external", "grounded": true}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.04, 0.39, 0.29], "part": "", "flow": "external", "grounded": true}], "kwargs": {"facts": {}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.04, 0.39, 0.29], "part": "", "flow": "external", "grounded": true}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.04, 0.39, 0.29], "part": "", "flow": "external", "grounded": true}]}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "up_axis": "Y"}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "up_axis": "Y"}], "kwargs": {"facts": {"source_format": "stl"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "up_axis": "Y"}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "up_axis": "Y"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "up_axis": "Y"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "real_length_m": 0.12}], "kwargs": {"facts": {"unit_stated_mostly": ["m"]}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "real_length_m": 0.12}], "kwargs": {"facts": {}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "real_length_m": 0.12}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "real_length_m": 0.12}], "kwargs": {"facts": null, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [120.5, 40.0, 3.25], "part": "Bracket", "real_length_m": 0.12}]}
+{"fn": "unit_inference", "args": [{"size_mm": [229, 180, 60], "part": "city block", "flow": "external"}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [229, 180, 60], "part": "city block", "flow": "external"}], "kwargs": {"facts": {"fea_measure": {"x": 1}}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [229, 180, 60], "part": "city block", "flow": "external"}], "kwargs": {"facts": {"unit_stated_mostly": "mm"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [229, 180, 60], "part": "city block", "flow": "external"}], "kwargs": {"facts": {}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [229, 180, 60], "part": "city block", "flow": "external"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [30, 30, 300], "part": "Pipe", "flow": "internal"}], "kwargs": {"facts": {"source_format": ".GLB"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [30, 30, 300], "part": "Pipe", "flow": "internal"}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [30, 30, 300], "part": "Pipe", "flow": "internal"}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [30, 30, 300], "part": "Pipe", "flow": "internal"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [30, 30, 300], "part": "Pipe", "flow": "internal"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1.2, 0.05, 0.4], "part": "wing", "flow": "external", "up_axis": "Y"}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.2, 0.05, 0.4], "part": "wing", "flow": "external", "up_axis": "Y"}], "kwargs": {"facts": {}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.2, 0.05, 0.4], "part": "wing", "flow": "external", "up_axis": "Y"}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.2, 0.05, 0.4], "part": "wing", "flow": "external", "up_axis": "Y"}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.2, 0.05, 0.4], "part": "wing", "flow": "external", "up_axis": "Y"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [10, 5, 1], "part": "Plate"}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [10, 5, 1], "part": "Plate"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [10, 5, 1], "part": "Plate"}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [10, 5, 1], "part": "Plate"}], "kwargs": {"facts": {"source_format": "stl"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [10, 5, 1], "part": "Plate"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [3, 1], "part": "Plate"}], "kwargs": {"facts": {"source_format": ".GLB"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [3, 1], "part": "Plate"}], "kwargs": {"facts": {"source_format": "stl"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [3, 1], "part": "Plate"}], "kwargs": {"facts": {}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [3, 1], "part": "Plate"}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [3, 1], "part": "Plate"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [], "part": "x"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [], "part": "x"}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [], "part": "x"}], "kwargs": {"facts": [1, 2], "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [], "part": "x"}], "kwargs": {"facts": {}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [], "part": "x"}]}
+{"fn": "unit_inference", "args": [{"size_mm": null}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": null}], "kwargs": {"facts": {"fea_measure": {"x": 1}}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": null}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": null}], "kwargs": {"facts": {"source_format": "stl"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": null}]}
+{"fn": "unit_inference", "args": [{}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{}], "kwargs": {"facts": {"source_format": ".GLB"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{}]}
+{"fn": "unit_inference", "args": [{"size_mm": "123"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": "123"}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": "123"}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": "123"}], "kwargs": {"facts": {}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": "123"}]}
+{"fn": "unit_inference", "args": [{"size_mm": "abc"}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": "abc"}], "kwargs": {"facts": {}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": "abc"}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": "abc"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": "abc"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "3"]}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "3"]}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "3"]}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "3"]}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "3"]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "x"]}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "x"]}], "kwargs": {"facts": {"source_format": ".GLB"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "x"]}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "x"]}], "kwargs": {"facts": {}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, "x"]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, null]}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, null]}], "kwargs": {"facts": {"fea_measure": {"x": 1}}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, null]}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, null]}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, null]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, [3]]}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, [3]]}], "kwargs": {"facts": {"source_format": ".GLB"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, [3]]}], "kwargs": {"facts": {"source_format": "stl"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, [3]]}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1, 2, [3]]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [true, 2, 3]}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [true, 2, 3]}], "kwargs": {"facts": {"unit_stated_mostly": "mm"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [true, 2, 3]}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [true, 2, 3]}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [true, 2, 3]}]}
+{"fn": "unit_inference", "args": [{"size_mm": 5}], "kwargs": {"facts": {"fea_measure": {"x": 1}}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": 5}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": 5}], "kwargs": {"facts": [1, 2], "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": 5}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": 5}]}
+{"fn": "unit_inference", "args": [{"size_mm": {"1": 1, "2": 2, "3": 3}}], "kwargs": {"facts": [1, 2], "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": {"1": 1, "2": 2, "3": 3}}], "kwargs": {"facts": {"source_format": ".GLB"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": {"1": 1, "2": 2, "3": 3}}], "kwargs": {"facts": {"fea_measure": {"x": 1}}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": {"1": 1, "2": 2, "3": 3}}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": {"1": 1, "2": 2, "3": 3}}]}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0.0254}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0.0254}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0.0254}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0.0254}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0.0254}]}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0"}], "kwargs": {"facts": {}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0"}], "kwargs": {"facts": [1, 2], "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0"}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0.01"}], "kwargs": {"facts": {"unit_stated_mostly": ["m"]}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0.01"}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0.01"}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0.01"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": "0.01"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": [1]}], "kwargs": {"facts": {}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": [1]}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": [1]}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": [1]}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": [1]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0}], "kwargs": {"facts": {}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0}], "kwargs": {"facts": null, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0}]}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 1e-300}], "kwargs": {"facts": null, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 1e-300}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 1e-300}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 1e-300}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 1e-300}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1e+308, 1, 1], "scale_to_m": 1e-300}], "kwargs": {"facts": {"unit_stated_mostly": "mm"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1e+308, 1, 1], "scale_to_m": 1e-300}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [1e+308, 1, 1], "scale_to_m": 1e-300}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [1e+308, 1, 1], "scale_to_m": 1e-300}], "kwargs": {"facts": {"source_format": ".GLB"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1e+308, 1, 1], "scale_to_m": 1e-300}]}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Impeller", "flow": "internal", "grounded": false, "up_axis": "z"}], "kwargs": {"facts": [1, 2], "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Impeller", "flow": "internal", "grounded": false, "up_axis": "z"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Impeller", "flow": "internal", "grounded": false, "up_axis": "z"}], "kwargs": {"facts": {"source_format": "stl"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Impeller", "flow": "internal", "grounded": false, "up_axis": "z"}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Impeller", "flow": "internal", "grounded": false, "up_axis": "z"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Mounting plate", "real_length_m": "0.5"}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Mounting plate", "real_length_m": "0.5"}], "kwargs": {"facts": {"unit_stated_mostly": "mm"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Mounting plate", "real_length_m": "0.5"}], "kwargs": {"facts": {"source_format": "stl"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Mounting plate", "real_length_m": "0.5"}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Mounting plate", "real_length_m": "0.5"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Truck", "real_length_m": 12}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Truck", "real_length_m": 12}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Truck", "real_length_m": 12}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Truck", "real_length_m": 12}], "kwargs": {"facts": [1, 2], "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": "Truck", "real_length_m": 12}]}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": 5}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": 5}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": 5}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": 5}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": 5}]}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": ["a"]}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": ["a"]}], "kwargs": {"facts": {"source_format": "stl"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": ["a"]}], "kwargs": {"facts": {"unit_stated_mostly": "mm"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": ["a"]}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [2000, 500, 50], "part": ["a"]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [900, 400, 300], "part": "Building", "flow": "external", "grounded": 1, "up_axis": null}], "kwargs": {"facts": {"source_format": "stl"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [900, 400, 300], "part": "Building", "flow": "external", "grounded": 1, "up_axis": null}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [900, 400, 300], "part": "Building", "flow": "external", "grounded": 1, "up_axis": null}], "kwargs": {"facts": {"unit_stated_mostly": ["m"]}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [900, 400, 300], "part": "Building", "flow": "external", "grounded": 1, "up_axis": null}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [900, 400, 300], "part": "Building", "flow": "external", "grounded": 1, "up_axis": null}]}
+{"fn": "unit_inference", "args": [{"size_mm": [0.9, 0.4, 0.3], "part": "Heat sink", "flow": "external"}], "kwargs": {"facts": {"source_format": "stl"}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [0.9, 0.4, 0.3], "part": "Heat sink", "flow": "external"}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [0.9, 0.4, 0.3], "part": "Heat sink", "flow": "external"}], "kwargs": {"facts": {"unit_stated_mostly": "mm"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [0.9, 0.4, 0.3], "part": "Heat sink", "flow": "external"}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [0.9, 0.4, 0.3], "part": "Heat sink", "flow": "external"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [90, 40, 30], "part": "Heat sink", "flow": "internal"}], "kwargs": {"facts": {"unit_stated_mostly": "mm"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [90, 40, 30], "part": "Heat sink", "flow": "internal"}], "kwargs": {"facts": [1, 2], "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [90, 40, 30], "part": "Heat sink", "flow": "internal"}], "kwargs": {"facts": {"fea_measure": {"x": 1}}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [90, 40, 30], "part": "Heat sink", "flow": "internal"}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [90, 40, 30], "part": "Heat sink", "flow": "internal"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [35, 35, 3], "part": "", "flow": ""}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [35, 35, 3], "part": "", "flow": ""}], "kwargs": {"facts": {"scale_to_m": "x"}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [35, 35, 3], "part": "", "flow": ""}], "kwargs": {"facts": {}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [35, 35, 3], "part": "", "flow": ""}], "kwargs": {"facts": {"scale_to_m": 1.0}, "words": "the car is about 4.7 m long"}}
+{"fn": "unit_inference", "args": [{"size_mm": [35, 35, 3], "part": "", "flow": ""}]}
+{"fn": "unit_inference", "args": [{"size_mm": [3.5, 3.5, 0.3]}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "Wärmetauscher"}}
+{"fn": "unit_inference", "args": [{"size_mm": [3.5, 3.5, 0.3]}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [3.5, 3.5, 0.3]}], "kwargs": {"facts": {"source_format": "stl"}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [3.5, 3.5, 0.3]}], "kwargs": {"facts": {"unit_stated_mostly": "in"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [3.5, 3.5, 0.3]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [1.5, 1.5, 1.5]}], "kwargs": {"facts": {"unit_stated_mostly": 5}, "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.5, 1.5, 1.5]}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.5, 1.5, 1.5]}], "kwargs": {"facts": {"size_mm": [1, 2, 3]}, "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.5, 1.5, 1.5]}], "kwargs": {"facts": {"unit_stated_mostly": "MM"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [1.5, 1.5, 1.5]}]}
+{"fn": "unit_inference", "args": [{"size_mm": [15000, 3000, 3000], "part": "Ship hull"}], "kwargs": {"facts": {"source_format": "gltf"}, "words": "bolt bracket for a bike"}}
+{"fn": "unit_inference", "args": [{"size_mm": [15000, 3000, 3000], "part": "Ship hull"}], "kwargs": {"facts": [1, 2], "words": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn": "unit_inference", "args": [{"size_mm": [15000, 3000, 3000], "part": "Ship hull"}], "kwargs": {"facts": {"source_format": "..glb", "unit_stated_mostly": "m"}, "words": "air over a truck"}}
+{"fn": "unit_inference", "args": [{"size_mm": [15000, 3000, 3000], "part": "Ship hull"}], "kwargs": {"facts": {"scale_to_m": 0.001}, "words": "a city block"}}
+{"fn": "unit_inference", "args": [{"size_mm": [15000, 3000, 3000], "part": "Ship hull"}]}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20]}], "kwargs": {"facts": [1], "words": ""}}
+{"fn": "unit_inference", "args": [{"size_mm": [100, 50, 20], "scale_to_m": 0.001}], "kwargs": {"facts": [1], "words": ""}}
+{"fn": "unit_inference", "args": [[1, 2]], "kwargs": {"facts": {}, "words": ""}}

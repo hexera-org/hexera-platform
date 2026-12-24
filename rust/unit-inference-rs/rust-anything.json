@@ -1,0 +1,515 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/geometry_check.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "unit-inference-rs",
+  "exports": [
+    {
+      "name": "unit_inference",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4606,
+      "params": [
+        {
+          "name": "proposal",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "words",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "check_object_key",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 92,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "read_check",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 111,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "write_status",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 121,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "store_status",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 127,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "mark_naming_withdrawn",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 150,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "run_again",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 159,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "start_scout",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 179,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "restart_naming",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 238,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "naming_requested",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 275,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "mark_naming_requested",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 286,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "file_schema",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 296,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "checked_size_bytes",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 306,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "naming_limits_for",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 317,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "clear_naming_request",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 327,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "read_opus_stage",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 349,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "keep_opus_stage",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 373,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "keep_confirmation",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 393,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "restage",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 400,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "sync_opus_stage",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 426,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "naming_words",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 447,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "served_for_opus",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 465,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "skin_payload",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 485,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "run_geometry_check",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 510,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "scout_still_running",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 608,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "preview_facts",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 685,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "early_validity",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 970,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "unfinished_verdict",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 996,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "clean_verdict",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1010,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "stickered",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1039,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "thermal_facts",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1084,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "declared_openings",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1127,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "declared_openings_reason",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1209,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "fold_air_region",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1366,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "air_region_proposal",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1386,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "read_joined",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1462,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "perforated_statement",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1540,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "perforated_question",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1551,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "perforated_openings",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1557,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "read_whole_shape",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1624,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "proposed_leak_closing",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1645,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "vet_openings",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1657,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "wall_round_the_way",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1701,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "vet_by_map",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1738,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "skin_map",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1812,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "space_behind",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1848,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "reach_openings",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 1959,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "flat_holes_by_map",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2083,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "flat_hole_mouths",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2146,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "map_openings",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2222,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "through_part_openings",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2316,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "skin_holes",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2397,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "hold_openings_to_the_staging",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2526,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "keep_a_stageable_proposal",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2575,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "read_up_evidence",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2764,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "run_geometry_naming",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 2808,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "fea_blocker",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3058,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "rule_sizing_due",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3064,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "naming_task_limits",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3094,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "sizing_deadline_s",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3104,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "size_fea_plan",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3112,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "store_plan_fact",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3170,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "merged_onto_full",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3224,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "measured_for_opus_only",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3274,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "fea_measurements",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3281,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "walls_missing",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3360,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "measure_if_missing",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3372,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "keep_face_map",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3488,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "keep_early_face_map",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3535,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "user_stated_flow_axes",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 3965,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "cut_at_word",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4228,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "settle_flow_kind",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4298,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "stamp_flow_kind",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4308,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "nose_sureness",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4546,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "weigh_flow_axis",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4568,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "direction_note",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4595,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "naming_is_fea",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4688,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "stored_up_axis",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4736,
+      "reason": "not_this_crate"
+    },
+    {
+      "name": "unit_suggestion",
+      "file": "src/meshpipeline/application/geometry_check.py",
+      "line": 4757,
+      "reason": "not_this_crate"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}
