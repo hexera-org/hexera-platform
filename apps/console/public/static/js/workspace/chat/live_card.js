@@ -12,7 +12,7 @@
 // application/card_form); the press through deps.press (composer.pressCard), with the card's id and revision. Wired
 // by chat/index.js; it keeps nothing across a reload (the server's card does).
 
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const CHEV = `<svg class="lc-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 7.5 6 5l2.5 2.5"/></svg>`;
 const TICK = `<svg class="lc-tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.4 5 8.9l4.5-5.4"/></svg>`;
 const X = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 3.5l5 5m0-5-5 5"/></svg>`;
