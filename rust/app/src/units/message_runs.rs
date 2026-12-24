@@ -12,6 +12,8 @@ use crate::auth;
 
 #[path = "chat_message.rs"]
 mod chat_message;
+#[path = "face_map.rs"]
+pub(super) mod face_map;
 #[path = "opus_early.rs"]
 mod opus_early;
 #[path = "opus_turn.rs"]

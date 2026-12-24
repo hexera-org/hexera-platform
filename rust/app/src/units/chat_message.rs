@@ -6,7 +6,11 @@
 //!   refusal before it);
 //! - the 404 "Session not found" when nothing was written before it: with faces picked, `_picked_faces` finds no
 //!   session in the caller's tenant scope (`get_for_owner`); with none, `accept` finds no row of the caller's own
-//!   (`get_for_update`, owner only) and `_keep_unasked_before` had no session in scope to keep replies in.
+//!   (`get_for_update`, owner only) and `_keep_unasked_before` had no session in scope to keep replies in;
+//! - the 422 a face pick is refused with when a face picked is not on the session's face map (`_picked_faces` ->
+//!   `face_pick.verify`'s dropped faces -> `face_pick.refused`), when nothing was written before it: no turn nobody
+//!   typed has ended (`_keep_unasked_before` keeps nothing) and the map is read here as Python reads it (face_map.rs:
+//!   the check, the map it names, rust/face-map-read; face-reads-rs `dropped_data`, `refused_line`).
 //!
 //! A typed message (no faces or attachments; with or without a context) on the caller's own session, on a part Opus
 //! owns at the plan step with no run, is answered here as Python answers it (`opus_turn.rs`: the message appended under
@@ -15,7 +19,8 @@
 //!
 //! Everything else goes to Python, decided before anything is counted: a body whose `attachments`, `faces` or
 //! `context` pydantic would refuse or convert (their items come first in its list), a face pick on a session in scope
-//! (the face map is read), a body holding a key `jsonable_encoder` drops from a 422's `input` (`_sa...`), a 422 of
+//! whose faces are all on the map (the turn goes on with them: opus_turn.rs takes no faces yet) or whose map only Python
+//! reads, or after a turn nobody typed ended (its reply is kept first), a body holding a key `jsonable_encoder` drops from a 422's `input` (`_sa...`), a 422 of
 //! the gzip size when the relay asks for the encoding by name (`x-relay-encoding`), and every turn (the message is
 //! appended under the row lock; Opus's turn or the intake's).
 //! Checked by rust/tools/check_chat_message.sh.
@@ -202,19 +207,85 @@ fn empty_message(content_type: Option<&str>, body: &[u8]) -> Option<Value> {
 enum Peek {
     /// Python's 404, with nothing written before it.
     NotFound,
+    /// Python's 422 for faces not on the face map (`face_pick.refused`'s line, read again after counting), with nothing
+    /// written before it.
+    Refused,
     /// A session Python goes on with (the face pick, or the turn).
     Python,
     /// A typed message on Opus's part at the plan step (`opus_turn`).
     Opus,
 }
 
+/// `chat_extras.unasked_done(sid)` is not empty: a turn nobody typed has ended, so `_keep_unasked_before` keeps its reply
+/// first (the reads opus_turn.rs `unasked_done` makes, private there). Err for a record only Python reads.
+async fn unasked_ended(sid: &str) -> Result<bool, String> {
+    use super::opus_turn::{Stored, key, key_text, stored};
+    let mut rows = Vec::new();
+    if let Stored::Got(Value::Array(keys)) = stored(&key(sid, "extras/unasked.json")).await? {
+        for k in keys {
+            let Some(k) = key_text(&k)? else { continue };
+            if k.is_empty() {
+                continue; // (`unasked(sid, "")` is None)
+            }
+            if let Stored::Got(v) = stored(&key(sid, &format!("extras/unasked-{k}.json"))).await?
+                && crate::stored_json::dict(&v).is_some()
+                && let Value::Object(mut got) = v
+            {
+                got.insert("key".into(), json!(k));
+                rows.push(Value::Object(got));
+            }
+        }
+    }
+    let ended = chat_extras_view_rs::port::ended_in_order(json!(rows))?;
+    Ok(vocabulary_rs::port::truthy(&ended))
+}
+
+/// `_keep_unasked_before` then `_picked_faces` on a session in the caller's scope: the line the send is refused with
+/// when a face picked is not on the face map and nothing was kept first; None when Python goes on (a reply kept first,
+/// every face on the map, a map only Python reads).
+async fn refusal(sid: &str, picked: &Value) -> Result<Option<String>, String> {
+    if unasked_ended(sid).await.unwrap_or(true) {
+        return Ok(None);
+    }
+    let names = match super::face_map::current(sid).await? {
+        super::face_map::Current::NoMap => None,
+        super::face_map::Current::Kept(map) => Some(map.names),
+        super::face_map::Current::Python => return Ok(None),
+    };
+    let Ok(dropped) = face_reads_rs::port::dropped_data(names, picked.clone()) else {
+        return Ok(None);
+    };
+    if dropped.is_empty() {
+        return Ok(None);
+    }
+    Ok(face_reads_rs::port::refused_line(Value::Array(dropped)).ok())
+}
+
+/// The faces a body carries as `[f.model_dump() for f in faces]` (`FaceRef`: id, label), when it carries any.
+fn picked_of(body: &[u8]) -> Option<Value> {
+    let Ok(Value::Object(doc)) = serde_json::from_slice::<Value>(body) else {
+        return None;
+    };
+    let faces = doc.get("faces")?.as_array().filter(|a| !a.is_empty())?;
+    let dumped: Option<Vec<Value>> = faces
+        .iter()
+        .map(|f| {
+            let id = f.get("id")?.as_str()?;
+            let label = f.get("label").map_or(Some(""), Value::as_str)?;
+            Some(json!({"id": id, "label": label}))
+        })
+        .collect();
+    dumped.map(Value::Array)
+}
+
 /// `_keep_unasked_before`, `_picked_faces` and `accept` up to their first write: the row (`get_for_update` compares
 /// the owner alone) and whether it is in the caller's tenant scope (`get_for_owner`).
-/// `plain`: the words of a message that carries no faces or attachments; `context`: the context it carries.
+/// `faces`: the faces picked (`picked_of`; a body whose faces are not read here never reaches this); `plain`: the
+/// words of a message that carries no faces or attachments; `context`: the context it carries.
 async fn peek(
     p: &Principal,
     session_id: uuid::Uuid,
-    faces: bool,
+    faces: Option<&Value>,
     plain: Option<&str>,
     context: Option<&Value>,
 ) -> Result<Peek, String> {
@@ -236,13 +307,21 @@ async fn peek(
     let scoped: bool = row.try_get("scoped").map_err(|e| e.to_string())?;
     // with faces: `_picked_faces`' 404 unless the tenant scope holds it; without: accept's unless the owner's own, and
     // a session in scope may have had replies kept in it first (`_keep_unasked_before`)
-    let found = if faces {
+    let found = if faces.is_some() {
         scoped
     } else {
         scoped || owner == p.owner_id
     };
     if !found {
         return Ok(Peek::NotFound);
+    }
+    if let Some(picked) = faces {
+        return Ok(
+            match refusal(&session_id.hyphenated().to_string(), picked).await? {
+                Some(_) => Peek::Refused,
+                None => Peek::Python,
+            },
+        );
     }
     if let Some(content) = plain
         && scoped
@@ -336,6 +415,14 @@ pub async fn handle(req: Request) -> Response {
         return to_python(back(parts, bytes)).await;
     };
     let words = values.str("content").unwrap_or_default().to_owned();
+    // the faces picked, as `_picked_faces` reads them (a body serde reads otherwise than `json.loads` is Python's)
+    let picked = match faces {
+        true => match picked_of(&bytes) {
+            Some(picked) => Some(picked),
+            None => return to_python(back(parts, bytes)).await,
+        },
+        false => None,
+    };
     let plain = (!carries && !matches!(context, Context::Python)).then_some(words.as_str());
     let context = match context {
         Context::Given(ctx) => Some(ctx),
@@ -343,11 +430,12 @@ pub async fn handle(req: Request) -> Response {
     };
     // decided before counting: a session Python goes on with is Python's, and so is a read that failed
     let peeked = match auth::resolve(&parts.headers).await {
-        Credential::Resolved(p) => match peek(&p, session_id, faces, plain, context.as_ref()).await
-        {
-            Ok(Peek::Python) | Err(_) => return to_python(back(parts, bytes)).await,
-            Ok(found) => Some(found),
-        },
+        Credential::Resolved(p) => {
+            match peek(&p, session_id, picked.as_ref(), plain, context.as_ref()).await {
+                Ok(Peek::Python) | Err(_) => return to_python(back(parts, bytes)).await,
+                Ok(found) => Some(found),
+            }
+        }
         _ => None,
     };
     let again = (
@@ -358,6 +446,8 @@ pub async fn handle(req: Request) -> Response {
     );
     let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
+    // (the plan counted with: a refund gives back exactly the keys it incremented, the caller's address included)
+    let given_back = counted.clone();
     let headers = req.headers().clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
@@ -373,9 +463,41 @@ pub async fn handle(req: Request) -> Response {
             StatusCode::NOT_FOUND,
             &json!({ "detail": "Session not found" }),
         ),
-        Some(Peek::Opus) => opus(p, session_id, words, context, again).await,
+        Some(Peek::Opus) => opus(p, session_id, words, context, again, given_back).await,
+        Some(Peek::Refused) => {
+            refused(session_id, picked.unwrap_or_default(), again, given_back).await
+        }
         Some(Peek::Python) | None => {
             python_api::server_error(UNIT, "the credential resolved only after counting")
+        }
+    }
+}
+
+/// The 422 of faces not on the face map, read again after counting (nothing is written, so the reads of now are the
+/// answer). When they find the send is Python's after all, the count made here is given back and Python answers.
+async fn refused(
+    session_id: uuid::Uuid,
+    picked: Value,
+    again: (
+        axum::http::Method,
+        axum::http::Uri,
+        axum::http::HeaderMap,
+        Bytes,
+    ),
+    given_back: Option<crate::rate_limit::Plan>,
+) -> Response {
+    match refusal(&session_id.hyphenated().to_string(), &picked).await {
+        Ok(Some(line)) => {
+            python_api::json_dumps(StatusCode::UNPROCESSABLE_ENTITY, &json!({ "detail": line }))
+        }
+        Ok(None) | Err(_) => {
+            let (method, uri, headers, bytes) = again;
+            let mut req = Request::new(axum::body::Body::from(bytes));
+            *req.method_mut() = method;
+            *req.uri_mut() = uri;
+            *req.headers_mut() = headers;
+            crate::rate_limit::refund(given_back).await;
+            to_python(req).await
         }
     }
 }
@@ -394,6 +516,7 @@ async fn opus(
         axum::http::HeaderMap,
         Bytes,
     ),
+    given_back: Option<crate::rate_limit::Plan>,
 ) -> Response {
     let served = tokio::spawn(async move {
         super::opus_turn::turn(&p, session_id, &words, context.as_ref()).await
@@ -406,7 +529,7 @@ async fn opus(
             *req.method_mut() = method;
             *req.uri_mut() = uri;
             *req.headers_mut() = headers;
-            crate::rate_limit::refund(crate::rate_limit::plan(&req)).await;
+            crate::rate_limit::refund(given_back).await;
             to_python(req).await
         }
         Ok(Err(e)) => python_api::server_error(UNIT, e),

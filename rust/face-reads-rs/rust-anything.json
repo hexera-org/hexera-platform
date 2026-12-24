@@ -1,0 +1,98 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/face_reads.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "face-reads-rs",
+  "exports": [
+    {
+      "name": "map_object",
+      "file": "src/meshpipeline/application/face_reads.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "check",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "scale_data",
+      "file": "src/meshpipeline/application/face_reads.py",
+      "line": 87,
+      "params": [
+        {
+          "name": "check",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "map_scale",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "dropped_data",
+      "file": "src/meshpipeline/application/face_reads.py",
+      "line": 97,
+      "params": [
+        {
+          "name": "names",
+          "ts_type": "string[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "faces",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "refused_line",
+      "file": "src/meshpipeline/application/face_reads.py",
+      "line": 117,
+      "params": [
+        {
+          "name": "dropped",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

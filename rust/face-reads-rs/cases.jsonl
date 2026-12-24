@@ -1,0 +1,814 @@
+{"fn": "map_object", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "map_object", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "map_object", "args": [{"a": "b"}], "ok": null, "post": true}
+{"fn": "map_object", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "map_object", "args": [{}], "ok": null, "post": true}
+{"fn": "map_object", "args": [null], "ok": null, "post": true}
+{"fn": "map_object", "args": [[]], "ok": null, "post": true}
+{"fn": "map_object", "args": [{"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "map_object", "args": [0], "ok": null, "post": true}
+{"fn": "map_object", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": null, "post": true}
+{"fn": "map_object", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": null, "post": true}
+{"fn": "map_object", "args": [{"extra": {"keep": "v1"}}], "ok": null, "post": true}
+{"fn": "map_object", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": null, "post": true}
+{"fn": "map_object", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": null, "post": true}
+{"fn": "map_object", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": null, "post": true}
+{"fn": "map_object", "args": [[3, 1, 2]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", 0.0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [0, {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 100], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [true, 1000000.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [[], -2.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 2.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": ["x", 100], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 9007199254740992.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 0.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 10.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "scale_data", "args": [{}, {"$num": "-Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 42.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "scale_data", "args": [null, {"$num": "-Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 10.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], {"$num": "-Infinity"}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, {"$num": "-0"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 1000000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 10.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", -2.5], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": ["x", 42], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [0, 2.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 9007199254740992.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, 2.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, -2.5], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [[], {"$num": "-Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, {"$num": "-Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, 0.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, -2.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 100.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, 9007199254740992.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 100], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [[], 0.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", 1.0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{}, 1000000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 1000], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], -2.5], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], {"$num": "NaN"}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 42.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, {"$num": "-0"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", {"$num": "NaN"}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, {"$num": "-0"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 1000000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 0.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 2.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 0.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 9007199254740992.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, {"$num": "-0"}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, -2.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], {"$num": "-0"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, {"$num": "NaN"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", {"$num": "-Infinity"}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [[], {"$num": "NaN"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 2147483648], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": ["x", {"$num": "Infinity"}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, {"$num": "NaN"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 0.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", 10], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{}, 0.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 2147483648.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 0.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 42.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 10.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 3], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 9007199254740992.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], 3.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [0, -2.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", {"$num": "-0"}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, -1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, -1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, {"$num": "Infinity"}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 0.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 0.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 2.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, {"$num": "-Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, 42.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, {"$num": "-0"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, 0.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 0.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, {"$num": "-Infinity"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, -1.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [true, 1.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], {"$num": "-0"}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 2147483648.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 1000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 2147483648.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 3], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", 3.0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, 1000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], -1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", 2147483648.0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [true, {"$num": "-Infinity"}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [0, 100.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, {"$num": "NaN"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, {"$num": "NaN"}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], {"$num": "Infinity"}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], 1000000.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", 0.5], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, 100.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 3.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 3], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 0.5], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": ["x", -1.0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, 1000000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, -2.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 42.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, 3.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 42.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [0, 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 42.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, {"$num": "-0"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 0.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": ["x", 2], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{}, 100.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "scale_data", "args": [[], 1000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 2.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 1000000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, {"$num": "NaN"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 9007199254740992.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [0, 1000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [true, 1000.0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [[], 9007199254740992.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 100.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, -2.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 10.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": ["x", 1000], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], -1.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [null, {"$num": "Infinity"}], "ok": {"$num": "NaN"}, "post": true}
+{"fn": "scale_data", "args": [0, -1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 9007199254740992.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, {"$num": "NaN"}], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [0, 10.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, 2147483648.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 1000], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [null, 10.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[], 3.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 1000.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [true, 3], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": ["x", 1000000.0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 2.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": "b"}, 2147483648.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [["a", 1], 0.5], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": ["x", 9007199254740992.0], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [["a", 1], 1.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{}, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 1000000.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{}, 10.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"extra": {"keep": "v1"}}, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"extra": {"keep": "v1"}, "value": null}, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"extra": {"keep": "v1"}, "value": false}, 1.0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"extra": {"keep": "v1"}, "value": 0}, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [[3, 1, 2], 1.0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, -7.5], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 0.1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 0.30000000000000004], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 1e+21], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 1e-07], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 5e-324], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "scale_data", "args": [{"a": {"b": "c"}}, 1.7976931348623157e+308], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ab", "é"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["", "é", "😀"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["abc"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items", "﻿bomns:key.path"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [[], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[""], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ünïcödé"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["helloİstanbul"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["trailing.", "ns:key.path"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["./x/**/*.json日本語のテキスト", ".leading", "Hello World"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom:", "ünïcödéhello world", "a:b:c"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[":", "trailing.HELLO", "line1\nline2"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["  padded  "], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ünïcödé", "é"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["", "{name} has {count} items", "a.b.c"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["Hello World"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a..b", "日本語のテキスト"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["src/a/b.ts", ".leadingstraße", "abc"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [[":", "a.b.c", "ΣΊΣΥΦΟΣ"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["HELLO"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["é", "  padded  ", ":"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["src/a/b.ts", "é.leading", "a:b:c"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} itemsa..b", "  padded  ", "ΣΊΣΥΦΟΣ  padded  "], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["tab\tseparated", "ns:key.pathemoji 👍🏽 mix"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["İstanbul", "ΣΊΣΥΦΟΣİstanbul", "ünïcödé"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ΣΊΣΥΦΟΣ"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[":", "a"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["a..b", "HELLO"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["  padded  "], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["  padded  ", "emoji 👍🏽 mix"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["é", "a.b.c"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["key_name-1", "ünïcödé"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["abc", "İstanbul", "src/a/b.ts"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[".leading", "a.b.c"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [[], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["src/a/b.ts", "ΣΊΣΥΦΟΣ"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["Hello World", "﻿bom😀", "﻿bom"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a.b.c😀"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [{"$undefined": true}, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [[""], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path", "ΣΊΣΥΦΟΣemoji 👍🏽 mix"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a..b"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a:b:c"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello world"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["straße"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "hello world./x/**/*.json"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path", "emoji 👍🏽 mix"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [[], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["abc", "é", ":"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["é", ":HELLO"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["a"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "tab\tseparated", "a..b"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["emoji 👍🏽 mix", "é"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["😀", "İstanbul"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hellohello", "éΣΊΣΥΦΟΣ"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["😀", "src/a/b.tsünïcödé", "ΣΊΣΥΦΟΣ"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["src/a/b.ts", "a😀b😀c"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["straße"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["src/a/b.tsİstanbul", "日本語のテキスト"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} itemsa😀b😀c"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ünïcödéünïcödé", "{name} has {count} items", "line1\nline2"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["HELLO", ":"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[":"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["a:b:c", "  padded  ", "a"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a😀b😀c", "ünïcödé", "a😀b😀c"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["a.b.ckey_name-1"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["trailing.", "a😀b😀c", ""], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["line1\nline2"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ünïcödé"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path", "  padded  ", "  padded  abc"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["éab"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path", "ab{name} has {count} items"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["ΣΊΣΥΦΟΣ", "  padded  ", ".leading"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a😀b😀c", "a:b:c", "{name} has {count} items:"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a:", "a😀b😀c"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello", "a..b"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["./x/**/*.json"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["HELLO", "emoji 👍🏽 mix", "abc"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["tab\tseparated", "hello worldΣΊΣΥΦΟΣ"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[":"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a.b.c"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["emoji 👍🏽 mix:", "😀", ".leading"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["./x/**/*.json"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["é"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[".leadinga..b", "ΣΊΣΥΦΟΣ"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["emoji 👍🏽 mix"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["a", "{name} has {count} itemstrailing."], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ab", "a.b.c😀"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["straße.leading", ".leading"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.pathkey_name-1", "key_name-1", "emoji 👍🏽 mix"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a.b.c", "😀a", ".leading"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[":", "ns:key.path", ":HELLO"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["Hello World", "a"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items", "ns:key.path:"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items./x/**/*.json"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[":"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["abc", "tab\tseparated", "emoji 👍🏽 mix"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["./x/**/*.jsonΣΊΣΥΦΟΣ", "﻿bom", "{name} has {count} items"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["straßea:b:c"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["Hello World", "ΣΊΣΥΦΟΣ", "ΣΊΣΥΦΟΣ"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["line1\nline2"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["line1\nline2", "é", "é"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[""], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a.b.c", "İstanbulstraße"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom{name} has {count} items", "straße"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["日本語のテキスト", "Hello World"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.pathtab\tseparated"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items", "hello", "a:b:cemoji 👍🏽 mix"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["", "./x/**/*.json", "hello world"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ΣΊΣΥΦΟΣ", ":", "trailing.ΣΊΣΥΦΟΣ"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["tab\tseparated"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["İstanbul", "trailing."], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello world", "😀a:b:c", "İstanbulline1\nline2"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["  padded  "], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["straße", "ΣΊΣΥΦΟΣ", "a😀b😀c"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items", "tab\tseparated", "line1\nline2"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["line1\nline2", "emoji 👍🏽 mixhello", "Hello Worlda.b.c"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ab", "日本語のテキスト"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["trailing.", "İstanbul  padded  "], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["abc", "a:b:chello", "ΣΊΣΥΦΟΣstraße"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["abc", "trailing.hello world", "😀"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["tab\tseparated"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} itemsHELLO", "trailing.", "😀"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["İstanbul", "ab"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["😀", "trailing.", "hello"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["tab\tseparated", "é"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["", "ab"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["İstanbul"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["HELLOa:b:c", ":", "ns:key.path"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["a😀b😀cHELLO", "HELLO", "a😀b😀c"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello world", "abc", "İstanbul"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a", "a.b.c"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["emoji 👍🏽 mix"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["emoji 👍🏽 mix", "hellotrailing.", "line1\nline2"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["./x/**/*.json", "ns:key.path"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["./x/**/*.jsona.b.c", ".leadinghello world", "a😀b😀c"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["HELLO"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["abc", "src/a/b.ts﻿bom", "é😀"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["straße"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ab"], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[""], []], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items", "{name} has {count} itemsHELLO", "emoji 👍🏽 mix"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a..b", "trailing.", "straße"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["key_name-1key_name-1", "abc"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["é"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path", "abc", "ünïcödé"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["straße", ".leading", "ünïcödé"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["trailing../x/**/*.json"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["", "a", "src/a/b.ts"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["trailing.", "{name} has {count} items:"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["aba😀b😀c", "a.b.cHELLO", "ns:key.path"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ab", "hello world", "😀"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items﻿bom", "日本語のテキスト", ":a.b.c"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello", "ab"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello", "key_name-1"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["😀"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["a", ".leading", "emoji 👍🏽 mix"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[":{name} has {count} items", "Hello World", "Hello World"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path", "  padded  "], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [[""], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["", ".leadingé"], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "dropped_data", "args": [["  padded  ", "hello", "ΣΊΣΥΦΟΣ"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ünïcödé", "key_name-1"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["{name} has {count} items", "abc"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["abc  padded  "], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello", "a"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["😀"], 0], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ünïcödé"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["HELLOé", "hello world", "ünïcödé"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["abc", "﻿bom"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ns:key.path"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["ünïcödé", "tab\tseparated"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["hello", "straßea..b", "src/a/b.ts"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["  padded  ", "./x/**/*.json", "a..b"], {"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a😀b😀c", "straße"], null], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["key_name-1", "tab\tseparated", "a:b:c"], {}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["Hello World", "﻿bom"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a..bstraße"], {"a": "b"}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["a:b:ca.b.c"], "x"], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["b", "a", "B", "é", "10", "9", "a"], ["a", 1]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], {"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], {"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], {"extra": {"keep": "v1"}}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], {"extra": {"keep": "v1"}, "value": null}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], {"extra": {"keep": "v1"}, "value": false}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], {"extra": {"keep": "v1"}, "value": 0}], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], [3, 1, 2]], "ok": [], "post": true}
+{"fn": "dropped_data", "args": [["﻿bom", "{name} has {count} items"], {}], "ok": [], "post": true}
+{"fn": "refused_line", "args": ["x"], "ok": "x is not on the model. Click the face on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [{}], "ok": "A picked face is not on the model. Click the face on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [null], "error": "TypeError: 'NoneType' object is not iterable", "post": true}
+{"fn": "refused_line", "args": [["a", 1]], "ok": "a, 1 are not on the model. Click the faces on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [0], "error": "TypeError: 'int' object is not iterable", "post": true}
+{"fn": "refused_line", "args": [{"a": {"b": "c"}}], "ok": "a is not on the model. Click the face on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "refused_line", "args": [{"a": "b"}], "ok": "a is not on the model. Click the face on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [[]], "ok": "A picked face is not on the model. Click the face on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": "zebra, apple, 10 and 3 more are not on the model. Click the faces on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": "n, f, t and 1 more are not on the model. Click the faces on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [{"extra": {"keep": "v1"}}], "ok": "extra is not on the model. Click the face on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": "extra, value are not on the model. Click the faces on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": "extra, value are not on the model. Click the faces on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": "extra, value are not on the model. Click the faces on the model again, then send.", "post": true}
+{"fn": "refused_line", "args": [[3, 1, 2]], "ok": "3, 1, 2 are not on the model. Click the faces on the model again, then send.", "post": true}
+{"fn": "map_object", "args": [null], "ok": null, "post": true,"from":{"source":"inputs","line":1,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{}], "ok": null, "post": true,"from":{"source":"inputs","line":2,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [[]], "ok": null, "post": true,"from":{"source":"inputs","line":3,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [""], "ok": null, "post": true,"from":{"source":"inputs","line":4,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [0], "ok": null, "post": true,"from":{"source":"inputs","line":5,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [false], "ok": null, "post": true,"from":{"source":"inputs","line":6,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [[1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":7,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": ["check"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":8,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [5], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":9,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":10,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [1.5], "error": "AttributeError: 'float' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":11,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"$num": "NaN"}], "error": "AttributeError: 'float' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":12,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":13,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":14,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": ""}}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}], "ok": "faces_9f2c4e6a8b0d1f3e.npz", "post": true,"from":{"source":"inputs","line":15,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": 0}}}], "ok": null, "post": true,"from":{"source":"inputs","line":16,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": 7}}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":17,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": 2.5}}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":18,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": [1]}}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":19,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": {"$int": "123456789012345678901234"}}}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":20,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": "x"}}], "ok": null, "post": true,"from":{"source":"inputs","line":21,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": [1]}}], "ok": null, "post": true,"from":{"source":"inputs","line":22,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": null}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}], "ok": "faces_9f2c4e6a8b0d1f3e.npz", "post": true,"from":{"source":"inputs","line":23,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}], "ok": "faces_9f2c4e6a8b0d1f3e.npz", "post": true,"from":{"source":"inputs","line":24,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": "9f2c4e6a8b0d1f3e"}}], "ok": "faces_9f2c4e6a8b0d1f3e.npz", "post": true,"from":{"source":"inputs","line":25,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": "9f2c4e6a8b0d1f3"}}], "ok": null, "post": true,"from":{"source":"inputs","line":26,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": {"$int": "12345678901234567890"}}}], "ok": "faces_1234567890123456.npz", "post": true,"from":{"source":"inputs","line":27,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": 1234567890123456}}], "ok": "faces_1234567890123456.npz", "post": true,"from":{"source":"inputs","line":28,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": 123456789012345.5}}], "ok": "faces_123456789012345..npz", "post": true,"from":{"source":"inputs","line":29,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": null}}], "ok": null, "post": true,"from":{"source":"inputs","line":30,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": ""}}], "ok": null, "post": true,"from":{"source":"inputs","line":31,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": ["aaaaaaaaaaaaaaaaaaaa"]}}], "ok": "faces_['aaaaaaaaaaaaaa.npz", "post": true,"from":{"source":"inputs","line":32,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": {"k": "vvvvvvvvvvvvvvvvvvvv"}}}], "ok": "faces_{'k': 'vvvvvvvvv.npz", "post": true,"from":{"source":"inputs","line":33,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {}}], "ok": null, "post": true,"from":{"source":"inputs","line":34,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": "x"}], "ok": null, "post": true,"from":{"source":"inputs","line":35,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": null}], "ok": null, "post": true,"from":{"source":"inputs","line":36,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": ["sha256"]}], "ok": null, "post": true,"from":{"source":"inputs","line":37,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": "éééééééééééééééééééé"}}], "ok": "faces_éééééééééééééééé.npz", "post": true,"from":{"source":"inputs","line":38,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"source": {"sha256": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}}], "ok": "faces_😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀.npz", "post": true,"from":{"source":"inputs","line":39,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": null, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}], "ok": "faces_9f2c4e6a8b0d1f3e.npz", "post": true,"from":{"source":"inputs","line":40,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": [], "source": {}}], "ok": null, "post": true,"from":{"source":"inputs","line":41,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": [1]}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":42,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": "f"}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":43,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}], "ok": "faces_9f2c4e6a8b0d1f3e.npz", "post": true,"from":{"source":"inputs","line":44,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"$tuple": [1]}}], "error": "AttributeError: 'tuple' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":45,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"$object": {"token": "t"}}}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":46,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"$object": {"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}}}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":47,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}, "status": "done"}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":48,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"facts": {"scale_to_m": 0.001}}], "ok": null, "post": true,"from":{"source":"inputs","line":49,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "map_object", "args": [{"$dict": [[1, 2], ["facts", {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}]]}], "ok": "faces.npz", "post": true,"from":{"source":"inputs","line":50,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0.001}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":51,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0.001}}, 1e+300], "ok": 1e-303, "post": true,"from":{"source":"inputs","line":52,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0.001}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":53,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 1.0}}, 0.001], "ok": {"$float": "1000.0"}, "post": true,"from":{"source":"inputs","line":54,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 1.0}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":55,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 1.0}}, 0.0254], "ok": 39.37007874015748, "post": true,"from":{"source":"inputs","line":56,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0.0254}}, 1e+300], "ok": 2.54e-302, "post": true,"from":{"source":"inputs","line":57,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0.0254}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":58,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0.0254}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":59,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 1}}, 1e-300], "ok": {"$float": "9.999999999999999e+299"}, "post": true,"from":{"source":"inputs","line":60,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 1}}, 1.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":61,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 1}}, 0.1], "ok": {"$float": "10.0"}, "post": true,"from":{"source":"inputs","line":62,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":63,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0}}, 0.0254], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":64,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 0}}, 0.1], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":65,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": null}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":66,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": null}}, 1.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":67,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": null}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":68,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "0.001"}}, 0.1], "ok": 0.01, "post": true,"from":{"source":"inputs","line":69,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "0.001"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":70,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "0.001"}}, 1e+300], "ok": 1e-303, "post": true,"from":{"source":"inputs","line":71,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": " 1e-3 "}}, 1.0], "ok": 0.001, "post": true,"from":{"source":"inputs","line":72,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": " 1e-3 "}}, 1e-300], "ok": {"$float": "1e+297"}, "post": true,"from":{"source":"inputs","line":73,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": " 1e-3 "}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":74,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "abc"}}, 1e+300], "error": "ValueError: could not convert string to float: 'abc'", "post": true,"from":{"source":"inputs","line":75,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "abc"}}, 0.001], "error": "ValueError: could not convert string to float: 'abc'", "post": true,"from":{"source":"inputs","line":76,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "abc"}}, -0.001], "error": "ValueError: could not convert string to float: 'abc'", "post": true,"from":{"source":"inputs","line":77,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": ""}}, 1e+300], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":78,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": ""}}, 0.0254], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":79,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": ""}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":80,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "1_000"}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":81,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "1_000"}}, 1e+300], "ok": 9.999999999999999e-298, "post": true,"from":{"source":"inputs","line":82,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "1_000"}}, 0.001], "ok": {"$float": "1000000.0"}, "post": true,"from":{"source":"inputs","line":83,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "１"}}, 1e-300], "ok": {"$float": "9.999999999999999e+299"}, "post": true,"from":{"source":"inputs","line":84,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "１"}}, 0.1], "ok": {"$float": "10.0"}, "post": true,"from":{"source":"inputs","line":85,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "１"}}, 1.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":86,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "inf"}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":87,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "inf"}}, 1e-300], "ok": {"$num": "Infinity"}, "post": true,"from":{"source":"inputs","line":88,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "inf"}}, 0.0254], "ok": {"$num": "Infinity"}, "post": true,"from":{"source":"inputs","line":89,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "nan"}}, 1e-300], "ok": {"$num": "NaN"}, "post": true,"from":{"source":"inputs","line":90,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "nan"}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":91,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "nan"}}, 0.0254], "ok": {"$num": "NaN"}, "post": true,"from":{"source":"inputs","line":92,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": true}}, 1e-300], "ok": {"$float": "9.999999999999999e+299"}, "post": true,"from":{"source":"inputs","line":93,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": true}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":94,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": true}}, 0.001], "ok": {"$float": "1000.0"}, "post": true,"from":{"source":"inputs","line":95,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": false}}, 0.1], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":96,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": false}}, 1.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":97,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": false}}, 1e-300], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":98,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": [1]}}, 0.1], "error": "TypeError: float() argument must be a string or a real number, not 'list'", "post": true,"from":{"source":"inputs","line":99,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": [1]}}, -0.001], "error": "TypeError: float() argument must be a string or a real number, not 'list'", "post": true,"from":{"source":"inputs","line":100,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": [1]}}, 0.0], "error": "TypeError: float() argument must be a string or a real number, not 'list'", "post": true,"from":{"source":"inputs","line":101,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"a": 1}}}, 0.0254], "error": "TypeError: float() argument must be a string or a real number, not 'dict'", "post": true,"from":{"source":"inputs","line":102,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"a": 1}}}, 1.0], "error": "TypeError: float() argument must be a string or a real number, not 'dict'", "post": true,"from":{"source":"inputs","line":103,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"a": 1}}}, 1e+300], "error": "TypeError: float() argument must be a string or a real number, not 'dict'", "post": true,"from":{"source":"inputs","line":104,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "NaN"}}}, 1e-300], "ok": {"$num": "NaN"}, "post": true,"from":{"source":"inputs","line":105,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "NaN"}}}, 0.1], "ok": {"$num": "NaN"}, "post": true,"from":{"source":"inputs","line":106,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "NaN"}}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":107,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "-0"}}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":108,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "-0"}}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":109,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "-0"}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":110,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "Infinity"}}}, 1.0], "ok": {"$num": "Infinity"}, "post": true,"from":{"source":"inputs","line":111,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "Infinity"}}}, 0.001], "ok": {"$num": "Infinity"}, "post": true,"from":{"source":"inputs","line":112,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$num": "Infinity"}}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":113,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": -0.5}}, 0.001], "ok": {"$float": "-500.0"}, "post": true,"from":{"source":"inputs","line":114,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": -0.5}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":115,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": -0.5}}, 0.0254], "ok": -19.68503937007874, "post": true,"from":{"source":"inputs","line":116,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$int": "123456789012345678901234567890"}}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":117,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$int": "123456789012345678901234567890"}}}, 1e+300], "ok": 1.2345678901234567e-271, "post": true,"from":{"source":"inputs","line":118,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$int": "123456789012345678901234567890"}}}, 0.1], "ok": {"$float": "1.2345678901234567e+30"}, "post": true,"from":{"source":"inputs","line":119,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}}, 1e-300], "error": "OverflowError: int too large to convert to float", "post": true,"from":{"source":"inputs","line":120,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}}, 0.001], "error": "OverflowError: int too large to convert to float", "post": true,"from":{"source":"inputs","line":121,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}}, 0.0254], "error": "OverflowError: int too large to convert to float", "post": true,"from":{"source":"inputs","line":122,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 12345678901234567}}, -0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":123,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 12345678901234567}}, 0.1], "ok": {"$float": "1.2345678901234568e+17"}, "post": true,"from":{"source":"inputs","line":124,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": 12345678901234567}}, 0.0254], "ok": {"$float": "4.8605035044230586e+17"}, "post": true,"from":{"source":"inputs","line":125,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "0x10"}}, 0.1], "error": "ValueError: could not convert string to float: '0x10'", "post": true,"from":{"source":"inputs","line":126,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "0x10"}}, -0.001], "error": "ValueError: could not convert string to float: '0x10'", "post": true,"from":{"source":"inputs","line":127,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "0x10"}}, 1.0], "error": "ValueError: could not convert string to float: '0x10'", "post": true,"from":{"source":"inputs","line":128,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "--1"}}, -0.001], "error": "ValueError: could not convert string to float: '--1'", "post": true,"from":{"source":"inputs","line":129,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "--1"}}, 1.0], "error": "ValueError: could not convert string to float: '--1'", "post": true,"from":{"source":"inputs","line":130,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "--1"}}, 0.001], "error": "ValueError: could not convert string to float: '--1'", "post": true,"from":{"source":"inputs","line":131,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "+1.5"}}, 1.0], "ok": 1.5, "post": true,"from":{"source":"inputs","line":132,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "+1.5"}}, 1e-300], "ok": {"$float": "1.5e+300"}, "post": true,"from":{"source":"inputs","line":133,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}, "scale_to_m": "+1.5"}}, 0.0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":134,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [null, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":135,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":136,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [[], 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":137,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": ["", 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":138,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [0, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":139,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [false, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":140,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [[1], 0.001], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":141,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": ["check", 0.001], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":142,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [5, 0.001], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":143,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [true, 0.001], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":144,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [1.5, 0.001], "error": "AttributeError: 'float' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":145,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"$num": "NaN"}, 0.001], "error": "AttributeError: 'float' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":146,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":147,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":148,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": ""}}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":149,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": 0}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":150,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": 7}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":151,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": 2.5}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":152,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": [1]}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":153,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": {"$int": "123456789012345678901234"}}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":154,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": "x"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":155,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": [1]}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":156,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": null}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":157,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":158,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": "9f2c4e6a8b0d1f3e"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":159,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": "9f2c4e6a8b0d1f3"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":160,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": {"$int": "12345678901234567890"}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":161,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": 1234567890123456}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":162,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": 123456789012345.5}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":163,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": null}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":164,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": ""}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":165,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": ["aaaaaaaaaaaaaaaaaaaa"]}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":166,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": {"k": "vvvvvvvvvvvvvvvvvvvv"}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":167,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":168,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": "x"}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":169,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": null}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":170,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": ["sha256"]}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":171,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": "éééééééééééééééééééé"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":172,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"source": {"sha256": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":173,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": null, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":174,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": [], "source": {}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":175,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": [1]}, 0.001], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":176,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": "f"}, 0.001], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":177,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {}, "source": {"sha256": "9f2c4e6a8b0d1f3e5a7c9e1b3d5f7a9c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f"}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":178,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"$tuple": [1]}}, 0.001], "error": "AttributeError: 'tuple' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":179,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"$object": {"token": "t"}}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":180,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"$object": {"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":181,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}, "status": "done"}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":182,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"scale_to_m": 0.001}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":183,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"$dict": [[1, 2], ["facts", {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}]]}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":184,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "scale_data", "args": [{"facts": {"face_map": {"token": "a1b2c3d4", "faces": 6, "triangles": 12, "basis": "cad"}}}, 0.001], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":185,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, []], "ok": [], "post": true,"from":{"source":"inputs","line":186,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, null], "ok": [], "post": true,"from":{"source":"inputs","line":187,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, ""], "ok": [], "post": true,"from":{"source":"inputs","line":188,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, 0], "ok": [], "post": true,"from":{"source":"inputs","line":189,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":190,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":191,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":192,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_1", "label": ""}]], "ok": ["Face_1"], "post": true,"from":{"source":"inputs","line":193,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_2", "label": "my chip"}]], "ok": ["my chip"], "post": true,"from":{"source":"inputs","line":194,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": ["Face 9 · flat"], "post": true,"from":{"source":"inputs","line":195,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": ["Face_1", "Face_6"], "post": true,"from":{"source":"inputs","line":196,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": ["Part_2_Face_3", "b"], "post": true,"from":{"source":"inputs","line":197,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["Region_7", "the floor"], "post": true,"from":{"source":"inputs","line":198,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": ["chip 1", "chip 2", "chip 3", "chip 4", "chip 5", "chip 6", "chip 7", "chip 8", "chip 9", "chip 10", "chip 11", "chip 12", "chip 13", "chip 14", "chip 15", "chip 16", "chip 17", "chip 18", "chip 19", "chip 20"], "post": true,"from":{"source":"inputs","line":199,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": ["Face_5", "Face_4"], "post": true,"from":{"source":"inputs","line":200,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["Face_1", "3"], "post": true,"from":{"source":"inputs","line":201,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": ["Face_2"], "post": true,"from":{"source":"inputs","line":202,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan", "99999999999999999999"], "post": true,"from":{"source":"inputs","line":203,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": ["obj", "Face_4"], "post": true,"from":{"source":"inputs","line":204,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": ["Face_1", "Face_8"], "post": true,"from":{"source":"inputs","line":205,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":206,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":207,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": [" Face_1 ", "Face_1\n"], "post": true,"from":{"source":"inputs","line":208,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [null, [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":209,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], []], "ok": [], "post": true,"from":{"source":"inputs","line":210,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], null], "ok": [], "post": true,"from":{"source":"inputs","line":211,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], ""], "ok": [], "post": true,"from":{"source":"inputs","line":212,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], 0], "ok": [], "post": true,"from":{"source":"inputs","line":213,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":214,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":215,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":216,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_1", "label": ""}]], "ok": ["Face_1"], "post": true,"from":{"source":"inputs","line":217,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_2", "label": "my chip"}]], "ok": ["my chip"], "post": true,"from":{"source":"inputs","line":218,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": ["Face 9 · flat"], "post": true,"from":{"source":"inputs","line":219,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": ["Face_1", "Face_6"], "post": true,"from":{"source":"inputs","line":220,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": ["Part_2_Face_3", "b"], "post": true,"from":{"source":"inputs","line":221,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["Region_7", "the floor"], "post": true,"from":{"source":"inputs","line":222,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": ["chip 1", "chip 2", "chip 3", "chip 4", "chip 5", "chip 6", "chip 7", "chip 8", "chip 9", "chip 10", "chip 11", "chip 12", "chip 13", "chip 14", "chip 15", "chip 16", "chip 17", "chip 18", "chip 19", "chip 20"], "post": true,"from":{"source":"inputs","line":223,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": ["Face_5", "Face_4"], "post": true,"from":{"source":"inputs","line":224,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["Face_1", "3"], "post": true,"from":{"source":"inputs","line":225,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": ["Face_2"], "post": true,"from":{"source":"inputs","line":226,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan", "99999999999999999999"], "post": true,"from":{"source":"inputs","line":227,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": ["obj", "Face_4"], "post": true,"from":{"source":"inputs","line":228,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": ["Face_1", "Face_8"], "post": true,"from":{"source":"inputs","line":229,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":230,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":231,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": [" Face_1 ", "Face_1\n"], "post": true,"from":{"source":"inputs","line":232,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [[], [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":233,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], []], "ok": [], "post": true,"from":{"source":"inputs","line":234,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], null], "ok": [], "post": true,"from":{"source":"inputs","line":235,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], ""], "ok": [], "post": true,"from":{"source":"inputs","line":236,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], 0], "ok": [], "post": true,"from":{"source":"inputs","line":237,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":238,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":239,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":240,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_1", "label": ""}]], "ok": [], "post": true,"from":{"source":"inputs","line":241,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_2", "label": "my chip"}]], "ok": [], "post": true,"from":{"source":"inputs","line":242,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": ["Face 9 · flat"], "post": true,"from":{"source":"inputs","line":243,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": [], "post": true,"from":{"source":"inputs","line":244,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": ["Part_2_Face_3", "b"], "post": true,"from":{"source":"inputs","line":245,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["Region_7", "the floor"], "post": true,"from":{"source":"inputs","line":246,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": ["chip 7", "chip 8", "chip 9", "chip 10", "chip 11", "chip 12", "chip 13", "chip 14", "chip 15", "chip 16", "chip 17", "chip 18", "chip 19", "chip 20"], "post": true,"from":{"source":"inputs","line":247,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": [], "post": true,"from":{"source":"inputs","line":248,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["3"], "post": true,"from":{"source":"inputs","line":249,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": [], "post": true,"from":{"source":"inputs","line":250,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan", "99999999999999999999"], "post": true,"from":{"source":"inputs","line":251,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": [], "post": true,"from":{"source":"inputs","line":252,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": ["Face_8"], "post": true,"from":{"source":"inputs","line":253,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":254,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":255,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": [" Face_1 ", "Face_1\n"], "post": true,"from":{"source":"inputs","line":256,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6"], [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":257,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], []], "ok": [], "post": true,"from":{"source":"inputs","line":258,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], null], "ok": [], "post": true,"from":{"source":"inputs","line":259,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], ""], "ok": [], "post": true,"from":{"source":"inputs","line":260,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], 0], "ok": [], "post": true,"from":{"source":"inputs","line":261,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":262,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":263,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":264,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_1", "label": ""}]], "ok": ["Face_1"], "post": true,"from":{"source":"inputs","line":265,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_2", "label": "my chip"}]], "ok": ["my chip"], "post": true,"from":{"source":"inputs","line":266,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": ["Face 9 · flat"], "post": true,"from":{"source":"inputs","line":267,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": ["Face_1", "Face_6"], "post": true,"from":{"source":"inputs","line":268,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": [], "post": true,"from":{"source":"inputs","line":269,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["Region_7", "the floor"], "post": true,"from":{"source":"inputs","line":270,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": ["chip 1", "chip 2", "chip 3", "chip 4", "chip 5", "chip 6", "chip 7", "chip 8", "chip 9", "chip 10", "chip 11", "chip 12", "chip 13", "chip 14", "chip 15", "chip 16", "chip 17", "chip 18", "chip 19", "chip 20"], "post": true,"from":{"source":"inputs","line":271,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": ["Face_5", "Face_4"], "post": true,"from":{"source":"inputs","line":272,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["Face_1", "3"], "post": true,"from":{"source":"inputs","line":273,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": ["Face_2"], "post": true,"from":{"source":"inputs","line":274,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan", "99999999999999999999"], "post": true,"from":{"source":"inputs","line":275,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": ["obj", "Face_4"], "post": true,"from":{"source":"inputs","line":276,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": ["Face_1", "Face_8"], "post": true,"from":{"source":"inputs","line":277,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":278,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":279,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": [" Face_1 ", "Face_1\n"], "post": true,"from":{"source":"inputs","line":280,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Part_1_Face_1", "Part_2_Face_3", "Part_3_Face_1"], [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":281,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], []], "ok": [], "post": true,"from":{"source":"inputs","line":282,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], null], "ok": [], "post": true,"from":{"source":"inputs","line":283,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], ""], "ok": [], "post": true,"from":{"source":"inputs","line":284,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], 0], "ok": [], "post": true,"from":{"source":"inputs","line":285,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":286,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":287,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":288,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_1", "label": ""}]], "ok": ["Face_1"], "post": true,"from":{"source":"inputs","line":289,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_2", "label": "my chip"}]], "ok": ["my chip"], "post": true,"from":{"source":"inputs","line":290,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": ["Face 9 · flat"], "post": true,"from":{"source":"inputs","line":291,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": ["Face_1", "Face_6"], "post": true,"from":{"source":"inputs","line":292,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": ["Part_2_Face_3", "b"], "post": true,"from":{"source":"inputs","line":293,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["the floor"], "post": true,"from":{"source":"inputs","line":294,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": ["chip 1", "chip 2", "chip 3", "chip 4", "chip 5", "chip 6", "chip 7", "chip 8", "chip 9", "chip 10", "chip 11", "chip 12", "chip 13", "chip 14", "chip 15", "chip 16", "chip 17", "chip 18", "chip 19", "chip 20"], "post": true,"from":{"source":"inputs","line":295,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": ["Face_5", "Face_4"], "post": true,"from":{"source":"inputs","line":296,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["Face_1", "3"], "post": true,"from":{"source":"inputs","line":297,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": ["Face_2"], "post": true,"from":{"source":"inputs","line":298,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan", "99999999999999999999"], "post": true,"from":{"source":"inputs","line":299,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": ["obj", "Face_4"], "post": true,"from":{"source":"inputs","line":300,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": ["Face_1", "Face_8"], "post": true,"from":{"source":"inputs","line":301,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":302,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":303,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": [" Face_1 ", "Face_1\n"], "post": true,"from":{"source":"inputs","line":304,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Region_1", "Region_7"], [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":305,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], []], "ok": [], "post": true,"from":{"source":"inputs","line":306,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], null], "ok": [], "post": true,"from":{"source":"inputs","line":307,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], ""], "ok": [], "post": true,"from":{"source":"inputs","line":308,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], 0], "ok": [], "post": true,"from":{"source":"inputs","line":309,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":310,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":311,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":312,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_1", "label": ""}]], "ok": [], "post": true,"from":{"source":"inputs","line":313,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_2", "label": "my chip"}]], "ok": [], "post": true,"from":{"source":"inputs","line":314,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": ["Face 9 · flat"], "post": true,"from":{"source":"inputs","line":315,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": ["Face_6"], "post": true,"from":{"source":"inputs","line":316,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": ["Part_2_Face_3", "b"], "post": true,"from":{"source":"inputs","line":317,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["Region_7", "the floor"], "post": true,"from":{"source":"inputs","line":318,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": ["chip 3", "chip 4", "chip 5", "chip 6", "chip 7", "chip 8", "chip 9", "chip 10", "chip 11", "chip 12", "chip 13", "chip 14", "chip 15", "chip 16", "chip 17", "chip 18", "chip 19", "chip 20"], "post": true,"from":{"source":"inputs","line":319,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": ["Face_5", "Face_4"], "post": true,"from":{"source":"inputs","line":320,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["3"], "post": true,"from":{"source":"inputs","line":321,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": [], "post": true,"from":{"source":"inputs","line":322,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan", "99999999999999999999"], "post": true,"from":{"source":"inputs","line":323,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": ["obj", "Face_4"], "post": true,"from":{"source":"inputs","line":324,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": ["Face_8"], "post": true,"from":{"source":"inputs","line":325,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":326,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":327,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": [" Face_1 ", "Face_1\n"], "post": true,"from":{"source":"inputs","line":328,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_1", "Face_2"], [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":329,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], []], "ok": [], "post": true,"from":{"source":"inputs","line":330,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], null], "ok": [], "post": true,"from":{"source":"inputs","line":331,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], ""], "ok": [], "post": true,"from":{"source":"inputs","line":332,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], 0], "ok": [], "post": true,"from":{"source":"inputs","line":333,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":334,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":335,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":336,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_1", "label": ""}]], "ok": ["Face_1"], "post": true,"from":{"source":"inputs","line":337,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_2", "label": "my chip"}]], "ok": ["my chip"], "post": true,"from":{"source":"inputs","line":338,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": ["Face 9 · flat"], "post": true,"from":{"source":"inputs","line":339,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": ["Face_1", "Face_6"], "post": true,"from":{"source":"inputs","line":340,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": ["Part_2_Face_3", "b"], "post": true,"from":{"source":"inputs","line":341,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["Region_7", "the floor"], "post": true,"from":{"source":"inputs","line":342,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": ["chip 1", "chip 2", "chip 3", "chip 4", "chip 5", "chip 6", "chip 7", "chip 8", "chip 9", "chip 10", "chip 11", "chip 12", "chip 13", "chip 14", "chip 15", "chip 16", "chip 17", "chip 18", "chip 19", "chip 20"], "post": true,"from":{"source":"inputs","line":343,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": ["Face_5", "Face_4"], "post": true,"from":{"source":"inputs","line":344,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["Face_1", "3"], "post": true,"from":{"source":"inputs","line":345,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": ["Face_2"], "post": true,"from":{"source":"inputs","line":346,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan", "99999999999999999999"], "post": true,"from":{"source":"inputs","line":347,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": ["obj", "Face_4"], "post": true,"from":{"source":"inputs","line":348,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": ["Face_1", "Face_8"], "post": true,"from":{"source":"inputs","line":349,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":350,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":351,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": ["Face_1\n"], "post": true,"from":{"source":"inputs","line":352,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Wärme", " Face_1 ", ""], [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":353,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], []], "ok": [], "post": true,"from":{"source":"inputs","line":354,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], null], "ok": [], "post": true,"from":{"source":"inputs","line":355,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], ""], "ok": [], "post": true,"from":{"source":"inputs","line":356,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], 0], "ok": [], "post": true,"from":{"source":"inputs","line":357,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":358,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], "Face_1"], "ok": [], "post": true,"from":{"source":"inputs","line":359,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], {"id": "Face_1"}], "ok": [], "post": true,"from":{"source":"inputs","line":360,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_1", "label": ""}]], "ok": [], "post": true,"from":{"source":"inputs","line":361,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_2", "label": "my chip"}]], "ok": [], "post": true,"from":{"source":"inputs","line":362,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_9", "label": "Face 9 · flat"}]], "ok": [], "post": true,"from":{"source":"inputs","line":363,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_1", "label": ""}, {"id": "Face_1", "label": "again"}, {"id": "Face_6", "label": ""}]], "ok": [], "post": true,"from":{"source":"inputs","line":364,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Part_2_Face_3", "label": ""}, {"id": "Part_1_Face_1", "label": "b"}]], "ok": ["Part_2_Face_3", "b"], "post": true,"from":{"source":"inputs","line":365,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Region_7", "label": ""}, {"id": "Region_2", "label": "the floor"}]], "ok": ["Region_7", "the floor"], "post": true,"from":{"source":"inputs","line":366,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_1", "label": "chip 1"}, {"id": "Face_2", "label": "chip 2"}, {"id": "Face_3", "label": "chip 3"}, {"id": "Face_4", "label": "chip 4"}, {"id": "Face_5", "label": "chip 5"}, {"id": "Face_6", "label": "chip 6"}, {"id": "Face_7", "label": "chip 7"}, {"id": "Face_8", "label": "chip 8"}, {"id": "Face_9", "label": "chip 9"}, {"id": "Face_10", "label": "chip 10"}, {"id": "Face_11", "label": "chip 11"}, {"id": "Face_12", "label": "chip 12"}, {"id": "Face_13", "label": "chip 13"}, {"id": "Face_14", "label": "chip 14"}, {"id": "Face_15", "label": "chip 15"}, {"id": "Face_16", "label": "chip 16"}, {"id": "Face_17", "label": "chip 17"}, {"id": "Face_18", "label": "chip 18"}, {"id": "Face_19", "label": "chip 19"}, {"id": "Face_20", "label": "chip 20"}, {"id": "Face_21", "label": "chip 21"}, {"id": "Face_22", "label": "chip 22"}, {"id": "Face_23", "label": "chip 23"}, {"id": "Face_24", "label": "chip 24"}, {"id": "Face_25", "label": "chip 25"}, {"id": "Face_26", "label": "chip 26"}, {"id": "Face_27", "label": "chip 27"}, {"id": "Face_28", "label": "chip 28"}, {"id": "Face_29", "label": "chip 29"}]], "ok": [], "post": true,"from":{"source":"inputs","line":367,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_5", "label": ""}, {"id": "Face_4", "label": ""}]], "ok": [], "post": true,"from":{"source":"inputs","line":368,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_1"}, "Face_2", 5, null, {"label": "no id"}, {"id": null, "label": "x"}, {"id": 3, "label": null}]], "ok": ["3"], "post": true,"from":{"source":"inputs","line":369,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "Face_2", "label": 0}, {"id": "", "label": "empty"}, {"id": 0, "label": "zero"}, {"id": false}]], "ok": [], "post": true,"from":{"source":"inputs","line":370,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": 2.5, "label": [1, 2]}, {"id": {"a": 1}, "label": {"$num": "NaN"}}, {"id": "Face_7", "label": {"$int": "99999999999999999999"}}]], "ok": ["[1, 2]", "nan"], "post": true,"from":{"source":"inputs","line":371,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"$object": {"id": "Face_3", "label": "obj"}}, {"$dict": [[1, "x"], ["id", "Face_4"]]}, {"$tuple": ["Face_1"]}]], "ok": [], "post": true,"from":{"source":"inputs","line":372,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], {"$tuple": [{"id": "Face_1", "label": ""}, {"id": "Face_8", "label": ""}]}], "ok": [], "post": true,"from":{"source":"inputs","line":373,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], {"$set": ["Face_1"]}], "ok": [], "post": true,"from":{"source":"inputs","line":374,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], {"id": "Face_1", "label": "dict iterated"}], "ok": [], "post": true,"from":{"source":"inputs","line":375,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": " Face_1 ", "label": ""}, {"id": "Face_1\n", "label": ""}]], "ok": [" Face_1 ", "Face_1\n"], "post": true,"from":{"source":"inputs","line":376,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "dropped_data", "args": [["Face_1", "Face_2", "Face_3", "Face_4", "Face_5", "Face_6", "Face_7", "Face_8", "Face_9", "Face_10", "Face_11", "Face_12", "Face_13", "Face_14", "Face_15", "Face_16", "Face_17", "Face_18", "Face_19", "Face_20", "Face_21", "Face_22", "Face_23", "Face_24", "Face_25", "Face_26", "Face_27", "Face_28", "Face_29", "Face_30", "Face_31", "Face_32", "Face_33", "Face_34", "Face_35", "Face_36", "Face_37", "Face_38", "Face_39"], [{"id": "é", "label": "ü"}, {"id": "😀", "label": ""}]], "ok": ["ü", "😀"], "post": true,"from":{"source":"inputs","line":377,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [[]], "ok": "A picked face is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":378,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["Face 1"]], "ok": "Face 1 is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":379,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["a", "b"]], "ok": "a, b are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":380,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["a", "b", "c"]], "ok": "a, b, c are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":381,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["a", "b", "c", "d"]], "ok": "a, b, c and 1 more are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":382,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["a", "b", "c", "d", "e", "f"]], "ok": "a, b, c and 3 more are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":383,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["", ""]], "ok": "A picked face is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":384,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["", "x"]], "ok": "x is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":385,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [[5, null, "z"]], "ok": "5, None, z are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":386,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [["Wärme ✓", "Wärme ✓", "Wärme ✓"]], "ok": "Wärme ✓, Wärme ✓, Wärme ✓ are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":387,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [[""]], "ok": "A picked face is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":388,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [[0]], "ok": "0 is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":389,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [null], "error": "TypeError: 'NoneType' object is not iterable", "post": true,"from":{"source":"inputs","line":390,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":391,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": ["abc"], "ok": "a, b, c are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":392,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [""], "ok": "A picked face is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":393,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [{"a": 1}], "ok": "a is not on the model. Click the face on the model again, then send.", "post": true,"from":{"source":"inputs","line":394,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [{"$tuple": ["x", "y"]}], "ok": "x, y are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":395,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [[1.5, true, [1]]], "ok": "1.5, True, [1] are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":396,"file":"rust/face-reads-rs/inputs.jsonl"}}
+{"fn": "refused_line", "args": [[{"$num": "NaN"}, {"$int": "123456789012345678901"}]], "ok": "nan, 123456789012345678901 are not on the model. Click the faces on the model again, then send.", "post": true,"from":{"source":"inputs","line":397,"file":"rust/face-reads-rs/inputs.jsonl"}}

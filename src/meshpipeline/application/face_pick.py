@@ -14,13 +14,19 @@ import uuid
 from collections import OrderedDict
 from pathlib import Path
 
+from meshpipeline.application.face_reads import (  # noqa: F401 - (split out, text unchanged; kept at these names)
+    FACT_KEY,
+    MAX_PICKS,
+    OBJECT_NAME,
+    early_name,
+    refused,
+    scale_of,
+    verified,
+    which_map,
+)
+
 logger = logging.getLogger(__name__)
 
-#: The check's facts key that says a face map is kept: {"token", "faces", "triangles", "basis"}.
-FACT_KEY = "face_map"
-OBJECT_NAME = "faces.npz"
-#: Picks allowed on one message or note.
-MAX_PICKS = 20
 _CACHE_SIZE = 4
 _cache: OrderedDict = OrderedDict()
 _lock = threading.Lock()
@@ -29,13 +35,6 @@ _lock = threading.Lock()
 def object_key(session_id: str, name: str = OBJECT_NAME) -> str:
     from meshpipeline.application.geometry_check import check_object_key
     return check_object_key(str(session_id), name)
-
-
-def early_name(sha256: str) -> str:
-    """NOTE-17b (render first, 11 Dec): the file the scout keeps the face map of an upload under, before any naming -
-    named by the upload's own digest, so a map is only ever read for the bytes it was built from. "" with no digest."""
-    sha = str(sha256 or "")
-    return f"faces_{sha[:16]}.npz" if len(sha) >= 16 else ""
 
 
 def erasure_keys(session_id: str, scout: dict | None) -> list[str]:
@@ -89,19 +88,11 @@ def current(session_id: str):
 
     stored = read_check(str(session_id)) or {}
     facts = stored.get("facts") or {}
-    kept = facts.get(FACT_KEY)
-    if isinstance(kept, dict) and kept.get("token"):
-        fm = _load(str(session_id), str(kept["token"]))
-    else:
-        # NOTE-17b (render first): no naming yet - the part is on screen and nothing was said. The scout kept the
-        # upload's face map by itself, so a click picks a face before the first word
-        name = early_name(str((stored.get("source") or {}).get("sha256") or "")) \
-            if isinstance(stored.get("source"), dict) else ""
-        fm = _load(str(session_id), name, name) if name else None
+    got = which_map(stored)
+    fm = _load(str(session_id), *got) if got else None
     if fm is None:
         return None, 1.0
-    now = float(facts.get("scale_to_m") or fm.scale_to_m or 1.0)
-    return fm, (now / fm.scale_to_m if fm.scale_to_m > 0 else 1.0)
+    return fm, scale_of(facts, fm)
 
 
 def part_names(session_id: str) -> dict[str, str]:
@@ -177,31 +168,6 @@ def face_among(session_id: str, point_m, names) -> dict | None:
 def verify(session_id: str, faces: list) -> tuple[list[dict], list[str]]:
     """The picked faces sent with a message or note, re-read against the session's face map: (kept, dropped labels).
     Kept faces carry the map's own label and signature (the client's words are never trusted for either)."""
-    from meshpipeline.cad import face_map as FM
-
     fm, scale = current(session_id)
-    kept: list[dict] = []
-    dropped: list[str] = []
-    seen: set[str] = set()
     names = part_names(session_id) if fm is not None and any("_Face_" in n for n in fm.names[:1]) else {}
-    for f in list(faces or [])[:MAX_PICKS]:
-        fid = str((f or {}).get("id") or "") if isinstance(f, dict) else str(getattr(f, "id", "") or "")
-        said = str((f or {}).get("label") or fid) if isinstance(f, dict) else str(getattr(f, "label", "") or fid)
-        if not fid or fid in seen:
-            continue
-        seen.add(fid)
-        if fm is None or fid not in fm.names:
-            dropped.append(said)
-            continue
-        k = fm.names.index(fid)
-        kept.append({"id": fid, "label": FM.label(fm, k, names), "sig": FM.signature(fm, k, scale=scale)})
-    return kept, dropped
-
-
-def refused(dropped: list[str]) -> str:
-    """The one plain line a message or note is refused with when a face picked with it is not on the model."""
-    names = [str(d) for d in dropped if str(d)] or ["A picked face"]
-    shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
-    if len(names) == 1:
-        return f"{shown} is not on the model. Click the face on the model again, then send."
-    return f"{shown} are not on the model. Click the faces on the model again, then send."
+    return verified(fm, scale, names, faces)

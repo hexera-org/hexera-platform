@@ -1,11 +1,12 @@
 {
   "unit": "src/meshpipeline/api/v1/upload.py",
-  "files": 36,
-  "fingerprint": "f1f4bad11d4b8390",
+  "files": 37,
+  "fingerprint": "7005c7b70ee04a39",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/api/__init__.py": "c2a4ba353236ba3096d58bd2e25c8951c83a598639bc4b39f4ede268adb57fc6",
-    "src/meshpipeline/api/security.py": "8f5bc892e320704919b8d80e55ee3b530e19ce156ede0c44cd8ae658aa713658",
+    "src/meshpipeline/api/bearer.py": "451371695d0572be7adaf9a49997bee593eb8e9cf1a708344445447ff0516e2b",
+    "src/meshpipeline/api/security.py": "6fa323c6a526e0bcd23166e3b2894505cb61ce87856263195d94870d86b531a7",
     "src/meshpipeline/api/v1/__init__.py": "913cbf0ce49935fb3477132b7db7c6d940dabf80a7944e7a25e65d7fc0532860",
     "src/meshpipeline/api/v1/upload.py": "1030b7faf07771dca15fa5df5f0b2d6aaf0800099ddfecf0ae09cfe8a95f8bd2",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -79,6 +80,7 @@
   "ran": [
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/api/__init__.py",
+    "src/meshpipeline/api/bearer.py",
     "src/meshpipeline/api/security.py",
     "src/meshpipeline/api/v1/__init__.py",
     "src/meshpipeline/application/__init__.py",

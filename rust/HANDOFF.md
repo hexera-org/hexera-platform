@@ -62,7 +62,10 @@ step at a time through `rust/capped.sh`).
      added build_ledger_record.engine_words (ported; every build the API returns carries it).
   2. The geometry service (ADR-012, accepted): served by runtime/geometry_service.py, called by rust/app/src/geometry.rs,
      each function checked against the in-process call by check_geometry_service.sh (48 requests). Done: face_at and
-     face_among (both faces/at routes), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view
+     face_among (both faces/at routes; they stay on the service on measured grounds: under forced
+     `OPENBLAS_CORETYPE` the normal-weighted `face_at` changes its answer between kernels on edge clicks, 101 of 4000
+     Sandybridge vs Haswell and 9 Haswell vs SkylakeX, so Python itself differs across machines; without a normal it is
+     kernel-independent, a candidate for a later port; check_face_map_read.sh proves the Rust face map reader), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view
      ("Your model", GET .../check/model), upload finalize (upload_evidence: the stored object read back and checked
      by the service in its own staging, then start_scout; Rust keeps the intent, the store stat, the adopt transaction
      and the greeting; check_upload_finalize.sh: 25 steps with real STEP/STL files, rows, objects, markers and Celery

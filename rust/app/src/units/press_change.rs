@@ -11,11 +11,13 @@
 //!   run's own (`_finished_parent`: not this tenant's, cancelled, not finished), the run's conversation no longer kept
 //!   on a run that is Opus's (`CHAT_GONE`, nothing asked), and on this session's conversation the send-back as a press
 //!   (send_back.rs `press_reply`: no words written in the person's name, Opus asked with the card's words told as what
-//!   was sent); then `CR.started` with `change_of` the run it was sent on.
+//!   was sent; its marks, when the session's face map is gone - face_map.rs `gone` - each said untied); then
+//!   `CR.started` with `change_of` the run it was sent on. Marks past `DISPUTE_MAX_FLAGS` are refused in plain words.
 //!
 //! Python's, decided before anything is counted or written (`foreseen`, reads only): a card's data of another shape;
 //! notes that are not a list or whose words `change_words` cannot make; a body pydantic converts or refuses, or one with
-//! marks (tied to the upload's faces from the face map: `_tied_marks`); a run id not in its plain form (`uuid.UUID` reads
+//! marks on a session whose face map is kept or only Python reads (they are tied to the upload's faces from it,
+//! `_tied_marks`, and the faces go with Opus's turn: opus_turn.rs `ask_as` takes no faces yet); a run id not in its plain form (`uuid.UUID` reads
 //! it, `PressOut.change_of` converts it) or one only `uuid.UUID` reads; a run with two conversations, or whose
 //! conversation is another part's (the turn would go there), or whose part Opus does not own (the kept route's change
 //! or second look: `change_reply.written`'s model call, the operation key, the child job and its dispatch), or whose
@@ -29,7 +31,7 @@
 use serde_json::{Value, json};
 use sqlx::Row;
 
-use super::super::super::message_runs::{opus_turn, send_back};
+use super::super::super::message_runs::{face_map, opus_turn, send_back};
 use super::super::{Owner, Session, owner_of};
 use super::press_start::{self, Outcome};
 use super::{Pressing, plain_uuid};
@@ -64,6 +66,8 @@ enum Plan {
     SendBack {
         of_job: String,
         comment: String,
+        /// the marks, as `model_dump(exclude_none=True)` gives them
+        flags: Vec<Value>,
         mode: &'static str,
     },
 }
@@ -81,21 +85,28 @@ fn data_of(row: &Value) -> Option<serde_json::Map<String, Value>> {
     }
 }
 
-/// `DisputeIn.model_validate(body)` of a body with no mark: (comment, mode) when pydantic takes it as it is - a dict
-/// whose `flags` is absent or `[]` and whose `comment` and `mode` are absent or texts; None for anything else.
-fn body_of(body: &Value) -> Option<(String, String)> {
+/// `DisputeIn.model_validate(body)`: (comment, mode, the marks dumped) when pydantic takes it as it is - a dict whose
+/// `flags` is absent or a list of marks it takes as they are (dispute_read.rs `flag_ok`), and whose `comment` and
+/// `mode` are absent or texts, and not accepting with marks; None for anything else.
+fn body_of(body: &Value) -> Option<(String, String, Vec<Value>)> {
+    use crate::units::run_owner::dispute_read::{dumped, flag_ok};
     let m = crate::stored_json::dict(body)?;
-    match m.get("flags") {
-        None => {}
-        Some(Value::Array(a)) if a.is_empty() => {}
+    let flags = match m.get("flags") {
+        None => Vec::new(),
+        Some(Value::Array(a)) if a.iter().all(flag_ok) => a.iter().map(dumped).collect(),
         Some(_) => return None,
-    }
+    };
     let text = |name: &str, default: &str| match m.get(name) {
         None => Some(default.to_owned()),
         Some(Value::String(s)) => Some(s.clone()),
         Some(_) => None,
     };
-    Some((text("comment", "")?, text("mode", "rebuild")?))
+    let mode = text("mode", "rebuild")?;
+    // (`_accept_carries_no_rebuild_flags`: accepting with marks is refused by the model - Python's)
+    if mode == "accept" && !flags.is_empty() {
+        return None;
+    }
+    Some((text("comment", "")?, mode, flags))
 }
 
 /// The start of the claimed change card, read only (`p`: the caller, for the run's tenant scope).
@@ -167,11 +178,20 @@ async fn sent_back(
             _ => Plan::Handover,
         });
     }
-    let Some((comment, mode)) = body_of(&data["body"]) else {
+    let Some((comment, mode, flags)) = body_of(&data["body"]) else {
         return Ok(Plan::Handover);
     };
-    if py_compat::strip(&comment).is_empty() {
+    if flags.is_empty() && py_compat::strip(&comment).is_empty() {
         return Ok(Plan::Refused(failed(EMPTY)?));
+    }
+    // `polcfg.DISPUTE_MAX_FLAGS`, read at import: a value int() refuses stops Python's start, so it is Python's
+    let Ok(max_flags) = crate::python_api::int_env("DISPUTE_MAX_FLAGS", "20") else {
+        return Ok(Plan::Handover);
+    };
+    if i64::try_from(flags.len()).unwrap_or(i64::MAX) > max_flags {
+        return Ok(Plan::Refused(failed(&format!(
+            "Too many flagged regions (max {max_flags})"
+        ))?));
     }
     let mode = if mode == "accept" {
         "accept"
@@ -261,16 +281,18 @@ async fn sent_back(
         });
     };
     // (the turn goes to the run's own conversation: another part's is Python's)
-    if kept != sid
-        || send_back::press_fits(sid, &sid.hyphenated().to_string())
-            .await?
-            .is_none()
-    {
+    let sid_text = sid.hyphenated().to_string();
+    if kept != sid || send_back::press_fits(sid, &sid_text).await?.is_none() {
+        return Ok(Plan::Handover);
+    }
+    // (`_tied_marks`: marks only when the face map is gone; a kept map ties them - Python's)
+    if !flags.is_empty() && face_map::gone(&sid_text).await? != Some(true) {
         return Ok(Plan::Handover);
     }
     Ok(Plan::SendBack {
         of_job,
         comment,
+        flags,
         mode,
     })
 }
@@ -336,13 +358,19 @@ pub(super) async fn start(
         Plan::SendBack {
             of_job,
             comment,
+            flags,
             mode,
         } => {
             // (`_to_opus` reads the session again: one that reads otherwise now, nothing written yet, is Python's)
             let Some((held, owner)) = send_back::press_fits(sid, sid_text).await? else {
                 return Ok(Outcome::Handover);
             };
-            match send_back::press_reply(p, sid, &held, &owner, &comment, mode, &of_job).await {
+            if !flags.is_empty() && face_map::gone(sid_text).await? != Some(true) {
+                return Ok(Outcome::Handover);
+            }
+            match send_back::press_reply(p, sid, &held, &owner, &comment, &flags, mode, &of_job)
+                .await
+            {
                 Ok(reply) => json!({"reply": reply, "job_id": null, "change_of": of_job}),
                 Err(e) => {
                     eprintln!(

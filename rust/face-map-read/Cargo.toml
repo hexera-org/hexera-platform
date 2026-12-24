@@ -1,0 +1,17 @@
+[package]
+name = "face-map-read"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "A stored face map (cad/face_map.to_bytes's archive) read as cad/face_map.from_bytes reads it; checked against it by rust/tools/check_face_map_read.sh"
+
+[dependencies]
+# raw deflate as zlib inflates a member (CPython's zipfile), and the CRC-32 it checks
+flate2 = { version = "1", default-features = false, features = ["zlib"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace]

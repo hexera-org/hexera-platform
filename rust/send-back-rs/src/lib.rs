@@ -100,6 +100,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             "meshpipeline.application.change_request",
             "meshpipeline.cad.face_map",
             "types",
+            "typing",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
         /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
@@ -350,6 +351,7 @@ fn error(message: String) -> PyErr {
         "meshpipeline.application.change_request",
         "meshpipeline.cad.face_map",
         "types",
+        "typing",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
     /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
@@ -612,6 +614,34 @@ fn send_back_told_py(
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn send_back_lost_told_inner(
+    comment: String,
+    flags: Bound<'_, PyAny>,
+    mode: String,
+    of_job: String,
+    pressed: bool,
+) -> Result<serde_json::Value, String> {
+    let flags: serde_json::Value = crate::pyconv::FromPy::from_py(&flags)?;
+    let out = port::send_back_lost_told(comment, flags, mode, of_job, pressed)?;
+    Ok(out)
+}
+
+/// `send_back_lost_told`.
+#[pyfunction]
+#[pyo3(name = "send_back_lost_told", signature = (comment, flags, mode, of_job, pressed=false))]
+fn send_back_lost_told_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_comment)] comment: String,
+    flags: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::py_str::one_mode)] mode: String,
+    #[pyo3(from_py_with = crate::py_str::one_of_job)] of_job: String,
+    pressed: bool,
+) -> PyResult<Py<PyAny>> {
+    send_back_lost_told_inner(comment, flags, mode, of_job, pressed)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn last_run_minutes_inner(
     created_us: Option<i64>,
     started_us: Option<i64>,
@@ -640,6 +670,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::send_back_told_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::send_back_lost_told_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::last_run_minutes_py, m)?)?;
     Ok(())
 }

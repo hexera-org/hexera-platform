@@ -26,6 +26,12 @@
 # talk messages queued (the envelope as kombu writes it, random ids blanked, the body decoded); the conversation's
 # line of turns (talk_order); and what was pushed on the part's channel. Every model provider is
 # rust/tools/fake_models.py (a 500 for anything), so no request leaves the machine.
+# A share of the send-backs (MARKS, default 0.3) carries marks (with words, or none: then a turn nobody typed), each with
+# what the screen puts on it (words, a button, a size, its normal, faces picked on the finished mesh), and the session's
+# face map seeded as the product keeps it (rust/tools/seed_face_map.py: the check's token and faces.npz, the scout's early
+# map, a map named whose object is gone, none, bytes cut off, a map of another dtype, a unit only Python reads): with no
+# face map kept every mark is said untied (Rust answers), with one the marks are tied by Python. Tallied by what was
+# seeded and who answered.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -71,6 +77,9 @@ sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the develo
 import asyncpg
 import redis
 from minio import Minio
+
+sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
+from seed_face_map import dumps, picked, seeded as seed_map  # noqa: E402
 
 ROOT = os.environ["ROOT"]
 ORG_A, ORG_B = "0a000000-0000-4000-8000-000000000001", "0b000000-0000-4000-8000-000000000001"
@@ -282,14 +291,29 @@ def sb_times():
     return created, started, ended
 
 
-def sb_body():
+def a_mark(names):
+    """A mark as the screen sends it: where, how big, and what was put on it."""
+    f = {"x": r.choice([1.5, 0, -0.02, 12]), "y": r.uniform(-0.05, 0.05), "z": r.choice([2, 0.004])}
+    for k, pool in (("span", [0.012, 4.0, 0]), ("patch", ["", "Face_3", "Mid_2"]),
+                    ("note", ["", "finer here", "  two   spaced \u3000 words ", "é ✓", "a\u0000b"]),
+                    ("normal", [[0.0, 0.0, 1.0], [0, 1, 0]]), ("faces", [None, []] + [picked(r, names, most=3)] * 3),
+                    ("ask", ["finer", "coarser", "size", "quality", "layers", "look"]),
+                    ("size_mm", [0.5, 2, 1e6, 1.25, 1000000])):
+        if r.random() < 0.4:
+            f[k] = r.choice(pool)
+    return f
+
+
+def sb_body(names=()):
     b = {}
-    if r.random() < 0.12:
+    if names:
+        b["flags"] = [a_mark(names) for _ in range(r.choice([1, 1, 2, 3, 21]))]
+    elif r.random() < 0.12:
         b["flags"] = [{"x": 1.5, "y": 0, "z": 2, **({"note": "finer here"} if r.random() < 0.5 else {})}
                       for _ in range(r.choice([1, 2]))]
     elif r.random() < 0.3:
         b["flags"] = []
-    b["comment"] = r.choice(WORDS)
+    b["comment"] = r.choice(WORDS + ["", "", " "] if names else WORDS)
     if r.random() < 0.7:
         b["mode"] = r.choice(["rebuild", "accept", "accept", "other"])
     if b.get("mode") == "accept" and b.get("flags"):
@@ -463,7 +487,20 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
     job = r.choice(JOBS)
     case = sb_case(job)
     sid = case["sb"]["sid"]
-    body = sb_body()
+    fm_what = None
+    if r.random() < float(e.get("MARKS", "0.3")):
+        # marks, and the session's face map as the product keeps it
+        objs = case["sb"]["objs"]
+        try:
+            check = json.loads(objs["geometry_check/scout.json"])
+        except (KeyError, ValueError):
+            check = None
+        check, fobjs, names, fm_what = seed_map(r, check if isinstance(check, dict) else None)
+        objs["geometry_check/scout.json"] = dumps(check)
+        objs.update({f"geometry_check/{k}": v for k, v in fobjs.items() if v is not None})
+        body = sb_body(names)
+    else:
+        body = sb_body()
     seeded = set(KEY.findall(" ".join(case["sb"]["objs"]) + " " + " ".join(
         v.decode("utf-8", "replace") for v in case["sb"]["objs"].values())))
     got = []
@@ -478,6 +515,9 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
     (pa, pp, pl, pj, _), (ra, rp, rl, rj, by_rust) = got
     k = f"send-back: Rust answered {ra[0]}" if by_rust else f"send-back: Python answered {pa[0]}"
     rust[k] = rust.get(k, 0) + 1
+    if fm_what:
+        k2 = f"{k} with marks ({fm_what})"
+        rust[k2] = rust.get(k2, 0) + 1
     if not by_rust:
         if pa[0] == 202:
             # why Python answered: the kept route's kind, marks, a colleague's conversation, messages no list, or else

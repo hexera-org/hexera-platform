@@ -12,22 +12,27 @@ fn strip(s: &str) -> &str {
     s.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
-/// `_send_back_words(comment, [], [], mode=mode, of_job=of_job, marks_lost=False, pressed=pressed)`: (the words as
-/// typed, the facts told with them), as `{"$tuple": [typed, told]}`.
-pub fn send_back_told(
-    comment: String,
-    mode: String,
-    of_job: String,
+/// `_send_back_words(comment, flags, marks, mode=mode, of_job=of_job, marks_lost=..., pressed=pressed)` with no mark
+/// tied: (the words as typed, the head and the words or what stands for them), `n` being `len(flags)`.
+fn head_lines(
+    comment: &str,
+    n: usize,
+    mode: &str,
+    of_job: &str,
     pressed: bool,
-) -> Result<Value, String> {
-    // (no flags: `n` is 0, so neither the marks' count nor a line per mark)
+) -> (String, Vec<String>) {
     let mut head = if mode == "accept" {
         format!(
             "[Sent on the delivered mesh (run {of_job}) from its box \"Is this mesh good enough for your study?\" \
              (shown when the mesh was held back): they say why it is good enough for them. Their words:]"
         )
     } else {
-        format!("[Sent back on the delivered mesh (run {of_job}). Their words:]")
+        let marks = match n {
+            0 => String::new(),
+            1 => ", with 1 mark on it".to_owned(),
+            n => format!(", with {n} marks on it"),
+        };
+        format!("[Sent back on the delivered mesh (run {of_job}){marks}. Their words:]")
     };
     if pressed {
         head = format!(
@@ -35,9 +40,9 @@ pub fn send_back_told(
              itself. What the card held follows.]\n{head}"
         );
     }
-    let typed = if pressed { "" } else { strip(&comment) };
+    let typed = if pressed { "" } else { strip(comment) };
     let lines = if typed.is_empty() {
-        let held = strip(&comment);
+        let held = strip(comment);
         vec![
             head,
             (if held.is_empty() {
@@ -53,6 +58,71 @@ pub fn send_back_told(
             " Their words are this turn's message; the marks follow.]",
         )]
     };
+    (typed.to_owned(), lines)
+}
+
+/// `_send_back_words(comment, [], [], mode=mode, of_job=of_job, marks_lost=False, pressed=pressed)`: (the words as
+/// typed, the facts told with them), as `{"$tuple": [typed, told]}`.
+pub fn send_back_told(
+    comment: String,
+    mode: String,
+    of_job: String,
+    pressed: bool,
+) -> Result<Value, String> {
+    let (typed, lines) = head_lines(&comment, 0, &mode, &of_job, pressed);
+    Ok(json!({ "$tuple": [typed, lines.join("\n")] }))
+}
+
+/// `_send_back_words(comment, flags, [], mode=mode, of_job=of_job, marks_lost=True, pressed=pressed)`: each mark said
+/// untied, the face list being gone, with its own words, its button and the size typed beside it.
+pub fn send_back_lost_told(
+    comment: String,
+    flags: Value,
+    mode: String,
+    of_job: String,
+    pressed: bool,
+) -> Result<Value, String> {
+    use turn_rs::port::dicts::{iterate, py_type};
+    use turn_rs::port::{at, general, joined, py_str};
+    // `len(flags)`, then `enumerate(flags, 1)`
+    let n = match (turn_rs::port::dicts::marker(&flags), &flags) {
+        (None, Value::String(s)) => Some(s.chars().count()),
+        _ => iterate(&flags).map(|items| items.len()),
+    };
+    let n = n.ok_or_else(|| {
+        format!(
+            "TypeError: object of type '{}' has no len()",
+            py_type(&flags)
+        )
+    })?;
+    let (typed, mut lines) = head_lines(&comment, n, &mode, &of_job, pressed);
+    for (i, f) in iterate(&flags).unwrap_or_default().iter().enumerate() {
+        let mut put = Vec::new();
+        let note = at(f, "note")?;
+        if vocabulary_rs::port::truthy(&note) {
+            put.push(format!(
+                "their words there: \"{}\"",
+                joined(&py_str(&note)?)
+            ));
+        }
+        let ask = at(f, "ask")?;
+        if vocabulary_rs::port::truthy(&ask) {
+            put.push(format!("button: {}", py_str(&ask)?));
+        }
+        let size = at(f, "size_mm")?;
+        if vocabulary_rs::port::truthy(&size) {
+            put.push(format!("size typed: {} mm", general(&size)?));
+        }
+        let tail = if put.is_empty() {
+            String::new()
+        } else {
+            format!("; {}", put.join("; "))
+        };
+        lines.push(format!(
+            "Mark {} not tied to a face (the upload's face list is no longer kept){tail}",
+            i + 1
+        ));
+    }
     Ok(json!({ "$tuple": [typed, lines.join("\n")] }))
 }
 

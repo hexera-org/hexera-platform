@@ -25,6 +25,10 @@
 # marker asked, withdrawn or late; the workers' heartbeats fresh, stale, ended or from an earlier attempt; the
 # confirmation; values of the wrong type; times a few seconds to a day old), each round tallied by what
 # application/check_hold.bookkeeping_due decides over what was seeded.
+# A share of the rounds (FACES, default 0.2) carries faces picked on the model (on the session's face map, not on it,
+# twice; rust/tools/seed_face_map.py): the session's face map seeded as the product keeps it (the check's token and
+# faces.npz, the scout's early map by the upload's digest, a map named whose object is gone, none, bytes cut off, a map of
+# another dtype, a unit only Python reads), each round tallied by what was seeded and how it was answered.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -53,11 +57,12 @@ done
 "$ROOT/rust/tools/db_reset.sh"
 rm -f "$FALLBACKS"
 cd "$ROOT"
-"$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/om-fake.log" 2>&1 & FK=$!
-"$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/om-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" "$ROOT/rust/app/target/debug/run_api" >"$LOGS/om-rust.log" 2>&1 & RS=$!
+# each server in a process group of its own (run_api.sh starts Python as a child): the trap ends the whole group
+setsid "$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/om-fake.log" 2>&1 & FK=$!
+setsid "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/om-python.log" 2>&1 & PY=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" setsid "$ROOT/rust/app/target/debug/run_api" >"$LOGS/om-rust.log" 2>&1 & RS=$!
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill $FK $PY $RS 2>/dev/null || true; rm -f "$OM_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'kill -TERM -- -$FK -$PY -$RS 2>/dev/null || true; sleep 1; kill -KILL -- -$FK -$PY -$RS 2>/dev/null || true; rm -f "$OM_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
 for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE") 2>/dev/null && break; sleep 0.1; done
 
@@ -67,6 +72,9 @@ sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the develo
 import asyncpg
 import redis
 from minio import Minio
+
+sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
+from seed_face_map import dumps, picked, seeded as seed_map  # noqa: E402
 
 e = os.environ
 store = Minio(e.get("MINIO_ENDPOINT", "localhost:9000"), access_key=e.get("MINIO_ACCESS_KEY", "minioadmin"),
@@ -338,9 +346,14 @@ CONTEXTS = [{"build": 3, "step": "mesh"}, {"build": 3, "step": "mesh"},
             {"study": "\u2028line\u0085next ", "version": "v\u00a02"}]
 
 
-def body_of(sid):
+def body_of(sid, faces=None):
     words = r.choice(WORDS + ["x" * 1500, ("long words " * 120).strip(), "a\u0000b", "quote ' and \\ backslash"])
     b = {"session_id": sid, "content": words}
+    if faces is not None:
+        b["faces"] = faces
+        if r.random() < 0.3:
+            b["content"] = r.choice(["", " "])
+        return json.dumps(b, ensure_ascii=r.random() < 0.5).encode()
     pick = r.random()
     if pick < 0.08:
         b["context"] = {}
@@ -380,6 +393,21 @@ def bookkeeping(objs):
 
 
 KEY = re.compile(r"[0-9a-f]{32}")
+
+
+def counts():
+    return {k.decode(): int(Q.get(k) or 0) for k in Q.scan_iter(f"{PREFIX}rl:*")}
+
+
+def counted_since(before):
+    """How the rate-limit counts changed since `before`, the minute's digits aside."""
+    after, out = counts(), {}
+    for k in after:  # (a key that went meanwhile is last minute's, expired)
+        d = after[k] - before.get(k, 0)
+        if d:
+            name = re.sub(r"\d{6,}", "<minute>", k)
+            out[name] = out.get(name, 0) + d
+    return out
 
 
 def blank(text, keys):
@@ -488,13 +516,27 @@ async def main():
         early = r.random() < float(e.get("EARLY", "0.4"))
         plan_step = not early and r.random() < 0.8
         row = session_row(plan_step, early)
-        objs, body = store_seed(sid, plan_step, early, row["purpose"]), body_of(sid)
+        objs, fm_what = store_seed(sid, plan_step, early, row["purpose"]), None
+        if r.random() < float(e.get("FACES", "0.2")):
+            # faces picked on the model, and the session's face map as the product keeps it
+            try:
+                check = json.loads(objs["geometry_check/scout.json"])
+            except (KeyError, ValueError):
+                check = None
+            check, fobjs, names, fm_what = seed_map(r, check if isinstance(check, dict) else None)
+            objs["geometry_check/scout.json"] = dumps(check)
+            objs.update({f"geometry_check/{k}": v for k, v in fobjs.items() if v is not None})
+            body = body_of(sid, picked(r, names))
+        else:
+            body = body_of(sid)
         seeded = set(KEY.findall(" ".join(objs) + " " + " ".join(v.decode("utf-8", "replace") for v in objs.values())))
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             stamped = await apply(db, sid, row, objs)
             had, booked = len(lines()), kept_books()
+            counted = counts()
             answer, pushed = await asyncio.to_thread(ask, port, sid, body)
+            counted = counted_since(counted)
             if port == int(e["PY_PORT"]):
                 # whether Python took Opus's part before the plan step (its log line), and whether it queued the naming
                 books = kept_books()[len(booked):]
@@ -503,8 +545,12 @@ async def main():
             keys = keys_made(sid, seeded)
             status, ctype, raw = answer
             got.append(((status, ctype, blank(raw.decode("utf-8", "replace"), keys)), pushed,
-                        await left(db, sid, keys, stamped), len(lines()) == had, keys))
-        (pa, pp, pl, _, pk), (ra, rp, rl, by_rust, rk) = got
+                        await left(db, sid, keys, stamped), len(lines()) == had, keys, counted))
+        (pa, pp, pl, _, pk, pc), (ra, rp, rl, by_rust, rk, rc) = got
+        if pc != rc:
+            # (a count given back on a late hand-over must be the one taken: the connection's address, no X-Forwarded-For)
+            bad += 1
+            print("DIFF counted", rnd, sid, "\n  python", pc, "\n  rust  ", rc)
         asked += 1
         statuses[pa[0]] = statuses.get(pa[0], 0) + 1
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
@@ -517,6 +563,8 @@ async def main():
                     by.get(f"{k} before the plan step, a route kept on a message", 0) + 1
         if json.loads(body).get("context"):
             by[k + " with a context"] = by.get(k + " with a context", 0) + 1
+        if fm_what:
+            by[f"{k} with faces ({fm_what})"] = by.get(f"{k} with faces ({fm_what})", 0) + 1
         if not by_rust:
             if pa[0] != ra[0]:
                 bad += 1

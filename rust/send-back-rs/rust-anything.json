@@ -9,7 +9,7 @@
     {
       "name": "send_back_told",
       "file": "src/meshpipeline/api/v1/send_back.py",
-      "line": 64,
+      "line": 66,
       "params": [
         {
           "name": "comment",
@@ -44,9 +44,52 @@
       "uses_instanceof": false
     },
     {
+      "name": "send_back_lost_told",
+      "file": "src/meshpipeline/api/v1/send_back.py",
+      "line": 72,
+      "params": [
+        {
+          "name": "comment",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flags",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "of_job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "pressed",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "last_run_minutes",
       "file": "src/meshpipeline/api/v1/send_back.py",
-      "line": 70,
+      "line": 79,
       "params": [
         {
           "name": "created_us",

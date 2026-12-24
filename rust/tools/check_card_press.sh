@@ -59,7 +59,9 @@
 #     (`data.body`: words, none, marks, or a body pydantic refuses) on the part's own finished run (its conversation found
 #     by the payload or by the session's run), a seeded run going, over or cancelled, another part's run, one of no
 #     tenant's, a run id in another spelling, or none; Opus's latest turn ended or going, the turns nobody typed so far;
-#     now and then a conversation kept as an empty dict.
+#     now and then a conversation kept as an empty dict. A share of the send-back cards (CHANGE_MARKS, 0.35) holds marks
+#     (up to past DISPUTE_MAX_FLAGS) with the part's face map seeded as the product keeps it (rust/tools/seed_face_map.py:
+#     kept, early, named but gone, none, cut off, another dtype, a unit only Python reads).
 #     Compared besides: every object under the conversation's engineer folder (Opus's slot and pointer, the early marker,
 #     the turns nobody typed; new keys and write times blanked), each engineer_talk message byte for byte (its body
 #     decoded, the process's own marks aside) and the conversation's turn line.
@@ -103,6 +105,9 @@ sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the develo
 import asyncpg
 import redis
 from minio import Minio
+
+sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
+from seed_face_map import picked, seeded as seed_map  # noqa: E402
 store = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
               secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
 BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
@@ -551,7 +556,9 @@ async def ready_plan(db, sid, now):
     return card
 
 
-LAST_CHANGE = {"kind": ""}  # what the newest ready_change put up: the messages left by a run, or a send-back
+LAST_CHANGE = {"kind": "", "marks": ""}  # what the newest ready_change put up: the messages left by a run, or a send-back
+#: the share of the send-back cards holding marks, with the part's face map seeded (CHANGE_MARKS)
+CHANGE_MARKS = float(os.environ.get("CHANGE_MARKS", "0.35"))
 CHANGE_WORDS = ["make the fillets finer please", "coarser near the bolt holes, it is too slow", "", "   ",
                 "add four layers on the inlet wall", "the {said} braces stay", "naïve façade — refine it",
                 "細かくしてください", "100% finer at the leading edge", "x" * 300, "line one\nline two"]
@@ -578,11 +585,29 @@ async def ready_change(db, sid, card):
         if r.random() < 0.04:
             data["notes"] = r.choice(["a note", {"m": 1}, None])
         rows = [["Change", n["words"].strip()] for n in notes if n["words"].strip() and not n.get("told")]
-        LAST_CHANGE["kind"] = "notes"
+        LAST_CHANGE["kind"], LAST_CHANGE["marks"] = "notes", ""
     else:
+        LAST_CHANGE["marks"] = ""
         body = {"flags": [], "comment": r.choice(CHANGE_WORDS), "mode": r.choice(["rebuild"] * 4 + ["accept", "other"])}
         if r.random() < 0.08:
             body["flags"] = [{"x": 0.01, "y": 0.0, "z": 0.02, "patch": "", "note": "here"}]
+        if r.random() < CHANGE_MARKS:
+            # marks, and the part's face map as the product keeps it (rust/tools/seed_face_map.py)
+            sk = f"sessions/{sid}/geometry_check/scout.json"
+            try:
+                check = json.loads(get(sk) or b"")
+            except ValueError:
+                check = None
+            check, fobjs, names, what = seed_map(r, check if isinstance(check, dict) else None)
+            put(sk, check)
+            for name, raw in fobjs.items():
+                restore(f"sessions/{sid}/geometry_check/{name}", raw)
+            body["flags"] = [{"x": 0.01, "y": r.uniform(-0.02, 0.02), "z": 0.02, "patch": "", "note": r.choice(["", "here", " a  b "]),
+                              **r.choice([{}, {"ask": "finer"}, {"size_mm": 2}, {"faces": picked(r, names, most=2)},
+                                          {"normal": [0, 0, 1]}, {"span": 0.01}])} for _ in range(r.choice([1, 2, 3, 21]))]
+            if r.random() < 0.85:  # (accepting with marks is the model's refusal)
+                body["mode"] = "rebuild" if body["mode"] == "accept" else body["mode"]
+            LAST_CHANGE["marks"] = what
         if r.random() < 0.05:
             body = r.choice([{"comment": "finer"}, {"comment": None}, {"flags": None, "comment": "finer"}, "finer",
                              {"comment": 5}, {}])
@@ -1342,7 +1367,8 @@ async def main():
                 if rstalk[0]:
                     asked_opus[by] = asked_opus.get(by, 0) + 1
                 if cid is not None:
-                    k = f"  change press ({LAST_CHANGE['kind']}) {by} {rs[0][0]}" + (" asked Opus" if rstalk[0] else "")
+                    k = f"  change press ({LAST_CHANGE['kind']}) {by} {rs[0][0]}" + (" asked Opus" if rstalk[0] else "") \
+                        + (f" with marks ({LAST_CHANGE['marks']})" if LAST_CHANGE["marks"] else "")
                     seen[k] = seen.get(k, 0) + 1
                 rsstudy = await study_seen(db, held, known)
                 if stid is not None:

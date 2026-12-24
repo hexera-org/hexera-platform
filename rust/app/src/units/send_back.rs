@@ -1,5 +1,8 @@
 //! `POST /api/v1/simulation/{job_id}/dispute` on a finished run whose conversation is kept, on a part Opus owns: the
-//! send-back with words and no mark (`send_change` -> `_to_opus`). The person's words (the comment as typed, stripped)
+//! send-back with words and no mark (`send_change` -> `_to_opus`), and the send-back with marks when the upload's face
+//! list is no longer kept (`_tied_marks`: no face map named, or its object gone - face_map.rs `gone`): every mark is
+//! said untied (send-back-rs `send_back_lost_told`), no face goes with the turn, and with no words typed the turn is one
+//! nobody typed (`_engineer_reply(text=told, pressed=True)`), nothing written in the person's name. The person's words (the comment as typed, stripped)
 //! are appended to the conversation as their turn, then Opus is asked as the chat asks it (`chat._engineer_reply` ->
 //! `engineer_chat.ask`, with the send-back's facts as the turn's `told`: opus_turn.rs `ask_told` writes the early
 //! marker, the kept answer, the slot and pointer, the talk_order line and the engineer_talk Celery message), and the
@@ -7,8 +10,9 @@
 //! card_view.rs). The words and the run's time are send-back-rs (`api/v1/send_back.py`: `send_back_told`,
 //! `last_run_minutes`); dispute_read.rs reads the run and finds the conversation; this file reads and writes.
 //!
-//! Python's, decided before anything is counted or written (`foresee`, reads only): a send-back with marks (they are
-//! tied to the upload's faces from the face map in the store, `_tied_marks`); a conversation whose part Opus does not
+//! Python's, decided before anything is counted or written (`foresee`, reads only): a send-back with marks on a session
+//! whose face map is kept (they are tied to the upload's faces from it, `_tied_marks`, and the faces they tie go with
+//! Opus's turn: opus_turn.rs `ask_as` takes no faces yet), or whose check or map only Python reads; a conversation whose part Opus does not
 //! own by `engineer_chat.owns` (the kept route's card and reply, `change_reply.written`'s model call, and a run recorded
 //! as Opus's on a session that reads kept: `_brief` then builds the older card); a session held by another owner of
 //! the organisation (`_card_of` reads it in the owner's own scope); messages neither a list nor falsy; words holding a
@@ -65,13 +69,15 @@ fn with_turn(session: &Session, typed: &str) -> Option<Value> {
 
 /// Every condition of the slice, read now (reads only): the session as `_to_opus` read it, and its owner; None when
 /// the send-back is Python's.
+/// `marked`: the send-back carries marks (with no words typed, no turn of theirs is appended).
 async fn fit(
     p: &Principal,
     sid: uuid::Uuid,
     sid_text: &str,
     typed: &str,
+    marked: bool,
 ) -> R<Option<(Session, Owner)>> {
-    if typed.contains('\0') || py_compat::strip(typed).is_empty() {
+    if typed.contains('\0') || (py_compat::strip(typed).is_empty() && !marked) {
         return Ok(None);
     }
     let Some(session) = card_view::session_of(sid).await? else {
@@ -80,8 +86,17 @@ async fn fit(
     if owner_id(sid).await?.as_deref() != Some(p.owner_id.as_str()) {
         return Ok(None);
     }
-    let Some(messages) = with_turn(&session, typed) else {
-        return Ok(None);
+    let messages = if typed.is_empty() {
+        // (no turn appended: the failed line is appended as `append_assistant` reads the column, a list or none)
+        if !matches!(session.fields["messages"], Value::Null | Value::Array(_)) {
+            return Ok(None);
+        }
+        session.fields["messages"].clone()
+    } else {
+        let Some(messages) = with_turn(&session, typed) else {
+            return Ok(None);
+        };
+        messages
     };
     let owner = card_view::owner_of(&session, sid_text).await?;
     if owner.opus != Some(true) {
@@ -151,11 +166,57 @@ pub(in crate::units) async fn turn_reads(
     ))
 }
 
-/// Before counting: whether the send-back of `comment` on session `sid` is this slice's (reads only).
-pub(in crate::units) async fn foresee(p: &Principal, sid: uuid::Uuid, comment: &str) -> R<bool> {
+/// Before counting: whether the send-back of `comment` with marks `flags` (as `model_dump(exclude_none=True)` gives
+/// them) on session `sid` is this slice's (reads only).
+pub(in crate::units) async fn foresee(
+    p: &Principal,
+    sid: uuid::Uuid,
+    comment: &str,
+    flags: &[Value],
+) -> R<bool> {
     let sid_text = sid.hyphenated().to_string();
+    if !flags.is_empty() && super::face_map::gone(&sid_text).await? != Some(true) {
+        return Ok(false);
+    }
     let typed = py_compat::strip(comment);
-    Ok(fit(p, sid, &sid_text, typed).await?.is_some())
+    Ok(fit(p, sid, &sid_text, typed, !flags.is_empty())
+        .await?
+        .is_some())
+}
+
+/// `_send_back_words(comment, flags, marks, ...)` of a send-back whose marks no face map ties (none, or no face list
+/// kept: `marks_lost`): (the words as typed, the facts told).
+fn told_of(
+    comment: &str,
+    flags: &[Value],
+    mode: &str,
+    job_text: &str,
+    pressed: bool,
+) -> R<(String, String)> {
+    let told = if flags.is_empty() {
+        send_back_rs::port::send_back_told(
+            comment.to_owned(),
+            mode.to_owned(),
+            job_text.to_owned(),
+            pressed,
+        )?
+    } else {
+        send_back_rs::port::send_back_lost_told(
+            comment.to_owned(),
+            Value::Array(flags.to_vec()),
+            mode.to_owned(),
+            job_text.to_owned(),
+            pressed,
+        )?
+    };
+    match told
+        .get("$tuple")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+    {
+        Some([Value::String(typed), Value::String(told)]) => Ok((typed.clone(), told.clone())),
+        _ => Err("_send_back_words: no (typed, told) pair".into()),
+    }
 }
 
 /// The run's times as `last_run_minutes` takes them (microseconds since the epoch).
@@ -172,25 +233,17 @@ pub(in crate::units) async fn send_back(
     job_id: uuid::Uuid,
     sid: uuid::Uuid,
     comment: &str,
+    flags: &[Value],
     mode: &str,
     times: RunTimes,
 ) -> R<Option<Value>> {
     let sid_text = sid.hyphenated().to_string();
     let job_text = job_id.hyphenated().to_string();
-    let told = send_back_rs::port::send_back_told(
-        comment.to_owned(),
-        mode.to_owned(),
-        job_text.clone(),
-        false,
-    )?;
-    let (typed, told) = match told
-        .get("$tuple")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-    {
-        Some([Value::String(typed), Value::String(told)]) => (typed.clone(), told.clone()),
-        _ => return Err("send_back_told: no (typed, told) pair".into()),
-    };
+    // (`_tied_marks` read again: a face map kept since the foresight is Python's, nothing written yet)
+    if !flags.is_empty() && super::face_map::gone(&sid_text).await.ok().flatten() != Some(true) {
+        return Ok(None);
+    }
+    let (typed, told) = told_of(comment, flags, mode, &job_text, false)?;
     let minutes = send_back_rs::port::last_run_minutes(times.created, times.started, times.ended)?;
     let col = |e: sqlx::Error| e.to_string();
     let Ok(read): Result<Option<String>, _> = sqlx::query_scalar(ROW_DIGEST)
@@ -201,9 +254,23 @@ pub(in crate::units) async fn send_back(
         return Ok(None);
     };
     // (nothing is written yet: a read that fails now, or a record that became one only Python reads, is Python's too)
-    let Ok(Some((session, owner))) = fit(p, sid, &sid_text, &typed).await else {
+    let Ok(Some((session, owner))) = fit(p, sid, &sid_text, &typed, !flags.is_empty()).await else {
         return Ok(None);
     };
+    if typed.is_empty() {
+        // marks and no words: nothing written in the person's name, the turn one nobody typed (`pressed=True`)
+        let (reply, key) = turn_reply(p, sid, &sid_text, &session, &owner, &told, "", true).await?;
+        let card = card_of(p, sid, &sid_text).await;
+        return Ok(Some(answer(
+            &job_text,
+            flags.len(),
+            reply,
+            &sid_text,
+            minutes,
+            card,
+            key,
+        )));
+    }
     // `repo.append_message(db, session.id, "user", typed)` and the commit, under the row lock: the row the conditions
     // were read from, or nothing written
     let mut tx = pool()?.begin().await.map_err(col)?;
@@ -230,10 +297,32 @@ pub(in crate::units) async fn send_back(
     // detached, its messages as first read)
     let (reply, key) = engineer_reply(p, sid, &sid_text, &session, &owner, &typed, &told).await?;
     let card = card_of(p, sid, &sid_text).await;
-    Ok(Some(json!({
+    Ok(Some(answer(
+        &job_text,
+        flags.len(),
+        reply,
+        &sid_text,
+        minutes,
+        card,
+        key,
+    )))
+}
+
+/// `DisputeOut` of a send-back that went to Opus: no face tied, and no mark said off the part (the face list is gone,
+/// or there is no mark).
+fn answer(
+    job_text: &str,
+    flags: usize,
+    reply: String,
+    sid_text: &str,
+    minutes: Option<i64>,
+    card: Value,
+    key: Option<String>,
+) -> Value {
+    json!({
         "job_id": null,
         "dispute_of": job_text,
-        "flags": 0,
+        "flags": flags,
         "kind": KIND_OPUS,
         "reply": reply,
         "faces": [],
@@ -242,7 +331,7 @@ pub(in crate::units) async fn send_back(
         "last_run_minutes": minutes,
         "card": card,
         "engineer_reply": key,
-    })))
+    })
 }
 
 /// The session an older change card's send-back is pressed on, when everything `_to_opus(..., pressed=True)` reads of
@@ -271,35 +360,25 @@ pub(in crate::units) async fn press_fits(
     Ok(Some((session, owner)))
 }
 
-/// `_to_opus(job_id, body, pressed=True)` on a session `press_fits` took, a send-back with no mark: nothing is written in
+/// `_to_opus(job_id, body, pressed=True)` on a session `press_fits` took, a send-back with no mark or with marks no face
+/// map ties (the caller found it gone: face_map.rs `gone`, every mark said untied): nothing is written in
 /// the person's name (`_send_back_words(..., pressed=True)`: the card's words are told as what was sent, the turn's
 /// text), Opus is asked as a press asks (`_engineer_reply(text=told, faces=[], session=session, pressed=True)`), and the
 /// card is read as `_card_of` reads it (the press does not use it). `DisputeOut.reply`: "" once Opus has the turn, else
 /// the plain line kept in the conversation.
+#[expect(clippy::too_many_arguments, reason = "_to_opus's own keywords")]
 pub(in crate::units) async fn press_reply(
     p: &Principal,
     sid: uuid::Uuid,
     session: &Session,
     owner: &Owner,
     comment: &str,
+    flags: &[Value],
     mode: &str,
     job_text: &str,
 ) -> R<String> {
     let sid_text = sid.hyphenated().to_string();
-    let told = send_back_rs::port::send_back_told(
-        comment.to_owned(),
-        mode.to_owned(),
-        job_text.to_owned(),
-        true,
-    )?;
-    let (typed, told) = match told
-        .get("$tuple")
-        .and_then(Value::as_array)
-        .map(Vec::as_slice)
-    {
-        Some([Value::String(typed), Value::String(told)]) => (typed.clone(), told.clone()),
-        _ => return Err("send_back_told: no (typed, told) pair".into()),
-    };
+    let (typed, told) = told_of(comment, flags, mode, job_text, true)?;
     if !typed.is_empty() {
         return Err("send_back_told: a press carries typed words".into());
     }

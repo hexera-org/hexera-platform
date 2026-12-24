@@ -1237,6 +1237,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "face-map-read"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+]
+
+[[package]]
+name = "face-reads-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "fancy-regex"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3218,6 +3238,8 @@ dependencies = [
  "engineer-owner-rs",
  "engineer-state-rs",
  "event-wire-rs",
+ "face-map-read",
+ "face-reads-rs",
  "fea-check-rs",
  "final-result-rs",
  "flate2",
@@ -3429,6 +3451,8 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]

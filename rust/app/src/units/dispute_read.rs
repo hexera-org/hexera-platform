@@ -36,6 +36,8 @@ const ASKS: [&str; 6] = ["finer", "coarser", "size", "quality", "layers", "look"
 /// What of a `DisputeIn` the outcomes here read, from a body pydantic accepts as it is.
 struct Dispute {
     flags: usize,
+    /// `[f.model_dump(exclude_none=True) for f in body.flags]`
+    dumped: Vec<Value>,
     comment: String,
     /// `body.mode if body.mode in ("rebuild", "accept") else "rebuild"`
     mode: &'static str,
@@ -76,8 +78,43 @@ fn face_ok(v: &Value) -> bool {
         && text_ok(m.get("label"), 0, Some(200))
 }
 
+/// `DisputeFlag.model_dump(exclude_none=True)` of a flag `flag_ok` takes: its fields in their order, the numbers as
+/// floats, the defaults put in, the ones left None left out.
+pub(in crate::units) fn dumped(flag: &Value) -> Value {
+    let empty = Map::new();
+    let m = flag.as_object().unwrap_or(&empty);
+    let given = |k: &str| m.get(k).filter(|v| !v.is_null());
+    let float = |v: &Value| json!(number(v).unwrap_or(f64::NAN));
+    let mut out = Map::new();
+    for k in ["x", "y", "z"] {
+        out.insert(k.into(), given(k).map_or(Value::Null, float));
+    }
+    if let Some(span) = given("span") {
+        out.insert("span".into(), float(span));
+    }
+    for k in ["patch", "note"] {
+        out.insert(k.into(), given(k).cloned().unwrap_or_else(|| json!("")));
+    }
+    if let Some(Value::Array(n)) = given("normal") {
+        out.insert("normal".into(), Value::Array(n.iter().map(float).collect()));
+    }
+    if let Some(Value::Array(faces)) = given("faces") {
+        let faces = faces.iter().map(|f| {
+            json!({"id": f.get("id").cloned().unwrap_or_default(), "label": f.get("label").cloned().unwrap_or_else(|| json!(""))})
+        });
+        out.insert("faces".into(), Value::Array(faces.collect()));
+    }
+    if let Some(ask) = given("ask") {
+        out.insert("ask".into(), ask.clone());
+    }
+    if let Some(size) = given("size_mm") {
+        out.insert("size_mm".into(), float(size));
+    }
+    Value::Object(out)
+}
+
 /// `DisputeFlag`, with no value pydantic would convert: numbers as JSON numbers, strings as strings.
-fn flag_ok(v: &Value) -> bool {
+pub(in crate::units) fn flag_ok(v: &Value) -> bool {
     let Value::Object(m) = v else { return false };
     ["x", "y", "z"]
         .iter()
@@ -119,11 +156,12 @@ fn dispute_of(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<Dispute> {
     let Ok(Value::Object(m)) = serde_json::from_slice::<Value>(body) else {
         return None;
     };
-    let flags = match m.get("flags") {
-        None => 0,
-        Some(Value::Array(a)) if a.iter().all(flag_ok) => a.len(),
+    let dumped: Vec<Value> = match m.get("flags") {
+        None => Vec::new(),
+        Some(Value::Array(a)) if a.iter().all(flag_ok) => a.iter().map(dumped).collect(),
         Some(_) => return None,
     };
+    let flags = dumped.len();
     if !text_ok(m.get("comment"), 0, None) || !text_ok(m.get("mode"), 0, None) {
         return None;
     }
@@ -141,6 +179,7 @@ fn dispute_of(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<Dispute> {
     };
     Some(Dispute {
         flags,
+        dumped,
         comment,
         mode,
     })
@@ -222,7 +261,7 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
     .map_err(|e| e.to_string())?;
     let kept = |sid: uuid::Uuid, times: SendBackTimes| async move {
         Ok(
-            if dispute.flags == 0 && send_back::foresee(p, sid, &dispute.comment).await? {
+            if send_back::foresee(p, sid, &dispute.comment, &dispute.dumped).await? {
                 Peek::SendBack(sid, times)
             } else {
                 Peek::Python
@@ -352,6 +391,8 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
     );
     let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
+    // (the plan counted with: a refund gives back exactly the keys it incremented)
+    let given_back = counted.clone();
     let headers = req.headers().clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
@@ -405,7 +446,7 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
                 "engineer_reply": null,
             }),
         ),
-        Peek::SendBack(sid, _) => sent_back(p, job_id, sid, dispute, again).await,
+        Peek::SendBack(sid, _) => sent_back(p, job_id, sid, dispute, again, given_back).await,
         Peek::Python => python_api::server_error("dispute_read", "a Python outcome after counting"),
     }
 }
@@ -425,12 +466,22 @@ async fn sent_back(
         axum::http::HeaderMap,
         Bytes,
     ),
+    given_back: Option<crate::rate_limit::Plan>,
 ) -> Response {
     let served = tokio::spawn(async move {
         // (nothing is written yet: a read that fails now is Python's to answer, the count given back)
         match peek(&p, job_id, &dispute).await.unwrap_or(Peek::Python) {
             Peek::SendBack(now, times) if now == sid => {
-                send_back::send_back(&p, job_id, sid, &dispute.comment, dispute.mode, times).await
+                send_back::send_back(
+                    &p,
+                    job_id,
+                    sid,
+                    &dispute.comment,
+                    &dispute.dumped,
+                    dispute.mode,
+                    times,
+                )
+                .await
             }
             _ => Ok(None),
         }
@@ -443,7 +494,7 @@ async fn sent_back(
             *req.method_mut() = method;
             *req.uri_mut() = uri;
             *req.headers_mut() = headers;
-            crate::rate_limit::refund(crate::rate_limit::plan(&req)).await;
+            crate::rate_limit::refund(given_back).await;
             to_python(req).await
         }
         Ok(Err(e)) => python_api::server_error("dispute_read", e),

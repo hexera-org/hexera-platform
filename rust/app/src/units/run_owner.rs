@@ -11,7 +11,7 @@ use super::projects::to_python;
 use crate::auth;
 
 #[path = "dispute_read.rs"]
-mod dispute_read;
+pub(in crate::units) mod dispute_read;
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     if route != "POST /api/v1/simulation/{job_id}/dispute" || auth::needs_python(req.headers()) {

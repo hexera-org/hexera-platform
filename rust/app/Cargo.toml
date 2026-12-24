@@ -120,6 +120,8 @@ bearer-rs = { path = "../bearer-rs", default-features = false }
 goog4-rs = { path = "../goog4-rs", default-features = false }
 md-5 = "0.10"
 base64 = "0.22"
+face-reads-rs = { path = "../face-reads-rs", default-features = false }
+face-map-read = { path = "../face-map-read" }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
