@@ -575,6 +575,10 @@ done
 #    key at all - startup.sh treats an absent key as "not used here" and carries on. (The Anthropic
 #    key - the AI mesh engineer's and the shell AI fix's where a route is set to anthropic - is named
 #    only once ANTHROPIC_API_KEY_SECRET is set - empty by default.)
+#    The last two are Redis AUTH and TLS (pen test B-08), also empty by default: the AUTH string
+#    becomes REDIS_PASSWORD like the others, and the server CA is written to a root-owned file that
+#    startup.sh mounts read-only into each container (deploy/gcp/runbooks/redis-auth-tls.md).
+redis_runtime_wiring   # validates REDIS_TLS / REDIS_TLS_CA_SECRET together; the arrays are the API's
 WORKER_SECRET_METADATA=()
 WORKER_SECRET_NAMES=()
 for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
@@ -583,7 +587,9 @@ for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
             "openai-api-key-secret:OPENAI_API_KEY_SECRET" \
             "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET" \
             "mesh-api-key-secret:MESH_API_KEY_SECRET" \
-            "user-token-secret-secret:USER_TOKEN_SECRET_SECRET"; do
+            "user-token-secret-secret:USER_TOKEN_SECRET_SECRET" \
+            "redis-password-secret:REDIS_PASSWORD_SECRET" \
+            "redis-tls-ca-secret:REDIS_TLS_CA_SECRET"; do
   meta_key="${pair%%:*}"
   holder="${pair##*:}"
   secret_name="${!holder:-}"
@@ -980,6 +986,10 @@ resolve_ai_models
 # The snappy rank pin: the worker passes it to the mesher, whose container carries no env of its own.
 [ -z "${MESH_SNAPPY_RANKS:-}" ] || WORKER_METADATA+=("mesh-snappy-ranks=${MESH_SNAPPY_RANKS}")
 WORKER_METADATA+=(${WORKER_SECRET_METADATA[@]+"${WORKER_SECRET_METADATA[@]}"})
+# In-transit encryption on the broker, only once REDIS_TLS is stated (its CA is a secret NAME in the
+# list above). Absent rather than "false" otherwise, so a fleet that has not turned it on keeps a
+# byte-identical template and is not rolled by this change.
+[ ${#REDIS_RUNTIME_ENV[@]} -eq 0 ] || WORKER_METADATA+=("redis-tls=true")
 
 # The metadata list is handed to gcloud with '|' as its delimiter. Neither of the obvious
 # separators works: a comma is legal inside a URL, and '@' is in every image digest - passing this

@@ -382,8 +382,11 @@ INVENTORY: list[Group] = [
         EnvVar("DATABASE_URL", "", secret=True, help="a managed-Postgres connection string (e.g. Neon). When set it is THE database and the POSTGRES_* parts above are unused"),
     ]),
     Group("Redis (broker + pub/sub)", vars=[
-        EnvVar("REDIS_PASSWORD", "", secret=True, consumer="compose", help="set in production and use a credentialed REDIS_URL"),
-        EnvVar("REDIS_URL", "redis://localhost:6379/0"),
+        EnvVar("REDIS_PASSWORD", "", secret=True, help="the Redis AUTH password (Memorystore's AUTH string). Compose also sets it as the local server's requirepass. Hosted: injected from Secret Manager (REDIS_PASSWORD_SECRET names the container), never written into REDIS_URL. Empty = no AUTH"),
+        EnvVar("REDIS_URL", "redis://localhost:6379/0", help="host, port and database only - never credentials; the password is REDIS_PASSWORD"),
+        EnvVar("REDIS_TLS", "false", kind="bool", help="dial Redis over TLS (rediss://), verifying the server against REDIS_TLS_CA_CERT_FILE. For a Memorystore instance created with in-transit encryption, whose port is 6378"),
+        EnvVar("REDIS_TLS_CA_CERT_FILE", "", kind="path", help="PEM file holding the Redis instance's server CA certificate(s); required when REDIS_TLS is true"),
+        EnvVar("REDIS_TLS_CHECK_HOSTNAME", "false", kind="bool", exposure="internal", help="also match the server certificate's name against the host dialled. Off by default: Memorystore is dialled by private IP and the instance-unique CA already identifies it"),
         EnvVar("REDIS_KEY_PREFIX", "", help="prefix for EVERY Redis key this deployment writes - the Celery broker and results, and also the dead letter queue, inference feed, job event logs, websocket tickets, rate limits, delivery guards and capacity leases, all of which are literal key names shared across deployments otherwise. EMPTY means this deployment owns the instance, which is what shared dev, production and the compose stack are. A personal environment sets it to `dev-<slug>:` because it shares one Memorystore instance with every other one"),
     ]),
     Group("MinIO / S3", vars=[

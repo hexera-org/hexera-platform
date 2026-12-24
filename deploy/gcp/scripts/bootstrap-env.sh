@@ -376,6 +376,12 @@ CLOUDSQL_CONNECTION_NAME=${CLOUDSQL_CONNECTION_NAME:-}
 CLOUDSQL_TIER=${CLOUDSQL_TIER:-}
 REDIS_INSTANCE=${REDIS_INSTANCE:-}
 REDIS_TIER=${REDIS_TIER:-}
+# REDIS AUTH AND IN-TRANSIT ENCRYPTION (pen test B-08; deploy/gcp/runbooks/redis-auth-tls.md).
+# Secret Manager CONTAINER NAMES, never values - the AUTH string and the instance's server CA.
+# Empty / false by default: every runtime then dials Redis exactly as before.
+REDIS_PASSWORD_SECRET=${REDIS_PASSWORD_SECRET:-}
+REDIS_TLS=${REDIS_TLS:-false}
+REDIS_TLS_CA_SECRET=${REDIS_TLS_CA_SECRET:-}
 
 # OBJECT STORE (scripts/create-object-storage.sh). MINIO_ACCESS_KEY is the HMAC key's PUBLIC id and
 # MUST round-trip: it is what the provisioner tests to decide whether a usable key already exists.

@@ -27,7 +27,7 @@ def test_no_deploy_script_states_a_second_broker_address():
 def test_the_app_names_its_broker_from_redis_url_alone():
     from meshpipeline.adapters.pipeline_execution import celery_app as mod
     src = Path(mod.__file__).read_text(encoding="utf-8")
-    assert "broker=provcfg.REDIS_URL" in src and "backend=provcfg.REDIS_URL" in src
+    assert "broker=provcfg.redis_connection_url()" in src and "backend=provcfg.redis_connection_url()" in src
 
 
 def test_a_new_environment_is_seeded_with_the_shipped_routes_provider_key():

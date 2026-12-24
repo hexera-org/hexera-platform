@@ -283,6 +283,9 @@ jobs:
       signup_grant_credits: ${{ steps.pick.outputs.signup_grant_credits }}
       cloudsql_instance: ${{ steps.pick.outputs.cloudsql_instance }}
       redis_instance: ${{ steps.pick.outputs.redis_instance }}
+      redis_password_secret: ${{ steps.pick.outputs.redis_password_secret }}
+      redis_tls: ${{ steps.pick.outputs.redis_tls }}
+      redis_tls_ca_secret: ${{ steps.pick.outputs.redis_tls_ca_secret }}
       migrate_db_name: ${{ steps.pick.outputs.migrate_db_name }}
       migrate_db_user: ${{ steps.pick.outputs.migrate_db_user }}
       postgres_password_secret: ${{ steps.pick.outputs.postgres_password_secret }}
@@ -915,6 +918,12 @@ jobs:
             # config edit, and it is tracked as its own decision.
             echo "cloudsql_instance=hexera-prod-pg"
             echo "redis_instance=hexera-prod-redis"
+            # REDIS AUTH AND TLS (pen test B-08). Empty / false until the owner has run
+            # deploy/gcp/runbooks/redis-auth-tls.md: AUTH needs the string in Secret Manager first,
+            # and TLS needs a NEW instance (Memorystore cannot turn it on in place), named above.
+            echo "redis_password_secret="
+            echo "redis_tls=false"
+            echo "redis_tls_ca_secret="
             echo "migrate_db_name=meshpipeline"
             echo "migrate_db_user=meshpipeline"
             echo "postgres_password_secret=postgres-password"
@@ -1504,6 +1513,10 @@ jobs:
       # REDIS_URL are outputs of this run rather than literals that go stale in this file.
       CLOUDSQL_INSTANCE: ${{ needs.target.outputs.cloudsql_instance }}
       REDIS_INSTANCE: ${{ needs.target.outputs.redis_instance }}
+      # Secret Manager container NAMES and a flag; empty means no AUTH and no TLS, as before.
+      REDIS_PASSWORD_SECRET: ${{ needs.target.outputs.redis_password_secret }}
+      REDIS_TLS: ${{ needs.target.outputs.redis_tls }}
+      REDIS_TLS_CA_SECRET: ${{ needs.target.outputs.redis_tls_ca_secret }}
       # THE SCHEMA STEP. Migrations run once, from the deploy, against the promoted application
       # digest - before anything serves it. The API container still migrates itself under an
       # advisory lock, and that stays as the safety net, but a deploy no longer depends on N

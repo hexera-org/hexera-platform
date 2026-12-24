@@ -143,6 +143,13 @@ for pair in "POSTGRES_PASSWORD:POSTGRES_PASSWORD_SECRET" \
   SECRET_NAMES+=("${secret_name}")
   DECLARED_ENV_NAMES+=("${runtime_var}")
 done
+# REDIS AUTH AND TLS (pen test B-08): the AUTH string as a reference, the server CA as a mounted
+# file. Both absent unless REDIS_PASSWORD_SECRET / REDIS_TLS are stated, so nothing changes before
+# the instance has them (deploy/gcp/runbooks/redis-auth-tls.md).
+redis_runtime_wiring
+SECRET_BINDINGS+=(${REDIS_RUNTIME_SECRETS[@]+"${REDIS_RUNTIME_SECRETS[@]}"})
+SECRET_NAMES+=(${REDIS_RUNTIME_SECRET_NAMES[@]+"${REDIS_RUNTIME_SECRET_NAMES[@]}"})
+[ -z "${REDIS_PASSWORD_SECRET:-}" ] || DECLARED_ENV_NAMES+=(REDIS_PASSWORD)
 
 # The grant is PER SECRET rather than project-wide - the rule item 9 of the build-out plan states,
 # applied to the identity that actually reads them. A DEPLOY IDENTITY MAY NOT BE ABLE TO SET IT:
@@ -324,6 +331,8 @@ done
 # rollout stopped and the old revision kept serving with repair enabled. An unset opt-in is named
 # droppable here, exactly as billing's are, and nothing else that check guards is loosened.
 OPT_IN_DROPPABLE=()
+# Turning Redis AUTH or TLS off again (rollback) drops their settings rather than refusing the rollout.
+OPT_IN_DROPPABLE+=(REDIS_PASSWORD REDIS_TLS REDIS_TLS_CA_CERT_FILE)
 [ -n "${CAD_REPAIR_ENABLED:-}" ] || OPT_IN_DROPPABLE+=(CAD_REPAIR_ENABLED)
 [ -n "${CAD_REPAIR_REVIEW_ENABLED:-}" ] || OPT_IN_DROPPABLE+=(CAD_REPAIR_REVIEW_ENABLED)
 [ -n "${CAD_REPAIR_FILL_PLANAR_HOLES:-}" ] || OPT_IN_DROPPABLE+=(CAD_REPAIR_FILL_PLANAR_HOLES)
@@ -393,6 +402,7 @@ if [ -n "${REDIS_URL:-}" ]; then
     # workers carry a prefix would enqueue to keys no worker reads, and the jobs would sit in a
     # queue nobody is watching rather than fail.
     "REDIS_KEY_PREFIX=${REDIS_KEY_PREFIX:-}"
+    ${REDIS_RUNTIME_ENV[@]+"${REDIS_RUNTIME_ENV[@]}"}
   )
 fi
 # THE OBJECT STORE'S NON-SECRET HALF. The secret is mounted as a reference below, but a credential

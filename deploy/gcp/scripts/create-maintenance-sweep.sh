@@ -75,6 +75,10 @@ JOB_ENV=(
 # a channel nobody is subscribed to.
 if [ -n "${REDIS_URL:-}" ]; then
   JOB_ENV+=("REDIS_URL=${REDIS_URL}" "REDIS_KEY_PREFIX=${REDIS_KEY_PREFIX:-}")
+  # Redis AUTH and TLS, as the API has them (lib.sh redis_runtime_wiring; empty by default). The
+  # sweep runs as the API's identity, which create-api-service.sh already granted both secrets.
+  redis_runtime_wiring
+  JOB_ENV+=(${REDIS_RUNTIME_ENV[@]+"${REDIS_RUNTIME_ENV[@]}"})
 fi
 # THE OBJECT STORE'S NON-SECRET HALF, for the upload purge and the orphan reconcile - the same
 # values the API stage states, for the same reason: without them the adapter dials the local
@@ -116,6 +120,7 @@ for pair in "POSTGRES_PASSWORD:POSTGRES_PASSWORD_SECRET" \
   [ -n "${secret_name}" ] || continue
   JOB_SECRETS+=("${pair%%:*}=${secret_name}:latest")
 done
+JOB_SECRETS+=(${REDIS_RUNTIME_SECRETS[@]+"${REDIS_RUNTIME_SECRETS[@]}"})
 
 VPC_NETWORK="${VPC_NETWORK:-default}"
 VPC_SUBNET="${VPC_SUBNET:-default}"
