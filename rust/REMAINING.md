@@ -5,8 +5,12 @@ Audited route by route on 2026-12-23 (after 18bb86ac2). FastAPI declares 123 met
 the 123 to Rust. Legend: GS = Rust only when `GEOMETRY_SERVICE_URL` is set, else Python (rust/app/src/geometry.rs);
 ML = Rust only when the model layer is installed (rust/app/src/models.rs). MAP.md's rows list each unit's hand-overs.
 
-Applies to every route: a caller with `Authorization: Bearer <api key>` is handed to Python before routing
-(auth.rs `Credential::Proxy`, the units' `needs_python`); `api/security._principal_from_key` is not yet in Rust.
+API-key callers (`Authorization: Bearer <api key>`): resolved in Rust (auth.rs, bearer-rs) and served by most units
+(check_api_keys.sh). Still handed to Python: tenant_scope (needs the export / repair-settings / standard 403s and `peek` at
+the ticket and GET standard), cancel (`peek` at cancel_read), chat message / dispute / approve (plan_dep and pre-count
+reads), and every unit that hands over after resolving (chat history, reading stop, confirm check, review decision/run:
+needs a plan-count give-back in auth). trace_policy's job socket can use `auth::compare_raises` (Python ignores
+Authorization there).
 
 Never answered by Rust:
 - `POST /api/v1/chat/attachments` (not wired: application/chat_attachments.accept, PIL re-encode and pypdf text).

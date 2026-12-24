@@ -1,0 +1,68 @@
+{
+  "unit": "src/meshpipeline/api/bearer.py",
+  "files": 5,
+  "fingerprint": "352c259293e417a1",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/api/__init__.py": "c2a4ba353236ba3096d58bd2e25c8951c83a598639bc4b39f4ede268adb57fc6",
+    "src/meshpipeline/api/bearer.py": "451371695d0572be7adaf9a49997bee593eb8e9cf1a708344445447ff0516e2b",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/api_key.py": "d07ab9f4a799354f14a8bb38ef50c27f424af3169bb3092e74fdf0e8d0261bb7"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 483,
+  "cases_hash": "86c29c414fa16276",
+  "coverage": {
+    "lines": 10,
+    "reached": 10,
+    "files": [
+      {
+        "file": "src/meshpipeline/api/bearer.py",
+        "lines": 10,
+        "reached": 10,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 483,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/api/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/api_key.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/bearer-rs",
+      "--messages",
+      "--inputs",
+      "rust/bearer-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

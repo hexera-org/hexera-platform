@@ -17,6 +17,9 @@ use crate::original;
 use crate::python_api::{self, json as respond};
 
 const DEFAULT_LIMIT: i64 = 25;
+/// `api_keys._KEY_CANNOT_MANAGE_KEYS`.
+const KEY_CANNOT_MANAGE_KEYS: &str =
+    "API keys cannot manage API keys. Sign in to the console to mint or revoke a key.";
 const IDENTIFIER_ALPHABET: &[u8] =
     b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
@@ -45,7 +48,7 @@ enum Ask {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let params = match crate::validation::ids_alone(&req, &params, &["key_id"], &[]) {
@@ -99,6 +102,13 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             return python_api::server_error("api_key", "unexpected credential");
         }
     };
+    // `_require_console_session`: a key never mints, lists or revokes keys (after the body is judged)
+    if auth::key_presented(&headers) {
+        return respond(
+            StatusCode::FORBIDDEN,
+            &json!({ "detail": KEY_CANNOT_MANAGE_KEYS }),
+        );
+    }
     let got = match ask {
         Ask::List { limit, before } => list_keys(&principal, limit, before)
             .await

@@ -1,13 +1,19 @@
-//! Who is calling: `api/security.py` `resolve_principal` for header credentials (`X-User-Id`,
-//! `X-User-Sig`, `X-API-Key`). A bearer API key is not ported yet: `Credential::Proxy` tells the
-//! route to hand the request to Python.
+//! Who is calling: `api/security.py` `resolve_principal`, for header credentials (`X-User-Id`,
+//! `X-User-Sig`, `X-API-Key`) and for a bearer API key (`Authorization: Bearer hx_live_...`:
+//! `_principal_from_key`, `api_key_service.authenticate` with its `last_used_at` stamp, and
+//! `_enforce_plan_rate`).
+//!
+//! A unit serves key callers once it decides with `left_to_python` instead of `needs_python`
+//! (which still hands every bearer credential to Python, for the units that have not been read for
+//! key callers yet), and reads the credential once, after counting, with `resolve` (a read made
+//! before counting, or a second read, is `peek`: no stamp, no plan count).
 
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
-use crate::python_api::{json, optional_env};
+use crate::python_api::{int_env, json, optional_env};
 
 /// The resolved caller.
 pub struct Principal {
@@ -19,7 +25,12 @@ pub enum Credential {
     Resolved(Principal),
     /// An HTTPException the original raises, as its response.
     Refused(Response),
-    /// A credential only the Python API handles yet.
+    /// A credential only the Python API handles yet (no longer made by `resolve`: kept for the
+    /// units' matches).
+    #[expect(
+        dead_code,
+        reason = "every unit matches it; `resolve` answers a bearer key itself since 2026-12-23"
+    )]
     Proxy,
 }
 
@@ -62,19 +73,47 @@ fn expected_user_sig(secret: &str, user_id: &str) -> String {
         .collect()
 }
 
-/// Whether the credential is one only the Python API handles yet (a bearer API key). Decided from
-/// the headers alone, before anything is counted, so a request handed to Python is counted once.
+/// Whether a unit that has not been read for key callers hands this request to Python: any bearer
+/// credential, and a header credential whose compare raises in Python. Decided from the headers
+/// alone, before anything is counted, so a request handed to Python is counted once.
 pub fn needs_python(h: &HeaderMap) -> bool {
-    let authorization = header(h, "authorization").unwrap_or_default();
-    let (scheme, value) = py_strip(&authorization)
-        .split_once(' ')
-        .unwrap_or((py_strip(&authorization), ""));
-    scheme.to_lowercase() == "bearer" && !py_strip(value).is_empty() || compare_raises(h)
+    key_presented(h) || left_to_python(h)
+}
+
+/// Whether a unit that serves key callers hands this request to Python: a header credential whose
+/// compare raises in Python (`verify_identity`; a bearer credential never reaches it), or a credential
+/// header sent twice.
+pub fn left_to_python(h: &HeaderMap) -> bool {
+    !key_presented(h) && compare_raises(h) || credential_sent_twice(h)
+}
+
+/// The transport limiter (`hardening.caller_identity`, `dict(scope["headers"])`) reads the LAST
+/// `Authorization`, `X-User-Id` and `X-User-Sig`, the dependency (`Header()`) the first: a request
+/// carrying one of them twice is counted in a bucket `rate_limit.rs` (the first) does not name, so it
+/// is Python's.
+fn credential_sent_twice(h: &HeaderMap) -> bool {
+    ["authorization", "x-user-id", "x-user-sig"]
+        .iter()
+        .any(|name| h.get_all(*name).iter().nth(1).is_some())
+}
+
+/// `security._bearer_credential(authorization)`: the presented key, "" when the request carries no
+/// bearer credential (then the header credentials are read).
+fn bearer(h: &HeaderMap) -> String {
+    bearer_rs::port::_bearer_credential(header(h, "authorization")).unwrap_or_default()
+}
+
+/// Whether `resolve_principal` takes the key path (`Credential.api_key` once it resolves): what
+/// `principal.credential is Credential.api_key` reads after a successful `resolve`.
+pub fn key_presented(h: &HeaderMap) -> bool {
+    !bearer(h).is_empty()
 }
 
 /// `verify_identity` compares the key (and the signature) with `hmac.compare_digest`, which raises
-/// on text that is not ASCII: Python answers those with its blameless 500, so they are Python's.
-fn compare_raises(h: &HeaderMap) -> bool {
+/// on text that is not ASCII: Python answers those with its blameless 500, so they are Python's. A
+/// route that reads the header credentials alone, whatever `Authorization` holds (the job socket:
+/// `ws._authenticate` calls `verify_identity` directly), hands over on this.
+pub fn compare_raises(h: &HeaderMap) -> bool {
     let set = |name: &str| !crate::python_api::optional_env(name, "").is_empty();
     let non_ascii = |name: &str| header(h, name).is_some_and(|v| !v.is_empty() && !v.is_ascii());
     // a configured key that is not ASCII makes every compare raise
@@ -86,14 +125,54 @@ fn compare_raises(h: &HeaderMap) -> bool {
             && non_ascii("x-user-sig"))
 }
 
-/// `resolve_principal`.
+/// `resolve_principal`, as the route's dependency runs it: once, after the transport limiter
+/// counted the request. A valid key's use is stamped and counted against its plan's rate here.
 pub async fn resolve(h: &HeaderMap) -> Credential {
-    let authorization = header(h, "authorization").unwrap_or_default();
-    let (scheme, value) = py_strip(&authorization)
-        .split_once(' ')
-        .unwrap_or((py_strip(&authorization), ""));
-    if scheme.to_lowercase() == "bearer" && !py_strip(value).is_empty() {
-        return Credential::Proxy;
+    principal(h, Effects::Commit).await
+}
+
+/// `resolve_principal`'s answer without the key's side effects (no `last_used_at` stamp, no plan
+/// count, so no plan 429): for a read made before counting, or a second read of the same request
+/// (FastAPI resolves the dependency once). A header credential has no side effects either way.
+#[expect(
+    dead_code,
+    reason = "for the units that read the credential before counting (tenant_scope, cancel_read, \
+              chat_message, dispute_read, card_press): they serve key callers once they read it with this"
+)]
+pub async fn peek(h: &HeaderMap) -> Credential {
+    principal(h, Effects::None).await
+}
+
+/// The plan of the key the request presents, read only: `Some` when the key resolves (`peek`), with
+/// its row's `plan or ""`; `None` for a header credential or a key that is refused.
+pub async fn key_plan(h: &HeaderMap) -> Option<String> {
+    let presented = bearer(h);
+    if presented.is_empty() {
+        return None;
+    }
+    match key_row(&presented).await {
+        Ok(Some(row)) => Some(row.plan),
+        _ => None,
+    }
+}
+
+/// Whether a unit whose route takes `plan_dep` and reads no plan (it holds every caller to the
+/// deployment's own limits, the answer for `plan == ""`) hands this request to Python: as
+/// `needs_python` for a unit not read for key callers, else a key that names a plan.
+pub async fn plan_needs_python(h: &HeaderMap) -> bool {
+    left_to_python(h) || key_plan(h).await.is_some_and(|plan| !plan.is_empty())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Effects {
+    Commit,
+    None,
+}
+
+async fn principal(h: &HeaderMap, effects: Effects) -> Credential {
+    let presented = bearer(h);
+    if !presented.is_empty() {
+        return principal_from_key(&presented, effects).await;
     }
     let owner_id = match verify_identity(h) {
         Ok(owner_id) => owner_id,
@@ -108,6 +187,277 @@ pub async fn resolve(h: &HeaderMap) -> Credential {
         owner_id,
         organization_id,
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// A bearer API key (`security._principal_from_key`, `api_key_service.authenticate`)
+// ---------------------------------------------------------------------------------------------
+
+/// One refusal for every cause: malformed, unknown, forged, revoked or expired.
+const KEY_REFUSED: &str = "Invalid, revoked or expired API key";
+/// `api_key_service.LAST_USED_RESOLUTION_SECONDS`.
+const LAST_USED_RESOLUTION_SECONDS: i64 = 60;
+/// `security._WINDOW_TTL_SECONDS`.
+const WINDOW_TTL_SECONDS: i64 = 90;
+
+/// The `api_keys` row `get_by_prefix` reads, as far as `authenticate` looks at it.
+struct KeyRow {
+    id: uuid::Uuid,
+    owner_id: String,
+    organization_id: Option<uuid::Uuid>,
+    key_prefix: String,
+    key_hash: String,
+    plan: String,
+    last_used_at: Option<chrono::DateTime<chrono::Utc>>,
+    revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+    expires_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// `authenticate`'s one `at`: the expiry is judged, and the use stamped, at this moment.
+    at: chrono::DateTime<chrono::Utc>,
+}
+
+/// `api_key.DECOY_HASH`: a well-formed hash of a secret nobody holds (32 random bytes, drawn once
+/// per process), compared when a prefix names no row so an unknown prefix costs what a known one does.
+fn decoy_hash() -> &'static str {
+    static DECOY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DECOY.get_or_init(|| {
+        let mut bytes = [0u8; 32];
+        // a failed draw leaves the zero bytes: still the hash of no `token_urlsafe` secret, and the
+        // comparison it costs is the same
+        let _ = getrandom::fill(&mut bytes);
+        let secret: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        api_key_rs::port::hash_secret(secret).unwrap_or_default()
+    })
+}
+
+/// What `authenticate` decides from the row, read only: `Ok(Some(row))` for a key that is valid now,
+/// `Ok(None)` for one it refuses, `Err` where Python raises (the database, or a stored hash
+/// `compare_digest` refuses: its 500).
+async fn key_row(presented: &str) -> Result<Option<KeyRow>, String> {
+    // shape first, and refuse on shape alone: a bearer token that is not one of ours costs no query
+    let Some(parsed) = bearer_rs::port::parsed_key(Some(presented.to_owned()))? else {
+        return Ok(None);
+    };
+    let [prefix, secret]: [String; 2] = parsed
+        .try_into()
+        .map_err(|_| "parsed_key gave no [prefix, secret] pair".to_owned())?;
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    // the public half is the whole predicate: the secret never reaches SQL
+    let row: Option<KeyRowTuple> = sqlx::query_as(
+        "SELECT api_keys.id, api_keys.owner_id, api_keys.organization_id, api_keys.key_prefix, \
+         api_keys.key_hash, api_keys.plan, api_keys.last_used_at, api_keys.revoked_at, api_keys.expires_at \
+         FROM api_keys WHERE api_keys.key_prefix = $1",
+    )
+    .bind(&prefix)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let at = chrono::Utc::now();
+    let Some(row) = row.map(|r| KeyRow::from((r, at))) else {
+        let _ = api_key_rs::port::secret_matches(secret, decoy_hash().to_owned());
+        return Ok(None);
+    };
+    // the secret is checked before the row's state is trusted (constant time, as compare_digest)
+    if !api_key_rs::port::secret_matches(secret, row.key_hash.clone())? {
+        return Ok(None);
+    }
+    if row.revoked_at.is_some() || row.expires_at.is_some_and(|e| e <= at) {
+        return Ok(None);
+    }
+    Ok(Some(row))
+}
+
+type KeyRowTuple = (
+    uuid::Uuid,
+    String,
+    Option<uuid::Uuid>,
+    String,
+    String,
+    String,
+    Option<chrono::DateTime<chrono::Utc>>,
+    Option<chrono::DateTime<chrono::Utc>>,
+    Option<chrono::DateTime<chrono::Utc>>,
+);
+
+impl From<(KeyRowTuple, chrono::DateTime<chrono::Utc>)> for KeyRow {
+    fn from(
+        (
+            (
+                id,
+                owner_id,
+                organization_id,
+                key_prefix,
+                key_hash,
+                plan,
+                last_used_at,
+                revoked_at,
+                expires_at,
+            ),
+            at,
+        ): (KeyRowTuple, chrono::DateTime<chrono::Utc>),
+    ) -> Self {
+        Self {
+            id,
+            owner_id,
+            organization_id,
+            key_prefix,
+            key_hash,
+            plan,
+            last_used_at,
+            revoked_at,
+            expires_at,
+            at,
+        }
+    }
+}
+
+/// `_principal_from_key`: the 401 for every refusal, the use stamped (`_record_use`), then the plan's
+/// rate (`_enforce_plan_rate`), unless `effects` is `None`.
+async fn principal_from_key(presented: &str, effects: Effects) -> Credential {
+    let row = match key_row(presented).await {
+        Ok(Some(row)) => row,
+        Ok(None) => return refuse(KEY_REFUSED),
+        Err(e) => return Credential::Refused(crate::python_api::server_error("api key", e)),
+    };
+    if effects == Effects::Commit {
+        record_use(&row).await;
+        if let Some(limited) = enforce_plan_rate(&row.owner_id, &row.plan).await {
+            return Credential::Refused(limited);
+        }
+    }
+    Credential::Resolved(Principal {
+        owner_id: row.owner_id,
+        organization_id: row
+            .organization_id
+            .map(|o| o.hyphenated().to_string())
+            .unwrap_or_default(),
+    })
+}
+
+/// `api_key_service._record_use`: `last_used_at` advanced at most once a minute; a failed write is
+/// logged (the public prefix only) and never refuses the caller.
+async fn record_use(row: &KeyRow) {
+    let at = row.at;
+    if row
+        .last_used_at
+        .is_some_and(|last| at - last < chrono::TimeDelta::seconds(LAST_USED_RESOLUTION_SECONDS))
+    {
+        return;
+    }
+    let Some(pool) = crate::db::pool() else {
+        return;
+    };
+    if let Err(e) = sqlx::query("UPDATE api_keys SET last_used_at = $1 WHERE api_keys.id = $2")
+        .bind(at)
+        .bind(row.id)
+        .execute(pool)
+        .await
+    {
+        eprintln!(
+            "WARNING api key {}: could not record use ({e})",
+            row.key_prefix
+        );
+    }
+}
+
+/// `plans.limits_for(plan)`: (max_jobs_per_owner, max_concurrent_jobs, rate_limit_per_minute,
+/// included_credits), each plan's override (`plans.PLANS`) over the deployment's defaults; an unknown
+/// plan is the defaults.
+pub(crate) fn plan_limits(plan: &str) -> Result<[i64; 4], String> {
+    let base = [
+        int_env("MAX_JOBS_PER_OWNER", "5")?,
+        int_env("MAX_CONCURRENT_JOBS", "20")?,
+        int_env("RATE_LIMIT_PER_MINUTE", "240")?,
+        0,
+    ];
+    let over: [Option<i64>; 4] = match py_compat::strip(plan).to_lowercase().as_str() {
+        "starter" => [Some(50), Some(3), None, Some(1_500)],
+        "team" => [Some(500), Some(10), Some(600), Some(4_500)],
+        "enterprise" => [Some(10_000), Some(50), Some(3_000), Some(100_000)],
+        _ => [None; 4],
+    };
+    Ok([0, 1, 2, 3].map(|i| over[i].unwrap_or(base[i])))
+}
+
+/// The Redis client `adapters/rate_limit/redis.py` counts with (`REDIS_URL`), and the key prefix
+/// (`redis_keys.k`).
+fn rate_store() -> Option<&'static (redis::Client, String)> {
+    static STORE: std::sync::OnceLock<Option<(redis::Client, String)>> = std::sync::OnceLock::new();
+    STORE
+        .get_or_init(|| {
+            let url = optional_env("REDIS_URL", "redis://localhost:6379/0");
+            Some((
+                redis::Client::open(url).ok()?,
+                optional_env("REDIS_KEY_PREFIX", ""),
+            ))
+        })
+        .as_ref()
+}
+
+/// `incr_window(identity, window, ttl)`: INCR, and the expiry set on the window's first count. The
+/// client's 1 s connect and socket timeouts make an unreachable store an error, not a wait.
+async fn incr_window(identity: &str, window: i64) -> Result<i64, String> {
+    let (client, prefix) = rate_store().ok_or("no rate-limit store configured")?;
+    let second = std::time::Duration::from_secs(1);
+    let mut conn = tokio::time::timeout(second, client.get_multiplexed_async_connection())
+        .await
+        .map_err(|_| "Timeout connecting to server".to_owned())?
+        .map_err(|e| e.to_string())?;
+    let key = format!("{prefix}rl:{identity}:{window}");
+    let n: i64 = tokio::time::timeout(second, redis::cmd("INCR").arg(&key).query_async(&mut conn))
+        .await
+        .map_err(|_| "Timeout reading from socket".to_owned())?
+        .map_err(|e| e.to_string())?;
+    if n == 1 {
+        let _: () = tokio::time::timeout(
+            second,
+            redis::cmd("EXPIRE")
+                .arg(&key)
+                .arg(WINDOW_TTL_SECONDS)
+                .query_async(&mut conn),
+        )
+        .await
+        .map_err(|_| "Timeout reading from socket".to_owned())?
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(n)
+}
+
+/// `_enforce_plan_rate`: the key's owner held to its plan's rate in `plan:<owner>`'s window; fails
+/// open (logged) when the counter cannot be reached. `Some` the 429.
+async fn enforce_plan_rate(owner_id: &str, plan: &str) -> Option<Response> {
+    let limit = match plan_limits(plan) {
+        Ok(limits) => limits[2],
+        // a setting int() refuses stops Python's start; there is no answer to match
+        Err(e) => return Some(crate::python_api::server_error("api key", e)),
+    };
+    if limit <= 0 {
+        return None;
+    }
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64())
+    };
+    let window = (now() / 60.0).floor() as i64;
+    let used = match incr_window(&format!("plan:{owner_id}"), window).await {
+        Ok(used) => used,
+        Err(e) => {
+            eprintln!("WARNING plan rate limiter unavailable - failing open: {e}");
+            return None;
+        }
+    };
+    if used <= limit {
+        return None;
+    }
+    let mut res = json(
+        StatusCode::TOO_MANY_REQUESTS,
+        &serde_json::json!({ "detail": "Rate limit exceeded, retry shortly" }),
+    );
+    let retry = 60 - (now() % 60.0) as i64;
+    if let Ok(v) = axum::http::HeaderValue::from_str(&retry.to_string()) {
+        res.headers_mut().insert("retry-after", v);
+    }
+    Some(res)
 }
 
 /// `api/security.verify_identity`: the caller's owner id from `X-API-Key`, `X-User-Id` and `X-User-Sig`, or the
@@ -199,4 +549,59 @@ async fn account_missing(owner_id: &str) -> bool {
             .fetch_optional(pool)
             .await;
     matches!(row, Ok(None))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with_authorization(value: &[u8]) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        h.insert(
+            "authorization",
+            axum::http::HeaderValue::from_bytes(value).expect("a header value"),
+        );
+        h
+    }
+
+    #[test]
+    fn a_bearer_credential_takes_the_key_path_as_python_reads_it() {
+        assert!(key_presented(&with_authorization(b"Bearer hx_live_Ab3_s")));
+        assert!(key_presented(&with_authorization(
+            b"bEaReR  anything-at-all"
+        )));
+        // not one of ours, still the key path (its 401), never the header credentials
+        assert!(key_presented(&with_authorization(b"Bearer x")));
+        assert!(!key_presented(&with_authorization(b"Bearer ")));
+        assert!(!key_presented(&with_authorization(b"Basic dXNlcjpwYXNz")));
+        assert!(!key_presented(&HeaderMap::new()));
+        // a latin-1 byte reads as its own character, as Starlette decodes it
+        assert_eq!(
+            bearer(&with_authorization(b"Bearer hx_live_A_s\xe9")),
+            "hx_live_A_s\u{e9}"
+        );
+        // every bearer credential still goes to Python for a unit not read for key callers
+        let mut h = with_authorization(b"Bearer hx_live_Ab3_s");
+        assert!(needs_python(&h));
+        assert!(!left_to_python(&h));
+        // the limiter reads the last, the dependency the first: Python's
+        h.append(
+            "authorization",
+            axum::http::HeaderValue::from_static("Basic x"),
+        );
+        assert!(left_to_python(&h));
+    }
+
+    #[test]
+    fn a_plan_moves_only_what_it_declares() {
+        let base = plan_limits("").expect("defaults");
+        assert_eq!(plan_limits("nonsense"), Ok(base));
+        let team = plan_limits(" Team ").expect("team");
+        assert_eq!(team[..2], [500, 10]);
+        assert_eq!(team[2], 600);
+        let starter = plan_limits("starter").expect("starter");
+        assert_eq!(starter[2], base[2], "starter keeps the deployment's rate");
+        assert_eq!(starter[3], 1_500);
+        assert_eq!(plan_limits("ENTERPRISE").expect("enterprise")[2], 3_000);
+    }
 }

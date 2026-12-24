@@ -211,7 +211,7 @@ pub fn refused(items: Vec<Value>) -> Response {
 
 /// A route behind the owner credential (`owner_dep`) whose path parameters were refused: counted,
 /// then the credential's refusal if it has one, else the 422. The caller has sent a credential
-/// only Python reads yet (`auth::needs_python`) to Python already.
+/// only Python reads yet (`auth::left_to_python`) to Python already.
 pub async fn refused_for_owner(req: Request, items: Vec<Value>) -> Response {
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
@@ -246,7 +246,7 @@ pub fn ids_alone(
                     .get(*n)
                     .is_none_or(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
             });
-            if plain && req.uri().query().is_none() && !crate::auth::needs_python(req.headers()) {
+            if plain && req.uri().query().is_none() && !crate::auth::left_to_python(req.headers()) {
                 Err(Some(items))
             } else {
                 Err(None)
@@ -978,7 +978,7 @@ pub async fn values_for_owner(
         return Err(to_python(req).await);
     };
     let (req, checked) = check_request(req, spec, params).await?;
-    if crate::auth::needs_python(req.headers()) {
+    if crate::auth::left_to_python(req.headers()) {
         return Err(to_python(req).await);
     }
     match checked {

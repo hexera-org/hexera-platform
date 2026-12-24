@@ -36,6 +36,11 @@ async fn to_python(req: Request) -> Response {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    // all three routes take `plan_dep`, and this glue holds every caller to the deployment's own limits
+    // (`plan == ""`): a key that names a plan is Python's
+    if auth::plan_needs_python(req.headers()).await {
+        return to_python(req).await;
+    }
     if route == "POST /api/v1/upload/direct/{upload_id}/finalize" {
         return upload_finalize::handle(route, params, req).await;
     }

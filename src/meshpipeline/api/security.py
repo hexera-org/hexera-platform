@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException
 
 import meshpipeline.settings.policy as polcfg
+from meshpipeline.api.bearer import _BEARER_SCHEME, _bearer_credential  # noqa: F401 - moved, imported back
 from meshpipeline.application import account_service
 from meshpipeline.contracts import api_key
 from meshpipeline.contracts.identity import Credential, Principal
@@ -20,7 +21,6 @@ from meshpipeline.settings import plans
 
 logger = logging.getLogger(__name__)
 
-_BEARER_SCHEME = "bearer"
 #: > one 60s window, so a window outlives its own counting (as in middleware/hardening.py)
 _WINDOW_TTL_SECONDS = 90
 
@@ -48,11 +48,6 @@ def verify_identity(x_api_key: str | None, x_user_id: str | None,
 
     # Dev / single-tenant: identity is self-asserted (documented residual).
     return user_id or (x_api_key or "dev-user")
-
-
-def _bearer_credential(authorization: str | None) -> str:
-    scheme, _, value = (authorization or "").strip().partition(" ")
-    return value.strip() if scheme.lower() == _BEARER_SCHEME else ""
 
 
 async def resolve_principal(authorization: str | None, x_api_key: str | None,

@@ -116,6 +116,7 @@ followup-card-rs = { path = "../followup-card-rs", default-features = false }
 record-merge-rs = { path = "../record-merge-rs", default-features = false }
 change-press-rs = { path = "../change-press-rs", default-features = false }
 run-ended-rs = { path = "../run-ended-rs", default-features = false }
+bearer-rs = { path = "../bearer-rs", default-features = false }
 goog4-rs = { path = "../goog4-rs", default-features = false }
 md-5 = "0.10"
 base64 = "0.22"

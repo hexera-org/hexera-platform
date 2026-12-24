@@ -76,7 +76,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     } else {
         None
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);

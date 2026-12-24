@@ -129,7 +129,7 @@ enum Ask {
 }
 
 pub(super) async fn customer_route(route: &str, req: Request) -> Response {
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let (ask, req) = if route == "POST /api/v1/billing/portal" {

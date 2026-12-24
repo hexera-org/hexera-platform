@@ -357,7 +357,7 @@ impl Spool {
 
 pub async fn handle(req: Request) -> Response {
     // without a geometry service the bytes can only be checked in the Python API
-    if !crate::geometry::configured() || auth::needs_python(req.headers()) {
+    if !crate::geometry::configured() || auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let boundary = match content_kind(req.headers()) {

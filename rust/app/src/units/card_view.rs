@@ -24,7 +24,7 @@ use crate::storage::ReadError;
 use crate::stored_json;
 
 #[path = "card_press.rs"]
-mod card_press;
+pub(super) mod card_press;
 
 /// The session's row as the card reads it.
 pub(super) struct Session {
@@ -59,7 +59,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     // the `uuid.UUID` path parameter, read as FastAPI reads it before the handler runs
     let params = match crate::validation::path_uuids(&params, &["session_id"]) {
         Ok(canonical) => canonical,
-        Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
+        Err(_) if auth::left_to_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
     let Some(sid) = params
@@ -68,7 +68,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let sid_text = sid.hyphenated().to_string();
@@ -1081,7 +1081,7 @@ async fn write_prelude<T>(
     let Some(asked) = asked else {
         return Err(to_python(req).await);
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return Err(to_python(req).await);
     }
     let sid_text = sid.hyphenated().to_string();

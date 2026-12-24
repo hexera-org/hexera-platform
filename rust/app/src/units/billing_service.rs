@@ -15,7 +15,7 @@ use sqlx::Row;
 
 use crate::auth::{self, Credential};
 use crate::original;
-use crate::python_api::{self, int_env, json as respond, optional_env};
+use crate::python_api::{self, json as respond, optional_env};
 
 #[path = "admin_repair_trace.rs"]
 mod admin_repair_trace;
@@ -41,19 +41,7 @@ async fn to_python(req: Request) -> Response {
 /// `plans.limits_for(plan)`: (max_jobs_per_owner, max_concurrent_jobs, rate_limit_per_minute,
 /// included_credits), each plan's override over the deployment's defaults.
 pub(super) fn limits_for(plan: &str) -> Result<[i64; 4], String> {
-    let base = [
-        int_env("MAX_JOBS_PER_OWNER", "5")?,
-        int_env("MAX_CONCURRENT_JOBS", "20")?,
-        int_env("RATE_LIMIT_PER_MINUTE", "240")?,
-        0,
-    ];
-    let over: [Option<i64>; 4] = match py_compat::strip(plan).to_lowercase().as_str() {
-        "starter" => [Some(50), Some(3), None, Some(1_500)],
-        "team" => [Some(500), Some(10), Some(600), Some(4_500)],
-        "enterprise" => [Some(10_000), Some(50), Some(3_000), Some(100_000)],
-        _ => [None; 4],
-    };
-    Ok([0, 1, 2, 3].map(|i| over[i].unwrap_or(base[i])))
+    crate::auth::plan_limits(plan)
 }
 
 /// `billing.enabled()`.
@@ -172,7 +160,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     if route.starts_with("GET /api/v1/admin/") {
         return admin(route, params, req).await;
     }
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);

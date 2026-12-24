@@ -63,7 +63,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     };
     // a view past the light grid's size is thinned by the geometry service
     let thins = route.ends_with("/grid-surface") && !crate::geometry::configured();
-    if thins || auth::needs_python(req.headers()) {
+    if thins || auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -287,7 +287,7 @@ async fn int_path(
         return Err(to_python(req).await);
     };
     let (req, checked) = validation::check_request(req, spec, &params).await?;
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return Err(to_python(req).await);
     }
     match checked {

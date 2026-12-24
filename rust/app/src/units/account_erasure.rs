@@ -1,8 +1,7 @@
 //! `POST /api/v1/account/erasure` (`api/v1/account.py` `request_erasure`, `privacy_service.request_erasure`):
 //! the owner erases their organisation. Everything that names a person goes in one transaction; the
 //! stored bytes go later, in the maintenance sweep (still Python). The audit line is written after the
-//! commit, as the original writes it. A caller with an API key is Python's (its 403), decided before
-//! this runs.
+//! commit, as the original writes it. A caller with an API key gets `_console_session`'s 403.
 
 use axum::extract::Request;
 use axum::http::StatusCode;
@@ -65,6 +64,13 @@ pub async fn handle(req: Request, confirm: String) -> Response {
             return python_api::server_error("account_erasure", "unexpected credential");
         }
     };
+    // `_console_session`: a leaked key must not be enough to erase a tenant
+    if auth::key_presented(&headers) {
+        return refused(
+            StatusCode::FORBIDDEN,
+            "Sign in to the console to export or delete your account",
+        );
+    }
     // typed confirmation, compared as `str.strip().lower()` on both sides
     if py_compat::strip(&confirm).to_lowercase()
         != py_compat::strip(&principal.owner_id).to_lowercase()

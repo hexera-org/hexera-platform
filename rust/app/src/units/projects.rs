@@ -102,12 +102,12 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
     };
     let params = match crate::validation::path_uuids(&params, ids) {
         Ok(canonical) => canonical,
-        Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
+        Err(_) if auth::left_to_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
     if route == "POST /api/v1/simulation/{job_id}/faces/at" {
         // ADR-012: the face computed by the geometry service when one is deployed; Python's otherwise
-        if auth::needs_python(req.headers()) || !crate::geometry::configured() {
+        if auth::left_to_python(req.headers()) || !crate::geometry::configured() {
             return to_python(req).await;
         }
         let Some(job_id) = canonical_param(&params, "job_id") else {
@@ -117,7 +117,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
     }
     if route == "POST /api/v1/geometry/{session_id}/check/faces/at" {
         // ADR-012: computed by the geometry service when one is deployed; Python's otherwise
-        if auth::needs_python(req.headers()) || !crate::geometry::configured() {
+        if auth::left_to_python(req.headers()) || !crate::geometry::configured() {
             return to_python(req).await;
         }
         let Some(session_id) = canonical_param(&params, "session_id") else {
@@ -159,7 +159,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         return to_python(req).await;
     }
     if route.starts_with("GET /api/v1/geometry/{session_id}") {
-        if auth::needs_python(req.headers()) {
+        if auth::left_to_python(req.headers()) {
             return to_python(req).await;
         }
         let by_service = route.ends_with("{session_id}/check")
@@ -220,7 +220,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         return cancel_read::handle(job_id, req).await;
     }
     if route == "GET /api/v1/simulation/{job_id}/review" {
-        if auth::needs_python(req.headers()) {
+        if auth::left_to_python(req.headers()) {
             return to_python(req).await;
         }
         let Some(job_id) = canonical_param(&params, "job_id") else {
@@ -264,7 +264,7 @@ fn canonical_id(params: &HashMap<String, String>) -> Option<uuid::Uuid> {
 
 /// `GET` and `PATCH /api/v1/projects/{session_id}` (`rename`: `RenameIn.name`, as validated).
 async fn one(session_id: uuid::Uuid, rename: Option<String>, req: Request) -> Response {
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -347,7 +347,7 @@ async fn rename_project(
 
 async fn list(req: Request, limit: i64) -> Response {
     // Requests Python answers are counted by Python's limiter: decide before counting here.
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -664,7 +664,7 @@ async fn list_runs(req: Request, limit: i64, cursor: Option<String>) -> Response
             None => return to_python(req).await,
         },
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -839,7 +839,7 @@ async fn download_link(params: HashMap<String, String>, req: Request) -> Respons
     ) else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -938,7 +938,7 @@ async fn job_status_route(params: HashMap<String, String>, req: Request) -> Resp
     let Some(job) = canonical_param(&params, "job_id") else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -967,7 +967,7 @@ async fn stored_route(
     check: Option<String>,
     req: Request,
 ) -> Response {
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);
@@ -1092,7 +1092,7 @@ async fn attachment(params: HashMap<String, String>, req: Request) -> Response {
         return to_python(req).await;
     };
     let id = params.get("attachment_id").cloned().unwrap_or_default();
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let counted = crate::rate_limit::plan(&req);

@@ -1,0 +1,50 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/api/bearer.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "bearer-rs",
+  "exports": [
+    {
+      "name": "_bearer_credential",
+      "file": "src/meshpipeline/api/bearer.py",
+      "line": 12,
+      "params": [
+        {
+          "name": "authorization",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parsed_key",
+      "file": "src/meshpipeline/api/bearer.py",
+      "line": 17,
+      "params": [
+        {
+          "name": "presented",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
