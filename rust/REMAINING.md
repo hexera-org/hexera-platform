@@ -15,11 +15,11 @@ back on its hand-over after resolving.
 
 Never answered by Rust:
 - `POST /api/v1/chat/attachments` (not wired: application/chat_attachments.accept, PIL re-encode and pypdf text).
-- `POST /api/v1/geometry/{session_id}/check/retry` after its 422 check (projects.rs: geometry_check.time_boxed /
-  retry_step / start_scout / restart_naming, geometry_progress.read_progress, geometry_hold.interpretation_payload).
 
 Rust only under GS: `GET .../check`, plan-sizes, thickness, both faces/at, `builds/{n}/grid-surface`,
-`upload/direct/{id}/finalize`, `upload/step-file` (single file part; assembly `parts` stays Python).
+`upload/direct/{id}/finalize`, `upload/step-file` (single file part; assembly `parts` stays Python), `POST .../check/retry`
+(the decision, the writes and the check served through the service: retry_decision, retry_scout, restart_naming,
+stage_check).
 
 Partly in Rust (the main cases still handed to Python):
 - `PUT`/`GET /api/v1/organization/meshing-standard`: words under ML, else GS, else Python.
@@ -112,7 +112,9 @@ Python geometry workers through (an open design item in HANDOFF.md).
 - (upload finalize and step-file are in Rust through the geometry service when it is configured; assembly uploads with `parts`, and multipart shapes other than one file part, stay Python's)
 - (both face picks, the stage's `.../check/faces/at` and a finished run's `/simulation/{job_id}/faces/at`, are in Rust
   through the geometry service (ADR-012) when `GEOMETRY_SERVICE_URL` is set, Python's otherwise)
-- `POST .../check/retry` (Python), `.../check/parts` and `.../check/confirm` (partly in Rust: see the list above).
+- `POST .../check/retry` is in Rust through the geometry service when it is configured (units/check_retry.rs); its time box
+  stays on the service until check-hold-rs exposes time_boxed/retry_step. `.../check/parts` and `.../check/confirm`: partly
+  in Rust (see the list above).
 
 ### Stored geometry data read with numpy (face maps, plan sizes)
 

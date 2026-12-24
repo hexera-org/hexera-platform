@@ -157,7 +157,18 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         _ => params,
     };
     if route.starts_with("POST /api/v1/geometry/{session_id}/check/retry") {
-        return to_python(req).await;
+        // ADR-012: answered through the geometry service when one is deployed (units/check_retry.rs); Python's otherwise
+        return match (
+            crate::geometry::configured(),
+            canonical_param(&params, "session_id"),
+            &checked,
+        ) {
+            (true, Some(sid), Some(values)) => {
+                let asked = values.str("step").map(str::to_owned);
+                super::check_retry::handle(sid, asked, req).await
+            }
+            _ => to_python(req).await,
+        };
     }
     if route.starts_with("GET /api/v1/geometry/{session_id}") {
         if auth::left_to_python(req.headers()) {

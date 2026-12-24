@@ -218,6 +218,48 @@ def _start_scout(args: dict):
                                        interpretation_payload=args.get("interpretation"))
 
 
+def _retry_decision(args: dict):
+    """`api/v1/geometry.retry_check`'s reads and decision, for a session the backend found to be the caller's and not
+    dispatched, in the route's order: the stored check (`geometry_check.read_check`), its naming's marker
+    (`naming_requested`, None when it cannot be read), the worker's record (`geometry_progress.read_progress`), then
+    `check_retry.retry_decision` over them with the step the body named (`asked`, None for none). {"missing": true}
+    when no check was started (the route's 404), else {"step": ...} or {"refused": the 409's detail}."""
+    from meshpipeline.application import geometry_check as gc
+    from meshpipeline.application.check_retry import retry_decision
+    from meshpipeline.application.geometry_progress import read_progress
+
+    sid = str(args["session_id"])
+    stored = gc.read_check(sid)
+    if stored is None:
+        return {"missing": True}
+    try:
+        requested = gc.naming_requested(sid)
+    except Exception:  # noqa: BLE001 - as the route treats it: not asked yet
+        requested = None
+    return retry_decision(stored, requested, read_progress(sid), args.get("asked"))
+
+
+def _retry_scout(args: dict):
+    """`api/v1/geometry.retry_check`'s scout run again, for a retry the backend decided and an upload it read: the words
+    handed to an earlier naming withdrawn (`geometry_check.clear_naming_request`), then `start_scout` from the retry
+    (never raises past what the route's own call raises)."""
+    from meshpipeline.application import geometry_check as gc
+
+    sid = str(args["session_id"])
+    gc.clear_naming_request(sid)
+    gc.start_scout(sid, str(args["owner_id"]), source=args["source"], interpretation=args.get("interpretation"),
+                   where="retry")
+
+
+def _restart_naming(args: dict) -> bool:
+    """`api/v1/geometry.retry_check`'s naming run again, for a retry the backend decided with the words it chose
+    (`check_retry.naming_purpose`): `geometry_check.restart_naming`'s answer (False: the route's 409)."""
+    from meshpipeline.application import geometry_check as gc
+
+    return bool(gc.restart_naming(str(args["session_id"]), str(args["owner_id"]),
+                                  purpose_text=str(args["purpose_text"]), interpretation=args.get("interpretation")))
+
+
 async def _upload_check(args: dict, body: Path):
     """`api/v1/upload.upload_step_file`'s checks of the uploaded file, for a form the backend read and a session it
     opened: the bytes (the request's body, staged here under the format's staged name, as the route stages them)
@@ -260,7 +302,8 @@ RAW_FUNCTIONS = {"upload_check": _upload_check}
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
              "finished_face": _finished_face, "view_grid": _view_grid,
              "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines,
-             "upload_evidence": _upload_evidence, "start_scout": _start_scout}
+             "upload_evidence": _upload_evidence, "start_scout": _start_scout,
+             "retry_decision": _retry_decision, "retry_scout": _retry_scout, "restart_naming": _restart_naming}
 
 
 def _token() -> str:

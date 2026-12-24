@@ -697,8 +697,9 @@ REPAIR_BYPASS_NOT_ALLOWED = ("Your organisation does not allow repairs to be acc
 UNIT_FIXED = ("This file's unit is fixed at {unit}: {reason}. The sizes are already right.")
 
 
-STILL_RUNNING = ("This geometry check is still running. It can be run again once it reports failed - "
-                 "which it does by itself when its time is up.")
+# The step a retry runs (or its 409) and the words a naming run again is handed live in application/check_retry;
+# imported back so every caller keeps its address.
+from meshpipeline.application.check_retry import STILL_RUNNING, naming_purpose, retry_decision  # noqa: E402,F401
 
 
 @router.post("/{session_id}/check/stop")
@@ -751,14 +752,10 @@ async def retry_check(session_id: uuid.UUID, body: RetryIn | None = None,
     # failed check, so a retry is never refused for good.
     from meshpipeline.application.geometry_progress import read_progress
     progress = await asyncio.to_thread(read_progress, str(session_id))
-    reported = gc.time_boxed(stored, requested, progress=progress) or stored
-    step = gc.retry_step(reported) if reported.get("status") == gc.STATUS_FAILED else None
-    if step is None:
-        raise HTTPException(409, STILL_RUNNING if reported.get("status") in (gc.STATUS_PENDING, gc.STATUS_SCOUTED)
-                            else "This geometry check has nothing to run again")
-    asked = body.step if body is not None else None
-    if asked and asked != step:
-        raise HTTPException(409, f"The step to run again on this check is the {step}, not the {asked}")
+    decided = retry_decision(stored, requested, progress, body.step if body is not None else None)
+    if "step" not in decided:
+        raise HTTPException(409, decided["refused"])
+    step = decided["step"]
     async with get_db() as db:
         interpretation = await gh.interpretation_payload(db, session, owner_id, organization_id)
         source = await _source_payload(db, session, owner_id, organization_id)
@@ -773,11 +770,10 @@ async def retry_check(session_id: uuid.UUID, body: RetryIn | None = None,
         # ON OPUS'S PART THE NAMING GETS NO WORDS (wave 4, decision 3): only the analysis Opus set (its line, which the
         # naming reads the route from: geometry_check._opus_route_said) - the picture models read the geometry alone
         if await _opus_reads(session):
-            from meshpipeline.application.purpose_map import set_analysis_line
-            purpose = set_analysis_line(session.messages, opus=True)
+            purpose = naming_purpose(session.messages, requested, True)
         else:
             await _kept_wire("the naming's words on a retry (api/v1/geometry.retry_check)", session)
-            purpose = str((requested or {}).get("purpose_text") or gh.purpose_from(session.messages))
+            purpose = naming_purpose(session.messages, requested, False)
         if not gc.restart_naming(sid, owner_id, purpose_text=purpose, interpretation=interpretation):
             raise HTTPException(409, "The part has not been measured yet, so its openings cannot be "
                                      "named; run the scout again first")
