@@ -178,10 +178,11 @@ try:
             _WS_PB_PTR = ctypes.c_void_p(ctypes.addressof(_WS_PB))
             _LANDLOCK_READY = True
         else:
-            logger.warning("sandbox_exec: Landlock unavailable (abi=%s) - run_python keeps "
-                           "the net+rlimit jail but NOT filesystem confinement", _abi)
+            logger.warning("sandbox_exec: Landlock unavailable (abi=%s) - run_python will FAIL "
+                           "CLOSED unless RUN_PYTHON_REQUIRE_SANDBOX=false", _abi)
 except Exception as exc:
-    logger.warning("sandbox_exec: Landlock setup failed (%s) - fs confinement off", exc)
+    logger.warning("sandbox_exec: Landlock setup failed (%s) - run_python will FAIL CLOSED unless "
+                   "RUN_PYTHON_REQUIRE_SANDBOX=false", exc)
 
 
 def _apply_landlock(ws_fd: int) -> None:
@@ -204,6 +205,17 @@ def seccomp_supported() -> bool:
     return _SECCOMP_READY
 
 
+def landlock_supported() -> bool:
+    """Whether filesystem confinement can be applied on this host (kernel >= 5.13, not gVisor)."""
+    return _LANDLOCK_READY
+
+
+def support_summary() -> str:
+    """One line for the startup log: which jail controls this host can actually enforce."""
+    return (f"run_python sandbox: seccomp={'on' if _SECCOMP_READY else 'UNAVAILABLE'} "
+            f"landlock={'on' if _LANDLOCK_READY else 'UNAVAILABLE'}")
+
+
 def _apply_net_block() -> None:
     # only reachable when _SECCOMP_READY (init succeeded) - narrow for mypy
     assert _LIBC is not None and _FPROG is not None
@@ -213,7 +225,15 @@ def _apply_net_block() -> None:
         raise OSError("prctl(PR_SET_SECCOMP) failed")
 
 
-def jail_preexec(*, require_seccomp: bool = True, workspace_fd: int | None = None):
+def jail_preexec(*, require_seccomp: bool = True, workspace_fd: int | None = None,
+                 require_landlock: bool | None = None):
+    # REQUIRED MEANS REQUIRED (pen test F-01). Filesystem confinement is required whenever the
+    # network block is, unless the caller says otherwise: a jail that is network-blocked but can
+    # read the whole container is not the jail the policy asked for. Without Landlock, or without
+    # the workspace fd it confines to, the child exits before running any model code.
+    if require_landlock is None:
+        require_landlock = require_seccomp
+
     def _preexec():
         for what, lim in (
             (resource.RLIMIT_AS, _RLIMIT_AS_BYTES),
@@ -231,8 +251,10 @@ def jail_preexec(*, require_seccomp: bool = True, workspace_fd: int | None = Non
             try:
                 _apply_landlock(workspace_fd)
             except Exception:
-                if require_seccomp:
+                if require_seccomp or require_landlock:
                     os._exit(127)
+        elif require_landlock:
+            os._exit(127)  # FAIL CLOSED: no filesystem confinement → do not run the model code
         # Network block (the critical, kernel-enforced control).
         if _SECCOMP_READY:
             try:
