@@ -51,6 +51,7 @@ THRESHOLDS (each a share or a ratio, never a length):
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
@@ -723,8 +724,17 @@ def _held(what: str) -> int:
         return next(int(line.split()[1]) for line in f if line.startswith(what)) * 1024
 
 
+def _let_go() -> None:
+    """What this process freed goes back to the machine. The allocator keeps it, a drawing is made in it, and nothing more is
+    held: it reads as light as nothing, and the next one is let be four times heavier than there is room for."""
+    import ctypes
+    with contextlib.suppress(OSError, AttributeError):       # (another C library than Linux's: weighed as it is)
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+
+
 def _weighed(shape, chord: float) -> tuple[Surface, int]:
     """_brep_drawn, and the memory that took: the most held while it ran past what was held as it began."""
+    _let_go()
     try:
         Path("/proc/self/clear_refs").write_text("5")       # (the most held is counted from here)
     except OSError:
