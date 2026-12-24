@@ -1,14 +1,14 @@
 {
   "unit": "src/meshpipeline/api/v1/upload.py",
   "files": 37,
-  "fingerprint": "7005c7b70ee04a39",
+  "fingerprint": "c35bb9384312f7ff",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/api/__init__.py": "c2a4ba353236ba3096d58bd2e25c8951c83a598639bc4b39f4ede268adb57fc6",
     "src/meshpipeline/api/bearer.py": "451371695d0572be7adaf9a49997bee593eb8e9cf1a708344445447ff0516e2b",
-    "src/meshpipeline/api/security.py": "6fa323c6a526e0bcd23166e3b2894505cb61ce87856263195d94870d86b531a7",
+    "src/meshpipeline/api/security.py": "e2d5bddc8c107af718536fa112e29b4d7dfac077cd2799f583c4784fa2d99738",
     "src/meshpipeline/api/v1/__init__.py": "913cbf0ce49935fb3477132b7db7c6d940dabf80a7944e7a25e65d7fc0532860",
-    "src/meshpipeline/api/v1/upload.py": "1030b7faf07771dca15fa5df5f0b2d6aaf0800099ddfecf0ae09cfe8a95f8bd2",
+    "src/meshpipeline/api/v1/upload.py": "f7f308b753ca57f34e3ff6caae3e7137eb4f6d3b893fcaa726063cb25973d34a",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/account_service.py": "e567a2e0af142d74532859bcd7a637b746541609720a9f60ab8bb70c2308bd10",
     "src/meshpipeline/application/credit_service.py": "f9c8334c814b7a5cb10bc6eba398c0ebde2a6f6795e2278f6282ea5bd9662c71",
@@ -37,7 +37,7 @@
     "src/meshpipeline/settings/modes.py": "5d895bc8122dfa536157fbe24f581e55c1575e317e22509fb17990b2d53ea5b9",
     "src/meshpipeline/settings/observability.py": "3520c694facbf244cc01e1aa6a78146d4a6065b6fb9e92a0b122fa6a3b90da35",
     "src/meshpipeline/settings/plans.py": "b48a1b81bb6a1c403ff9f648ee78b61d97b0b69dbee142c2401d169d5de9d052",
-    "src/meshpipeline/settings/policy.py": "e6b5751274a89a7517613b8f323d42614397eeb88166a17be22861900f3d28cf",
+    "src/meshpipeline/settings/policy.py": "d6df011445f01058c5ba6c5320697d23d620dce11af82f27b1c28ba24c7c786d",
     "src/meshpipeline/settings/providers.py": "7e5c146cb4e5a6508f7ad9d2feba9bf06fada89921935b8d6c42c5f485248b04",
     "src/meshpipeline/settings/runtime.py": "2f00e0e0e911339dbed7950e0db32896e060dc65392339e540b3f1418cbc15a2"
   },
@@ -61,14 +61,14 @@
   "cases": 539,
   "cases_hash": "0fe1caa9e4aac770",
   "coverage": {
-    "lines": 312,
-    "reached": 50,
+    "lines": 325,
+    "reached": 52,
     "files": [
       {
         "file": "src/meshpipeline/api/v1/upload.py",
-        "lines": 312,
-        "reached": 50,
-        "missed": "46, 48-55, 61-62, 97-101, 118, 120-135, 140-153, 162, 164, 174-185, 188-205, 207-215, 245-246, 248-261, 263-264, 268, 270-283, 285-289, 291-293, 296-299, 301-302, 304-305, 307-308, 313-315, 317-319, 326-327, 330, 332, 335-341, 343-349, 353-357, 359, 361-368, 374-375, 377-389, 399, 402-405, 408-413, 415-420, 425-437, 441, 443-446, 451-453, 458-459, 463, 465-472, 474-477, 484, 488-490, 492, 495, 499-509"
+        "lines": 325,
+        "reached": 52,
+        "missed": "46, 48-55, 61-62, 97-101, 116-122, 133, 135-138, 142-157, 162-175, 184, 186, 196-207, 210-227, 229-237, 267-268, 270-283, 285-286, 290, 292-305, 307-311, 313-315, 318-321, 323-324, 326-327, 329-330, 335-337, 339-341, 348-349, 352, 354, 357-363, 365-371, 375-379, 381, 383-390, 396-397, 399-411, 421, 424-427, 430-435, 437-442, 447-459, 463, 465-468, 473-475, 480-481, 485, 487-494, 496-499, 506, 510-512, 514, 517, 521-531"
       }
     ]
   },

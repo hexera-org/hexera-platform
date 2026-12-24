@@ -177,3 +177,7 @@ cad 143k) stays Python by ADR-001.
   door cannot see while Python serves behind it. After the lift Rust reports its own.
 - The docs, `/metrics` and the static UI (`/health` is in Rust). (Both WebSockets, `/api/v1/ws/{job_id}/stream` and
   `/api/v1/ws/chat/{session_id}/stream`, are in Rust: units/trace_policy.rs and units/chat_push_frame.rs.)
+- The startup configuration checks: settings/policy.py refuses to start a hosted environment (`requires_hardened_runtime`)
+  with REQUIRE_DURABLE_CHECKPOINTER off or, since main's pen-test fix F-01 (c8f6e8f38), RUN_PYTHON_REQUIRE_SANDBOX set
+  false-y (ConfigurationError), and the API logs run_python's sandbox support once at startup. While Python serves
+  behind the front door its refusal stops the whole deployment; after the lift Rust has to make the same checks.
