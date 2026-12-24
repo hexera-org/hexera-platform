@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/contracts/float_dist.py",
+  "files": 3,
+  "fingerprint": "aab3157f6769f827",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/float_dist.py": "3ba9f558856b6fb29be80818bbef85e9cb5b3f04db9079c95c4b40c691848620"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1617,
+  "cases_hash": "ddb7b6681188ae29",
+  "coverage": {
+    "lines": 5,
+    "reached": 5,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/float_dist.py",
+        "lines": 5,
+        "reached": 5,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1617,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "float-dist-rs",
+      "--messages",
+      "--inputs",
+      "float-dist-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/application/model_spec_facts.py",
+  "files": 3,
+  "fingerprint": "1c70cf823ac9bb10",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/model_spec_facts.py": "1db6b0fda2cbba206e64d6ebf560c4bed424e483e4cd80049cb39316cfa75e54"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1490,
+  "cases_hash": "2689a62b46fa8636",
+  "coverage": {
+    "lines": 102,
+    "reached": 102,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/model_spec_facts.py",
+        "lines": 102,
+        "reached": 102,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1490,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "model-spec-facts-rs",
+      "--messages",
+      "--inputs",
+      "model-spec-facts-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

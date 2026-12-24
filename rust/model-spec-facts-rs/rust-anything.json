@@ -1,0 +1,45 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/model_spec_facts.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "model-spec-facts-rs",
+  "exports": [
+    {
+      "name": "facts_seen",
+      "file": "src/meshpipeline/application/model_spec_facts.py",
+      "line": 59,
+      "params": [
+        {
+          "name": "seen",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "check",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "model",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

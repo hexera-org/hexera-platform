@@ -1,0 +1,104 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/array_stats.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "array-stats-rs",
+  "exports": [
+    {
+      "name": "box_corners",
+      "file": "src/meshpipeline/contracts/array_stats.py",
+      "line": 14,
+      "params": [
+        {
+          "name": "points",
+          "ts_type": "number[][]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "column_mean",
+      "file": "src/meshpipeline/contracts/array_stats.py",
+      "line": 20,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "number[][]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "row_norms",
+      "file": "src/meshpipeline/contracts/array_stats.py",
+      "line": 25,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "number[][]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mean",
+      "file": "src/meshpipeline/contracts/array_stats.py",
+      "line": 30,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "std",
+      "file": "src/meshpipeline/contracts/array_stats.py",
+      "line": 35,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -5905,19 +5905,6 @@
   "roots": []
  },
  {
-  "context": "application/model_spec.py::facts_of::search#1|NotAPublisher|not-a-publisher|",
-  "path": "application/model_spec.py",
-  "qualname": "facts_of",
-  "semantic": "search",
-  "method": "search",
-  "ordinal": 1,
-  "receiver": "_DIAM",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": []
- },
- {
   "context": "application/model_spec.py::run_mesh_as::search#1|NotAPublisher|not-a-publisher|",
   "path": "application/model_spec.py",
   "qualname": "run_mesh_as",
@@ -5925,6 +5912,19 @@
   "method": "search",
   "ordinal": 1,
   "receiver": "pm._SHELL_WORDS",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "application/model_spec_facts.py::facts_seen::search#1|NotAPublisher|not-a-publisher|",
+  "path": "application/model_spec_facts.py",
+  "qualname": "facts_seen",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "_DIAM",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
   "gated_required": false,
