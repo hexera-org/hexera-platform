@@ -157,5 +157,6 @@ def _method(name, positions, names, json_result):
 _replay_directives = _native._replay_directives
 engineer_directives_of = _native.engineer_directives_of
 held_ref_of = _native.held_ref_of
+settled_direction_of = _native.settled_direction_of
 
-__all__ = ['_replay_directives', 'engineer_directives_of', 'held_ref_of']
+__all__ = ['_replay_directives', 'engineer_directives_of', 'held_ref_of', 'settled_direction_of']

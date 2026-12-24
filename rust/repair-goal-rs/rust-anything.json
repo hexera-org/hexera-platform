@@ -9,7 +9,7 @@
     {
       "name": "choice_of",
       "file": "src/meshpipeline/pipeline/repair_goal.py",
-      "line": 202,
+      "line": 208,
       "params": [
         {
           "name": "state",
@@ -19,6 +19,24 @@
         }
       ],
       "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parsed_data",
+      "file": "src/meshpipeline/pipeline/repair_goal.py",
+      "line": 174,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
       "is_async": false,
       "is_generator": false,
       "type_params": [],

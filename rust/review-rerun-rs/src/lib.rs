@@ -98,7 +98,9 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         const IMPORTED_MODULES: &[&str] = &[
             "meshpipeline.application.repair_held",
             "meshpipeline.pipeline.repair_result",
+            "meshpipeline.settings",
             "types",
+            "typing",
         ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
         /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
@@ -347,7 +349,9 @@ fn error(message: String) -> PyErr {
     const IMPORTED_MODULES: &[&str] = &[
         "meshpipeline.application.repair_held",
         "meshpipeline.pipeline.repair_result",
+        "meshpipeline.settings",
         "types",
+        "typing",
     ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
     /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
@@ -584,6 +588,21 @@ fn held_ref_of_py(py: Python<'_>, items: Bound<'_, PyAny>) -> PyResult<Py<PyAny>
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
+fn settled_direction_of_inner(items: Bound<'_, PyAny>) -> Result<Vec<serde_json::Value>, String> {
+    let items: serde_json::Value = crate::pyconv::FromPy::from_py(&items)?;
+    let out = port::settled_direction_of(items)?;
+    Ok(out)
+}
+
+/// `settled_direction_of`.
+#[pyfunction]
+#[pyo3(name = "settled_direction_of", signature = (items))]
+fn settled_direction_of_py(py: Python<'_>, items: Bound<'_, PyAny>) -> PyResult<Py<PyAny>> {
+    settled_direction_of_inner(items)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -594,5 +613,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::_replay_directives_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::engineer_directives_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::held_ref_of_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::settled_direction_of_py, m)?)?;
     Ok(())
 }

@@ -126,6 +126,12 @@ step at a time through `rust/capped.sh`).
 
 ## Shared Rust helpers (use these; do not copy them)
 
+`units/run_dispatch.rs` is the one `pipeline_run.dispatch` on Celery (validate, keep payload, kombu message, mark_launched)
+plus `kept_payload` (a stored dispatch payload as `dict(x or {})` reads it) and `celery_writes`: queue.rs's `saferepr`
+writes store markers (`$int`, `$object`, `$utf16`) as plain dicts, so the `kwargsrepr` header differs from Celery's for
+such payloads. review_run and standalone hand those to Python; press_start does not yet. The lasting fix is to teach
+`saferepr` the markers.
+
 `turn-rs` holds Python's values: `py_str`, `py_int` (complete), `number` (`float()`), `equal` (`==`), `at` / `at_or` / `text_at` /
 `either` (`v.get(key)` and its `or` forms, with Python's errors), `items` / `mappings` (`for x in v or ()`), `general` (`:g`), `commas`
 (`:,`), `joined` (`" ".join(s.split())`), `lone`, `capitalize`. `said-kind-rs`: `Words` and `fold` (a Python pattern under

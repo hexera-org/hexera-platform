@@ -24,8 +24,11 @@ the part check's bookkeeping and Opus's reopen (chat message before the plan ste
 
 Partly in Rust (the main cases still handed to Python):
 - `PUT`/`GET /api/v1/organization/meshing-standard`: words under ML, else GS, else Python.
-- `POST .../review/decision`: under ML; `apply_all` is Python. `POST .../review/run`: Rust bar a non-Celery launcher or
-  odd stored JSON. `POST /api/v1/admin/repair/jobs/{id}/standalone`: Python when `CAD_REPAIR_STANDALONE_JOBS=live`.
+- `POST .../review/decision`: under ML for one item's answer; `apply_all` in Rust without ML (Python only for a sample
+  size Python's int() alone reads, or stored JSON not read here). `POST .../review/run`: Rust bar a non-Celery launcher,
+  odd stored JSON, or a payload queue.rs's saferepr would misrepresent. `POST /api/v1/admin/repair/jobs/{id}/standalone`:
+  Rust in every posture; live mode hands Python a non-Celery launcher, an id or body only Python parses (pydantic
+  conversions, NaN, an integer -0), and a stored payload that is truthy but not a dict, deep, or holding a store marker.
 - `GET .../studies/{id}` and `/graph`, `POST .../stop`: Rust bar a hook that would act (the lead's wake -> Opus turn; a
   started family's set save, versions.finish_family), a read a hook would reap again, odd worker or pool shapes, a
   non-Celery launcher.

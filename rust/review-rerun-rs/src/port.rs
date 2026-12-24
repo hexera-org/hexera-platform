@@ -3,7 +3,8 @@
 //! fill per hole), and the held repair a change review names (`repair_held.reference`).
 //!
 //! Review items cross as dicts of their columns and are read as the route reads its rows, by attribute
-//! (`SimpleNamespace(**item)`): a missing column is Python's AttributeError where the original first reads it.
+//! (`SimpleNamespace(**item)`): a missing column is Python's AttributeError where the original first reads it. And
+//! `settled_direction_of`: what an engineer settled on in a review group's sample, for the decision's apply-all.
 
 #![forbid(unsafe_code)]
 
@@ -291,4 +292,80 @@ pub fn held_ref_of(items: serde_json::Value) -> Result<Option<serde_json::Value>
         }
     }
     Ok(None)
+}
+
+/// `_DIRECTIONS`.
+const DIRECTIONS: [(&str, &str); 3] = [
+    ("accepted", "accept"),
+    ("redirected", "redirect"),
+    ("left", "leave"),
+];
+
+/// Port of `settled_direction_of`: `_settled_direction(items)` over items given as dicts - what the engineer settled on
+/// in the group's sample (its first `CAD_REPAIR_REVIEW_SAMPLE_SIZE` members), `[direction, index]`.
+pub fn settled_direction_of(items: serde_json::Value) -> Result<Vec<serde_json::Value>, String> {
+    // `int(optional_env("CAD_REPAIR_REVIEW_SAMPLE_SIZE", "3"))`, read at import (a value it refuses stops the app)
+    let raw = std::env::var("CAD_REPAIR_REVIEW_SAMPLE_SIZE").unwrap_or_else(|_| "3".into());
+    let size: i128 = raw
+        .trim()
+        .replace('_', "")
+        .parse()
+        .map_err(|_| format!("ValueError: {raw:?}"))?;
+    let rows = rows(&items)?;
+    let mut answered: Dict = Vec::new();
+    for (k, row) in rows
+        .iter()
+        .enumerate()
+        .take(usize::try_from(size.max(0)).unwrap_or(usize::MAX))
+    {
+        let state = row.attr("state")?;
+        hashable(state)?;
+        if !DIRECTIONS.iter().any(|d| is_text(state, d.0)) {
+            continue;
+        }
+        let at = row.attr("decided_at")?;
+        if !at.is_null() && !truthy(&get_in(row.attr("decision")?, "covered_by")?) {
+            answered.push((at.clone(), k.into()));
+        }
+    }
+    // `sorted(..., key=decided_at)`: CPython's sort, so mixed times raise on the same pair
+    turn_rs::port::sort_keys(&mut answered)?;
+    let direction = |(_, k): &(Value, Value)| {
+        let state = k
+            .as_u64()
+            .and_then(|k| rows.get(usize::try_from(k).ok()?)?.0.get("state"));
+        DIRECTIONS
+            .iter()
+            .find(|d| state.is_some_and(|s| is_text(s, d.0)))
+            .map_or("leave", |d| d.1)
+    };
+    let acted = answered.iter().rev().find(|a| direction(a) != "leave");
+    Ok(match acted.or(answered.last()) {
+        Some(a) => vec![direction(a).into(), a.1.clone()],
+        None => vec![Value::Null, Value::Null],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn the_latest_answer_in_the_sample_that_was_not_a_leave() {
+        let it =
+            |s: &str, at: Value| json!({"state": s, "decided_at": at, "decision": {"action": s}});
+        let got =
+            |a: &str, b: &str, at: Value| settled_direction_of(json!([it(a, json!(3)), it(b, at)]));
+        assert_eq!(
+            got("left", "accepted", json!(1)).unwrap(),
+            [json!("accept"), json!(1)]
+        );
+        assert_eq!(
+            got("left", "left", json!(1)).unwrap(),
+            [json!("leave"), json!(0)]
+        );
+        let mixed = "TypeError: '<' not supported between instances of 'str' and 'int'";
+        assert_eq!(got("left", "left", json!("x")).unwrap_err(), mixed);
+    }
 }

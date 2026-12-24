@@ -15,6 +15,10 @@
 # decision as stored, whether decided_at is set), the requests the provider received (path, the headers that matter with
 # credentials masked, body, order, retries), the answers left unused, and the inference telemetry in Redis (timing fields
 # left out). The tally says how many asks Rust answered and how many it left to Python.
+# APPLY_ALL (a share, 0 by default) makes that share of the asks an apply_all, over runs written for it: answers given
+# at random times (ties among them) and left, accepted or redirected (a directive with an operation, without one, as a
+# list of pairs, as a string; a stored decision that is no dict now and then), members a group redirect covered,
+# offered items without a park in the same group, falsy proposals, and a sample size of SAMPLE_SIZE (3 by default).
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -26,7 +30,7 @@ RD_ENV="$(mktemp -p "$LOGS" review-decision-env.XXXX)"
 # a made-up key: the only provider reachable is the fake one; two consent flags on, so the catalogue and its limits are
 # not the defaults; retries short; a breaker that does not open within the check (both sides see the same failures)
 { grep -v '^CAD_REPAIR_REVIEW_\|^OPENAI_API_KEY=\|^OPENAI_BASE_URL=\|^INTAKE_\|^CHAT_\|^CIRCUIT_\|^LANGFUSE_\|^AI_DECISION_CACHE=\|^CAD_REPAIR_SPLIT_CLOSED_FACES=\|^CAD_REPAIR_FRAGMENT_BODIES=\|^CAD_REPAIR_REBUILD_FACE=\|^CAD_REPAIR_CLOSE_WIRE_GAPS=\|^CAD_REPAIR_RESOLVE_SUB_MESH_GAP=' "$ENV_FILE"
-  echo 'CAD_REPAIR_REVIEW_ENABLED=true'; echo 'CAD_REPAIR_REVIEW_LLM_TIMEOUT_S=2.5'; echo 'CAD_REPAIR_REVIEW_SAMPLE_SIZE=3'
+  echo 'CAD_REPAIR_REVIEW_ENABLED=true'; echo 'CAD_REPAIR_REVIEW_LLM_TIMEOUT_S=2.5'; echo "CAD_REPAIR_REVIEW_SAMPLE_SIZE=${SAMPLE_SIZE:-3}"
   echo 'CAD_REPAIR_REBUILD_FACE=true'; echo 'CAD_REPAIR_CLOSE_WIRE_GAPS=true'
   echo "OPENAI_BASE_URL=http://127.0.0.1:$FAKE/openai/v1"; echo 'OPENAI_API_KEY=test-key'
   echo 'INTAKE_PROVIDER=openai'; echo 'INTAKE_MAX_ATTEMPTS=3'; echo 'INTAKE_TIMEOUT=1.0'
@@ -65,6 +69,7 @@ ORG_A, ORG_B = "0a000000-0000-4000-8000-000000000001", "0b000000-0000-4000-8000-
 JOB = "0de1c000-0000-4000-8000-000000000001"
 OPEN_PARK, OLD_PARK = "0de1d000-0000-4000-8000-000000000001", "0de1d000-0000-4000-8000-000000000002"
 r = random.Random(int(e.get("SEED", "31")))
+APPLY_ALL = float(e.get("APPLY_ALL", "0"))
 TIMING = ("started_at", "ended_at", "latency_s", "ttft_s", "queue_wait_s")
 
 
@@ -87,7 +92,66 @@ PROPOSALS = [None, {"op": "sew_faces", "tolerance_mm": 0.05}, {"op": ""}, {"note
              {"op": "fill_planar_hole", "patch": {"degree": 3, "weights": [1.0, 0.5]}}]
 
 
+def an_answer(it, first_id):
+    """An earlier answer for an apply_all run: its state, decision and when."""
+    roll = r.random()
+    at = f"2026-03-05 10:{r.randint(11, 14):02d}:{r.choice([0, 0, r.randint(0, 59)]):02d}+00"
+    if roll < 0.3:
+        return "open", None, None
+    if roll < 0.45:
+        return "left", {"action": "leave"}, at
+    if roll < 0.6:
+        return "accepted", {"action": "accept", "proposal": r.choice([{"op": "sew_faces"}, None])}, at
+    if roll < 0.85:
+        directive = r.choice([{"op": "fill_planar_hole", "targets": ["fp-001"], "source": "engineer"},
+                              {"op": "rebuild_face"}, {"op": ""}, {}, None, [["op", "sew_faces"]], "sew", [["op"]]])
+        return "redirected", {"action": "redirect", "text": "fill it", "playback": "i will fill",
+                              "scope": "item", "directive": directive}, at
+    if roll < 0.93 and first_id:
+        return "redirected", {"action": "redirect", "scope": "group", "covered_by": first_id, "text": "t",
+                              "playback": "p"}, at
+    if roll < 0.96:
+        return "unreviewed", {"action": "unreviewed"}, at
+    return "accepted", r.choice([["covered_by"], "x", {"covered_by": ""}]), at
+
+
+def an_apply_all_case():
+    groups = [("open_boundary|edge", "open_boundary"), ("small_face|face", "small_face")]
+    items, k = [], 0
+    for gk, code in groups:
+        for j in range(r.choice([1, 2, 3, 4, 5, 6])):
+            k += 1
+            it = {"id": item_id(k), "park": OPEN_PARK, "group_key": gk, "defect_code": code, "index": k,
+                  "fingerprint": r.choice([f"fp-{k:03d}"] * 6 + [""]),
+                  "pairing_key": r.choice([""] * 14 + ["rim-1"]), "measurements": {},
+                  "proposal": r.choice(PROPOSALS + [None, None, {}, [], "", 0, False]), "message": "m"}
+            it["state"], it["decision"], it["decided_at"] = an_answer(it, items[0]["id"] if items else None)
+            if it["decided_at"] and r.random() < 0.05:
+                it["decided_at"] = None
+            items.append(it)
+    # offered items (no park) of the same group, open or decided: the group decision reaches them too
+    for j in range(r.choice([0, 0, 1, 2])):
+        k += 1
+        items.append({"id": item_id(k), "park": None, "group_key": "open_boundary|edge", "defect_code": "open_boundary",
+                      "index": 50 + k, "fingerprint": f"fp-{k:03d}", "pairing_key": "", "measurements": {},
+                      "proposal": None, "message": "m", "state": r.choice(["open", "open", "accepted"]),
+                      "decision": None, "decided_at": None})
+    if r.random() < 0.15:
+        # an apply-all's own answers carry one moment: ties the sort keeps in the query's order
+        for it in items:
+            if it["decided_at"]:
+                it["decided_at"] = "2026-03-05 10:30:00+00"
+    other = {"id": item_id(99), "park": OLD_PARK, "group_key": "open_boundary|edge", "defect_code": "open_boundary",
+             "index": 99, "fingerprint": "fp-old", "pairing_key": "", "measurements": {}, "proposal": None,
+             "state": "open", "decision": None, "message": "m", "decided_at": None}
+    return {"status": r.choice(["pending_review"] * 12 + ["running", "succeeded"]),
+            "org": r.choice([ORG_A] * 15 + [ORG_B]), "park": r.choice(["open"] * 14 + ["closed", None]),
+            "items": items + [other], "apply_all": True}
+
+
 def a_case():
+    if r.random() < APPLY_ALL:
+        return an_apply_all_case()
     groups = [("open_boundary|edge", "open_boundary"), ("small_face|face", "small_face"), ("gap|face", "sub_mesh_gap")]
     items, k = [], 0
     for gk, code in groups[:r.choice([1, 2, 3])]:
@@ -155,6 +219,16 @@ def model_text(roll_items):
 
 
 def a_body(case):
+    if case.get("apply_all"):
+        b = {"action": "apply_all", "group_key": r.choice(["open_boundary|edge"] * 5 + ["small_face|face"] * 4
+                                                          + ["missing", ""])}
+        if r.random() < 0.1:
+            del b["group_key"]
+        if r.random() < 0.3:
+            b["text"] = r.choice(["all of them", "  ", "répare ✓"])
+        if r.random() < 0.2:
+            b["item_id"] = item_id(1)
+        return json.dumps(b).encode()
     action = r.choice(["redirect"] * 12 + ["accept"] * 3 + ["leave"] * 2 + ["apply_all"])
     ids = [it["id"] for it in case["items"]]
     target = r.choice(ids[:-1] * 6 + [ids[-1], item_id(77), None])
@@ -191,12 +265,13 @@ async def apply(db, case):
             continue
         await db.execute(
             "INSERT INTO repair_review_items (id, park_id, job_id, group_key, defect_code, severity, entity_type, "
-            "entity_index, fingerprint, measurements, message, origin, pairing_key, proposal, camera, state, decision) "
-            "VALUES ($1, $2, $3, $4, $5, 'warning', 'edge', $6, $7, $8::jsonb, $9, 'triage', $10, $11::jsonb, '{}', $12, "
-            "$13::jsonb)", uuid.UUID(it["id"]), uuid.UUID(it["park"]), uuid.UUID(JOB), it["group_key"],
+            "entity_index, fingerprint, measurements, message, origin, pairing_key, proposal, camera, state, decision, "
+            "decided_at) VALUES ($1, $2, $3, $4, $5, 'warning', 'edge', $6, $7, $8::jsonb, $9, 'triage', $10, $11::jsonb, "
+            "'{}', $12, $13::jsonb, $14::text::timestamptz)", uuid.UUID(it["id"]),
+            it["park"] and uuid.UUID(it["park"]), uuid.UUID(JOB), it["group_key"],
             it["defect_code"], it["index"], it["fingerprint"], json.dumps(it["measurements"]), it["message"],
             it["pairing_key"], None if it["proposal"] is None else json.dumps(it["proposal"]), it["state"],
-            None if it["decision"] is None else json.dumps(it["decision"]))
+            None if it["decision"] is None else json.dumps(it["decision"]), it.get("decided_at"))
 
 
 Q = redis.Redis.from_url(e.get("REDIS_URL", "redis://localhost:6379/0"))
@@ -251,7 +326,7 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/review/decision" in l]
-    bad, by, tally, asked_model, rust_model = 0, {}, {}, 0, 0
+    bad, by, tally, asked_model, rust_model, applied = 0, {}, {}, 0, 0, {}
     telemetry(clear=True)
     for rnd in range(int(e.get("ROUNDS", "300"))):
         case, answers = a_case(), None
@@ -279,6 +354,9 @@ async def main():
         asked_model += bool(pq)
         if by_rust:
             rust_model += bool(rq)
+        if b'"apply_all"' in body:
+            what = f"{'Rust' if by_rust else 'Python'} {pa[0]}"
+            applied[what] = applied.get(what, 0) + 1
         kind = (json.loads(pa[2]).get("kind") or json.loads(pa[2]).get("detail", "")[:30]) if pa[2].startswith(b"{") else "-"
         tally[f"{pa[0]} {kind}"] = tally.get(f"{pa[0]} {kind}", 0) + 1
         if not (pa == ra and pl == rl and pq == rq and pu == ru and pt == rt):
@@ -298,7 +376,7 @@ async def main():
     await db.close()
     rust = sum(n for k, n in by.items() if k.startswith("Rust"))
     print(f"asked {sum(by.values())}, differ {bad}, reached the model {asked_model} (of them answered by Rust "
-          f"{rust_model}); {by}; {tally}")
+          f"{rust_model}); {by}; {tally}; apply_all asks: {applied}")
     if not rust or not rust_model:
         print("NOTHING CHECKED: Rust answered no ask, or none of its answers asked the model")
         return 1

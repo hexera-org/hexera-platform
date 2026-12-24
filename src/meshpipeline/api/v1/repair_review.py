@@ -9,7 +9,7 @@ import logging
 import time
 import uuid
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -17,10 +17,12 @@ from pydantic import BaseModel
 from meshpipeline.api.security import org_dep, owner_dep
 from meshpipeline.application.job_service import JobService
 from meshpipeline.application.review_rerun import (  # noqa: F401 - moved there, read here
+    _DIRECTIONS,
     _engineer_directive,
     _engineer_directives,
     _held_ref,
     _replay_directives,
+    _settled_direction,
 )
 from meshpipeline.persistence.models import JobStatus
 from meshpipeline.persistence.session import get_db
@@ -340,31 +342,6 @@ async def decide(job_id: uuid.UUID, body: DecisionIn, owner_id: str = Depends(ow
                   proposal=item.proposal, text=body.text, started=started,
                   directive=directive_out if isinstance(directive_out, dict) else None)
     return reply
-
-
-_DIRECTIONS = {"accepted": "accept", "redirected": "redirect", "left": "leave"}
-
-
-def _settled_direction(members: list) -> tuple[str | None, Any]:
-    """`(direction, the item it was read from)`: what the engineer settled on in the sample.
-
-    The sample is the group's first SAMPLE_SIZE members (what _groups serves as sampled). Only
-    the engineer's own answers there count - an `unreviewed` or a group-covered member is not an
-    answer about the group. All of them "leave it" means leave the rest; otherwise the LATEST
-    answer that was not a leave is the direction (an accept, or a redirect whose operation the
-    rest receive). Nothing answered yet: (None, None).
-    """
-    size = max(int(rcfg.CAD_REPAIR_REVIEW_SAMPLE_SIZE), 0)
-    answered = sorted(
-        (m for m in members[:size] if m.state in _DIRECTIONS and m.decided_at is not None
-         and not (m.decision or {}).get("covered_by")),
-        key=lambda m: m.decided_at)
-    if not answered:
-        return None, None
-    acted = [m for m in answered if m.state != "left"]
-    if not acted:
-        return "leave", answered[-1]
-    return _DIRECTIONS[acted[-1].state], acted[-1]
 
 
 def _group_scope(item, items: list, playback: str) -> tuple[list, str] | None:

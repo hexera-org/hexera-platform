@@ -1,12 +1,12 @@
 {
   "unit": "src/meshpipeline/application/review_rerun.py",
-  "files": 13,
-  "fingerprint": "61b744c841940609",
+  "files": 16,
+  "fingerprint": "f1210aae6bfd283c",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
     "src/meshpipeline/application/repair_held.py": "d0a93fb926deaba2b6e65bf79576f69958e4e32ba8fdb8c550ee3f516f938779",
-    "src/meshpipeline/application/review_rerun.py": "dd9782b22973b805de21b8b806697a4779a8e6fb9cae5f99491f6fcfa389ff0c",
+    "src/meshpipeline/application/review_rerun.py": "944a7a5596f9ab4b0064257f0d841155e9fdf9ddc250df83e70faa1f356fb681",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
     "src/meshpipeline/contracts/narration.py": "059dd355614449f78bc12d5ee106f8c30077258df6382855a5f8b23904e617d4",
@@ -15,7 +15,10 @@
     "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b",
     "src/meshpipeline/contracts/stage_words.py": "fb06200224192736b4192a933ef59f4988d8c376bc48da3dfdb3f6b6bfd006cf",
     "src/meshpipeline/pipeline/__init__.py": "81d13633fdcf3b1f208cf38a55136ea9c6fb1bb40da855ff65722f7a3d54280f",
-    "src/meshpipeline/pipeline/repair_result.py": "a6e716a2f3cc72ae47380d65629a0150975c3a325a8d6223a1676b36eeb9709f"
+    "src/meshpipeline/pipeline/repair_result.py": "a6e716a2f3cc72ae47380d65629a0150975c3a325a8d6223a1676b36eeb9709f",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/cad_repair.py": "b17e7d2e88f7b6535302d65df2230fb007fd6123c672fe461f0b9a987b3bfe1d",
+    "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b"
   },
   "closure": 2,
   "loosened": {
@@ -34,21 +37,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 903,
-  "cases_hash": "1256c8d7d556985a",
+  "cases": 1240,
+  "cases_hash": "57d22cdf5e8a207a",
   "coverage": {
-    "lines": 70,
-    "reached": 70,
+    "lines": 89,
+    "reached": 89,
     "files": [
       {
         "file": "src/meshpipeline/application/review_rerun.py",
-        "lines": 70,
-        "reached": 70,
+        "lines": 89,
+        "reached": 89,
         "missed": ""
       }
     ]
   },
-  "generated": 903,
+  "generated": 1240,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -65,7 +68,10 @@
     "src/meshpipeline/contracts/run_outcome.py",
     "src/meshpipeline/contracts/stage_words.py",
     "src/meshpipeline/pipeline/__init__.py",
-    "src/meshpipeline/pipeline/repair_result.py"
+    "src/meshpipeline/pipeline/repair_result.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/cad_repair.py",
+    "src/meshpipeline/settings/env.py"
   ],
   "runtime": {
     "program": "python3",

@@ -39,3 +39,64 @@
 {"fn": "choice_of", "args": [{"repair_goal": {"$dict": [[1, "a"], ["b", 2]]}}]}
 {"fn": "choice_of", "args": [{"$tuple": [{"$x": 1}]}]}
 {"fn": "choice_of", "args": [{"repair_goal": {"$tuple": [{"$x": 1}]}}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "off", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "benchmark", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "Standalone", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "stand alone", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "répare ✓", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "it's", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "say \"x\"", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "auto_accept_deviation_mm": null}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 0}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 0.0}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 0.5}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 1}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 1.0}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 1e-05}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 0.30000000000000004}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 1.0000000000000002}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 1.5}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 2}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 100}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 1e+16}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 12345678901234567890}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": -0.5}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": -1}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": -1e-300}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": 123456789.125}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": {"$num": "-0"}}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_deviation_mm": {"$num": "NaN"}}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": {"$num": "Infinity"}}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": {"$num": "-Infinity"}}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": {"$int": "-999999999999999999999999999999"}}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": true}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": "0.5"}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_deviation_mm": [0.5]}]}
+{"fn": "parsed_data", "args": [{"goal": "off", "auto_accept_deviation_mm": 7}]}
+{"fn": "parsed_data", "args": [{"goal": "nope", "auto_accept_deviation_mm": 7}]}
+{"fn": "parsed_data", "args": [{"goal": "nope", "auto_accept_repairs": "yes"}]}
+{"fn": "parsed_data", "args": [{"goal": "standalone", "auto_accept_repairs": true, "auto_accept_deviation_mm": 0.25}]}
+{"fn": "parsed_data", "args": [{"goal": "meshing", "auto_accept_repairs": false}]}
+{"fn": "parsed_data", "args": [{"goal": "off", "auto_accept_repairs": true}]}
+{"fn": "parsed_data", "args": [{"goal": "off", "auto_accept_repairs": 0}]}
+{"fn": "parsed_data", "args": [{"goal": null}]}
+{"fn": "parsed_data", "args": [{"goal": 5}]}
+{"fn": "parsed_data", "args": [{"goal": ["standalone"]}]}
+{"fn": "parsed_data", "args": [{}]}
+{"fn": "parsed_data", "args": ["standalone"]}
+{"fn": "parsed_data", "args": ["off"]}
+{"fn": "parsed_data", "args": ["mesh"]}
+{"fn": "parsed_data", "args": [""]}
+{"fn": "parsed_data", "args": [null]}
+{"fn": "parsed_data", "args": [5]}
+{"fn": "parsed_data", "args": [1.5]}
+{"fn": "parsed_data", "args": [["standalone"]]}
+{"fn": "parsed_data", "args": [true]}
+{"fn": "parsed_data", "args": [{"$tuple": ["standalone"]}]}
+{"fn": "parsed_data", "args": [{"$dict": [["goal", "standalone"], [1, "x"]]}]}
+{"fn": "parsed_data", "args": [{"$object": {"$num": "5", "goal": "meshing"}}]}
+{"fn": "parsed_data", "args": [{"$x": 1}]}

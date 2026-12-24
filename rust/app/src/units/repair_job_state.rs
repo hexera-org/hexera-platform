@@ -1,7 +1,15 @@
 //! Glue from the front door to `repair-job-state-rs`: the admin repair queue, its throughput, one
 //! job, and the operator's writes on it (`api/v1/admin_repair.py` `read_queue`, `read_throughput`,
-//! `read_job`, `assign_job`, `decide_job`, and `run_standalone`'s refusals, with
-//! `RepairJobRepository`'s SQL). Cross-tenant: the admin key is the gate.
+//! `read_job`, `assign_job`, `decide_job`, and `run_standalone`, with `RepairJobRepository`'s SQL). Cross-tenant: the
+//! admin key is the gate.
+//!
+//! `run_standalone` with `CAD_REPAIR_STANDALONE_JOBS=live`: the goal parsed (repair-goal-rs `parsed_data`, gated
+//! against `pipeline/repair_goal.parse`), the job's dispatch payload read, the status compare-and-set to pending and the
+//! payload with its goal kept in one commit, then `pipeline_run.dispatch` (units/run_dispatch.rs, the Celery message
+//! byte for byte). Python's, foreseen before anything is counted: a launcher other than Celery, a job id only Python
+//! parses, a stored payload that is truthy and no dict (or JSON not read here, or holding a value queue.rs's `saferepr`
+//! does not write as Celery does: `run_dispatch::celery_writes`); a payload that reads so only after
+//! counting (it changed in between) is handed back with the count given back and nothing written.
 
 use std::collections::HashMap;
 
@@ -496,7 +504,7 @@ async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Re
     if !route.ends_with("/standalone") {
         return validated_write(route, params, req).await;
     }
-    // the id is not read here: `run_standalone` answers its 409 before `_parse`, and the live path is Python's
+    // with the route off the id is not read: `run_standalone` answers its 409 before `_parse`
     let (parts, body) = req.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024 * 1024).await else {
         return respond(
@@ -527,10 +535,14 @@ async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Re
     };
     let valid = read_body(&object);
     let check = admin_check(&parts.headers);
-    // `CAD_REPAIR_STANDALONE_JOBS` live: the re-dispatch runs in Python
-    let standalone_live =
-        valid && python_api::optional_env("CAD_REPAIR_STANDALONE_JOBS", "off") == "live";
-    if check == Admin::Allowed && (!valid || standalone_live) {
+    // `posture() == "live"`: the re-dispatch
+    if valid && python_api::optional_env("CAD_REPAIR_STANDALONE_JOBS", "off") == "live" {
+        return match tokio::spawn(standalone(params, parts, bytes, object, check)).await {
+            Ok(res) => res,
+            Err(e) => python_api::server_error("repair_job_state", e),
+        };
+    }
+    if check == Admin::Allowed && !valid {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     }
     let req = Request::from_parts(parts, axum::body::Body::empty());
@@ -550,6 +562,222 @@ async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Re
         StatusCode::CONFLICT,
         &json!({ "detail": "standalone repair jobs are not enabled in this deployment (CAD_REPAIR_STANDALONE_JOBS)" }),
     )
+}
+
+/// The job's stored dispatch payload (`get_dispatch_payload`) as text.
+async fn raw_payload(
+    conn: &mut sqlx::PgConnection,
+    id: uuid::Uuid,
+) -> Result<Option<String>, String> {
+    let raw: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT simulation_jobs.dispatch_payload::text FROM simulation_jobs WHERE simulation_jobs.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(conn)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(raw.flatten())
+}
+
+/// What the live route comes to, decided before anything is counted.
+enum Foreseen {
+    /// Python's.
+    Python,
+    /// An answer: the goal's 422 or the id's 404 (after the admin check).
+    Answer(StatusCode, Value),
+    /// The re-dispatch of this job, with the goal's state, word and threshold.
+    Run(uuid::Uuid, Value, Value, Value),
+}
+
+/// `run_standalone`'s reads before the transaction: the goal (`parse`), the id (`_parse`), the payload's shape.
+async fn foreseen_standalone(
+    params: &HashMap<String, String>,
+    uri: &axum::http::Uri,
+    object: &Map<String, Value>,
+) -> Foreseen {
+    if !super::run_dispatch::celery() {
+        return Foreseen::Python;
+    }
+    // `StandaloneIn`: goal defaults to "standalone"; the threshold a float (an int read as one)
+    let goal = object
+        .get("goal")
+        .and_then(Value::as_str)
+        .unwrap_or("standalone");
+    let deviation = match object.get("auto_accept_deviation_mm") {
+        None | Some(Value::Null) => Value::Null,
+        // (serde reads the integer `-0` as the float -0.0 where `json.loads` reads 0: a negative zero is Python's)
+        Some(n) => match n
+            .as_f64()
+            .filter(|x| x.is_finite() && !(*x == 0.0 && x.is_sign_negative()))
+        {
+            Some(x) => Value::from(x),
+            None => return Foreseen::Python,
+        },
+    };
+    let request = json!({ "goal": py_compat::strip(goal), "auto_accept_deviation_mm": deviation });
+    let asked = match repair_goal_rs::port::parsed_data(request) {
+        Ok(asked) => asked,
+        Err(e) => {
+            return match e.strip_prefix("meshpipeline.pipeline.repair_goal.GoalRequestError: ") {
+                Some(text) => {
+                    Foreseen::Answer(StatusCode::UNPROCESSABLE_ENTITY, json!({ "detail": text }))
+                }
+                None => Foreseen::Python,
+            };
+        }
+    };
+    // a threshold of -0.0 crosses as its marker
+    let plain = |v: &Value| match v.get("$num").and_then(Value::as_str) {
+        Some("-0") => Value::from(-0.0_f64),
+        _ => v.clone(),
+    };
+    let mut state = asked["state"].clone();
+    state["auto_accept_deviation_mm"] = plain(&state["auto_accept_deviation_mm"]);
+    let (word, threshold) = (asked["goal"].clone(), plain(&asked["auto_accept_mm"]));
+    if uri.path().contains('%') {
+        return Foreseen::Python;
+    }
+    let id = match params
+        .get("job_id")
+        .map(|t| crate::validation::stdlib_uuid(t))
+    {
+        Some(Some(Some(id))) => id,
+        Some(Some(None)) => return Foreseen::Answer(not_found().0, not_found().1),
+        _ => return Foreseen::Python,
+    };
+    let Some(pool) = crate::db::pool() else {
+        return Foreseen::Python;
+    };
+    let Ok(mut conn) = pool.acquire().await else {
+        return Foreseen::Python;
+    };
+    match raw_payload(&mut conn, id)
+        .await
+        .map(|raw| super::run_dispatch::kept_payload(raw.as_deref()))
+    {
+        Ok(Ok(payload))
+            if payload
+                .as_ref()
+                .is_none_or(|m| super::run_dispatch::celery_writes(&Value::Object(m.clone()))) =>
+        {
+            Foreseen::Run(id, state, word, threshold)
+        }
+        _ => Foreseen::Python,
+    }
+}
+
+/// `run_standalone` with the route live, in its own task (a client that goes away does not cut the writes short).
+async fn standalone(
+    params: HashMap<String, String>,
+    parts: axum::http::request::Parts,
+    bytes: axum::body::Bytes,
+    object: Map<String, Value>,
+    check: Admin,
+) -> Response {
+    let foreseen = if check == Admin::Allowed {
+        foreseen_standalone(&params, &parts.uri, &object).await
+    } else {
+        // the admin dependency refuses first
+        Foreseen::Answer(StatusCode::OK, Value::Null)
+    };
+    if matches!(foreseen, Foreseen::Python) {
+        return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    }
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let to_give_back = counted.clone();
+    let (parts, _) = req.into_parts();
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    if let Some(refused) = admin_refused(check) {
+        return refused;
+    }
+    let (id, state, word, threshold) = match foreseen {
+        Foreseen::Run(id, state, word, threshold) => (id, state, word, threshold),
+        Foreseen::Answer(status, body) => return respond(status, &body),
+        Foreseen::Python => return python_api::server_error("repair_job_state", "unreachable"),
+    };
+    let actor = object
+        .get("actor")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    match rerun_standalone(id, state).await {
+        Ok(Ok(())) => respond(
+            StatusCode::OK,
+            &json!({
+                "job_id": id.to_string(), "status": "pending", "goal": word,
+                "auto_accept_deviation_mm": threshold, "actor": actor,
+            }),
+        ),
+        Ok(Err(Some((status, body)))) => respond(status, &body),
+        Ok(Err(None)) => {
+            // read otherwise than foreseen: Python counts it again
+            crate::rate_limit::refund(to_give_back).await;
+            to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await
+        }
+        Err(e) => python_api::server_error("repair_job_state", e),
+    }
+}
+
+/// The transaction (payload read, status CAS, payload kept, commit) and the dispatch: `Ok(Err(None))` for a payload
+/// that reads as Python's after all (nothing written), `Ok(Err(Some(answer)))` for a refusal.
+async fn rerun_standalone(
+    id: uuid::Uuid,
+    state: Value,
+) -> Result<Result<(), Option<(StatusCode, Value)>>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut tx = pool.begin().await.map_err(col)?;
+    let raw = raw_payload(&mut tx, id).await?;
+    let read = super::run_dispatch::kept_payload(raw.as_deref());
+    let writes = |p: &Option<Map<String, Value>>| {
+        p.as_ref()
+            .is_none_or(|m| super::run_dispatch::celery_writes(&Value::Object(m.clone())))
+    };
+    let Some(payload) = read.ok().filter(writes) else {
+        tx.rollback().await.map_err(col)?;
+        return Ok(Err(None));
+    };
+    let Some(mut payload) = payload else {
+        tx.rollback().await.map_err(col)?;
+        return Ok(Err(Some(conflict(
+            "this job carries no dispatch payload, so there is nothing to re-run as a repair job"
+                .into(),
+        ))));
+    };
+    payload.insert("repair_goal".into(), state);
+    let payload = Value::Object(payload);
+    // the status CAS first (`transition(db, jid, JobStatus.pending)`), then the payload, in one commit
+    let moved = sqlx::query(
+        "UPDATE simulation_jobs SET status = 'pending', updated_at = $2 WHERE simulation_jobs.id = $1 \
+         AND simulation_jobs.status IN ('running', 'pending_review')",
+    )
+    .bind(id)
+    .bind(Utc::now())
+    .execute(&mut *tx)
+    .await
+    .map_err(col)?;
+    if moved.rows_affected() != 1 {
+        tx.rollback().await.map_err(col)?;
+        return Ok(Err(Some(conflict(
+            "this job cannot be re-run from its current state - re-read it".into(),
+        ))));
+    }
+    sqlx::query(
+        "UPDATE simulation_jobs SET dispatch_payload = $2::text::jsonb, updated_at = now() WHERE simulation_jobs.id = $1",
+    )
+    .bind(id)
+    .bind(crate::stored_json::dumps(&crate::stored_json::from_port(payload.clone())))
+    .execute(&mut *tx)
+    .await
+    .map_err(col)?;
+    tx.commit().await.map_err(col)?;
+    // `start_gate.pressed(OPERATOR)`: the operator's own button; a failing dispatch is Python's 500, the job left
+    // pending with its goal
+    super::run_dispatch::dispatch(id, &payload).await?;
+    Ok(Ok(()))
 }
 
 fn not_found() -> (StatusCode, Value) {

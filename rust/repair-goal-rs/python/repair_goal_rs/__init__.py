@@ -155,5 +155,6 @@ def _method(name, positions, names, json_result):
     return call
 
 choice_of = _native.choice_of
+parsed_data = _native.parsed_data
 
-__all__ = ['choice_of']
+__all__ = ['choice_of', 'parsed_data']

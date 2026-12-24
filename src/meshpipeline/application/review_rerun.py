@@ -1,12 +1,15 @@
 # Responsibility: The directives a parked repair run's re-run is dispatched with, read off its park and its review items.
 # Owns: the kept operations replayed, each answered item's directive (a group fill split per hole), the held repair a
-#       change review names.
-# Boundaries: PURE over the items' fields: no storage, no database, no clock. Text moved unchanged out of
-#             api/v1/repair_review.py, which imports it back; ported by rust/review-rerun-rs.
-# Collaborates with: api/v1/repair_review.py (run_review), application/repair_held.py (`reference`).
+#       change review names, and what an engineer settled on in a group's sample (apply-all's direction).
+# Boundaries: PURE over the items' fields and the sample size setting: no storage, no database, no clock. Text moved
+#             unchanged out of api/v1/repair_review.py, which imports it back; ported by rust/review-rerun-rs.
+# Collaborates with: api/v1/repair_review.py (run_review, decide), application/repair_held.py (`reference`).
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
+
+from meshpipeline.settings import cad_repair as rcfg
 
 
 def _replay_directives(kept: list) -> list[dict]:
@@ -96,6 +99,31 @@ def _held_ref(items: list) -> dict | None:
     return None
 
 
+_DIRECTIONS = {"accepted": "accept", "redirected": "redirect", "left": "leave"}
+
+
+def _settled_direction(members: list) -> tuple[str | None, Any]:
+    """`(direction, the item it was read from)`: what the engineer settled on in the sample.
+
+    The sample is the group's first SAMPLE_SIZE members (what _groups serves as sampled). Only
+    the engineer's own answers there count - an `unreviewed` or a group-covered member is not an
+    answer about the group. All of them "leave it" means leave the rest; otherwise the LATEST
+    answer that was not a leave is the direction (an accept, or a redirect whose operation the
+    rest receive). Nothing answered yet: (None, None).
+    """
+    size = max(int(rcfg.CAD_REPAIR_REVIEW_SAMPLE_SIZE), 0)
+    answered = sorted(
+        (m for m in members[:size] if m.state in _DIRECTIONS and m.decided_at is not None
+         and not (m.decision or {}).get("covered_by")),
+        key=lambda m: m.decided_at)
+    if not answered:
+        return None, None
+    acted = [m for m in answered if m.state != "left"]
+    if not acted:
+        return "leave", answered[-1]
+    return _DIRECTIONS[acted[-1].state], acted[-1]
+
+
 
 def _rows(items: list) -> list:
     """Review items given as dicts (their columns), read as the route reads its rows: by attribute."""
@@ -113,4 +141,12 @@ def held_ref_of(items: list) -> dict | None:
     return _held_ref(_rows(items))
 
 
-__all__ = ["_replay_directives", "engineer_directives_of", "held_ref_of"]
+def settled_direction_of(items: list) -> list:
+    """`_settled_direction(items)` over items given as dicts (their `state`, `decided_at` and `decision`): the
+    direction and the index of the item it was read from, `[None, None]` when nothing was answered."""
+    rows = _rows(items)
+    direction, settled_on = _settled_direction(rows)
+    return [direction, next((k for k, row in enumerate(rows) if row is settled_on), None)]
+
+
+__all__ = ["_replay_directives", "engineer_directives_of", "held_ref_of", "settled_direction_of"]

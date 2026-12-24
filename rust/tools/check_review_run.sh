@@ -22,6 +22,9 @@
 # `simulation_jobs` byte for byte (its body decoded; the process's own `origin`, `reply_to` and `delivery_tag` aside);
 # how many messages each Celery queue gained; the other Redis keys made or removed; the rate limiter's counts; and the
 # provider's requests. The tally says how many asks Rust answered and how many it left to Python.
+# APPLY_ALL (a share, 0 by default): in that share of the rounds an apply_all on one of the run's groups
+# (`POST .../review/decision`) goes first, to the same server, and both answers are compared: the group decision's
+# writes are what the re-run's directives are then read from.
 # Needs the recording stack up. ROUNDS (300), SEED (41), PY_PORT (18330), RS_PORT (18430), MODELS_FAKE_PORT (18356).
 # Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
@@ -78,6 +81,7 @@ JOB = "0de2c000-0000-4000-8000-000000000001"
 OPEN_PARK, OLD_PARK = "0de2d000-0000-4000-8000-000000000001", "0de2d000-0000-4000-8000-000000000002"
 SESSION = "0a5e0000-0000-4000-8000-000000000001"
 r = random.Random(int(e.get("SEED", "41")))
+APPLY_ALL = float(e.get("APPLY_ALL", "0"))
 Q = redis.Redis.from_url(e.get("REDIS_URL", "redis://localhost:6379/0"))
 PREFIX = e.get("REDIS_KEY_PREFIX", "")
 QUEUES = ["simulation_jobs", "geometry_checks", "engineer_talk", "celery", "studies", "study_builds", "study_workers"]
@@ -198,7 +202,9 @@ def a_case():
             "kept": r.choice([[], [], r.sample(KEPT, r.randint(1, 4)), None, {"odd": 1}]),
             "items": items + [other], "payload": a_payload(), "times": times,
             "lease": r.choice([None, (uuid.UUID("0de2f000-0000-4000-8000-000000000001"), "exec-1")]), "submitted": r.random() < 0.6,
-            "objects": r.choice(["both"] * 6 + ["record", "step", "none"]), "broken_queue": r.random() < 0.08}
+            "objects": r.choice(["both"] * 6 + ["record", "step", "none"]), "broken_queue": r.random() < 0.08,
+            "apply_all": json.dumps({"action": "apply_all", "group_key": r.choice(
+                ["open_boundary|edge", "hole|face", "gap|face"])}).encode() if r.random() < APPLY_ALL else None}
 
 
 def ts(t):
@@ -307,6 +313,16 @@ def launched():
     return [message_seen(m) for m in got]
 
 
+def decide(port, body):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/simulation/{JOB}/review/decision", data=body,
+                                 method="POST", headers={"Content-Type": "application/json", "X-User-Id": "recorder-user"})
+    try:
+        res = urllib.request.urlopen(req, timeout=120)
+    except urllib.error.HTTPError as err:
+        res = err
+    return res.status, res.headers.get("Content-Type"), res.read()
+
+
 def ask(port):
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/simulation/{JOB}/review/run", data=b"",
                                  method="POST", headers={"X-User-Id": "recorder-user"})
@@ -354,7 +370,8 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/review/run" in l]
-    bad, by, tally, model_asked = 0, {}, {}, 0
+    decisions = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/review/decision" in l]
+    bad, by, tally, model_asked, applied = 0, {}, {}, 0, {}
     for rnd in range(int(e.get("ROUNDS", "300"))):
         case = a_case()
         got = []
@@ -364,7 +381,11 @@ async def main():
             control("script", {"responses": []})
             had, k0, c0, q0 = len(lines()), set(keys()), counted(), queued()
             t0 = time.time()
-            answer = await asyncio.to_thread(ask, port)
+            first, had_d = None, len(decisions())
+            if case["apply_all"]:
+                first = await asyncio.to_thread(decide, port, case["apply_all"])
+                first = (first, len(decisions()) == had_d)
+            answer = (await asyncio.to_thread(ask, port), first)
             t1 = time.time()
             await asyncio.sleep(0.2)
             k1, c1, q1 = set(keys()), counted(), queued()
@@ -376,6 +397,12 @@ async def main():
                         len(lines()) == had))
             Q.delete(RUNS)
         (pa, prow, pmsg, pq, pask, pk, _), (ra, rrow, rmsg, rq, rask, rk, by_rust) = got
+        if pa[1] is not None:
+            w = f"{'Rust' if ra[1][1] else 'Python'} {pa[1][0][0]}"
+            applied[w] = applied.get(w, 0) + 1
+        # (status, content type, body, the apply_all's answer or None)
+        pa = pa[0] + ((pa[1][0] if pa[1] else None),)
+        ra = ra[0] + ((ra[1][0] if ra[1] else None),)
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         by[k] = by.get(k, 0) + 1
         model_asked += bool(pask) + bool(rask)
@@ -399,7 +426,7 @@ async def main():
     rust = sum(n for k, n in by.items() if k.startswith("Rust"))
     rust_runs = by.get("Rust answered 202", 0)
     print(f"asked {sum(by.values())}, differ {bad}, provider requests {model_asked}; {dict(sorted(by.items()))}; "
-          f"{dict(sorted(tally.items()))}")
+          f"{dict(sorted(tally.items()))}; apply_all first: {applied}")
     if not rust or not rust_runs:
         print("NOTHING CHECKED: Rust answered no ask, or none of its answers was a re-run dispatched")
         return 1

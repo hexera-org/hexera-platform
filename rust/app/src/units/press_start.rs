@@ -4,7 +4,7 @@
 //! (`approval.confirm_pending_approval`): the compare-and-set under the lock, what the tenant can pay for and may run
 //! (`spend_gate.admit`, `JobService.check_quotas`), the session's geometry, the job row linked in the same
 //! transaction, the run payload (dispatch-notes-rs, dispatch-build-rs) checked against the approval, and the launch
-//! (`pipeline_run.dispatch`: the payload kept on the job, the Celery message on `simulation_jobs` byte for byte as
+//! (`pipeline_run.dispatch`, units/run_dispatch.rs: the payload kept on the job, the Celery message on `simulation_jobs` byte for byte as
 //! `run_simulation.apply_async` writes it, the submission recorded).
 //!
 //! Python's, foreseen before anything is counted (`foreseen`): a part whose plan, once armed, would no longer be Opus's
@@ -14,7 +14,7 @@
 use serde_json::{Map, Value, json};
 use sqlx::Row;
 
-use super::super::super::run_contract;
+use super::super::super::{run_contract, run_dispatch};
 use super::super::{Session, push_changed};
 use super::{Pressing, keep, last_run, live};
 use crate::{auth, python_api, stored_json};
@@ -59,8 +59,6 @@ const NO_UNIT: &str = "This geometry has no confirmed unit yet, so its physical 
 const EXPIRED: &str = "This geometry was removed after its retention period. Upload the file again to start a new run.";
 const ALREADY_DISPATCHED: &str = "That configuration has already been dispatched.";
 const CREATE_FAILED: &str = "Failed to create simulation job";
-/// `run_simulation`'s time limits (`time_limit`, `soft_time_limit`).
-const TIME_LIMITS: (i64, i64) = (90000, 86400);
 
 fn now() -> f64 {
     std::time::SystemTime::now()
@@ -141,7 +139,7 @@ pub(super) async fn foreseen(
     session: &Session,
     conn: &mut sqlx::PgConnection,
 ) -> R<bool> {
-    if row.get("kind").and_then(Value::as_str) != Some("plan") || !celery() {
+    if row.get("kind").and_then(Value::as_str) != Some("plan") || !run_dispatch::celery() {
         return Ok(false);
     }
     let facts = run_facts(row)?;
@@ -184,11 +182,6 @@ pub(super) async fn foreseen(
         false,
     )
     .await
-}
-
-/// `provcfg.PIPELINE_BACKEND == "celery"`.
-fn celery() -> bool {
-    python_api::optional_env("PIPELINE_BACKEND", "celery") == "celery"
 }
 
 /// `approval._meshing_standard`: the organisation's meshing standard as the run is dispatched with it
@@ -479,7 +472,7 @@ pub(super) async fn start(
     session: &Session,
     row: &Value,
 ) -> R<Outcome> {
-    if !celery() {
+    if !run_dispatch::celery() {
         return Ok(Outcome::Handover);
     }
     let facts = run_facts(row)?;
@@ -1019,7 +1012,7 @@ async fn confirm(
                 .unwrap_or_default();
             return Ok(Err(message.to_owned()));
         }
-        dispatch(job_id, &job_text, &payload).await?;
+        run_dispatch::dispatch(job_id, &payload).await?;
         Ok(Ok(repair_goal))
     }
     .await;
@@ -1447,48 +1440,6 @@ async fn bypass_allowed(org: &str) -> bool {
     .unwrap_or(false)
 }
 
-/// `pipeline_run.dispatch`: the payload validated, kept on the job (committed), the run launched on Celery, then the
-/// submission recorded (best effort: the launch already happened).
-async fn dispatch(job_id: uuid::Uuid, job_text: &str, payload: &Value) -> R<()> {
-    let accepted = keys(run_contract::ACCEPTED);
-    let required = keys(run_contract::REQUIRED);
-    dispatch_build_rs::port::validate_with(
-        payload.clone(),
-        format!("dispatch job {job_text}"),
-        accepted.clone(),
-        required.clone(),
-    )?;
-    let pool = crate::db::pool().ok_or("database settings unreadable")?;
-    sqlx::query(
-        "UPDATE simulation_jobs SET dispatch_payload = $2::jsonb, updated_at = now() WHERE simulation_jobs.id = $1",
-    )
-    .bind(job_id)
-    .bind(stored_json::dumps(&plain(payload.clone())))
-    .execute(pool)
-    .await
-    .map_err(col)?;
-    let kwargs = dispatch_build_rs::port::to_run_kwargs_with(
-        payload.clone(),
-        format!("celery launch job {job_text}"),
-        accepted,
-        required,
-    )?;
-    launch(job_text, &plain(kwargs)).await?;
-    let marked = sqlx::query(
-        "UPDATE simulation_jobs SET pipeline_dispatch_state = 'submitted', pipeline_backend = $2, \
-         pipeline_submitted_at = now(), updated_at = now() WHERE simulation_jobs.id = $1 AND \
-         simulation_jobs.pipeline_submitted_at IS NULL",
-    )
-    .bind(job_id)
-    .bind("celery")
-    .execute(pool)
-    .await;
-    if let Err(e) = marked {
-        eprintln!("dispatch: job {job_text} launched but its submission record failed: {e}");
-    }
-    Ok(())
-}
-
 /// `JobRepository.mark_launch_failed`: failed (from a state that may fail) with the launch error, else only the error.
 async fn mark_launch_failed(job_id: uuid::Uuid, error: &str) -> R<()> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
@@ -1577,32 +1528,6 @@ async fn offer_again(sid: uuid::Uuid, p: &auth::Principal) -> R<String> {
     .map_err(col)?;
     tx.commit().await.map_err(col)?;
     Ok(DID_NOT_START.into())
-}
-
-// ------------------------------------------------------------------------------------------------------- the launch
-
-/// `celery.launch`: `run_simulation.apply_async(kwargs=..., task_id=job_id, headers=platform_contract.headers())`,
-/// written and published as kombu writes it (queue.rs: the envelope, the headers in Celery's order with the
-/// contract's last, the publish tried again as Celery's retry policy tries it).
-async fn launch(job_id: &str, kwargs: &Value) -> R<()> {
-    let Value::Object(kwargs) = kwargs else {
-        return Err("the run's kwargs are no dict".into());
-    };
-    crate::queue::apply_async_with(
-        crate::queue::Send {
-            task: "worker.tasks.run_simulation",
-            args: vec![],
-            kwargs: kwargs.clone(),
-            task_id: Some(job_id.to_owned()),
-            soft_time_limit: Some(TIME_LIMITS.1),
-            time_limit: Some(TIME_LIMITS.0),
-            countdown: None,
-        },
-        &[(run_contract::HEADER, json!(run_contract::RUN_CONTRACT))],
-    )
-    .await?;
-    eprintln!("pipeline dispatched via celery - job_id={job_id}");
-    Ok(())
 }
 
 #[cfg(test)]

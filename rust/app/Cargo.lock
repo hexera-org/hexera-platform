@@ -1144,6 +1144,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "domain-extent-gate-rs"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex 0.14.0",
+ "mimalloc",
+ "py-re",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
+
+[[package]]
 name = "dotenvy"
 version = "0.15.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3200,6 +3213,7 @@ dependencies = [
 name = "repair-goal-rs"
 version = "0.1.0"
 dependencies = [
+ "domain-extent-gate-rs",
  "mimalloc",
  "pyo3",
  "serde",

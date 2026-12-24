@@ -1,14 +1,14 @@
 {
   "unit": "src/meshpipeline/pipeline/repair_goal.py",
   "files": 9,
-  "fingerprint": "b0b8c11b1e348ea0",
+  "fingerprint": "3c6df5ec0d216ee0",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
     "src/meshpipeline/cad/repair/__init__.py": "3b573a2d8dad296811540ea85a8fbdc9115a369b995b101b8840cd8f1078faa4",
     "src/meshpipeline/cad/repair/contracts.py": "5e941ebc3ffb700fc716bdddf90cb958cf39e5ecb19a002d6b239a2f9785ebf3",
     "src/meshpipeline/pipeline/__init__.py": "81d13633fdcf3b1f208cf38a55136ea9c6fb1bb40da855ff65722f7a3d54280f",
-    "src/meshpipeline/pipeline/repair_goal.py": "833a4090761466eb24519a2bcd5d4fb55253f970924a3d3fc65502e43722dd57",
+    "src/meshpipeline/pipeline/repair_goal.py": "ea82049dd8de48ef80400e9a5233a0430fd689d17a778812495263306c05d92b",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/cad_repair.py": "b17e7d2e88f7b6535302d65df2230fb007fd6123c672fe461f0b9a987b3bfe1d",
     "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b"
@@ -30,21 +30,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 57,
-  "cases_hash": "8a009d4db9d2edb4",
+  "cases": 134,
+  "cases_hash": "cb398187cbeac79f",
   "coverage": {
-    "lines": 96,
-    "reached": 84,
+    "lines": 99,
+    "reached": 92,
     "files": [
       {
         "file": "src/meshpipeline/pipeline/repair_goal.py",
-        "lines": 96,
-        "reached": 84,
-        "missed": "91-94, 104, 127, 188-189, 210-211, 216-217"
+        "lines": 99,
+        "reached": 92,
+        "missed": "104, 194-195, 216-217, 222-223"
       }
     ]
   },
-  "generated": 57,
+  "generated": 134,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

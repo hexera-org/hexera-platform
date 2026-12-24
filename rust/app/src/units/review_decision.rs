@@ -7,18 +7,26 @@
 //! `contracts/repair_redirect.py`); the rest is the route's glue, checked against Python by
 //! rust/tools/check_review_decision.sh (answers, rows, the provider's requests and the telemetry).
 //!
-//! Left to Python, decided before anything is counted: `apply_all` (the group decisions), a process whose model layer
-//! is not installed (`crate::models`), settings the Python API would refuse at import, and a run whose stored items
-//! hold JSON this model does not read exactly (`stored_json::loads_for_ports`).
+//! `apply_all` (the group decision: the sample's direction repeated over the group's open members) is answered here
+//! too: the direction is review-rerun-rs's `settled_direction_of` (gated against `application/review_rerun.py`
+//! `_settled_direction`), the writes `RepairReviewRepository.record_group_decision` and `record_decision` as Python
+//! makes them. It asks no model, so it needs neither the model layer nor the interpreter's settings.
+//!
+//! Left to Python, decided before anything is counted: a one-item answer in a process whose model layer is not
+//! installed (`crate::models`) or with settings the interpreter refuses, a sample size Python's `int()` alone reads,
+//! and a run whose stored items hold JSON this model does not read exactly (`stored_json::loads_for_ports`). The
+//! route runs in its own task, so a client that goes away does not cut its writes short. `_log_decision`'s training
+//! event has no effect in the API process (no capture scope is bound there: the record is dropped with a warning).
 
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use model_inference::router::RoundRequest;
 use model_inference::settings::{bool_env, optional_env};
 use py_compat::truthy;
 use repair_redirect_rs::port as words;
+use review_rerun_rs::port as rerun;
 use serde_json::{Value, json};
 use sqlx::Row;
 
@@ -30,7 +38,7 @@ use crate::validation::Values;
 const UNIT: &str = "review_decision";
 const ITEM_COLUMNS: &str = "id, group_key, defect_code, entity_type, entity_index, fingerprint, \
      measurements::text AS measurements, message, pairing_key, proposal::text AS proposal, state, \
-     decision::text AS decision";
+     decision::text AS decision, decided_at";
 const OPEN_PARKS: &str = "SELECT repair_review_parks.id FROM repair_review_parks WHERE repair_review_parks.status = 'open'";
 
 /// The interpreter's settings, as `settings/cad_repair.py` reads them at import (the catalogue's consent flags and
@@ -82,6 +90,7 @@ struct Item {
     proposal: Value,
     state: String,
     decision: Value,
+    decided_at: Option<DateTime<Utc>>,
 }
 
 fn loaded(raw: Option<String>) -> Result<Value, String> {
@@ -107,6 +116,7 @@ fn read_item(r: &sqlx::postgres::PgRow) -> Result<Item, String> {
         proposal: loaded(r.try_get("proposal").map_err(col)?)?,
         state: r.try_get("state").map_err(col)?,
         decision: loaded(r.try_get("decision").map_err(col)?)?,
+        decided_at: r.try_get("decided_at").map_err(col)?,
     })
 }
 
@@ -146,21 +156,42 @@ pub fn review_on() -> bool {
     bool_env("CAD_REPAIR_REVIEW_ENABLED", "false") == Ok(true)
 }
 
+/// `int(rcfg.CAD_REPAIR_REVIEW_SAMPLE_SIZE)` read alike by Python and by review-rerun-rs.
+fn sample_size_read() -> bool {
+    let raw = python_api::optional_env("CAD_REPAIR_REVIEW_SAMPLE_SIZE", "3");
+    let ours = raw.trim().replace('_', "").parse::<i128>().ok();
+    matches!((python_api::int_env("CAD_REPAIR_REVIEW_SAMPLE_SIZE", "3"), ours), (Ok(a), Some(b)) if i128::from(a) == b)
+}
+
 /// The route with review on. `values` is the request as the validator read it (`DecisionIn`).
 pub async fn handle(job_id: uuid::Uuid, values: &Values, req: Request) -> Response {
-    let action = values.str("action").unwrap_or_default().to_owned();
+    let ask = Ask {
+        job_id,
+        action: values.str("action").unwrap_or_default().to_owned(),
+        item_id: values.uuid("item_id"),
+        text: py_compat::strip(values.str("text").unwrap_or_default()).to_owned(),
+        group_key: values.str("group_key").unwrap_or_default().to_owned(),
+    };
+    match tokio::spawn(answer(ask, req)).await {
+        Ok(res) => res,
+        Err(e) => python_api::server_error(UNIT, e),
+    }
+}
+
+async fn answer(ask: Ask, req: Request) -> Response {
     let pool = crate::db::pool();
     let cfg = config();
     // before anything is counted: what is Python's
-    let python = action == "apply_all"
-        || !crate::models::ready()
-        || cfg.is_err()
-        || pool.is_none()
+    let python = if ask.action == "apply_all" {
+        !sample_size_read()
+    } else {
+        !crate::models::ready() || cfg.is_err()
+    } || pool.is_none()
         || !match pool {
-            Some(pool) => readable(pool, job_id).await,
+            Some(pool) => readable(pool, ask.job_id).await,
             None => false,
         };
-    let (Some(pool), Ok(cfg), false) = (pool, cfg, python) else {
+    let (Some(pool), false) = (pool, python) else {
         return super::to_python(req).await;
     };
     let counted = crate::rate_limit::plan(&req);
@@ -174,13 +205,7 @@ pub async fn handle(job_id: uuid::Uuid, values: &Values, req: Request) -> Respon
         Credential::Refused(res) => return res,
         Credential::Proxy => return python_api::server_error(UNIT, "unexpected credential"),
     };
-    let ask = Ask {
-        job_id,
-        action,
-        item_id: values.uuid("item_id"),
-        text: py_compat::strip(values.str("text").unwrap_or_default()).to_owned(),
-    };
-    match decide(pool, &p, &ask, &cfg).await {
+    match decide(pool, &p, &ask, cfg.as_ref().ok()).await {
         Ok((status, body)) => python_api::json_dumps(status, &body),
         Err(e) => python_api::server_error(UNIT, e),
     }
@@ -232,6 +257,8 @@ struct Ask {
     item_id: Option<uuid::Uuid>,
     /// `(body.text or "").strip()`
     text: String,
+    /// `body.group_key or ""`
+    group_key: String,
 }
 
 fn detail(status: StatusCode, text: &str) -> (StatusCode, Value) {
@@ -241,7 +268,12 @@ fn detail(status: StatusCode, text: &str) -> (StatusCode, Value) {
 type Answer = Result<(StatusCode, Value), String>;
 
 /// `decide` after the credential, for one item (`accept`, `leave`, `redirect`).
-async fn decide(pool: &sqlx::PgPool, p: &auth::Principal, ask: &Ask, cfg: &Config) -> Answer {
+async fn decide(
+    pool: &sqlx::PgPool,
+    p: &auth::Principal,
+    ask: &Ask,
+    cfg: Option<&Config>,
+) -> Answer {
     let col = |e: sqlx::Error| e.to_string();
     let mut tx = pool.begin().await.map_err(col)?;
     let (where_, arg) = super::scope("simulation_jobs", p);
@@ -286,6 +318,16 @@ async fn decide(pool: &sqlx::PgPool, p: &auth::Principal, ask: &Ask, cfg: &Confi
     .await
     .map_err(col)?;
     let items = rows.iter().map(read_item).collect::<Result<Vec<_>, _>>()?;
+    if ask.action == "apply_all" {
+        let answer = apply_all(&mut tx, ask, park, park_sql, &items).await;
+        // the park's lock let go before the answer goes out, written or not
+        match &answer {
+            Ok((StatusCode::OK, _)) => tx.commit().await.map_err(col)?,
+            _ => tx.rollback().await.map_err(col)?,
+        }
+        return answer;
+    }
+    let cfg = cfg.ok_or("the interpreter's settings were refused")?;
     let Some(item) = items.iter().find(|i| Some(i.id) == ask.item_id) else {
         return Ok(detail(StatusCode::NOT_FOUND, "Review item not found"));
     };
@@ -572,4 +614,157 @@ async fn ask_model(
             }
         };
     words::parse_object(result.assistant_text)
+}
+
+/// `RepairReviewRepository.record_group_decision`: every still-open, unpaired item of the job's group (under an open
+/// park, or under none) decided at once; how many changed.
+async fn record_group(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    job_id: uuid::Uuid,
+    group_key: &str,
+    state: &str,
+    decision: &Value,
+) -> Result<u64, String> {
+    let done = sqlx::query(&format!(
+        "UPDATE repair_review_items SET state = $1, decision = $2::text::jsonb, decided_at = $3 \
+         WHERE repair_review_items.job_id = $4 AND repair_review_items.group_key = $5 \
+         AND repair_review_items.pairing_key = '' AND repair_review_items.state = 'open' \
+         AND (repair_review_items.park_id IS NULL OR repair_review_items.park_id IN ({OPEN_PARKS}))"
+    ))
+    .bind(state)
+    .bind(stored_json::dumps(&stored_json::from_port(
+        decision.clone(),
+    )))
+    .bind(Utc::now())
+    .bind(job_id)
+    .bind(group_key)
+    .execute(&mut **tx)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(done.rows_affected())
+}
+
+/// `decide`'s `apply_all`, inside the route's transaction (the caller commits a 200 and rolls back the rest).
+async fn apply_all(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    ask: &Ask,
+    park: uuid::Uuid,
+    park_sql: &str,
+    items: &[Item],
+) -> Answer {
+    let members: Vec<&Item> = items
+        .iter()
+        .filter(|i| i.group_key == ask.group_key)
+        .collect();
+    if members.is_empty() {
+        return Ok(detail(StatusCode::NOT_FOUND, "Review group not found"));
+    }
+    if members.iter().any(|m| m.paired()) {
+        return Ok(detail(
+            StatusCode::CONFLICT,
+            "This group holds paired defects; decide each one on its own",
+        ));
+    }
+    // `_settled_direction(members)`, the times as microseconds (they order as the datetimes do)
+    let sample: Vec<Value> = members
+        .iter()
+        .map(|m| json!({"state": m.state, "decided_at": m.decided_at.map(|t| t.timestamp_micros()), "decision": m.decision}))
+        .collect();
+    let settled = rerun::settled_direction_of(Value::Array(sample))?;
+    let (direction, settled_on) = match settled.as_slice() {
+        [Value::String(d), k] => (
+            d.clone(),
+            k.as_u64()
+                .and_then(|k| members.get(usize::try_from(k).ok()?))
+                .ok_or("settled_direction_of named no member")?,
+        ),
+        _ => {
+            return Ok(detail(
+                StatusCode::CONFLICT,
+                "Answer the sample first; apply-all repeats what you decided there",
+            ));
+        }
+    };
+    let proposal = members
+        .iter()
+        .map(|m| &m.proposal)
+        .find(|p| truthy(p))
+        .cloned();
+    // `_lock_park_or_409`
+    let locked: Option<uuid::Uuid> = sqlx::query_scalar(&format!("{park_sql} FOR UPDATE"))
+        .bind(ask.job_id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    if locked != Some(park) {
+        return Ok(detail(
+            StatusCode::CONFLICT,
+            "This review is already closed",
+        ));
+    }
+    let from = settled_on.id.to_string();
+    let changed = match direction.as_str() {
+        "leave" => {
+            let decision = json!({"action": "apply_all", "direction": "leave", "from_item": from});
+            record_group(tx, ask.job_id, &ask.group_key, "left", &decision).await?
+        }
+        "redirect" => {
+            // `dict((settled_on.decision or {}).get("directive") or {})`
+            let directive = turn_rs::port::dicts::get_in(&settled_on.decision, "directive")?;
+            let shape = turn_rs::port::dicts::py_dict(&Some(directive))?;
+            let op = shape
+                .iter()
+                .find(|(k, _)| k.as_str() == Some("op"))
+                .map(|(_, v)| v.clone())
+                .filter(truthy);
+            let Some(op) = op else {
+                return Ok(detail(
+                    StatusCode::CONFLICT,
+                    "The sample's redirect carries no operation to repeat; answer the rest one by one",
+                ));
+            };
+            let mut changed = 0;
+            for m in members
+                .iter()
+                .filter(|m| m.state == "open" && !m.fingerprint.is_empty())
+            {
+                let directive = json!({
+                    "op": op, "targets": [m.fingerprint], "defect_code": m.defect_code,
+                    "defect_fingerprint": m.fingerprint, "source": "engineer", "item_id": m.id.to_string(),
+                });
+                let decision = stored_json::from_port(json!({
+                    "action": "apply_all", "direction": "redirect", "from_item": from, "directive": directive,
+                }));
+                if !record(tx, m.id, "redirected", &decision).await? {
+                    return Ok(detail(
+                        StatusCode::CONFLICT,
+                        "This review is already closed",
+                    ));
+                }
+                changed += 1;
+            }
+            changed
+        }
+        _ => {
+            let Some(proposal) = proposal else {
+                return Ok(detail(
+                    StatusCode::CONFLICT,
+                    "Nothing was proposed for this group, so there is nothing to apply",
+                ));
+            };
+            let decision =
+                json!({"action": "apply_all", "direction": "accept", "proposal": proposal});
+            record_group(tx, ask.job_id, &ask.group_key, "accepted", &decision).await?
+        }
+    };
+    if changed == 0 {
+        return Ok(detail(
+            StatusCode::CONFLICT,
+            "Every item in this group is already decided",
+        ));
+    }
+    Ok((
+        StatusCode::OK,
+        json!({ "kind": "applied", "changed": changed, "direction": direction }),
+    ))
 }

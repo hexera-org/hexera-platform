@@ -9,7 +9,7 @@
     {
       "name": "_replay_directives",
       "file": "src/meshpipeline/application/review_rerun.py",
-      "line": 12,
+      "line": 15,
       "params": [
         {
           "name": "kept",
@@ -27,7 +27,7 @@
     {
       "name": "engineer_directives_of",
       "file": "src/meshpipeline/application/review_rerun.py",
-      "line": 105,
+      "line": 133,
       "params": [
         {
           "name": "index",
@@ -51,7 +51,7 @@
     {
       "name": "held_ref_of",
       "file": "src/meshpipeline/application/review_rerun.py",
-      "line": 111,
+      "line": 139,
       "params": [
         {
           "name": "items",
@@ -61,6 +61,24 @@
         }
       ],
       "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "settled_direction_of",
+      "file": "src/meshpipeline/application/review_rerun.py",
+      "line": 144,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
       "is_async": false,
       "is_generator": false,
       "type_params": [],

@@ -171,6 +171,12 @@ def parse(payload: object) -> GoalRequest:
     return GoalRequest(goal=goal, auto_accept_mm=threshold, bypass_review=bypass)
 
 
+def parsed_data(payload: object) -> dict:
+    """`parse(payload)` as plain data (the operator's standalone route reads these three), or `GoalRequestError`."""
+    asked = parse(payload)
+    return {"state": asked.to_state(), "goal": asked.goal.value, "auto_accept_mm": asked.auto_accept_mm}
+
+
 def from_state(state) -> GoalRequest | None:
     """The goal this run declared, or `None` - which is TODAY'S RUN ("Repair + mesh"), byte for byte.
 

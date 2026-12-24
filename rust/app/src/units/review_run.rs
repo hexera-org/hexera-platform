@@ -6,7 +6,7 @@
 //! review-rerun-rs, gated against `application/review_rerun.py`), the status moves pending_review -> pending (the
 //! compare-and-set of two racing runs), the parked execution's lease, execution id, deadline and billed span are reset
 //! (`job_repository.review_rerun_reset`), the unanswered items become `unreviewed`, the park closes and the re-run's
-//! payload is kept on the job, all in one commit. Then the dispatch (`pipeline_run.dispatch`: the payload checked
+//! payload is kept on the job, all in one commit. Then the dispatch (`pipeline_run.dispatch`, units/run_dispatch.rs: the payload checked
 //! against the run contract, kept again, the Celery message on `simulation_jobs` as `run_simulation.apply_async` writes
 //! it, the submission recorded) and the release mark cleared (`lease.confirm_requeued`). A dispatch that fails puts the
 //! job back where the engineer left it (`_compensate`: parked, the park open, the unanswered items open) and answers 503.
@@ -14,7 +14,8 @@
 //! Python's, foreseen from reads before anything is counted: a launcher other than Celery, a run whose stored JSON
 //! (items, the park's kept operations, the dispatch payload) this model does not read exactly or nests past 200 levels,
 //! a dispatch payload that is neither a dict nor empty (`dict(...)` of it is Python's), and directives the port refuses
-//! (where Python raises). Under the lock, a run that reads so otherwise than foreseen is handed back, the count given
+//! (where Python raises), and a payload holding a value queue.rs's `saferepr` does not write as Celery does (an int
+//! past 64 bits, a dict that reads like a marker, half of a surrogate pair: `run_dispatch::celery_writes`). Under the lock, a run that reads so otherwise than foreseen is handed back, the count given
 //! back and nothing written, and so is an approval whose held repair the store could not be asked about (minio-py
 //! tries a failing store again; this asks once): Python asks it. The whole route runs in its own task, the hand-back
 //! included, so a client that goes away does not cut it short; the park's lock is let go (rolled back) before an
@@ -25,9 +26,8 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
 use chrono::{DateTime, SubsecRound, Utc};
-use py_compat::truthy;
 use review_rerun_rs::port as rerun;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use sqlx::Row;
 
 use crate::auth::{self, Credential};
@@ -46,8 +46,6 @@ const LOST_TEXT: &str = "The repaired part you reviewed is no longer stored, so 
 /// `repair_result.LEAVE_OP`, `REVIEW_ORIGIN`.
 const LEAVE_OP: &str = "leave_change";
 const REVIEW_ORIGIN: &str = "change_review";
-/// `run_simulation`'s time limits (`time_limit`, `soft_time_limit`).
-const TIME_LIMITS: (i64, i64) = (90000, 86400);
 /// How deep a stored document may nest to be read here.
 const DEPTH_MAX: usize = 200;
 const OPEN_PARKS: &str = "SELECT repair_review_parks.id FROM repair_review_parks WHERE repair_review_parks.status = 'open'";
@@ -63,11 +61,6 @@ type R<T> = Result<T, String>;
 
 fn col(e: sqlx::Error) -> String {
     e.to_string()
-}
-
-/// `provcfg.PIPELINE_BACKEND == "celery"`.
-fn celery() -> bool {
-    python_api::optional_env("PIPELINE_BACKEND", "celery") == "celery"
 }
 
 /// How deep a JSON text nests (brackets outside strings).
@@ -197,19 +190,12 @@ fn plan(payload: Option<&str>, kept: Option<String>, rows: &[sqlx::postgres::PgR
         directives.push(leave);
     }
     // `{**dict(job.dispatch_payload or {}), "repair_directives": ..., "review_continuation": True}`
-    let mut payload = match loaded(payload.map(str::to_owned))? {
-        // (a dict of its own that reads like a marker is Python's too)
-        Value::Object(m)
-            if stored_json::dict(&Value::Object(m.clone())).is_some()
-                && !m.contains_key("$object") =>
-        {
-            m
-        }
-        v if !truthy(&v) => Map::new(),
-        _ => return Err("a dispatch payload that is no dict".into()),
-    };
+    let mut payload = super::super::run_dispatch::kept_payload(payload)?.unwrap_or_default();
     payload.insert("repair_directives".into(), Value::Array(directives.clone()));
     payload.insert("review_continuation".into(), Value::Bool(true));
+    if !super::super::run_dispatch::celery_writes(&Value::Object(payload.clone())) {
+        return Err("a payload whose kwargsrepr queue.rs does not write as Celery does".into());
+    }
     let unanswered = items
         .iter()
         .filter(|i| i.state == "open")
@@ -321,7 +307,7 @@ async fn answer(job_id: uuid::Uuid, req: Request) -> Response {
     let Some(pool) = crate::db::pool() else {
         return super::to_python(req).await;
     };
-    if !celery() || !foreseen(pool, job_id).await {
+    if !super::super::run_dispatch::celery() || !foreseen(pool, job_id).await {
         return super::to_python(req).await;
     }
     let (parts, body) = req.into_parts();
@@ -495,7 +481,7 @@ async fn dispatched(
     released_at: DateTime<Utc>,
 ) -> R<Option<(StatusCode, Value)>> {
     // the status flip commits before the dispatch; a failed dispatch is put back instead
-    if let Err(e) = dispatch(pool, job_id, &plan.payload).await {
+    if let Err(e) = super::super::run_dispatch::dispatch(job_id, &plan.payload).await {
         eprintln!("review re-run of job {job_id} could not be dispatched: {e}");
         if let Err(e) = compensate(pool, job_id, park, &plan.unanswered).await {
             eprintln!("review compensation for job {job_id} failed: {e}");
@@ -598,58 +584,6 @@ async fn set_payload(conn: &mut sqlx::PgConnection, job_id: uuid::Uuid, payload:
     .execute(conn)
     .await
     .map_err(col)?;
-    Ok(())
-}
-
-fn keys(names: &[&str]) -> Value {
-    Value::Array(names.iter().map(|n| json!(n)).collect())
-}
-
-/// `pipeline_run.dispatch` (the review's own button opens the start gate): the payload validated, kept on the job
-/// (committed), the run launched on Celery (`celery.launch`), then the submission recorded (best effort).
-async fn dispatch(pool: &sqlx::PgPool, job_id: uuid::Uuid, payload: &Value) -> R<()> {
-    use super::super::run_contract as contract;
-    let job_text = job_id.to_string();
-    let (accepted, required) = (keys(contract::ACCEPTED), keys(contract::REQUIRED));
-    let where_ = format!("dispatch job {job_text}");
-    dispatch_build_rs::port::validate_with(
-        payload.clone(),
-        where_,
-        accepted.clone(),
-        required.clone(),
-    )?;
-    set_payload(&mut *pool.acquire().await.map_err(col)?, job_id, payload).await?;
-    let where_ = format!("celery launch job {job_text}");
-    let kwargs =
-        dispatch_build_rs::port::to_run_kwargs_with(payload.clone(), where_, accepted, required)?;
-    let Value::Object(kwargs) = stored_json::from_port(kwargs) else {
-        return Err("the run's kwargs are no dict".into());
-    };
-    let send = crate::queue::Send {
-        task: "worker.tasks.run_simulation",
-        args: vec![],
-        kwargs,
-        task_id: Some(job_text.clone()),
-        soft_time_limit: Some(TIME_LIMITS.1),
-        time_limit: Some(TIME_LIMITS.0),
-        countdown: None,
-    };
-    crate::queue::apply_async_with(send, &[(contract::HEADER, json!(contract::RUN_CONTRACT))])
-        .await?;
-    eprintln!("pipeline dispatched via celery - job_id={job_text}");
-    let marked = sqlx::query(
-        "UPDATE simulation_jobs SET pipeline_dispatch_state = 'submitted', pipeline_backend = $2, \
-         pipeline_submitted_at = $3, updated_at = $3 WHERE simulation_jobs.id = $1 AND \
-         simulation_jobs.pipeline_submitted_at IS NULL",
-    )
-    .bind(job_id)
-    .bind("celery")
-    .bind(Utc::now())
-    .execute(pool)
-    .await;
-    if let Err(e) = marked {
-        eprintln!("dispatch: job {job_text} launched but its submission record failed: {e}");
-    }
     Ok(())
 }
 
