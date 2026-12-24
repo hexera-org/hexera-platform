@@ -723,6 +723,8 @@ else
   # so -o, not a flag: v0.2.24 died on "unrecognized arguments") dumps the
   # stack of whatever is stuck (no healthy test in this suite runs for seven minutes) and `timeout`
   # sends INT first so pytest still prints its summary before the run is given up on.
+  # THE WALL IS 70 MINUTES, the same as ci.yml's "UI in a real browser" job: that suite needs about 50
+  # minutes on a standard runner, so the 30-minute wall #669 set would have cut a healthy run off at ~60%.
   # No -v anywhere: the page under test is the one baked into the image.
   docker run -d --name "${UI_C}" --label "amp-release=${STAMP}" \
     -p "${UI_PUBLISH}" \
@@ -765,7 +767,7 @@ have compared the artifact's browser against the checkout's backend"
     docker rm -f -v "${UI_C}" >/dev/null 2>&1
   elif UI_BROWSER_BASE_URL="http://${UI_BROWSER_HOST:-127.0.0.1}:${UI_PORT}" UI_EVENT_VOCABULARY="${UI_VOCAB}" \
        CHROME_CDP_URL="${UI_CDP}" \
-       timeout --signal=INT --kill-after=60 1800 \
+       timeout --signal=INT --kill-after=60 4200 \
        "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider \
          -o faulthandler_timeout=420 tests/ui \
          >"${WORK}/ui-browser.log" 2>&1; then
