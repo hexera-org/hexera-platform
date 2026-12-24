@@ -374,6 +374,10 @@ OPT_IN_DROPPABLE+=(DEEPSEEK_BASE_URL GEOMETRY_CHECK_ENABLED CFD_WRAP_ENABLED CFD
 # second, undeclared reader of the one broker address. The app's REDIS_URL is the one source now; a live revision
 # that still carries the copies drops them on this rollout rather than stopping it.
 OPT_IN_DROPPABLE+=(CELERY_BROKER_URL CELERY_RESULT_BACKEND)
+# MESH_PROGRESSIVE_SNAPSHOT_ENABLED gated the progressive mesh snapshots #409 put behind a flag; #620 removed the
+# flag and nothing reads it. prod-api still carried it at v0.2.24 and the hand deploy had to prune it by name, so a
+# live revision that carries it (a personal environment still does) drops it on this rollout rather than stopping it.
+OPT_IN_DROPPABLE+=(MESH_PROGRESSIVE_SNAPSHOT_ENABLED)
 # The database this deployment migrated. POSTGRES_* and not DATABASE_URL: a DSN carries the
 # password, and DATABASE_URL is declared secret precisely because it does.
 if [ -n "${MIGRATE_DB_HOST:-}" ]; then

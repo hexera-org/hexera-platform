@@ -24,6 +24,13 @@ def test_no_deploy_script_states_a_second_broker_address():
     assert "OPT_IN_DROPPABLE+=(CELERY_BROKER_URL CELERY_RESULT_BACKEND)" in api
 
 
+def test_a_retired_snapshot_flag_on_a_live_api_is_dropped_not_refused():
+    # prod-api carried MESH_PROGRESSIVE_SNAPSHOT_ENABLED after #620 removed it; v0.2.24's deploy refused to roll over it
+    api = (SCRIPTS / "create-api-service.sh").read_text(encoding="utf-8")
+    assert "OPT_IN_DROPPABLE+=(MESH_PROGRESSIVE_SNAPSHOT_ENABLED)" in api
+    assert not re.search(r'"MESH_PROGRESSIVE_SNAPSHOT_ENABLED=', api)
+
+
 def test_the_app_names_its_broker_from_redis_url_alone():
     from meshpipeline.adapters.pipeline_execution import celery_app as mod
     src = Path(mod.__file__).read_text(encoding="utf-8")
