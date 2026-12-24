@@ -611,6 +611,26 @@ pub(super) async fn ask_told(
     ctx: Option<&Value>,
     told: &str,
 ) -> R<String> {
+    ask_as(p, sid, session, owner, text, ctx, told, false).await
+}
+
+/// `engineer_chat.ask` with `pressed`: the turn a card's press started with no words typed (an older change card's
+/// send-back pressed on Opus's part: units/send_back.rs `press_reply`); its slot says so, and the words it carries are
+/// never kept as the answer to the last turn's question.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "engineer_chat.ask's own keywords"
+)]
+pub(in crate::units) async fn ask_as(
+    p: &Principal,
+    sid: &str,
+    session: &Session,
+    owner: &Owner,
+    text: &str,
+    ctx: Option<&Value>,
+    told: &str,
+    pressed: bool,
+) -> R<String> {
     let source = source_payload(session.source_id).await?;
     if !source_ok(&source) {
         return Err("GeometrySourceError: the session's upload is no valid geometry source".into());
@@ -621,16 +641,8 @@ pub(super) async fn ask_told(
         _ => json!({}),
     };
     let (f, s, c, t) = facts(session, owner);
-    // `mark_early(sid, turn_route(session))`: the route this turn is asked on ("plan" at the plan step)
-    let route =
-        engineer_owner_rs::port::early_route_data(f.clone(), s.clone(), c.clone(), t.clone())
-            .ok()
-            .flatten();
-    let early = json!({"route": route.unwrap_or_else(|| "plan".into()), "at": now()});
-    if let Err(e) = write(sid, "early.json", &early).await {
-        eprintln!("engineer chat: the early route was not kept - session={sid}: {e}");
-    }
-    if engineer_ask_rs::port::answers_question(before.clone(), false)? {
+    mark_early(sid, &f, &s, &c, &t).await;
+    if engineer_ask_rs::port::answers_question(before.clone(), pressed)? {
         // (`str(before["key"])` is inside the call's `try`: any failure is logged)
         let kept = match turn_rs::port::py_str(&before["key"]) {
             Ok(asked) => keep_answer(sid, &asked, text).await,
@@ -645,7 +657,7 @@ pub(super) async fn ask_told(
         let mine = engineer_ask_rs::port::turn_mine(
             json!(now),
             ctx.cloned(),
-            false,
+            pressed,
             json!(told),
             false,
             json!(""),
@@ -696,6 +708,119 @@ pub(super) async fn ask_told(
         return Ok(String::new());
     }
     Ok(key)
+}
+
+/// `engineer_chat.mark_early(sid, turn_route(session))`: the route this turn is asked on ("plan" at the plan step and
+/// after it, and when it cannot be read). Never fails (logged).
+async fn mark_early(sid: &str, f: &Value, s: &Option<Value>, c: &Value, t: &Value) {
+    let route =
+        engineer_owner_rs::port::early_route_data(f.clone(), s.clone(), c.clone(), t.clone())
+            .ok()
+            .flatten();
+    let early = json!({"route": route.unwrap_or_else(|| "plan".into()), "at": now()});
+    if let Err(e) = write(sid, "early.json", &early).await {
+        eprintln!("engineer chat: the early route was not kept - session={sid}: {e}");
+    }
+}
+
+/// `chat_extras.MAX_UNASKED`: how many turns nobody typed the conversation's list keeps.
+const MAX_UNASKED: usize = 200;
+
+/// `engineer_chat.ask(session, owner_id=..., kind=kind, text=text)`: a turn nobody typed (`_ask_unasked`), the early
+/// marker written first as for every turn. Its kind is kept under its key (`chat_extras.mark_unasked`: its own slot,
+/// then its key at the end of the conversation's list), never in the reply slot, and the engineer_talk task is sent
+/// with its arguments in `_ask_unasked`'s own order. The key, "" when it could not be queued (nothing marks it failed).
+/// Err where Python raises out of `ask` (the upload `GeometrySourceRef` refuses, the latest view `_latest` cannot read).
+pub(in crate::units) async fn ask_unasked(
+    p: &Principal,
+    sid: &str,
+    session: &Session,
+    owner: &Owner,
+    text: &str,
+    kind: &str,
+) -> R<String> {
+    let source = source_payload(session.source_id).await?;
+    if !source_ok(&source) {
+        return Err("GeometrySourceError: the session's upload is no valid geometry source".into());
+    }
+    let key = uuid::Uuid::new_v4().simple().to_string();
+    // (`owed(sid) or {}`: read for what it raises; an unasked turn does not use it)
+    owed(sid).await?;
+    let (f, s, c, t) = facts(session, owner);
+    mark_early(sid, &f, &s, &c, &t).await;
+    let queued: R<()> = async {
+        mark_unasked(sid, &key, kind).await?;
+        let purpose =
+            engineer_owner_rs::port::purpose_of_data(f.clone(), s.clone(), c.clone(), t.clone())?;
+        let flow = flow_of(sid, &f).await?;
+        let on_record = purpose != "cfd" && vocabulary_rs::port::truthy(&f["analysis"]);
+        let named = engineer_ask_rs::port::named_of_data(
+            json!(purpose),
+            on_record,
+            f["intake_patches"].clone(),
+        )?;
+        // `talk_kwargs` decides what goes (the purpose off FEA, named faces, a flow); `_ask_unasked` writes the same
+        // keywords with `images` straight after `source`
+        let kwargs = engineer_ask_rs::port::talk_kwargs(
+            json!(sid),
+            json!(p.owner_id),
+            json!(key),
+            json!(text),
+            json!([]),
+            Some(source.clone()),
+            json!(purpose),
+            named,
+            flow,
+            json!([]),
+            false,
+            json!(""),
+        )?;
+        let Value::Object(mut kw) = stored_json::from_port(kwargs) else {
+            return Err("talk_kwargs: no dict".into());
+        };
+        let images = kw.shift_remove("images").ok_or("talk_kwargs: no images")?;
+        let mut ordered = Map::new();
+        for (k, v) in kw {
+            let after_source = k == "source";
+            ordered.insert(k, v);
+            if after_source {
+                ordered.insert("images".into(), images.clone());
+            }
+        }
+        enqueue_talk(sid, &key, Value::Object(ordered)).await
+    }
+    .await;
+    if let Err(e) = queued {
+        eprintln!("engineer chat: an unasked turn was not queued - session={sid}: {e}");
+        return Ok(String::new());
+    }
+    Ok(key)
+}
+
+/// `chat_extras.mark_unasked(sid, key, kind)` with no context: the turn's own slot (`{"kind": kind[:40], "at":
+/// round(time.time(), 3)}`), then its key at the end of the conversation's list (any other value read there is an
+/// empty list), the last `MAX_UNASKED` kept.
+async fn mark_unasked(sid: &str, key: &str, kind: &str) -> R<()> {
+    let kind: String = kind.chars().take(40).collect();
+    let at: f64 = format!("{:.3}", now()).parse().unwrap_or_default();
+    write(
+        sid,
+        &format!("extras/unasked-{key}.json"),
+        &json!({"kind": kind, "at": at}),
+    )
+    .await?;
+    let mut keys = match read(sid, "extras/unasked.json", false).await? {
+        Some(Value::Array(keys)) => keys,
+        _ => Vec::new(),
+    };
+    keys.push(json!(key));
+    let from = keys.len().saturating_sub(MAX_UNASKED);
+    write(
+        sid,
+        "extras/unasked.json",
+        &Value::Array(keys.split_off(from)),
+    )
+    .await
 }
 
 /// `engineer_chat.flow_of`: {} unless the flow goes through the part; then a session's from before the plan's record

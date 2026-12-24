@@ -7,8 +7,9 @@
 //! claim is taken but which a message Opus has not read holds back (the claim kept, then given back: `not_started`).
 //! A plan card's press starts its run here (press_start.rs: the plan armed, the job, the launch), a version card's
 //! press makes the version (press_version.rs), a study card's press starts the study's first round (press_study.rs)
-//! and a family card's press its first round or the round that adds to it (press_family.rs), unless what they would
-//! read is Python's (foreseen there). Every other start - a change, Opus's turn - is Python's whole, foreseen from reads only before counting; when the claim under the lock comes out
+//! and a family card's press its first round or the round that adds to it (press_family.rs), and a change card's press
+//! (an older route's card on a part Opus owns now) hands what it holds to Opus (press_change.rs), unless what they
+//! would read is Python's (foreseen there, from reads only before counting). When the claim under the lock comes out
 //! otherwise than foreseen, nothing is written by it, the count is given back and Python answers the same request.
 //!
 //! The change: the started card whose run is over waits again as a new card (`card_rule.again`), under the session's
@@ -26,6 +27,8 @@ use axum::response::Response;
 use serde_json::{Value, json};
 use sqlx::Row;
 
+#[path = "press_change.rs"]
+mod press_change;
 #[path = "press_family.rs"]
 mod press_family;
 #[path = "press_start.rs"]
@@ -243,10 +246,9 @@ async fn press(params: HashMap<String, String>, req: Request) -> Response {
         Err(res) => return res,
     };
     if let Some((session, owner, card)) = &t.part {
-        match foresee(&t.sid_text, &t.asked, session, owner, card).await {
+        match foresee(&t.sid_text, &t.asked, session, owner, card, t.req.headers()).await {
             Ok(true) => {}
-            // (a press that starts work is Python's whole: the plan's approval and dispatch, a study's round, a
-            // family, a version, a change run or Opus's turn)
+            // (a press whose start reads what only Python reads is Python's whole)
             Ok(false) => return to_python(t.req).await,
             Err(e) => {
                 eprintln!("card press: left to Python - session={}: {e}", t.sid_text);
@@ -282,6 +284,7 @@ async fn foresee(
     session: &Session,
     owner: &Owner,
     card: &Card,
+    headers: &HeaderMap,
 ) -> Result<bool, String> {
     // a plan card holding no commands (`"commands": null`) in any state: once the press leaves it waiting (a start
     // refused, a claim undone), `current()` takes the plan's commands onto it through `card_press._row`
@@ -303,11 +306,19 @@ async fn foresee(
         if !matches!(unread(sid, &row).await, Ok("")) {
             return Ok(true);
         }
-        // (a plan card's run, a version, a study's first round and a family's round are started here; every other
-        // start is Python's)
+        // (a plan card's run, a version, a study's first round, a family's round and a change card's start are made
+        // here, unless what they read is Python's; a change card's run is read in the caller's tenant scope, so the
+        // credential is read for it now - reads only)
+        let p = match row.get("kind").and_then(Value::as_str) {
+            Some("change") => match auth::resolve(headers).await {
+                Credential::Resolved(p) => Some(p),
+                _ => None,
+            },
+            _ => None,
+        };
         let pool = crate::db::pool().ok_or("database settings unreadable")?;
         let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
-        return start_foreseen(sid, &row, session, &mut conn).await;
+        return start_foreseen(sid, &row, session, &mut conn, p.as_ref()).await;
     }
     if got == card_rules_rs::port::AGAIN {
         return Ok(again_answer(row)?.is_some());
@@ -316,15 +327,18 @@ async fn foresee(
 }
 
 /// Whether the start of the claimed card (`_STARTS[kind]`) is made here, read only: a plan's run (press_start.rs), a
-/// version (press_version.rs), a study's first round (press_study.rs) and a family's round (press_family.rs); every
+/// version (press_version.rs), a study's first round (press_study.rs), a family's round (press_family.rs) and a change
+/// card's start (press_change.rs: Opus asked, or the press refused; `p` the caller, for the run's tenant scope); every
 /// other kind is Python's.
 async fn start_foreseen(
     sid: &str,
     row: &Value,
     session: &Session,
     conn: &mut sqlx::PgConnection,
+    p: Option<&auth::Principal>,
 ) -> Result<bool, String> {
     match row.get("kind").and_then(Value::as_str) {
+        Some("change") => press_change::foreseen(sid, row, session, p).await,
         Some("version") => press_version::foreseen(sid, row, session, conn).await,
         Some("study") => press_study::foreseen(sid, row, session, conn).await,
         Some("family") => press_family::foreseen(sid, row, session, conn).await,
@@ -342,6 +356,7 @@ async fn start_here(
     row: &Value,
 ) -> Result<press_start::Outcome, String> {
     match row.get("kind").and_then(Value::as_str) {
+        Some("change") => press_change::start(sid, sid_text, asked, p, session, row).await,
         Some("version") => press_version::start(sid, sid_text, asked, p, session, row).await,
         Some("study") => press_study::start(sid, sid_text, asked, p, session, row).await,
         Some("family") => press_family::start(sid, sid_text, asked, p, session, row).await,
@@ -527,7 +542,7 @@ async fn pressed(
         if matches!(held_back, Ok("")) {
             // a start: the plan card's run is started here (as foreseen), every other one is Python's
             // (read in this transaction; anything it cannot read is Python's, nothing written)
-            starts = start_foreseen(sid_text, &row, session, &mut tx)
+            starts = start_foreseen(sid_text, &row, session, &mut tx, Some(p))
                 .await
                 .unwrap_or(false);
             if !starts {

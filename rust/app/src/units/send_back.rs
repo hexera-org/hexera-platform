@@ -95,9 +95,28 @@ async fn fit(
     if card_view::card_of(&after, sid_text).await.is_err() {
         return Ok(None);
     }
+    if !turn_reads(&session, &owner, sid_text, false).await? {
+        return Ok(None);
+    }
+    Ok(Some((session, owner)))
+}
+
+/// Whether Opus's turn on this session reads only what is read here (reads only; Err where a record only Python's
+/// `json.loads` reads): the latest view and the question the last turn asked, the purpose, the named faces, an older
+/// flow (a flow through the part on the plan's record is read from its stage: Python's), every word the user said, and
+/// an upload `GeometrySourceRef` takes; with `unasked`, the conversation's list of the turns nobody typed as well.
+pub(in crate::units) async fn turn_reads(
+    session: &Session,
+    owner: &Owner,
+    sid_text: &str,
+    unasked: bool,
+) -> R<bool> {
     // what `ask` reads: the latest view and the question the last turn asked
     for name in ["owed.json", "plan.json"] {
         stored(&opus_turn::key(sid_text, name)).await?;
+    }
+    if unasked {
+        stored(&opus_turn::key(sid_text, "extras/unasked.json")).await?;
     }
     let before = opus_turn::owed(sid_text).await?;
     if let Some(k) = before.get("key").filter(|k| vocabulary_rs::port::truthy(k))
@@ -111,13 +130,13 @@ async fn fit(
             stored(&opus_turn::key(sid_text, &name)).await?;
         }
     }
-    let (f, s, c, t) = opus_turn::facts(&session, &owner);
+    let (f, s, c, t) = opus_turn::facts(session, owner);
     let Ok(purpose) = engineer_owner_rs::port::purpose_of_data(f.clone(), s, c, t) else {
-        return Ok(None);
+        return Ok(false);
     };
     let through = engineer_owner_rs::port::flow_through_data(f.clone()).unwrap_or(false);
     if through && f["analysis"] == json!("internal_cfd") {
-        return Ok(None);
+        return Ok(false);
     }
     let on_record = purpose != "cfd" && vocabulary_rs::port::truthy(&f["analysis"]);
     if engineer_ask_rs::port::named_of_data(json!(purpose), on_record, f["intake_patches"].clone())
@@ -125,12 +144,11 @@ async fn fit(
         || (through && engineer_ask_rs::port::older_flow(f["intake_patches"].clone()).is_err())
         || engineer_ask_rs::port::users_words(f["messages"].clone()).is_err()
     {
-        return Ok(None);
+        return Ok(false);
     }
-    if !opus_turn::source_ok(&opus_turn::source_payload(session.source_id).await?) {
-        return Ok(None);
-    }
-    Ok(Some((session, owner)))
+    Ok(opus_turn::source_ok(
+        &opus_turn::source_payload(session.source_id).await?,
+    ))
 }
 
 /// Before counting: whether the send-back of `comment` on session `sid` is this slice's (reads only).
@@ -227,6 +245,69 @@ pub(in crate::units) async fn send_back(
     })))
 }
 
+/// The session an older change card's send-back is pressed on, when everything `_to_opus(..., pressed=True)` reads of
+/// it past the run is read here (reads only): Opus owns the part, its messages are a list (or none: SQL or JSON null) the
+/// failed line can be appended to, its card reads without writing (`_card_of`), and Opus's turn reads only what `turn_reads` reads. None
+/// when it is Python's.
+pub(in crate::units) async fn press_fits(
+    sid: uuid::Uuid,
+    sid_text: &str,
+) -> R<Option<(Session, Owner)>> {
+    let Some(session) = card_view::session_of(sid).await? else {
+        return Ok(None);
+    };
+    // (the failed line is appended as `append_assistant` reads the column: a list or none; another falsy value, which
+    // `list(s.messages or [])` takes as none, is Python's)
+    if !matches!(session.fields["messages"], Value::Null | Value::Array(_)) {
+        return Ok(None);
+    }
+    let owner = card_view::owner_of(&session, sid_text).await?;
+    if owner.opus != Some(true) || card_view::card_of(&session, sid_text).await.is_err() {
+        return Ok(None);
+    }
+    if !turn_reads(&session, &owner, sid_text, false).await? {
+        return Ok(None);
+    }
+    Ok(Some((session, owner)))
+}
+
+/// `_to_opus(job_id, body, pressed=True)` on a session `press_fits` took, a send-back with no mark: nothing is written in
+/// the person's name (`_send_back_words(..., pressed=True)`: the card's words are told as what was sent, the turn's
+/// text), Opus is asked as a press asks (`_engineer_reply(text=told, faces=[], session=session, pressed=True)`), and the
+/// card is read as `_card_of` reads it (the press does not use it). `DisputeOut.reply`: "" once Opus has the turn, else
+/// the plain line kept in the conversation.
+pub(in crate::units) async fn press_reply(
+    p: &Principal,
+    sid: uuid::Uuid,
+    session: &Session,
+    owner: &Owner,
+    comment: &str,
+    mode: &str,
+    job_text: &str,
+) -> R<String> {
+    let sid_text = sid.hyphenated().to_string();
+    let told = send_back_rs::port::send_back_told(
+        comment.to_owned(),
+        mode.to_owned(),
+        job_text.to_owned(),
+        true,
+    )?;
+    let (typed, told) = match told
+        .get("$tuple")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+    {
+        Some([Value::String(typed), Value::String(told)]) => (typed.clone(), told.clone()),
+        _ => return Err("send_back_told: no (typed, told) pair".into()),
+    };
+    if !typed.is_empty() {
+        return Err("send_back_told: a press carries typed words".into());
+    }
+    let (reply, _) = turn_reply(p, sid, &sid_text, session, owner, &told, "", true).await?;
+    card_of(p, sid, &sid_text).await;
+    Ok(reply)
+}
+
 /// `chat._engineer_reply(..., text=typed, faces=[], session=session, told=told)`: every word said so far in place of the
 /// typed ones when Opus's first plan never came, `ask` once more when the turn could not be queued, the plain line
 /// when it still could not. (reply, key).
@@ -238,6 +319,22 @@ async fn engineer_reply(
     owner: &Owner,
     typed: &str,
     told: &str,
+) -> R<(String, Option<String>)> {
+    turn_reply(p, sid, sid_text, session, owner, typed, told, false).await
+}
+
+/// `chat._engineer_reply(..., text=text, faces=[], session=session, told=told | pressed=True)` with no run: as
+/// `engineer_reply`, the turn asked with `told` or as a press's (`opus_turn::ask_as`).
+#[expect(clippy::too_many_arguments, reason = "_engineer_reply's own keywords")]
+async fn turn_reply(
+    p: &Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+    session: &Session,
+    owner: &Owner,
+    typed: &str,
+    told: &str,
+    pressed: bool,
 ) -> R<(String, Option<String>)> {
     let mut text = typed.to_owned();
     if opus_turn::no_card_yet(session, sid_text, true).await {
@@ -252,7 +349,7 @@ async fn engineer_reply(
     }
     let mut key = String::new();
     for _ in 0..2 {
-        key = opus_turn::ask_told(p, sid_text, session, owner, &text, None, told).await?;
+        key = opus_turn::ask_as(p, sid_text, session, owner, &text, None, told, pressed).await?;
         if !key.is_empty() {
             break;
         }
@@ -272,7 +369,7 @@ async fn engineer_reply(
 
 /// `_card_of`: the part's live card for the answer (the session in its owner's own scope, `card_press.current`), null
 /// when there is none or it cannot be read (logged, as Python logs it).
-async fn card_of(p: &Principal, sid: uuid::Uuid, sid_text: &str) -> Value {
+pub(in crate::units) async fn card_of(p: &Principal, sid: uuid::Uuid, sid_text: &str) -> Value {
     let got: R<Value> = async {
         if owner_id(sid).await?.as_deref() != Some(p.owner_id.as_str()) {
             return Ok(Value::Null);

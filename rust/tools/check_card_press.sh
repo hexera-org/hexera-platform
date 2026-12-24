@@ -54,12 +54,20 @@
 #     a family of another part or none, a study no longer waiting, of another part or past its budget (or with room for
 #     fewer members than the round builds), a payload the briefs or the why cannot be made from, every member built
 #     already, a plan of four. Compared besides: every version_proposals row and each chat's study_lead.json.
-# A press that starts a change or Opus's turn is Python's (on both sides); the tally
-# says how many asks Rust answered itself. Needs the recording stack up and
+#   - presses of a change card (CHANGE of those, 0.1): an older route's card put up before the part was Opus's, holding
+#     the messages sent while a run was going (`data.notes`: typed, told, empty, or of another shape) or a send-back
+#     (`data.body`: words, none, marks, or a body pydantic refuses) on the part's own finished run (its conversation found
+#     by the payload or by the session's run), a seeded run going, over or cancelled, another part's run, one of no
+#     tenant's, a run id in another spelling, or none; Opus's latest turn ended or going, the turns nobody typed so far;
+#     now and then a conversation kept as an empty dict.
+#     Compared besides: every object under the conversation's engineer folder (Opus's slot and pointer, the early marker,
+#     the turns nobody typed; new keys and write times blanked), each engineer_talk message byte for byte (its body
+#     decoded, the process's own marks aside) and the conversation's turn line.
+# The tally says how many asks Rust answered itself. Needs the recording stack up and
 # rust/app built with `CARD_READ_HERE` on (target/debug/run_api). Exit 0 when they agree. ROUNDS (80), SEED (23),
 # READY (the share of Proceeds on a card that would start, 0.5), VERSION (the share of those on a version card, 0.3),
-# STUDY (the share on a study card, 0.3), FAMILY (the share on a family card, 0.2)
-# and WHAT ("approve,change") shape the run.
+# STUDY (the share on a study card, 0.3), FAMILY (the share on a family card, 0.2), CHANGE (the share on a change
+# card, 0.1) and WHAT ("approve,change") shape the run.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -113,6 +121,7 @@ VJOBS = [f"0a10b000-0000-4000-8000-0000000009{i:02d}" for i in range(1, 5)]  # e
 VERSION = float(os.environ.get("VERSION", "0.3"))
 STUDY = float(os.environ.get("STUDY", "0.3"))
 FAMILY = float(os.environ.get("FAMILY", "0.2"))
+CHANGE = float(os.environ.get("CHANGE", "0.1"))
 
 
 def drawn(path, fn, at):
@@ -540,6 +549,124 @@ async def ready_plan(db, sid, now):
         card["repair"] = {"choice": r.choice(["direct", "repair"]), "why": "", "by": "user"}
     put(key(sid, "front_card.json"), card)
     return card
+
+
+LAST_CHANGE = {"kind": ""}  # what the newest ready_change put up: the messages left by a run, or a send-back
+CHANGE_WORDS = ["make the fillets finer please", "coarser near the bolt holes, it is too slow", "", "   ",
+                "add four layers on the inlet wall", "the {said} braces stay", "naïve façade — refine it",
+                "細かくしてください", "100% finer at the leading edge", "x" * 300, "line one\nline two"]
+
+
+async def ready_change(db, sid, card):
+    """An older route's change card on the part, put up before the part was Opus's: the messages sent while a run was
+    going (engineer_followup's card: `data.notes`) or a send-back on a finished run (simulation._on_the_card's:
+    `data.body`, now and then with marks, empty, or of another shape), on the part's own finished run (its conversation
+    found by the payload, or by the session's run now and then), a seeded run going, over or cancelled, another part's
+    run, one of no tenant's, or a run id in another spelling; Opus's latest turn as it stands, the turns nobody typed."""
+    own = VJOBS[OWN.index(sid)]
+    pick = r.random()
+    of_job = (own if pick < 0.55 else r.choice(JOBS) if pick < 0.8 else r.choice([v for v in VJOBS if v != own])
+              if pick < 0.85 else str(uuid.uuid4()) if pick < 0.9 else r.choice(SPELLED[1:])(own))
+    if r.random() < 0.03:
+        of_job = r.choice(["", None, 5])
+    if of_job == own and r.random() < 0.3:  # (its conversation found by the session's own run)
+        await db.execute("UPDATE chat_sessions SET job_id = $2 WHERE id = $1", uuid.UUID(sid), uuid.UUID(own))
+    if r.random() < 0.5:
+        notes = [{"id": f"m{i}", "words": r.choice(CHANGE_WORDS), **({"told": True} if r.random() < 0.1 else {})}
+                 for i in range(r.choice([0, 1, 1, 2, 3]))]
+        data = {"of_job": of_job, "notes": notes}
+        if r.random() < 0.04:
+            data["notes"] = r.choice(["a note", {"m": 1}, None])
+        rows = [["Change", n["words"].strip()] for n in notes if n["words"].strip() and not n.get("told")]
+        LAST_CHANGE["kind"] = "notes"
+    else:
+        body = {"flags": [], "comment": r.choice(CHANGE_WORDS), "mode": r.choice(["rebuild"] * 4 + ["accept", "other"])}
+        if r.random() < 0.08:
+            body["flags"] = [{"x": 0.01, "y": 0.0, "z": 0.02, "patch": "", "note": "here"}]
+        if r.random() < 0.05:
+            body = r.choice([{"comment": "finer"}, {"comment": None}, {"flags": None, "comment": "finer"}, "finer",
+                             {"comment": 5}, {}])
+        data = {"of_job": of_job, "body": body}
+        rows = [["Change", "a change sent on the delivered mesh"]]
+        LAST_CHANGE["kind"] = "send-back"
+    if r.random() < 0.03:
+        data = r.choice([[["of_job", of_job]], "data", None])
+    if r.random() < 0.3:  # Opus's latest turn: ended, or going
+        newest = uuid.uuid4().hex
+        put(key(sid, "owed.json"), {"key": newest, "since": time.time() - 60, "asked": ["k0", newest]})
+        put(key(sid, f"reply/{newest}.json"), {"key": newest, "status": r.choice(["done", "failed", "thinking"]),
+                                               "at": time.time() - 30})
+        if r.random() < 0.5:
+            put(key(sid, f"extras/turn-{newest}.json"), {"asked": "Which face is the inlet?"})
+    if r.random() < 0.05:  # a conversation kept as an empty dict (no message, as `messages or []` reads it)
+        await db.execute("UPDATE chat_sessions SET messages = '{}'::jsonb WHERE id = $1", uuid.UUID(sid))
+    if r.random() < 0.3:  # the turns nobody typed so far
+        keep(key(sid, "extras/unasked.json"), [uuid.uuid4().hex for _ in range(r.choice([1, 3, 200]))])
+    card = {**card, "kind": "change", "ref": str(of_job), "card_title": "Change the delivered mesh", "rows": rows,
+            "data": data}
+    for gone in ("form", "part", "repair"):
+        card.pop(gone, None)
+    put(key(sid, "front_card.json"), card)
+    return card
+
+
+def eng_objects(canon):
+    """Every object under each own part's engineer folder (Opus's turns, the card, the turns nobody typed): a send-back
+    card's turn goes to the conversation of the run it was sent on, which may be another part's."""
+    out = {}
+    for sid in set(OWN) | {canon}:
+        try:
+            names = [o.object_name for o in store.list_objects(BUCKET, prefix=f"sessions/{sid}/engineer/", recursive=True)]
+        except Exception:  # noqa: BLE001 - none
+            continue
+        out.update({n: get(n) for n in names})
+    return out
+
+
+async def chats_of(db):
+    """Each own part's conversation as kept."""
+    return {str(rw["id"]): rw["m"] for rw in await db.fetch(
+        "SELECT id, messages::text AS m FROM chat_sessions WHERE id = ANY($1::uuid[]) ORDER BY id", [uuid.UUID(x) for x in OWN])}
+
+
+async def chats_back(db, before):
+    for sid, m in before.items():
+        await db.execute("UPDATE chat_sessions SET messages = $2::jsonb WHERE id = $1", uuid.UUID(sid), m)
+
+
+def eng_back(canon, before):
+    now = eng_objects(canon)
+    for k in set(now) | set(before):
+        if now.get(k) != before.get(k):
+            restore(k, before.get(k))
+
+
+def eng_seen(canon, before, known):
+    """What the ask changed under the engineer folder: names and bodies with new keys and write times blanked."""
+    now = eng_objects(canon)
+    out = []
+    for k in sorted(set(now) | set(before)):
+        if now.get(k) != before.get(k):
+            raw = plain(now.get(k), known)
+            if raw is not None:
+                raw = re.sub(rb'"(since|began|ended)": -?[0-9][0-9.e+-]*', rb'"\1": *', raw)
+            out.append((plain(k.encode(), known), raw))
+    return sorted(out)
+
+
+TALKS = f"{PREFIX}engineer_talk"
+
+
+def lines_of(canon):
+    return [f"{PREFIX}chat:turns:{sid}" for sid in sorted(set(OWN) | {canon})]
+
+
+def talks_taken(canon, known):
+    """The engineer_talk messages and each own conversation's turn line the ask left, compared as kept, then taken off."""
+    msgs = [message_seen(m, known) for m in PUSH.lrange(TALKS, 0, -1)[::-1]]
+    turns = [[plain(x, known) for x in PUSH.lrange(line, 0, -1)] for line in lines_of(canon)]
+    PUSH.delete(TALKS, *lines_of(canon))
+    return msgs, turns
 
 
 NAMES = ["Wing", "wing", " Wing ", "Bracket mesh", "Wärmetauscher ✓", "a/b\\c: d", "..", "Case 7", "x" * 120]
@@ -1104,6 +1231,7 @@ async def main():
     await seed_rows(db)
     finals = {str(rw["id"]): rw["fr"] for rw in await db.fetch("SELECT id, final_result::text AS fr FROM simulation_jobs")}
     bad, tally, seen, timed, started, versions, rounds_made, families = 0, {}, {}, 0, {}, {}, {}, {}
+    asked_opus = {}
     await warm_hooks(db)
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
@@ -1121,6 +1249,7 @@ async def main():
                 pid = None
                 stid = None
                 fid = None
+                cid = None
                 if sid in OWN:
                     await db.execute("DELETE FROM study_rounds")
                     await db.execute("DELETE FROM studies")
@@ -1136,6 +1265,9 @@ async def main():
                     ready, stid = await ready_study(db, sid, ready)
                 elif sid in OWN and ready is not None and pick < VERSION + STUDY + FAMILY:
                     ready, fid = await ready_family(db, sid, ready)
+                elif sid in OWN and ready is not None and pick < VERSION + STUDY + FAMILY + CHANGE:
+                    ready = await ready_change(db, sid, ready)
+                    cid = ready["id"]
                 held = await snap(db)
                 await hold(db)
                 sobjects = await asyncio.to_thread(study_objects)
@@ -1143,6 +1275,9 @@ async def main():
                     canon = str(uuid.UUID(sid))
                 except ValueError:
                     canon = sid
+                eng0 = await asyncio.to_thread(eng_objects, canon)
+                chats0 = await chats_of(db)
+                PUSH.delete(TALKS, *lines_of(canon))
                 kept = [key(canon, "front_card.json"), f"sessions/{canon}/geometry_check/opus_stage.json",
                         f"sessions/{canon}/geometry_check/scout.json", f"sessions/{canon}/geometry_check/confirmed.json"]
                 before = [get(k) for k in kept]
@@ -1170,11 +1305,17 @@ async def main():
                 pyjobs = plain(json.dumps(pyraw).encode(), known)
                 pymsgs = [message_seen(m, known) for m in pyrawmsgs]
                 pyfiles = [plain(get(k), known) for k in kept[3:]]
+                pyeng = await asyncio.to_thread(eng_seen, canon, eng0, known)
+                pytalk = talks_taken(canon, known)
+                pychats = {k: plain(v.encode(), known) for k, v in (await chats_of(db)).items() if k != canon}
                 pystudy = await study_seen(db, held, known)
                 pyvers = versions_seen(await version_rows(db, canon, pid, known_versions), vbefore[1], known) \
                     if vbefore is not None else None
                 if vbefore is not None:
                     await versions_back(db, canon, pid, known_versions, vbefore)
+                # (put back after every read of what Python left: the study reads its loose cards from the same folder)
+                await asyncio.to_thread(eng_back, canon, eng0)
+                await chats_back(db, chats0)
                 await unsnap(db, held)
                 for k in set(await asyncio.to_thread(study_objects)) | set(sobjects):
                     restore(k, sobjects.get(k))
@@ -1195,6 +1336,14 @@ async def main():
                 if rsraw:
                     started[by] = started.get(by, 0) + 1
                 rsfiles = [plain(get(k), known) for k in kept[3:]]
+                rseng = await asyncio.to_thread(eng_seen, canon, eng0, known)
+                rstalk = talks_taken(canon, known)
+                rschats = {k: plain(v.encode(), known) for k, v in (await chats_of(db)).items() if k != canon}
+                if rstalk[0]:
+                    asked_opus[by] = asked_opus.get(by, 0) + 1
+                if cid is not None:
+                    k = f"  change press ({LAST_CHANGE['kind']}) {by} {rs[0][0]}" + (" asked Opus" if rstalk[0] else "")
+                    seen[k] = seen.get(k, 0) + 1
                 rsstudy = await study_seen(db, held, known)
                 if stid is not None:
                     k = f"  study press {by} {rs[0][0]}" + (" round" if any('"new"' in x.decode() and b"study_rounds" in x
@@ -1229,16 +1378,17 @@ async def main():
                     except (ValueError, AttributeError):
                         pass
                 a = (py[0][0], py[0][1], plain(py[0][2], known), plain(py[1], known), [plain(p, known) for p in py[2]],
-                     py[3], pyrow, pyjobs, pymsgs, pyfiles, pyheld, pyvers, pystudy)
+                     py[3], pyrow, pyjobs, pymsgs, pyfiles, pyheld, pyvers, pystudy, pyeng, pytalk, pychats)
                 b = (rs[0][0], rs[0][1], plain(rs[0][2], known), plain(rs[1], known), [plain(p, known) for p in rs[2]],
-                     rs[3], rsrow, rsjobs, rsmsgs, rsfiles, rsheld, rsvers, rsstudy)
+                     rs[3], rsrow, rsjobs, rsmsgs, rsfiles, rsheld, rsvers, rsstudy, rseng, rstalk, rschats)
                 if a != b and a[:2] == b[:2] and a[3:] == b[3:] and near(a[2], b[2]):
                     timed += 1
                 elif a != b or not rsheld:
                     bad += 1
                     if bad < 12:
                         names = ["status", "type", "body", "kept card", "pushes", "queues", "session row", "jobs",
-                                 "run messages", "confirmation", "one id", "versions", "studies"]
+                                 "run messages", "confirmation", "one id", "versions", "studies", "engineer objects",
+                                 "talk messages and turn lines", "other parts' conversations"]
                         print("DIFF", rnd, what, sid, body, [n for n, x, y in zip(names, a, b) if x != y])
                         for n, x, y in zip(names, a, b):
                             if x != y:
@@ -1253,6 +1403,9 @@ async def main():
                 for k in set(await asyncio.to_thread(study_objects)) | set(sobjects):
                     restore(k, sobjects.get(k))
                 await db.execute("DELETE FROM simulation_jobs WHERE id::text <> ALL($1::text[])", list(jobs0))
+                await asyncio.to_thread(eng_back, canon, eng0)
+                await chats_back(db, chats0)
+                PUSH.delete(TALKS, *lines_of(canon))
     await db.close()
     asked = sum(v for k, v in tally.items())
     rust = sum(v for k, v in tally.items() if " Rust " in k)
@@ -1261,7 +1414,8 @@ async def main():
           f"by Python {started.get('Python', 0)}; asks that made a version: by Rust {versions.get('Rust', 0)}, "
           f"by Python {versions.get('Python', 0)}; asks that started a study round: by Rust {rounds_made.get('Rust', 0)}, "
           f"by Python {rounds_made.get('Python', 0)} (of them a family's: by Rust {families.get('Rust', 0)}, by Python "
-          f"{families.get('Python', 0)})")
+          f"{families.get('Python', 0)}); asks that asked Opus: by Rust {asked_opus.get('Rust', 0)}, by Python "
+          f"{asked_opus.get('Python', 0)}")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
     for k in sorted(seen):

@@ -15,7 +15,7 @@ mod chat_message;
 #[path = "opus_early.rs"]
 mod opus_early;
 #[path = "opus_turn.rs"]
-mod opus_turn;
+pub(super) mod opus_turn;
 #[path = "send_back.rs"]
 pub(super) mod send_back;
 

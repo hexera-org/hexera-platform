@@ -1,0 +1,32 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/change_press.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "change-press-rs",
+  "exports": [
+    {
+      "name": "change_words",
+      "file": "src/meshpipeline/application/change_press.py",
+      "line": 17,
+      "params": [
+        {
+          "name": "notes",
+          "ts_type": "Record<string, unknown>[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

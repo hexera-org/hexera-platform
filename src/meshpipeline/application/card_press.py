@@ -8,7 +8,8 @@
 #   study_lead for a study, version_service for a family or a version, the change path for a change), inside
 #   contracts/start_gate's grant, which nothing else opens for a card. No HTTP here (api/v1/chat_card.py), and no reading
 #   of words.
-#   Its words, `_is` and its rules over what it read are application/card_view.py's (pure, imported back here).
+#   Its words, `_is` and its rules over what it read are application/card_view.py's (pure, imported back here); what an
+#   older change card's press says to Opus is application/change_press.py's.
 # Collaborates with: application/card_rule.py (the record), contracts/start_gate.py, agents/intake/message.py (the
 #   plan armed for the press; the conversation), api/v1/chat_card.py and api/v1/chat.py.
 from __future__ import annotations
@@ -735,9 +736,8 @@ async def _change_to_opus(ask: _Ask, session: Any, of_job: str, notes: list[dict
     """The older change card's messages, on a part Opus owns now: a turn of Opus's, asked twice when it could not be
     queued (never a change run started by code with a fixed line). No run starts, so the answer names none."""
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import engineer_followup as FU
-    said = FU.quoted(notes) or "(no words)"
-    text = CHANGE_PRESSED_TEXT.format(said=said)
+    from meshpipeline.application.change_press import change_words
+    text, line = change_words(notes)
     key = ""
     for _ in range(2):
         key = await asyncio.to_thread(lambda: EC.ask(session, owner_id=ask.owner_id, kind=CHANGE_PRESSED_KIND,
@@ -748,7 +748,6 @@ async def _change_to_opus(ask: _Ask, session: Any, of_job: str, notes: list[dict
         logger.warning("card press: Opus could not be asked about the change card's messages - session=%s",
                        ask.session_id)
         raise Refused(CHANGE_NOT_ASKED)
-    line = CHANGE_TO_OPUS.format(said=said)
     await _say(ask, line)
     logger.info("card press: the change card's messages went to Opus (turn %s, of job %s) - session=%s", key, of_job,
                 ask.session_id)

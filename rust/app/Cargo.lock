@@ -650,6 +650,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "change-press-rs"
+version = "0.1.0"
+dependencies = [
+ "followup-card-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "chat-extras-view-rs"
 version = "0.1.0"
 dependencies = [
@@ -3132,6 +3143,7 @@ dependencies = [
  "card-part-rows-rs",
  "card-rules-rs",
  "card-view-rs",
+ "change-press-rs",
  "chat-extras-view-rs",
  "chat-history-rs",
  "chat-push-frame-rs",

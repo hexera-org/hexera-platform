@@ -1169,12 +1169,13 @@ pub(super) async fn say(sid: uuid::Uuid, owner: &str, line: &str) {
             }
         };
         // `list(s.messages or [])`
+        // (`(locked.messages or [])[-2:]`: any falsy value, an empty dict included, is no message)
         let mut all: Vec<Value> = match messages {
+            v if !vocabulary_rs::port::truthy(&v) => Vec::new(),
             Value::Array(a) => a,
             // (`messages[-2:]` of a dict raises before anything is written)
             Value::Object(_) => return Err("TypeError: unhashable type: 'slice'".into()),
             Value::String(s) => s.chars().map(|c| json!(c.to_string())).collect(),
-            v if !vocabulary_rs::port::truthy(&v) => Vec::new(),
             _ => return Err("TypeError: the messages are not iterable".into()),
         };
         let said = engine_text_rs::port::without_tool_names(line.to_owned())?;
