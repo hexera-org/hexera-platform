@@ -17,8 +17,10 @@ import numpy as np
 from meshpipeline.engineer import gmsh_script as GS
 from meshpipeline.engineer import mesh_as as MA
 from meshpipeline.engineer import sheet_spot as SPOT
+from meshpipeline.engineer.ready_mesh import NOT_JOINED
 from meshpipeline.engines import cell_size as CS
 from meshpipeline.engines import cell_ways as CW
+from meshpipeline.engines.shell_loose import loose_lines, loose_pieces, not_joined
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,14 @@ LIMITS = {"max_aspect_ratio": ("aspect_ratio", "<="), "min_quality": ("jacobian"
 #: where a mix's work folder may be: parts kept solid beside thin ones, or one part's thick regions kept solid
 MIX_FOLDERS = ("_shell", "_shell/kept")
 REWORKS = ("remesh_size", "improve_quality", "script")
+
+
+#: a line of the finished sheet where the part is one and the mesh two (engines/shell_loose), as a fault of its shape
+LOOSE_FOOT = "a wall ends on another one along this line and is not joined to it"
+LOOSE_SLIT = "a slit in one wall: the elements on both sides of this line are not joined"
+LOOSE_PIECE = "a piece of this body is joined to nothing: the CAD has the body in one, the mesh in {}"
+#: ... and how many are told one by one
+LOOSE_TOLD = 12
 
 
 # THE NAMES --------------------------------------------------------------------------------------------------------
@@ -708,6 +718,46 @@ def read_msh(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray
             np.array(trias, i).reshape(-1, 3), np.array(tt, i))
 
 
+def read_joined(deck: Path, part: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[np.ndarray]]:
+    """The finished mesh as the CalculiX file holds it together, in loose_pieces' order: every node by its number (mm), the quads, the
+    triangles, `part` (the body of each element, in the file's order), the tetrahedra, the groups of nodes one equation ties."""
+    nodes: dict[int, list[float]] = {}
+    kinds: dict[int, list[list[int]]] = {4: [], 3: [], 10: []}
+    ties: list[np.ndarray] = []
+    row: list[int] = []
+    terms: list[str] = []
+    at, corners, want = "", 0, 0
+    with open(deck, encoding="ascii", errors="replace") as fh:
+        for line in fh:
+            if line.startswith("**"):
+                continue
+            if line.startswith("*"):
+                key = line.strip().upper().replace(" ", "")
+                at = next((k for k in ("*NODE", "*ELEMENT", "*EQUATION") if key.split(",")[0] == k), "")
+                corners = 10 if "TYPE=C3D10" in key else 4 if "TYPE=S4" in key else 3
+                row, terms, want = [], [], 0
+            elif at == "*NODE":
+                v = line.split(",")
+                nodes[int(v[0])] = [float(x) * 1e3 for x in v[1:4]]
+            elif at == "*ELEMENT":
+                row += [int(x) for x in line.split(",") if x.strip()]
+                if len(row) > corners:
+                    kinds[corners].append(row[1:corners + 1])
+                    row = []
+            elif at == "*EQUATION":
+                if not want:
+                    want = 3 * int(line)
+                    continue
+                terms += [x for x in line.split(",") if x.strip()]
+                if len(terms) >= want:
+                    ties.append(np.array(sorted({int(x) for x in terms[0:want:3]})))
+                    terms, want = [], 0
+    X = np.full((max(nodes, default=0) + 1, 3), np.inf)
+    X[list(nodes)] = list(nodes.values())
+    quads, trias, tets = (np.array(kinds[k], np.int64).reshape(-1, k) for k in (4, 3, 10))
+    return X, quads, trias, part, tets, ties
+
+
 def read_tets(deck: Path) -> tuple[np.ndarray, np.ndarray, list[str]]:
     """(X mm, 10-node tetrahedra as rows of it, each one's element set) of the solid parts in the CalculiX file."""
     nodes: dict[int, list[float]] = {}
@@ -971,6 +1021,17 @@ def facts_of(work: Path, rec: Mapping[str, Any], scene: Mapping[str, Any], faces
     g = _neighbour_growth(sheets)
     if g is not None:
         out["growth"] = g
+    thick = np.array([wall_of_tag.get(int(t), 0.0) for t in st.tolist()])
+    lines = loose_lines(X, sheet_quads, sheet_trias, thick, np.concatenate([b["v"] for b in sheets]))
+    # (a body kept solid in places hangs together through its solids and the ties to them, which only the solver's file holds)
+    if len(blocks) == len(sheets):
+        pieces = loose_pieces(X, sheet_quads, sheet_trias, own, told=LOOSE_TOLD)
+    else:
+        at, four, three, body, tets, ties = read_joined(work / "shell.inp", own)
+        pieces = loose_pieces(at, four, three, body, tets, ties, told=LOOSE_TOLD)
+    if lines or pieces:
+        out["shape_faults"] = _loose_told(pieces, lines, on, sh, out["parts"], own)
+        out[NOT_JOINED] = not_joined(pieces, lines, len(np.unique(own[own != 0])))
     q = rec.get("quality") or {}
     out["limits"] = {k: {"past": int(n), **((q.get("figures") or {}).get(k) or {})}
                      for k, n in (q.get("past_limits") or {}).items()}
@@ -986,6 +1047,42 @@ def facts_of(work: Path, rec: Mapping[str, Any], scene: Mapping[str, Any], faces
                  "BC": C[qall < limit], "BH": H[qall < limit], "BQ_shape": qall[qall < limit],
                  "MT": np.vstack(drawn).astype(np.int64), "MF": np.concatenate(drawn_on).astype(np.int64),
                  "ME": np.concatenate(drawn_of).astype(np.int64)}, held
+
+
+def _loose_told(pieces: list[dict[str, Any]], lines: list[dict[str, Any]], on: Mapping[int, list[np.ndarray]], size: np.ndarray,
+                parts: Mapping[str, Any], part: np.ndarray) -> list[dict[str, Any]]:
+    """What is not joined (engines/shell_loose) as faults of the mesh's shape (cad_gap.faults' form): the pieces of a body that hang on
+    nothing, each with its share of the body's elements and where it comes nearest to the rest; then the loose lines, the longest
+    first, each with how long it is, its place, the CAD face of the wall that ends there and the one it lies on. The rest of a kind in
+    one row, with every one's `places`: x, y, z in mm and how many elements or mm."""
+    face_of = {int(e): f"F{f}" for f, got in sorted(on.items(), reverse=True) for e in np.concatenate(got).tolist()} if on else {}
+    out: list[dict[str, Any]] = []
+    for p in dict.fromkeys(r["part"] for r in pieces):
+        mine = [r for r in pieces if r["part"] == p]
+        n = int((part == p).sum())
+        for r in mine[:LOOSE_TOLD]:
+            face = face_of.get(r["element"])
+            out.append({"what": LOOSE_PIECE.format(len(mine) + 1), "pct": _share(r["elements"], n), "elements": r["elements"], "at_mm": r["at_mm"],
+                        "gap_mm": r["gap_mm"], **({"face": face} if face else {}), "part": f"P{p}"})
+        if rest := mine[LOOSE_TOLD:]:
+            out.append({"what": f"{len(rest):,} more pieces like these", "pct": _share(sum(r["elements"] for r in rest), n), "part": f"P{p}",
+                        "places": [[*r["at_mm"], r["elements"]] for r in rest]})
+    said = len(out)
+    for r in lines[:LOOSE_TOLD]:
+        wall, other = face_of.get(r["element"]), face_of.get(r["on"])
+        of = f"P{int(part[r['element']])}"
+        out.append({"what": LOOSE_SLIT if r["slit"] else LOOSE_FOOT, "mm": r["mm"], "element_mm": float(f"{float(size[r['element']]):.4g}"),
+                    "at_mm": r["at_mm"], "ends_mm": r["ends_mm"], **({"face": wall} if wall else {}), **({"on_face": other} if other else {}),
+                    **({"part": of} if of in parts else {})})
+    if rest := lines[len(out) - said:]:
+        out.append({"what": f"{len(rest):,} more lines like these", "mm": round(sum(r["mm"] for r in rest), 3), "at_mm": rest[0]["at_mm"],
+                    "places": [[*r["at_mm"], r["mm"]] for r in rest]})
+    return [{**r, NOT_JOINED: True} for r in out]
+
+
+def _share(n: int, of: int) -> float:
+    """n of `of` in percent, never told as none."""
+    return max(round(100.0 * n / max(of, 1), 1), 0.1)
 
 
 def _worst(blocks: list[dict[str, Any]], qall: np.ndarray, floor: float, on: Mapping[int, list[np.ndarray]],

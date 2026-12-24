@@ -4,12 +4,14 @@
 # Collaborates with: engineer/gmsh_facts.py (writes the facts), engineer/tools.py (LOOK), engineer/pictures.py.
 from __future__ import annotations
 
+import functools
 import json
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from meshpipeline.engineer import bodies as BODIES
 from meshpipeline.engineer import narrow_places as NARROW
 
 
@@ -58,6 +60,14 @@ def named_camera(name: str, box: list[float]) -> dict[str, Any]:
     return {"eye": list(centre + _unit(np.asarray(d, float)) * diag * 2), "target": list(centre), "up": up}
 
 
+#: a click on a part whose faces have no number yet
+NO_FACES_YET = ("the part's faces and edges are still being found, and have no number yet: a place is said by its body and by its "
+                "millimetres; once they are found, look_part near that point names the face")
+#: what is said in place of the gap to the next part
+GAPS_NOT_MEASURED, NO_PART_ACROSS = "not measured", "no other part faces it at any point measured"
+#: why a joined assembly counts otherwise than its file does
+NOW_MORE = ("the parts are joined where they touch: bodies that overlap are cut into pieces, and where two meet they share faces, so "
+            "the file's own numbers are other ones; tell the user the file's, and these only with the reason")
 #: how many different values of each a part's finest things are told by, and the most places one value is told with
 FINEST, FINEST_PLACES = 4, 8
 
@@ -113,7 +123,7 @@ class Scene:
         faces: set[int] = set()
         for r in refs or []:
             row = self.by_id.get(str(r)) or {}
-            faces |= {int(f[1:]) for f in row.get("faces") or []} if str(r)[:1] == "P" else \
+            faces |= {int(f[1:]) for f in row.get("faces") or []} if BODIES.is_part(str(r)) else \
                 {int(row["tag"])} if row and str(r)[:1] == "F" else set()
         tris = self.T[np.isin(self.F, sorted(faces))] if faces else self.T
         return np.asarray(self.X, float)[np.unique(tris)] if len(tris) else np.asarray(self.X, float)
@@ -153,12 +163,22 @@ class Scene:
     def wall_of(self, part: dict[str, Any]) -> dict[str, float]:
         """How thin a part is, measured: its wall (twice its volume over its surface: a plate's own thickness, less on a
         chunky part) and how many times wider than that wall it is; {} when it holds no volume."""
-        area = sum(float((self.by_id.get(f) or {}).get("area_mm2") or 0.0) for f in dict.fromkeys(part.get("faces") or []))
+        area = float(part.get("area_mm2") or 0.0) or \
+            sum(float((self.by_id.get(f) or {}).get("area_mm2") or 0.0) for f in dict.fromkeys(part.get("faces") or []))
         volume = float(part.get("volume_mm3") or 0.0)
         if area <= 0.0 or volume <= 0.0:
             return {}
         wall = 2.0 * volume / area
         return {"wall_mm": float(f"{wall:.4g}"), "times_wider": float(f"{(volume / wall) ** 0.5 / wall:.3g}")}
+
+    @functools.cached_property
+    def _across(self) -> dict[str, dict[str, Any]]:
+        return NARROW.nearest_across(self.near, {f["id"]: f.get("parts") or [] for f in self.facts["faces"]})
+
+    def _next_part(self, ref: str) -> dict[str, Any] | str:
+        """The part that stands nearest across open space, as measured; said as well where none was met or nothing is measured yet
+        (three things that would all read as "no gap" when left out)."""
+        return self._across.get(ref) or (NO_PART_ACROSS if self.near else GAPS_NOT_MEASURED)
 
     def parts(self, basis: dict[str, Any] | None) -> list[dict[str, Any]]:
         rows = []
@@ -168,6 +188,8 @@ class Scene:
             row["size_mm"] = [round(b[3] - b[0], 4), round(b[4] - b[1], 4), round(b[5] - b[2], 4)]
             row["face_count"] = len(p["faces"])
             row.update(self.wall_of(p))
+            if len(self.facts["parts"]) > 1:
+                row["next_part_across_a_gap"] = self._next_part(p["id"])
             row.pop("faces", None)
             rows.append(row)
         return rows
@@ -176,6 +198,8 @@ class Scene:
                     want: str = "both", limit: int = 80) -> dict[str, Any]:
         """Faces and edges of the named parts/faces (a part's own; a face and its edges), or those nearest a point;
         largest first, at most `limit` of each."""
+        if self.faces_to_come():
+            return {"not_known_yet": NO_FACES_YET}
         faces, edges = [], []
         if near is not None:
             p = np.asarray(near.get("point") or [0, 0, 0], float)
@@ -199,7 +223,8 @@ class Scene:
         edges.sort(key=lambda e: -float(e.get("length_mm") or 0))
         out: dict[str, Any] = {}
         if want in ("both", "faces"):
-            out["faces"] = [self.with_screen(f, basis) for f in faces[:limit]]
+            open_to = {"gap_mm": None} if self.near else {}         # (none: no wall faces it at any point measured)
+            out["faces"] = [{**self.with_screen(f, basis), **self._across.get(f["id"], open_to)} for f in faces[:limit]]
             if len(faces) > limit:
                 out["more_faces"] = len(faces) - limit
         if want in ("both", "edges"):
@@ -222,17 +247,31 @@ class Scene:
         """The faces nearest a point, each with its exact distance (mm), nearest first. (A long round face is drawn as strips
         whose middles are far from its ends: by the triangles' middles a point on the wall of a long bore was
         said to be on the outside of the pipe)"""
+        gone = set(leave)
+        return self._nearest_of([r for r in self.facts["faces"] if r["id"] not in gone], self.drawn, point, most)
+
+    def _nearest_of(self, rows: list[dict[str, Any]], drawn: Any, point: Any, most: int) -> list[tuple[float, str]]:
+        """Of these faces or bodies (`drawn`: one's triangles by its id), those nearest a point, by their triangles."""
         from meshpipeline.cad.scout_probe import _point_triangle_distance as distance
-        p, gone = np.asarray(point, float), set(leave)
+        p = np.asarray(point, float)
         best: list[tuple[float, str]] = []
-        lows = sorted((self._dist_box(p, r["box_mm"]) if r.get("box_mm") else 0.0, str(r["id"]))
-                      for r in self.facts["faces"] if r["id"] not in gone)
-        for low, face in lows:
+        for low, one in sorted((self._dist_box(p, r["box_mm"]) if r.get("box_mm") else 0.0, str(r["id"])) for r in rows):
             if len(best) == most and low >= best[-1][0]:
                 break
-            if len(tris := self.drawn(face)):
-                best = sorted([*best, (float(np.nanmin(distance(p, tris))), face)])[:most]
+            if len(tris := drawn(one)):
+                best = sorted([*best, (float(np.nanmin(distance(p, tris))), one)])[:most]
         return best
+
+    # -- a part whose faces have no number yet (an assembly before its join, a triangle file before its split) ---
+    def faces_to_come(self) -> bool:
+        return not self.facts["faces"] and bool((self.facts.get("loaded") or {}).get("waiting"))
+
+    def _body_at(self, point: Any) -> dict[str, Any]:
+        """What a place is on while no face has a number: the body nearest it, when there are any."""
+        def drawn(body: str) -> np.ndarray:
+            return np.asarray(self.X, float)[self.T[np.isin(self.F, [int(f[1:]) for f in self.by_id[body]["faces"]])]]
+        near = self._nearest_of(self.facts["parts"], drawn, point, 1)
+        return {**({"body": near[0][1], "body_gap_mm": round(near[0][0], 4)} if near else {}), "not_found": NO_FACES_YET}
 
     def nearest(self, point: list[float]) -> dict[str, Any]:
         """The face and the edge nearest a picked point (geometry, not words)."""
@@ -240,6 +279,8 @@ class Scene:
         out: dict[str, Any] = {"point_mm": [round(float(v), 4) for v in p]}
         if near := self.faces_near(p, most=1):
             out["face"], out["face_gap_mm"] = near[0][1], round(near[0][0], 4)
+        elif self.faces_to_come():
+            return {**out, **self._body_at(p)}
         if len(self.L):
             j = int(np.argmin(np.linalg.norm(self.L - p, axis=1)))
             out["edge"] = f"E{int(self.Lc[j])}"
@@ -303,6 +344,10 @@ class Scene:
                 got["view_mm"] = float(f"{float(pick['view_m']) * to_mm:.3g}")
             if not got.get("face") and (near := self.faces_near(got["point_mm"], most=1)):
                 got["nearest_face"], got["face_gap_mm"] = near[0][1], round(near[0][0], 4)
+        if self.faces_to_come():
+            # (a click while the part is still being read: its place in space stands, and finds its face once there are any)
+            got = {k: v for k, v in got.items() if k not in ("face", "label")}       # (the page's own numbers: none of ours)
+            got.update(self._body_at(got["point_mm"]) if got.get("point_mm") else {"not_found": NO_FACES_YET})
         return got
 
     def summary(self) -> dict[str, Any]:
@@ -334,6 +379,13 @@ class Scene:
                 out["whole"] = loaded["whole"]
                 for k in ("parts", "faces", "edges", "bonded", "finest_in_the_cad"):
                     out.pop(k, None)                # (still being found: never said as none)
+        drawn = dict(loaded.get("as_drawn") or {})
+        if BODIES.as_drawn(f):
+            for k in ("parts", "faces", "edges", "bonded", "finest_in_the_cad"):
+                out.pop(k, None)                    # (counted once they are joined)
+            out = {**drawn, **out}
+        elif drawn and (drawn["bodies"], drawn["faces"]) != (len(f["parts"]), len(f["faces"])):
+            out["in_the_file"] = {**drawn, "why": NOW_MORE}
         if loaded.get("file"):
             out["file"] = loaded["file"]
         if loaded.get("reading"):

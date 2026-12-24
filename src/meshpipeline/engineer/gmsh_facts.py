@@ -11,6 +11,7 @@ import logging
 import math
 import os
 import tempfile
+import time
 from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -18,13 +19,24 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.cad.fork_map import shared
 from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
+from meshpipeline.engineer import bodies as BODIES
 from meshpipeline.engineer import kernel_drawing as DRAWN
 from meshpipeline.engineer import narrow_places as NARROW
+from meshpipeline.engineer import reading_steps as STEPS
 from meshpipeline.engines import cad_shape as SHAPE
 from meshpipeline.engines import cell_size
+from meshpipeline.engines.true_drawing import cross
 
 logger = logging.getLogger(__name__)
+
+#: how long what the first card stands on may be waited for before it is given without: the faces of a triangle file, the parts
+#: of an assembly after their join. A reply of Opus takes 20 to 47 s, and one made on less is made again when the rest lands: so
+#: a wait well under one reply is worth it, and a longer one is not
+FIRST_CARD_S = 10.0
+#: given then: (facts, arrays, how it was read, what is not known yet)
+Early = Callable[[dict[str, Any], dict[str, np.ndarray], dict[str, Any], tuple[str, ...]], None]
 
 #: a fixed, deliberately skewed direction for the inside test (a ray along an axis would graze box edges)
 _PARITY_DIR = np.array([0.5377, 0.7311, 0.4198]) / np.linalg.norm([0.5377, 0.7311, 0.4198])
@@ -34,6 +46,8 @@ _ROUND = ("Plane", "Cylinder", "Cone", "Sphere", "Torus")
 #: every fourth face's middle thickness was off by a fifth and more)
 _SAMPLES_PER_FACE = 24
 _SAMPLES_PER_PART = 6000
+#: the samples and the edges one core takes at a time: some hundredths of a second, so no core waits long for the last one
+RAYS, EDGES = 128, 128
 #: corner-node edges of the linear element shapes, by gmsh element type (corner count decides)
 _EDGES = {
     4: [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)],                     # tetrahedron
@@ -58,6 +72,7 @@ _TARGET_UNIT_SUFFIXES = (".step", ".stp")
 def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] | None = None, *,
          keep: Path | None = None, kept: Path | None = None,
          scene: Mapping[str, Any] | str | Path | None = None, early: Early | None = None,
+         beside: Callable[[], contextlib.AbstractContextManager[None]] | None = None,
          before: Mapping[str, Any] | str | Path | None = None) -> dict[str, Any]:
     """Import the part, scale it to millimetres, and make an assembly conformal (bonded parts share their faces), the
     same way in every child, so a number the engineer saw in the scene names the same entity in the build. A CAD file
@@ -67,6 +82,7 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
     `keep`: the folder where the prepared part is kept for the builds after this one; `kept`: the folder a build takes
     it from (gmsh_prep.Prepared), instead of preparing the same part again. `scene`: the scene (or its file) whose F and E
     numbers a build works with; none: this reading numbers them itself (gmsh_prep.NUMBERS). `early`: see load_surface.
+    `beside`: what goes on beside the join of an assembly, which can take minutes.
     `before`: the scene of an earlier reading of this part, for what need not be tried again (_gave_up)."""
     how = _how_read(reading)
     said: list[str] = []            # (what the reading could not do as asked)
@@ -74,12 +90,14 @@ def load(gmsh, cad_path: str, unit_to_mm: float = 1.0, reading: dict[str, Any] |
     k = float(unit_to_mm or 1.0)
     if Path(str(cad_path)).suffix.lower() in SURFACE_SUFFIXES:
         return load_surface(gmsh, cad_path, k, keep=keep, early=early, before=before if scene is None else scene)
+    # (only how it was read is wanted of the scene, and a big part's is large: read once)
+    scene = {"loaded": was} if (was := _of_scene(scene)) is not None else None
     with contextlib.ExitStack() as over:
         opened = _opened(cad_path, scene, [f for f in (keep, kept) if f], over)
-        return _loaded(gmsh, cad_path, k, how, said, opened, keep, kept, scene)
+        return _loaded(gmsh, cad_path, k, how, said, opened, keep, kept, scene, beside)
 
 
-def _opened(cad: str | Path, scene: Mapping[str, Any] | str | Path | None, folders: list[Path],
+def _opened(cad: str | Path, scene: Mapping[str, Any] | None, folders: list[Path],
             over: contextlib.ExitStack) -> tuple[Path, list[str]] | None:
     """The STEP's shape as the kernel opened it (cad/opened_shape), from beside the file or from `folders`, made there when none
     is. None for another file, and for a build on a `scene` whose numbers are those of gmsh's own import of the file (the two
@@ -87,9 +105,7 @@ def _opened(cad: str | Path, scene: Mapping[str, Any] | str | Path | None, folde
     from meshpipeline.cad import opened_shape as OPENED
     if Path(cad).suffix.lower() not in OPENED.STEP_SUFFIXES:
         return None
-    if isinstance(scene, str | Path):
-        scene = json.loads(Path(scene).read_text(encoding="utf-8")) if Path(scene).is_file() else None
-    if scene is not None and not (scene.get("loaded") or {}).get("opened"):
+    if scene is not None and not scene["loaded"].get("opened"):
         return None
     for at in (Path(cad), *(Path(f) / Path(cad).name for f in folders)):
         if (got := OPENED.beside(at)) is not None:
@@ -104,13 +120,26 @@ def _opened(cad: str | Path, scene: Mapping[str, Any] | str | Path | None, folde
         return None
 
 
+def _of_scene(scene: Mapping[str, Any] | str | Path | None) -> dict[str, Any] | None:
+    """How the part of a scene (or its file) was read; None for no scene."""
+    if isinstance(scene, str | Path):
+        scene = json.loads(Path(scene).read_text(encoding="utf-8")) if Path(scene).is_file() else None
+    return None if scene is None else dict(scene.get("loaded") or {})
+
+
 def _loaded(gmsh, cad_path: str, k: float, how: dict[str, Any], said: list[str], opened: tuple[Path, list[str]] | None,
-            keep: Path | None, kept: Path | None, scene: Mapping[str, Any] | str | Path | None) -> dict[str, Any]:
+            keep: Path | None, kept: Path | None, scene: Mapping[str, Any] | None,
+            beside: Callable[[], contextlib.AbstractContextManager[None]] | None) -> dict[str, Any]:
     """The CAD file of `load`, in millimetres and joined; what was found and done."""
     from meshpipeline.cad.iges_read import gmsh_import_path
     from meshpipeline.engineer import gmsh_prep as PREP
 
     ready = PREP.Prepared(cad_path, k, how)
+    numbers = PREP.numbers_of(scene)
+    once = PREP.Joined(gmsh, ready, numbers)
+    # (a build whose scene was numbered on a kept join: gmsh_prep.Joined)
+    kept_join = scene is not None and scene["loaded"].get("join_kept") is True
+    names: dict[int, str] = {}          # (the bodies', before the join)
 
     def read(made: Path | None) -> tuple[int, dict[str, Any] | None]:
         """`made`: the folder where this part lies prepared already, if any."""
@@ -120,6 +149,7 @@ def _loaded(gmsh, cad_path: str, k: float, how: dict[str, Any], said: list[str],
             said.extend(got[1].pop("said", []) if got[1] else [])
             return got[0], got[1] or None
         ready.hold(keep)
+        STEPS.step("taking the file in")
         with contextlib.nullcontext(opened[0]) if opened else gmsh_import_path(cad_path) as imported:
             unit = "MM" if Path(imported).suffix.lower() in _TARGET_UNIT_SUFFIXES else ""
             gmsh.option.setString("Geometry.OCCTargetUnit", unit)
@@ -138,6 +168,7 @@ def _loaded(gmsh, cad_path: str, k: float, how: dict[str, Any], said: list[str],
             said.append(PREP.to_mm(gmsh, k))
         if how["heal"]:
             said.append(PREP.heal(gmsh))
+        STEPS.step("checking the bodies", bodies=len(gmsh.model.getEntities(3)), faces=len(gmsh.model.getEntities(2)))
         dropped = PREP.prepare_solids(gmsh, said=said) if how["prepare"] and not ready.nothing_to_do(made) else None
         ready.put(gmsh, keep, closed, {**(dropped or {}), **({"said": [w for w in said if w]} if any(said) else {})} or None)
         return closed, dropped
@@ -150,26 +181,60 @@ def _loaded(gmsh, cad_path: str, k: float, how: dict[str, Any], said: list[str],
         read(kept or keep)              # (prepared once, by the scene or a moment ago)
         said[:] = words
 
-    say_step(keep, "checking its bodies")
-    closed, dropped = read(kept)
-    if len(gmsh.model.getEntities(3)) > 1:
+    def join() -> tuple[int, dict[str, Any] | None, dict[str, Any]]:
+        say_step(keep, "checking its bodies")
+        began = time.monotonic()
+        closed, dropped = read(kept)
+        read_s = time.monotonic() - began
+        if not how["bond"] or len(gmsh.model.getEntities(3)) < 2:
+            return closed, dropped, PREP.unbonded(gmsh) if not how["bond"] else PREP.bond(gmsh, again, numbers=numbers)
         say_step(keep, "joining the parts where they touch")
-    numbers = PREP.numbers_of(scene)
-    # A CONFORMAL ASSEMBLY ONLY WHEN THE FRAGMENT IS RIGHT (ASM9, 21 Dec: bolts through a tube; OpenCascade gave the
-    # tube the bolts, washers and a plate, and every build failed): a body the fragment gets wrong is told, and a build
-    # stops there (gmsh_prep.stop_unjoined) until Opus has said how it is joined
-    bonding = PREP.bond(gmsh, again, leave=[int(str(p).lstrip("P")) for p in how["apart"]],
-                        within=float(how["join_within_mm"] or 0.0), numbers=numbers) if how["bond"] else PREP.unbonded(gmsh)
+        names.update({v: gmsh.model.getEntityName(3, v) for _d, v in gmsh.model.getEntities(3)})
+        began = time.monotonic()
+        # A CONFORMAL ASSEMBLY ONLY WHEN THE FRAGMENT IS RIGHT (ASM9, 21 Dec: bolts through a tube; OpenCascade gave the
+        # tube the bolts, washers and a plate, and every build failed): a body the fragment gets wrong is told, and a build
+        # stops there (gmsh_prep.stop_unjoined) until Opus has said how it is joined
+        with beside() if beside is not None else contextlib.nullcontext():
+            got = PREP.bond(gmsh, again, leave=[int(str(p).lstrip("P")) for p in how["apart"]],
+                            within=float(how["join_within_mm"] or 0.0), numbers=numbers)
+        STEPS.beside_is_over()
+        STEPS.step("keeping the join")
+        # KEPT WHERE IT IS WORTH IT: a join that took longer than reading the part did, which is what a build does in its place
+        worth = keep is not None and not got.get("raised") and time.monotonic() - began > read_s
+        if not (worth or kept_join):
+            return closed, dropped, got
+        with contextlib.ExitStack() as over:
+            folder = keep or Path(over.enter_context(tempfile.TemporaryDirectory(prefix="gmsh_joined_")))
+            try:
+                return closed, dropped, {**once.put(folder, got, {"closed": closed, "dropped": dropped, "said": said, "names": names}), "kept": True}
+            except Exception as exc:
+                if kept_join:       # (its numbers would be other faces than those the plan names)
+                    raise RuntimeError(f"the joined parts could not be numbered as the plan's were: {str(exc)[:200]}") from exc
+                logger.warning("joined part: not kept (%s)", str(exc)[:200])
+                return closed, dropped, got
+
+    if kept_join and (taken := once.take(kept)):
+        bonding, was = {**taken[0], "kept": True}, taken[1]
+        closed, dropped = was["closed"], was["dropped"]
+        said[:] = was["said"]
+        names.update({int(v): name for v, name in (was.get("names") or {}).items()})
+    else:
+        closed, dropped, bonding = join()
     out: dict[str, Any] = {"volumes": len(gmsh.model.getEntities(3)), "bonded": bool(bonding.get("bonded")),
                            "unit_to_mm": k, "numbers": numbers, "opened": opened is not None}
+    if bonding.get("kept"):
+        out["join_kept"] = True
     if bonding.get("apart"):
         PREP.mark_apart(gmsh, list(bonding["apart"]))
         out["apart"] = list(bonding["apart"])
         out["bond_words"] = str(bonding.get("words") or "")
     if bonding.get("not_joined"):
         out["not_joined"] = bonding["not_joined"]
-    if bonding.get("pieces"):
-        out["pieces"] = {f"P{v}": [f"P{t}" for t in of] for v, of in bonding["pieces"].items()}
+    if bonding.get("bodies"):
+        # (which parts each body of the file is now, and how many there were: engineer/bodies.became)
+        out["bodies"] = {BODIES.id_of(v): [f"P{t}" for t in now] for v, now in bonding["bodies"].items()}
+        out["as_drawn"] = dict(bonding["as_drawn"])
+        _named_again(gmsh, bonding["bodies"], names)
     if any(said):
         out["read_words"] = [w for w in said if w]
     if dropped:
@@ -177,6 +242,37 @@ def _loaded(gmsh, cad_path: str, k: float, how: dict[str, Any], said: list[str],
     if closed:
         out["solid_from_faces"] = closed
     return out
+
+
+def _named_again(gmsh, bodies: Mapping[Any, list[int]], names: Mapping[int, str]) -> None:
+    """THE JOIN TAKES THE NAME OFF EVERY BODY IT MAKES ANEW, or leaves on it the name of the body that had its number before; a file
+    taken up again has none. Each part gets its body's, one that somebody gave it. A part that two bodies overlap in gets both: a
+    body that lies wholly inside another is only there."""
+    of: dict[int, list[str]] = {}
+    for body, now in bodies.items():
+        for t in now:
+            of.setdefault(int(t), []).append(names.get(int(body), ""))
+    for t, its in of.items():
+        gmsh.model.setEntityName(3, t, BODIES.name_of_all(its))
+
+
+class _BasicsOnly(Exception):
+    """The basics were all that was wanted of scene_facts."""
+
+
+def bodies_drawn(gmsh) -> tuple[dict[str, Any], dict[str, np.ndarray], dict[str, Any]]:
+    """(the facts of the bodies now in the model, not joined yet, the part drawn to look at, what is said of it as a whole)."""
+    from meshpipeline.engineer.scene import finest
+    got: list[tuple[dict[str, Any], dict[str, np.ndarray]]] = []
+
+    def enough(facts: dict[str, Any], arrays: dict[str, np.ndarray]) -> None:
+        got.append((facts, arrays))
+        raise _BasicsOnly
+    with contextlib.suppress(_BasicsOnly):
+        scene_facts(gmsh, basics=enough)
+    facts, arrays = got[0]
+    bodies, whole = BODIES.drawn(facts, finest(facts))
+    return bodies, arrays, whole
 
 
 def close_faces(gmsh, reimport: Callable[[], None], name: str = "") -> int:
@@ -297,13 +393,9 @@ def _all_shared(f: np.ndarray) -> bool:
 
 #: how long a triangle file's size waits for its faces (s of the clock), so that Opus plans once, on both. Measured: the faces
 #: come half a second after the size on 5,000 triangles, 4 on 42,000, 8 on 92,000, 12 to 15 on 130,000 to 150,000, and on a bed of
-#: 4,700 balls never (five minutes, then given up). A reply of Opus takes 20 to 47 s, and one made on the size alone is made
-#: again when the faces land: so a wait well under one reply is worth it, and a longer one is not. Past it the size, the area
-#: and the volume are given, and that the faces are still being found is said
-FACES_FIRST_S = 10.0
-#: what is not known then
+#: 4,700 balls never (five minutes, then given up). Past FIRST_CARD_S the size, the area and the volume are given, and that the
+#: faces are still being found is said
 FACES_LATER = "the faces of its surface"
-Early = Callable[[dict[str, Any], dict[str, np.ndarray], dict[str, Any]], None]
 
 #: how long gmsh may take to split a triangle surface into faces, at the least and per triangle, before the part is
 #: read as one face of its triangles instead (19 Dec, lab: a missile STL sent gmsh's face split into an endless loop and
@@ -450,7 +542,7 @@ def _done_to(path: Path) -> list[str]:
 
 @contextlib.contextmanager
 def _faces_first(tris: np.ndarray, out: dict[str, Any], keep: Path | None, early: Early | None) -> Iterator[None]:
-    """While a triangle file is split into faces: its size, area and volume given (`early`) once that has taken FACES_FIRST_S."""
+    """While a triangle file is split into faces: its size, area and volume given (`early`) once that has taken FIRST_CARD_S."""
     import threading
     say_step(keep, "finding " + FACES_LATER)
     if early is None:
@@ -472,10 +564,10 @@ def _faces_first(tris: np.ndarray, out: dict[str, Any], keep: Path | None, early
                   "parts": [], "faces": [], "edges": []},
                  {"X": tris.reshape(-1, 3).astype(np.float32), "T": np.arange(3 * len(tris)).reshape(-1, 3),
                   "F": np.zeros(len(tris), dtype=np.int64), "L": np.zeros((0, 3)), "Lc": np.zeros(0, dtype=np.int64)},
-                 {**out, "whole": whole})
+                 {**out, "whole": whole}, (FACES_LATER, *MEASURED_LATER))
         except Exception:      # noqa: BLE001 - its basics follow with its faces
             logger.warning("gmsh facts: the size of a triangle file was not given before its faces", exc_info=True)
-    late = threading.Timer(FACES_FIRST_S, size_only)
+    late = threading.Timer(FIRST_CARD_S, size_only)
     late.daemon = True
     late.start()
     try:
@@ -491,7 +583,7 @@ def load_surface(gmsh, path: str | Path, unit_to_mm: float = 1.0, *, keep: Path 
     and given geometry to mesh on - gmsh's own recipe for an STL (engines/gmsh/surface_volume) - and, when it closes,
     the volume inside it. A surface gmsh cannot give geometry to stays one face of its own triangles; an open one has
     no volume. Faces come from the triangles, so they carry no exact radius. `keep`: the scene's folder, told the step it is at;
-    `early`: given the part without its faces when those take long (FACES_FIRST_S): (facts, arrays, how it was read).
+    `early`: given the part without its faces when those take long (FIRST_CARD_S).
     `before`: the scene of an earlier reading: a split that gave up there is not tried again (_gave_up)."""
     path = Path(str(path))
     k = float(unit_to_mm or 1.0)
@@ -874,7 +966,7 @@ def _wedge(beside: list[tuple[np.ndarray, int, np.ndarray, np.ndarray]], eps: fl
 def _leaves(side: np.ndarray, normal: np.ndarray, place: np.ndarray) -> np.ndarray:
     """The way a triangle leaves an edge, in its own plane and square to its side `side` (two ends) on the edge; `place` its
     middle."""
-    into = np.cross(normal, side[1] - side[0])
+    into = cross(normal, side[1] - side[0])
     into /= max(float(np.linalg.norm(into)), 1e-300)
     return into if float(np.dot(place - side.mean(axis=0), into)) >= 0 else -into
 
@@ -885,12 +977,16 @@ def _face_tips(gmsh, drawn: DRAWN.Drawing, face_edges: dict[int, list[int]]) -> 
     round face ends). A corner that goes into the face is none."""
     X, T, F = drawn.X, drawn.T, drawn.F
     ends: dict[int, dict[int, tuple[np.ndarray, int]]] = {}
+    corner = functools.cache(lambda p: np.asarray(gmsh.model.getValue(0, p, [])))
     for c in {c for own in face_edges.values() for c in own}:
         points = [abs(int(p)) for _d, p in gmsh.model.getBoundary([(1, c)], combined=False, oriented=False)]
         lo, hi = gmsh.model.getParametrizationBounds(1, c)
-        for t, way, first in ((lo[0], 1.0, 0), (hi[0], -1.0, 1)) if len(set(points)) == 2 else ():
-            at, d = np.asarray(gmsh.model.getValue(1, c, [t])), way * np.asarray(gmsh.model.getDerivative(1, c, [t]))
-            p = min(set(points), key=lambda p: float(np.linalg.norm(np.asarray(gmsh.model.getValue(0, p, [])) - at)))
+        if len(set(points)) != 2:
+            continue
+        both = [float(lo[0]), float(hi[0])]
+        places, ways = (np.asarray(f(1, c, both)).reshape(2, 3) for f in (gmsh.model.getValue, gmsh.model.getDerivative))
+        for at, d, first in ((places[0], ways[0], 0), (places[1], -ways[1], 1)):
+            p = min(set(points), key=lambda p: float(np.linalg.norm(corner(p) - at)))
             if np.linalg.norm(d) > 0:
                 ends.setdefault(c, {})[p] = (d / np.linalg.norm(d), first)
     # how much of a turn each face takes up round each of its nodes, by one sort
@@ -917,14 +1013,15 @@ def _face_tips(gmsh, drawn: DRAWN.Drawing, face_edges: dict[int, list[int]]) -> 
     return out
 
 
-def _outward_and_thickness(X, T, part_tris: np.ndarray, samples: np.ndarray, eps: float, way: np.ndarray,
-                           room: dict[int, float], F: np.ndarray,
-                           on: Callable[[np.ndarray, np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]],
-                           exact: Callable[[int, np.ndarray, np.ndarray, float, float], float | None],
-                           crossed: Callable[[int, np.ndarray, np.ndarray], bool]):
-    """For sample triangles of one part: their outward normals, the solid's thickness under each and the open distance in front of
-    each to the part's own next face, a slot's or a hole's width (both inf where the ray found no far side). `way`: +1 where a
-    sample is drawn looking out of the part, -1 into it, 0 not known: then a ray through the part tells. `room`: how far a
+def _rays(X, T, part_tris: np.ndarray, samples: np.ndarray, eps: float, way: np.ndarray,
+          room: dict[int, float], F: np.ndarray,
+          on: Callable[[np.ndarray, np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]],
+          exact: Callable[[int, np.ndarray, np.ndarray, float, float], float | None],
+          crossed: Callable[[int, np.ndarray, np.ndarray], bool]
+          ) -> tuple[np.ndarray, Callable[[int], list[float]]]:
+    """For sample triangles of one part: their outward normals, and what gives, for the RAYS samples from one on, the solid's
+    thickness under each, inf where the ray finds no far side. `way`: +1 where a sample is drawn looking out of the part, -1 into
+    it, 0 not known: then a ray through the part tells. `room`: how far a
     triangle may stand off its face or reach past its border, by face (`F`, of each triangle); 0 or none where the triangles are
     the face. Nearer than that to one another they tell nothing - two sides of a thin wall may be drawn the wrong way round, and
     the kernel draws some faces over themselves (a wall of 24 mm was told as 0.004) - and one past its border stops a ray where
@@ -936,7 +1033,7 @@ def _outward_and_thickness(X, T, part_tris: np.ndarray, samples: np.ndarray, eps
     P, own = X[used], own.reshape(-1, 3)
     sA, sB, sC = X[T[samples, 0]], X[T[samples, 1]], X[T[samples, 2]]
     q = (sA + sB + sC) / 3.0
-    n = np.cross(sB - sA, sC - sA)
+    n = cross(sB - sA, sC - sA)
     norm = np.linalg.norm(n, axis=1)
     n = n / np.where(norm > 0, norm, 1.0)[:, None]
     way = np.sign(np.asarray(way, dtype=float))
@@ -952,6 +1049,7 @@ def _outward_and_thickness(X, T, part_tris: np.ndarray, samples: np.ndarray, eps
     off = np.array([max(room.get(s, 0.0), eps) for s in faces])[:, None]
     low = np.array([X[T[part_tris[r]]].min(axis=(0, 1)) for r in faces.values()]) - off
     high = np.array([X[T[part_tris[r]]].max(axis=(0, 1)) for r in faces.values()]) + off
+    near, inward = 2.0 * max(room.values(), default=0.0), -n
 
     def by_the_faces(a: np.ndarray, b: np.ndarray) -> float:
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -960,26 +1058,27 @@ def _outward_and_thickness(X, T, part_tris: np.ndarray, samples: np.ndarray, eps
         met = [exact(s, a, b, 0.0, reach) for s in names[(enter <= leave) & (leave > 0)].tolist()]
         return min((x for x in met if x is not None), default=math.inf)
 
-    def far(d: np.ndarray, into: bool) -> np.ndarray:
-        out, near = np.full(len(q), math.inf), 2.0 * max(room.values(), default=0.0)
-        for i, (a, b) in enumerate(zip(q, d, strict=True)):
-            beside = {int(F[o]) for o in part_tris[cast.every(a - near * b, a + near * b)] if o != samples[i]} if near else set()
-            if met := [x for o in beside if (x := exact(o, a, b, 0.0, 2.0 * near)) is not None]:
-                out[i] = min(met)
-                continue
-            if (hit := cast(a + max(near, 10 * eps) * b, b, reach)) is None:
-                out[i] = by_the_faces(a, b) if into and near else math.inf
-                continue
-            by_drawing, t = float(np.dot(hit[1] - a, b)), int(part_tris[hit[0]])
-            s = int(F[t])
-            if not room.get(s):
-                out[i] = by_drawing
-            elif (x := exact(s, a, b, by_drawing - near, by_drawing + near)) is not None:
-                out[i] = x
-            else:
-                out[i] = by_drawing if crossed(t, hit[1], b) else by_the_faces(a, b)
-        return out
-    return q, n, far(-n, True), far(n, False)
+    def far(i: int, a: np.ndarray, b: np.ndarray, back: list[float], ahead: list[float], start: list[float], end: list[float]) -> float:
+        close = cast.every(back, ahead) if near else []
+        beside = {int(F[o]) for o in part_tris[close] if o != samples[i]} if close else set()
+        if met := [x for o in beside if (x := exact(o, a, b, 0.0, 2.0 * near)) is not None]:
+            return min(met)
+        if (hit := cast.first(start, end)) is None:
+            return by_the_faces(a, b) if near else math.inf
+        by_drawing, t = float(np.dot(hit[1] - a, b)), int(part_tris[hit[0]])
+        s = int(F[t])
+        if not room.get(s):
+            return by_drawing
+        if (x := exact(s, a, b, by_drawing - near, by_drawing + near)) is not None:
+            return x
+        return by_drawing if crossed(t, hit[1], b) else by_the_faces(a, b)
+
+    def lengths(first: int) -> list[float]:
+        a, b = q[first:first + RAYS], inward[first:first + RAYS]
+        start = a + max(near, 10 * eps) * b
+        ways = (w.tolist() for w in (a - near * b, a + near * b, start, start + reach * b))
+        return [far(first + i, a[i], b[i], *way) for i, way in enumerate(zip(*ways, strict=True))]
+    return n, lengths
 
 
 def _spread(X: np.ndarray, T: np.ndarray, tri: np.ndarray, areas: np.ndarray, n: int) -> np.ndarray:
@@ -1034,6 +1133,7 @@ def say_step(folder: Path | None, words: str) -> None:
     if folder is not None:
         with contextlib.suppress(OSError):
             (Path(folder) / STEP).write_text(words, encoding="utf-8")
+        STEPS.step(words)
 
 
 #: what scene_facts has not measured yet when it gives a part's basics, in the words the page and Opus say it in
@@ -1070,6 +1170,7 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         face_edges[s] = [int(c) for c in down]
         for c in down:
             edge_faces.setdefault(int(c), []).append(s)
+    STEPS.step("reading the faces back", faces=len(surfs))
     found = None if surface else DRAWN.begin(gmsh, diag)
     drawn = _own_triangles(gmsh) if surface else DRAWN.Drawing()
     X, T, F = drawn.X, drawn.T, drawn.F
@@ -1079,31 +1180,26 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         tag_index = {int(t): i for i, t in enumerate(gmsh.model.mesh.getNodes()[0])}
         chains = {c: _curve_chain(gmsh, c, tag_index, X) for c in curves}
 
-    def area_of(s: int) -> float:
-        if not surface:
-            return float(gmsh.model.occ.getMass(2, s))
-        return float(areas[tri_of_face.get(s, _NONE)].sum())
+    def sized(dim: int, tag: int) -> tuple[float, list[float]]:
+        """The area or the volume of a CAD face or body, and its middle."""
+        shape = {2: found.faces, 3: found.bodies}[dim].get(tag) if found is not None else None
+        if shape is not None:
+            return DRAWN.size_of(shape, dim)
+        return float(gmsh.model.occ.getMass(dim, tag)), list(gmsh.model.occ.getCenterOfMass(dim, tag))
 
-    def centre_of_face(s: int) -> list[float]:
+    def face_size(s: int) -> tuple[float, list[float]]:
         if not surface:
-            return list(gmsh.model.occ.getCenterOfMass(2, s))
+            return sized(2, s)
         own = tri_of_face.get(s, _NONE)
         a = areas[own]
         if not len(a) or a.sum() <= 0:
-            return [float(v) for v in np.add(_box(gmsh, 2, s)[:3], _box(gmsh, 2, s)[3:]) / 2]
+            return float(a.sum()), [float(v) for v in np.add(_box(gmsh, 2, s)[:3], _box(gmsh, 2, s)[3:]) / 2]
         c = X[T[own]].mean(axis=1)
-        return [float(v) for v in (c * a[:, None]).sum(axis=0) / a.sum()]
-
-    @functools.cache
-    def length_of(c: int) -> float:
-        if not surface:
-            return float(gmsh.model.occ.getMass(1, c))
-        p = chains.get(c)
-        return float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()) if p is not None and len(p) > 1 else 0.0
+        return float(a.sum()), [float(v) for v in (c * a[:, None]).sum(axis=0) / a.sum()]
 
     def part_mass(v: int, own_faces: list[int]) -> tuple[float, list[float]]:
         if not surface:
-            return float(gmsh.model.occ.getMass(3, v)), list(gmsh.model.occ.getCenterOfMass(3, v))
+            return volumes.get(v) or sized(3, v)
         rows = np.concatenate([tri_of_face[s] for s in own_faces if s in tri_of_face] or [_NONE])
         if not len(rows):
             b = _box(gmsh, 3, v)
@@ -1136,36 +1232,10 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
             return None
         return _r(1.0 / kk * k) if kk > 1e-9 else None
     kinds = {s: gmsh.model.getType(2, s) for s in surfs}
+    volumes: dict[int, tuple[float, list[float]]] = {}
     # THE BASICS: what the CAD itself says. The rows are completed in place once the part is drawn and measured
-    parts, faces, edges = _rows_before(known, vols, kinds, curves)
-    for v in vols[len(parts):]:
-        mass, centre = part_mass(v, part_faces[v])
-        parts.append({
-            "id": f"P{v}", "tag": v, "name": gmsh.model.getEntityName(3, v) or "",
-            "box_mm": [_r(x * k) for x in round_of(part_faces[v], 3, v)],
-            "centre_mm": [_r(x * k) for x in centre],
-            "volume_mm3": _r(mass * k ** 3),
-            "faces": [f"F{s}" for s in part_faces[v]],
-            "touches": sorted({f"P{o}" for s in part_faces[v] for o in face_parts.get(s, []) if o != v}),
-        })
-    for s in surfs[len(faces):]:
-        area = area_of(s)
-        perim = sum(length_of(c) for c in face_edges.get(s, []))
-        faces.append({
-            "id": f"F{s}", "tag": s, "kind": kinds[s], "area_mm2": _r(area * k * k),
-            "box_mm": [_r(x * k) for x in round_of([s], 2, s)],
-            "centre_mm": [_r(x * k) for x in centre_of_face(s)],
-            "radius_mm": curved(s),
-            "outward_normal": None,
-            "width_mm": _r(2.0 * area / perim * k) if perim > 0 else None,
-            "thickness_mm": None, "thinnest_mm": None,
-            "parts": [f"P{v}" for v in face_parts.get(s, [])],
-            "edges": [f"E{c}" for c in face_edges.get(s, [])],
-            "neighbours": sorted({f"F{o}" for c in face_edges.get(s, []) for o in edge_faces.get(c, []) if o != s}),
-        })
-    lines, line_owner = [], []          # (the polyline of each edge: pictures draw and label it)
-    drawn_before = known[1] if known is not None and edges else {}
-    for c in curves[len(edges):]:
+    def an_edge(c: int) -> tuple[dict[str, Any], np.ndarray | None, float]:
+        """(its row, its polyline: pictures draw and label it; its length)."""
         kind = gmsh.model.getType(1, c)
         radius = None
         if surface:
@@ -1174,34 +1244,70 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
                 [float(v) for v in np.add(_box(gmsh, 1, c)[:3], _box(gmsh, 1, c)[3:]) / 2]
             pts = None if p is None or len(p) < 2 else \
                 p[np.unique(np.linspace(0, len(p) - 1, min(len(p), 48)).round().astype(int))]
+            long = float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum()) if p is not None and len(p) > 1 else 0.0
         else:
             lo_p, hi_p = gmsh.model.getParametrizationBounds(1, c)
             tm = [(lo_p[0] + hi_p[0]) / 2]
             mid = gmsh.model.getValue(1, c, tm)
             pts = np.asarray(gmsh.model.getValue(1, c, list(np.linspace(lo_p[0], hi_p[0], 24)))).reshape(-1, 3)
+            long = float(gmsh.model.occ.getMass(1, c))
         if kind != "Line" and not surface:
             try:
                 kk = abs(float(gmsh.model.getCurvature(1, c, tm)[0]))
                 radius = _r(1.0 / kk * k) if kk > 1e-9 else None
             except Exception:      # noqa: BLE001
                 radius = None
-        if pts is not None:
-            lines.append(pts)
-            line_owner.append(np.full(len(pts), c, dtype=np.int64))
-        edges.append({
-            "id": f"E{c}", "tag": c, "kind": kind, "length_mm": _r(length_of(c) * k),
+        return {
+            "id": f"E{c}", "tag": c, "kind": kind, "length_mm": _r(long * k),
             "box_mm": [_r(x * k) for x in _box(gmsh, 1, c)],
             "middle_mm": [_r(x * k) for x in mid],
             "radius_mm": radius, "wedge_deg": None, "thickness_beside_mm": None,
             "faces": [f"F{s}" for s in edge_faces.get(c, [])],
             "parts": sorted({f"P{v}" for s in edge_faces.get(c, []) for v in face_parts.get(s, [])}),
-        })
-    arrays = {
-        "X": X * k, "T": T, "F": F,
-        "L": np.vstack(lines) * k if lines else np.zeros((0, 3)),
-        "Lc": np.concatenate(line_owner) if line_owner else np.zeros(0, dtype=np.int64),
-        **drawn_before,
-    }
+        }, pts, long
+
+    def a_face(s: int) -> dict[str, Any]:
+        area, centre = face_size(s)
+        perim = sum(length[c] for c in face_edges.get(s, []))
+        return {
+            "id": f"F{s}", "tag": s, "kind": kinds[s], "area_mm2": _r(area * k * k),
+            "box_mm": [_r(x * k) for x in round_of([s], 2, s)],
+            "centre_mm": [_r(x * k) for x in centre],
+            "radius_mm": curved(s),
+            "outward_normal": None,
+            "width_mm": _r(2.0 * area / perim * k) if perim > 0 else None,
+            "thickness_mm": None, "thinnest_mm": None,
+            "parts": [f"P{v}" for v in face_parts.get(s, [])],
+            "edges": [f"E{c}" for c in face_edges.get(s, [])],
+            "neighbours": sorted({f"F{o}" for c in face_edges.get(s, []) for o in edge_faces.get(c, []) if o != s}),
+        }
+
+    def a_part(v: int) -> dict[str, Any]:
+        mass, centre = part_mass(v, part_faces[v])
+        return {
+            "id": f"P{v}", "tag": v, "name": gmsh.model.getEntityName(3, v) or "",
+            "box_mm": [_r(x * k) for x in round_of(part_faces[v], 3, v)],
+            "centre_mm": [_r(x * k) for x in centre],
+            "volume_mm3": _r(mass * k ** 3),
+            "faces": [f"F{s}" for s in part_faces[v]],
+            "touches": sorted({f"P{o}" for s in part_faces[v] for o in face_parts.get(s, []) if o != v}),
+        }
+    parts, faces, edges = _rows_before(known, vols, kinds, curves)
+    outlines = known[1] if known is not None and faces else None
+    if outlines is None:
+        STEPS.step("measuring the edges", edges=len(curves))
+        drawn_edges = shared(an_edge, curves, "edges", EDGES)
+        edges = [row for row, _pts, _long in drawn_edges]
+        length = {c: long for c, (_row, _pts, long) in zip(curves, drawn_edges, strict=True)}
+        lines = [(c, pts) for c, (_row, pts, _long) in zip(curves, drawn_edges, strict=True) if pts is not None]
+        STEPS.step("measuring the faces", faces=len(surfs))
+        faces = shared(a_face, surfs, "faces", DRAWN.FACES)
+        STEPS.step("measuring the bodies", bodies=len(vols))
+        volumes = {} if found is None else DRAWN.volumes(found.bodies)
+        parts = [a_part(v) for v in vols]
+        outlines = {"L": np.vstack([pts for _c, pts in lines]) * k if lines else np.zeros((0, 3)),
+                    "Lc": np.concatenate([np.full(len(pts), c, dtype=np.int64) for c, pts in lines]) if lines else np.zeros(0, dtype=np.int64)}
+    arrays = {"X": X * k, "T": T, "F": F, **outlines}
     if basics is not None:
         whole = [_r(x * k) for x in round_of(surfs, 2, 0)] if boxes_drawn else [_r(x * k) for x in [*lo, *hi]]
         basics({"unit_to_mm": k, "box_mm": whole, "diag_mm": _r(float(np.linalg.norm(np.subtract(whole[3:], whole[:3])))),
@@ -1210,6 +1316,7 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
 
     # THE REST: the part drawn, and lines through it
     if found is not None:
+        STEPS.step("drawing the faces", faces=len(surfs))
         drawn = DRAWN.draw(gmsh, diag, found)
         X, T, F = drawn.X, drawn.T, drawn.F
         tri_of_face, areas = DRAWN.rows_of(F), _tri_areas(X, T)
@@ -1222,12 +1329,13 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         diag = float(np.linalg.norm(hi - lo)) or diag
     eps = diag * 1e-7
     rims: dict[int, np.ndarray] = {}
+    straight = {row["tag"] for row in edges if row["kind"] == "Line"}
 
     def rim(c: int) -> np.ndarray:
         """The two corners of the box of edge `c`, from points close together on it."""
         if c not in rims:
             t0, t1 = gmsh.model.getParametrizationBounds(1, c)
-            got = np.asarray(gmsh.model.getValue(1, c, np.linspace(t0[0], t1[0], RIM_POINTS)), float).reshape(-1, 3)
+            got = np.asarray(gmsh.model.getValue(1, c, np.linspace(t0[0], t1[0], 2 if c in straight else RIM_POINTS)), float).reshape(-1, 3)
             rims[c] = np.stack([got.min(axis=0), got.max(axis=0)])
         return rims[c]
 
@@ -1280,6 +1388,8 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         return drawn.meets(o, at, way, max(10 * eps, near), far) if o in drawn.cad else None
 
     # thickness: per part, rays from sample triangles of each face, through that part's own triangles only
+    STEPS.step("measuring thicknesses", faces=len(surfs))
+    asked: list[tuple[int, list[int], list[int], list[int], np.ndarray, Callable[[int], list[float]]]] = []
     for v in vols:
         own = np.concatenate([tri_of_face[s] for s in part_faces[v] if s in tri_of_face] or [_NONE])
         if not len(own):
@@ -1303,8 +1413,14 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         if not picks:
             continue
         way = np.array([drawn.out.get((v, s), 0.0) for s in owners])
-        _q, n, thick, gap = _outward_and_thickness(X, T, own, np.asarray(picks), eps, way,
-                                                drawn.room, F, functools.partial(on_the_cad, v), exact, drawn.crossed)
+        n, along = _rays(X, T, own, np.asarray(picks), eps, way, drawn.room, F, functools.partial(on_the_cad, v), exact, drawn.crossed)
+        asked.append((v, picks, owners, near_edge, n, along))
+    pieces = [(j, first) for j, a in enumerate(asked) for first in range(0, len(a[1]), RAYS)]
+    told: list[list[float]] = [[] for _ in asked]
+    for (j, _first), got in zip(pieces, shared(lambda p: asked[p[0]][5](p[1]), pieces, "thicknesses"), strict=True):
+        told[j].extend(got)
+    for j, (v, picks, owners, near_edge, n, _along) in enumerate(asked):
+        thick = told[j]
         if len(at := np.flatnonzero(np.asarray(near_edge) >= 0)) and not surface:
             # (an edge's angle is told by the faces' normals ON it, not beside it)
             none = np.full(3, np.nan), None
@@ -1317,7 +1433,7 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
                 if math.isfinite(thick[i]):
                     face_thick[s].append(float(thick[i]))
                 face_out_normal.setdefault(s, [float(x) for x in n[i]])
-        wound = np.cross(X[T[picks, 1]] - X[T[picks, 0]], X[T[picks, 2]] - X[T[picks, 0]])
+        wound = cross(X[T[picks, 1]] - X[T[picks, 0]], X[T[picks, 2]] - X[T[picks, 0]])
         for s, turn in zip(owners, np.sign((wound * n).sum(axis=1)), strict=True):
             facing[s] = facing.get(s, 0.0) + float(turn)
 
@@ -1353,6 +1469,7 @@ def scene_facts(gmsh, unit_to_mm: float = 1.0, *, surface: bool = False,
         if kinds[s] == "Plane":
             return p
         return np.asarray(gmsh.model.getClosestPoint(2, s, p.reshape(-1).tolist())[0]).reshape(-1, 3)
+    STEPS.step("measuring narrow gaps", faces=len(surfs))
     near = NARROW.measure(X, T, F, {s: (facing.get(s, 0.0), len(face_parts.get(s, ()))) for s in surfs},
                           None if surface else closest, slow=[s for s in surfs if kinds[s] not in _ROUND])
     if (narrow := NARROW.width(near)) is not None:

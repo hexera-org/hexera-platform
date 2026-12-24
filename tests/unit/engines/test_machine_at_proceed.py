@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engines import test_machine_before_proceed as BEFORE
 from tests.unit.engines.test_machine_before_proceed import Cloud
 
 from meshpipeline.adapters.mesh_execution import gce_vm as G
@@ -30,7 +31,8 @@ NONE = "No fast machine is free right now, so your mesh is built on a smaller on
 @pytest.fixture
 def cloud(monkeypatch):
     c = Cloud(monkeypatch)
-    monkeypatch.setattr(G, "_had", {}, raising=False)
+    for known in ("_had", "_given", "_replaced"):
+        monkeypatch.setattr(G, known, type(getattr(G, known, set()))(), raising=False)
     c.answer = threading.Event()                    # (Compute Engine's answer to an insert, when a test holds it back)
     c.answer.set()
     insert = c.insert
@@ -176,7 +178,7 @@ def test_when_none_can_be_had_the_run_goes_on_and_the_user_reads_it_once(cloud, 
         cloud.answer.set()
         ME.machine_settled()
     assert [s["key"] for s in said] == ["no_machine"] and narration.stage_words("no_machine")[1] == NONE
-    assert not cloud.vms and cloud.asked == [M, M2]
+    assert not cloud.vms and cloud.asked[:2] == [M, M2]
     assert narration.plain(NONE) == NONE
 
 
@@ -219,17 +221,166 @@ def test_no_machine_is_asked_for_where_none_is_of_use(cloud, monkeypatch):
 
 
 def test_an_answer_that_never_came_starts_no_second_one_and_says_nothing(cloud, monkeypatch):
-    asked: list[str] = []
+    asked: list[tuple[str, str]] = []
 
     def lost(**kw):
-        asked.append(kw["machine"])
+        asked.append((kw["machine"], kw["name"]))
         raise G.SubmissionIndeterminate("transport")
     monkeypatch.setattr(G, "_insert", lost)
     said: list = []
     with ME.taking_over("job-1", "s1"), mesh_progress.relaying(said.append):
         ME.machine_settled()
         assert BM.machine_for(*BUILD) == ""
-    assert asked == [M] and not said
+    assert {m for m, _name in asked} == {M} and len(set(asked)) == 1 and not said     # (one name: never a second beside it)
+
+
+@pytest.fixture
+def clock(cloud, monkeypatch):
+    """Time that passes at once, and machines that end themselves as the startup script does: by their hold and its age."""
+    gone = [0.0]
+    stand_in = SimpleNamespace(**{n: getattr(time, n) for n in ("monotonic", "sleep")}, time=lambda: time.time() + gone[0])
+    monkeypatch.setattr(G, "time", stand_in)
+    monkeypatch.setattr(BEFORE, "time", stand_in)
+    renewed = {G.hold_url(h): h for h in ("job-1", G.warm_holder("s1"))}
+
+    def on(minutes, *, held=None):
+        for _ in range(minutes):
+            gone[0] += 60
+            if held:
+                _wait(lambda: cloud.holds[held][0] >= stand_in.time() - 1.0)       # (its thread renews it every minute)
+            for name, vm in list(cloud.vms.items()):
+                meta = G._meta(vm)
+                if stand_in.time() - cloud.holds[renewed[meta["hold-lease"]]][0] >= int(meta["hold-stale"]):
+                    del cloud.vms[name], cloud.ready[G.READY_PREFIX + name]
+    return on
+
+
+def test_a_start_longer_than_the_idle_time_keeps_its_machine(cloud, clock):
+    """dev-areen, 23 Dec: 7 to 11 minutes of reading before the first build, and the machine was gone."""
+    G.warm_session_vm("s1", MM.READY_MACHINES)
+    cloud.say_ready()
+    long = 4 * G.WARM_IDLE_S // 60
+    with ME.hold_job_machines("job-1", every_s=0.005), ME.taking_over("job-1", "s1"):
+        ME.machine_settled()
+        clock(long, held="job-1")                                   # the part is read
+        assert BM.machine_for(*BUILD) == M
+        clock(long, held="job-1")                                   # Opus thinks between two builds
+        assert BM.machine_for(*BUILD) == M
+    assert cloud.asked == [M] and len(cloud.vms) == 1
+    clock(long)                                                     # (nobody holds it any more: it ends itself)
+    assert not cloud.vms
+
+
+def _lost(cloud):
+    _up(cloud)
+    cloud.vms.clear()
+    cloud.ready.clear()
+
+
+def _refused(cloud):
+    cloud.refuse = True
+
+
+@pytest.mark.parametrize("before", [_lost, _refused], ids=["lost before any build", "refused at Proceed"])
+def test_every_build_that_goes_without_asks_for_one_for_the_next(cloud, before):
+    if before is _refused:
+        before(cloud)
+    with ME.taking_over("job-1", "s1"):
+        ME.machine_settled()
+        if before is _lost:
+            before(cloud)
+        assert BM.machine_for(*BUILD) == ""                         # this one begins at once, here
+        ME.machine_settled()
+        cloud.refuse = False
+        if not cloud.vms:
+            assert BM.machine_for(*BUILD) == ""
+        _up(cloud)
+        asked = len(cloud.asked)
+        assert [BM.machine_for(*BUILD) for _ in range(3)] == [M] * 3
+    assert len(cloud.asked) == asked and len(cloud.vms) == 1
+
+
+def test_a_job_that_was_stopped_or_has_ended_asks_for_none(cloud, monkeypatch):
+    before = threading.active_count()
+    with ME.taking_over("job-1", "s1"):
+        ME.machine_settled()
+        _lost(cloud)
+        monkeypatch.setattr(ME, "job_given_up", lambda *, fresh=False: ME.CANCELLED_BY_OWNER)
+        assert BM.machine_for(*BUILD) == ""
+        ME.machine_settled()
+        assert cloud.asked == [M] and not cloud.vms
+        monkeypatch.setattr(ME, "job_given_up", lambda *, fresh=False: None)
+    assert BM.machine_for(*BUILD) == ""                             # (after the run's end nothing asks any more)
+    assert cloud.asked == [M] and not cloud.vms and threading.active_count() <= before
+
+
+def test_one_asked_for_again_and_never_used_goes_the_way_of_the_job_s_machine(cloud):
+    """What it costs at most: the rest of the run, and then the minutes its conversation's machine waits for the user."""
+    with ME.taking_over("job-1", "s1"):
+        ME.machine_settled()
+        _lost(cloud)
+        assert BM.machine_for(*BUILD) == ""
+        _up(cloud)
+    vm, = cloud.vms.values()
+    ME.release_job_machines("job-1")
+    assert not vm["labels"]["job"] and G._meta(vm)["hold-stale"] == str(G.WARM_IDLE_S) and len(cloud.vms) == 1
+
+
+def test_a_machine_that_still_boots_is_the_job_s_and_no_second_one_is_asked_for(cloud):
+    with ME.taking_over("job-1", "s1"):
+        for _build in range(3):
+            assert BM.machine_for(*BUILD) == ""
+            ME.machine_settled()
+        _up(cloud)
+        assert BM.machine_for(*BUILD) == M
+    assert cloud.asked == [M] and len(cloud.vms) == 1
+
+
+@pytest.mark.parametrize("taken", [False, True], ids=["one of its own", "its conversation's"])
+@pytest.mark.parametrize(("refuse", "line"), [(False, "machine_gone"), (True, "no_machine")], ids=["a new one starts", "none left"])
+def test_one_lost_before_any_build_is_told_in_one_line(cloud, taken, refuse, line):
+    from meshpipeline.contracts import narration
+    if taken:
+        G.warm_session_vm("s1", MM.READY_MACHINES)
+    said: list = []
+    with ME.taking_over("job-1", "s1"), mesh_progress.relaying(said.append):
+        ME.machine_settled()
+        _lost(cloud)
+        cloud.refuse = refuse
+        assert not said
+        for _build in range(3):
+            assert BM.machine_for(*BUILD) == ""
+            ME.machine_settled()
+    assert [s["key"] for s in said] == [line]
+    words = narration.stage_words(line)[1]
+    assert narration.plain(words) == words and "smaller one" in words
+
+
+def test_one_lost_after_it_was_seen_up_is_known_as_that_by_the_run_that_starts_the_next(cloud):
+    run = {"input_uri": "gs://b/i", "engine": "gmsh", "timeout": 3600, "holder": "job-1"}
+    with ME.taking_over("job-1", "s1"):
+        _up(cloud)
+        assert BM.machine_for(*BUILD) == M
+        G.trigger_vm(**run, output_uri="gs://b/o/1", operation_key="k1", decision={"machine": M})
+        assert not G.replaced("job-1") and len(cloud.vms) == 1                          # (it is there)
+        _lost(cloud)
+        assert BM.machine_for(*BUILD) == M and not cloud.vms                            # this build waits for its like
+        G.trigger_vm(**run, output_uri="gs://b/o/2", operation_key="k2", decision={"machine": M})
+        assert len(cloud.vms) == 1 and G.replaced("job-1") and not G.replaced("job-1")  # told once
+        cloud.vms.clear()
+        G.trigger_vm(**run, output_uri="gs://b/o/3", operation_key="k3", decision={"machine": "c2d-standard-112"})
+        assert not G.replaced("job-1")                                                  # a bigger one was asked for: none lost
+
+
+def test_a_machine_that_only_could_not_be_listed_is_not_called_lost(cloud, monkeypatch):
+    said: list = []
+    with ME.taking_over("job-1", "s1"), mesh_progress.relaying(said.append):
+        _up(cloud)
+        ME.machine_settled()
+        monkeypatch.setattr(G, "list_vms", lambda session=None: [])
+        assert BM.machine_for(*BUILD) == ""
+        ME.machine_settled()
+        assert not said and cloud.asked == [M] and len(cloud.vms) == 1
 
 
 def test_every_job_goes_through_the_one_place_that_asks():

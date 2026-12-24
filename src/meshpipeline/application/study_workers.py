@@ -33,6 +33,7 @@ from meshpipeline.application import study_service as SS
 from meshpipeline.application import worker_records as WR
 from meshpipeline.application.study_pick import DELIVERED as WITH_MESH
 from meshpipeline.engineer import finished_mesh as FM
+from meshpipeline.engineer.bodies import is_part
 from meshpipeline.settings import study as cfg
 
 logger = logging.getLogger(__name__)
@@ -987,7 +988,7 @@ _WHOLE = (None, "", "all", "everywhere", "part", "whole")
 def _on_parts(where: Any) -> bool:
     """A command placed only on parts by id ("P1", ["P1", "P2"])."""
     items = where if isinstance(where, list | tuple) else [where]
-    return bool(items) and all(isinstance(w, str) and len(w) > 1 and w[0] == "P" and w[1:].isdigit() for w in items)
+    return bool(items) and all(map(is_part, items))
 
 
 def _whole(where: Any) -> bool:

@@ -58,9 +58,11 @@ def _worst(quality: Mapping[str, Any]) -> str:
 def misses_of(row: Mapping[str, Any]) -> list[str]:
     """What a ready mesh misses, each in the words the run's end has for it (asked_by.miss_words), then what the product's check
     says of it. Not what Opus only set for itself (nobody asked for it), nor what holds."""
-    out = [str(m["said"]) for m in map(_m, row.get("misses") or []) if m.get("said") and not m.get("your_own_target")]
-    out += [str(m["what"]).rstrip(". ") for m in map(_m, row.get("said_with_it") or [])
-            if m.get("what") and not m.get("holds") and not m.get("not_judged")]
+    said = [_m(m) for m in row.get("said_with_it") or []]
+    out = [str(m["words"]).rstrip(". ") for m in said if m.get(RM.NOT_JOINED)]           # (before anything else of the mesh)
+    out += [str(m["said"]) for m in map(_m, row.get("misses") or []) if m.get("said") and not m.get("your_own_target")]
+    out += [str(m["what"]).rstrip(". ") for m in said
+            if m.get("what") and not m.get("holds") and not m.get("not_judged") and not m.get(RM.NOT_JOINED)]
     return list(dict.fromkeys(out))
 
 

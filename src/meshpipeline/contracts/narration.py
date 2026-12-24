@@ -37,6 +37,8 @@ STAGES: dict[str, tuple[str, str]] = {
     # mesh or a measure asks for it (cad/staged_surface)
     "staging":      ("read",    "Getting your part ready for the mesher"),
     "reading":      ("read",    "Reading your part"),
+    # an assembly made one part where its bodies touch, before anything is meshed: minutes on some (engineer/gmsh_prep._fragment)
+    "bonding":      ("read",    "Joining the parts where they touch"),
     "drawing":      ("read",    "Drawing your part's surface in triangles"),
     # a hex core case planned before its mesher starts (engineer/routes/hexcore.before)
     "laying_out":   ("plan",    "Laying out the cells"),
@@ -59,6 +61,10 @@ STAGES: dict[str, tuple[str, str]] = {
     "machine_fallback_vm": ("machine", "The fastest machine was not available, so it meshes on another fast one"),
     # the machine a build ran on was lost, and the same build goes again on another (cloud_run_client)
     "machine_lost": ("machine", "The machine building your mesh stopped. Building it again on a new one"),
+    # a machine that went before a build could begin on it: the build begins without it, and a new one starts beside it
+    "machine_gone": ("machine", "The fast machine stopped, so this build runs on a smaller one while a new one starts"),
+    # ... and one that went between two builds, which were made for its size: the next build waits for the new one
+    "machine_next": ("machine", "The fast machine stopped, so this build starts on a new one once it is up"),
     # a run that found no machine of its conversation, and Compute Engine had none (mesh_execution.taking_over)
     "no_machine":   ("machine", "No fast machine is free right now, so your mesh is built on a smaller one"),
     "patches":      ("export",  "Naming the boundaries"),

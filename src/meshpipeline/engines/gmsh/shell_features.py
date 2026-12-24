@@ -1810,13 +1810,20 @@ def _ligament_pass(gmsh, tag_of, size_of, skip, made, why, tried, fans_out) -> N
                 return
             no("its cut would not leave one four-sided strip")
             continue
-        _o, omap = occ.fragment([(2, t)], tools())
+        # (with the faces that share the cut lines: cut alone, the face got lines of its own there and the mesh came apart along them)
+        beside = sorted({int(f) for c in (ca, cb) for f in gmsh.model.getAdjacencies(1, c)[0]} & set(tag_of) - {int(t)})
+        _o, omap = occ.fragment([(2, t), *((2, f) for f in beside)], tools())
         occ.synchronize()
-        kk = tag_of.pop(t)
-        new = [x for d, x in omap[0] if d == 2]
-        for x in new:
-            tag_of[x] = kk
-            size_of[x] = h                       # (the pieces keep the face's size: the next pass reads it)
+        cut_to = [(f, [x for d, x in got if d == 2]) for f, got in zip((t, *beside), omap, strict=False)]
+        was = [(tag_of.pop(f), size_of.get(f)) for f, _new in cut_to]
+        for (f, pieces), (kk, size) in zip(cut_to, was, strict=True):
+            for x in pieces:
+                tag_of[x] = kk
+                if size is not None:
+                    size_of[x] = size            # (the pieces keep the face's size: the next pass reads it)
+            if f in made:
+                made[made.index(f)] = int(pieces[0])
+        new = cut_to[0][1]
         strip = [x for x in new if _four_sided(gmsh, x)]
         if len(strip) == 1:
             made.append(int(strip[0]))

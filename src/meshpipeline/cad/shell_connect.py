@@ -202,7 +202,7 @@ def _kept(s: _Surface, note: str) -> None:
     s.record["surface_faces"] = s.owner
     s.record.setdefault("notes", []).append(note)
     if "checks" in s.record:
-        s.record["checks"]["connected"] = not any(int(r.get("open_edges") or 0) for r in s.record["sewn"])
+        s.record["checks"]["no_open_edge"] = not any(int(r.get("open_edges") or 0) for r in s.record["sewn"])
     ms._write(s.record, ms._compound(s.faces), s.folder)
 
 

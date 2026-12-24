@@ -343,6 +343,31 @@ def gusseted_angle(tb: float = 4.0, tw: float = 3.0, tg: float = 3.0, leg: float
     return _fuse(_fuse(_box(0, 0, 0, 120, 60, tb), _box(0, 0, 0, tw, 60, 60)), gusset)
 
 
+def rib_on_plate(tp: float = 5.0, tr: float = 4.0, h: float = 30.0):
+    """A 200 x 100 x `tp` plate with a rib `tr` thick and `h` high on the middle 80 of its length: the plate goes on past both
+    of the rib's ends."""
+    return _fuse(_box(0, 0, 0, 200, 100, tp), _box(60, 48, tp, 80, tr, h))
+
+
+def gusset_in_corner(tb: float = 4.0, tw: float = 3.0, tg: float = 3.0, leg: float = 40.0, tilt_deg: float = 0.0, y: float = 20.0):
+    """A base 120 x 60 x `tb` and an upright `tw` thick, 60 high, with a triangular gusset `tg` thick in their corner, legs `leg`,
+    standing on part of both, from `y` on - turned round z against the upright's face by `tilt_deg` it stands askew on them."""
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace, BRepBuilderAPI_MakePolygon, BRepBuilderAPI_Transform
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakePrism
+    from OCP.gp import gp_Ax1, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
+
+    poly = BRepBuilderAPI_MakePolygon()
+    for x, z in ((0.0, 0.0), (tw + leg, 0.0), (tw + leg, tb), (tw, tb + leg), (0.0, tb + leg)):
+        poly.Add(gp_Pnt(x, y, z))
+    poly.Close()
+    gusset = BRepPrimAPI_MakePrism(BRepBuilderAPI_MakeFace(poly.Wire()).Face(), gp_Vec(0, tg, 0)).Shape()
+    if tilt_deg:
+        t = gp_Trsf()
+        t.SetRotation(gp_Ax1(gp_Pnt(tw, y + 0.5 * tg, 0), gp_Dir(0, 0, 1)), math.radians(tilt_deg))
+        gusset = _cut(BRepBuilderAPI_Transform(gusset, t, True).Shape(), _box(-60, -60, -10, 60, 180, 90))
+    return _fuse(_fuse(_box(0, 0, 0, 120, 60, tb), _box(0, 0, 0, tw, 60, 60)), gusset)
+
+
 def short_angle(t: float = 3.0, leg: float = 16.0, length: float = 60.0):
     """An angle with short legs (`leg` x `length` x `t` each, at z 0..t and x 0..t): its corner is a fifth of
     its metal."""

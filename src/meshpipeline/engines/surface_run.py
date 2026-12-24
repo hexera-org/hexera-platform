@@ -471,7 +471,7 @@ def _absorb_flat(mesh, applied, out: Path):
 
 
 def _after_close(out: Path, record: dict, applied: dict, closing: dict) -> None:
-    """SURF-13: the record and the quality as the closed mesh has them (shell.json's notes and its connected check,
+    """SURF-13: the record and the quality as the closed mesh has them (shell.json's notes and its open-edge check,
     shell_plan.json's quality)."""
     from meshpipeline.cad import midsurface as ms
 
@@ -480,7 +480,7 @@ def _after_close(out: Path, record: dict, applied: dict, closing: dict) -> None:
         f"{k} place(s) where the surfaces did not meet were closed in the mesh: the boundary nodes facing each other "
         f"across the gap joined, none moved farther than the gap (SURF-13).")
     if not left and not any(int(c.get("open_edges") or 0) > k for c in record.get("sewn") or []):
-        record.setdefault("checks", {})["connected"] = True
+        record.setdefault("checks", {})["no_open_edge"] = True
     (out / ms.RECORD_FILE).write_text(json.dumps(record, indent=1, sort_keys=True))
     (out / "shell_plan.json").write_text(json.dumps(applied, indent=1, sort_keys=True, default=float))
 

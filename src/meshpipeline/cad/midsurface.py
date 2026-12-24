@@ -19,7 +19,7 @@
                "kind", "extended": [{"to": "Mid_2", "by_mm": ..}], "fidelity": {"max_error_mm", "points"}}],
      "sewn": {"faces", "edges", "shared_edges", "junction_edges", "boundary_edges", "open_edges",
               "open_at_mm": [...]},
-     "checks": {"fidelity": bool, "connected": bool, "faces_accounted": bool, "volume": bool},
+     "checks": {"fidelity": bool, "no_open_edge": bool, "faces_accounted": bool, "volume": bool},
      "complete": bool, "notes": [...], "seconds"}
 
 midsurface.brep holds one compound: every sewn mid-face, in the order of "surface_faces" in the record (each
@@ -3384,6 +3384,152 @@ def _grow_plane(face, reach: float, joined: list | None = None):
     return None
 
 
+#: SHELL-3c: A WALL IS CARRIED ON INTO ANOTHER ONLY WHERE IT STANDS ON IT. A grown patch runs on sideways too: the middle of a gusset
+#: that stood on 120 mm of a plate went on for 62 mm past each of its ends inside the plate - metal, but the plate's own - as a strip
+#: joined to nothing. So past each end of an edge that runs into another wall, the patch is cut out of that wall's thickness wherever
+#: that wall has its own middle face (both its sides are there: nothing stands on it). Where that begins is measured, on a line past
+#: the end looked along at this share of the thinner wall, then to JOINED_SHARE of it.
+ENDS_LOOK = 0.25
+
+
+def _edge_ends(edge, face, wall: float, solid: _Solid) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Each end of an edge beside which the part's metal goes on, where the wall itself ends: (the end, the way the edge runs there, out
+    past it, the way out of the face there), unit vectors."""
+    from OCP.BRepAdaptor import BRepAdaptor_Curve
+    from OCP.GCPnts import GCPnts_AbscissaPoint
+    from OCP.gp import gp_Pnt, gp_Vec
+
+    c = BRepAdaptor_Curve(edge)
+    a, b = c.FirstParameter(), c.LastParameter()
+    long = float(GCPnts_AbscissaPoint.Length_s(c))
+    if not long > 0 or not math.isfinite(a) or not math.isfinite(b):
+        return []
+    back = min(0.25 * long, 0.5 * wall)          # (read that far before the end: at the end itself the next edge is as near)
+    out = []
+    for at, way in ((a, -1.0), (b, 1.0)):
+        q, v = gp_Pnt(), gp_Vec()
+        c.D1(at, q, v)
+        t = way * np.array([v.X(), v.Y(), v.Z()])
+        if not np.linalg.norm(t) > 0:
+            continue
+        t /= float(np.linalg.norm(t))
+        beside = _outward_at(edge, face, 0.1 * back, ((back if way < 0 else long - back) / long,))
+        if beside is None or not solid.strictly_inside(beside[0] + 0.1 * back * beside[1]):
+            continue
+        d = beside[1] - t * float(np.dot(beside[1], t))
+        if not np.linalg.norm(d) > 0:
+            continue
+        d, end = d / float(np.linalg.norm(d)), np.array([q.X(), q.Y(), q.Z()])
+        # (where the outline only goes on in another edge, past this one is the wall itself: no end of it)
+        if not _in_face(face, end + 0.1 * back * t - 0.02 * back * d, 0.005 * back):
+            out.append((end, t, d))
+    return out
+
+
+def _stands_free(p, d, walls: list[_Mid], reach: float, tol: float) -> tuple[float, float] | None:
+    """The first wall met from p along d, within `reach`, at a place where it has its own middle face: (how far that is, half its
+    thickness along d); None when no wall is whole there."""
+    best = None
+    for o in walls:
+        if o.plane is not None:
+            cos = float(np.dot(d, o.plane[1]))
+            s = float(np.dot(o.plane[0] - p, o.plane[1])) / cos if abs(cos) > IN_WALL_COS else None
+        else:
+            s = _ray_on_surface(p, d, o.original, reach)
+            n = _face_normal_at(o.original, p + d * s) if s is not None else None
+            cos = float(np.dot(d, n)) if n is not None else 0.0
+        if s is None or abs(cos) <= IN_WALL_COS or not 0 < s <= reach or (best is not None and s >= best[0]):
+            continue
+        q = p + d * s
+        if _near_box(q, o.box, tol) and _in_face(o.original, q, tol):
+            best = s, 0.5 * o.t / abs(cos)
+    return best
+
+
+def _past_its_ends(m: _Mid, patch, mine: list[_Mid], joined: list, solid: _Solid, reach: float) -> list:
+    """Where m's grown patch lies past its wall's own ends inside another wall (ENDS_LOOK): boxes to cut out of it."""
+    from OCP.BRep import BRep_Tool
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    from OCP.TopExp import TopExp
+
+    walls = [o for o in mine if o is not m and all(m.box[0][i] - reach <= o.box[1][i] and o.box[0][i] - reach <= m.box[1][i] for i in range(3))]
+    if not walls:
+        return []
+    face, thin = m.original, min(o.t for o in (m, *walls))
+    n = max(2, math.ceil(reach / (ENDS_LOOK * thin)))
+    fine = JOINED_SHARE * thin
+    side, tiles = (0.5 * m.t, _faces(patch)) if m.plane is not None else (reach, [])
+    boxes = []
+    for wire in (_outer_wire(face), *_inner_wires(face)):
+        for e in _ordered_edges(wire, face):
+            # (an edge closed on itself has no end, and past a seam the wall itself goes on)
+            if any(e.IsSame(j) for j in joined) or BRep_Tool.IsClosed_s(e, face) or TopExp.FirstVertex_s(e).IsSame(TopExp.LastVertex_s(e)):
+                continue
+            for v, t, d in _edge_ends(e, face, m.t, solid):
+                def free(x: float, v=v, t=t, d=d):
+                    return _stands_free(v + t * x, d, walls, reach, fine)
+
+                def turn(lo: float, hi: float) -> float:
+                    """Where between lo and hi the wall there starts, or ends, to be whole."""
+                    was = free(lo) is not None
+                    while hi - lo > fine:
+                        mid = 0.5 * (lo + hi)
+                        lo, hi = (mid, hi) if (free(mid) is not None) == was else (lo, mid)
+                    return 0.5 * (lo + hi)
+
+                xs = [2.0 * fine, *(reach * k / n for k in range(1, n + 1))]
+                got = [free(x) for x in xs]
+                # (a plane's patch runs past its reach at a sharp corner: as far as it goes there)
+                while tiles and got[-1] is not None and any(_in_face(f, v + t * xs[-1] + d * got[-1][0], fine) for f in tiles):
+                    xs.append(xs[-1] + reach / n)
+                    got.append(free(xs[-1]))
+                k = 0
+                while k < len(xs):
+                    if got[k] is None:
+                        k += 1
+                        continue
+                    k0 = k
+                    while k < len(xs) and got[k] is not None:
+                        k += 1
+                    start = 0.0 if k0 == 0 else turn(xs[k0 - 1], xs[k0])
+                    end = xs[-1] if k == len(xs) else turn(xs[k - 1], xs[k])
+                    deep = [x for x in got[k0:k] if x is not None]
+                    lo, hi = min(s - h for s, h in deep) - fine, max(s + h for s, h in deep) + fine
+                    z = np.cross(t, d)
+                    at = v + t * start + d * lo - z * side
+                    boxes.append(BRepPrimAPI_MakeBox(gp_Ax2(gp_Pnt(*map(float, at)), gp_Dir(*map(float, z)), gp_Dir(*map(float, t))),
+                                                     float(end - start), float(hi - lo), float(2.0 * side)).Shape())
+    return boxes
+
+
+def _without(patch, boxes: list, own=None):
+    """The grown patch with what lies in `boxes` cut out of each of its faces; a box that would take metal of `own`, the wall's own
+    middle face, cuts nothing. A face that cannot be cut stays whole."""
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
+    from OCP.TopTools import TopTools_ListOfShape
+
+    if own is not None:
+        boxes = [b for b in boxes if sum(_area(f) for f in _faces(BRepAlgoAPI_Common(own, b).Shape())) <= 1e-6 * _area(own)]
+    if not boxes:
+        return patch
+    left = []
+    for tile in _faces(patch):
+        op, args, tools = BRepAlgoAPI_Cut(), TopTools_ListOfShape(), TopTools_ListOfShape()
+        args.Append(tile)
+        for b in boxes:
+            tools.Append(b)
+        op.SetArguments(args)
+        op.SetTools(tools)
+        op.Build()
+        if not op.IsDone():
+            logger.info("shell: a wall's grown patch could not be cut at the wall's own ends")
+            left.append(tile)
+        else:
+            left += _faces(op.Shape())
+    return _compound(left) if left else None
+
+
 #: the deflections (shares of the face's box diagonal) _inner_point meshes a face at, coarse first
 INNER_MESH_SHARES = (0.05, 0.005, 0.0005)
 #: ... and how many of each mesh's largest triangles it tries for a middle inside the face
@@ -3448,7 +3594,7 @@ def join_body(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float
 
     from meshpipeline.cad import shell_fuse as SF
 
-    grown, args, tile_of, own_out = _fuse_arguments(mine, body_faces, t_max=t_max, fuzzy=fuzzy, remake=remake,
+    grown, args, tile_of, own_out = _fuse_arguments(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
                                                     patch_alone=patch_alone)
     instead = {k: mine[i].original for k, i in tile_of.items() if i in own_out}
     b, _in, left_out, did = SF.mended_fuse(args, fuzzy, may_go=set(tile_of), instead=instead, bad=bad)
@@ -3609,19 +3755,21 @@ def join_body(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float
     return _compound(kept), kept, owner, reached
 
 
-def _fuse_arguments(mine: list[_Mid], body_faces: list, *, t_max: float, fuzzy: float, remake: bool,
+def _fuse_arguments(mine: list[_Mid], body_faces: list, solid: _Solid, *, t_max: float, fuzzy: float, remake: bool,
                     patch_alone: bool):
     """What join_body fuses: (each mid-face's grown patch, the arguments, which mid-face each grown tile among them is
     of, the mid-faces whose patch goes in alone). The same for the same mid-faces, in whatever process."""
-    grown = []
-    for m in mine:
-        g = grow(m.original, 0.5 * t_max + GROW_WALLS * m.t,
-                 joined_edges(m, mine, fuzzy, curved_only=m.plane is not None), remake=remake,
-                 extend=remake or not m.remade)
-        grown.append(g)
-    args: list = []
     from OCP.BRep import BRep_Tool as _BT
 
+    grown = []
+    for m in mine:
+        reach, meets = 0.5 * t_max + GROW_WALLS * m.t, joined_edges(m, mine, fuzzy, curved_only=m.plane is not None)
+        g = grow(m.original, reach, meets, remake=remake, extend=remake or not m.remade)
+        if g is not None:
+            g = _without(g, _past_its_ends(m, g, mine, meets, solid, reach),
+                         own=m.original if patch_alone and isinstance(_BT.Surface_s(m.original), FREE_FORM) else None)
+        grown.append(g)
+    args: list = []
     own_out: set[int] = set()       # the mid-faces whose patch alone goes in
     for i, (m, g) in enumerate(zip(mine, grown, strict=True)):
         # a free-form mid-face's grown patch lies over the mid-face itself (its parameter box widened), on a surface
@@ -4352,7 +4500,7 @@ def _join_general_bounded(mine: list[_Mid], body_faces: list, solid: _Solid, *, 
 
     def held_up() -> list:
         """The pairs of faces that never end ([]: every pair ends, so the join moves)."""
-        _g, args, _t, _o = _fuse_arguments(mine, body_faces, t_max=t_max, fuzzy=fuzzy, remake=remake,
+        _g, args, _t, _o = _fuse_arguments(mine, body_faces, solid, t_max=t_max, fuzzy=fuzzy, remake=remake,
                                            patch_alone=patch_alone)
         return SF.troubled_pairs([_faces(x) for x in args], fuzzy, over=lambda: recv.poll(0) or not proc.is_alive())[1]
 
@@ -7740,7 +7888,7 @@ def _extract(shape, *, mm_per_unit: float, names: list[str] | None, clock: _Cloc
                     for k in range(len(faces)) if body_of[k] in shell_bodies)
     vol_ok = all(VOLUME_BAND[0] <= r.get("mid_volume_ratio", 1.0) <= VOLUME_BAND[1]
                  for r in bodies if r["verdict"] == "shell")
-    checks = {"fidelity": worst_rel <= FIDELITY_SHARE, "connected": open_edges == 0,
+    checks = {"fidelity": worst_rel <= FIDELITY_SHARE, "no_open_edge": open_edges == 0,
               "faces_accounted": accounted, "volume": vol_ok}
     fallback = fallback_regions(sewn_rows, faces, names, body_of, body_names, pairs, mm)
     if fallback:
@@ -7783,7 +7931,7 @@ def solid_record(shape, why: str) -> dict:
     return {"version": VERSION, "unit": "mm", "ratio": sp.SHELL_RATIO,
             "bodies": [{"body": f"Part_{b + 1}", "verdict": "solid", "why": why} for b in range(max(n, 1))],
             "pairs": [], "faces": [], "mids": [], "sewn": [], "surface_faces": [],
-            "checks": {"fidelity": True, "connected": True, "faces_accounted": True, "volume": True},
+            "checks": {"fidelity": True, "no_open_edge": True, "faces_accounted": True, "volume": True},
             "fallback_regions": [], "complete": False, "notes": [f"The whole part is meshed solid: {why}."],
             "seconds": 0.0}
 

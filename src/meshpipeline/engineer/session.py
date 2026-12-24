@@ -35,6 +35,7 @@ from meshpipeline.contracts.user_notes import where_clicked
 from meshpipeline.engineer import acceptance as ACC
 from meshpipeline.engineer import asked_built as ASKED
 from meshpipeline.engineer import asked_by as AB
+from meshpipeline.engineer import bodies as BODIES
 from meshpipeline.engineer import cad_gap as GAP
 from meshpipeline.engineer import catalog as CAT
 from meshpipeline.engineer import checker as CHK
@@ -51,6 +52,7 @@ from meshpipeline.engineer import places as PL
 from meshpipeline.engineer import prompts as PR
 from meshpipeline.engineer import reach as RC
 from meshpipeline.engineer import ready_mesh as RM
+from meshpipeline.engineer import record as REC
 from meshpipeline.engineer import talked as TALKED
 from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import whole_thread as WT
@@ -313,7 +315,10 @@ def _failure_kind(error: Any) -> str:
 NO_GAP = "gap_to_cad_not_measured"
 #: ... and that the mesh they get is not the one they chose (_choice_failed); both are whole sentences
 CHOICE_FAILED = "the_mesh_they_chose_failed"
-SAID_WHOLE = (NO_GAP, CHOICE_FAILED)
+SAID_WHOLE = (NO_GAP, CHOICE_FAILED, RM.NOT_JOINED)
+#: what Opus is told of a mesh that goes out not joined as the CAD is
+SAID_FIRST = ("your report starts with these sentences, word for word: nothing else of the mesh is said before them, and it is never "
+              "called valid, sound or passed. Then what you tried there")
 _NOT_JUDGED = ("made no progress", "went quiet", "was silent", "ended by signal 9 ", "ended by signal 15 ")
 
 
@@ -380,12 +385,24 @@ def _users_own(m: dict[str, Any]) -> bool:
 
 
 #: a face, edge or part id (engines/size_claims.PLACE_ID: F7, E12, P2) as the user reads it: never the id itself
-_ID_WORDS = {"F": "a face", "E": "an edge", "P": "a part"}
+_ID_WORDS = {"F": "a face", "E": "an edge", "P": "a part", "body": "a body"}
 
 
-def _without_ids(text: str) -> str:
-    """Free text with each face / edge / part id said as what it is ("slivers at E7" -> "slivers at an edge")."""
-    return BND.PLACE_ID.sub(lambda m: _ID_WORDS[m.group(1)], text)
+def _without_ids(text: str, facts: Mapping[str, Any] | None = None) -> str:
+    """Free text with each face / edge / part id said as what it is ("slivers at E7" -> "slivers at an edge"). `facts`: the part's;
+    of an assembly each is said with the body it is on ("a face of the bracket"), as the user knows it (bodies.said)."""
+    bodies = list((facts or {}).get("parts") or [])
+    if len(bodies) < 2:
+        return BND.PLACE_ID.sub(lambda m: _ID_WORDS[m.group(1)], text)
+    on = {str(r["id"]): r.get("parts") or [] for k in ("faces", "edges") for r in (facts or {}).get(k) or []}
+
+    def words(m: Any) -> str:
+        ref = m.group(0)
+        if BODIES.is_part(ref):
+            return BODIES.said(ref, bodies)
+        its = " and ".join(BODIES.said(str(p), bodies) for p in on.get(ref) or [])
+        return _ID_WORDS[m.group(1)] + (f" of {its}" if its else "")
+    return BND.PLACE_ID.sub(words, text)
 
 
 def _built(b: Mapping[str, Any], engine: str = "") -> tuple[str, str]:
@@ -409,10 +426,11 @@ def _built(b: Mapping[str, Any], engine: str = "") -> tuple[str, str]:
     return f"as {engine_words(engine, article='a')}", ""
 
 
-def no_mesh_words(s: Mapping[str, Any], t: Mapping[str, Any], tries: list[dict[str, Any]] | None = None) -> str:
+def no_mesh_words(s: Mapping[str, Any], t: Mapping[str, Any], tries: list[dict[str, Any]] | None = None,
+                  facts: Mapping[str, Any] | None = None) -> str:
     """NO MESH WAS BUILT ON THIS RUN, said as facts only, when Opus could not say it itself: which meshers this turn's builds
     tried, each place a try stopped at with its reason (`tries`: EngineerSession._tries), and the way on
-    (fea_engineer.NEXT_STEP). No cause is guessed."""
+    (fea_engineer.NEXT_STEP). `facts`: the part's, whose bodies are named. No cause is guessed."""
     from meshpipeline.contracts.engine_text import engine_words
     from meshpipeline.engines.fea_engineer import NEXT_STEP
     builds = s.get("builds") or {}
@@ -430,7 +448,7 @@ def no_mesh_words(s: Mapping[str, Any], t: Mapping[str, Any], tries: list[dict[s
         if not (reason := str(stop.get("reason") or "").strip().rstrip(".")):
             continue
         said = _without_ids(f"{stop.get('step') or 'the mesh'} stopped" + (f" {place}" if place and place != PL.NO_PLACE else "")
-                            + f": {reason}")
+                            + f": {reason}", facts)
         stops.setdefault(said, []).append(int(row.get("try") or 0))
     what = "".join(f" {'Tries' if len(n) > 1 else 'Try'} {' and '.join(map(str, n))}: {said}." for said, n in stops.items())
     return f"No mesh could be built for this part{where}, so nothing was delivered.{what} {NEXT_STEP}"
@@ -460,6 +478,8 @@ def _health(facts: dict[str, Any]) -> dict[str, float]:
         out["faces_past_70_deg"] = float(q["past_limit_faces"])
     if q.get("max_skewness") is not None:
         out["skewness_over_4"] = round(max(0.0, float(q["max_skewness"]) - SKEW_LIMIT), 4)
+    if facts.get("sheet"):
+        out["places_not_joined"] = float(sum(r["count"] - r["of"] for r in facts.get(RM.NOT_JOINED) or []))
     return out
 
 
@@ -546,6 +566,13 @@ def _card_missed(b: dict[str, Any], lines: list[tuple[dict[str, Any], str]], pla
     """What the card has and the mesh does not show, where no line of the checklist judges it already
     (engineer/asked_built.told measured it on the build)."""
     return [AB.row(**m, no_line=True) for m in ASKED.on_the_card(b, lines, planned)]
+
+
+def _bodies_now(s: dict[str, Any]) -> str:
+    """What the bodies named before their join are now, told once (EngineerSession._ensure_scene)."""
+    from meshpipeline.engineer.part_input import READING_SAID, listed
+    now = s.pop("bodies_now", None) or {}
+    return READING_SAID["bodies_now"].format(now="; ".join(f"{b} is {listed(p)}" for b, p in now.items())) if now else ""
 
 
 class EngineerSession:
@@ -803,6 +830,9 @@ class EngineerSession:
                 path = route.scene(self.dir)
             GAP.at_hand(path, self._route())        # (opened when something needs the CAD: a talk turn opens no part)
             self.scene = Scene(path)
+            # (set on the file's bodies while their join was still going: on their parts from here on)
+            if now := REC.bodies_joined(self.s, BODIES.became(self.scene.facts)):
+                self.s["bodies_now"] = now
         return self.scene
 
     def _elapsed(self) -> float:
@@ -1462,7 +1492,8 @@ class EngineerSession:
             self.s["part_waited"] = waiting
         if now == "running" and basics:
             whole = (sc.facts.get("loaded") or {}).get("whole")
-            return READING_SAID["basics_size" if whole else "basics"].format(known=known, waiting=listed(waiting))
+            which = "basics_size" if whole else "basics_bodies" if BODIES.as_drawn(sc.facts) else "basics"
+            return READING_SAID[which].format(known=known, waiting=listed(waiting)) + _bodies_now(self.s)
         if now == "failed" and basics:
             return "" if was == "failed" else READING_SAID["basics_only"].format(known=known, waiting=listed(waiting))
         if now == "running" or (now == "failed" and was != "failed"):
@@ -1471,8 +1502,8 @@ class EngineerSession:
         if now != "done" or was == "done":
             return ""
         waited = self.s.pop("part_waited", None) or []
-        return READING_SAID["measured"].format(known=known, waiting=listed(waited)) if was == "basics" else \
-            READING_SAID["landed"].format(known=known)
+        return (READING_SAID["measured"].format(known=known, waiting=listed(waited)) if was == "basics" else
+                READING_SAID["landed"].format(known=known)) + _bodies_now(self.s)
 
     async def _run_on(self, out: TurnOutcome) -> None:
         while True:
@@ -1490,11 +1521,11 @@ class EngineerSession:
         again or takes another."""
         rec = self.s["builds"][bid]
         rec.update({"ok": False, "error": f"its files could not be written: {error}"[:400], "ours": True})
-        sound = RM.ready_ids(self.s, self.t)
+        sound = RM.goes_out(self.s, self.t)
         for k in ("delivered", "stopped_by", "unreviewed", "ending_by", "unchanged", "left_the_wait"):
             self.t.pop(k, None)
-        self.t.update({"phase": "working", "report": "", "rebuild_decided": True, "best": sound[-1] if sound else None,
-                       "best_scores": self.s["builds"][sound[-1]].get("scores") if sound else None})
+        self.t.update({"phase": "working", "report": "", "rebuild_decided": True, "best": sound,
+                       "best_scores": self.s["builds"][sound].get("scores") if sound else None})
         self.live.append({"role": "user", "content": FILES_FAILED.format(bid=bid, error=error[:300])})
         out = TurnOutcome()
         self._said_upto = 0
@@ -2305,6 +2336,9 @@ class EngineerSession:
                        cards=set(self.s.get("card_changes") or {}))
 
     def _add(self, control: dict[str, Any]) -> dict[str, Any]:
+        if BODIES.names_bodies(control):         # (a rate or a way of building needs no part to be read)
+            facts = self._ensure_scene().facts
+            control = REC.rename(BODIES.by_name(control, facts["parts"]), BODIES.became(facts))
         problems, warnings = self._checker().review(control)
         if problems:
             return {"refused": problems}
@@ -2333,7 +2367,7 @@ class EngineerSession:
         changes either. Nothing for a size of the body itself, or one no finer than it."""
         body = next((float(c["size_mm"]) for c in reversed(self.s["controls"]) if CTL.base_size(c)), None)
         if "set" not in got or body is None or not isinstance(size, int | float) or not 0 < size < body or \
-                all(str(r) == "all" or str(r)[:1] == "P" for r in where or [] if not isinstance(r, dict)) and \
+                all(str(r) == "all" or BODIES.is_part(str(r)) for r in where or [] if not isinstance(r, dict)) and \
                 not any(isinstance(r, dict) for r in where or []):
             return got
         said = getattr(self._route(), "defaults", None)
@@ -3451,7 +3485,12 @@ class EngineerSession:
         healthier and no worse on any line) and is no worse than the best on the mesh's own health (rec["health"]:
         checkMesh, inverted, faces past 70, skew). A rebuild worse on health is not kept, whatever it gains, and says
         why (rec["not_kept"]). One rule for every kind of build. True when it became the best."""
-        best_health = (self.s["builds"].get(self.t["best"] or "") or {}).get("health") or {}
+        had = self.s["builds"].get(self.t["best"] or "") or {}
+        if RM.not_joined(had) and RM.ready(rec) and not RM.not_joined(rec):
+            # (a mesh joined as the CAD is goes before one that is not, whatever else it gains or loses)
+            self.t["best"], self.t["best_scores"] = bid, scores
+            return True
+        best_health = had.get("health") or {}
         worse = _health_worse(rec.get("health") or {}, best_health) if self.t["best"] else []
         healthier = bool(self.t["best"]) and not worse and bool(_health_worse(best_health, rec.get("health") or {})) \
             and not any(v > (self.t["best_scores"] or {}).get(k, 0.0) + SCORE_SLACK for k, v in scores.items())
@@ -3784,8 +3823,9 @@ class EngineerSession:
                    if numbers.get("wall_layers") or numbers.get("wall_sizes") else {}),
                 **{k: numbers[k] for k in ("mesh_box_mm", "part_box_mm", "gap_to_cad", NO_GAP) if numbers.get(k)},
                 **({"shape_faults": numbers["shape_faults"],
-                    "about_them": "not the elements' size: there the boundary is off its place or a piece of the part is "
-                                  "missing, so this mesh is not that part yet. Fix it there (look at the close-up, then "
+                    "about_them": "not the elements' size: there the boundary is off its place, a piece of the part is "
+                                  "missing, or walls that are one in the part are not joined (face ends on on_face), so "
+                                  "this mesh is not that part yet. Fix it there (look at the close-up, then "
                                   "the face, the CAD or the way it is meshed at that place - a finer size alone may not "
                                   "bring it back), or say it plainly in the report; never call the mesh sound over it"}
                    if numbers.get("shape_faults") else {}),
@@ -3962,7 +4002,7 @@ class EngineerSession:
         what = str(m.get("what") or "a quality check")
         if m.get("words"):
             # (a delivery check says what it measured in its own sentence: pipeline/delivery_checks.row)
-            return str(m["words"]) + (f" {place}" if place else "") + "."
+            return str(m["words"]).rstrip(".") + (f" {place}" if place else "") + "."
         if m.get("not_judged"):
             return f"{what[:1].upper()}{what[1:]}, so this mesh was not judged by it."
         # each catch by its own name (the route writes it: FEA's shape limit, CFD's checkMesh faults)
@@ -4038,7 +4078,7 @@ class EngineerSession:
         return [f"{r['what']}." if r["id"] in SAID_WHOLE else
                 ("Not everywhere" if r.get("partly") else "Not met" if r["was_asked"] else "Not as planned" if r["source"] == AB.PLAN else "Found broken")
                 + f": \"{_without_ids(r['what'])}\" - " + (r["built"] if r["built"] == "not measured" else f"measured {r['built']}") + "."
-                for r in [*got["rows"], *got["partly"]]] + self._part_changed(bid)
+                for r in [*got["rows"], *got["partly"]] if r["id"] != RM.NOT_JOINED] + self._part_changed(bid)     # (that one leads: _deliver)
 
     async def _choice_failed(self, bid: str, other: bool) -> dict[str, str]:
         """THE MESH THEY CHOSE FAILED THE LAST CHECK (the trial solve runs on the one that goes out, and on no other): it goes to nobody,
@@ -4149,9 +4189,11 @@ class EngineerSession:
             if sound:
                 # (broken cells, or what else no mesh goes out with: another size than the part's, a group that is not in it)
                 return {"refused": f"{best} never goes to the user: {' '.join(self._floor_line(m) for m in broken)}"
-                                   f" Of this turn {', '.join(sound)} can: decide deliver, build={sound[-1]}"
+                                   f" Of this turn {', '.join(sound)} can: decide deliver, build={RM.goes_out(self.s, self.t)}"
                                    + ("" if theirs else ", or go on"), **theirs}
             best = None
+        if best is not None and (apart := self._joined_one_first(best)):
+            return apart
         if best is None:
             if not self._no_rebuilds():
                 last = self.t["builds"][-1]
@@ -4371,6 +4413,8 @@ class EngineerSession:
         # (clean-out re-audit 8, end_to_end R7: "element_order 2" was told for every polyMesh)
         order = (b.get("numbers") or {}).get("order")
         extra: dict[str, Any] = {"user_mesh": self._user_meshes(also=str(bid)).get(str(bid))}
+        if first := RM.not_joined(b):
+            extra["starts_with"] = {"words": first, "rule": SAID_FIRST}
         moved = self._median_moved(str(bid))
         if moved:
             extra["say_this_too"] = moved
@@ -4440,6 +4484,9 @@ class EngineerSession:
         verdicts, measured, review = b.get("verdicts") or {}, b.get("measured") or {}, b.get("review") or {}
         notes = review.get("notes") if isinstance(review.get("notes"), dict) else {}
         lines = [(ln, EngineerSession._source(self, ln, b)) for ln in self.t.get("lines") or [] if isinstance(ln, dict) and ln.get("id")]
+        if RM.not_joined(b) and all(f.get(RM.NOT_JOINED) for f in (b.get("numbers") or {}).get("shape_faults") or []):
+            # (the CAD's shape is missed there by nothing else: said once, in the row of what is not joined)
+            lines = [(ln, by) for ln, by in lines if (ln.get("measure") or {}).get("what") != "shape_faults"]
         off = [AB.row(by, id=ln["id"], what=str(ln.get("says") or ln["id"]), asked="" if ACC.own_bar(ln) else ACC.bar_words(ln),
                       built=ACC.number_words(ln, measured.get(ln["id"]), (b.get("measured_two") or {}).get(ln["id"], "")), note=str(notes.get(ln["id"]) or "").strip())
                for ln, by in lines if by != AB.ENGINEER and verdicts.get(ln["id"]) is False]
@@ -4463,8 +4510,10 @@ class EngineerSession:
         if (failed := self.t.get("choice_failed") or {}) and failed["build"] != bid:
             rows.append(AB.row(AB.PRODUCT, id=CHOICE_FAILED, what=f"This is not the mesh you chose, which failed the last check: "
                                f"{failed['why'].rstrip('.')}", asked="", built="not measured", note=""))
+        if apart := RM.not_joined(b):
+            rows.append(AB.row(AB.PRODUCT, id=RM.NOT_JOINED, what=apart.rstrip("."), asked="", built="not measured", note=""))
         partly = [r for r in rows if r.get("partly")]
-        rows = sorted((r for r in rows if not r.get("partly")), key=lambda r: (not r["was_asked"], r["source"] != AB.PLAN))
+        rows = sorted((r for r in rows if not r.get("partly")), key=lambda r: (r["id"] != RM.NOT_JOINED, not r["was_asked"], r["source"] != AB.PLAN))
         return {"partly": partly, "asked_not_met": sum(1 for r in rows if r["was_asked"]), "rows": rows,
                 "asked": sum(1 for _ln, by in lines if by in AB.ASKED) + sum(1 for r in rows if r["was_asked"] and r.get("no_line")),
                 "worth_a_look": found("worth_a_look", "look")}
@@ -4789,11 +4838,20 @@ class EngineerSession:
 
     def _only_valid(self) -> None:
         """A MESH WITH BROKEN CELLS NEVER GOES OUT (Areen, 22 Dec): where one stands as this turn's best, the newest valid
-        one takes its place, or none does."""
-        if self.t.get("best") and self._broken(self.t["best"]):
-            sound = RM.ready_ids(self.s, self.t)
-            self.t["best"] = sound[-1] if sound else None
-            self.t["best_scores"] = self.s["builds"][sound[-1]].get("scores") if sound else None
+        one takes its place, or none does. One that is not joined as the CAD is gives way to one that is."""
+        best = self.t.get("best")
+        if best and (self._broken(best) or self._joined_one_first(best)):
+            sound = RM.goes_out(self.s, self.t)
+            self.t["best"] = sound
+            self.t["best_scores"] = self.s["builds"][sound].get("scores") if sound else None
+
+    def _joined_one_first(self, bid: str) -> dict[str, str]:
+        """What Opus is told where it would hand over `bid`, not joined as the CAD is, while another ready build of this turn is;
+        {} when there is none, and for the mesh the user took: that is their order."""
+        said, other = RM.not_joined(self.s["builds"].get(bid)), RM.goes_out(self.s, self.t)
+        if not said or other is None or RM.not_joined(self.s["builds"].get(other)) or (self.t.get("taken") or {}).get("build") == bid:
+            return {}
+        return {"refused": f"{bid} is not joined as the CAD is, and {other} of this turn is: {said} Decide deliver, build={other}, or go on"}
 
     def _mark_delivered(self, out: TurnOutcome) -> None:
         best = self.t.get("best")
@@ -4815,6 +4873,9 @@ class EngineerSession:
 
     async def _deliver(self, out: TurnOutcome, message: str) -> None:
         self._mark_delivered(out)
+        # NOT JOINED AS THE CAD IS: the user reads that before anything else of the mesh, whoever wrote the report
+        if (first := RM.not_joined(self.s["builds"].get(str(self.t.get("best") or "")))) and not message.startswith(first):
+            message = f"{first} {message}".strip()
         # A MESH UNDER THE FLOOR IS NEVER SILENT: the report names where and how bad, else the code's own line says it
         missing = self._unnamed_floor(message, self.t.get("best"))
         if message and self.t.get("report_unfixed"):
@@ -4919,7 +4980,8 @@ class EngineerSession:
     def _fallback_words(self, why: str) -> str:
         best = self.t.get("best")
         if not best:
-            return no_mesh_words(self.s, self.t, EngineerSession._tries(self))
+            scene = getattr(self, "scene", None)
+            return no_mesh_words(self.s, self.t, EngineerSession._tries(self), scene.facts if scene else None)
         b = self.s["builds"][best]
         met: list[str] = []
         unjudged: list[str] = []
@@ -4943,7 +5005,7 @@ class EngineerSession:
                  if n else f"Delivered: a mesh built {by}."]
         if missed:
             words.append(f"Not as asked, {len(missed)} of {short['asked']}: " + "; ".join(missed) + ".")
-        words += [f"{r['what']}." for r in other if r["id"] in SAID_WHOLE]
+        words += [f"{r['what']}." for r in other if r["id"] in SAID_WHOLE and r["id"] != RM.NOT_JOINED]        # (that one leads: _deliver)
         other = [r for r in other if r["id"] not in SAID_WHOLE]
         if chosen:
             words.append("Not as planned: " + "; ".join(f"{_without_ids(r['what'])} (it came out at {r['built']})" for r in chosen) + ".")
@@ -4961,8 +5023,7 @@ class EngineerSession:
             words.append("Met: " + "; ".join(met) + ".")
         if unjudged:
             words.append("Not judged: " + "; ".join(unjudged) + ".")
-        for m in b.get("final_check") or []:
-            words.append(self._floor_said(m))
+        words += [self._floor_said(m) for m in b.get("final_check") or [] if not m.get(RM.NOT_JOINED)]
         return " ".join(words)
 
     async def _ending_words(self, kind: str, why: str, first: tuple[str, dict[str, str]] | None = None) -> str:

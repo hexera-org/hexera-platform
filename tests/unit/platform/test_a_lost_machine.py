@@ -193,6 +193,18 @@ def test_a_flow_mesh_whose_machine_is_lost_part_way_is_made_on_a_new_one(world, 
     assert "stopped part way" in noted["stage_words"] and "new one" in noted["stage_words"]
 
 
+@pytest.mark.parametrize("gone", [True, False], ids=["lost between two builds", "its first machine"])
+def test_a_build_that_starts_on_a_new_machine_says_so_in_one_line(world, monkeypatch, gone):
+    from meshpipeline.contracts import narration
+    monkeypatch.setattr(G, "_replaced", {"job-1"} if gone else set())
+    w = world([WHOLE])
+    with ME.vm_hold("job-1"):
+        assert w.run()[0]["rc"] == 0
+    assert [s.get("key") for s in w.said].count("machine_next") == int(gone) and not G._replaced
+    words = narration.stage_words("machine_next")[1]
+    assert narration.plain(words) == words
+
+
 def test_one_lost_before_its_first_sign_of_life_is_known_at_once_too(world):
     w = world([{"speaks": None, "lost": 40.0}, WHOLE])
     got, took = w.run()

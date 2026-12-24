@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from typing import TYPE_CHECKING
 
@@ -16,6 +17,7 @@ logger = logging.getLogger(__name__)
 # TYPE_CHECKING only - annotations are strings here, so this adds typing/IDE support
 # without a runtime import (which would cycle: graph imports these node modules).
 if TYPE_CHECKING:
+    from meshpipeline.contracts.event_stream import ExecutionEventPublisher
     from meshpipeline.contracts.pipeline_state import PipelineState
 
 from meshpipeline.agents.builder import attempt as attempt_mod
@@ -54,10 +56,12 @@ async def node_builder(state: PipelineState) -> dict:
 
     from meshpipeline.contracts import narration
     kind, words = narration.stage_words("staging")
-    await narration.astep(_publish, kind, words, op_id=f"staging:{state.get('retry_count', 0) + 1}")
+    # (what is said before a run's first attempt begins stands on the page's first row; a later attempt says it itself)
+    speaks = [_publish if mode == "retry" else _of_the_part(job_id)]
+    await narration.astep(speaks[0], kind, words, op_id=f"staging:{state.get('retry_count', 0) + 1}")
     # what the run says of itself while no mesher of it is listened to: the part's surface drawn for a plan
     from meshpipeline.contracts import mesh_progress
-    between = mesh_progress.narrating(lambda: _publish, asyncio.get_running_loop(), op_prefix=f"between:{state.get('retry_count', 0) + 1}")
+    between = mesh_progress.narrating(lambda: speaks[0], asyncio.get_running_loop(), op_prefix=f"between:{state.get('retry_count', 0) + 1}")
     # (a CAD kernel works here: never on the loop, where it would hold the run's own sign of life)
     with mesh_progress.relaying(between):
         attempt = await asyncio.to_thread(attempt_mod.prepare, state, job_id=job_id, mode=mode)
@@ -129,11 +133,16 @@ async def node_builder(state: PipelineState) -> dict:
     authored_before = (noop_mod.authored_digest(attempt.workspace, attempt.engine)
                        if attempt.is_retry else "")
 
-    if not attempt.retry_count:
-        from meshpipeline.pipeline.engine_select import open_choosing
-        await open_choosing(state)
-    await _publish.aattempt(attempt.retry_count)
-    await _publish.anote("Designing the mesh", op_id=f"designing:{attempt.retry_count}")
+    async def begins() -> None:
+        speaks[0] = _publish
+        await _publish.aattempt(attempt.retry_count)
+        await _publish.anote("Designing the mesh", op_id=f"designing:{attempt.retry_count}")
+    # A RUN'S FIRST ATTEMPT BEGINS ONCE THE PART IS READ (contracts/attempt_start): what is said until then is the part being
+    # made ready, on the page's first row
+    from meshpipeline.contracts import attempt_start as START
+    waits = _staging is None and not attempt.is_retry and invoke.reads_the_part_first(attempt, state)
+    if not waits:
+        await begins()
     # this attempt has not said its design yet (contracts/mesh_design)
     from meshpipeline.contracts import mesh_design
     mesh_design.begin(job_id)
@@ -154,10 +163,12 @@ async def node_builder(state: PipelineState) -> dict:
         from meshpipeline.engines import determinism as _det
         # ...and the workspace as the attempt found it, so a guard replay starts from there
         _det.mark_attempt_start(attempt.workspace)
-        with _det.recording() as _attempt_rec, mesh_progress.relaying(between):
+        with (_det.recording() as _attempt_rec, mesh_progress.relaying(between),
+              START.held(begins, _of_the_part(job_id)) if waits else contextlib.nullcontext()):
             outcome = await _until_silent(
                 invoke.run_attempt(attempt, state, job_id=job_id, publish=_publish,
                                    timeout_s=int(budget.attempt_timeout_s)), job_id=job_id)
+            await START.open_now()
             if outcome.timed_out:
                 _det.note_guard_trip("builder.attempt", rule=TIME_JOB_GUARD, quiet_s=outcome.quiet_s, guard_s=(
                     float(budget.attempt_timeout_s) if outcome.quiet_s is None else None))
@@ -229,6 +240,11 @@ async def node_builder(state: PipelineState) -> dict:
 
     attempt_capture.record_attempt(job_id, attempt=attempt, outcome=outcome, noop=verdict)
     return _patch(retry_count=verdict.retry_count, noop_count=verdict.consecutive)
+
+
+def _of_the_part(job_id: str) -> ExecutionEventPublisher:
+    """Who says what goes on while the part is made ready, before the attempt begins: the page's first row."""
+    return execution_publisher(job_id, agent="geometry_admission")
 
 
 def _staging_note(attempt, refusal) -> str:

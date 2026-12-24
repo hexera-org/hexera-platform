@@ -61,6 +61,7 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("cad.fluid_volume", "run_bounded"): "the check before the card: {'error': why}",
     ("cad.iges_read", "trial_read"): "it tries whether reading the file crashes: a crash is the answer, in words",
     ("engineer.gmsh_facts", "_split_tried"): "a triangle file gmsh cannot split into faces is read as one face; the part's facts say so and why",
+    ("cad.fork_map", "beside"): "a card before the join: without it the first card comes after the join, and the log says why",
     ("cad.beside", "Beside.__init__"): "no answer: the caller does the same reading itself",
     # -- measures and versions beside the mesh
     ("engines.cad_shape", "nearest"): "only in the measure's own process (cad_gap.read_build): a worker that dies ends it at once, and that is told",

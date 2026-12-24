@@ -219,23 +219,45 @@ def test_no_consumer_restores_a_defaulted_get():
         "a defaulted mesh_units read is back - one reader, no defaults: " + ", ".join(offenders))
 
 
+def _units_assumed(source: str, literal: str) -> list[int]:
+    """The lines that take `literal` for a unit nobody gave: `x or "mm"`, `.get(key, "mm")`, `getattr(x, name, "mm")` and a
+    mesh_units that is "mm" from the start. A label beside a number ("Element size", "mm") and the word "in" are none."""
+    def it(n: ast.AST | None) -> bool:
+        return isinstance(n, ast.Constant) and n.value == literal
+
+    lines: set[int] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or) and any(it(v) for v in node.values[1:]):
+            lines.add(node.lineno)
+        elif isinstance(node, ast.Call):
+            name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+            if len(node.args) == {"get": 2, "pop": 2, "setdefault": 2, "getattr": 3}.get(name) and it(node.args[-1]) \
+                    or any(k.arg == MESH_UNITS_KEY and it(k.value) for k in node.keywords):
+                lines.add(node.lineno)
+        elif isinstance(node, ast.Assign | ast.AnnAssign) and it(node.value):
+            to = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if any(getattr(t, "id", getattr(t, "attr", "")) == MESH_UNITS_KEY for t in to):
+                lines.add(node.lineno)
+        elif isinstance(node, ast.arguments):
+            both = [*zip((*node.posonlyargs, *node.args)[::-1], node.defaults[::-1], strict=False),
+                    *zip(node.kwonlyargs, node.kw_defaults, strict=True)]
+            lines |= {arg.lineno for arg, d in both if arg.arg == MESH_UNITS_KEY and it(d)}
+    return sorted(lines)
+
+
 @pytest.mark.parametrize("literal", ["mm", "units", "cm", "in"])
-def test_no_fallback_unit_literal_is_substituted_for_a_missing_value(literal):
-    import re
-    patterns = [re.compile(p) for p in (
-        rf'\bor\s+["\']{literal}["\']',            # x or "mm"
-        rf',\s*["\']{literal}["\']\s*\)',           # .get(k, "mm")
-        rf'mesh_units\s*[:=]\s*str\s*=\s*["\']{literal}["\']',   # field default
-        rf'mesh_units\s*=\s*["\']{literal}["\']',    # mesh_units="mm"
-    )]
-    offenders = []
-    for p in _production_files():
-        for i, line in enumerate(p.read_text().splitlines(), 1):
-            if line.lstrip().startswith("#"):
-                continue
-            if any(rx.search(line) for rx in patterns):
-                offenders.append(f"{p.relative_to(SRC)}:{i}  {line.strip()[:70]}")
-    assert not offenders, f"{literal!r} reappeared as a unit fallback: {offenders}"
+def test_no_unit_is_assumed_for_a_missing_value(literal):
+    offenders = [f"{p.relative_to(SRC)}:{n}" for p in _production_files() for n in _units_assumed(p.read_text(), literal)]
+    assert not offenders, f"{literal!r} is taken where no unit is given: {offenders}"
+
+
+def test_the_rule_sees_every_way_a_unit_is_assumed_and_no_label():
+    for line in ('u = x or "mm"', 'u = d.get("unit", "mm")', 'u = getattr(x, "value", "mm")', 'mesh_units = "mm"',
+                 'mesh_units: str = "mm"', 'f(mesh_units="mm")', 'def f(a, mesh_units="mm"): ...', 'def f(*, mesh_units="mm"): ...'):
+        assert _units_assumed(line, "mm") == [1], line
+    for line in ('ROW = {"size": ("Element size", "mm")}', 'inside = (point, "mm")', 'put(fields, "first_layer_mm", rows, "mm")',
+                 'known = unit in ("m", "mm")'):
+        assert _units_assumed(line, "mm") == [], line
 
 
 def test_the_geometry_normalisation_layer_is_untouched_by_this_rule():

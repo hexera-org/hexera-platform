@@ -11,6 +11,7 @@ import pytest
 
 from meshpipeline.application import engineer_part as EP
 from meshpipeline.application import geometry_progress as GP
+from meshpipeline.engineer import kept_reading as KEPT
 from meshpipeline.engineer import part_input as PI
 from meshpipeline.engineer import prompts as PR
 from meshpipeline.engineer.session import EngineerSession
@@ -35,7 +36,7 @@ def store(monkeypatch):
 
 
 def _marker(store, state, ago, now):
-    EP._put_marker(store, "s1", {"sha": SHA, "state": state, "since": now - ago, "beat": now})
+    KEPT.put_marker(store, "s1", {"sha": SHA, "state": state, "since": now - ago, "beat": now})
 
 
 def _check(faces=None, open_edges=None, open_boundaries=None):
@@ -48,7 +49,7 @@ def test_only_what_is_measured_on_this_part_is_said_and_never_a_time_that_is_lef
     """Twice a time made from the file's size was wrong by minutes: "about a minute" for a part read in 10 s, "roughly 3 minutes" with
     the card up 70 s later."""
     now = time.time()
-    EP._put_marker(store, "s1", {"sha": SHA, "state": "reading", "since": now - 42, "beat": now, "step": "finding its faces",
+    KEPT.put_marker(store, "s1", {"sha": SHA, "state": "reading", "since": now - 42, "beat": now, "step": "finding its faces",
                                  "step_at": now - 30})
     monkeypatch.setattr(EP, "_stored_check", lambda sid: _check(faces=2076, open_edges=238))
     got = EP.reading_stands("s1", {**SRC, "size_bytes": 40_000_000}, now=now)

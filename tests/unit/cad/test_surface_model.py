@@ -130,7 +130,7 @@ def test_the_record_is_the_one_the_shell_mesher_reads(tmp_path):
     # each sheet's size is the square root of its area, as an extracted sheet's
     for p, s in zip(back["pairs"], reading["sheets"], strict=True):
         assert p["size_mm"] == pytest.approx(math.sqrt(s["area_mm2"]), rel=1e-5)
-    assert back["checks"]["connected"] is True and [c["open_edges"] for c in back["sewn"]] == [0, 0]
+    assert back["checks"]["no_open_edge"] is True and [c["open_edges"] for c in back["sewn"]] == [0, 0]
     got = TopoDS_Shape()
     assert BRepTools.Read_s(got, str(tmp_path / ms.SURFACE_FILE), BRep_Builder())
     assert len(ms._faces(got)) == 4
@@ -144,18 +144,18 @@ def test_edges_that_do_not_meet_are_said_in_the_record():
     reading, sewn = _read(sx.skin_with_crack(3.0 * tol), said_shell=True, stitch=False)
     assert reading["kind"] == "surface"
     rec, _surface = sm.record(reading, sewn, mm_per_unit=1.0, walls_mm={s["part"]: 1.0 for s in reading["sheets"]})
-    assert rec["checks"]["connected"] is False
+    assert rec["checks"]["no_open_edge"] is False
     assert sum(c["open_edges"] for c in rec["sewn"]) == 1          # one gap all round (SURF-8's one count)
     assert any("SURF-2" in n for n in rec["notes"])
     # by rule they are closed by stitching (SURF-8, the surfaces left as they are), and the record says that instead
     reading, sewn = _read(sx.skin_with_crack(3.0 * tol), said_shell=True, mend=False)
     rec, _surface = sm.record(reading, sewn, mm_per_unit=1.0, walls_mm={s["part"]: 1.0 for s in reading["sheets"]})
-    assert rec["checks"]["connected"] is True and sum(c["open_edges"] for c in rec["sewn"]) == 0
+    assert rec["checks"]["no_open_edge"] is True and sum(c["open_edges"] for c in rec["sewn"]) == 0
     assert any("SURF-8" in n and "4 gap(s)" in n for n in rec["notes"]) and not any("SURF-2" in n for n in rec["notes"])
     # with the surfaces made to meet (SURF-12, the default) the crack is closed before stitching, and said so
     reading, sewn = _read(sx.skin_with_crack(3.0 * tol), said_shell=True)
     rec, _surface = sm.record(reading, sewn, mm_per_unit=1.0, walls_mm={s["part"]: 1.0 for s in reading["sheets"]})
-    assert rec["checks"]["connected"] is True and sum(c["open_edges"] for c in rec["sewn"]) == 0
+    assert rec["checks"]["no_open_edge"] is True and sum(c["open_edges"] for c in rec["sewn"]) == 0
     assert any("SURF-12" in n or "SURF-8" in n for n in rec["notes"]) and not any("SURF-2" in n for n in rec["notes"])
 
 
@@ -170,7 +170,7 @@ def test_three_faces_at_one_line_are_sewn_into_a_junction():
     # the free edges are the plate's rim and the web's three other sides
     assert sheet["free_length_mm"] == pytest.approx(2 * (200 + 100) + (200 + 2 * 40))
     rec, _surface = sm.record(reading, sewn, mm_per_unit=1.0, walls_mm={"Part_1": 2.0})
-    assert rec["checks"]["connected"] is True and rec["sewn"][0]["junction_edges"] == 1
+    assert rec["checks"]["no_open_edge"] is True and rec["sewn"][0]["junction_edges"] == 1
 
 
 def test_a_rib_landing_inside_a_face_is_joined_by_scoring_that_face():
@@ -186,7 +186,7 @@ def test_a_rib_landing_inside_a_face_is_joined_by_scoring_that_face():
     assert sewn.names == ["Face_1", "Face_1", "Face_2"]
     rec, surface = sm.record(reading, sewn, mm_per_unit=1.0, walls_mm={"Part_1": 2.0})
     assert rec["surface_faces"] == ["Mid_1", "Mid_1", "Mid_2"] and [m["id"] for m in rec["mids"]] == ["Mid_1", "Mid_2"]
-    assert rec["mids"][0]["area_mm2"] == pytest.approx(200 * 100) and rec["checks"]["connected"] is True
+    assert rec["mids"][0]["area_mm2"] == pytest.approx(200 * 100) and rec["checks"]["no_open_edge"] is True
     from meshpipeline.cad import midsurface as ms
 
     assert len(ms._faces(surface)) == 3
@@ -199,7 +199,7 @@ def test_a_fuse_that_would_lose_or_change_a_face_is_not_kept(monkeypatch):
     reading, sewn = _read(sx.tee(split=False))
     assert len(reading["sheets"]) == 2 and [s["unmet_edges"] for s in reading["sheets"]] == [0, 1]
     rec, _surface = sm.record(reading, sewn, mm_per_unit=1.0, walls_mm={"Part_1": 2.0, "Part_2": 2.0})
-    assert rec["checks"]["connected"] is False and sum(c["open_edges"] for c in rec["sewn"]) == 1
+    assert rec["checks"]["no_open_edge"] is False and sum(c["open_edges"] for c in rec["sewn"]) == 1
     monkeypatch.undo()
     assert sm.imprint(sm.sew(sx.plate())) is None            # one face: nothing to fuse
 

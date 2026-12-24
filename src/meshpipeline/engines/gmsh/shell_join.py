@@ -714,6 +714,7 @@ def _absorb_one(shape, s_face, pairs: list, walls: dict, tol: float, rec_why) ->
     o["TopExp"].TopExp.MapShapesAndAncestors_s(shape, TopAbs.TopAbs_EDGE, TopAbs.TopAbs_FACE, e2f)
     share: dict[int, float] = {}
     shared: dict[int, list] = {}
+    joint: set[int] = set()         # (a third wall is joined on the edges between them: one face there and it hangs loose)
     for e in _sub(s_face, TopAbs.TopAbs_EDGE):
         lst = e2f.FindFromKey(e)
         for g in list(lst):
@@ -724,9 +725,14 @@ def _absorb_one(shape, s_face, pairs: list, walls: dict, tol: float, rec_why) ->
                 continue
             share[j] = share.get(j, 0.0) + _length(e)
             shared.setdefault(j, []).append(e)
+            if len(list(lst)) > 2:
+                joint.add(j)
     a_s = _area(s_face)
     for j in sorted(share, key=lambda j_: -share[j_]):
         a_face, own_a = pairs[j]
+        if j in joint:
+            rec_why["another wall is joined between them"] += 1
+            continue
         if _area(a_face) <= a_s:
             rec_why["its neighbours are smaller"] += 1
             continue

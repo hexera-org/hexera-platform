@@ -11,6 +11,8 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.engineer import bodies as BODIES
+
 # 5 x 7 bitmap glyphs: each row's 5 bits, top row first
 _GLYPHS = {
     "H": [17, 17, 17, 31, 17, 17, 17], "X": [17, 17, 10, 4, 10, 17, 17],
@@ -603,9 +605,10 @@ def render_image(scene, basis: dict[str, Any], *, mesh=None, highlight: list[str
     """render's picture as an image array."""
     highlight = list(highlight or [])
     hl_faces = {int(r[1:]) for r in highlight if r.startswith("F")}
-    hl_parts = {r for r in highlight if r.startswith("P")}
+    hl_parts = {r for r in highlight if BODIES.is_part(r)}
     hl_edges = {int(r[1:]) for r in highlight if r.startswith("E")}
-    face_part = {int(f["tag"]): f["parts"] for f in scene.facts["faces"]}
+    face_part = {int(f["tag"]): f["parts"] for f in scene.facts["faces"]} or \
+        {int(f[1:]): [p["id"]] for p in scene.facts["parts"] for f in p.get("faces") or []}         # (bodies before their join)
     for s, parts in face_part.items():
         if hl_parts & set(parts):
             hl_faces.add(s)

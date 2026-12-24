@@ -37,7 +37,7 @@ def _sewn(rec: dict, body: str = "Part_1") -> dict:
 
 
 def _all_checks(rec: dict) -> None:
-    assert rec["checks"] == {"fidelity": True, "connected": True, "faces_accounted": True, "volume": True}, rec["checks"]
+    assert rec["checks"] == {"fidelity": True, "no_open_edge": True, "faces_accounted": True, "volume": True}, rec["checks"]
 
 
 def test_a_flat_plate_is_one_shell_wall_at_half_its_thickness():
@@ -616,6 +616,45 @@ def test_a_gusset_with_a_weld_relief_ends_inside_the_plates_it_stands_on():
     rec, _ = ms.extract(sf.gusseted_angle(), mm_per_unit=1.0)
     assert _sewn(rec)["open_edges"] == 0 and _sewn(rec)["ends_in_wall_edges"] >= 1
     _all_checks(rec)
+
+
+def _by_faces(surface) -> dict[int, float]:
+    """The length of the surface's lines by how many faces hold each."""
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    from OCP.TopAbs import TopAbs_EDGE, TopAbs_FACE
+    from OCP.TopExp import TopExp
+    from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape
+
+    held = TopTools_IndexedDataMapOfShapeListOfShape()
+    TopExp.MapShapesAndAncestors_s(surface, TopAbs_EDGE, TopAbs_FACE, held)
+    out: dict[int, float] = {}
+    for i in range(1, held.Extent() + 1):
+        g = GProp_GProps()
+        BRepGProp.LinearProperties_s(held.FindKey(i), g)
+        k = held.FindFromIndex(i).Extent()
+        out[k] = out.get(k, 0.0) + g.Mass()
+    return out
+
+
+def test_a_rib_on_part_of_a_plate_ends_where_the_rib_ends():
+    rec, surface = ms.extract(sf.rib_on_plate(), mm_per_unit=1.0)
+    assert _sewn_area(surface) == pytest.approx(200 * 100 + 80 * (30 + 2.5), rel=REL)      # (nothing of the rib past its ends)
+    assert _by_faces(surface)[3] == pytest.approx(80.0, rel=REL)                          # (joined on all of its foot)
+    assert _sewn(rec)["open_edges"] == 0
+    _all_checks(rec)
+
+
+@pytest.mark.parametrize("tilt", [0.0, 20.0])
+def test_a_gusset_on_part_of_two_plates_ends_where_the_gusset_ends(tilt):
+    rec, surface = ms.extract(sf.gusset_in_corner(tilt_deg=tilt), mm_per_unit=1.0)
+    c = math.cos(math.radians(tilt))
+    long = 40.0 + 1.5 / c                       # (its foot on the base's middle, from the upright's middle)
+    own = 0.5 * 40.0**2 + 40.0 * 2.0 + 40.0 * 1.5 / c + 2.0 * 1.5 / c
+    plates = (120 - 1.5) * 60 + (60 - 2.0) * 60
+    assert _sewn_area(surface) - plates == pytest.approx(own, abs=0.02 * own)
+    assert _by_faces(surface)[3] == pytest.approx(long + 42.0, abs=0.6)
+    assert _sewn(rec)["open_edges"] == 0
 
 
 def test_a_short_legged_angle_holds_its_volume_with_its_corner():

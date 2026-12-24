@@ -60,7 +60,7 @@ def test_a_ring_that_fills_little_of_its_box_is_read_on_a_finer_grid():
 
 def test_a_ring_plate_is_one_shell_wall():
     rec, _ = ms.extract(ring_plate(), mm_per_unit=1.0)
-    assert rec["checks"] == {"fidelity": True, "connected": True, "faces_accounted": True, "volume": True}
+    assert rec["checks"] == {"fidelity": True, "no_open_edge": True, "faces_accounted": True, "volume": True}
     assert rec["bodies"][0]["verdict"] == "shell"
     (mid,) = [m for m in rec["mids"] if m["shell"]]
     assert mid["thickness_mm"] == pytest.approx(1.0)

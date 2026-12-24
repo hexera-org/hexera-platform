@@ -275,6 +275,7 @@ def where_clicked(pick: Mapping) -> str:
     wide = float(pick.get("view_mm") or raw.get("view_m", 0.0) * 1000.0)
     return ("at " + ", ".join(f"{round(float(v), 4) + 0.0:.7g}" for v in at) + " mm"
             + (f" on the mesh's patch {pick['patch']!r}" if pick.get("patch") else "")
+            + (f" on {pick['body']}, a body of the file" if pick.get("body") else "")
             + ("" if not face else f" on face {face}" if gap is None else f", {float(gap):.3g} mm from face {face}")
             + (f", view about {float(f'{wide:.2g}'):g} mm wide" if wide > 0 else ""))
 

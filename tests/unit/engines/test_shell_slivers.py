@@ -90,6 +90,27 @@ def test_a_sliver_of_another_wall_stays(tmp_path):
     assert own is None and rec["why"].get("another wall") == 1
 
 
+def test_a_narrow_face_is_not_taken_in_across_a_line_a_third_wall_is_joined_on(tmp_path):
+    # (made one with its neighbour, the plate runs whole under the wall that stood on that line, and it hangs loose)
+    gmsh.initialize()
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        occ = gmsh.model.occ
+        a, b = occ.addRectangle(0, 0, 0, 50, 40), occ.addRectangle(50, 0, 0, 1, 40)
+        w = occ.addRectangle(50, 0, 0, 30, 40)
+        occ.rotate([(2, w)], 50, 0, 0, 0, 1, 0, -math.pi / 2)
+        occ.fragment([(2, a)], [(2, b), (2, w)])
+        occ.synchronize()
+        n = len(gmsh.model.getEntities(2))
+        gmsh.write(str(tmp_path / "in.brep"))
+    finally:
+        gmsh.finalize()
+    assert n == 3
+    own, rec = SJ.absorb_slivers(tmp_path / "in.brep", ["plate", "strip", "wall"], tmp_path / "out.brep", size_mm=5.0,
+                                 walls=dict.fromkeys(("plate", "strip", "wall"), 2.0))
+    assert own is None and rec["why"] == {"another wall is joined between them": 2}, rec
+
+
 def _spin(seconds: float) -> None:
     """Busy for `seconds` of CPU (a model step that never returns spins: an OCC loop, not a sleep - SURF-21b counts
     a bound in the child's CPU seconds)."""

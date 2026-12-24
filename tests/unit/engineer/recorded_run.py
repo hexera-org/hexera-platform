@@ -166,9 +166,7 @@ class Run:
 
         async def attempt():
             await _publisher(self.log, "geometry_admission").astage(op_id="verdict")
-            if kind.picks_engine:
-                await _publisher(self.log, "engine_select").astage(op_id="choosing")
-            else:
+            if not kind.picks_engine:
                 await _publisher(self.log, "engine_select").anote("Mesh engine: Hex mesh", op_id="pinned")
             await say.aattempt(1)
             await say.anote("Designing the mesh", op_id="designing:1")

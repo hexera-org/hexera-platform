@@ -12,6 +12,8 @@ import threading
 import time
 from pathlib import Path
 
+from meshpipeline.engineer import kept_reading as KEPT
+
 SLOW_S = 2.5
 CHATS = 50
 
@@ -100,7 +102,7 @@ def main() -> dict:
 
     def send(sid, key, text="what would you do with it?"):
         # (a worker is reading every one of these parts, and goes on reading)
-        EP._put_marker(store, sid, {"sha": "a" * 64, "state": "reading", "since": time.time(), "beat": time.time()})
+        KEPT.put_marker(store, sid, {"sha": "a" * 64, "state": "reading", "since": time.time(), "beat": time.time()})
         EC._write_owed(sid, {"key": key, "status": "thinking", "since": time.time()})     # (as EC.ask does)
         talk_order.join(sid, key)
         tasks.engineer_talk.apply_async(

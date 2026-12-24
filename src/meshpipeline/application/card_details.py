@@ -15,6 +15,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from meshpipeline.engineer import bodies as BODIES
 from meshpipeline.engineer.controls import aimed
 
 logger = logging.getLogger(__name__)
@@ -405,13 +406,14 @@ def _change_pairs(op: str, same: list[Mapping[str, Any]], of: Mapping[str, Any],
 
 
 def about(facts: Any, names: Mapping[str, str]) -> dict[str, Any]:
-    """What the card needs of the part beside its commands: the parts' own names, which of them meet (they share a face), and
+    """What the card needs of the part beside its commands: the parts' own names (before an assembly is joined, every body in the
+    user's words: the ids it has then are Opus's), which of them meet (they share a face), and
     the narrowest width measured at upload (mm; the mesher's own wall cell follows it: card_part.own_rows)."""
     facts = facts if isinstance(facts, dict) else {}
     parts = {str(p["id"]): str(p["name"]).rsplit("/", 1)[-1] for p in facts.get("parts") or []
              if isinstance(p, dict) and p.get("id") and p.get("name")}
     many = Counter(parts.values())
-    once = {k: v for k, v in parts.items() if many[v] == 1}
+    once = BODIES.said_all(facts["parts"]) if BODIES.as_drawn(facts) else {k: v for k, v in parts.items() if many[v] == 1}
     meets = dict.fromkeys(_pair(f["parts"]) for f in facts.get("faces") or [] if isinstance(f, dict) and len(f.get("parts") or []) == 2)
     narrow = facts.get("narrow_width_mm")
     return {**({"narrow_mm": float(narrow)} if isinstance(narrow, int | float) and narrow > 0 else {}), "parts": once, "names": dict(names), "meets": [list(p) for p in sorted(meets, key=lambda p: [(len(x), x) for x in p])]}

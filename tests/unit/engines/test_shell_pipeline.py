@@ -47,7 +47,7 @@ def _shell(shape, ws: Path, name: str):
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
     rec, surface = ms.extract(shape, mm_per_unit=1.0)
-    assert rec["checks"]["connected"], rec["sewn"]
+    assert rec["checks"]["no_open_edge"], rec["sewn"]
     brep = ws / f"{name}.brep"
     BRepTools.Write_s(surface, str(brep))
     mesh, applied = sa.mesh_shell(brep, rec)

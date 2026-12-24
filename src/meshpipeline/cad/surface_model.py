@@ -1048,7 +1048,7 @@ def record(reading: dict, sewn: Sewn, *, mm_per_unit: float, walls_mm: dict[str,
            "source": "surface", "surface_model": reading,
            "bodies": bodies, "pairs": pairs, "faces": roles, "mids": mids, "sewn": census,
            "surface_faces": owner,
-           "checks": {"fidelity": True, "connected": unmet == 0, "faces_accounted": True, "volume": True},
+           "checks": {"fidelity": True, "no_open_edge": unmet == 0, "faces_accounted": True, "volume": True},
            "fallback_regions": [], "complete": True, "notes": notes, "seconds": 0.0}
     return rec, ms._compound([sewn.faces[k] for k in order])
 

@@ -715,7 +715,8 @@ export const Stage = {
     r.spent+=Math.max(0,this.now()-r.t0);r.state='done';r.tEnd=this.now();
     r.dur.textContent=fmtDur(this._capped(r.spent));if(this._activeKey===r.key)this._activeKey=null;
     // made ready and then not checked (a run with no check): a step it had nothing to do in
-    if(r.key==='repair'&&r.prep&&!r.lines.size&&!r.count)r.skipped=true;
+    // (the part itself was read there: that is work of its own)
+    if(r.key==='repair'&&r.prep&&!r.lines.size&&!r.count&&!r.worked)r.skipped=true;
     this.paint(r);this._drawSaid(r);
     if(r.key==='repair'){this._repairCount(r);this._drawRepairLive();this._engineSettled();}
     this.drawLive();},

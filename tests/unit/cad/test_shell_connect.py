@@ -33,7 +33,7 @@ def written(folder, faces, open_at, body=None):
     body = body or ["Part_1"] * len(faces)
     rec = {"mids": [{"id": n, "body": b, "thickness_mm": 2.0, "area_mm2": ms._area(f), "extended": []}
                     for n, f, b in zip(names, faces, body, strict=True)],
-           "surface_faces": names, "notes": [], "checks": {"connected": False},
+           "surface_faces": names, "notes": [], "checks": {"no_open_edge": False},
            "sewn": [{"body": b, "faces": body.count(b), "open_edges": len(open_at.get(b, [])),
                      "open_at_mm": open_at.get(b, [])} for b in dict.fromkeys(body)]}
     ms._write(rec, ms._compound(faces), folder)
@@ -97,7 +97,7 @@ def test_the_surface_drawn_between_two_walls_is_sewn_in_and_told(tmp_path):
     assert {row["wall"], row["to"]} == {"Mid_1", "Mid_2"} and row["in_metal"] == 1.0
     assert row["area_mm2"] == pytest.approx(3.14159265 * (21 ** 2 - 20 ** 2), rel=1e-4)
     rec = json.loads((d / ms.RECORD_FILE).read_text())
-    assert rec["checks"]["connected"] and "surface(s) Opus drew" in rec["notes"][-1] and C.gaps(d) == []
+    assert rec["checks"]["no_open_edge"] and "surface(s) Opus drew" in rec["notes"][-1] and C.gaps(d) == []
     assert [x for m in rec["mids"] for x in m["extended"]][0]["by"] == "script"
     # (only the two far ends are open now)
     s = C._Surface(d)

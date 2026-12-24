@@ -114,10 +114,11 @@ class _Reading:
 
     def wait_for_room(self) -> None:
         from meshpipeline.application import engineer_part as EP
+        from meshpipeline.engineer import kept_reading as KEPT
         logger.info("part reading: made room, it held %.1f GB - session=%s", self.held / 1e9, self.session_id)
         told: float | None = None
         while not self.over and not self._has_room():
-            if told is None or time.monotonic() - told >= EP.BEAT_S:
+            if told is None or time.monotonic() - told >= KEPT.BEAT_S:
                 told = time.monotonic()
                 EP.waits_for_room(self.session_id, self.sha)
             time.sleep(LOOK_S)

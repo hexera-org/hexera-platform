@@ -83,6 +83,8 @@ DEFAULT_RENEW = "meshpipeline.application.lease_keeper:renew_in_database"
 DEFAULT_RECOVER = "meshpipeline.runtime.lost_worker:recover"
 #: What the keeper calls when its worker shuts down and the run has not ended in time, as "module:function" - overridable for its tests.
 DEFAULT_HAND_BACK = "meshpipeline.runtime.lost_worker:hand_back"
+#: What the keeper calls after each renewal, as "module:function": the job's mesh machines are kept with its lease (RUN-4).
+DEFAULT_HOLD = "meshpipeline.runtime.lost_worker:hold_machines"
 #: How often the keeper looks for the worker's shutdown mark: a file's existence, on a machine with seconds left.
 DRAIN_LOOK_S = 0.5
 #: The line a run that ends writes before it closes the keeper's stdin: without it, the close is a death.
@@ -177,7 +179,7 @@ def _ownership_dict(ownership) -> dict:
 
 def start(ownership, *, interval_s: float, stall_s: float = STALL_WINDOW_S,
           fresh_s: float | None = None, renew: str = DEFAULT_RENEW, recover: str = DEFAULT_RECOVER,
-          hand_back: str = DEFAULT_HAND_BACK,
+          hand_back: str = DEFAULT_HAND_BACK, hold: str = DEFAULT_HOLD,
           env: Mapping[str, str] | None = None) -> Keeper | None:
     """Start the keeper beside the running job. Never raises: without a keeper the in-process beat
     still renews the lease as it always did, and the failure is logged."""
@@ -196,7 +198,7 @@ def start(ownership, *, interval_s: float, stall_s: float = STALL_WINDOW_S,
                "fresh_s": float(fresh_s if fresh_s is not None else fresh_window(interval_s)),
                "beat_path": str(beat), "remote_path": str(remote), "progress_path": str(progress),
                "drain_marks": list(drain_marks()),
-               "renew": renew, "recover": recover, "hand_back": hand_back}
+               "renew": renew, "recover": recover, "hand_back": hand_back, "hold": hold}
         # the worker token travels on stdin, never on the command line where `ps` would show it
         proc = subprocess.Popen([sys.executable, "-m", "meshpipeline.application.lease_keeper"],
                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -337,6 +339,11 @@ def run(cfg: Mapping, stop: threading.Event, *, clock: Callable[[], float] = tim
                 logger.error("lease keeper: the lease of job %s was refused (the job is over, a newer "
                              "worker owns it, or its pipeline deadline has passed) - stopping", job)
                 return "lost"
+            try:
+                # (the step that stops the beat stops the thread that holds them too: hold_job_machines)
+                _resolve(str(cfg.get("hold") or DEFAULT_HOLD))(cfg)
+            except Exception as exc:  # noqa: BLE001 - tried again next look; the hold outlasts several
+                logger.warning("lease keeper: the machines of job %s were not held (%s) - trying again", job, exc)
             if said != "renew":
                 if now - last_life > stall and last_remote is not None:
                     logger.warning("lease keeper: job %s - the worker waits on its remote mesh (its "

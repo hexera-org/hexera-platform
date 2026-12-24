@@ -104,13 +104,56 @@ def test_the_reader_reports_stages_and_count_and_keeps_progress(tmp_path):
             t += 1.0
             r.poll(t)
     keys = [s["key"] for s in seen if "mesher_s" not in s]
-    assert keys[:3] == ["edges", "surface", "volume"] and keys[-1] == "writing"
+    assert keys[:4] == ["reading", "edges", "surface", "volume"] and keys[-1] == "writing"
     timed = [(s["key"], s["mesher_s"]) for s in seen if "mesher_s" in s]
     assert all(isinstance(v, float) for _k, v in timed)
     counted = [s for s in seen if s.get("n")]
     assert counted and counted[0]["n"] == 844947 and counted[0]["unit"] == "elements"
     kept = ML.read_progress(tmp_path)
     assert kept["stage"] == "writing" and kept["elements"] == 844947
+
+
+def test_only_the_mesh_is_a_solver_file_and_a_cad_kept_before_the_first_step_is_the_part_being_read(tmp_path):
+    """An assembly's joined CAD is written beside the build before its first edge is meshed: the run box said "Writing the solver
+    files" there, before "Meshing the edges" (23 Dec). One kept later, for a script to come, is no step."""
+    log = tmp_path / "build.log"
+    log.write_text("Info    : Writing '/tmp/x/model.brep'...\nInfo    : Done writing '/tmp/x/model.brep'\n"
+                   "Info    : Meshing 1D...\nInfo    : Writing '/run/builds/b4/script_part.brep'...\nInfo    : Meshing 2D...\n"
+                   "Info    : Writing '/run/builds/b4/mesh.msh'...\n")
+    seen: list[dict] = []
+    with mesh_progress.relaying(seen.append):
+        ML.GmshLogReader(log, now=0.0).poll(1.0)
+    assert [s["key"] for s in seen] == ["reading", "edges", "surface", "writing"]
+
+
+def test_a_join_of_bodies_has_a_name_of_its_own_before_the_first_edge(tmp_path):
+    """gmsh says nothing while it joins an assembly, minutes on some, and a build stood there without a word."""
+    import os
+
+    import gmsh
+
+    from meshpipeline.contracts import narration
+    from meshpipeline.engineer import gmsh_prep as PREP
+    log = tmp_path / "build.log"
+    gmsh.initialize(["-noenv"], interruptible=False)
+    out = os.dup(1)
+    try:
+        with open(log, "w") as fh:
+            os.dup2(fh.fileno(), 1)
+            gmsh.option.setNumber("General.Terminal", 1)
+            bodies = [gmsh.model.occ.addBox(k, 0, 0, 1, 1, 1) for k in range(3)]
+            gmsh.model.occ.synchronize()
+            PREP._fragment(gmsh, bodies, 0.0, PREP.NUMBERS)
+            gmsh.model.mesh.generate(1)
+    finally:
+        gmsh.finalize()
+        os.dup2(out, 1)
+        os.close(out)
+    seen: list[dict] = []
+    with mesh_progress.relaying(seen.append):
+        ML.GmshLogReader(log, now=0.0).poll(1.0)
+    assert [s["key"] for s in seen if "mesher_s" not in s][:2] == ["bonding", "edges"]
+    assert narration.STAGES["bonding"] == ("read", "Joining the parts where they touch")
 
 
 def test_the_stall_is_told_once_to_the_box_and_kept_for_opus(tmp_path):

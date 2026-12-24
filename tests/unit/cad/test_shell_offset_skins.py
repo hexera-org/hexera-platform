@@ -26,7 +26,7 @@ def _skins(shape):
 
 
 def _all_checks(rec: dict) -> None:
-    assert rec["checks"] == {"fidelity": True, "connected": True, "faces_accounted": True, "volume": True}, rec["checks"]
+    assert rec["checks"] == {"fidelity": True, "no_open_edge": True, "faces_accounted": True, "volume": True}, rec["checks"]
 
 
 # ------------------------------------------------------------------ SHELL-50: offset free-form skins ----

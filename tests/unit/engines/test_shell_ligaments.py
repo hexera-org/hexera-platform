@@ -58,6 +58,26 @@ def test_a_slot_beside_the_plates_edge_and_another_slot_gives_two_strips(gm, mon
     assert abs(sum(gm.model.occ.getMass(2, t) for t in tag_of) - (6000.0 - 2 * (40 * 10 + np.pi * 25))) < 1e-6 * 6000
 
 
+def test_a_strip_beside_a_line_two_faces_share_leaves_them_one_mesh(gm, monkeypatch):
+    # (the plate goes on past the line the strip ends on: cut alone, its face got a line of its own there, and a slit opened)
+    monkeypatch.setattr(SF, "LIG_FANS", False)
+    occ = gm.model.occ
+    plate, beside = occ.addRectangle(0, 0, 0, 100, 60), occ.addRectangle(-30, 0, 0, 30, 60)
+    occ.fragment([(2, plate)], [(2, beside)])
+    occ.synchronize()
+    big = max((t for _d, t in gm.model.getEntities(2)), key=lambda t: occ.getMass(2, t))
+    occ.cut([(2, big)], _slot(occ, 9, 30, 10, 50))                          # (its side 4 mm from the shared line)
+    occ.synchronize()
+    tag_of = {int(t): int(occ.getCenterOfMass(2, t)[0] < 0) for _d, t in gm.model.getEntities(2)}
+    made, why = SF.imprint_ligaments(gm, tag_of, dict.fromkeys(tag_of, 5.0))
+    assert len(made) == 1, why
+    faces = {int(t) for _d, t in gm.model.getEntities(2)}
+    assert set(tag_of) == faces and sorted(tag_of.values()) == [0, 0, 1]
+    line = [c for _d, c in gm.model.getEntities(1) if abs(gm.model.getBoundingBox(1, c)[0]) < 1e-3 and abs(gm.model.getBoundingBox(1, c)[3]) < 1e-3]
+    assert sum(occ.getMass(1, c) for c in line) == pytest.approx(60.0)
+    assert [len(gm.model.getAdjacencies(1, c)[0]) for c in line] == [2] * len(line)
+
+
 def test_a_strip_runs_on_round_the_slot_ends_with_a_square_end(gm):
     """SHMESH-173: the strip between the two slots fans round their round ends, each end a circle arc square to both
     sides, about LIG_FAN_CROSS sizes across."""

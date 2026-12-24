@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from meshpipeline.cad.occ_box import UNBOUNDED, loose_box
+from meshpipeline.cad.occ_box import UNBOUNDED, Box, loose_box
 
 #: points of B tested on A (a grid over B's parameter box, kept where they fall inside B)
 SAMPLES = 5
@@ -122,24 +122,67 @@ def _shares_edge(a, b) -> bool:
 
 def find(solid) -> list[Skin]:
     """Every skin of `solid` (see the module text). Never raises: a solid that cannot be read has none."""
+    return find_all([solid])[0]
+
+
+def find_all(solids: list) -> list[list[Skin]]:
+    """The skins of each of `solids`. Their faces are looked at on every core there is (cad/fork_map.shared), whether they are of one
+    body or of hundreds. Never raises: a solid that cannot be read has none, which is no skin opened: it is meshed as drawn."""
+    from meshpipeline.cad.fork_map import shared
+
+    bodies = [_Body(s) for s in solids]
+    faces = [_tried(lambda b=b: b.faces, []) for b in bodies]
+    places = [(k, i) for k, own in enumerate(faces) for i in range(len(own))]
+    seen: list[list] = [[] for _ in solids]
+    for (k, _i), one in zip(places, shared(lambda at: _tried(lambda: _stands(faces[at[0]][at[1]])), places, "faces looked at"), strict=True):
+        seen[k].append(one)
+    over = [(k, ib, near) for k, own in enumerate(seen) if own and None not in own for ib, near in _over(own)]
+    on = shared(lambda at: _tried(lambda: _lies_on(bodies[at[0]], at[1], at[2])), over, "faces looked at")
+    unread = {k for (k, _ib, _near), got in zip(over, on, strict=True) if got is None}
+    out: list[list[Skin]] = [[] for _ in solids]
+    for (k, ib, _near), got in zip(over, on, strict=True):
+        if got and k not in unread:
+            out[k].append(Skin(skin=ib + 1, on=got))
+    return out
+
+
+def _tried(fn, instead=None):
     try:
-        return _find(solid)
-    except Exception:  # noqa: BLE001 - no skin found is no skin opened: the part is meshed as drawn
-        return []
+        return fn()
+    except Exception:  # noqa: BLE001 - a solid that cannot be read has no skins (find_all)
+        return instead
 
 
-def _find(solid) -> list[Skin]:
+class _Body:
+    """A solid with what its faces are judged by, each measured once."""
+
+    def __init__(self, solid) -> None:
+        self.solid = solid
+        self.area = functools.cache(lambda k: _props(self.faces[k], False)[0])
+
+    @functools.cached_property
+    def faces(self) -> list:
+        return _faces(self.solid)
+
+    @functools.cached_property
+    def exact(self) -> float:
+        return _diag(self.solid)
+
+    @functools.cached_property
+    def loose(self) -> float:
+        return _across(np.array([loose_box(self.solid)]))
+
+
+def _lies_on(body: _Body, ib: int, near: list[int]) -> int:
+    """The face (1-based) among `near` that face `ib` lies on; 0 for none."""
     from OCP.BRep import BRep_Tool
     from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeVertex
     from OCP.BRepExtrema import BRepExtrema_DistShapeShape
     from OCP.ShapeAnalysis import ShapeAnalysis_Surface
 
-    faces = _faces(solid)
-    area = functools.cache(lambda k: _props(faces[k], False)[0])
-    exact = functools.cache(lambda: _diag(solid))
-    loose = _across(np.array([loose_box(solid)]))
+    fb = body.faces[ib]
 
-    def lies(fb, pts: list[tuple[float, float]], fa, diag: float) -> bool:
+    def lies(pts: list[tuple[float, float]], fa, diag: float) -> bool:
         tol = max(ON_SHARE * diag, 2.0 * max(BRep_Tool.Tolerance_s(fa), BRep_Tool.Tolerance_s(fb)))
         sb = BRep_Tool.Surface_s(fb)
         sa = ShapeAnalysis_Surface(BRep_Tool.Surface_s(fa))
@@ -157,20 +200,16 @@ def _find(solid) -> list[Skin]:
             if na is None or nb is None or sum(x * y for x, y in zip(na, nb, strict=True)) > OPPOSITE_COS:
                 return False
         return bool(pts)
-    out: list[Skin] = []
-    for ib, near in _over(faces):
-        fb = faces[ib]
-        first, pts = _samples(fb, 1), None
-        for ia in near:
-            fa = faces[ia]
-            # (the cheap looks first: one point, and the part's size as its loose box has it, which is never too small)
-            if _shares_edge(fa, fb) or not lies(fb, first, fa, loose) or area(ia) < area(ib):
-                continue
-            pts = _samples(fb) if pts is None else pts
-            if lies(fb, pts, fa, exact()):
-                out.append(Skin(skin=ib + 1, on=ia + 1))
-                break
-    return out
+    first, pts = _samples(fb, 1), None
+    for ia in near:
+        fa = body.faces[ia]
+        # (the cheap looks first: one point, and the part's size as its loose box has it, which is never too small)
+        if _shares_edge(fa, fb) or not lies(first, fa, body.loose) or body.area(ia) < body.area(ib):
+            continue
+        pts = _samples(fb) if pts is None else pts
+        if lies(pts, fa, body.exact):
+            return ia + 1
+    return 0
 
 
 def _across(boxes: np.ndarray) -> float:
@@ -179,18 +218,23 @@ def _across(boxes: np.ndarray) -> float:
     return float(np.linalg.norm(boxes[:, 3:].max(axis=0) - boxes[:, :3].min(axis=0))) if len(boxes) else 1.0
 
 
-def _over(faces: list) -> list[tuple[int, list[int]]]:
-    """For each face the others it could lie on: those in whose loose box its first sample point is. The loose box holds its
-    face for certain and costs next to nothing; the exact one of every face was 18 of the 34 s a wheel took to open."""
+def _stands(face) -> tuple[Box, tuple[float, float, float], float]:
+    """(a face's loose box, its first sample point - none of its own for a face with no point inside it -, its tolerance)."""
     from OCP.BRep import BRep_Tool
 
-    boxes = np.array([loose_box(f) for f in faces]).reshape(-1, 6)
-    at = np.full((len(faces), 3), np.nan)
-    for k, f in enumerate(faces):
-        for u, v in _samples(f, 1):
-            p = BRep_Tool.Surface_s(f).Value(u, v)
-            at[k] = p.X(), p.Y(), p.Z()
-    room = ON_SHARE * _across(boxes) + 2.0 * max(BRep_Tool.Tolerance_s(f) for f in faces)
+    at = (math.nan, math.nan, math.nan)
+    for u, v in _samples(face, 1):
+        p = BRep_Tool.Surface_s(face).Value(u, v)
+        at = p.X(), p.Y(), p.Z()
+    return loose_box(face), at, float(BRep_Tool.Tolerance_s(face))
+
+
+def _over(stands: list[tuple[Box, tuple[float, float, float], float]]) -> list[tuple[int, list[int]]]:
+    """For each face the others it could lie on: those in whose loose box its first sample point is. The loose box holds its
+    face for certain and costs next to nothing; the exact one of every face was 18 of the 34 s a wheel took to open."""
+    boxes = np.array([box for box, _at, _tol in stands]).reshape(-1, 6)
+    at = np.array([at for _box, at, _tol in stands]).reshape(-1, 3)
+    room = ON_SHARE * _across(boxes) + 2.0 * max(tol for _box, _at, tol in stands)
     order = np.argsort(at[:, 0], kind="stable")                # (a face with no point inside it comes last, and is on none)
     along = at[order, 0]
     over: dict[int, list[int]] = {}

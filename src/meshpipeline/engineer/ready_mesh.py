@@ -17,6 +17,9 @@ from typing import Any
 
 #: the mark a final check's row carries when it is said, never a reason to hold the mesh back (engines/fea_engineer)
 SAID_ONLY = "said_only"
+#: ... and the mark of one that says the mesh is not joined as the CAD is (engines/shell_loose): it is told before anything else of
+#: the mesh, and a mesh of the run without it goes out first
+NOT_JOINED = "not_joined"
 #: the run box's one line while a mesh is ready and the run goes on; "improving" is followed by Opus's own reason
 LINES = {"checking": "A mesh is ready to use. Opus is checking it",
          "improving": "A mesh is ready to use. Opus is improving it",
@@ -48,6 +51,17 @@ def ready_ids(s: Mapping[str, Any], t: Mapping[str, Any]) -> list[str]:
     """This turn's ready builds, in the order they were made."""
     builds = _m(s.get("builds"))
     return [str(b) for b in t.get("builds") or [] if ready(builds.get(b))]
+
+
+def not_joined(rec: Mapping[str, Any] | None) -> str:
+    """What of a build's mesh is not joined as the CAD is, in the sentences the user reads; "" for a joined one."""
+    return " ".join(str(_m(m).get("words")) for m in _m(rec).get("final_check") or [] if _m(m).get(NOT_JOINED))
+
+
+def goes_out(s: Mapping[str, Any], t: Mapping[str, Any]) -> str | None:
+    """Of this turn's ready builds the one to hand over: the newest that is joined as the CAD is, else the newest; None without one."""
+    ids, builds = ready_ids(s, t), _m(s.get("builds"))
+    return next((b for b in reversed(ids) if not not_joined(builds.get(b))), ids[-1] if ids else None)
 
 
 def not_measured(rec: Mapping[str, Any], lines: list[Mapping[str, Any]]) -> list[str]:
@@ -171,5 +185,5 @@ def take_back(job_id: str, *, store: Any = None) -> None:
     _store(store).delete_object(object_key=_key(job_id))
 
 
-__all__ = ["BY_BUTTON", "BY_STOP", "LINES", "SAID_ONLY", "ask", "building_of", "lines_of", "ready", "ready_ids", "row_of", "state_of",
+__all__ = ["BY_BUTTON", "BY_STOP", "LINES", "NOT_JOINED", "SAID_ONLY", "ask", "building_of", "goes_out", "lines_of", "not_joined", "ready", "ready_ids", "row_of", "state_of",
            "take_back", "taken"]

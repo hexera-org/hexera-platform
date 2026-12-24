@@ -76,8 +76,9 @@ max_mm, p95_mm, max_at_mm and max_face), each with how much of it the element si
 elements that size leave on this part's curves; whether that is good enough is yours to judge for what the user needs \
 - a finer size on that face wins it back (half the size leaves half_the_size_leaves_pct), a size the user asked for \
 stays and the report says what it costs. SHAPE FAULTS (shape_faults) are what the size does not explain: a whole \
-part with no elements, the boundary off its place, or a piece of the part missing (thick_mm: how thick the part is \
-there; elements wider than it can close it up). They come with the part, the face, the place and a close-up: this \
+part with no elements, the boundary off its place, a piece of the part missing (thick_mm: how thick the part is \
+there; elements wider than it can close it up), or, on a sheet, a line where a wall ends on another one or a wall is slit and \
+the two sides are not joined (mm: how long the line is). They come with the part, the face, the place and a close-up: this \
 mesh is not that part yet, so fix them there before anything else, and never call the mesh sound over one that is \
 left. A gap past a quarter of the element size is a bad spot ("gap to CAD") that says which of the two it is. A good \
 mesh reads as \
