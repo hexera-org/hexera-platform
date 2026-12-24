@@ -106,8 +106,8 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
     if route == "POST /api/v1/simulation/{job_id}/faces/at" {
-        // ADR-012: the face computed by the geometry service when one is deployed; Python's otherwise
-        if auth::left_to_python(req.headers()) || !crate::geometry::configured() {
+        // the face computed here (finished_face.rs); the geometry service, when deployed, only for what Rust leaves
+        if auth::left_to_python(req.headers()) {
             return to_python(req).await;
         }
         let Some(job_id) = canonical_param(&params, "job_id") else {
@@ -116,8 +116,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Reque
         return finished_face::handle(job_id, req).await;
     }
     if route == "POST /api/v1/geometry/{session_id}/check/faces/at" {
-        // ADR-012: computed by the geometry service when one is deployed; Python's otherwise
-        if auth::left_to_python(req.headers()) || !crate::geometry::configured() {
+        // the face computed here (geometry_files.rs `face_at`); the geometry service, when deployed, only for what Rust
+        // leaves
+        if auth::left_to_python(req.headers()) {
             return to_python(req).await;
         }
         let Some(session_id) = canonical_param(&params, "session_id") else {

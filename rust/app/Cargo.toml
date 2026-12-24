@@ -126,6 +126,8 @@ md-5 = "0.10"
 base64 = "0.22"
 face-reads-rs = { path = "../face-reads-rs", default-features = false }
 face-map-read = { path = "../face-map-read" }
+face-hits-rs = { path = "../face-hits-rs", default-features = false }
+body-names-rs = { path = "../body-names-rs", default-features = false }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

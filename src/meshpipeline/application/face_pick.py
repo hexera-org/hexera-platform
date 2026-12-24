@@ -6,7 +6,6 @@ highlight. On send, the picked faces are verified against the same map (an unkno
 guessed)."""
 from __future__ import annotations
 
-import base64
 import logging
 import tempfile
 import threading
@@ -24,6 +23,7 @@ from meshpipeline.application.face_reads import (  # noqa: F401 - (split out, te
     verified,
     which_map,
 )
+from meshpipeline.cad.face_hits import _b64, answer_among, answer_at  # noqa: F401 - (split out, text unchanged)
 
 logger = logging.getLogger(__name__)
 
@@ -108,25 +108,13 @@ def part_names(session_id: str) -> dict[str, str]:
         return {}
 
 
-def _b64(arr) -> str:
-    return base64.b64encode(arr.tobytes()).decode("ascii")
-
-
 def face_at(session_id: str, point_m, normal=None) -> dict | None:
     """The face under a click: {id, label, sig, highlight: {points_b64 (float32 x3, metres), tris_b64 (uint32 x3)}},
     or {"id": None} when the click is on no face. None when the session has no face map."""
-    from meshpipeline.cad import face_map as FM
-
     fm, scale = current(session_id)
     if fm is None:
         return None
-    k = FM.face_at(fm, point_m, normal, scale=scale)
-    if k is None:
-        return {"id": None}
-    pts, tris = FM.highlight(fm, k, scale=scale)
-    names = part_names(session_id) if "_Face_" in fm.names[k] else {}
-    return {"id": fm.names[k], "label": FM.label(fm, k, names), "sig": FM.signature(fm, k, scale=scale),
-            "highlight": {"points_b64": _b64(pts), "tris_b64": _b64(tris), "units": "m"}}
+    return answer_at(fm, scale, point_m, normal, lambda: part_names(session_id))
 
 
 def face_among(session_id: str, point_m, names) -> dict | None:
@@ -134,35 +122,10 @@ def face_among(session_id: str, point_m, names) -> dict | None:
     shell.json's pairs): of those faces, the one nearest the click - with no distance limit, since a mid-surface lies
     half a plate's thickness from its faces. The same answer as face_at; {"id": None} when none of the names is on the
     map; None when the session has no face map."""
-    import numpy as np
-
-    from meshpipeline.cad import face_map as FM
-
     fm, scale = current(session_id)
     if fm is None:
         return None
-    ks = [fm.names.index(str(n)) for n in names or () if str(n) in fm.names]
-    try:
-        p = np.asarray(point_m, dtype=float).reshape(3) / float(scale)
-    except (TypeError, ValueError):
-        return {"id": None}
-    if not ks or not np.all(np.isfinite(p)):
-        return {"id": None}
-    xyz = fm.xyz.astype(float)
-    best, best_d = None, float("inf")
-    for k in ks:
-        tris = fm.tris[fm.label == k]
-        if not len(tris):
-            continue
-        q = FM._closest_on_triangles(p, xyz[tris[:, 0]], xyz[tris[:, 1]], xyz[tris[:, 2]])
-        d = float(np.min(np.linalg.norm(q - p, axis=1)))
-        if d < best_d:
-            best, best_d = k, d
-    if best is None:
-        return {"id": None}
-    pts, tris = FM.highlight(fm, best, scale=scale)
-    return {"id": fm.names[best], "label": FM.label(fm, best), "sig": FM.signature(fm, best, scale=scale),
-            "highlight": {"points_b64": _b64(pts), "tris_b64": _b64(tris), "units": "m"}}
+    return answer_among(fm, scale, point_m, names)
 
 
 def verify(session_id: str, faces: list) -> tuple[list[dict], list[str]]:

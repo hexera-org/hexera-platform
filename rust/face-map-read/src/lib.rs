@@ -20,6 +20,10 @@ pub struct FaceMap {
     /// `len(xyz)`, `len(tris)`
     pub points: usize,
     pub triangles: usize,
+    /// the points (float32, the skin's metres when the map was made), the triangles' corners and their faces
+    pub xyz: Vec<[f32; 3]>,
+    pub tris: Vec<[i32; 3]>,
+    pub label: Vec<i32>,
     pub names: Vec<String>,
     pub kind: Vec<String>,
     pub radius_mm: Vec<f64>,
@@ -265,6 +269,15 @@ fn array(raw: &[u8]) -> Option<Array<'_>> {
     })
 }
 
+fn ints(a: &Array<'_>) -> Vec<i32> {
+    a.data
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| i32::from_le_bytes(*c))
+        .collect()
+}
+
 fn floats(a: &Array<'_>) -> Vec<f64> {
     a.data
         .as_chunks::<8>()
@@ -331,6 +344,18 @@ pub fn read(data: &[u8]) -> Option<FaceMap> {
     Some(FaceMap {
         points: a("xyz")?.shape[0],
         triangles: a("tris")?.shape[0],
+        xyz: a("xyz")?
+            .data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| f32::from_le_bytes(*c))
+            .collect::<Vec<_>>()
+            .as_chunks::<3>()
+            .0
+            .to_vec(),
+        tris: ints(a("tris")?).as_chunks::<3>().0.to_vec(),
+        label: ints(a("label")?),
         names: texts(a("names")?)?,
         kind: texts(a("kind")?)?,
         radius_mm: floats(a("radius_mm")?),
@@ -351,6 +376,9 @@ pub fn to_json(fm: &FaceMap) -> serde_json::Value {
     serde_json::json!({
         "points": fm.points,
         "triangles": fm.triangles,
+        "xyz": fm.xyz.iter().map(|p| p.map(f32::to_bits)).collect::<Vec<_>>(),
+        "tris": fm.tris,
+        "label": fm.label,
         "names": fm.names,
         "kind": fm.kind,
         "radius_mm": all(&fm.radius_mm),

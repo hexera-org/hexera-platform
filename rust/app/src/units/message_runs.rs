@@ -22,7 +22,7 @@ pub(super) mod opus_turn;
 pub(super) mod send_back;
 
 pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
-    if route != "POST /api/v1/chat/message" || auth::needs_python(req.headers()) {
+    if route != "POST /api/v1/chat/message" || auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     chat_message::handle(req).await

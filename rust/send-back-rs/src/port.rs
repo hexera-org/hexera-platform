@@ -82,21 +82,73 @@ pub fn send_back_lost_told(
     of_job: String,
     pressed: bool,
 ) -> Result<Value, String> {
+    words(&comment, &flags, &[], true, &mode, &of_job, pressed)
+}
+
+/// `_send_back_words(comment, flags, marks, mode=mode, of_job=of_job, marks_lost=False, pressed=pressed)` with each
+/// mark's faces as the face map tied them (`faces[i]`; [] for a mark on no face of the part).
+pub fn send_back_marks_told(
+    comment: String,
+    flags: Value,
+    faces: Value,
+    mode: String,
+    of_job: String,
+    pressed: bool,
+) -> Result<Value, String> {
+    use turn_rs::port::dicts::{iterate, py_type};
+    let not_iterable = |v: &Value| format!("TypeError: '{}' object is not iterable", py_type(v));
+    // `[MarkFaces(i, tuple(f)) for i, f in enumerate(faces, 1)]`
+    let mut marks = Vec::new();
+    for f in iterate(&faces).ok_or_else(|| not_iterable(&faces))? {
+        marks.push(iterate(&f).ok_or_else(|| not_iterable(&f))?);
+    }
+    words(&comment, &flags, &marks, false, &mode, &of_job, pressed)
+}
+
+/// `_send_back_words`: the head and the words, then a line per mark (`marks[i]`: the faces it ties, when there is one).
+fn words(
+    comment: &str,
+    flags: &Value,
+    marks: &[Vec<Value>],
+    marks_lost: bool,
+    mode: &str,
+    of_job: &str,
+    pressed: bool,
+) -> Result<Value, String> {
     use turn_rs::port::dicts::{iterate, py_type};
     use turn_rs::port::{at, general, joined, py_str};
     // `len(flags)`, then `enumerate(flags, 1)`
-    let n = match (turn_rs::port::dicts::marker(&flags), &flags) {
+    let n = match (turn_rs::port::dicts::marker(flags), flags) {
         (None, Value::String(s)) => Some(s.chars().count()),
-        _ => iterate(&flags).map(|items| items.len()),
+        _ => iterate(flags).map(|items| items.len()),
     };
     let n = n.ok_or_else(|| {
         format!(
             "TypeError: object of type '{}' has no len()",
-            py_type(&flags)
+            py_type(flags)
         )
     })?;
-    let (typed, mut lines) = head_lines(&comment, n, &mode, &of_job, pressed);
-    for (i, f) in iterate(&flags).unwrap_or_default().iter().enumerate() {
+    let (typed, mut lines) = head_lines(comment, n, mode, of_job, pressed);
+    for (i, f) in iterate(flags).unwrap_or_default().iter().enumerate() {
+        let place = match marks.get(i).filter(|m| !m.is_empty()) {
+            Some(faces) => {
+                let mut said = Vec::new();
+                for x in faces.iter().take(4) {
+                    let label = at(x, "label")?;
+                    let shown = if vocabulary_rs::port::truthy(&label) {
+                        label
+                    } else {
+                        at(x, "id")?
+                    };
+                    said.push(face_hits_rs::port::plain(&py_str(&shown)?));
+                }
+                format!("on {}", said.join(", "))
+            }
+            None if marks_lost => {
+                "not tied to a face (the upload's face list is no longer kept)".to_owned()
+            }
+            None => "on no face of the part (off it, or on a cut through it)".to_owned(),
+        };
         let mut put = Vec::new();
         let note = at(f, "note")?;
         if vocabulary_rs::port::truthy(&note) {
@@ -118,10 +170,7 @@ pub fn send_back_lost_told(
         } else {
             format!("; {}", put.join("; "))
         };
-        lines.push(format!(
-            "Mark {} not tied to a face (the upload's face list is no longer kept){tail}",
-            i + 1
-        ));
+        lines.push(format!("Mark {} {place}{tail}", i + 1));
     }
     Ok(json!({ "$tuple": [typed, lines.join("\n")] }))
 }

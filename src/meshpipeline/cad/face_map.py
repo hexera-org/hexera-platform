@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import io
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -16,14 +15,11 @@ import numpy as np
 VERSION = 1
 #: A face map larger than this is not made (a scanned body of millions of triangles): no face pick on it.
 MAX_TRIANGLES = 2_000_000
-#: How far (a share of the part's diagonal) a click may sit from a face: the viewer draws a simplified skin.
-PICK_TOL_SHARE = 0.02
 #: A face still exists at run time when its area and centre agree within these shares.
 SAME_AREA_SHARE = 0.02
 SAME_CENTRE_SHARE = 0.01
 #: A triangle-file region is flat when its triangles' normals stay within this angle of their mean.
 FLAT_DEG = 2.0
-MAX_LABEL = 80
 
 
 @dataclass
@@ -49,12 +45,26 @@ class FaceMap:
         return float(np.linalg.norm(self.xyz.max(axis=0) - self.xyz.min(axis=0)))
 
 
+from meshpipeline.cad.face_hits import (  # noqa: E402, F401 - (split out, text unchanged; kept at these names)
+    _PLAIN_KIND,
+    MAX_LABEL,
+    PICK_TOL_SHARE,
+    _closest_on_triangles,
+    _n,
+    face_at,
+    highlight,
+    label,
+    plain_label,
+    signature,
+)
+
+
 def from_surface(surface, *, kinds: list[str] | None = None, radii_mm: list[float | None] | None = None,
                  scale_to_m: float, basis: str = "cad") -> FaceMap:
     """The face map of a labelled surface in millimetres (cad/fea_features.Surface: xyz, tris, label, names)."""
     xyz = np.asarray(surface.xyz, dtype=float).reshape(-1, 3) / 1000.0
     tris = np.asarray(surface.tris, dtype=np.int64).reshape(-1, 3)
-    label = np.asarray(surface.label, dtype=np.int64).reshape(-1)
+    label = np.asarray(surface.label, dtype=np.int64).reshape(-1)  # noqa: F811 - (the module's own label is face_hits')
     names = [str(n) for n in surface.names]
     if len(tris) > MAX_TRIANGLES:
         raise ValueError(f"too many triangles for a face map ({len(tris)})")
@@ -159,139 +169,6 @@ def from_bytes(data: bytes) -> FaceMap:
                        scale_to_m=float(z["scale_to_m"]), basis=str(z["basis"]))
 
 
-# ------------------------------------------------------------------------------------- picking ----
-def _closest_on_triangles(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
-    """The closest point to p on each triangle (a, b, c), vectorised (Ericson, Real-Time Collision Detection 5.1.5)."""
-    ab, ac, ap = b - a, c - a, p - a
-    d1, d2 = np.einsum("ij,ij->i", ab, ap), np.einsum("ij,ij->i", ac, ap)
-    bp = p - b
-    d3, d4 = np.einsum("ij,ij->i", ab, bp), np.einsum("ij,ij->i", ac, bp)
-    cp = p - c
-    d5, d6 = np.einsum("ij,ij->i", ab, cp), np.einsum("ij,ij->i", ac, cp)
-    va, vb, vc = d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2
-    denom = va + vb + vc
-    with np.errstate(divide="ignore", invalid="ignore"):
-        v = np.where(denom != 0, vb / denom, 0.0)
-        w = np.where(denom != 0, vc / denom, 0.0)
-        out = a + ab * v[:, None] + ac * w[:, None]
-        # the seven regions, last wins: edges and corners override the inside
-        e_bc = (va <= 0) & (d4 - d3 >= 0) & (d5 - d6 >= 0)
-        t = np.where(e_bc, (d4 - d3) / ((d4 - d3) + (d5 - d6)), 0.0)
-        out = np.where(e_bc[:, None], b + (c - b) * t[:, None], out)
-        e_ac = (vb <= 0) & (d2 >= 0) & (d6 <= 0)
-        t = np.where(e_ac, d2 / (d2 - d6), 0.0)
-        out = np.where(e_ac[:, None], a + ac * t[:, None], out)
-        e_ab = (vc <= 0) & (d1 >= 0) & (d3 <= 0)
-        t = np.where(e_ab, d1 / (d1 - d3), 0.0)
-        out = np.where(e_ab[:, None], a + ab * t[:, None], out)
-    out = np.where(((d6 >= 0) & (d5 <= d6))[:, None], c, out)
-    out = np.where(((d3 >= 0) & (d4 <= d3))[:, None], b, out)
-    out = np.where(((d1 <= 0) & (d2 <= 0))[:, None], a, out)
-    return out
-
-
-def face_at(fm: FaceMap, point_m, normal=None, *, scale: float = 1.0) -> int | None:
-    """The index of the face a click at `point_m` (the viewer's ray hit, on the skin) lies on, or None when no face
-    is within PICK_TOL_SHARE of the part's size. `scale`: the skin's unit over the map's (a unit confirmed since).
-    `normal`: the skin's normal there; of two faces equally near (an edge), the one facing the same way wins."""
-    if not len(fm.tris):
-        return None
-    p = np.asarray(point_m, dtype=float).reshape(3) / float(scale)
-    if not np.all(np.isfinite(p)):
-        return None
-    xyz = fm.xyz.astype(float)
-    tol = PICK_TOL_SHARE * max(fm.diag_m, 1e-12)
-    a, b, c = (xyz[fm.tris[:, k]] for k in range(3))
-    lo = np.minimum(np.minimum(a, b), c) - tol
-    hi = np.maximum(np.maximum(a, b), c) + tol
-    near = np.nonzero(np.all((lo <= p) & (p <= hi), axis=1))[0]
-    if not len(near):
-        return None
-    q = _closest_on_triangles(p, a[near], b[near], c[near])
-    dist = np.linalg.norm(q - p, axis=1)
-    score = dist.copy()
-    if normal is not None:
-        n = np.asarray(normal, dtype=float).reshape(3)
-        nn = float(np.linalg.norm(n))
-        if nn > 0 and math.isfinite(nn):
-            cross = np.cross(b[near] - a[near], c[near] - a[near])
-            unit = cross / np.maximum(np.linalg.norm(cross, axis=1), 1e-300)[:, None]
-            # a face turned away from the viewer's normal costs a little distance, never a near face's win
-            score = dist + 0.1 * tol * (1.0 - np.abs(unit @ (n / nn)))
-    best = int(np.argmin(score))
-    if dist[best] > tol:
-        return None
-    return int(fm.label[near[best]])
-
-
-def _n(v: float) -> str:
-    v = float(v)
-    if v >= 100:
-        return f"{v:.0f}"
-    return f"{v:.3g}"
-
-
-def label(fm: FaceMap, k: int, names: Mapping[str, str] | None = None) -> str:
-    """The chip's words for face k: its name as a person reads it and what it is - "Face 12 · round Ø20 mm",
-    "Face 7 · flat 40 × 25 mm", "Part 2 face 5 · curved R3 mm", "Region 4 · flat 120 × 80 mm". `names`: the parts'
-    own names (id -> name): a part with a real one is said by it, as the Parts list shows it ("Block face 5", NOTE-52)."""
-    from meshpipeline.contracts.body_names import readable
-    name = fm.names[k]
-    head, sep, tail = name.rpartition("_Face_")
-    if sep:
-        who = f"{readable((names or {}).get(head)) or head.replace('_', ' ')} face {tail}"
-    else:
-        who = name.replace("_", " ")
-    kind = fm.kind[k] if k < len(fm.kind) else ""
-    r = float(fm.radius_mm[k])
-    e1, e2 = (float(x) for x in fm.extent_mm[k])
-    size = f"{_n(e1)} × {_n(e2)} mm"
-    if kind == "plane" or (not kind and bool(fm.flat[k])):
-        what = f"flat {size}"
-    elif kind == "cylinder" and math.isfinite(r):
-        what = f"round Ø{_n(2 * r)} mm"
-    elif kind == "sphere" and math.isfinite(r):
-        what = f"ball Ø{_n(2 * r)} mm"
-    elif kind == "cone":
-        what = f"tapered {size}"
-    elif kind == "torus" and math.isfinite(r):
-        what = f"rounded edge R{_n(r)} mm"
-    elif math.isfinite(r):
-        what = f"curved R{_n(r)} mm"
-    else:
-        what = f"curved {size}"
-    return f"{who} · {what}"[:MAX_LABEL]
-
-
-#: VER-mark14: the plain words for a face in a reply - "the round face, Ø6.35 mm" - never its number ("Face 27")
-_PLAIN_KIND = {"flat": "flat face", "round": "round face", "ball": "ball-shaped face", "tapered": "tapered face",
-               "rounded": "rounded edge", "curved": "curved face"}
-
-
-def plain_label(text: str) -> str:
-    """A face's label (`label`: "Face 27 · round Ø6.35 mm") in the words a reply uses: "the round face, Ø6.35 mm"
-    ("the flat face, 40 × 25 mm", "the rounded edge, R3 mm"); the label as given when it is not one of ours."""
-    s = str(text or "")
-    _who, sep, what = s.partition(" · ")
-    if not sep:
-        return s
-    word, _sp, rest = what.partition(" ")
-    if word == "rounded" and rest.startswith("edge"):
-        rest = rest[4:].strip()
-    kind = _PLAIN_KIND.get(word)
-    if not kind:
-        return s
-    return f"the {kind}, {rest}" if rest else f"the {kind}"
-
-
-def signature(fm: FaceMap, k: int, *, scale: float = 1.0) -> dict:
-    """What a run re-checks to know face k is still the face the user picked: its area, centre and normal, in the
-    skin's unit (`scale` as in face_at)."""
-    return {"area_m2": float(fm.area_m2[k]) * scale * scale,
-            "centroid_m": [float(v) * scale for v in fm.centroid_m[k]],
-            "normal": [float(v) for v in fm.normal[k]]}
-
-
 def same_face(fm: FaceMap, name: str, sig: dict, *, scale: float = 1.0) -> bool:
     """True when face `name` exists in this map with the area and centre `sig` recorded (NOTE-17: a picked face
     that changed is told, never guessed)."""
@@ -305,11 +182,3 @@ def same_face(fm: FaceMap, name: str, sig: dict, *, scale: float = 1.0) -> bool:
     if abs(mine["area_m2"] - area) > SAME_AREA_SHARE * max(area, 1e-300):
         return False
     return float(np.linalg.norm(np.asarray(mine["centroid_m"]) - cen)) <= SAME_CENTRE_SHARE * fm.diag_m * scale
-
-
-def highlight(fm: FaceMap, k: int, *, scale: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
-    """Face k's own triangles for the viewer to tint: (points float32 (n, 3) in the skin's unit, tris uint32)."""
-    sel = fm.tris[fm.label == k]
-    used, local = np.unique(sel.ravel(), return_inverse=True)
-    pts = fm.xyz[used].astype(np.float64) * scale
-    return pts.astype(np.float32), local.reshape(-1, 3).astype(np.uint32)

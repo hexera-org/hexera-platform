@@ -1,13 +1,15 @@
 {
   "unit": "src/meshpipeline/application/face_reads.py",
-  "files": 7,
-  "fingerprint": "cdf877f0d153c456",
+  "files": 9,
+  "fingerprint": "2024a5eebff44a5d",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/face_reads.py": "dcf37eb683b1c3b337dd715a1f910c223f77361baa80fb72bb3fc970eeb1de2c",
+    "src/meshpipeline/application/change_request.py": "bc4b2e56d7fa724fc3403f14dee85636f5279555f43c6b71dad0b516e22eea06",
+    "src/meshpipeline/application/face_reads.py": "ac6749e07eb3a52681071442ef33a122f9eaff995e6d8325c625419fd0ce26f8",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
-    "src/meshpipeline/cad/face_map.py": "45a9b6cc22a57ee07526b9ea4c31960368b95963ba84bb117189841bafd6db4a",
+    "src/meshpipeline/cad/face_hits.py": "ba682449c317efd66b185d1a68551453bd782161404d5d9670993240336c0f11",
+    "src/meshpipeline/cad/face_map.py": "e8d4c101dffb999fe4625fa0feb6389d1b61f6c86ab1ee3c173ae4804ba98cac",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2"
   },
@@ -28,21 +30,21 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 814,
-  "cases_hash": "7d59f73f32c8a9e2",
+  "cases": 2379,
+  "cases_hash": "adbf03761402d505",
   "coverage": {
-    "lines": 66,
-    "reached": 66,
+    "lines": 98,
+    "reached": 98,
     "files": [
       {
         "file": "src/meshpipeline/application/face_reads.py",
-        "lines": 66,
-        "reached": 66,
+        "lines": 98,
+        "reached": 98,
         "missed": ""
       }
     ]
   },
-  "generated": 814,
+  "generated": 2379,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -50,7 +52,9 @@
   "ran": [
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/change_request.py",
     "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/face_hits.py",
     "src/meshpipeline/cad/face_map.py",
     "src/meshpipeline/contracts/__init__.py",
     "src/meshpipeline/contracts/body_names.py"

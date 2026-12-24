@@ -14,7 +14,7 @@ use crate::auth;
 pub(in crate::units) mod dispute_read;
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
-    if route != "POST /api/v1/simulation/{job_id}/dispute" || auth::needs_python(req.headers()) {
+    if route != "POST /api/v1/simulation/{job_id}/dispute" || auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     // the `uuid.UUID` path parameter as FastAPI reads it: a refused one is judged by Python together with the body

@@ -21,7 +21,7 @@ Profiles:
           plan window), on routes Rust answers
   edges   the routes whose units read a key caller with care (tenant_scope's refusals of a key and its reads before
           counting, the job socket, the cancel, the card's press and change, the reading stop, the check confirmation,
-          the review's decision and re-run), each asked with the owner's plan window set one short of its rate
+          the review's decision and re-run, the chat message, the send-back, the face picks), each asked with the owner's plan window set one short of its rate
           (`plan:<owner>`, before the request) and again set at its rate: a request counted twice against the plan
           (a read before counting that counted, or a hand-over to Python after the credential was resolved that did not
           give its count back) is Python's 429 on one side only, and the window's count after each request is in the
@@ -244,6 +244,8 @@ def mask(text: str) -> str:
     text = re.sub(r"(X-Amz-(?:Date|Signature|Credential)=)[^&\"\s]+", r"\1<amz>", text)
     text = re.sub(r'("ticket": ?")[^"]+', r"\1<ticket>", text)
     text = re.sub(r"wsticket:[A-Za-z0-9_-]+", "wsticket:<ticket>", text)
+    # the key of the turn a send-back or a message queued for Opus: a fresh uuid4 on each side
+    text = re.sub(r'("engineer_reply": ?")[0-9a-f]{32}"', r'\1<turn key>"', text)
     # a build's id is its record's uuid, cut (build_ledger_record); a build made in the run has a random one
     text = re.sub(r"\bb_([0-9a-f]{12})\b", lambda mo: mo.group(0) if mo.group(1) in SEEDED_HEADS else "b_<new>", text)
     return text
@@ -516,6 +518,24 @@ def edges_cases():
     both("review-decision-bad", "POST", f"/api/v1/simulation/{J1}/review/decision", {"Authorization": rec, **js},
          json.dumps({"action": "shrug"}), rr)
     both("review-run", "POST", f"/api/v1/simulation/{J1}/review/run", {"Authorization": rec}, None, rr)
+    # the chat message, the send-back and the face picks: read before counting (peeked), then answered here or handed
+    # over (the counts given back)
+    both("chat-missing", "POST", "/api/v1/chat/message", {"Authorization": rec, **js},
+         json.dumps({"session_id": "0a5e0000-0000-4000-8000-0000000000ff", "content": "hi"}), rr)
+    both("chat-empty", "POST", "/api/v1/chat/message", {"Authorization": rec, **js}, json.dumps({"session_id": S1}), rr)
+    both("chat-words", "POST", "/api/v1/chat/message", {"Authorization": rec, **js},
+         json.dumps({"session_id": S7, "content": "make it finer near the holes"}), rr)
+    both("chat-faces-off-the-map", "POST", "/api/v1/chat/message", {"Authorization": rec, **js},
+         json.dumps({"session_id": S7, "content": "", "faces": [{"id": "Face_3", "label": "my chip"}]}), rr)
+    both("dispute-unknown", "POST", "/api/v1/simulation/0d0e0000-0000-4000-8000-0000000000ff/dispute",
+         {"Authorization": rec, **js}, json.dumps({"comment": "finer"}), rr)
+    both("dispute-empty", "POST", f"/api/v1/simulation/{J1}/dispute", {"Authorization": rec, **js}, json.dumps({}), rr)
+    both("dispute-words", "POST", f"/api/v1/simulation/{J1}/dispute", {"Authorization": rec, **js},
+         json.dumps({"comment": "finer at the fillet", "flags": [{"x": 0.0, "y": 0.0, "z": 0.0}]}), rr)
+    both("faces-at-stage", "POST", f"/api/v1/geometry/{S7}/check/faces/at", {"Authorization": rec, **js},
+         json.dumps({"point_m": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0]}), rr)
+    both("faces-at-run", "POST", f"/api/v1/simulation/{J1}/faces/at", {"Authorization": rec, **js},
+         json.dumps({"point_m": [0.0, 0.0, 0.0]}), rr)
     # the credential headers twice: counted in the last's buckets, resolved from the first
     both("twice-key-basic-stop", "POST", f"/api/v1/geometry/{S7}/check/stop", {"Authorization": [rec, basic]}, None,
          rr)

@@ -3,7 +3,7 @@
 #   skin's unit over the map's (scale_of), the picked faces read against the map (verified) and the line a send is
 #   refused with (refused); with the data wrappers rust/face-reads-rs ports.
 # Owns: FACT_KEY, OBJECT_NAME, MAX_PICKS, early_name, which_map, scale_of, verified, refused; the wrappers
-#   map_object, scale_data, dropped_data, refused_line.
+#   map_object, scale_data, dropped_data, refused_line, kept_data, tied_data.
 # Boundaries: pure - no store, no session, no clock (face_pick reads the store and calls these).
 """The face map's reads a message or a send-back makes, as data (see application/face_pick)."""
 from __future__ import annotations
@@ -119,4 +119,60 @@ def refused_line(dropped: Any) -> str:
     return refused(dropped)
 
 
-__all__ = ["dropped_data", "map_object", "refused_line", "scale_data"]
+#: what the wrappers below answer for arguments no route passes
+INVALID = "invalid"
+
+
+def _texts(v) -> bool:
+    return isinstance(v, dict) and all(type(k) is str and type(x) is str for k, x in v.items())
+
+
+def _picked(v) -> bool:
+    """Faces as a message or a mark carries them (FaceRef / DisputePickedFace dumped): {"id": text, "label": text}."""
+    return isinstance(v, list) and all(isinstance(f, dict) and set(f) == {"id", "label"} and _texts(f) for f in v)
+
+
+def kept_data(face_map: Any, scale: float, names: Any, faces: Any) -> Any:
+    """verified on a face map given as plain lists (cad/face_hits._map_of), the parts' own names (face_pick.part_names)
+    and the faces a message carries: [kept, dropped labels]. INVALID for arguments no route passes."""
+    from meshpipeline.cad.face_hits import _map_of
+
+    fm = _map_of(face_map)
+    if fm is None or not _texts(names) or not _picked(faces):
+        return INVALID
+    return list(verified(fm, scale, names, faces))
+
+
+#: a mark as DisputeFlag.model_dump(exclude_none=True) gives it: its keys and what each holds
+_FLAG = {"x": "float", "y": "float", "z": "float", "span": "float", "patch": "str", "note": "str", "normal": "three",
+         "faces": "picked", "ask": "str", "size_mm": "float"}
+
+
+def _flag(f) -> bool:
+    if not isinstance(f, dict) or not {"x", "y", "z"} <= set(f) or not set(f) <= set(_FLAG):
+        return False
+    is_ = {"float": lambda v: type(v) is float, "str": lambda v: type(v) is str, "picked": _picked,
+           "three": lambda v: isinstance(v, list) and len(v) == 3 and all(type(x) is float for x in v)}
+    return all(is_[_FLAG[k]](v) for k, v in f.items())
+
+
+def tied_data(face_map: Any, flags: Any, scale: float, span_factor: float) -> Any:
+    """api/v1/simulation._tied_marks's change_request.resolve_marks on a face map given as plain lists (None: the
+    session kept none) and marks as the routes dump them: {"marks": [{ordinal, faces, radius_m, tied}], "faces":
+    change_request.faces_of}. INVALID for arguments no route passes."""
+    from meshpipeline.application import change_request as CR
+    from meshpipeline.cad.face_hits import _map_of
+
+    fm = None
+    if face_map is not None:
+        fm = _map_of(face_map)
+        if fm is None:
+            return INVALID
+    if not isinstance(flags, list) or not all(_flag(f) for f in flags):
+        return INVALID
+    marks = CR.resolve_marks(fm, flags, scale=scale, span_factor=span_factor)
+    return {"marks": [{"ordinal": m.ordinal, "faces": [dict(f) for f in m.faces], "radius_m": m.radius_m,
+                       "tied": m.tied} for m in marks], "faces": CR.faces_of(marks)}
+
+
+__all__ = ["dropped_data", "kept_data", "map_object", "refused_line", "scale_data", "tied_data"]

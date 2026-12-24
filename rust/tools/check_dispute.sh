@@ -66,7 +66,8 @@ FK= PY= RS=
 # check wrote must not reach the next check
 trap 'kill $FK $PY $RS 2>/dev/null || true; rm -f "$DP_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 "$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/dp-fake.log" 2>&1 & FK=$!
-"$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/dp-python.log" 2>&1 & PY=$!
+# (the face pick's reference: numpy over OpenBLAS's Haswell kernel, rust/RULES.md - marks are tied through face_at)
+OPENBLAS_CORETYPE=Haswell "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/dp-python.log" 2>&1 & PY=$!
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" "$ROOT/rust/app/target/debug/run_api" >"$LOGS/dp-rust.log" 2>&1 & RS=$!
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
 for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE") 2>/dev/null && break; sleep 0.1; done
@@ -79,7 +80,7 @@ import redis
 from minio import Minio
 
 sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
-from seed_face_map import dumps, picked, seeded as seed_map  # noqa: E402
+from seed_face_map import dumps, face_map, picked, seeded_with, split_quads  # noqa: E402
 
 ROOT = os.environ["ROOT"]
 ORG_A, ORG_B = "0a000000-0000-4000-8000-000000000001", "0b000000-0000-4000-8000-000000000001"
@@ -291,9 +292,25 @@ def sb_times():
     return created, started, ended
 
 
-def a_mark(names):
-    """A mark as the screen sends it: where, how big, and what was put on it."""
+def a_mark(names, fm=None, edges=()):
+    """A mark as the screen sends it: where (now and then on the part: on a triangle, on a shared edge of two coplanar
+    faces), how big, and what was put on it."""
     f = {"x": r.choice([1.5, 0, -0.02, 12]), "y": r.uniform(-0.05, 0.05), "z": r.choice([2, 0.004])}
+    f_normal = None
+    if fm is not None and len(fm.tris) and r.random() < 0.7:
+        pts = fm.xyz.astype(float)
+        if edges and r.random() < 0.5:
+            a, b, n = r.choice(edges)
+            s = r.random()
+            p = [pts[a][k] * (1 - s) + pts[b][k] * s for k in range(3)]
+            if r.random() < 0.8:
+                f_normal = [float(x) + r.gauss(0, r.choice([0.0, 1e-9])) for x in n]
+        else:
+            t = fm.tris[r.randrange(len(fm.tris))]
+            w = [r.random() for _ in range(3)]
+            p = [sum(pts[t[i]][k] * w[i] for i in range(3)) / sum(w) + r.gauss(0, r.choice([0.0, 1e-4, 3e-3]))
+                 for k in range(3)]
+        f = {"x": float(p[0]), "y": float(p[1]), "z": float(p[2])}
     for k, pool in (("span", [0.012, 4.0, 0]), ("patch", ["", "Face_3", "Mid_2"]),
                     ("note", ["", "finer here", "  two   spaced \u3000 words ", "é ✓", "a\u0000b"]),
                     ("normal", [[0.0, 0.0, 1.0], [0, 1, 0]]), ("faces", [None, []] + [picked(r, names, most=3)] * 3),
@@ -301,13 +318,15 @@ def a_mark(names):
                     ("size_mm", [0.5, 2, 1e6, 1.25, 1000000])):
         if r.random() < 0.4:
             f[k] = r.choice(pool)
+    if f_normal is not None:
+        f["normal"] = f_normal
     return f
 
 
-def sb_body(names=()):
+def sb_body(names=(), fm=None, edges=()):
     b = {}
     if names:
-        b["flags"] = [a_mark(names) for _ in range(r.choice([1, 1, 2, 3, 21]))]
+        b["flags"] = [a_mark(names, fm, edges) for _ in range(r.choice([1, 1, 2, 3, 21]))]
     elif r.random() < 0.12:
         b["flags"] = [{"x": 1.5, "y": 0, "z": 2, **({"note": "finer here"} if r.random() < 0.5 else {})}
                       for _ in range(r.choice([1, 2]))]
@@ -495,10 +514,14 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
             check = json.loads(objs["geometry_check/scout.json"])
         except (KeyError, ValueError):
             check = None
-        check, fobjs, names, fm_what = seed_map(r, check if isinstance(check, dict) else None)
+        if r.random() < 0.4:
+            fm, names, edges = split_quads(r, r.choice([1, 3]))
+        else:
+            (fm, names), edges = face_map(r), []
+        check, fobjs, names, fm_what = seeded_with(r, check if isinstance(check, dict) else None, fm, names)
         objs["geometry_check/scout.json"] = dumps(check)
         objs.update({f"geometry_check/{k}": v for k, v in fobjs.items() if v is not None})
-        body = sb_body(names)
+        body = sb_body(names, fm, edges)
     else:
         body = sb_body()
     seeded = set(KEY.findall(" ".join(case["sb"]["objs"]) + " " + " ".join(

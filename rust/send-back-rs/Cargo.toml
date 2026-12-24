@@ -16,6 +16,7 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 turn-rs = { path = "../turn-rs", default-features = false }
 vocabulary-rs = { path = "../vocabulary-rs", default-features = false }
+face-hits-rs = { path = "../face-hits-rs", default-features = false }
 
 [features]
 python-module = ["global-allocator"]

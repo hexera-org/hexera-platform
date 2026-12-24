@@ -11,13 +11,12 @@
 //!   run's own (`_finished_parent`: not this tenant's, cancelled, not finished), the run's conversation no longer kept
 //!   on a run that is Opus's (`CHAT_GONE`, nothing asked), and on this session's conversation the send-back as a press
 //!   (send_back.rs `press_reply`: no words written in the person's name, Opus asked with the card's words told as what
-//!   was sent; its marks, when the session's face map is gone - face_map.rs `gone` - each said untied); then
+//!   was sent, its marks tied as send_back.rs ties them); then
 //!   `CR.started` with `change_of` the run it was sent on. Marks past `DISPUTE_MAX_FLAGS` are refused in plain words.
 //!
 //! Python's, decided before anything is counted or written (`foreseen`, reads only): a card's data of another shape;
 //! notes that are not a list or whose words `change_words` cannot make; a body pydantic converts or refuses, or one with
-//! marks on a session whose face map is kept or only Python reads (they are tied to the upload's faces from it,
-//! `_tied_marks`, and the faces go with Opus's turn: opus_turn.rs `ask_as` takes no faces yet); a run id not in its plain form (`uuid.UUID` reads
+//! marks on a session whose check or map only Python reads (`_tied_marks`); a run id not in its plain form (`uuid.UUID` reads
 //! it, `PressOut.change_of` converts it) or one only `uuid.UUID` reads; a run with two conversations, or whose
 //! conversation is another part's (the turn would go there), or whose part Opus does not own (the kept route's change
 //! or second look: `change_reply.written`'s model call, the operation key, the child job and its dispatch), or whose
@@ -31,7 +30,7 @@
 use serde_json::{Value, json};
 use sqlx::Row;
 
-use super::super::super::message_runs::{face_map, opus_turn, send_back};
+use super::super::super::message_runs::{opus_turn, send_back};
 use super::super::{Owner, Session, owner_of};
 use super::press_start::{self, Outcome};
 use super::{Pressing, plain_uuid};
@@ -285,8 +284,8 @@ async fn sent_back(
     if kept != sid || send_back::press_fits(sid, &sid_text).await?.is_none() {
         return Ok(Plan::Handover);
     }
-    // (`_tied_marks`: marks only when the face map is gone; a kept map ties them - Python's)
-    if !flags.is_empty() && face_map::gone(&sid_text).await? != Some(true) {
+    // (`_tied_marks`: marks tied here, by the faces they picked or where they are; what only Python ties is Python's)
+    if send_back::marks_of(&sid_text, &flags).await.is_err() {
         return Ok(Plan::Handover);
     }
     Ok(Plan::SendBack {
@@ -365,11 +364,22 @@ pub(super) async fn start(
             let Some((held, owner)) = send_back::press_fits(sid, sid_text).await? else {
                 return Ok(Outcome::Handover);
             };
-            if !flags.is_empty() && face_map::gone(sid_text).await? != Some(true) {
+            // (the marks tied once for the press, as `send_change` ties them once)
+            let Ok(marks) = send_back::marks_of(sid_text, &flags).await else {
                 return Ok(Outcome::Handover);
-            }
-            match send_back::press_reply(p, sid, &held, &owner, &comment, &flags, mode, &of_job)
-                .await
+            };
+            match send_back::press_reply(
+                p,
+                sid,
+                &held,
+                &owner,
+                &comment,
+                &flags,
+                marks.as_ref(),
+                mode,
+                &of_job,
+            )
+            .await
             {
                 Ok(reply) => json!({"reply": reply, "job_id": null, "change_of": of_job}),
                 Err(e) => {

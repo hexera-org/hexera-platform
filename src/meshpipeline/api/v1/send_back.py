@@ -1,7 +1,7 @@
 # Responsibility: WHAT A SEND-BACK SAYS (split out of api/v1/simulation.py, text unchanged): the words and facts Opus
 #   reads for a send-back on a finished run (_send_back_words) and when the run began as the person saw it (_run_start).
-# Owns: _send_back_words, _run_start, and the data wrappers send_back_told, send_back_lost_told and
-#   last_run_minutes.
+# Owns: _send_back_words, _run_start, and the data wrappers send_back_told, send_back_lost_told,
+#   send_back_marks_told and last_run_minutes.
 # Boundaries: pure - no store, no session, no clock; it reads only what it is given. api/v1/simulation imports these
 #   names back, so every caller keeps its address.
 """What a send-back on a finished run says to Opus (see api/v1/simulation._to_opus)."""
@@ -76,6 +76,15 @@ def send_back_lost_told(comment: str, flags: Any, mode: str, of_job: str, presse
     return _send_back_words(comment, flags, [], mode=mode, of_job=of_job, marks_lost=True, pressed=pressed)
 
 
+def send_back_marks_told(comment: str, flags: Any, faces: Any, mode: str, of_job: str, pressed: bool = False) -> tuple[str, str]:
+    """_send_back_words of a send-back whose marks the session's face map tied (api/v1/simulation._tied_marks): `faces`
+    holds each mark's faces ({id, label, ...}; [] for a mark on no face of the part): (the words as typed, the facts)."""
+    from meshpipeline.application.change_request import MarkFaces
+
+    marks = [MarkFaces(i, tuple(f)) for i, f in enumerate(faces, 1)]
+    return _send_back_words(comment, flags, marks, mode=mode, of_job=of_job, marks_lost=False, pressed=pressed)
+
+
 def last_run_minutes(created_us: int | None, started_us: int | None, ended_us: int | None) -> int | None:
     """DisputeOut.last_run_minutes: change_request.minutes_of(_run_start(parent), parent.ended_at) of a run whose
     created_at, started_at and ended_at are given in microseconds since the epoch (None: the column is empty)."""
@@ -88,4 +97,4 @@ def last_run_minutes(created_us: int | None, started_us: int | None, ended_us: i
     return minutes_of(_run_start(parent), parent.ended_at)
 
 
-__all__ = ["last_run_minutes", "send_back_lost_told", "send_back_told"]
+__all__ = ["last_run_minutes", "send_back_lost_told", "send_back_marks_told", "send_back_told"]

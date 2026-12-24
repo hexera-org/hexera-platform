@@ -1251,6 +1251,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "face-hits-rs"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "body-names-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+]
+
+[[package]]
 name = "face-map-read"
 version = "0.1.0"
 dependencies = [
@@ -1262,6 +1276,7 @@ dependencies = [
 name = "face-reads-rs"
 version = "0.1.0"
 dependencies = [
+ "face-hits-rs",
  "mimalloc",
  "pyo3",
  "serde",
@@ -3231,6 +3246,7 @@ dependencies = [
  "base64 0.22.1",
  "bearer-rs",
  "billing-service-rs",
+ "body-names-rs",
  "build-check-rules-rs",
  "build-details-rs",
  "build-graph-rs",
@@ -3267,6 +3283,7 @@ dependencies = [
  "engineer-owner-rs",
  "engineer-state-rs",
  "event-wire-rs",
+ "face-hits-rs",
  "face-map-read",
  "face-reads-rs",
  "fea-check-rs",
@@ -3479,6 +3496,7 @@ dependencies = [
 name = "send-back-rs"
 version = "0.1.0"
 dependencies = [
+ "face-hits-rs",
  "mimalloc",
  "pyo3",
  "serde",

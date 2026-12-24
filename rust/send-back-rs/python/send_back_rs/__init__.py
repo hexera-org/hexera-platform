@@ -156,6 +156,7 @@ def _method(name, positions, names, json_result):
 
 send_back_told = _native.send_back_told
 send_back_lost_told = _native.send_back_lost_told
+send_back_marks_told = _native.send_back_marks_told
 last_run_minutes = _native.last_run_minutes
 
-__all__ = ['send_back_told', 'send_back_lost_told', 'last_run_minutes']
+__all__ = ['send_back_told', 'send_back_lost_told', 'send_back_marks_told', 'last_run_minutes']

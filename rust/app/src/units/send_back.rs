@@ -1,8 +1,10 @@
 //! `POST /api/v1/simulation/{job_id}/dispute` on a finished run whose conversation is kept, on a part Opus owns: the
-//! send-back with words and no mark (`send_change` -> `_to_opus`), and the send-back with marks when the upload's face
-//! list is no longer kept (`_tied_marks`: no face map named, or its object gone - face_map.rs `gone`): every mark is
-//! said untied (send-back-rs `send_back_lost_told`), no face goes with the turn, and with no words typed the turn is one
-//! nobody typed (`_engineer_reply(text=told, pressed=True)`), nothing written in the person's name. The person's words (the comment as typed, stripped)
+//! send-back with words and no mark (`send_change` -> `_to_opus`), and the send-back with marks (`_tied_marks`,
+//! face_map.rs `tie`: face-reads-rs `tied_on` - each mark by the faces it picked, or by where it is through face-hits-rs's
+//! `face_at`; with no face map kept every mark is said untied, send-back-rs `send_back_lost_told`, else each by the faces
+//! it ties, `send_back_marks_told`): the faces the marks tie go with Opus's turn (`opus_turn::ask_with`) and in the
+//! answer, with the marks on no face of the part; with no words typed the turn is one nobody typed
+//! (`_engineer_reply(text=told, pressed=True)`), nothing written in the person's name. The person's words (the comment as typed, stripped)
 //! are appended to the conversation as their turn, then Opus is asked as the chat asks it (`chat._engineer_reply` ->
 //! `engineer_chat.ask`, with the send-back's facts as the turn's `told`: opus_turn.rs `ask_told` writes the early
 //! marker, the kept answer, the slot and pointer, the talk_order line and the engineer_talk Celery message), and the
@@ -11,8 +13,7 @@
 //! `last_run_minutes`); dispute_read.rs reads the run and finds the conversation; this file reads and writes.
 //!
 //! Python's, decided before anything is counted or written (`foresee`, reads only): a send-back with marks on a session
-//! whose face map is kept (they are tied to the upload's faces from it, `_tied_marks`, and the faces they tie go with
-//! Opus's turn: opus_turn.rs `ask_as` takes no faces yet), or whose check or map only Python reads; a conversation whose part Opus does not
+//! whose check or map only Python reads, or whose tied faces' signatures JSON cannot hold; a conversation whose part Opus does not
 //! own by `engineer_chat.owns` (the kept route's card and reply, `change_reply.written`'s model call, and a run recorded
 //! as Opus's on a session that reads kept: `_brief` then builds the older card); a session held by another owner of
 //! the organisation (`_card_of` reads it in the owner's own scope); messages neither a list nor falsy; words holding a
@@ -175,7 +176,7 @@ pub(in crate::units) async fn foresee(
     flags: &[Value],
 ) -> R<bool> {
     let sid_text = sid.hyphenated().to_string();
-    if !flags.is_empty() && super::face_map::gone(&sid_text).await? != Some(true) {
+    if !flags.is_empty() && super::face_map::tie(&sid_text, flags).await?.is_none() {
         return Ok(false);
     }
     let typed = py_compat::strip(comment);
@@ -184,30 +185,31 @@ pub(in crate::units) async fn foresee(
         .is_some())
 }
 
-/// `_send_back_words(comment, flags, marks, ...)` of a send-back whose marks no face map ties (none, or no face list
-/// kept: `marks_lost`): (the words as typed, the facts told).
+/// `_send_back_words(comment, flags, marks, ...)`: (the words as typed, the facts told); `marks` as `_tied_marks` tied
+/// them (none with no mark).
 fn told_of(
     comment: &str,
     flags: &[Value],
+    marks: Option<&super::face_map::Tied>,
     mode: &str,
     job_text: &str,
     pressed: bool,
 ) -> R<(String, String)> {
-    let told = if flags.is_empty() {
-        send_back_rs::port::send_back_told(
-            comment.to_owned(),
-            mode.to_owned(),
-            job_text.to_owned(),
+    let (comment, mode, job) = (comment.to_owned(), mode.to_owned(), job_text.to_owned());
+    let all = || Value::Array(flags.to_vec());
+    let told = match marks {
+        None => send_back_rs::port::send_back_told(comment, mode, job, pressed)?,
+        Some(m) if m.lost => {
+            send_back_rs::port::send_back_lost_told(comment, all(), mode, job, pressed)?
+        }
+        Some(m) => send_back_rs::port::send_back_marks_told(
+            comment,
+            all(),
+            Value::Array(m.per_mark.clone()),
+            mode,
+            job,
             pressed,
-        )?
-    } else {
-        send_back_rs::port::send_back_lost_told(
-            comment.to_owned(),
-            Value::Array(flags.to_vec()),
-            mode.to_owned(),
-            job_text.to_owned(),
-            pressed,
-        )?
+        )?,
     };
     match told
         .get("$tuple")
@@ -216,6 +218,20 @@ fn told_of(
     {
         Some([Value::String(typed), Value::String(told)]) => Ok((typed.clone(), told.clone())),
         _ => Err("_send_back_words: no (typed, told) pair".into()),
+    }
+}
+
+/// `_tied_marks(sid, flags)` for a send-back with marks (None: no mark); Err(()) when only Python ties them.
+pub(in crate::units) async fn marks_of(
+    sid_text: &str,
+    flags: &[Value],
+) -> Result<Option<super::face_map::Tied>, ()> {
+    if flags.is_empty() {
+        return Ok(None);
+    }
+    match super::face_map::tie(sid_text, flags).await {
+        Ok(Some(t)) => Ok(Some(t)),
+        _ => Err(()),
     }
 }
 
@@ -239,11 +255,14 @@ pub(in crate::units) async fn send_back(
 ) -> R<Option<Value>> {
     let sid_text = sid.hyphenated().to_string();
     let job_text = job_id.hyphenated().to_string();
-    // (`_tied_marks` read again: a face map kept since the foresight is Python's, nothing written yet)
-    if !flags.is_empty() && super::face_map::gone(&sid_text).await.ok().flatten() != Some(true) {
+    // (`_tied_marks` read again: marks only Python ties now are Python's, nothing written yet)
+    let Ok(marks) = marks_of(&sid_text, flags).await else {
         return Ok(None);
-    }
-    let (typed, told) = told_of(comment, flags, mode, &job_text, false)?;
+    };
+    let (typed, told) = told_of(comment, flags, marks.as_ref(), mode, &job_text, false)?;
+    let faces = marks
+        .as_ref()
+        .map_or_else(|| json!([]), |m| m.faces.clone());
     let minutes = send_back_rs::port::last_run_minutes(times.created, times.started, times.ended)?;
     let col = |e: sqlx::Error| e.to_string();
     let Ok(read): Result<Option<String>, _> = sqlx::query_scalar(ROW_DIGEST)
@@ -259,17 +278,17 @@ pub(in crate::units) async fn send_back(
     };
     if typed.is_empty() {
         // marks and no words: nothing written in the person's name, the turn one nobody typed (`pressed=True`)
-        let (reply, key) = turn_reply(p, sid, &sid_text, &session, &owner, &told, "", true).await?;
+        let (reply, key) =
+            turn_reply(p, sid, &sid_text, &session, &owner, &told, "", true, &faces).await?;
         let card = card_of(p, sid, &sid_text).await;
-        return Ok(Some(answer(
-            &job_text,
-            flags.len(),
-            reply,
-            &sid_text,
+        let said = Said {
+            flags: flags.len(),
+            marks: marks.as_ref(),
             minutes,
             card,
             key,
-        )));
+        };
+        return Ok(Some(answer(&job_text, reply, &sid_text, said)));
     }
     // `repo.append_message(db, session.id, "user", typed)` and the commit, under the row lock: the row the conditions
     // were read from, or nothing written
@@ -295,42 +314,62 @@ pub(in crate::units) async fn send_back(
     tx.commit().await.map_err(col)?;
     // `_engineer_reply` on the session as `_to_opus` read it (before the words were appended: the ORM object is
     // detached, its messages as first read)
-    let (reply, key) = engineer_reply(p, sid, &sid_text, &session, &owner, &typed, &told).await?;
+    let (reply, key) = turn_reply(
+        p, sid, &sid_text, &session, &owner, &typed, &told, false, &faces,
+    )
+    .await?;
     let card = card_of(p, sid, &sid_text).await;
-    Ok(Some(answer(
-        &job_text,
-        flags.len(),
-        reply,
-        &sid_text,
+    let said = Said {
+        flags: flags.len(),
+        marks: marks.as_ref(),
         minutes,
         card,
         key,
-    )))
+    };
+    Ok(Some(answer(&job_text, reply, &sid_text, said)))
 }
 
-/// `DisputeOut` of a send-back that went to Opus: no face tied, and no mark said off the part (the face list is gone,
-/// or there is no mark).
-fn answer(
-    job_text: &str,
+/// What the answer says beside the reply.
+struct Said<'a> {
     flags: usize,
-    reply: String,
-    sid_text: &str,
+    marks: Option<&'a super::face_map::Tied>,
     minutes: Option<i64>,
     card: Value,
     key: Option<String>,
-) -> Value {
+}
+
+/// `DisputeOut` of a send-back that went to Opus: the faces the marks tie (`DisputeFace`: id, label) and the marks on no
+/// face of the part (none when the face list is gone).
+fn answer(job_text: &str, reply: String, sid_text: &str, said: Said<'_>) -> Value {
+    let faces: Vec<Value> = said
+        .marks
+        .and_then(|m| m.faces.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .map(|f| {
+            let label = f
+                .get("label")
+                .filter(|l| vocabulary_rs::port::truthy(l))
+                .cloned();
+            json!({"id": f["id"], "label": label.unwrap_or_else(|| json!(""))})
+        })
+        .collect();
+    let untied = said
+        .marks
+        .filter(|m| !m.lost)
+        .map_or_else(Vec::new, |m| m.untied.clone());
     json!({
         "job_id": null,
         "dispute_of": job_text,
-        "flags": flags,
+        "flags": said.flags,
         "kind": KIND_OPUS,
         "reply": reply,
-        "faces": [],
-        "marks_not_on_the_part": [],
+        "faces": faces,
+        "marks_not_on_the_part": untied,
         "session_id": sid_text,
-        "last_run_minutes": minutes,
-        "card": card,
-        "engineer_reply": key,
+        "last_run_minutes": said.minutes,
+        "card": said.card,
+        "engineer_reply": said.key,
     })
 }
 
@@ -374,36 +413,25 @@ pub(in crate::units) async fn press_reply(
     owner: &Owner,
     comment: &str,
     flags: &[Value],
+    marks: Option<&super::face_map::Tied>,
     mode: &str,
     job_text: &str,
 ) -> R<String> {
     let sid_text = sid.hyphenated().to_string();
-    let (typed, told) = told_of(comment, flags, mode, job_text, true)?;
+    let (typed, told) = told_of(comment, flags, marks, mode, job_text, true)?;
     if !typed.is_empty() {
         return Err("send_back_told: a press carries typed words".into());
     }
-    let (reply, _) = turn_reply(p, sid, &sid_text, session, owner, &told, "", true).await?;
+    let faces = marks.map_or_else(|| json!([]), |m| m.faces.clone());
+    let (reply, _) = turn_reply(p, sid, &sid_text, session, owner, &told, "", true, &faces).await?;
     card_of(p, sid, &sid_text).await;
     Ok(reply)
 }
 
-/// `chat._engineer_reply(..., text=typed, faces=[], session=session, told=told)`: every word said so far in place of the
-/// typed ones when Opus's first plan never came, `ask` once more when the turn could not be queued, the plain line
-/// when it still could not. (reply, key).
-async fn engineer_reply(
-    p: &Principal,
-    sid: uuid::Uuid,
-    sid_text: &str,
-    session: &Session,
-    owner: &Owner,
-    typed: &str,
-    told: &str,
-) -> R<(String, Option<String>)> {
-    turn_reply(p, sid, sid_text, session, owner, typed, told, false).await
-}
-
-/// `chat._engineer_reply(..., text=text, faces=[], session=session, told=told | pressed=True)` with no run: as
-/// `engineer_reply`, the turn asked with `told` or as a press's (`opus_turn::ask_as`).
+/// `chat._engineer_reply(..., text=text, faces=faces, session=session, told=told | pressed=True)` with no run: every word
+/// said so far in place of the typed ones when Opus's first plan never came, the turn asked with `told` or as a press's
+/// with the faces the marks tie (`opus_turn::ask_with`), once more when it could not be queued, the plain line when it
+/// still could not. (reply, key).
 #[expect(clippy::too_many_arguments, reason = "_engineer_reply's own keywords")]
 async fn turn_reply(
     p: &Principal,
@@ -414,6 +442,7 @@ async fn turn_reply(
     typed: &str,
     told: &str,
     pressed: bool,
+    faces: &Value,
 ) -> R<(String, Option<String>)> {
     let mut text = typed.to_owned();
     if opus_turn::no_card_yet(session, sid_text, true).await {
@@ -428,7 +457,10 @@ async fn turn_reply(
     }
     let mut key = String::new();
     for _ in 0..2 {
-        key = opus_turn::ask_as(p, sid_text, session, owner, &text, None, told, pressed).await?;
+        key = opus_turn::ask_with(
+            p, sid_text, session, owner, &text, None, told, pressed, None, faces,
+        )
+        .await?;
         if !key.is_empty() {
             break;
         }

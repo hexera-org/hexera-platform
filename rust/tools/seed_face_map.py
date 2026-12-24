@@ -78,6 +78,30 @@ def seeded(r, check: dict | None):
     or None to delete}, the face names on the map, what was seeded). `check`: the stored check as seeded (a dict), or
     None for none."""
     fm, names = face_map(r)
+    return seeded_with(r, check, fm, names)
+
+
+def split_quads(r, n=3):
+    """(a face map of n tilted quads each split along its diagonal into two coplanar faces, its names, [(the shared
+    edge's two corner indices, the quads' normal)]): clicks on those edges are where the BLAS kernel decides."""
+    xyz, tris, label, names, edges = [], [], [], [], []
+    for q in range(n):
+        o = [r.uniform(-0.05, 0.05) for _ in range(3)]
+        u = [r.uniform(-0.03, 0.03) for _ in range(3)]
+        v = [r.uniform(-0.03, 0.03) for _ in range(3)]
+        b = len(xyz)
+        xyz += [o, [o[k] + u[k] for k in range(3)], [o[k] + u[k] + v[k] for k in range(3)], [o[k] + v[k] for k in range(3)]]
+        tris += [[b, b + 1, b + 2], [b, b + 2, b + 3]]
+        label += [2 * q, 2 * q + 1]
+        names += [f"Face_{2 * q + 1}", f"Face_{2 * q + 2}"]
+        edges.append((b, b + 2, [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]))
+    fm = FM.from_surface(_Surface([[x * 1000.0 for x in p] for p in xyz], tris, label, names),
+                         kinds=["plane"] * len(names), radii_mm=[None] * len(names), scale_to_m=0.001)
+    return fm, names, edges
+
+
+def seeded_with(r, check: dict | None, fm, names):
+    """`seeded` with the face map given."""
     data = FM.to_bytes(fm)
     what = r.choice(["kept"] * 4 + ["early"] * 3 + ["kept, object gone", "early, object gone", "none", "odd bytes",
                                                     "float64 points", "odd scale"])

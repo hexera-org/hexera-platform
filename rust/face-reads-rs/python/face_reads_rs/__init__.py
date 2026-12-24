@@ -158,5 +158,7 @@ map_object = _native.map_object
 scale_data = _native.scale_data
 dropped_data = _native.dropped_data
 refused_line = _native.refused_line
+kept_data = _native.kept_data
+tied_data = _native.tied_data
 
-__all__ = ['map_object', 'scale_data', 'dropped_data', 'refused_line']
+__all__ = ['map_object', 'scale_data', 'dropped_data', 'refused_line', 'kept_data', 'tied_data']

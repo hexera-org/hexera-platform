@@ -9,6 +9,7 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
+use super::super::message_runs::face_map;
 use crate::auth::{self, Credential};
 use crate::python_api;
 
@@ -190,24 +191,66 @@ async fn owned_job(
     Ok(row.map(|(job,)| job))
 }
 
-/// `POST /api/v1/geometry/{session_id}/check/faces/at` (`check_face_at`): the face under a click on the settled stage,
-/// computed by the geometry service (`face_pick.face_at`). The caller has checked a service is configured.
+/// `POST /api/v1/geometry/{session_id}/check/faces/at` (`check_face_at`): the face under a click on the settled stage
+/// (`face_pick.face_at`), computed here (face_map.rs `face_at`: rust/face-hits-rs over the stored map, OpenBLAS's
+/// Haswell order) whatever the geometry service. Decided before counting, for a caller whose session it is and whose
+/// run has not started: a map Rust does not read, or an answer FastAPI cannot write, goes to the geometry service when
+/// one is configured (after counting, as before), else to Python before counting.
 pub async fn face_at(session_id: uuid::Uuid, req: Request) -> Response {
     let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-        return refused(StatusCode::PAYLOAD_TOO_LARGE, "body too large");
+    let bytes = match face_map::read_body(body).await {
+        Ok(bytes) => bytes,
+        Err(whole) => return super::to_python(Request::from_parts(parts, whole)).await,
     };
     let Some((point, normal)) = face_at_body(&parts.headers, &bytes) else {
         return super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     };
+    let (Ok(point), Ok(normal)) = (
+        <[f64; 3]>::try_from(point.as_slice()),
+        normal
+            .map(|n| <[f64; 3]>::try_from(n.as_slice()))
+            .transpose(),
+    ) else {
+        return super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    };
+    let sid = session_id.hyphenated().to_string();
+    // the face, read before counting for a caller whose session it is and whose run has not started (the answer
+    // after counting uses it: the map is kept under a new token each time, never rewritten)
+    let mut hit = None;
+    if let Credential::Resolved(p) = auth::peek(&parts.headers).await
+        && let Ok(Some(None)) = owned_job(&p, session_id).await
+    {
+        match face_map::face_at(&sid, point, normal).await {
+            Ok(face_map::Hit::Python) | Err(_) => {
+                if !crate::geometry::configured() {
+                    return super::to_python(Request::from_parts(
+                        parts,
+                        axum::body::Body::from(bytes),
+                    ))
+                    .await;
+                }
+            }
+            Ok(found) => hit = Some(found),
+        }
+    }
+    let again = (
+        parts.method.clone(),
+        parts.uri.clone(),
+        parts.headers.clone(),
+        bytes,
+    );
     let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
+    // (the plan counted with: a refund gives back exactly the keys it incremented)
+    let given_back = counted.clone();
     let headers = req.headers().clone();
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&headers).await {
+    // (what the key's plan counted is given back with the transport's count when Python answers after all)
+    let (credential, plan_count) = auth::resolve_counted(&headers).await;
+    let p = match credential {
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => {
@@ -230,12 +273,37 @@ pub async fn face_at(session_id: uuid::Uuid, req: Request) -> Response {
         }
         Err(e) => return python_api::server_error("geometry_files", e),
     }
-    let args = json!({ "session_id": session_id.hyphenated().to_string(), "point_m": point, "normal": normal });
-    match crate::geometry::call("face_at", &args).await {
-        Ok(serde_json::Value::Null) => python_api::json_dumps(
+    let no_map = || {
+        python_api::json_dumps(
             StatusCode::NOT_FOUND,
             &json!({ "detail": "Faces cannot be picked on this part." }),
-        ),
+        )
+    };
+    // (read now when the session became the caller's, or its run unstarted, only after the first read)
+    let hit = match hit {
+        Some(hit) => hit,
+        None => face_map::face_at(&sid, point, normal)
+            .await
+            .unwrap_or(face_map::Hit::Python),
+    };
+    match hit {
+        face_map::Hit::Answer(found) => return python_api::json(StatusCode::OK, &found),
+        face_map::Hit::NoMap => return no_map(),
+        face_map::Hit::Python => {}
+    }
+    if !crate::geometry::configured() {
+        // nothing was written: the count is given back and Python answers
+        let (method, uri, headers, bytes) = again;
+        let mut req = Request::new(axum::body::Body::from(bytes));
+        *req.method_mut() = method;
+        *req.uri_mut() = uri;
+        *req.headers_mut() = headers;
+        auth::give_back(given_back, plan_count).await;
+        return super::to_python(req).await;
+    }
+    let args = json!({ "session_id": sid, "point_m": point, "normal": normal });
+    match crate::geometry::call("face_at", &args).await {
+        Ok(serde_json::Value::Null) => no_map(),
         Ok(found) => python_api::json(StatusCode::OK, &found),
         Err(e) => python_api::server_error("geometry_files", e),
     }

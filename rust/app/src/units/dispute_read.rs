@@ -375,7 +375,8 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
     let peeked = if empty || too_many {
         None
     } else {
-        match auth::resolve(&parts.headers).await {
+        // (a read before counting: no key stamp, no plan count)
+        match auth::peek(&parts.headers).await {
             Credential::Resolved(p) => match peek(&p, job_id, &dispute).await {
                 Ok(Peek::Python) | Err(_) => return to_python(req_back(parts, bytes)).await,
                 Ok(found) => Some(found),
@@ -398,7 +399,9 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&headers).await {
+    // (what the key's plan counted is given back with the transport's count when Python answers after all)
+    let (credential, plan_count) = auth::resolve_counted(&headers).await;
+    let p = match credential {
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => {
@@ -446,7 +449,9 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
                 "engineer_reply": null,
             }),
         ),
-        Peek::SendBack(sid, _) => sent_back(p, job_id, sid, dispute, again, given_back).await,
+        Peek::SendBack(sid, _) => {
+            sent_back(p, job_id, sid, dispute, again, (given_back, plan_count)).await
+        }
         Peek::Python => python_api::server_error("dispute_read", "a Python outcome after counting"),
     }
 }
@@ -466,7 +471,7 @@ async fn sent_back(
         axum::http::HeaderMap,
         Bytes,
     ),
-    given_back: Option<crate::rate_limit::Plan>,
+    given_back: (Option<crate::rate_limit::Plan>, auth::PlanCount),
 ) -> Response {
     let served = tokio::spawn(async move {
         // (nothing is written yet: a read that fails now is Python's to answer, the count given back)
@@ -494,7 +499,7 @@ async fn sent_back(
             *req.method_mut() = method;
             *req.uri_mut() = uri;
             *req.headers_mut() = headers;
-            crate::rate_limit::refund(given_back).await;
+            auth::give_back(given_back.0, given_back.1).await;
             to_python(req).await
         }
         Ok(Err(e)) => python_api::server_error("dispute_read", e),

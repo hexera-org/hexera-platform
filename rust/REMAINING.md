@@ -16,7 +16,7 @@ back on its hand-over after resolving.
 Never answered by Rust:
 - `POST /api/v1/chat/attachments` (not wired: application/chat_attachments.accept, PIL re-encode and pypdf text).
 
-Rust only under GS: `GET .../check`, plan-sizes, thickness, both faces/at, `builds/{n}/grid-surface`,
+Rust only under GS: `GET .../check`, plan-sizes, thickness, `builds/{n}/grid-surface`,
 `upload/direct/{id}/finalize`, `upload/step-file` (single file part; assembly `parts` stays Python), `POST .../check/retry`
 (the decision, the writes and the check served through the service: retry_decision, retry_scout, restart_naming,
 stage_check).
@@ -28,7 +28,7 @@ Partly in Rust (the main cases still handed to Python):
 - `GET .../studies/{id}` and `/graph`, `POST .../stop`: Rust bar a hook that would act (the lead's wake -> Opus turn; a
   started family's set save, versions.finish_family), a read a hook would reap again, odd worker or pool shapes, a
   non-Celery launcher.
-- `POST /api/v1/chat/message`: kept faces (opus_turn takes no faces; the refusal of faces not on the map is in Rust) and attachments; parts Opus does not own (agents/intake model
+- `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own (agents/intake model
   calls); the bookkeeping's run_check_again and queue_naming (geometry_check.run_again, the naming enqueue); a card or
   plan record that writes first.
 - `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_after_reply`'s
@@ -36,14 +36,14 @@ Partly in Rust (the main cases still handed to Python):
   back, or whose bookkeeping queues the naming or reruns the check.
 - `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own (older-route card sync),
   card_part.settle_record, stage_inputs._stage restage, a Save of `part.*` rows.
-- `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks tied to a kept face map, a kept
+- `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks on a Mid_ patch or a map Rust does not read, odd map, a kept
   route's change (change_reply.written's model call).
 - `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
   served_for_opus would redraw, user openings (geometry_check.restage).
 - `GET .../check/parts`: a reply owed to the last requirement (model call), part_cost_said, read_kept, with_faces /
   reader_asks / notes_lines.
 - `POST /api/v1/simulation/{job_id}/cancel`: see "Multi-unit chains" below.
-- `POST /api/v1/simulation/{job_id}/dispute`: marks tied to a kept face map, parts Opus does not own (kept-route card and reply,
+- `POST /api/v1/simulation/{job_id}/dispute`: marks on a Mid_ patch or a map Rust does not read, parts Opus does not own (kept-route card and reply,
   change_reply.written's model call, the child job), a colleague's session, a card that writes first.
 
 Moving at the lift: `/`, `/ui`, `/ui/{path}`, `/static/*`, `/readyz`, `/metrics`, `/openapi.json`, `/api/docs`,
@@ -111,7 +111,8 @@ Python geometry workers through (an open design item in HANDOFF.md).
 
 - (upload finalize and step-file are in Rust through the geometry service when it is configured; assembly uploads with `parts`, and multipart shapes other than one file part, stay Python's)
 - (both face picks, the stage's `.../check/faces/at` and a finished run's `/simulation/{job_id}/faces/at`, are in Rust
-  through the geometry service (ADR-012) when `GEOMETRY_SERVICE_URL` is set, Python's otherwise)
+  (face-map-read, face-hits-rs, pinned to OpenBLAS Haswell); the service, or Python without one, only for Mid_ patches,
+  maps Rust does not read and answers holding NaN, +-inf or -0)
 - `POST .../check/retry` is in Rust through the geometry service when it is configured (units/check_retry.rs); its time box
   stays on the service until check-hold-rs exposes time_boxed/retry_step. `.../check/parts` and `.../check/confirm`: partly
   in Rust (see the list above).
@@ -121,11 +122,10 @@ Python geometry workers through (an open design item in HANDOFF.md).
 Reads of stored facts only (API-NO-CAD), but through numpy: face maps loaded from stored arrays, `np.unique`
 ordering, float sums. They need careful units of their own (application/face_pick, plan_sizes.merged, wall_map).
 
-Face maps are read in Rust (face-map-read, face-reads-rs) for the chat's refusal and for marks with no map. Left:
-`face_map.label`/`signature` and turns carrying faces (they need `opus_turn`'s `ask_as`/`ask_with` to take `faces` for
-`talk_kwargs`, and chat's `accept` to carry them: `_carried_here`, `PT.after_turn(faces=True)`), and marks tied to a kept
-map. `face_at` with a normal cannot be a faithful port: Python's answer depends on the CPU's OpenBLAS kernel (ddot and
-dgemv measured); it stays on the geometry service (ADR-012).
+Face maps are read and picked in Rust (face-map-read, face-reads-rs, face-hits-rs): verify, resolve_marks, face_at and
+face_among, against a Python reference pinned to OpenBLAS Haswell. Left: Mid_ patches (they need the viewer payload's
+place index read); plan_sizes and wall_map, still on the service; setting `OPENBLAS_CORETYPE=Haswell` in the Python
+images, so Python's fallbacks agree with Rust on edge clicks (a deploy step for the owner).
 
 - (the Thickness and Sizes views are in Rust through the geometry service when it is configured; the Sizes view's
   check covers its no-plan and ownership answers only, as no seeded session holds a plan face by face; the "Your
@@ -164,10 +164,10 @@ cad 143k) stays Python by ADR-001.
   (first, or adding) and the change card's start on a part Opus owns are in Rust (units/press_start.rs, press_version.rs,
   press_study.rs, press_family.rs, press_change.rs). Python keeps a study whose read reaps a worker,
   a kept route's change press (the change run, change_reply.written's model call, the child job), a change card with marks
-  tied to a kept face map or of odd shapes, a plan whose part is not Opus's once armed,
+  on a Mid_ patch or of odd shapes, a plan whose part is not Opus's once armed,
   family payloads of odd shapes or that fail only after a write, and a launcher other than Celery.
 - `POST /api/v1/simulation/{job_id}/dispute` (the outcomes that change nothing and the send-back with words on Opus's part
-  are in Rust, and marks when the face map is gone; marks tied to a kept map wait on opus_turn taking faces, the kept routes' card and reply on the model layer). (`/review/run` is in Rust with review on and off: units/review_run.rs, the enqueue of the parked job; Python keeps a
+  are in Rust, and marks tied by a kept map or with none; the kept routes' card and reply wait on the model layer). (`/review/run` is in Rust with review on and off: units/review_run.rs, the enqueue of the parked job; Python keeps a
   non-Celery launcher, unreadable stored JSON, a non-dict payload and a held-repair check the store failed.) `/review/decision` is in Rust with review on and off
   (units/review_decision.rs, the redirect's interpreter on rust/model-inference).
 

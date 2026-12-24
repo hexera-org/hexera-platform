@@ -740,40 +740,6 @@ pub(super) async fn append_assistant(sid: uuid::Uuid, text: &str) -> R<()> {
     tx.commit().await.map_err(col)
 }
 
-/// `engineer_chat.ask` with `told` (what the app did for this message, kept in the turn's slot and the latest pointer by
-/// `turn_mine`, never in the user's words: "" for none; the send-back's facts, units/send_back.rs) and `pressed`: the
-/// turn a card's press started with no words typed (an older change card's
-/// send-back pressed on Opus's part: units/send_back.rs `press_reply`); its slot says so, and the words it carries are
-/// never kept as the answer to the last turn's question.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "engineer_chat.ask's own keywords"
-)]
-pub(in crate::units) async fn ask_as(
-    p: &Principal,
-    sid: &str,
-    session: &Session,
-    owner: &Owner,
-    text: &str,
-    ctx: Option<&Value>,
-    told: &str,
-    pressed: bool,
-) -> R<String> {
-    ask_with(
-        p,
-        sid,
-        session,
-        owner,
-        text,
-        ctx,
-        told,
-        pressed,
-        None,
-        &json!([]),
-    )
-    .await
-}
-
 /// `engineer_chat.ask` for a typed message or a press (no pictures; `ctx`: the context as kept, `clean_context`'s): the
 /// key the console polls, "" when the turn could not be queued (its slot then says failed: `_not_queued`). `running`:
 /// the run going (`running=True, job_id=...`): its id is kept in the turn's slot and the latest pointer (`turn_mine`)

@@ -124,7 +124,9 @@ def reference(data):
     except Exception as exc:  # noqa: BLE001 - Python raises: Rust must not read it
         return {"raises": type(exc).__name__}
     bits = lambda x: struct.pack(">d", float(x)).hex()  # noqa: E731
-    return {"points": int(len(fm.xyz)), "triangles": int(len(fm.tris)), "names": list(fm.names), "kind": list(fm.kind),
+    return {"points": int(len(fm.xyz)), "triangles": int(len(fm.tris)),
+            "xyz": np.ascontiguousarray(fm.xyz, dtype="<f4").reshape(-1, 3).view("<u4").tolist(),
+            "tris": fm.tris.tolist(), "label": fm.label.tolist(), "names": list(fm.names), "kind": list(fm.kind),
             "radius_mm": [bits(x) for x in fm.radius_mm], "area_m2": [bits(x) for x in fm.area_m2],
             "centroid_m": [[bits(v) for v in row] for row in fm.centroid_m],
             "normal": [[bits(v) for v in row] for row in fm.normal],

@@ -95,7 +95,14 @@ fn encoded_error(message: &str) -> Option<PyErr> {
     Python::attach(|py| {
         use pyo3::types::{PyList, PyString, PyType};
 
-        const IMPORTED_MODULES: &[&str] = &["meshpipeline.cad", "numpy", "types", "typing"];
+        const IMPORTED_MODULES: &[&str] = &[
+            "meshpipeline.application",
+            "meshpipeline.cad",
+            "meshpipeline.cad.face_hits",
+            "numpy",
+            "types",
+            "typing",
+        ];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
         /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
         /// through `json`): each imported module is imported, then `sys.modules` is read again. The
@@ -340,7 +347,14 @@ fn error(message: String) -> PyErr {
         return error;
     }
     use pyo3::exceptions as e;
-    const IMPORTED_MODULES: &[&str] = &["meshpipeline.cad", "numpy", "types", "typing"];
+    const IMPORTED_MODULES: &[&str] = &[
+        "meshpipeline.application",
+        "meshpipeline.cad",
+        "meshpipeline.cad.face_hits",
+        "numpy",
+        "types",
+        "typing",
+    ];
     const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
     /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
     /// through `json`): each imported module is imported, then `sys.modules` is read again. The
@@ -591,6 +605,61 @@ fn refused_line_py(dropped: Bound<'_, PyAny>) -> PyResult<String> {
     refused_line_inner(dropped).map_err(crate::error)
 }
 
+fn kept_data_inner(
+    face_map: Bound<'_, PyAny>,
+    scale: f64,
+    names: Bound<'_, PyAny>,
+    faces: Bound<'_, PyAny>,
+) -> Result<serde_json::Value, String> {
+    let face_map: serde_json::Value = crate::pyconv::FromPy::from_py(&face_map)?;
+    let names: serde_json::Value = crate::pyconv::FromPy::from_py(&names)?;
+    let faces: serde_json::Value = crate::pyconv::FromPy::from_py(&faces)?;
+    let out = port::kept_data(face_map, scale, names, faces)?;
+    Ok(out)
+}
+
+/// `kept_data`.
+#[pyfunction]
+#[pyo3(name = "kept_data", signature = (face_map, scale, names, faces))]
+fn kept_data_py(
+    py: Python<'_>,
+    face_map: Bound<'_, PyAny>,
+    scale: f64,
+    names: Bound<'_, PyAny>,
+    faces: Bound<'_, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    kept_data_inner(face_map, scale, names, faces)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
+fn tied_data_inner(
+    face_map: Bound<'_, PyAny>,
+    flags: Bound<'_, PyAny>,
+    scale: f64,
+    span_factor: f64,
+) -> Result<serde_json::Value, String> {
+    let face_map: serde_json::Value = crate::pyconv::FromPy::from_py(&face_map)?;
+    let flags: serde_json::Value = crate::pyconv::FromPy::from_py(&flags)?;
+    let out = port::tied_data(face_map, flags, scale, span_factor)?;
+    Ok(out)
+}
+
+/// `tied_data`.
+#[pyfunction]
+#[pyo3(name = "tied_data", signature = (face_map, flags, scale, span_factor))]
+fn tied_data_py(
+    py: Python<'_>,
+    face_map: Bound<'_, PyAny>,
+    flags: Bound<'_, PyAny>,
+    scale: f64,
+    span_factor: f64,
+) -> PyResult<Py<PyAny>> {
+    tied_data_inner(face_map, flags, scale, span_factor)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 #[cfg(feature = "python-module")]
 #[pymodule]
 #[pyo3(name = "_native")]
@@ -602,5 +671,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::scale_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::dropped_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::refused_line_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::kept_data_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::tied_data_py, m)?)?;
     Ok(())
 }
