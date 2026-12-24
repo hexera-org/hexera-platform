@@ -21,6 +21,7 @@ from tests.unit.engineer.recorded import (  # noqa: E402
     reply,
 )
 
+from meshpipeline.engineer import kept_reading as KEPT
 from meshpipeline.engineer import part_input as PI  # noqa: E402
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea  # noqa: E402
 
@@ -310,9 +311,9 @@ def test_the_part_read_when_the_check_finishes_answers_the_first_question(upload
 
     EP = upload_read.EP
     assert EP.queue_preread("s1", "u1", {"source_id": "s1"})
-    assert upload_read.queued and EP._marker(upload_read.store, "s1")["state"] == "queued"
+    assert upload_read.queued and KEPT.marker(upload_read.store, "s1")["state"] == "queued"
     assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
-    assert EP._marker(upload_read.store, "s1")["state"] == "done"
+    assert KEPT.marker(upload_read.store, "s1")["state"] == "done"
 
     monkeypatch.setattr(PI, "_scene", lambda *a, **k: (_ for _ in ()).throw(AssertionError("read again")))
     eng = Recorded([reply(("reply", {"message": ANSWER}))])
@@ -360,7 +361,7 @@ def test_a_question_asked_while_the_part_is_read_is_answered_at_once(upload_read
     import time
 
     EP = upload_read.EP
-    EP._put_marker(upload_read.store, "s1", {"sha": "a" * 64, "state": "reading", "since": time.time(),
+    KEPT.put_marker(upload_read.store, "s1", {"sha": "a" * 64, "state": "reading", "since": time.time(),
                                              "beat": time.time()})
     monkeypatch.setattr(PI, "_scene", lambda *a, **k: (_ for _ in ()).throw(AssertionError("read in the turn")))
     got, given, seconds = _ask_now(tmp_path, monkeypatch)
@@ -425,7 +426,7 @@ def test_the_basics_are_kept_and_given_before_the_rest_is_measured(upload_read, 
     def woken(sid, state):
         got[state] = EP.chat_part(tmp_path, "s1", "u1", src)
         got[state + "_scene"] = json.loads((tmp_path / "scene" / "scene.json").read_text())
-        got[state + "_mark"] = EP._marker(upload_read.store, "s1")
+        got[state + "_mark"] = KEPT.marker(upload_read.store, "s1")
         got[state + "_seen"] = len(np.load(tmp_path / "scene" / "scene.npz")["T"])
     monkeypatch.setattr("meshpipeline.application.engineer_chat.wake_reading", woken)
     EP.queue_preread("s1", "u1", src)
@@ -457,7 +458,7 @@ def test_a_reading_that_ends_after_its_basics_keeps_them(upload_read, monkeypatc
     monkeypatch.setattr("meshpipeline.application.engineer_chat.wake_reading", lambda *a: None)
     EP.queue_preread("s1", "u1", src)
     assert EP.preread(**upload_read.queued[0]) == {"state": "failed"}
-    mark = EP._marker(upload_read.store, "s1")
+    mark = KEPT.marker(upload_read.store, "s1")
     assert mark["basics"] and mark["waiting"] and mark["read_as"] == "cad" and "could not be measured" in mark["why"]
     part = EP.chat_part(tmp_path, "s1", "u1", src)
     assert part.reading["state"] == "failed" and part.reading["basics"] and part.reading["waiting"] == mark["waiting"]
@@ -557,8 +558,8 @@ def test_a_message_before_anything_was_read_starts_the_reading_and_goes_on(uploa
     assert part.reading["state"] == "running" and len(upload_read.queued) == 1
     assert EP.chat_part(tmp_path, "s1", "u1", {"source_id": "s1"}).reading["state"] == "running"
     assert len(upload_read.queued) == 1
-    EP._put_marker(upload_read.store, "s1", {"sha": "a" * 64, "state": "reading", "since": time.time() - 200,
-                                             "beat": time.time() - EP.BEAT_LOST_S - 5})
+    KEPT.put_marker(upload_read.store, "s1", {"sha": "a" * 64, "state": "reading", "since": time.time() - 200,
+                                             "beat": time.time() - KEPT.BEAT_LOST_S - 5})
     assert EP.chat_part(tmp_path, "s1", "u1", {"source_id": "s1"}).reading["state"] == "running"
     assert len(upload_read.queued) == 2
 
@@ -594,7 +595,7 @@ def test_a_unit_said_while_the_part_is_read_is_the_one_it_ends_in(upload_read, m
     EP.queue_preread("s1", "u1", {"source_id": "s1"})
     assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
     assert len(reads) == 2
-    assert EP._marker(upload_read.store, "s1")["scale_to_m"] == pytest.approx(INCH["scale_to_metres"])
+    assert KEPT.marker(upload_read.store, "s1")["scale_to_m"] == pytest.approx(INCH["scale_to_metres"])
 
 
 def test_the_same_file_again_takes_over_the_reading_of_this_owner_only(upload_read, tmp_path, monkeypatch):
@@ -613,7 +614,7 @@ def test_the_same_file_again_takes_over_the_reading_of_this_owner_only(upload_re
     monkeypatch.setattr(GR, "reuse_scout", lambda *a, **k: dict(record))
     monkeypatch.setattr(GC, "write_status", lambda *a, **k: None)
     assert GC.start_scout("s2", "u1", source=source, interpretation=None)
-    assert upload_read.queued == [] and EP._marker(upload_read.store, "s2")["state"] == "done"
+    assert upload_read.queued == [] and KEPT.marker(upload_read.store, "s2")["state"] == "done"
     here = tmp_path / "talk2"
     here.mkdir()
     assert EP.take_reading(here, "s2", "u1", source) == {"state": "done", "reused_from": "s1"}
@@ -636,9 +637,9 @@ def test_a_failed_or_older_reading_of_the_same_file_is_read_afresh(upload_read, 
     source = {"source_id": "s1", "sha256": "a" * 64}
     assert EP.queue_preread("s1", "u1", source)
     assert EP.preread(**upload_read.queued.pop()) == {"state": "done"}
-    mark = EP._marker(upload_read.store, "s1")
-    assert mark["reader"] == EP._reader() and mark["read_as"] in ("cad", "surface")
-    EP._put_marker(upload_read.store, "s1", {**mark, **was})
+    mark = KEPT.marker(upload_read.store, "s1")
+    assert mark["reader"] == KEPT.reader() and mark["read_as"] in ("cad", "surface")
+    KEPT.put_marker(upload_read.store, "s1", {**mark, **was})
     assert EP.queue_preread("s2", "u1", source)
     assert [q["session_id"] for q in upload_read.queued] == ["s2"]
 
@@ -666,13 +667,13 @@ def test_another_uploads_reading_is_not_this_parts_and_with_no_worker_the_turn_r
 
     from meshpipeline.contracts import geometry_check as CGK
     EP = upload_read.EP
-    EP._put_marker(upload_read.store, "s1", {"sha": "b" * 64, "state": "done", "since": time.time()})
+    KEPT.put_marker(upload_read.store, "s1", {"sha": "b" * 64, "state": "done", "since": time.time()})
     assert EP.take_reading(tmp_path, "s1", "u1", {"source_id": "s1"})["state"] == "running"
     assert len(upload_read.queued) == 1
     # nothing configured to run it: not queued, and the turn reads it itself
     CGK.set_engineer_preread_enqueuer(None)
     assert not EP.queue_preread("s2", "u1", {"source_id": "s1"})
-    assert EP._marker(upload_read.store, "s2")["state"] == "off"
+    assert KEPT.marker(upload_read.store, "s2")["state"] == "off"
     assert EP.take_reading(tmp_path, "s2", "u1", {"source_id": "s1"}) == {"state": "here"}
     assert EP.chat_part(tmp_path, "s2", "u1", {"source_id": "s1"}).reading == {"state": "done"}
     assert json.loads((tmp_path / "scene" / "scene.json").read_text())["faces"]
@@ -982,7 +983,7 @@ def test_a_part_whose_reading_did_not_fit_the_record_is_taken_up_again(upload_re
         (tmp_path / "scene" / "scene.npz").unlink()
         REC.repoint(tmp_path)
         if not kept:
-            upload_read.store.delete_object(object_key=EP._preread_keys("s1")[1])
+            upload_read.store.delete_object(object_key=KEPT.keys("s1")[1])
         part = EP.chat_part(tmp_path, "s1", "u1", src)
         assert part.reading["state"] == ("done" if kept else "running")
         assert (tmp_path / "scene" / "scene.npz").exists() or not kept
@@ -999,10 +1000,10 @@ def test_a_reading_whose_worker_went_away_is_started_again_by_the_page(upload_re
     assert EP.queue_preread("s1", "u1", {"source_id": "s1"}) and len(upload_read.queued) == 1
 
     def goes_away():
-        m = EP._marker(store, "s1")
-        EP._put_marker(store, "s1", {**m, "state": "reading", "since": time.time() - 500, "beat": time.time() - EP.BEAT_LOST_S - 5})
-    alive = {**EP._marker(store, "s1"), "state": "reading", "since": time.time() - 500, "beat": time.time()}
-    EP._put_marker(store, "s1", alive)
+        m = KEPT.marker(store, "s1")
+        KEPT.put_marker(store, "s1", {**m, "state": "reading", "since": time.time() - 500, "beat": time.time() - KEPT.BEAT_LOST_S - 5})
+    alive = {**KEPT.marker(store, "s1"), "state": "reading", "since": time.time() - 500, "beat": time.time()}
+    KEPT.put_marker(store, "s1", alive)
     assert CP.part_reading("s1")["seconds"] == pytest.approx(500, abs=5) and len(upload_read.queued) == 1
     for n in range(2, EP.LOST_MOST + 1):
         goes_away()
@@ -1014,23 +1015,23 @@ def test_a_reading_whose_worker_went_away_is_started_again_by_the_page(upload_re
     got = CP.part_reading("s1")
     assert got["state"] == "failed" and got["why"] == EP.LOST_WHY.format(n=EP.LOST_MOST) and len(upload_read.queued) == EP.LOST_MOST
     # a new upload of the part, or the check's end, may read it again
-    assert EP.queue_preread("s1", "u1", {"source_id": "s1"}) and EP._marker(store, "s1")["lost"] == 0
+    assert EP.queue_preread("s1", "u1", {"source_id": "s1"}) and KEPT.marker(store, "s1")["lost"] == 0
 
 
 def test_a_reading_keeps_what_starts_it_again_while_it_runs_and_not_after(upload_read, monkeypatch):
     EP, seen = upload_read.EP, []
     real = EP.talk_part
-    monkeypatch.setattr(EP, "talk_part", lambda *a, **k: (seen.append(EP._marker(upload_read.store, "s1")), real(*a, **k))[1])
+    monkeypatch.setattr(EP, "talk_part", lambda *a, **k: (seen.append(KEPT.marker(upload_read.store, "s1")), real(*a, **k))[1])
     EP.queue_preread("s1", "u1", {"source_id": "s1"})
     assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
     assert seen[0]["state"] == "reading" and (seen[0]["owner_id"], seen[0]["source"]) == ("u1", {"source_id": "s1"})
-    assert "source" not in EP._marker(upload_read.store, "s1")
+    assert "source" not in KEPT.marker(upload_read.store, "s1")
 
 
 def test_a_reading_that_waits_for_the_check_is_left_to_it(upload_read, monkeypatch):
     import time
     EP = upload_read.EP
-    m = {"sha": "a" * 64, "state": "waits_check", "since": time.time() - EP.QUEUED_LOST_S - 5, "owner_id": "u1", "source": {"source_id": "s1"}}
+    m = {"sha": "a" * 64, "state": "waits_check", "since": time.time() - KEPT.QUEUED_LOST_S - 5, "owner_id": "u1", "source": {"source_id": "s1"}}
     monkeypatch.setattr(EP, "_check_running", lambda sid: True)
     assert EP.read_again_if_lost("s1", m) == m and not upload_read.queued
     monkeypatch.setattr(EP, "_check_running", lambda sid: False)

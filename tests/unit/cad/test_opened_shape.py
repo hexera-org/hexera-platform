@@ -63,6 +63,26 @@ def _model(cad, scene=None):
         gmsh.finalize()
 
 
+@pytest.mark.parametrize("scene", [None, OWN])
+def test_a_part_of_one_body_keeps_the_name_the_file_gives_it(tmp_path, scene):
+    """The reading takes a join's names off every body and puts the file's back: of one body it had kept none (24 Dec)."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.STEPCAFControl import STEPCAFControl_Writer
+    from OCP.TCollection import TCollection_ExtendedString
+    from OCP.TDataStd import TDataStd_Name
+    from OCP.TDocStd import TDocStd_Document
+    from OCP.XCAFDoc import XCAFDoc_DocumentTool
+
+    document = TDocStd_Document(TCollection_ExtendedString("part"))
+    label = XCAFDoc_DocumentTool.ShapeTool_s(document.Main()).AddShape(BRepPrimAPI_MakeBox(60, 40, 5).Shape(), False)
+    TDataStd_Name.Set_s(label, TCollection_ExtendedString("Lever arm"))
+    writer = STEPCAFControl_Writer()
+    assert writer.Transfer(document)
+    writer.Write(str(tmp_path / "one.step"))
+    path, _shape = PI.opened(tmp_path / "one.step", tmp_path / "work")
+    assert [n.split("/")[-1] for n in _model(path, scene)[2]] == ["Lever arm"]
+
+
 @pytest.mark.parametrize("unit", ["MM", "INCH"])
 def test_the_kept_shape_gives_the_numbers_the_places_and_the_names_of_the_file(tmp_path, unit):
     cad = _assembly(tmp_path / "asm.step", unit)

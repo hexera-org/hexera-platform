@@ -19,7 +19,8 @@ STATUS_MAX = 110
 _NUMBERS = {"type": "array", "items": {"type": "number"}}
 #: A PLACE IS A NAME OR A REGION (a string or an object: the one field here that is truly both)
 _PLACE = {"anyOf": [
-    {"type": "string", "description": "a part 'P3', a face 'F12', an edge 'E7', or 'all'"},
+    {"type": "string", "description": "a part 'P3', a face 'F12', an edge 'E7', or 'all'; while an assembly is still being joined, "
+                                      "a body of the file 'body7'"},
     {"type": "object", "description": "a region in mm, ONE of its keys (a cone: r1 at the first end, r2 at the second, "
                                       "0 at a tip)",
      "properties": {"box": {**_NUMBERS, "description": "[xmin, ymin, zmin, xmax, ymax, zmax]"},
@@ -27,7 +28,8 @@ _PLACE = {"anyOf": [
                     "point": {**_NUMBERS, "description": "[x, y, z], with radius_mm"},
                     "radius_mm": {"type": "number"},
                     "cylinder": {**_NUMBERS, "description": "[x1, y1, z1, x2, y2, z2, r]"},
-                    "cone": {**_NUMBERS, "description": "[x1, y1, z1, x2, y2, z2, r1, r2]"}}}],
+                    "cone": {**_NUMBERS, "description": "[x1, y1, z1, x2, y2, z2, r1, r2]"},
+                    "called": {"type": "string", "description": "no region: every part the file gives this name (all screws of one kind)"}}}],
     "description": "a part 'P3', a face 'F12', an edge 'E7', 'all', or a region in mm: {'box': [xmin,ymin,zmin,xmax,"
                    "ymax,zmax]} | {'sphere': [x,y,z,r]} | {'point': [x,y,z], 'radius_mm': r} | {'cylinder': "
                    "[x1,y1,z1,x2,y2,z2,r]} | {'cone': [x1,y1,z1,x2,y2,z2,r1,r2]}"}
@@ -118,11 +120,12 @@ _VIEW = {"anyOf": [
      "required": ["why"]}]}
 
 LOOK = [
-    _tool("look_parts", "The part list: every part's number, name, size, position, volume, what it touches, and "
-          "where it sits on the user's screen (x -1 left .. +1 right, y -1 bottom .. +1 top, depth 0 near .. 1 far).",
+    _tool("look_parts", "The part list: every part's number, name, size, position, volume, what it touches, the part next "
+          "to it across a gap with the gap's width, and where it sits on the user's screen (x -1 left .. +1 right, y -1 bottom .. +1 top, depth 0 near .. 1 far).",
           {"camera": _CAMERA}, [], {"camera": "user"}),
     _tool("look_faces_edges", "Faces and edges: kind (Plane, Cylinder, BSpline...), area or length, radius, width, "
-          "thickness, the wedge angle at an edge, neighbours, owning parts, and where each sits on screen. Give "
+          "thickness, the open space over it to the next wall and whose face that is, the wedge angle at an edge, neighbours, "
+          "owning parts, and where each sits on screen. Give "
           "`of` (parts/faces/edges) or `near` (a point and radius).",
           {"of": {"type": "array", "items": {"type": "string"}},
            "near": {"type": "object", "properties": {"point": {"type": "array", "items": {"type": "number"}},

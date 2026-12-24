@@ -300,6 +300,10 @@ class ClaimingMeshExecutor:
         fn = getattr(self._inner, "ask_for_job", None)
         return str(fn(job_id, session_id)) if fn is not None else ""
 
+    def machine_replaced(self, job_id: str) -> str:
+        fn = getattr(self._inner, "machine_replaced", None)
+        return str(fn(job_id)) if fn is not None else ""
+
     def ready_machine(self, job_id: str) -> str:
         fn = getattr(self._inner, "ready_machine", None)
         return str(fn(job_id)) if fn is not None else ""

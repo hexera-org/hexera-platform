@@ -589,6 +589,8 @@ def _held_vm(name: str, holder: str, machine: str, *, meta: dict, timeout: int,
                 delete_vm(_ref(other), why=f"its job's next run is on a {machine}")
     vm = taken or describe_vm(name)
     if vm is None:
+        if had(holder) == machine:
+            _replaced.add(str(holder))
         return None, True
     up = str(vm.get("status") or "") in LIVE
     done, idle_s = _last_run(vm) if up else (True, None)
@@ -1102,6 +1104,7 @@ def adopt_session_vm(job_id: str, session_id: str) -> str:
                     out = _machine_of(vm)
                     if _says_ready(vm):
                         _had[str(job_id)] = out
+                    _given.add(str(job_id))
                     logger.warning("job %s takes the %s VM made ready for its conversation (%s, RUN-20)", job_id, out,
                                    vm.get("name"))
                     continue
@@ -1123,7 +1126,7 @@ def ask_for_job_vm(job_id: str, session_id: str, machines: tuple[str, ...]) -> s
     name = instance_name("", machines[0], warm_holder(session_id))
     vm = describe_vm(name)
     if _job_of(vm) and str((vm or {}).get("status") or "") in LIVE:
-        return ""
+        return _machine_of(vm) if vm and _job_of(vm) == label else ""
     if vm is not None:
         if str(vm.get("status") or "") in LIVE and (took := adopt_session_vm(job_id, session_id)):
             return took
@@ -1136,6 +1139,9 @@ def ask_for_job_vm(job_id: str, session_id: str, machines: tuple[str, ...]) -> s
         return adopt_session_vm(job_id, session_id)
     if what == "started":
         logger.warning("job %s found no VM of its conversation and has a %s starting (%s, RUN-20)", job_id, machine, name)
+        if str(job_id) in _given:
+            _replaced.add(str(job_id))
+        _given.add(str(job_id))
     return machine          # (not known whether it started: nothing is said of it, and a build finds it if it did)
 
 
@@ -1151,6 +1157,19 @@ def _says_ready(vm: dict) -> bool:
 
 #: the machine type a job of this worker had up last: when it is gone, the job's next run asks for the same again (had)
 _had: dict[str, str] = {}
+
+
+#: the jobs of this worker that were given a machine, up or still starting, and those whose machine is gone with a new one asked
+#: for in its place, until that is told (replaced)
+_given: set[str] = set()
+_replaced: set[str] = set()
+
+
+def replaced(job_id: str) -> bool:
+    """The machine this job was given is gone, and another is started in its place: said once a loss."""
+    out = str(job_id) in _replaced
+    _replaced.discard(str(job_id))
+    return out
 
 
 def had(job_id: str) -> str:
@@ -1261,6 +1280,8 @@ def release_job_vms(holder: str, *, why: str = "its job has ended") -> int:
     label = job_label(holder)
     _HELD.discard(holder)
     _had.pop(str(holder), None)
+    _given.discard(str(holder))
+    _replaced.discard(str(holder))
     mine = [vm for vm in list_vms() if (vm.get("labels") or {}).get("job") == label]
     back = [vm.get("name") for vm in mine if _give_back(vm)]
     if back:

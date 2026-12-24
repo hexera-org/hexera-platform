@@ -344,3 +344,32 @@ def test_a_line_along_a_thin_round_wall_goes_to_its_far_end(occ, wider):
     ends = [f for f in GF.scene_facts(gmsh)[0]["faces"] if f["parts"] == [f"P{pipe[0][1]}"] and f["kind"] == "Plane"]
     end = min(ends, key=lambda f: f["area_mm2"])
     assert len(ends) == 2 and end["thickness_mm"] == end["thinnest_mm"] == pytest.approx(12)
+
+
+def test_a_face_the_kernel_cannot_follow_a_line_to_leaves_the_walls_of_all_faces_measured(monkeypatch):
+    """One face of a nozzle's 2,584 made the kernel give up on every line to it, and no wall of the part was measured at all."""
+    from meshpipeline.engineer import gmsh_facts as GF
+    from meshpipeline.engineer import kernel_drawing as KD
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        outer, inner = gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 50, 10), gmsh.model.occ.addCylinder(0, 0, 0, 0, 0, 50, 8)
+        gmsh.model.occ.cut([(3, outer)], [(3, inner)])
+        gmsh.model.occ.synchronize()
+        round_ = [t for _d, t in gmsh.model.getEntities(2) if gmsh.model.getType(2, t) == "Cylinder"]
+
+        class Gone:
+            def Perform(self, *_a):
+                raise RuntimeError("Standard_NullObject")
+
+        def draw(*a, **k):
+            got = drawn(*a, **k)
+            got._lines[round_[0]] = Gone()
+            return got
+        drawn = KD.draw
+        monkeypatch.setattr(KD, "draw", draw)
+        facts, _arrays = GF.scene_facts(gmsh)
+    finally:
+        gmsh.finalize()
+    walls = {f["tag"]: f["thickness_mm"] for f in facts["faces"]}
+    assert walls[round_[0]] == pytest.approx(2.0, abs=0.1) and walls[round_[1]] == pytest.approx(2.0, abs=0.1)

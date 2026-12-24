@@ -288,3 +288,42 @@ def test_every_kind_of_size_the_fea_code_makes_reaches_a_script_as_it_was(pair):
             assert np.isfinite(asked).all() and np.allclose(got, np.minimum(asked, 1e22), rtol=1e-6), kind
     finally:
         gmsh.finalize()
+
+
+def test_the_finer_places_of_a_bent_face_reach_a_script_too(tmp_path):
+    # they are measured from points that are on the model no more: a script was told no size at all of a part with such a face
+    import gmsh
+    import numpy as np
+
+    from meshpipeline.engineer import gmsh_facts as GF
+    from meshpipeline.engineer import gmsh_sizes as SIZES
+    from meshpipeline.sandbox.picture_lib import part_sizes as PS
+    from meshpipeline.sandbox.picture_lib.script_room import Tags, numbers
+    part, X = tmp_path / "cone.brep", np.random.default_rng(4).uniform((-3, -3, 0), (3, 3, 60), (300, 3))
+    gmsh.initialize(["-noenv"], interruptible=False)
+    try:
+        gmsh.option.setNumber("General.Terminal", 0)
+        gmsh.model.add("one")
+        gmsh.model.occ.addCone(0, 0, 0, 0, 0, 60, 30, 1.0)
+        gmsh.model.occ.synchronize()
+        gmsh.write(str(part))
+        facts, _arrays = GF.scene_facts(gmsh)
+        gmsh.model.mesh.clear()
+        ents, place = numbers(gmsh)
+        sizer = SIZES.Sizer(gmsh, facts)
+        top = sizer.run([{"id": "C1", "op": "size", "where": ["all"], "size_mm": 6.0}])
+        assert sizer.bent_rows
+        told = json.loads(json.dumps(PS.written(gmsh, top)))
+        assert not told["why"], told["why"]
+        # (the part's own size speaks on the part alone, not at a bare point)
+        asked = np.minimum(PS.field_at(gmsh, top, X), 6.0)
+        assert asked.min() < 1.5 and asked.max() > 5.0                # (fine at the tip, and not from end to end)
+        sizes = PS.Sizes(gmsh, told, str(part), ents, place, Tags)
+        assert np.allclose(sizes.size(X, on="P1"), asked, rtol=1e-4)
+        gmsh.model.mesh.field.setAsBackgroundMesh(top)
+        had = gmsh.model.getEntities()
+        sizes.use()
+        again = np.minimum(PS.field_at(gmsh, int(gmsh.model.mesh.field.list()[-1]), X), 6.0)
+        assert gmsh.model.getEntities() == had and np.allclose(again, asked, rtol=1e-4)
+    finally:
+        gmsh.finalize()

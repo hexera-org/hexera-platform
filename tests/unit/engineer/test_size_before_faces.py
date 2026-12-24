@@ -75,7 +75,7 @@ def test_the_size_comes_before_the_faces_when_those_take_long(bar, tmp_path, mon
         seen.append((Scene(folder / "scene.json"), (tmp_path / "scene" / GF.STEP).read_text()))
         return split(*a)
     monkeypatch.setattr(GF, "_split_once", slow)
-    monkeypatch.setattr(GF, "FACES_FIRST_S", 0.0)
+    monkeypatch.setattr(GF, "FIRST_CARD_S", 0.0)
     (tmp_path / "scene").mkdir()
     R._scene({"cad": str(bar), "unit_to_mm": 1.0, "out": str(tmp_path / "scene"), "part": {"read_as": "surface", "reading": ""}})
     (early, step), whole = seen[0], Scene(tmp_path / "scene" / "scene.json")

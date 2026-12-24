@@ -94,7 +94,7 @@ def test_every_element_outside_the_area_is_the_one_it_was(built, finer):
 
 
 def test_the_mesh_is_closed_and_its_new_surface_and_edges_are_on_the_cad(built, finer):
-    route, _run = built
+    route, run = built
     _r, out = finer
     w = LW.Whole.of(MshFile.read(out / "mesh.msh"), {})
     assert LW.closed(w) == "" and len(np.unique(w.ids)) == len(w.ids)
@@ -103,7 +103,7 @@ def test_the_mesh_is_closed_and_its_new_surface_and_edges_are_on_the_cad(built, 
     assert LW.closed(holed) and LW.closed(holed, w)
     assert LW.closed(holed, holed) == ""            # (a fault the base had is not this change's)
     gmsh.model.add("check")
-    GF.load(gmsh, route.cad)
+    GF.load(gmsh, route.cad, scene=run / "scene" / "scene.json")       # (numbered as the build was)
     try:
         for b in w.msh.elements:
             if b.dim not in (1, 2) or not len(b.rows):

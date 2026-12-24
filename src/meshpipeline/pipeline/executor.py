@@ -936,7 +936,8 @@ async def _judge(state: PipelineState) -> dict:
                     # + solve the FV pressure-Poisson operator; gmsh returns None
                     # because its SICN>0 gate already IS its solvability guarantee.
                     _solv = get_engine(state.get("engine", "")).check_solvability
-                    await _pub.anote("Trying a solver run on it", op_id=f"solvability:{_n}")
+                    if _DC.has_trial_solve(str(state.get("engine") or "")):     # (never said of a mesh nothing is tried on)
+                        await _pub.anote("Trying a solver run on it", op_id=f"solvability:{_n}")
                     # (made before Opus delivered this very mesh: its kept answer is taken, by the mesh's content)
                     _result = await asyncio.to_thread(
                         _DC.trial_solve, Path(workspace), _solv, metrics=solvability_metrics,

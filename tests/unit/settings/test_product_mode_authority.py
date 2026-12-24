@@ -55,6 +55,8 @@ LIBRARY_CONTRACTS = {
     # Forwards the parent's environment to the CRS child (runtime/crs_child.py), plus that run's own
     # event-log path - a per-run argument, not a developer setting. It obeys no setting from it.
     "cad/repair/engine.py",
+    # Writes TMPDIR in a forked child, so that what a native library leaves goes with the child's own folder. It reads none.
+    "cad/fork_map.py",
 }
 
 

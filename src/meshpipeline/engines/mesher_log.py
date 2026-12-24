@@ -15,10 +15,12 @@ from pathlib import Path
 from typing import Any
 
 #: gmsh's own stage lines (General.Terminal 1 writes them to the build log) -> the narration stage key
-#: (contracts/narration.STAGES). Checked in order; the first match wins.
+#: (contracts/narration.STAGES). Checked in order; the first match wins. ONLY WHAT SAYS IT IS THAT STEP: every file gmsh wrote was
+#: once "the solver files", and an assembly stood under that name before its first edge was meshed (23 Dec).
 STAGE_LINES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"Meshing order \d"), "curving"),
     (re.compile(r"Optimizing high-order mesh|HighOrder|high-order optimi", re.I), "curving"),
+    (re.compile(r"Joining \d+ bodies"), "bonding"),
     (re.compile(r"Meshing 1D"), "edges"),
     (re.compile(r"Meshing 2D"), "surface"),
     (re.compile(r"Meshing 3D"), "volume"),
@@ -28,6 +30,10 @@ STAGE_LINES: tuple[tuple[re.Pattern[str], str], ...] = (
     # (the finished mesh's own files. A build writes other ones on its way: the CAD for a program beside it, a surface it keeps)
     (re.compile(r"Writing '(?:[^']*/)?mesh\.\w+'"), "writing"),
 )
+#: gmsh opening the CAD, or keeping it beside the build: the part is being read - before any other step alone, as later ones
+#: keep the CAD again for a script to come
+CAD_LINE = re.compile(r"(?:Reading|Writing) '[^']*\.(?:brep|xao|step|stp|iges|igs)'", re.I)
+READING = "reading"
 #: gmsh's count lines: "803457 tetrahedra created in 3.2 sec", "Meshing 3D ... 123 elements", "It. 500 - 500 nodes created"
 #: (only a "created" count: the optimiser's quality table lines "0.00 < quality < 0.10 : 12 elements" are buckets)
 _TETS = re.compile(r"(\d[\d,]*)\s+(?:tetrahedra|elements)\s+created", re.I)
@@ -212,6 +218,8 @@ class GmshLogReader:
 
     def _line(self, line: str, now: float) -> None:
         got = parse_line(line)
+        if self.pace.stage is None and "stage" not in got and CAD_LINE.search(line):
+            got["stage"] = READING
         if "stage" in got and got["stage"] != self.pace.stage:
             self.pace.moved(now, got["stage"])
             self.pct = None

@@ -110,6 +110,30 @@ def test_the_plan_form_is_opus_record_row_by_row():
     assert form["add_local_size"] is True and form["variables"] == []
 
 
+def test_a_body_named_before_the_join_is_said_in_the_users_words_and_its_save_reaches_every_part_it_became():
+    """An assembly's first card comes before its join (engineer/bodies): Opus names its bodies by ids the user never reads, and a Save on
+    one of them holds for all of the parts the join made of it."""
+    facts = {"parts": [{"id": "body1", "name": "Frame", "box_mm": [0, 0, 0, 80, 50, 6]},
+                       {"id": "body2", "name": "kit/Screw", "box_mm": [0, 0, 0, 4, 4, 12]},
+                       {"id": "body3", "name": "kit/Screw", "box_mm": [20, 0, 0, 24, 4, 12]}], "faces": [], "edges": []}
+    form = CF.with_commands(CF.plan_form(_record([
+        {"id": "C1", "op": "size", "where": ["all"], "size_mm": 3.0}, {"id": "C2", "op": "size", "where": ["body2"], "size_mm": 0.5},
+        {"id": "C3", "op": "mesh_as", "where": ["body1"], "as": "shell", "thickness_mm": 6.0},
+        {"id": "C4", "op": "contact_pairs", "pairs": [["body1", "body3"]], "how": "bonded"}]), purpose="fea", facts=facts), {}, facts)
+    read = [r.get(k) or "" for r in form["settings"] for k in ("label", "place")] + [
+        w for d in form.get("details") or [] for i in [*d["items"], *(d.get("others") or [])]
+        for w in (d["label"], i["place"], *(r["label"] for r in i["rows"]))]
+    assert not [w for w in read if "body" in w.replace("body alone", "")], read
+    assert _row(form, "size.local", ["body2"])["place"] == "the Screw of 12 x 4 x 4 mm near (2, 2, 6)"
+    assert _row(form, "mesh_as", ["body1"])["place"] == "Frame"
+    became = {"body1": ["P1"], "body2": ["P2", "P4"], "body3": ["P3"]}
+    assert CF._renamed({"op": "set", "key": "size.local", "where": ["body2", "body1"], "value": 0.4}, became)["where"] == ["P2", "P4", "P1"]
+    of = {"op": "contact_pairs", "pairs": [["body1", "body2"]], "how": "bonded"}
+    assert CF._renamed({"op": "set_detail", "of": of, "field": "how", "value": "tied"}, became)["of"]["pairs"] == [["P1", "P2"], ["P1", "P4"]]
+    plain = {"op": "set", "key": "size.base", "value": 2.0}
+    assert CF._renamed(plain, became) == plain and CF._renamed(plain, None) == plain
+
+
 def test_nothing_the_plan_does_not_have_is_on_the_form():
     form = CF.plan_form(_record([]), purpose="fea")
     assert [r["key"] for r in form["settings"]] == ["mesher", "mesh_as", "volume_mesher", "elements.kind", "elements.order"]

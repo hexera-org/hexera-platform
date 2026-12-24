@@ -21,7 +21,9 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.cad.fork_map import shared
 from meshpipeline.contracts import stop_places as PLACES
+from meshpipeline.engineer import reading_steps as STEPS
 from meshpipeline.engines.gmsh import as_one, flat_face
 
 logger = logging.getLogger(__name__)
@@ -161,7 +163,7 @@ def heal(gmsh) -> str:
     """OpenCascade's shape healing on the model read (small edges and faces fixed, gaps under its tolerance closed);
     undone when it loses a body or changes the volume. What came of it, in words for whoever asked. Never raises."""
     names = {t: gmsh.model.getEntityName(3, t) for _d, t in gmsh.model.getEntities(3)}
-    centres = {t: np.array(gmsh.model.occ.getCenterOfMass(3, t)) for t in names}
+    where = _boxes(gmsh)
     before = sum(float(gmsh.model.occ.getMass(3, t)) for t in names)
     with tempfile.TemporaryDirectory(prefix="gmsh_heal_") as d:
         kept = Path(d) / "read.brep"
@@ -175,7 +177,7 @@ def heal(gmsh) -> str:
                 raise RuntimeError(f"{len(names)} solid(s) of {before:.6g} mm3 became {len(now)} of {after:.6g} mm3")
         except Exception as exc:  # noqa: BLE001 - the part as read, and said
             logger.warning("heal: undone (%s)", str(exc)[:200])
-            _read_back(gmsh, kept, names, centres)
+            _read_back(gmsh, kept, names, where)
             return f"OpenCascade's healing was asked for and is undone, so the part is as drawn: {str(exc)[:200]}"
     return "OpenCascade's healing was run on the part, as asked"
 
@@ -201,7 +203,7 @@ def to_mm(gmsh, k: float) -> str:
     vols = gmsh.model.getEntities(3)
     count = [len(gmsh.model.getEntities(d)) for d in (3, 2)]
     names = {t: gmsh.model.getEntityName(3, t) for _d, t in vols}
-    centres = {t: np.array(gmsh.model.occ.getCenterOfMass(3, t)) * k for _d, t in vols}
+    where = {t: box * k for t, box in _boxes(gmsh).items()}
     try:
         from OCP.BRep import BRep_Builder
         from OCP.BRepTools import BRepTools
@@ -215,7 +217,7 @@ def to_mm(gmsh, k: float) -> str:
                 raise RuntimeError("the model was not read back")
             if not BRepTools.Write_s(scaled(shape, k), str(dst)):
                 raise RuntimeError("the scaled model was not written")
-            _read_back(gmsh, dst, names, centres, expect=count)
+            _read_back(gmsh, dst, names, where, expect=count)
     except Exception as exc:  # noqa: BLE001 - gmsh's own scaling, never a stop
         logger.warning("scale to mm: gmsh's own scaling used (%s)", str(exc)[:200])
         dilate(gmsh, k)
@@ -224,10 +226,26 @@ def to_mm(gmsh, k: float) -> str:
     return ""
 
 
-#: the prepared part beside the scene (Prepared), and what was done to it
+#: the prepared part beside the scene (Prepared), and what was done to it; the same of the part after its join (Joined)
 KEPT_BREP, KEPT_FACTS = "prepared.brep", "prepared.json"
+JOINED_BREP, JOINED_FACTS = "joined.brep", "joined.json"
+#: all of what a scene keeps of the part for the builds after it
+KEPT_FILES = (KEPT_BREP, KEPT_FACTS, JOINED_BREP, JOINED_FACTS)
 #: whether a part is being prepared to be kept, and the BREP the model now in gmsh was last read back from (_read_back)
 _LAST: dict[str, Any] = {"hold": False, "brep": None}
+
+
+def _digest(path: Path) -> str:
+    import hashlib
+    with Path(path).open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _whole_file(path: Path, digest: Any) -> None:
+    """Raises when `path` is not the file its facts were written of, to the last byte. (The CAD kernel reads one that was cut short
+    without end: a build stood there for good.)"""
+    if not digest or _digest(path) != digest:
+        raise RuntimeError(f"{Path(path).name} is not whole")
 
 
 class Prepared:
@@ -244,7 +262,9 @@ class Prepared:
         self.how = dict(how)
         self.plain = bool(how.get("prepare")) and not how.get("heal") and how.get("scaling") == "exact"
 
-    def _key(self) -> dict[str, Any]:
+    @functools.cached_property
+    def key(self) -> dict[str, Any]:
+        """What must be the same for a kept part to be this one: the file, its unit and how it is read."""
         import hashlib
         h = hashlib.sha256()
         with open(self.cad, "rb") as fh:
@@ -264,7 +284,7 @@ class Prepared:
             if brep is not None:
                 (folder / KEPT_BREP).write_bytes(brep)
             (folder / KEPT_FACTS).write_text(json.dumps({
-                **self._key(), "rewritten": brep is not None, "closed": closed, "dropped": dropped,
+                **self.key, "rewritten": brep is not None, **({"file": _digest(folder / KEPT_BREP)} if brep is not None else {}), "closed": closed, "dropped": dropped,
                 "names": {str(t): gmsh.model.getEntityName(3, t) for _d, t in gmsh.model.getEntities(3)},
                 "faces": len(gmsh.model.getEntities(2))}), encoding="utf-8")
         except Exception as exc:  # noqa: BLE001 - every build prepares the part itself
@@ -278,7 +298,7 @@ class Prepared:
             return None
         try:
             was = json.loads((Path(folder) / KEPT_FACTS).read_text(encoding="utf-8"))
-            return was if {k: was.get(k) for k in ("cad", "unit_to_mm", "how")} == self._key() else None
+            return was if {k: was.get(k) for k in ("cad", "unit_to_mm", "how")} == self.key else None
         except Exception as exc:  # noqa: BLE001 - prepared again, as before
             logger.warning("prepared part: not read (%s)", str(exc)[:200])
             return None
@@ -297,6 +317,7 @@ class Prepared:
         model = gmsh.model.getCurrent()
         unit = gmsh.option.getString("Geometry.OCCTargetUnit")
         try:
+            _whole_file(Path(folder) / KEPT_BREP, was.get("file"))
             gmsh.option.setString("Geometry.OCCTargetUnit", "")
             gmsh.model.occ.importShapes(str(Path(folder) / KEPT_BREP))
             gmsh.model.occ.synchronize()
@@ -316,9 +337,141 @@ class Prepared:
             gmsh.option.setString("Geometry.OCCTargetUnit", unit)
 
 
-def _read_back(gmsh, brep: Path, names: dict[int, str], centres: dict[int, Any], expect: list[int] | None = None) -> None:
-    """The model replaced by `brep` (millimetres); each part keeps its name: the solid read back whose centre is
-    nearest the one it was. `expect`: how many volumes and faces it must hold, else the model is left and it raises."""
+class Joined:
+    """AN ASSEMBLY'S JOIN, MADE ONCE FOR EVERY BUILD (23 Dec: 106 s on 70 bodies that overlap, and every build joined them again).
+    The scene writes the joined part and goes on with what it reads back, so its P, F, E and point numbers are the file's, and a
+    build that reads the same file has the same ones by the same reading. The join's own answer (bond) is kept with it, in those
+    numbers. A build whose scene was numbered so and that has no such file, or one that does not read back as it was, joins the
+    part and reads it back itself: the same numbers again, only later. `numbers`: how the join numbers what it makes (NUMBERS)."""
+
+    def __init__(self, gmsh, ready: Prepared, numbers: int) -> None:
+        self.gmsh, self.ready, self.numbers = gmsh, ready, numbers
+
+    @functools.cached_property
+    def key(self) -> dict[str, Any]:
+        """What must be the same for a kept join to be this one: the part and how it is read, and what joined it."""
+        info = dict(p.partition(":")[::2] for p in str(self.gmsh.option.getString("General.BuildInfo")).split(";"))
+        return {**self.ready.key, "numbers": self.numbers,
+                "kernel": [v.strip() for k, v in sorted(info.items()) if k.strip() in ("Version", "OCC version")]}
+
+    def put(self, folder: Path, answer: dict[str, Any], read: dict[str, Any]) -> dict[str, Any]:
+        """The joined part now in gmsh, kept in `folder` and read back in its place: `answer` (bond's) in the numbers it has now.
+        `read`: what reading and preparing it said, for the build that does neither. Raises, with the part as it was, when it does
+        not read back as the same one."""
+        gmsh, first, was = self.gmsh, self.gmsh.model.getCurrent(), self._whole()
+        brep = Path(folder) / JOINED_BREP
+        try:
+            gmsh.write(str(brep))
+            self._open(brep, first + ", joined")
+            now = self._whole()
+            to = _same_part(was, now)
+        except Exception:
+            if gmsh.model.getCurrent() != first:
+                gmsh.model.remove()
+                gmsh.model.setCurrent(first)
+            brep.unlink(missing_ok=True)
+            raise
+        second = gmsh.model.getCurrent()
+        gmsh.model.setCurrent(first)
+        gmsh.model.remove()
+        gmsh.model.setCurrent(second)
+        self._name({to[t]: n for t, n in was["names"].items()})
+        answer = _in_numbers(answer, to)
+        (Path(folder) / JOINED_FACTS).write_text(json.dumps({
+            **self.key, "file": _digest(brep), "answer": answer, "read": read, "part": {**now, "names": {to[t]: n for t, n in was["names"].items()}}}), encoding="utf-8")
+        return answer
+
+    def take(self, folder: Path | None) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """(bond's answer, what reading it said) with the kept part in the model, which holds nothing yet; None when there is none."""
+        if folder is None or not (Path(folder) / JOINED_FACTS).exists():
+            return None
+        gmsh, first = self.gmsh, self.gmsh.model.getCurrent()
+        try:
+            was = json.loads((Path(folder) / JOINED_FACTS).read_text(encoding="utf-8"))
+            if json.loads(json.dumps(self.key)) != {k: was.get(k) for k in self.key}:
+                return None
+            _whole_file(Path(folder) / JOINED_BREP, was.get("file"))
+            self._open(Path(folder) / JOINED_BREP, first + ", joined")
+            part = json.loads(json.dumps(self._whole()))
+            if any(part[k] != was["part"][k] for k in ("bodies", "faces", "edges")) or \
+                    any(not np.allclose(part[k], was["part"][k], rtol=SAME_POINT, atol=SAME_POINT) for k in ("points", "sizes")):
+                raise RuntimeError("it did not read back as it was")
+        except Exception as exc:  # noqa: BLE001 - joined again, which gives the same numbers
+            logger.warning("joined part: joined again (%s)", str(exc)[:200])
+            if gmsh.model.getCurrent() != first:
+                gmsh.model.remove()
+                gmsh.model.setCurrent(first)
+            return None
+        self._name({int(t): n for t, n in was["part"]["names"].items()})
+        return {**was["answer"], "bodies": {int(b): now for b, now in was["answer"]["bodies"].items()}}, was["read"]
+
+    def _open(self, brep: Path, model: str) -> None:
+        gmsh = self.gmsh
+        unit = gmsh.option.getString("Geometry.OCCTargetUnit")
+        gmsh.option.setString("Geometry.OCCTargetUnit", "")      # a BREP reader takes no unit
+        try:
+            gmsh.model.add(model)
+            gmsh.model.occ.importShapes(str(brep))
+            gmsh.model.occ.synchronize()
+        finally:
+            gmsh.option.setString("Geometry.OCCTargetUnit", unit)
+
+    def _name(self, names: dict[int, str]) -> None:
+        for t, n in names.items():
+            if n:
+                self.gmsh.model.setEntityName(3, t, n)
+
+    def _whole(self) -> dict[str, Any]:
+        """The part in gmsh, to know it again by: each body's number and its faces, each face's bodies and edges, each edge's ends,
+        the points and each body's volume and middle, all in the order of their numbers."""
+        gmsh = self.gmsh
+        tags = {d: [t for _d, t in gmsh.model.getEntities(d)] for d in (3, 2, 1, 0)}
+        links = {d: [[t, *([int(x) for x in side] for side in gmsh.model.getAdjacencies(d, t))] for t in tags[d]] for d in (3, 2, 1)}
+        return {"bodies": links[3], "faces": links[2], "edges": links[1], "points": [[t, *gmsh.model.getValue(0, t, [])] for t in tags[0]],
+                # (on every core: 17 s of each build of an assembly of 351 bodies, one after the other, 24 Dec)
+                "sizes": shared(lambda t: [gmsh.model.occ.getMass(3, t), *gmsh.model.occ.getCenterOfMass(3, t)], tags[3], "bodies read back"),
+                "names": {t: gmsh.model.getEntityName(3, t) for t in tags[3]}}
+
+
+def _same_part(was: dict[str, Any], now: dict[str, Any]) -> dict[int, int]:
+    """Each body's number in one reading of a part -> its number in another, bodies in the same order; raises when they are not the
+    same part: as many bodies, faces, edges and points, every body as large and where it was, the points where they were, and as
+    many faces of each body its own and shared with each other one."""
+    counts = [[len(p[k]) for k in ("bodies", "faces", "edges", "points")] for p in (was, now)]
+    if counts[0] != counts[1]:
+        raise RuntimeError(f"{counts[1]} bodies, faces, edges and points read back, not {counts[0]}")
+    to = {a[0]: b[0] for a, b in zip(was["bodies"], now["bodies"], strict=True)}
+    volumes, points = ((np.array(was[k], float), np.array(now[k], float)) for k in ("sizes", "points"))
+    long = float(np.ptp(points[0][:, 1:], axis=0).max()) if len(points[0]) else 1.0
+    if not np.allclose(volumes[1][:, 0], volumes[0][:, 0], rtol=CONSERVE_SHARE, atol=0.0) or \
+            np.abs(volumes[1][:, 1:] - volumes[0][:, 1:]).max(initial=0.0) > CONSERVE_SHARE * long:
+        raise RuntimeError("a body read back is not as large as it was, or not where it was")
+    if np.abs(np.sort(points[1][:, 1:], axis=0) - np.sort(points[0][:, 1:], axis=0)).max(initial=0.0) > RESOLUTION * long:
+        raise RuntimeError("the points read back are not where they were")
+    held = [Counter(tuple(sorted(name[b] for b in f[1])) for f in p["faces"]) for p, name in ((was, to), (now, {t: t for t in to.values()}))]
+    if held[0] != held[1]:
+        raise RuntimeError("the bodies read back do not share the faces they shared")
+    return to
+
+
+def _in_numbers(answer: dict[str, Any], to: dict[int, int]) -> dict[str, Any]:
+    """What a join said (bond), in the numbers its parts have now. What a body was before the join keeps the number it had then."""
+    from meshpipeline.engines.size_claims import renamed
+    ids = {f"P{old}": f"P{new}" for old, new in to.items()}
+
+    def said(v: Any) -> Any:
+        if isinstance(v, str):
+            return renamed(v, ids)
+        return [said(x) for x in v] if isinstance(v, list) else {k: said(x) for k, x in v.items()} if isinstance(v, dict) else v
+    return {**{k: v for k, v in answer.items() if k != "pieces"}, "apart": [to[t] for t in answer["apart"]],
+            **{k: said(answer[k]) for k in ("words", "not_joined") if k in answer},
+            "bodies": {b: [to[t] for t in now] for b, now in answer["bodies"].items()}}
+
+
+def _read_back(gmsh, brep: Path, names: dict[int, str], where: dict[int, np.ndarray], expect: list[int] | None = None) -> None:
+    """The model replaced by `brep` (millimetres); each part keeps its name: the solid read back whose box is
+    nearest the one it had, of two the same the one with its number (a box costs nothing; the middle of each body, by an integral
+    over all its faces, was 21 s of the 56 an assembly of 60 took here, before and after). `expect`: how many volumes and faces it must hold, else the model is left and it raises."""
     model = gmsh.model.getCurrent()
     unit = gmsh.option.getString("Geometry.OCCTargetUnit")
     gmsh.option.setString("Geometry.OCCTargetUnit", "")      # a BREP reader takes no unit
@@ -342,9 +495,8 @@ def _read_back(gmsh, brep: Path, names: dict[int, str], centres: dict[int, Any],
     gmsh.model.occ.synchronize()
     if _LAST["hold"]:
         _LAST["brep"] = Path(brep).read_bytes()
-    for _d, t in gmsh.model.getEntities(3):
-        c = np.array(gmsh.model.occ.getCenterOfMass(3, t))
-        was = min(centres, key=lambda key: float(np.linalg.norm(centres[key] - c)))
+    for t, box in _boxes(gmsh).items():
+        was = min(where, key=lambda key: (float(np.linalg.norm(where[key] - box)), key != t))
         if names.get(was):
             gmsh.model.setEntityName(3, t, names[was])
 
@@ -373,23 +525,6 @@ def prepare_solids(gmsh, *, skins: bool = True, said: list[str] | None = None) -
         return None
 
 
-def prepare_solid(solid, open_skins: bool = True, size: float | None = None) -> tuple[Any, int, int]:
-    """(the solid to mesh, degenerate edges dropped, skins left out); the solid as it was when neither applies."""
-    from meshpipeline.cad import zero_skins as ZS
-
-    solid, dropped = fix_solid(solid, size)
-    skins = 0
-    if not open_skins:
-        return solid, dropped, 0
-    try:
-        opened = ZS.open_skins(solid)
-        if opened.solid is not solid:
-            solid, skins = opened.solid, len(opened.skins)
-    except Exception as exc:  # noqa: BLE001 - the skins as drawn
-        logger.warning("mesher preparation: skins not looked for (%s)", str(exc)[:200])
-    return solid, dropped, skins
-
-
 def _rewrite(gmsh, vols: list[tuple[int, int]], open_skins: bool = True) -> dict[str, Any] | None:
     from OCP.BRep import BRep_Builder
     from OCP.BRepTools import BRepTools
@@ -397,22 +532,26 @@ def _rewrite(gmsh, vols: list[tuple[int, int]], open_skins: bool = True) -> dict
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopoDS import TopoDS, TopoDS_Compound, TopoDS_Shape
 
+    from meshpipeline.cad import zero_skins as ZS
+
     names = {t: gmsh.model.getEntityName(3, t) for _d, t in vols}
-    centres = {t: np.array(gmsh.model.occ.getCenterOfMass(3, t)) for _d, t in vols}
     with tempfile.TemporaryDirectory(prefix="gmsh_prep_") as d:
         src, dst = Path(d) / "read.brep", Path(d) / "prepared.brep"
         gmsh.write(str(src))
         shape = TopoDS_Shape()
         if not BRepTools.Read_s(shape, str(src), BRep_Builder()):
             return None
-        solids, dropped, parts, skins, skinned, size = [], 0, 0, 0, 0, _size(shape)
+        solids, drops, size = [], [], _size(shape)
         ex = TopExp_Explorer(shape, TopAbs_SOLID)
         while ex.More():
-            s, n, k = prepare_solid(TopoDS.Solid_s(ex.Current()), open_skins, size)
+            s, n = fix_solid(TopoDS.Solid_s(ex.Current()), size)
             solids.append(s)
-            dropped, parts, skins, skinned = dropped + n, parts + bool(n), skins + k, skinned + bool(k)
+            drops.append(n)
             ex.Next()
-        if not (dropped or skins) or len(solids) != len(vols):
+        opened = [ZS.open_skins(s, on) for s, on in zip(solids, ZS.find_all(solids), strict=True)] if open_skins else []
+        left_out = [len(one.skins) for one in opened]
+        solids = [one.solid for one in opened] or solids
+        if not (any(drops) or any(left_out)) or len(solids) != len(vols):
             return None
         comp = TopoDS_Compound()
         b = BRep_Builder()
@@ -420,7 +559,8 @@ def _rewrite(gmsh, vols: list[tuple[int, int]], open_skins: bool = True) -> dict
         for s in solids:
             b.Add(comp, s)
         BRepTools.Write_s(comp, str(dst))
-        _read_back(gmsh, dst, names, centres)
+        _read_back(gmsh, dst, names, _boxes(gmsh))
+    dropped, parts, skins, skinned = sum(drops), sum(map(bool, drops)), sum(left_out), sum(map(bool, left_out))
     logger.info("mesher preparation: %d degenerate edge(s) dropped on %d part(s), %d skin(s) left out on %d part(s)",
                 dropped, parts, skins, skinned)
     return {"edges": dropped, "parts": parts, "skins": skins, "skin_parts": skinned}
@@ -763,10 +903,14 @@ def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within
     wrong and to have a part to look at; what was found is told (`not_joined`) and no mesh is built on it (stop_unjoined).
 
     Returns {"bonded": every body but `apart` in one conformal model, "apart": [tags not in it], "not_joined": [{"part", "why",
-    "meets"}] of those nobody asked to leave, "pieces": {a tag the join made: [the bodies it came from]}, "words"}."""
+    "meets"}] of those nobody asked to leave, "pieces": {a tag the join made: [the bodies it came from]}, "words", "bodies":
+    {every body before the join: [every tag it is now], itself where the join did not touch it}, "as_drawn": how many bodies and
+    faces there were before it}. A tag can stand for another body after the join than before it: only "bodies" says which."""
     vols = [t for _d, t in gmsh.model.getEntities(3)]
+    tags_now: dict[int, list[int]] = {t: [t] for t in vols}
+    told = {"bodies": tags_now, "as_drawn": {"bodies": len(vols), "faces": len(gmsh.model.getEntities(2))}}
     if len(vols) < 2:
-        return {"bonded": False, "apart": []}
+        return {"bonded": False, "apart": [], **told}
     asked = [t for t in vols if t in set(leave)]
     if lost := sorted(set(leave) - set(vols)):
         raise ValueError(f"apart: {', '.join(f'P{t}' for t in lost)} is no part of the file as it is read, before the join: "
@@ -814,11 +958,14 @@ def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within
                 undone = False
                 m = _fragment(gmsh, joined, within, numbers)
         except Exception as exc:  # noqa: BLE001 - told of every body in it, below
+            told["raised"] = True
             bad = dict.fromkeys(joined, f"OpenCascade could not join these {len(joined)} parts at all: {str(exc)[:160]}")
         if not bad:
             for t, pieces in zip(joined, m, strict=True):
-                for v in [v for d, v in pieces if d == 3 and v != t]:
-                    made.setdefault(int(v), []).append(t)
+                tags_now[t] = [int(v) for d, v in pieces if d == 3]
+                for v in tags_now[t]:
+                    if v != t:
+                        made.setdefault(v, []).append(t)
             break
         if not undone:
             rebuild()
@@ -826,13 +973,13 @@ def bond(gmsh, rebuild: Callable[[], None], *, leave: Sequence[int] = (), within
         wrong |= bad
         apart += [t for t in bad if t not in apart]
     if not apart:
-        return {"bonded": True, "apart": [], **({"pieces": made} if made else {})}
+        return {"bonded": True, "apart": [], **told, **({"pieces": made} if made else {})}
     every = len(vols) - len(apart) < 2
     boxes = _boxes(gmsh)
     rows = [{"part": f"P{t}", "why": why, "meets": _meets(boxes, t, made)} for t, why in sorted(wrong.items())]
     words = _join_words(asked, rows)
     logger.warning("bond: %s", words)
-    return {"bonded": not every, "apart": list(vols) if every else apart, "words": words,
+    return {"bonded": not every, "apart": list(vols) if every else apart, "words": words, **told,
             **({"not_joined": rows} if rows else {}), **({"pieces": made} if made else {})}
 
 
@@ -863,9 +1010,12 @@ def said_at_the_stop(loaded: dict[str, Any], controls: list[dict[str, Any]], rea
 
 def _fragment(gmsh, bodies: list[int], within: float, numbers: int) -> list[Any]:
     """These bodies in one conformal model; for each the pieces it is now."""
+    STEPS.step("joining the bodies", bodies=len(bodies), faces=len(gmsh.model.getEntities(2)))
+    gmsh.logger.write(f"Joining {len(bodies)} bodies")        # (gmsh says nothing of it, and the page would say nothing: engines/mesher_log)
     with _joining(gmsh, bodies, within, numbers):
         _out, pieces = gmsh.model.occ.fragment([(3, bodies[0])], [(3, t) for t in bodies[1:]])
         gmsh.model.occ.synchronize()
+    STEPS.step("looking at what the join made", bodies=len(bodies), faces=len(gmsh.model.getEntities(2)))
     return pieces
 
 

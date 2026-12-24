@@ -42,11 +42,12 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.cad.fork_map import shared
 from meshpipeline.engineer import bends as BENDS
 from meshpipeline.engineer.formula import for_gmsh
 from meshpipeline.engineer.surface_detail import NamedSizes
 from meshpipeline.engines.region_size import _f, growing_field, region_field
-from meshpipeline.sandbox.picture_lib.part_sizes import field_at
+from meshpipeline.sandbox.picture_lib.part_sizes import field_at, from_points
 
 #: the regions in space a size can be set in (engineer/controls.py checks their shapes)
 REGION_KINDS = ("box", "sphere", "point", "cylinder", "cone")
@@ -59,6 +60,8 @@ THROUGH_THICKNESS = 2
 WORTH_A_FIELD = 200_000
 #: samples a Distance field takes per length of the size asked
 SAMPLES_PER_SIZE = 2.5
+#: faces whose bends one worker reads before it takes the next ones
+BENDS_AT_ONCE = 16
 #: automatic refinement never asks finer than this share of its part's size (a face set finer by name goes finer: the
 #: route's defaults() tells the engineer so, with the size it means on this part)
 AUTO_FLOOR_SHARE = 0.1
@@ -643,6 +646,7 @@ class Sizer:
         # (the places of a face that bend tighter than the rest of it, by the size around them and the step of their size)
         tight: dict[tuple[float, int], list[tuple[int, float, Any]]] = {}
         gave_way: dict[int, dict[tuple[float, str], list[int]]] = {}
+        self._read_bends([s for s, on in face_auto.items() if on])
         for s, on in face_auto.items():
             if not on:
                 continue
@@ -678,7 +682,7 @@ class Sizer:
             fields.append(self._threshold(d, size, under, 0.0, self._grow(size, under), True))
         for (under, _k), of in tight.items():
             size = min(h for _s, h, _at in of)
-            fields.append(self._threshold(BENDS.distance(self.g, np.vstack([at for _s, _h, at in of])), size, under, 0.0,
+            fields.append(self._threshold(from_points(self.g, np.vstack([at for _s, _h, at in of])), size, under, 0.0,
                                           self._grow(size, under), True))
             self.bent_rows += [{"face": f"F{s}", "size_mm": round(size, 4), "at": BENDS.boxes(at, size)} for s, _h, at in of]
         for rid, owned_faces in self.ramp_owned.items():
@@ -708,16 +712,30 @@ class Sizer:
                 f"to: {shown}{' …' if len(least) > 12 else ''}, growing back over the face and into the part")})
         return fields
 
+    def _read_bends(self, faces: Sequence[int]) -> None:
+        """What each of these faces' own bends ask, on every core: one face says nothing of another's, and one after the other
+        they were 88 s of every build of an assembly of 10,500 faces (24 Dec)."""
+        keys = [self._bend_key(s) for s in faces]
+        # (a worker hands plain values back)
+        self.bends.update({k: b and BENDS.Bend(*b) for k, b in
+                           zip(keys, shared(self._bend_of, keys, "bends of the faces", BENDS_AT_ONCE), strict=True)})
+
+    def _bend_key(self, s: int) -> tuple[int, float, float]:
+        return s, self._owner_base(faces=[s]), self.turns[s]
+
+    def _bend_of(self, key: tuple[int, float, float]) -> BENDS.Bend | None:
+        (s, under, turns), f = key, self.face[key[0]]
+        try:
+            return BENDS.read(self.g, s, str(f.get("kind") or ""), f.get("radius_mm"), under=under, floor=under * AUTO_FLOOR_SHARE,
+                              turns=turns)
+        except Exception:      # noqa: BLE001 - a face the kernel cannot read keeps the size around it
+            return None
+
     def _bend(self, s: int) -> BENDS.Bend | None:
         """What a face's own bends ask, read once (the elements round a circle and the size around it stand by then)."""
-        f, under = self.face[s], self._owner_base(faces=[s])
-        key = (s, under, self.turns[s])
+        key = self._bend_key(s)
         if key not in self.bends:
-            try:
-                self.bends[key] = BENDS.read(self.g, s, str(f.get("kind") or ""), f.get("radius_mm"), under=under,
-                                             floor=under * AUTO_FLOOR_SHARE, turns=self.turns[s])
-            except Exception:      # noqa: BLE001 - a face the kernel cannot read keeps the size around it
-                self.bends[key] = None
+            self.bends[key] = self._bend_of(key)
         return self.bends[key]
 
     def _own_rule(self, s: int, whole: bool = False) -> tuple[float, Callable[[float], str]] | None:

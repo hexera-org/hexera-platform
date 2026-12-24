@@ -449,14 +449,36 @@ class _TakeOver:
             got = adopt_for_job(self.job, self.session)
         finally:
             self.taken.set()
-        if got or not self.ask or not self.session or not has_machines() or getattr(_executor, "ask_for_job", None) is None \
-                or abandonment_reason():
+        if not got:
+            self._ask()
+
+    def _ask(self) -> None:
+        if not self.ask or not self.session or not has_machines() or getattr(_executor, "ask_for_job", None) is None \
+                or abandonment_reason() or job_given_up(fresh=True):
             return
         got = _asked("ask_for_job", str(self.job or ""), str(self.session or ""))
         with self._lock:
             self.none, where = not got, self._where
         if where is not None:
-            where.run(self.say)
+            where.run(self._say_gone if _asked("machine_replaced", str(self.job or "")) else self.say)
+
+    def again(self) -> None:
+        """A build goes without one, so the next is to find one: asked for again, beside it. The job may have had one that went
+        before any build saw it up (then the user reads that, or that no other is to be had), or none was to be had then. One
+        that still boots is the job's: no second one comes of it, and nothing is said."""
+        import threading
+        from contextvars import copy_context
+        with self._lock:
+            if not self.thread.is_alive():
+                self._where = copy_context()
+                self.thread = threading.Thread(target=copy_context().run, args=(self._ask,), name=f"vm-ask-{self.job}", daemon=True)
+                self.thread.start()
+
+    @staticmethod
+    def _say_gone() -> None:
+        from meshpipeline.contracts import mesh_progress
+        if mesh_progress.listened_to():
+            mesh_progress.report({"key": "machine_gone", "label": "machine_gone"})
 
     def say(self) -> None:
         """The user reads once that none can be had, from the first build that goes on without."""
@@ -506,10 +528,11 @@ def machine_settled(timeout: float | None = None) -> None:
 
 
 def goes_without() -> None:
-    """A build begins with no mesh machine: told once a run when none could be had."""
+    """A build begins with no mesh machine: told once a run when none could be had, and one is asked for again for the next."""
     over = _takeover.get()
     if over is not None:
         over.say()
+        over.again()
 
 
 def machine_up_now() -> str:

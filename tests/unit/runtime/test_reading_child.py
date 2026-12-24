@@ -22,6 +22,7 @@ from tests.unit.runtime.talk_worker_drive import Redis
 from meshpipeline.application import engineer_part as EP
 from meshpipeline.contracts import geometry_check as CGK
 from meshpipeline.contracts import object_storage
+from meshpipeline.engineer import kept_reading as KEPT
 from meshpipeline.runtime import reading_child as RC
 from meshpipeline.sandbox import liveness
 
@@ -98,7 +99,7 @@ def test_a_part_is_read_in_a_program_of_its_own_behind_the_chats(here):
     _block(here.dir / "part.step")
     assert EP.queue_preread("s1", "u1", SRC)
     assert RC.read(**here.queued[0]) == {"state": "done"}
-    mark = EP._marker(here.store, "s1")
+    mark = KEPT.marker(here.store, "s1")
     assert mark["state"] == "done" and mark["basics"] and mark["waiting"] == []
     assert here.said() == [f"nice {min(19, os.getpriority(os.PRIO_PROCESS, 0) + RC.BEHIND_THE_CHATS)} group 1", "s1 basics", "s1 done"]
     assert RC._at_work == [] and not list((here.dir / "jobs" / "s1").iterdir()), "nothing is left behind"
@@ -109,7 +110,7 @@ def test_a_program_that_dies_costs_its_reading_only_and_is_asked_for_again(here,
     assert EP.queue_preread("s1", "u1", SRC)
     for n in range(1, EP.LOST_MOST + 1):
         assert len(here.queued) == n and RC.read(**here.queued[-1]) == {"state": RC.LOST}
-    mark = EP._marker(here.store, "s1")
+    mark = KEPT.marker(here.store, "s1")
     assert len(here.queued) == EP.LOST_MOST and (mark["state"], mark["why"]) == ("failed", EP.LOST_WHY.format(n=EP.LOST_MOST))
 
 
@@ -194,7 +195,7 @@ def test_a_reading_that_goes_on_keeps_what_the_user_has(here, monkeypatch):
     monkeypatch.setattr("meshpipeline.application.engineer_chat.wake_reading", lambda sid, state: woken.append((sid, state)))
 
     def scene(sid):
-        assert EP._fetch_scene(here.store, sid, here.dir / sid)
+        assert KEPT.fetch(here.store, sid, here.dir / sid)
         return json.loads((here.dir / sid / "scene" / "scene.json").read_text())
     assert EP.queue_preread("whole", "u1", SRC) and EP.preread(**here.queued[-1]) == {"state": "done"}
     assert EP.queue_preread("s1", "u2", SRC)          # (another owner: nobody's finished reading is taken over)
@@ -214,8 +215,8 @@ def test_a_reading_that_goes_on_keeps_what_the_user_has(here, monkeypatch):
         EP.preread(**here.queued[-1], folder=str(folder))
     monkeypatch.setattr(R, "run_child", real)
     early = scene("s1")
-    EP._put_marker(here.store, "s1", {**EP._marker(here.store, "s1"), "state": "reading", "basics": True, "read_as": "cad",
-                                      "waiting": early["loaded"]["waiting"], "reader": EP._reader(), "since": time.time() - 40})
+    KEPT.put_marker(here.store, "s1", {**KEPT.marker(here.store, "s1"), "state": "reading", "basics": True, "read_as": "cad",
+                                      "waiting": early["loaded"]["waiting"], "reader": KEPT.reader(), "since": time.time() - 40})
     # (a number of its own in what was read before: found again, so it was not asked of the CAD)
     kept = json.loads((folder / "scene" / "basics" / "scene.json").read_text())
     kept["parts"][0]["name"] = "as read before"
@@ -223,7 +224,7 @@ def test_a_reading_that_goes_on_keeps_what_the_user_has(here, monkeypatch):
     woken.clear()
     assert EP.preread(**here.queued[-1], folder=str(folder)) == {"state": "done"}
     assert woken == [("s1", "done")]
-    assert EP._marker(here.store, "s1")["seconds"] >= 40, "it is one reading, from its beginning"
+    assert KEPT.marker(here.store, "s1")["seconds"] >= 40, "it is one reading, from its beginning"
     once, again = scene("whole"), scene("s1")
     assert again["parts"][0].pop("name") == "as read before" and once["parts"][0].pop("name") is not None
     assert {k: again[k] for k in ("parts", "faces", "edges", "box_mm")} == {k: once[k] for k in ("parts", "faces", "edges", "box_mm")}
@@ -243,7 +244,7 @@ def test_a_reading_whose_machine_goes_away_is_asked_for_again_by_the_sweep(here,
         pass
 
     def goes_away(**_k):
-        EP._put_marker(here.store, "s1", {**EP._marker(here.store, "s1"), "state": "reading", "beat": time.time()})
+        KEPT.put_marker(here.store, "s1", {**KEPT.marker(here.store, "s1"), "state": "reading", "beat": time.time()})
         raise Gone
     monkeypatch.setattr(EP, "_read", goes_away)
     # (a machine that is gone tidies nothing up)
@@ -257,5 +258,5 @@ def test_a_reading_whose_machine_goes_away_is_asked_for_again_by_the_sweep(here,
     assert tasks.sweep_lost_work()["readings"] == [] and len(here.queued) == 1, "its mark is still fresh: it may be alive"
     redis.keys.clear()                    # (the mark ran out)
     assert len(tasks.sweep_lost_work()["readings"]) == 1
-    assert len(here.queued) == 2 and here.queued[1] == here.queued[0] and EP._marker(here.store, "s1")["lost"] == 1
+    assert len(here.queued) == 2 and here.queued[1] == here.queued[0] and KEPT.marker(here.store, "s1")["lost"] == 1
     assert tasks.sweep_lost_work()["readings"] == [] and len(here.queued) == 2, "asked for once"
