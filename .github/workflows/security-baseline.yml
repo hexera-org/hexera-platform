@@ -266,7 +266,7 @@ jobs:
             dir=$(dirname "$lock"); slug=$(echo "$dir" | sed 's#^\./##; s#[/.]#_#g'); [ -z "$slug" ] && slug=root
             case "$lock" in
               *pnpm-lock.yaml)
-                (cd "$dir" && pnpm --version && pnpm audit --json) > "$REPORT_DIR/pnpm-audit-$slug.json"; rc=$? ;;
+                pnpm --version >> "$REPORT_DIR/js-audit.version"; (cd "$dir" && pnpm audit --json) > "$REPORT_DIR/pnpm-audit-$slug.json"; rc=$? ;;
               *package-lock.json)
                 (cd "$dir" && npm audit --json) > "$REPORT_DIR/npm-audit-$slug.json"; rc=$? ;;
             esac
