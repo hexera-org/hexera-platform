@@ -850,8 +850,8 @@ def _gmsh_closed_between_modules():
 # once at import and put back after every test.
 import pytest as _pytest  # noqa: E402
 
-_OCC_TEXT_STATICS = ("write.step.unit",)
-_OCC_INT_STATICS = ("read.iges.bspline.continuity", "read.stepcaf.subshapes.name")
+_OCC_TEXT_STATICS = ("write.step.unit", "xstep.cascade.unit")
+_OCC_INT_STATICS = ("read.iges.bspline.continuity", "read.stepcaf.subshapes.name", "write.iges.brep.mode")
 
 
 def _occ_defaults():
