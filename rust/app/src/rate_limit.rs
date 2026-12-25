@@ -2,8 +2,14 @@
 //! routes Rust answers. Requests the front door hands to Python are counted by Python's own
 //! middleware, so each request is counted once, in the same Redis counters (ADR-003): the key
 //! `<REDIS_KEY_PREFIX>rl:<identity>:<minute>` (`adapters/rate_limit/redis.py`), expiring after 90 s.
+//!
+//! Buckets are counted narrowest first and counting stops at the first one over its limit, so a request refused by its
+//! own bucket never spends the shared ceilings. Sign-in (`/auth/session`) is counted per END-USER address at
+//! `RATE_LIMIT_AUTH_PER_MINUTE` (the address the console forwards in `x-hexera-client-ip`, believed only alongside the
+//! service key), and fails closed (503) when the store errors; every other route fails open.
 
 use std::net::SocketAddr;
+use std::os::unix::ffi::OsStringExt;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -16,6 +22,10 @@ use sha2::{Digest, Sha256};
 use crate::python_api::{int_env, json, optional_env};
 
 const WINDOW_TTL_SECONDS: i64 = 90;
+/// `hardening._AUTH_PATHS`: the sign-in route, limited per end-user address and failing closed.
+const AUTH_PATHS: [&str; 1] = ["/auth/session"];
+/// `hardening.FORWARDED_CLIENT_HEADER`: the console's caller's address, believed only with the service key.
+const FORWARDED_CLIENT_HEADER: &str = "x-hexera-client-ip";
 const EXEMPT_PATHS: [&str; 6] = [
     "/health",
     "/readyz",
@@ -28,10 +38,13 @@ const EXEMPT_PATHS: [&str; 6] = [
 /// The settings the middleware reads at import (`settings/runtime.py`, `policy.py`, `providers.py`).
 struct Settings {
     per_caller: i64,
+    auth_per_minute: i64,
     global: i64,
     address_ceiling: i64,
     trusted_hops: i64,
     user_token_secret: String,
+    /// `polcfg.MESH_API_KEY.encode("utf-8", "surrogateescape")`: the environment's own bytes.
+    mesh_api_key: Vec<u8>,
     key_prefix: String,
     redis: Option<crate::redis_client::Client>,
 }
@@ -41,10 +54,14 @@ fn settings() -> Result<&'static Settings, String> {
     S.get_or_init(|| {
         Ok(Settings {
             per_caller: int_env("RATE_LIMIT_PER_MINUTE", "240")?,
+            auth_per_minute: int_env("RATE_LIMIT_AUTH_PER_MINUTE", "20")?,
             global: int_env("RATE_LIMIT_GLOBAL_PER_MINUTE", "12000")?,
             address_ceiling: int_env("RATE_LIMIT_ADDRESS_CEILING_PER_MINUTE", "2400")?,
             trusted_hops: int_env("RATE_LIMIT_TRUSTED_PROXY_HOPS", "1")?,
             user_token_secret: optional_env("USER_TOKEN_SECRET", ""),
+            mesh_api_key: std::env::var_os("MESH_API_KEY")
+                .map(OsStringExt::into_vec)
+                .unwrap_or_default(),
             key_prefix: optional_env("REDIS_KEY_PREFIX", ""),
             redis: crate::redis_client::open_profile(STORE).ok(),
         })
@@ -168,12 +185,82 @@ fn caller_identity(req: &Request, s: &Settings) -> (String, bool) {
     (format!("addr:{}", client_address(req, s)), false)
 }
 
-/// What one request is counted against: `(Redis key, ceiling)` per bucket, in the original's order. A clone shares
-/// what `enforce` counted (`counted`), so a unit that keeps a clone gives back exactly those counts (`refund`).
+/// `forwarded_client_address`: the end-user address the console forwarded, or `None` when the request is not from a
+/// caller holding the service key. The LAST `x-api-key` and `x-hexera-client-ip` (`dict(scope["headers"])`); the key
+/// compared as raw bytes against the setting's (`hmac.compare_digest`), the address read as latin-1 and `str.strip`ped,
+/// and refused when blank, a list (a comma) or longer than 64 characters.
+fn forwarded_client_address(req: &Request, s: &Settings) -> Option<String> {
+    use subtle::ConstantTimeEq;
+    if s.mesh_api_key.is_empty() {
+        return None;
+    }
+    let presented = last_raw(req.headers(), "x-api-key");
+    if presented.is_empty()
+        || presented.len() != s.mesh_api_key.len()
+        || !bool::from(presented.ct_eq(&s.mesh_api_key))
+    {
+        return None;
+    }
+    let raw = last_latin1(req.headers(), FORWARDED_CLIENT_HEADER);
+    let value = py_strip(&raw);
+    // one address, no list: the console sends the single entry it chose, and anything else is bad
+    if value.is_empty() || value.contains(',') || value.chars().count() > 64 {
+        return None;
+    }
+    Some(value.to_owned())
+}
+
+/// `RateLimitMiddleware._buckets`: an ordinary request's buckets, narrowest first (its own, its address's when it has
+/// not proven who it is, then every caller's together).
+fn ordinary_buckets(req: &Request, s: &Settings) -> Vec<(String, i64)> {
+    let (ident, proven) = caller_identity(req, s);
+    let mut buckets = Vec::new();
+    if ident.starts_with("addr:") {
+        // an anonymous caller IS its address: one bucket, held to the lower of the two
+        let on: Vec<i64> = [s.per_caller, s.address_ceiling]
+            .into_iter()
+            .filter(|&c| c > 0)
+            .collect();
+        buckets.push((ident, on.into_iter().min().unwrap_or(0)));
+    } else {
+        buckets.push((ident, s.per_caller));
+        if !proven {
+            buckets.push((
+                format!("addr:{}", client_address(req, s)),
+                s.address_ceiling,
+            ));
+        }
+    }
+    buckets.push(("global".to_owned(), s.global));
+    buckets
+}
+
+/// `RateLimitMiddleware._auth_buckets`: a sign-in's buckets, the END USER's address at the sign-in rate. From the
+/// console (the service key) the address it forwards, with no address ceiling (its own address is everyone's); from
+/// anybody else their own address, under the address ceiling too.
+fn auth_buckets(req: &Request, s: &Settings) -> Vec<(String, i64)> {
+    let mut buckets = match forwarded_client_address(req, s) {
+        Some(forwarded) => vec![(format!("auth:{forwarded}"), s.auth_per_minute)],
+        None => {
+            let addr = client_address(req, s);
+            vec![
+                (format!("auth:{addr}"), s.auth_per_minute),
+                (format!("addr:{addr}"), s.address_ceiling),
+            ]
+        }
+    };
+    buckets.push(("global".to_owned(), s.global));
+    buckets
+}
+
+/// What one request is counted against: `(Redis key, ceiling)` per bucket, narrowest first as the original counts
+/// them. A clone shares what `enforce` counted (`counted`), so a unit that keeps a clone gives back exactly those
+/// counts (`refund`).
 #[derive(Clone)]
 pub struct Plan {
     buckets: Vec<(String, i64)>,
-    now: f64,
+    /// A sign-in: refused with a 503 when the store errors, where every other request fails open.
+    auth: bool,
     /// The keys `enforce` incremented, once it ran: none when Redis failed before (fail-open), part when it failed
     /// part way. `None` until then.
     counted: Arc<Mutex<Option<Vec<String>>>>,
@@ -183,44 +270,45 @@ pub struct Plan {
 /// `None` when the request is not limited (exempt path, limits off, settings unreadable).
 pub fn plan(req: &Request) -> Option<Plan> {
     let s = settings().ok()?;
-    let limits = [s.per_caller, s.global, s.address_ceiling];
-    let path = req.uri().path();
-    if limits.iter().all(|&c| c <= 0)
-        || EXEMPT_PATHS
-            .iter()
-            .any(|p| path == *p || path.starts_with(&format!("{p}/")))
+    // `scope["path"]`: percent-decoded, invalid UTF-8 replaced, as Starlette hands it to the middleware
+    let decoded = percent_encoding::percent_decode_str(req.uri().path()).decode_utf8_lossy();
+    let path: &str = &decoded;
+    if EXEMPT_PATHS
+        .iter()
+        .any(|p| path == *p || path.starts_with(&format!("{p}/")))
     {
         return None;
     }
-    let (ident, proven) = caller_identity(req, s);
-    let mut buckets = vec![("global".to_owned(), s.global)];
-    if ident.starts_with("addr:") {
-        let on: Vec<i64> = [s.per_caller, s.address_ceiling]
-            .into_iter()
-            .filter(|&c| c > 0)
-            .collect();
-        buckets.push((ident, on.into_iter().min().unwrap_or(0)));
+    let auth = AUTH_PATHS.contains(&path);
+    // each limit is its own switch: the request's own rate at 0 leaves the safety ceilings running
+    let own_rate = if auth {
+        s.auth_per_minute
     } else {
-        if !proven {
-            buckets.push((
-                format!("addr:{}", client_address(req, s)),
-                s.address_ceiling,
-            ));
-        }
-        buckets.push((ident, s.per_caller));
+        s.per_caller
+    };
+    if [own_rate, s.global, s.address_ceiling]
+        .iter()
+        .all(|&c| c <= 0)
+    {
+        return None;
     }
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .ok()?
         .as_secs_f64();
     let window = (now / 60.0).floor() as i64;
+    let buckets = if auth {
+        auth_buckets(req, s)
+    } else {
+        ordinary_buckets(req, s)
+    };
     let buckets = buckets
         .into_iter()
         .map(|(bucket, ceiling)| (format!("{}rl:{bucket}:{window}", s.key_prefix), ceiling))
         .collect();
     Some(Plan {
         buckets,
-        now,
+        auth,
         counted: Arc::default(),
     })
 }
@@ -242,64 +330,95 @@ async fn timed<T>(
     }
 }
 
-/// `logger.warning("rate limiter unavailable - failing open: %s", exc)`.
-fn failing_open<T>(got: Result<T, String>) -> Option<T> {
-    got.map_err(|e| eprintln!("WARNING rate limiter unavailable - failing open: {e}"))
-        .ok()
-}
-
-/// Count the request: `Some(429 response)` when it is over a limit, `None` to go on. Fails open, as
-/// the original does, when Redis cannot be reached or does not answer within the store's timeouts.
+/// Count the request: `Some(429 response)` when it is over a limit, `None` to go on. When Redis cannot be reached or
+/// does not answer within the store's timeouts a sign-in is refused (`Some(503 response)`) and every other request
+/// fails open, as the original does. (The original fails closed only when runtime composition bound a store,
+/// `store_configured()`; the API's composition always binds one, so every failure here is a failing store.)
 pub async fn enforce(plan: Option<Plan>) -> Option<Response> {
     let Plan {
         buckets,
-        now,
+        auth,
         counted,
     } = plan?;
     if let Ok(mut c) = counted.lock() {
         *c = Some(Vec::new());
     }
     let s = settings().ok()?;
-    let client = failing_open(s.redis.as_ref().ok_or("no rate-limit store".to_owned()))?;
-    let mut conn = failing_open(
-        client
-            .get_multiplexed_async_connection()
-            .await
-            .map_err(|e| e.to_string()),
-    )?;
+    match count(s, buckets, &counted).await {
+        Ok(false) => None,
+        Ok(true) => Some(refuse(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Rate limit exceeded, retry shortly",
+        )),
+        Err(e) if auth => {
+            // FAIL CLOSED for sign-in: an unthrottled sign-in route is the thing this limit exists to prevent
+            eprintln!("WARNING rate limiter unavailable - refusing sign-in: {e}");
+            Some(refuse(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Sign-in is temporarily unavailable, retry shortly",
+            ))
+        }
+        Err(e) => {
+            eprintln!("WARNING rate limiter unavailable - failing open: {e}");
+            None
+        }
+    }
+}
+
+/// Each bucket with a ceiling counted in turn, narrowest first, stopping at the first one over its ceiling: whether
+/// one was over, or the store's error. The keys incremented go into `counted` as they are.
+async fn count(
+    s: &Settings,
+    buckets: Vec<(String, i64)>,
+    counted: &Mutex<Option<Vec<String>>>,
+) -> Result<bool, String> {
+    // a bucket at 0 is off: with none on, the store is never asked (nor can it fail)
+    if buckets.iter().all(|(_, ceiling)| *ceiling <= 0) {
+        return Ok(false);
+    }
+    let client = s.redis.as_ref().ok_or("no rate-limit store".to_owned())?;
+    let mut conn = client
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|e| e.to_string())?;
     for (key, ceiling) in buckets {
         if ceiling <= 0 {
             continue;
         }
-        let n: i64 =
-            failing_open(timed(redis::cmd("INCR").arg(&key).query_async(&mut conn)).await)?;
+        let n: i64 = timed(redis::cmd("INCR").arg(&key).query_async(&mut conn)).await?;
         if let Ok(mut c) = counted.lock()
             && let Some(keys) = c.as_mut()
         {
             keys.push(key.clone());
         }
         if n == 1 {
-            let _: () = failing_open(
-                timed(
-                    redis::cmd("EXPIRE")
-                        .arg(&key)
-                        .arg(WINDOW_TTL_SECONDS)
-                        .query_async(&mut conn),
-                )
-                .await,
-            )?;
+            let _: () = timed(
+                redis::cmd("EXPIRE")
+                    .arg(&key)
+                    .arg(WINDOW_TTL_SECONDS)
+                    .query_async(&mut conn),
+            )
+            .await?;
         }
         if n > ceiling {
-            let retry = 60 - (now % 60.0) as i64;
-            let body = serde_json::json!({"detail": "Rate limit exceeded, retry shortly"});
-            let mut res = json(StatusCode::TOO_MANY_REQUESTS, &body);
-            if let Ok(v) = HeaderValue::from_str(&retry.to_string()) {
-                res.headers_mut().insert("retry-after", v);
-            }
-            return Some(res);
+            return Ok(true);
         }
     }
-    None
+    Ok(false)
+}
+
+/// `RateLimitMiddleware._refuse`: the status, `{"detail": ...}`, and the seconds left in this minute as `retry-after`
+/// (read when refusing, as the original reads the clock there).
+fn refuse(status: StatusCode, detail: &str) -> Response {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64());
+    let retry = 60 - (now % 60.0) as i64;
+    let mut res = json(status, &serde_json::json!({ "detail": detail }));
+    if let Ok(v) = HeaderValue::from_str(&retry.to_string()) {
+        res.headers_mut().insert("retry-after", v);
+    }
+    res
 }
 
 /// Give back the count `enforce` made for a request a unit hands to the original only after counting it (the original's
@@ -418,10 +537,12 @@ mod tests {
     fn settings_with(secret: &str) -> Settings {
         Settings {
             per_caller: 5,
+            auth_per_minute: 2,
             global: 10,
             address_ceiling: 10,
             trusted_hops: 1,
             user_token_secret: secret.into(),
+            mesh_api_key: b"svc-key".to_vec(),
             key_prefix: String::new(),
             redis: None,
         }
@@ -478,6 +599,105 @@ mod tests {
         assert!(caller_identity(&req, &open).0.starts_with("key:"));
     }
 
+    fn request(headers: &[(&str, &[u8])]) -> Request {
+        let mut req = Request::new(axum::body::Body::empty());
+        for (name, value) in headers {
+            req.headers_mut().append(
+                axum::http::HeaderName::from_bytes(name.as_bytes()).expect("a name"),
+                HeaderValue::from_bytes(value).expect("a value"),
+            );
+        }
+        req
+    }
+
+    #[test]
+    fn buckets_are_counted_narrowest_first() {
+        let s = settings_with("");
+        let anonymous = request(&[("x-forwarded-for", b"198.51.100.40")]);
+        assert_eq!(
+            ordinary_buckets(&anonymous, &s),
+            [
+                ("addr:198.51.100.40".to_owned(), 5),
+                ("global".to_owned(), 10)
+            ]
+        );
+        let user = request(&[("x-user-id", b"u1"), ("x-forwarded-for", b"198.51.100.40")]);
+        assert_eq!(
+            ordinary_buckets(&user, &s),
+            [
+                ("user:u1".to_owned(), 5),
+                ("addr:198.51.100.40".to_owned(), 10),
+                ("global".to_owned(), 10)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_forwarded_address_is_believed_only_with_the_service_key() {
+        let s = settings_with("");
+        let console = |key: &[u8], ip: &[u8]| {
+            request(&[
+                ("x-forwarded-for", b"34.0.0.10"),
+                ("x-api-key", key),
+                (FORWARDED_CLIENT_HEADER, ip),
+            ])
+        };
+        assert_eq!(
+            auth_buckets(&console(b"svc-key", b" 198.51.100.20 "), &s),
+            [
+                ("auth:198.51.100.20".to_owned(), 2),
+                ("global".to_owned(), 10)
+            ]
+        );
+        let own = [
+            ("auth:34.0.0.10".to_owned(), 2),
+            ("addr:34.0.0.10".to_owned(), 10),
+            ("global".to_owned(), 10),
+        ];
+        for (key, ip) in [
+            (&b"wrong"[..], &b"198.51.100.20"[..]),
+            (b"svc-ke", b"198.51.100.20"),
+            (b"", b"198.51.100.20"),
+            (b"svc-key", b""),
+            (b"svc-key", b" \t"),
+            (b"svc-key", b"198.51.100.20, 198.51.100.21"),
+            (b"svc-key", &[b'1'; 65]),
+        ] {
+            assert_eq!(auth_buckets(&console(key, ip), &s), own, "{key:?} {ip:?}");
+        }
+        // 64 characters is still one address; the LAST key and address are the ones read
+        assert_eq!(
+            auth_buckets(&console(b"svc-key", &[b'1'; 64]), &s)[0].0,
+            format!("auth:{}", "1".repeat(64))
+        );
+        let twice = request(&[
+            ("x-api-key", b"svc-key"),
+            ("x-api-key", b"wrong"),
+            (FORWARDED_CLIENT_HEADER, b"198.51.100.20"),
+        ]);
+        assert_eq!(forwarded_client_address(&twice, &s), None);
+        // no service key configured: never believed
+        let open = Settings {
+            mesh_api_key: Vec::new(),
+            ..settings_with("")
+        };
+        assert_eq!(
+            forwarded_client_address(&console(b"", b"198.51.100.20"), &open),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn with_every_bucket_off_the_store_is_never_asked() {
+        // no store at all: asking it would be an error (a sign-in's 503); the original skips every bucket at 0
+        let s = settings_with("");
+        let counted = Mutex::new(Some(Vec::new()));
+        let off = vec![("rl:auth:a:7".to_owned(), 0), ("rl:global:7".to_owned(), 0)];
+        assert_eq!(count(&s, off, &counted).await, Ok(false));
+        let on = vec![("rl:auth:a:7".to_owned(), 0), ("rl:global:7".to_owned(), 3)];
+        assert!(count(&s, on, &counted).await.is_err());
+    }
+
     #[test]
     fn a_clone_gives_back_what_was_counted_and_a_plan_made_again_its_buckets() {
         let plan = Plan {
@@ -486,7 +706,7 @@ mod tests {
                 ("rl:addr:a:7".into(), 0),
                 ("rl:user:u:7".into(), 5),
             ],
-            now: 420.0,
+            auth: false,
             counted: Arc::default(),
         };
         let kept = plan.clone();

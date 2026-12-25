@@ -313,6 +313,14 @@ async fn resolve_or_provision(
     let mut tx = pool.begin().await?;
     let mut provisioned = false;
     let user = match by_uid(&mut tx, &token.uid).await? {
+        // THE ADDRESS IS THE TENANT KEY: a token whose address no longer matches the row its uid is linked to is
+        // refused, verified or not (`_normalized`: `strip().lower()`), as any other link the service will not make
+        Some(user) if normalized(&user.email) != normalized(&token.email) => {
+            eprintln!(
+                "WARNING sign-in refused: the token's address differs from the address its account is linked to"
+            );
+            return Err(Stop::LinkRefused);
+        }
         Some(user) => user,
         None => match by_email(&mut tx, &token.email).await? {
             Some(existing) => link(&mut tx, existing, token, &mut events).await?,
@@ -386,6 +394,11 @@ async fn resolve_or_provision(
         provisioned,
         events,
     })
+}
+
+/// `account_service._normalized`: `(email or "").strip().lower()`, CPython 3.12's `str.strip` and `str.lower`.
+fn normalized(email: &str) -> String {
+    display_names_rs::port::lower(py_compat::strip(email))
 }
 
 /// `account_service._link`: attach the uid to an existing row for the address, or refuse.

@@ -22,6 +22,10 @@ Profiles:
           str.strip strips): 120 console requests of http-inputs.jsonl, signed (their X-API-Key the setting's latin-1
           bytes), and the credentials beyond ASCII
   rawsecret  USER_TOKEN_SECRET not UTF-8 (`rawsecret_cases`): Python's 500 wherever it would make a signature
+  signin  (in gated, text and limits) `signin_cases`: POST /auth/session with an empty token, the end user's address
+          forwarded in `x-hexera-client-ip` with the service key (believed: its own bucket), with a wrong key or none,
+          as a list, too long, blank, twice, with the key's raw UTF-8 bytes (believed on raw bytes; the gate refuses
+          them), a refused body and a GET; in limits (no service key, RATE_LIMIT_AUTH_PER_MINUTE=3) over its own rate
   limits  RATE_LIMIT_PER_MINUTE=5: the transport limiter's 429 and the plan's 429 (two keys of one owner share its
           plan window), on routes Rust answers; a third key of that owner (its own bucket fresh) then on the chat
           history, the engineer poll, the studies, the chat message and the dispute
@@ -552,6 +556,42 @@ def rawsecret_cases():
     return cases
 
 
+def signin_cases():
+    """(gated, text, limits) Sign-ins (#701), each with an empty token (refused before any certificate is read): which
+    rate-limit bucket each is counted in is in the Redis comparison. A forwarded address is believed only with the
+    service key, compared as the header's RAW bytes against the setting's UTF-8 (`hmac.compare_digest`)."""
+    mesh = os.environ.get("MESH_API_KEY", "")
+    js = {"Content-Type": "application/json"}
+    empty = json.dumps({"id_token": ""})
+    raw_key = mesh.encode().decode("latin-1")
+    spellings = [
+        ("signin-fwd", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "198.51.100.20"}),
+        ("signin-fwd-again", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "198.51.100.20"}),
+        ("signin-fwd-spaced", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "\t198.51.100.20 "}),
+        ("signin-fwd-other", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "198.51.100.21"}),
+        ("signin-fwd-v6", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "2001:db8::21"}),
+        ("signin-fwd-twice", {"X-API-Key": mesh, "X-Hexera-Client-Ip": ["198.51.100.22", "198.51.100.23"]}),
+        ("signin-fwd-list", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "198.51.100.24, 198.51.100.25"}),
+        ("signin-fwd-long", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "198.51.100." + "9" * 54}),
+        ("signin-fwd-64", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "198.51.100." + "9" * 53}),
+        ("signin-fwd-blank", {"X-API-Key": mesh, "X-Hexera-Client-Ip": " "}),
+        ("signin-fwd-latin1", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "h\xf4te"}),
+        ("signin-fwd-wrong-key", {"X-API-Key": "wrong", "X-Hexera-Client-Ip": "198.51.100.26"}),
+        ("signin-fwd-no-key", {"X-Hexera-Client-Ip": "198.51.100.27"}),
+        ("signin-fwd-key-latin1", {"X-API-Key": mesh + "\xe9", "X-Hexera-Client-Ip": "198.51.100.28"}),
+        ("signin-no-fwd", {"X-API-Key": mesh}),
+    ]
+    if raw_key != mesh:
+        spellings.append(("signin-fwd-raw-utf8-key", {"X-API-Key": raw_key, "X-Hexera-Client-Ip": "198.51.100.29"}))
+    cases = [(label, "POST", "/auth/session", {**js, **{k: v for k, v in h.items() if k != "X-API-Key" or v}}, empty)
+             for label, h in spellings]
+    cases += [("signin-fwd-bad-body", "POST", "/auth/session", {**js, "X-API-Key": mesh,
+               "X-Hexera-Client-Ip": "198.51.100.20"} if mesh else js, json.dumps({"id_token": 5})),
+              ("signin-fwd-get", "GET", "/auth/session", {"X-API-Key": mesh, "X-Hexera-Client-Ip": "198.51.100.30"}
+               if mesh else {}, None)]
+    return cases
+
+
 def tail_cases():
     """After everything else: the console erases other@example.com's account, then its key is presented."""
     other = "Bearer " + PRESENTED["other"]
@@ -761,7 +801,7 @@ def run(profile: str, port: int, log: str, out: str) -> None:
         # one minute's window for the whole sequence, in both runs
         while time.time() % 60 > 30:
             time.sleep(1)
-        cases = limits_cases()
+        cases = limits_cases() + signin_cases()
     elif profile == "gated":
         # MESH_API_KEY and USER_TOKEN_SECRET set: a key needs neither; a header caller without them is refused
         mix = mix_cases()
@@ -772,8 +812,9 @@ def run(profile: str, port: int, log: str, out: str) -> None:
         # studies (last: a study read's reap writes the part's builds, and the account export lists them in the table's
         # own order, which follows the order of the writes; check_study_engine.sh compares the reap's rows)
         cases += [c for c in mix[240:] if re.search(r"/chat/(history|engineer|message)|/dispute$|/studies", c[2])]
+        cases += signin_cases()
     elif profile == "text":
-        cases = console_cases()[:120] + credential_cases()
+        cases = console_cases()[:120] + credential_cases() + signin_cases()
     elif profile == "rawsecret":
         cases = rawsecret_cases()
     else:

@@ -8,6 +8,8 @@
 # (inserted, updated, deleted), the audit lines and the Redis keys (the rate-limit counts per identity) must be the same. It also says how many of the requests Rust answered itself.
 # The gated and text profiles also send X-API-Key, X-User-Sig, X-User-Id and X-Admin-Key beyond ASCII (pen test C-08:
 # compared as bytes), on header routes, the admin routes and the job socket, under settings in ASCII and beyond it.
+# The gated, text and limits profiles also sign in (`signin_cases`, #701): the end user's address forwarded in
+# `x-hexera-client-ip` with the service key and without it (the bucket each lands in), and over sign-in's own rate.
 # Needs the recording stack up. Exit 0 when everything agrees.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -29,7 +31,7 @@ trap finish EXIT
 
 profile_env() {  # $1 profile -> an env file for both servers (made-up values)
   local f="$OUT/$1.env"
-  { grep -vE '^(MESH_API_KEY|USER_TOKEN_SECRET|RATE_LIMIT_PER_MINUTE|ADMIN_API_KEY)=' "$ENV_FILE"
+  { grep -vE '^(MESH_API_KEY|USER_TOKEN_SECRET|RATE_LIMIT_PER_MINUTE|RATE_LIMIT_AUTH_PER_MINUTE|ADMIN_API_KEY)=' "$ENV_FILE"
     cat "$ROOT/rust/tools/record.env" | grep -vE '^(#|RATE_LIMIT_PER_MINUTE=|ADMIN_API_KEY=)'
     case "$1" in
       gated) echo "MESH_API_KEY=check-gate-key-0123456789"; echo "USER_TOKEN_SECRET=check-user-token-secret-0123" ;;
@@ -45,6 +47,7 @@ profile_env() {  # $1 profile -> an env file for both servers (made-up values)
       *) grep -E '^ADMIN_API_KEY=' "$ROOT/rust/tools/record.env" ;;
     esac
     case "$1" in limits) echo "RATE_LIMIT_PER_MINUTE=5" ;; *) echo "RATE_LIMIT_PER_MINUTE=1000000" ;; esac
+    case "$1" in limits) echo "RATE_LIMIT_AUTH_PER_MINUTE=3" ;; *) echo "RATE_LIMIT_AUTH_PER_MINUTE=1000000" ;; esac
   } > "$f"
   echo "$f"
 }

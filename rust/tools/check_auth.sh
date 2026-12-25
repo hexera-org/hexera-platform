@@ -10,10 +10,14 @@
 #     clock; the Rust test `every_python_verdict_is_the_same_here` must give the same verdict for each, or
 #     leave it to Python.
 #  2. The HTTP sequence: per profile (open; MESH_API_KEY set; MESH_API_KEY beyond ASCII; CONSOLE_SIGNUP_ENABLED
-#     off; certificate endpoint down) the same requests go to the Python API alone and to the Rust front door,
+#     off; certificate endpoint down; RATE_LIMIT_AUTH_PER_MINUTE=3 with MESH_API_KEY set; the limiter's store
+#     refusing connections) the same requests go to the Python API alone and to the Rust front door,
 #     each from a fresh database. The answers, the rows written (users, organisations, memberships, the credit ledger,
-#     the signup claims) and the audit lines must be the same, and the requests the front door handed to
-#     Python must be exactly the expected ones.
+#     the signup claims), the audit lines and every rate-limit bucket's count must be the same, and the requests the
+#     front door handed to Python must be exactly the expected ones. #701's cases: a uid whose token names another
+#     address than its row (refused, verified or not) and the same address in another case or spacing (signed in);
+#     the end user's address forwarded in `x-hexera-client-ip` with the key, without it, malformed and twice (the
+#     buckets it lands in); sign-ins over their own limit (nothing written); a failing store (503, fail closed).
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when everything agrees.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -26,7 +30,7 @@ PG=(docker exec -i hexera-record-postgres-1 psql -q -At -v ON_ERROR_STOP=1 -U me
 wait_ready() { for _ in $(seq 1 120); do curl -sf "http://127.0.0.1:$1/health" >/dev/null && return 0; sleep 1; done; return 1; }
 # a server left listening on a check port would answer in place of the one this run starts
 # (a server a check before this one stopped gets ten seconds to let its port go)
-for port in 18100 18200; do
+for port in 18100 18200 16398; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -64,6 +68,43 @@ trap 'kill $CERTS 2>/dev/null || true' EXIT
 for _ in $(seq 1 50); do [ -s "$OUT/cert-port" ] && break; sleep 0.1; done
 CERT_PORT="$(cat "$OUT/cert-port")"
 
+# the store-down profile's forwarder to the stack's Redis (port 16398), stopped to make the store refuse connections
+read -r RHOST RPORT RDB < <(set -a; . "$ENV_FILE"; set +a; "$PY" -I -c '
+import sys, urllib.parse
+u = urllib.parse.urlparse(sys.argv[1]); print(u.hostname or "localhost", u.port or 6379, (u.path or "/0").strip("/") or 0)' \
+  "${REDIS_URL:-redis://localhost:6379/0}")
+FORWARDER=""
+forwarder() {  # start (once per server) a plain TCP forwarder 127.0.0.1:16398 -> the stack's Redis
+  setsid "$PY" -I -c '
+import asyncio, sys
+host, port = sys.argv[1], int(sys.argv[2])
+async def pipe(reader, writer):
+    try:
+        while data := await reader.read(65536):
+            writer.write(data)
+            await writer.drain()
+    except (ConnectionError, OSError):
+        pass
+    finally:
+        writer.close()
+async def client(cr, cw):
+    try:
+        sr, sw = await asyncio.open_connection(host, port)
+    except OSError:
+        cw.close()
+        return
+    await asyncio.gather(pipe(cr, sw), pipe(sr, cw))
+async def main():
+    server = await asyncio.start_server(client, "127.0.0.1", 16398)
+    async with server:
+        await server.serve_forever()
+asyncio.run(main())' "$RHOST" "$RPORT" >>"$LOGS/auth-forwarder.log" 2>&1 & FORWARDER=$!
+  for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/16398) 2>/dev/null && return 0; sleep 0.1; done
+  echo "the forwarder did not start" >&2; exit 2
+}
+stop_forwarder() { [ -n "$FORWARDER" ] && { kill -- "-$FORWARDER" 2>/dev/null || true; wait "$FORWARDER" 2>/dev/null || true; }; FORWARDER=""; }
+trap 'kill $CERTS 2>/dev/null || true; stop_forwarder' EXIT
+
 bad=0
 # ------------------------------------------------------------------ 1. Python's verdicts, the Rust verifier
 (set -a; . "$ENV_FILE"; set +a; "$PY" -I rust/tools/check_auth.py vectors "$KEYS" "$OUT/vectors.json")
@@ -90,14 +131,20 @@ SQL
 
 profile_env() {  # $1 profile -> an env file for both servers (made-up values, no real key)
   local f="$OUT/$1.env"
-  { grep -vE '^(FIREBASE_[A-Z_]+|MESH_API_KEY|CONSOLE_SIGNUP_ENABLED|SIGNUP_GRANT_CREDITS)=' "$ENV_FILE"
+  { grep -vE '^(FIREBASE_[A-Z_]+|MESH_API_KEY|CONSOLE_SIGNUP_ENABLED|SIGNUP_GRANT_CREDITS|RATE_LIMIT_AUTH_PER_MINUTE)=' "$ENV_FILE" \
+      | if [ "$1" = store-down ]; then grep -v '^REDIS_URL='; else cat; fi
     echo "FIREBASE_PROJECT_ID=hexera-check"
     echo "SIGNUP_GRANT_CREDITS=100"
     case "$1" in
       outage) echo "FIREBASE_CERTS_URL=http://127.0.0.1:1/certs" ;;
       *) echo "FIREBASE_CERTS_URL=http://127.0.0.1:$CERT_PORT/certs" ;;
     esac
-    case "$1" in gated) echo "MESH_API_KEY=$GATE_KEY" ;; gated-text) echo "MESH_API_KEY=$GATE_TEXT" ;; *) echo "MESH_API_KEY=" ;; esac
+    case "$1" in gated|limits) echo "MESH_API_KEY=$GATE_KEY" ;; gated-text) echo "MESH_API_KEY=$GATE_TEXT" ;; *) echo "MESH_API_KEY=" ;; esac
+    # sign-in's own rate (default 20 a minute per address): out of the way but in the limits profile
+    case "$1" in limits) echo "RATE_LIMIT_AUTH_PER_MINUTE=3" ;; *) echo "RATE_LIMIT_AUTH_PER_MINUTE=1000000" ;; esac
+    # the limiter's store behind a forwarder that is stopped once the servers are up (their readiness needs Redis):
+    # from then on every connection to it is refused
+    case "$1" in store-down) echo "REDIS_URL=redis://127.0.0.1:16398/$RDB" ;; esac
     case "$1" in closed) echo "CONSOLE_SIGNUP_ENABLED=false" ;; *) echo "CONSOLE_SIGNUP_ENABLED=true" ;; esac
   } > "$f"
   echo "$f"
@@ -109,31 +156,36 @@ expected_fallbacks() {
       org-name-nul name-nul ;;
     gated) printf '%s\n' key-twice ;;
     outage) printf '%s\n' outage-valid ;;
+    limits) printf '%s\n' limits-key-twice ;;
   esac | sed 's|^|POST /auth/session?case=|' | sort
 }
 
-for profile in ${PROFILES:-open gated gated-text closed outage}; do
+for profile in ${PROFILES:-open gated gated-text closed outage limits store-down}; do
   PENV="$(profile_env "$profile")"
   : > "$CERT_LOG"
   prepare
+  [ "$profile" = store-down ] && forwarder
   (set -a; . "$PENV"; . "$ROOT/rust/tools/record.env"; set +a; export HEXERA_RECORD_ENV="$PENV"
    exec "$ROOT/rust/tools/run_api.sh" 18100) >"$OUT/$profile.python.log" 2>&1 & PYS=$!
   wait_ready 18100
+  stop_forwarder
   (set -a; . "$PENV"; set +a; "$PY" -I rust/tools/check_auth.py run "$KEYS" "$profile" 18100 "$OUT/$profile.python.log" "$OUT/$profile.python")
   kill "$PYS"; wait "$PYS" 2>/dev/null || true
   py_fetches="$(sort "$CERT_LOG" | uniq -c | tr -s ' ' | paste -sd, -)"
 
   : > "$CERT_LOG"
   prepare
+  [ "$profile" = store-down ] && forwarder
   (set -a; . "$PENV"; . "$ROOT/rust/tools/record.env"; set +a; export HEXERA_RECORD_ENV="$PENV"
    RUST_ANYTHING_FALLBACK_LOG="$OUT/$profile.fallbacks" PORT=18200 exec "$ROOT/rust/app/target/debug/run_api") \
     >"$OUT/$profile.rust.log" 2>&1 & RS=$!
   wait_ready 18200
+  stop_forwarder
   (set -a; . "$PENV"; set +a; "$PY" -I rust/tools/check_auth.py run "$KEYS" "$profile" 18200 "$OUT/$profile.rust.log" "$OUT/$profile.rust")
   kill "$RS"; wait "$RS" 2>/dev/null || true
   rs_fetches="$(sort "$CERT_LOG" | uniq -c | tr -s ' ' | paste -sd, -)"
 
-  for k in answers rows audit; do
+  for k in answers rows audit redis; do
     if cmp -s "$OUT/$profile.python.$k" "$OUT/$profile.rust.$k"; then
       echo "SAME $profile $k ($(wc -l < "$OUT/$profile.rust.$k") lines)"
     else

@@ -7,8 +7,9 @@ with here), the EC signature from the openssl command line. Every key is generat
   keys DIR                          make the keys, certificates and DIR/certs.json
   vectors DIR OUT                   Python's verdicts on many tokens (frozen clock), the base64 and
                                     certificate readings, for the Rust test `every_python_verdict_is_the_same_here`
-  run DIR PROFILE PORT LOG OUT      send PROFILE's requests to PORT, then write OUT.answers, OUT.rows and
-                                    OUT.audit (ids named by the rows they belong to, times masked)
+  run DIR PROFILE PORT LOG OUT      send PROFILE's requests to PORT, then write OUT.answers, OUT.rows,
+                                    OUT.audit (ids named by the rows they belong to, times masked) and OUT.redis
+                                    (every rate-limit bucket's count, the minute aside)
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ import random
 import re
 import subprocess
 import sys
+
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
 import threading
 import time
@@ -32,6 +34,7 @@ PROJECT = "hexera-check"
 ISSUER = f"https://securetoken.google.com/{PROJECT}"
 PG = ["docker", "exec", "-i", "hexera-record-postgres-1", "psql", "-q", "-At", "-v", "ON_ERROR_STOP=1",
       "-U", "meshpipeline", "-d", "meshpipeline"]
+REDIS = ["docker", "exec", "-i", "hexera-record-redis-1", "redis-cli"]
 
 
 # ------------------------------------------------------------------------------------------------ keys
@@ -403,6 +406,16 @@ def profile_cases(m: Minter, profile: str, gate_key: str):
             # a blank name keeps the stored one
             sign_in("blank-name", m.token(c("new-1", "new1@example.com"))),
             sign_in("renamed", m.token(c("new-1", "new1@example.com", name="Zoë Ünicode "))),
+            # #701: the address is the tenant key; a uid whose token names another address than its row is refused,
+            # verified or not, and nothing is written. A difference of case or of surrounding space is the same address
+            sign_in("address-changed-unverified", m.token(c("new-1", "veteran@example.com", verified=False))),
+            sign_in("address-changed-verified", m.token(c("new-1", "veteran@example.com"))),
+            sign_in("address-changed-to-unknown", m.token(c("new-1", "nobody-yet@example.com"))),
+            sign_in("address-changed-seeded", m.token(c("fb-recorder-0001", "other@example.com", name="Rita"))),
+            sign_in("address-changed-plus", m.token(c("new-1", "new1+x@example.com"))),
+            sign_in("address-case-only", m.token(c("new-1", "NEW1@Example.COM"))),
+            sign_in("address-spaced", m.token(c("new-1", " new1@example.com\t"))),
+            sign_in("address-seeded-case-only", m.token(c("fb-recorder-0001", "Recorder@Example.com", name="Rita"))),
             # the address squatted by an unverified registration
             sign_in("link-refused-taken", m.token(c("intruder", "recorder@example.com", name="Intruder"))),
             sign_in("link-refused-unverified", m.token(c("vet-new", "veteran@example.com", verified=False))),
@@ -461,8 +474,50 @@ def profile_cases(m: Minter, profile: str, gate_key: str):
             sign_in("key-all-ff", t, headers={"X-API-Key": "\xff" * len(gate_key)}),
             sign_in("key-nbsp-after", t, headers={"X-API-Key": gate_key + "\xa0"}),
             sign_in("key-latin1-empty-token", "", headers={"X-API-Key": "w\xe9"}),
+            # #701: the end user's address, forwarded by a caller with the key, is the bucket; without the key it is not
+            sign_in("fwd-right-key", t, headers={"X-API-Key": gate_key, "X-Hexera-Client-Ip": "198.51.100.20"}),
+            sign_in("fwd-right-key-spaced", t, headers={"X-API-Key": gate_key, "X-Hexera-Client-Ip": "\t198.51.100.20 "}),
+            sign_in("fwd-wrong-key", t, headers={"X-API-Key": "wrong", "X-Hexera-Client-Ip": "198.51.100.21"}),
+            sign_in("fwd-no-key", t, headers={"X-Hexera-Client-Ip": "198.51.100.22"}),
+            sign_in("fwd-list", t, headers={"X-API-Key": gate_key, "X-Hexera-Client-Ip": "198.51.100.23,198.51.100.24"}),
+            sign_in("fwd-long", t, headers={"X-API-Key": gate_key, "X-Hexera-Client-Ip": "2001:db8::" + "1" * 55}),
+            sign_in("fwd-latin1", t, headers={"X-API-Key": gate_key, "X-Hexera-Client-Ip": "h\xf4te"}),
+            sign_in("fwd-twice", t, headers={"X-API-Key": gate_key, "X-Hexera-Client-Ip": ["198.51.100.25", "198.51.100.26"]}),
             # left to Python: two keys
             sign_in("key-twice", t, headers={"X-API-Key": [gate_key, gate_key]}),
+        ]
+    elif profile == "limits":
+        # #701: RATE_LIMIT_AUTH_PER_MINUTE=3 per end-user address; a sign-in over it writes nothing
+        fwd = lambda ip: {"X-API-Key": gate_key, "X-Hexera-Client-Ip": ip}  # noqa: E731
+        out += [sign_in(f"limits-person-a-{n}", m.token(c("lim-a", "lim-a@example.com", name="Ann")),
+                        headers=fwd("198.51.100.20")) for n in range(4)]
+        out += [
+            sign_in("limits-person-b", m.token(c("lim-b", "lim-b@example.com")), headers=fwd("198.51.100.21")),
+            sign_in("limits-person-a-spaced", m.token(c("lim-a", "lim-a@example.com")), headers=fwd(" 198.51.100.20")),
+            ("limits-person-a-bad-body", {"Content-Type": "application/json", **fwd("198.51.100.20")}, {"id_token": 5}),
+            ("limits-person-c-bad-body", {"Content-Type": "application/json", **fwd("198.51.100.22")}, {"id_token": 5}),
+        ]
+        # not believed: the console's own address, three, then refused whatever the request
+        out += [sign_in(f"limits-own-{n}", m.token(c(f"own-{n}", f"own-{n}@example.com")),
+                        headers={"X-API-Key": gate_key}) for n in range(3)]
+        out += [
+            sign_in("limits-own-over", m.token(c("own-9", "own-9@example.com")), headers={"X-API-Key": gate_key}),
+            sign_in("limits-own-wrong-key", m.token(c("own-8", "own-8@example.com")),
+                    headers={"X-API-Key": "wrong", "X-Hexera-Client-Ip": "198.51.100.23"}),
+            sign_in("limits-own-list", m.token(c("own-7", "own-7@example.com")), headers=fwd("198.51.100.24, 198.51.100.25")),
+            sign_in("limits-key-twice", m.token(c("own-6", "own-6@example.com")),
+                    headers={"X-API-Key": [gate_key, gate_key], "X-Hexera-Client-Ip": "198.51.100.26"}),
+            sign_in("limits-person-d", m.token(c("lim-d", "lim-d@example.com")), headers=fwd("198.51.100.27")),
+        ]
+    elif profile == "store-down":
+        # #701: the limiter's store refuses connections: a sign-in fails closed (503) before anything else is read
+        out += [
+            sign_in("down-valid", m.token(c("down-1", "down@example.com"))),
+            sign_in("down-existing", m.token(c("fb-recorder-0001", "recorder@example.com", name="Rita"))),
+            sign_in("down-empty", ""),
+            ("down-bad-body", J, {"id_token": 5}),
+            ("down-bad-json", J, b'{"id_token": '),
+            sign_in("down-forged", m.token(c("down-1", "down@example.com"), key="f")),
         ]
     elif profile == "gated-text":
         # MESH_API_KEY beyond ASCII (UTF-8 in the environment): the header whose latin-1 reading is that text is the
@@ -478,6 +533,12 @@ def profile_cases(m: Minter, profile: str, gate_key: str):
             sign_in("text-key-right-empty-token", "", headers={"X-API-Key": text}),
             sign_in("text-key-right", t, headers={"X-API-Key": text}),
             sign_in("text-key-right-again", m.token(c("gate-1", "gate@example.com")), headers={"X-API-Key": text}),
+            # the forwarded address is believed on the RAW bytes of the key (`hmac.compare_digest` against the
+            # setting's UTF-8), the gate on its latin-1 reading's UTF-8: the right key is not believed, and its UTF-8
+            # sent raw is believed and refused
+            sign_in("text-fwd-right-key", t, headers={"X-API-Key": text, "X-Hexera-Client-Ip": "198.51.100.30"}),
+            sign_in("text-fwd-utf8-bytes", t, headers={"X-API-Key": text.encode().decode("latin-1"),
+                                                      "X-Hexera-Client-Ip": "198.51.100.31"}),
         ]
     elif profile == "closed":
         out += [
@@ -486,6 +547,7 @@ def profile_cases(m: Minter, profile: str, gate_key: str):
             sign_in("closed-existing", m.token(c("fb-recorder-0001", "recorder@example.com", name="Rita"))),
             sign_in("closed-link", m.token(c("vet-new", "veteran@example.com"))),
             sign_in("closed-squatter", m.token(c("squat-uid", "squatter@example.com", verified=True))),
+            sign_in("closed-address-changed", m.token(c("fb-recorder-0001", "rita-new@example.com", name="Rita"))),
             sign_in("closed-empty", ""),
         ]
     elif profile == "outage":
@@ -519,6 +581,10 @@ def psql(sql):
 
 
 def run(d, profile, port, log, out):
+    if profile == "limits":
+        # one minute's window for the whole sequence, in both runs
+        while time.time() % 60 > 30:
+            time.sleep(1)
     m = Minter(d, int(time.time()))
     answers = []
     for label, headers, body in profile_cases(m, profile, os.environ.get("GATE_KEY", "")):
@@ -581,6 +647,16 @@ SELECT 'claim', email_digest, {stamp.format(c='claimed_at')} FROM signup_grant_c
         f.write(name(rows))
     with open(out + ".audit", "w") as f:
         f.write("\n".join(sorted(audit)) + "\n")
+    counts: dict = {}
+    if profile != "store-down":
+        names = subprocess.run(REDIS + ["--scan", "--pattern", "*rl:*"], check=True, capture_output=True)
+        for key in names.stdout.decode("utf-8", "replace").split():
+            mo = re.fullmatch(r"(.*rl:.+):\d+", key)
+            if mo:
+                got = subprocess.run(REDIS + ["GET", key], check=True, capture_output=True).stdout.strip()
+                counts[mo.group(1)] = counts.get(mo.group(1), 0) + int(got or 0)
+    with open(out + ".redis", "w") as f:
+        f.write("".join(f"{k} {v}\n" for k, v in sorted(counts.items())))
 
 
 def main(argv):

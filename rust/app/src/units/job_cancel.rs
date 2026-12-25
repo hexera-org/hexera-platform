@@ -485,6 +485,10 @@ const EMIT_LUA: &str = "\nif ARGV[5] ~= '' and redis.call('GET', KEYS[5]) ~= ARG
 /// The class name of the exception redis-py raises for this failure (`record_failure`'s category): an error reply by
 /// its code as `_parsers.base.BaseParser.EXCEPTION_CLASSES` names it, a failure to reach Redis a ConnectionError.
 fn failure_category(e: &redis::RedisError) -> String {
+    // a connection's set-up failures are redis-py's own exceptions already (a refused AUTH is an AuthenticationError)
+    if let Some(p) = crate::redis_client::py_error(e) {
+        return p.name.to_owned();
+    }
     let detail = e.detail().unwrap_or_default();
     match e.code() {
         Some("OOM") => "OutOfMemoryError",

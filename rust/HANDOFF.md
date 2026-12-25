@@ -211,6 +211,13 @@ Open differences found by the socket work (2026-12-23), for the lift:
   Rust-answered HTTP routes answer it as plain HTTP, and `original::is_websocket` reads `Upgrade` alone.
 - Escaped paths (`%2F` and the rest) on both sockets go to Python (Starlette matches the decoded path); the HTTP units
   decode their parameters as Python does (check_open_diffs.sh: 96 escaped requests agree).
+- rate_limit.rs (main #701): buckets are counted narrowest first and stop at the first one over its limit (a limit of 0
+  is skipped; Redis is not contacted when every limit is 0). /auth/session is counted per end-user address
+  (`x-hexera-client-ip`, believed only when the last x-api-key is MESH_API_KEY's raw bytes; latin-1, stripped, no comma,
+  at most 64 characters) at RATE_LIMIT_AUTH_PER_MINUTE, and fails closed with 503 on any store error; other routes fail
+  open. Exempt and auth paths are matched on the decoded path. Checks: check_rate_limit (sign-in phases), check_auth
+  `limits`/`store-down`, check_api_keys `signin_cases`. Open: the body-size 413 (validation.rs) and auth_session's token
+  verification run before counting, where Python's limiter counts first.
 - Refunds (rate_limit.rs): Python never refunds. A refund now gives back only the keys `enforce` incremented, through a Lua
   script that never makes a negative or TTL-less key; every unit refunds with a clone of the plan
   `enforce` counted with (a re-plan on a rebuilt `Request` would lose its ConnectInfo and give back the wrong address
@@ -255,12 +262,9 @@ Open differences found by the socket work (2026-12-23), for the lift:
 
 ## Security notes for the audit (found while porting; behaviour kept as Python's)
 
-- Sign-in, the uid path (`account_service.resolve_or_provision`, ported in `units/auth_session.rs`): when a
-  token's uid is already known, the answer's `owner_id` is the token's email and the organisation is looked up
-  from it; neither the stored row's email nor `email_verified` is compared. In a Firebase project that allows
-  an unverified email change, a signed-in user could change their Firebase email to someone else's and be
-  answered as that tenant; today only the console's own `emailVerified` check stops it. Fix in both languages
-  (require `token.email == user.email`, or `email_verified`), as its own change after the port.
+- Sign-in, the uid path: fixed by main #701 in both languages. auth_session.rs refuses a uid whose token email
+  differs from the stored email (strip().lower()), verified or not, as LinkRefused (check_auth open/closed
+  `address-*`); not checked on the IntegrityError re-read path, as in Python.
 
 ## Checks to run after changing a Python original (2026-12-20)
 
