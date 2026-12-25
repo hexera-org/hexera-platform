@@ -1,7 +1,9 @@
-//! `engineer/record.restore` as `leftovers` uses it, read without writing anything: the stored record unpacked
-//! (`_fetch`: `safe_extract_tar` with the record's limits), its `session.json` read (`repoint` rewrites only its builds'
-//! paths, which nothing here reads), the slots it has not emptied taken in (`_take_midrun`: record-merge-rs's
-//! `taken_in`, the pictures looked up, the chat put in time order), then the notes it still holds untaken.
+//! `engineer/record.restore` as `leftovers` (cancel_followup.rs) and `engineer_chat.plan_record` (card_commands.rs) use
+//! it, read without writing anything: the stored record unpacked (`_fetch`: `safe_extract_tar` with the record's
+//! limits), its `session.json` read (`repoint` rewrites only its builds' paths, which neither reads), the slots it has
+//! not emptied taken in (`_take_midrun`: record-merge-rs's `taken_in`, the pictures looked up, the chat put in time
+//! order), then (for `leftovers`) the notes it still holds untaken. The helpers `_slots` and `_with_answer` read with
+//! (`json_of`, `with_answer`, the midrun keys) live here, shared with cancel_followup.rs.
 //!
 //! Python's alone (decided here, before anything is counted): an archive that is not a plain one (a gzip that does
 //! not end cleanly or has more after it, a tar header with a bad checksum, a type other than a file, a directory or a
@@ -15,19 +17,139 @@ use std::io::Read;
 
 use serde_json::Value;
 
-use super::{Got, json_of, plain, py_str, truthy};
+use crate::stored_json;
+use crate::validation::py_json;
 
 /// The most a record may hold, unpacked, before this side leaves it to Python.
 const UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 /// `engineer/record.MAX_BYTES`: `_fetch`'s per-file limit, and twice it in all.
 const MAX_BYTES: u64 = 400 * 1024 * 1024;
 
+/// Past this many slots the follow-up is left to Python (`engineer/record.MAX_SLOTS` is a backstop never reached).
+pub(in crate::units) const SLOTS_READ: usize = 10_000;
+/// `engineer/record.MAX_SLOTS`: `_slots` reads no slot from this one on.
+const MAX_SLOTS: i64 = 100_000;
+
+/// What a stored JSON document is to `_get_json` (`json.loads(read_text("utf-8"))`).
+pub(in crate::units) enum Got {
+    Value(Value),
+    Raises,
+    Python,
+}
+
+pub(in crate::units) fn json_of(raw: &[u8]) -> Got {
+    let Ok(text) = std::str::from_utf8(raw) else {
+        return Got::Raises;
+    };
+    // (a BOM or a NUL: `json.loads` of the text refuses both; of the bytes it would read other encodings)
+    if text.starts_with('\u{feff}') || text.contains('\0') {
+        return Got::Raises;
+    }
+    match stored_json::loads(text.as_bytes()) {
+        Some(v) if plain(&v) => Got::Value(v),
+        Some(_) => Got::Python,
+        None => match py_json::loads(text.as_bytes()) {
+            py_json::Loaded::Invalid { .. } => Got::Raises,
+            _ => Got::Python,
+        },
+    }
+}
+
+/// A value of plain JSON, read the same by both sides: no marker for a number past 64 bits, a non-finite float or half
+/// of a surrogate pair, no float of 2**63 or more, no dict whose keys read like a marker.
+pub(in crate::units) fn plain(v: &Value) -> bool {
+    match v {
+        Value::Array(items) => items.iter().all(plain),
+        Value::Object(m) => {
+            m.keys().all(|k| !k.starts_with('$') || m.len() > 1) && m.values().all(plain)
+        }
+        Value::Number(n) => !n.is_f64() || n.as_f64().is_some_and(|x| x.abs() < 2f64.powi(63)),
+        _ => true,
+    }
+}
+
+pub(in crate::units) fn truthy(v: &Value) -> bool {
+    py_compat::truthy(v)
+}
+
+/// `str(v)`.
+pub(in crate::units) fn py_str(v: &Value) -> Result<String, String> {
+    turn_rs::port::py_str(v)
+}
+
+/// `n.get(key)` of a plain dict (None for a key it does not hold).
+pub(in crate::units) fn get<'a>(n: &'a Value, key: &str) -> Option<&'a Value> {
+    n.as_object().and_then(|m| m.get(key))
+}
+
+pub(in crate::units) fn midrun(sid: &str, name: String) -> Result<String, String> {
+    artifact_keys_rs::port::engineer_midrun_key(sid.to_owned(), name)
+}
+
+/// `str(note.get("id"))` of a note that is a dict (Err where `str` is not this side's).
+pub(in crate::units) fn note_id(note: &Value) -> Result<String, String> {
+    py_str(get(note, "id").unwrap_or(&Value::Null))
+}
+
+/// The midrun key of a message's file (`claim/<id>.json`, `answer/<id>.json`), None where the store refuses the key
+/// (`normalize_key`: the call raises there).
+pub(in crate::units) fn note_key(
+    sid: &str,
+    kind: &str,
+    id: &str,
+) -> Result<Option<String>, String> {
+    let key = midrun(sid, format!("{kind}/{id}.json"))?;
+    Ok(crate::storage::normalize_key(&key).ok())
+}
+
+/// What `_with_answer` makes of a note.
+pub(in crate::units) enum Answered {
+    Note(Value),
+    /// It raises (`list(note.get("pictures") or [])` of a number, say): out of `_slots`.
+    Raises,
+    Python,
+}
+
+/// `_with_answer(store, session_id, note)`: the note with the answer the engineer gave it once that is kept
+/// (record-merge-rs's `answered`).
+pub(in crate::units) async fn with_answer(sid: &str, note: Value) -> Result<Answered, String> {
+    let Some(m) = note.as_object() else {
+        return Ok(Answered::Note(note));
+    };
+    let bare = |k: &str| m.get(k).is_none_or(|v| !truthy(v));
+    if !bare("taken") || !bare("answer") || bare("id") {
+        return Ok(Answered::Note(note));
+    }
+    // (inside its `try`: a key the store refuses, or an answer that cannot be read, leaves the note as it is)
+    let Some(key) = note_key(sid, "answer", &note_id(&note)?)? else {
+        return Ok(Answered::Note(note));
+    };
+    if !matches!(crate::storage::exists(&key).await, Ok(true)) {
+        return Ok(Answered::Note(note));
+    }
+    let Ok(raw) = crate::storage::get_bytes(&key).await else {
+        return Ok(Answered::Note(note));
+    };
+    let got = match json_of(&raw) {
+        Got::Value(got) => got,
+        Got::Raises => return Ok(Answered::Note(note)),
+        Got::Python => return Ok(Answered::Python),
+    };
+    Ok(match record_merge_rs::port::answered(note, got) {
+        Ok(v) if plain(&v) => Answered::Note(v),
+        Ok(_) => Answered::Python,
+        Err(_) => Answered::Raises,
+    })
+}
+
 /// What `restore` comes to, for `leftovers`.
-pub(super) enum Restored {
+pub(in crate::units) enum Restored {
     /// It returns False (no `session.json`, or `repoint` raises): `leftovers` reads the slots from the first.
     No,
-    /// The record's `session.json` as `leftovers` reads it once the slots are taken in.
-    Session(Value),
+    /// The record's `session.json` as `leftovers` reads it once the slots are taken in, and the bytes of its
+    /// `scene/scene.json` when the record holds that file (`engineer_chat._scene_facts` reads it; none when it is
+    /// missing or a directory: its `read_text` raises an OSError there).
+    Session(Value, Option<Vec<u8>>),
     /// Something read here is not as Python reads it.
     Python,
 }
@@ -421,8 +543,8 @@ fn chat_sort_raises(s: &Value) -> Result<bool, String> {
     Ok(false)
 }
 
-/// `restore(sid, here)` for `leftovers`, the record known to be there.
-pub(super) async fn restore(sid: &str, record: &str) -> Result<Restored, String> {
+/// `restore(sid, here)` for `leftovers` and `engineer_chat.plan_record` (card_commands.rs), the record known to be there.
+pub(in crate::units) async fn restore(sid: &str, record: &str) -> Result<Restored, String> {
     let raw = crate::storage::get_bytes(record).await?;
     let Some(archive) = tokio::task::spawn_blocking(move || unpack(&raw))
         .await
@@ -448,9 +570,10 @@ pub(super) async fn restore(sid: &str, record: &str) -> Result<Restored, String>
         None => return Ok(Restored::Python),
     }
     // `_take_midrun`, inside its own `try`: anything that raises leaves session.json as repoint wrote it
+    let scene = archive.files.get("scene/scene.json").cloned();
     Ok(match take_midrun(sid, &s, &archive).await? {
-        Taken::Merged(s) => Restored::Session(s),
-        Taken::Raises => Restored::Session(s),
+        Taken::Merged(s) => Restored::Session(s, scene),
+        Taken::Raises => Restored::Session(s, scene),
         Taken::Python => Restored::Python,
     })
 }
@@ -475,13 +598,13 @@ async fn take_midrun(sid: &str, s: &Value, archive: &Archive) -> Result<Taken, S
     let mut slots = Vec::new();
     let mut n = start;
     loop {
-        if n >= super::MAX_SLOTS {
+        if n >= MAX_SLOTS {
             break;
         }
-        if n - start >= super::SLOTS_READ as i64 {
+        if n - start >= SLOTS_READ as i64 {
             return Ok(Taken::Python);
         }
-        let key = super::midrun(sid, format!("slot/{n:06}.json"))?;
+        let key = midrun(sid, format!("slot/{n:06}.json"))?;
         if crate::storage::normalize_key(&key).is_err() {
             return Ok(Taken::Python);
         }
@@ -493,10 +616,10 @@ async fn take_midrun(sid: &str, s: &Value, archive: &Archive) -> Result<Taken, S
             Got::Raises => return Ok(Taken::Raises),
             Got::Python => return Ok(Taken::Python),
         };
-        match super::with_answer(sid, note).await? {
-            super::Answered::Note(note) => slots.push(serde_json::json!({ "$tuple": [n, note] })),
-            super::Answered::Raises => return Ok(Taken::Raises),
-            super::Answered::Python => return Ok(Taken::Python),
+        match with_answer(sid, note).await? {
+            Answered::Note(note) => slots.push(serde_json::json!({ "$tuple": [n, note] })),
+            Answered::Raises => return Ok(Taken::Raises),
+            Answered::Python => return Ok(Taken::Python),
         }
         n += 1;
     }

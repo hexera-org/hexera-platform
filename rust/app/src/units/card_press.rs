@@ -528,7 +528,11 @@ async fn pressed(
     // `_row(session)`: a waiting plan card holds the part as it is now. (Only in a race - the claim below comes out
     // otherwise than `foresee` read it - can this hold be written before the press goes to Python: Python's own `_row`
     // then finds the part held and writes nothing more, so the card and its one push are what Python alone leaves.)
-    let row = row_of(session, sid_text, card).await?;
+    let row = match row_of(session, sid_text, card).await {
+        // (an older card met here after `foresee` read none: its commands are Python's to take, nothing written yet)
+        Err(e) if e == super::card_commands::UNREAD => return Ok(None),
+        got => got?,
+    };
     let row = (!row.is_null()).then_some(row);
     if let Some(why) = before_claim(sid_text, &row, asked, session, owner, card).await? {
         return refused(why).await;

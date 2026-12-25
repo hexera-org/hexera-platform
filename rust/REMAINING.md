@@ -45,11 +45,11 @@ Partly in Rust (the main cases still handed to Python):
   where its keep writes the conversation or dimensionality (a hand-over, a 2D case taken back); without a geometry
   service also the `_part_again` reopen and a route set whose bookkeeping queues the naming or reruns the check (under GS
   both are in Rust: units/check_bookkeeping.rs).
-- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: an older card that takes its plan's commands first (`EC.plan_record`:
-  needs `cancel_restore::restore` exposed with `scene/scene.json`, and `card-form-edit-rs` exporting `with_commands`); the
-  older routes' sync putting a plan's card up (`intake_brief.build_brief`), or taking one back beside any study; a draw with
-  no geometry service; a Save of `part.*` rows. (Settle, restage and served_for_opus through the service `stage_of`/`draw`,
-  the withdraw, and the writes on parts no Opus path owns are in Rust: units/card_stage.rs, card_kept.rs.)
+- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: the older routes' sync putting a plan's card up
+  (`intake_brief.build_brief`), or taking one back beside any study; a draw with no geometry service; a Save of `part.*`
+  rows; an older card whose record cancel_restore.rs leaves to Python. (Settle, restage and served_for_opus through the
+  service `stage_of`/`draw`, the withdraw, the writes on parts no Opus path owns, and an older card taking its plan's
+  commands are in Rust: units/card_stage.rs, card_kept.rs, card_commands.rs.)
 - `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks on a Mid_ patch or a map Rust does not read, odd map, a kept
   route's change (change_reply.written's model call).
 - `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
@@ -202,6 +202,11 @@ cad 143k) stays Python by ADR-001.
   connect-time health PING reconnects recursively and, with no password, raises RecursionError at once; Conn has no
   is_closed(), so publish.rs cannot reconnect a server-closed idle producer connection inside the first try as redis-py
   does.
+- card_press approve/change on a plan card with `commands: null` is still Python's whole (card_press.rs `foresee`);
+  card_commands.rs can carry it.
+- Fold kept_change.rs's copies onto `card_view::{front, user_notes_of}` and cancel_followup's `card_row`, `put_up`,
+  `replaced`, `emit_card`, `waiting_studies`, `keep` (now `pub(in crate::units)`; open the private module chain
+  projects -> cancel_read -> job_cancel -> job_end -> followup).
 - check_geometry_service.sh does not compare the service's `stage_of`, `draw` and `user_openings` with the in-process
   call; they are covered end to end by check_card_view.sh and check_confirm.sh.
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and

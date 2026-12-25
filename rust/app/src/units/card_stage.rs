@@ -10,6 +10,7 @@
 use serde_json::{Map, Value, json};
 
 use super::{STAGE, Session, Stored, analysis_in, bound_unit, opus_stage, pair, stored};
+use crate::storage::ReadError;
 use crate::stored_json;
 
 /// Why a step is not taken here: the geometry service would draw, and none is configured (or it gave no answer:
@@ -230,7 +231,9 @@ pub(super) async fn settling(
 /// `card_part.settle_record`: the record settled and kept (`GC.keep_opus_stage`: `json.dump`, uploaded as a file), then
 /// the part check's proposal drawn again with it (`plan_record.draw`, the geometry service's; a draw that raises is
 /// its own except). Err with `UNDRAWN` when it would draw and no geometry service is configured (nothing kept) or the
-/// service gave no answer. True when the record was kept (the ownership check reads its analysis first).
+/// service gave no answer (the record put back as it was first, so Python's own settle, taking the request over, keeps
+/// and draws it: a record left settled would make it skip the draw). True when the record was kept (the ownership
+/// check reads its analysis first).
 pub(super) async fn settle(session: &Session, sid: &str) -> Result<bool, String> {
     let Some((record, draws)) = settling(session, sid).await? else {
         return Ok(false);
@@ -239,6 +242,17 @@ pub(super) async fn settle(session: &Session, sid: &str) -> Result<bool, String>
         return Err(UNDRAWN.into());
     }
     let key = format!("sessions/{sid}/geometry_check/opus_stage.json");
+    // (what the record held before, to put back should the draw find no geometry service; unread: Python's, nothing
+    // written)
+    let was = if draws {
+        match crate::storage::read_object(&key).await {
+            Ok(raw) => Some(raw),
+            Err(ReadError::NotFound) => None,
+            Err(ReadError::Storage) => return Err(UNDRAWN.into()),
+        }
+    } else {
+        None
+    };
     let body = stored_json::dumps(&record).into_bytes();
     if let Err(e) = crate::storage::put_bytes(&key, body, "application/octet-stream").await {
         eprintln!("geometry check: Opus's stage settings not kept for {sid} ({e})");
@@ -248,6 +262,13 @@ pub(super) async fn settle(session: &Session, sid: &str) -> Result<bool, String>
         eprintln!(
             "plan record: the part check was not drawn again by the geometry service - session={sid}: {e}"
         );
+        let back = match was {
+            Some(raw) => crate::storage::put_bytes(&key, raw, "application/octet-stream").await,
+            None => crate::storage::delete_object(&key).await,
+        };
+        if let Err(e) = back {
+            eprintln!("plan record: the record was not put back - session={sid}: {e}");
+        }
         return Err(UNDRAWN.into());
     }
     Ok(true)

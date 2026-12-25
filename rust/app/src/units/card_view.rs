@@ -9,11 +9,13 @@
 //! `restage`, `served_for_opus`) - is drawn by the geometry service (`draw`, `stage_of`); every `_opus(session)` after
 //! `_row` reads the owner again once a settle moved the record. On a part no Opus path owns the card's reads and its
 //! writes (repair choice, Save) are answered here when the older routes' sync writes nothing or takes the card back
-//! (card_kept.rs). Python's, decided before counting from reads only: the older routes' sync putting a plan's card up
+//! (card_kept.rs). Agent QQ: a waiting plan card from before it held its plan's commands takes them from the plan's
+//! record (`EC.plan_record`, `CF.with_commands`, `CR.hold_form`: card_commands.rs over cancel_restore.rs) on these
+//! three routes. Python's, decided before counting from reads only: the older routes' sync putting a plan's card up
 //! (intake_brief.build_brief) or taking one back beside any study, a draw with no geometry service configured, an
-//! older card that takes its plan's commands first (`EC.plan_record`: the engineer record restored), and a Save of the
-//! part's own rows (the unit, the plan record, Opus asked again); after counting (the count given back) a sync or a
-//! draw that turned Python's since it was foreseen, or a geometry service that did not answer.
+//! older card whose plan record only Python reads (card_commands.rs says which), and a Save of the part's own rows
+//! (the unit, the plan record, Opus asked again); after counting (the count given back) a sync, a draw or a plan record
+//! that turned Python's since it was foreseen, or a geometry service that did not answer.
 
 use std::collections::HashMap;
 
@@ -38,6 +40,14 @@ mod card_stage;
 
 #[path = "card_kept.rs"]
 mod card_kept;
+
+#[path = "card_commands.rs"]
+mod card_commands;
+
+/// `engineer/record.restore` read only: shared by an older card's commands (card_commands.rs) and the cancel's
+/// follow-up (cancel_followup.rs).
+#[path = "cancel_restore.rs"]
+pub(in crate::units) mod cancel_restore;
 
 /// The session's row as the card reads it.
 pub(super) struct Session {
@@ -85,7 +95,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
 /// Whether a step after counting turned out to be Python's (a draw with no geometry service or its answer, the older
 /// routes' sync putting a card up): the request is then handed over whole.
 fn python_now(e: &str) -> bool {
-    e == card_stage::UNDRAWN || e == card_kept::UNSYNCED
+    e == card_stage::UNDRAWN || e == card_kept::UNSYNCED || e == card_commands::UNREAD
 }
 
 /// `GET /api/v1/chat/card/{session_id}`.
@@ -267,6 +277,9 @@ pub(super) struct Card {
     live: bool,
     /// A part no Opus path owns (`kept_part`): the older routes' sync runs when the card is read (card_kept).
     kept: bool,
+    /// A waiting plan card from before it held its plan's commands, foreseen taken here (card_commands): the plan's
+    /// record is read again before `_row` writes anything.
+    older: bool,
     /// `engineer_chat.owns` read again once `_row` settled the plan's record here (the analysis it reads first moved):
     /// what every `_opus(session)` after `_row` answers. None while nothing was settled.
     opus_after: std::sync::Mutex<Option<Option<bool>>>,
@@ -523,12 +536,14 @@ async fn card_reads(session: &Session, sid: &str, live: bool) -> Result<Card, St
     }
     let front = front(sid).await?;
     // a waiting plan card from before it held every command of its plan (`"commands": null`): `card_press._row` takes
-    // them from the plan's record onto it (`with_commands`, `card_rule.hold_form`), which is Python's
-    if front.get("kind") == Some(&json!("plan"))
-        && front.get("state") == Some(&json!("waiting"))
-        && front.get("form").and_then(|f| f.get("commands")) == Some(&Value::Null)
-    {
-        return Err("an older card takes its plan's commands first (card_press._row)".into());
+    // them from the plan's record onto it (`EC.plan_record`, `CF.with_commands`, `CR.hold_form`): taken here on this
+    // route's own reads when foreseen exactly (card_commands), else Python's
+    let older = card_commands::older(&front)?;
+    if older {
+        if !live {
+            return Err("an older card takes its plan's commands first (card_press._row)".into());
+        }
+        card_commands::foresee(sid, &front).await?;
     }
     let kind = front.get("kind").and_then(Value::as_str);
     // (a waiting plan card holds the part as it is now; any other card reads it for what it lacks)
@@ -541,6 +556,7 @@ async fn card_reads(session: &Session, sid: &str, live: bool) -> Result<Card, St
             part: None,
             live: true,
             kept: false,
+            older,
             opus_after: Default::default(),
         });
     }
@@ -553,6 +569,7 @@ async fn card_reads(session: &Session, sid: &str, live: bool) -> Result<Card, St
         part: part.ok(),
         live: false,
         kept: false,
+        older: false,
         opus_after: Default::default(),
     })
 }
@@ -586,15 +603,34 @@ impl Card {
 }
 
 /// `card_press._row` on Opus's part: the plan's record settled (on a `card_of` card it needed none), the card in
-/// front; a waiting plan card whose part moved on under it holds the part as it is now, at its next revision
-/// (`card_rule.hold_part`).
+/// front; an older card takes its plan's commands at its next revision (`CR.hold_form`, card_commands); a waiting plan
+/// card whose part moved on under it holds the part as it is now, at its next revision (`card_rule.hold_part`).
 async fn row_of(session: &Session, sid: &str, card: &Card) -> Result<Value, String> {
     if card.kept {
         // (a part no Opus path owns: `sync_plan`, then the card in front as it is)
         card_kept::sync(session, sid).await?;
         return front(sid).await;
     }
-    if card.live && card_stage::settle(session, sid).await? {
+    // (an older card's plan record, read again before `_row` writes anything: Python's now hands the request over)
+    let kept = if card.older {
+        Some(card_commands::plan_record(sid).await.map_err(|e| {
+            eprintln!("card view: {e} - session={sid}");
+            card_commands::UNREAD.to_owned()
+        })?)
+    } else {
+        None
+    };
+    let settled = card.live && card_stage::settle(session, sid).await?;
+    // (the record read again once a settle took its time drawing: `_row` reads it after the settle; Python's now is
+    // handed over, what the settle wrote being what Python's own settle writes)
+    let kept = match kept {
+        Some(_) if settled => Some(card_commands::plan_record(sid).await.map_err(|e| {
+            eprintln!("card view: {e} - session={sid}");
+            card_commands::UNREAD.to_owned()
+        })?),
+        kept => kept,
+    };
+    if settled {
         // (`_row` stays on Opus's path; every `_opus(session)` after it reads the record's analysis again)
         let id = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
         let again = session_of(id)
@@ -605,11 +641,28 @@ async fn row_of(session: &Session, sid: &str, card: &Card) -> Result<Value, Stri
             *after = Some(opus);
         }
     }
-    let row = front(sid).await?;
+    let mut row = front(sid).await?;
     let waiting = row.get("kind").and_then(Value::as_str) == Some("plan")
         && row.get("state").and_then(Value::as_str) == Some("waiting");
     if !waiting {
         return Ok(row);
+    }
+    // A CARD FROM BEFORE IT HELD EVERY COMMAND OF ITS PLAN: they are taken onto it, once (what was not foreseen, or
+    // what Python raises on, is Python's: nothing of this step written yet)
+    if card_commands::older(&row).map_err(|_| card_commands::UNREAD.to_owned())? {
+        let Some(kept) = kept else {
+            return Err(card_commands::UNREAD.into());
+        };
+        if let Some((s, facts)) = kept {
+            let (id, revision, form) = card_commands::held_form(&mut row, s, facts)
+                .map_err(|_| card_commands::UNREAD.to_owned())?;
+            if card_commands::hold(sid, &id, revision, form).await? {
+                row = front(sid).await?;
+                if row.is_null() {
+                    return Ok(row);
+                }
+            }
+        }
     }
     let part = card.part_now(session, sid).await?;
     if same_json(&part, row.get("part").unwrap_or(&Value::Null)) {
@@ -642,7 +695,12 @@ async fn hold_part(sid: &str, id: &str, revision: Value, part: Value) -> Result<
     if held.is_null() {
         return Ok(false);
     }
-    // `_write`: `json.dumps(row, default=str)`, a failure logged and answered False
+    Ok(keep_held(sid, held).await)
+}
+
+/// The card a `hold_*_row` made, kept (`CR._write`: `json.dumps(row, default=str)`, a failure logged and answered
+/// False) and pushed.
+async fn keep_held(sid: &str, held: Value) -> bool {
     let body = stored_json::dumps(&stored_json::from_port(held));
     if let Err(e) = crate::storage::put_bytes(
         &key(sid, "front_card.json"),
@@ -652,10 +710,10 @@ async fn hold_part(sid: &str, id: &str, revision: Value, part: Value) -> Result<
     .await
     {
         eprintln!("card rule: front_card.json was not kept - session={sid}: {e}");
-        return Ok(false);
+        return false;
     }
     push_changed(sid).await;
-    Ok(true)
+    true
 }
 
 pub(super) fn not_found() -> Response {
@@ -1208,7 +1266,7 @@ pub(super) async fn current(
 }
 
 /// The session's `user_notes` column as the driver's `json.loads` reads it (null when none).
-async fn user_notes_of(sid: &str) -> Result<Value, String> {
+pub(in crate::units) async fn user_notes_of(sid: &str) -> Result<Value, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let id = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
     let raw: Option<Option<String>> =
@@ -1292,6 +1350,7 @@ pub(super) async fn kept_current(
         part: None,
         live: false,
         kept: false,
+        older: false,
         opus_after: Default::default(),
     };
     let lacks = missing(session, sid, &row, owner, &card).await?;
@@ -1492,6 +1551,7 @@ async fn write_prelude<T>(
                         part: None,
                         live: false,
                         kept: true,
+                        older: false,
                         opus_after: Default::default(),
                     },
                 )),
@@ -1663,7 +1723,7 @@ async fn chosen(
 }
 
 /// `CardRule.front`: the part's card record, as the ports take it (none when there is none or it cannot be read).
-async fn front(sid: &str) -> Result<Value, String> {
+pub(in crate::units) async fn front(sid: &str) -> Result<Value, String> {
     let raw = crate::storage::get_bytes(&key(sid, "front_card.json"))
         .await
         .ok()
@@ -1866,7 +1926,8 @@ async fn saved(
     ops: Value,
     (session, owner, card): (&Session, &Owner, &Card),
 ) -> Result<(StatusCode, Value), String> {
-    // (every refusal keeps nothing: a card read that is Python's now hands the request over)
+    // (every refusal keeps nothing of the Save - `_row` may have held the part or an older card's commands, as Python's
+    // own `_row` would on taking the request over - so a card read that is Python's now hands the request over)
     let refused = |why: Value, rows: Option<Value>| async move {
         let card = card_now(sid, sid_text).await.map_err(before_writing)?;
         Ok::<_, String>(match rows {

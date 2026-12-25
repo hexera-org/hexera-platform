@@ -34,6 +34,14 @@
 # is Python's (GEOMETRY=down: one configured that does not answer, the request then handed over whole). Confirmations
 # Python's json.loads reads with NaN, Infinity or long ints, and drawn checks whose facts hold a NaN, are among them. Each side's plan record (`opus_stage.json`) and stored check (`scout.json`, its `written_at` aside) are
 # compared after each ask too, and the tally says how many settles and draws Rust answered itself.
+# An older plan card (agent QQ): a waiting plan card from before it held its plan's commands (`"commands": null`, its
+# form drawn from rust/card-form-edit-rs/inputs.jsonl `with_commands`), with the plan's engineer record beside it
+# (engineer/record.pack of a session.json and a scene/scene.json drawn from the same inputs; now and then no record,
+# one cut off, a session.json that is no dict or no JSON, controls `with_commands` raises on, a key only Python's
+# json.loads reads, facts missing, cut, no dict or after a BOM, builds `repoint` points, a message sent during the run
+# in its slot): `card_press._row` takes the commands onto the card (`EC.plan_record`, `CF.with_commands`,
+# `CR.hold_form`) on the GET, the repair choice (the older card put back first) and the Save (a waiting plan card made
+# older, its revision now and then the one after the hold). OLDER (default 0.3) is the share of parts seeded so.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -119,6 +127,11 @@ RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under lo
             "inputs": {"input_kind": "body-surface", "openings": {"1": {"role": "inlet", "by": "user"}}}},
            {"analysis": "cfd", "flow": "", "said": "a CFD mesh", "why": "not said"},
            {"flow": "external"}, {"flow": "internal", "said": "kept before the analysis"}]
+# a plan card's form, the plan's record (engineer/session's s) and the part's facts, as `CF.with_commands` takes them
+WITH = [(d["args"][0], d["args"][1], d["args"][2]) for d in
+        (json.loads(line) for line in open(os.path.join(ROOT, "rust", "card-form-edit-rs", "inputs.jsonl")))
+        if d.get("fn") == "with_commands" and len(d.get("args", [])) >= 3 and isinstance(d["args"][0], dict)
+        and isinstance(d["args"][1], dict) and "$" not in json.dumps(d["args"])]
 SAVES = [(d["args"][0], d["args"][1], d["args"][2], d["args"][3]) for d in
          (json.loads(line) for line in open(os.path.join(ROOT, "rust", "card-form-save-rs", "inputs.jsonl")))
          if d.get("fn") == "save_step" and len(d.get("args", [])) >= 4 and isinstance(d["args"][0], dict)]
@@ -174,6 +187,93 @@ def drawn_check(record, now):
     if not named and r.random() < 0.6:
         c.pop("opus_stage")  # (a preview: drawn again for Opus's part when served, served_for_opus)
     return c
+
+
+def packed(files):
+    """An engineer record as engineer/record.pack stores it (its members: session.json, scene/*.json, builds' files)."""
+    import pathlib
+    import tempfile
+
+    from meshpipeline.engineer.record import pack
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = os.path.join(tmp, "rec")
+        for name, body in files.items():
+            path = os.path.join(folder, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(body)
+        dest = os.path.join(tmp, "record.tar.gz")
+        pack(pathlib.Path(folder), pathlib.Path(dest))
+        return open(dest, "rb").read()
+
+
+def older_card(card, now):
+    """The card as a waiting plan card from before it held its plan's commands, and the plan's record and facts."""
+    form, s, facts = r.choice(WITH)
+    card = {**card, "kind": "plan", "state": "waiting", "form": {**form, "commands": None}}
+    if not isinstance(card.get("id"), str) or r.random() < 0.3:
+        card["id"] = r.choice(["c_7d1e2f3a4b5c", "c_older"])
+    if r.random() < 0.6:
+        card["revision"] = r.choice([1, 2, 5])
+    pick = r.random()
+    if pick < 0.04:  # an id that is no text (`str(id)` is not the id: never held) or none (`row["id"]` raises)
+        card["id"] = 7
+    elif pick < 0.06:
+        card.pop("id", None)
+    elif pick < 0.1:  # revisions `int()` reads otherwise, or raises on
+        card["revision"] = r.choice(["3", 2.0, True, "abc", None, 0])
+    elif pick < 0.12:  # a truthy form that is no dict: `.get` raises (Python's 500)
+        card["form"] = r.choice([["commands"], "a form"])
+    return card, s, facts
+
+
+def keep_record(sid, s, facts, now):
+    """The plan's engineer record beside an older card (and a message sent during the run, now and then)."""
+    import copy
+    s = copy.deepcopy(s)
+    rec = key(sid, "record.tar.gz")
+    slot = key(sid, "midrun/slot/000000.json")
+    drop(slot)
+    pick = r.random()
+    if pick < 0.08:
+        return drop(rec)
+    if pick < 0.12:
+        raw = packed({"session.json": json.dumps(s).encode()})
+        return put(rec, raw[: len(raw) * 2 // 3])
+    files = {}
+    if pick < 0.16:
+        files["session.json"] = r.choice([b"[1, 2]", b"{not json", b'"text"'])
+    elif pick < 0.18:  # a record without its session (restore answers False)
+        files["card.json"] = b"{}"
+    else:
+        if r.random() < 0.06:
+            s["controls"] = r.choice([5, "C0", [5]])
+        if r.random() < 0.05:
+            s["\ud800k"] = 1
+        if r.random() < 0.15:
+            s["builds"] = {"b1": {"mesh_path": "/work/x/builds/b1/mesh.msh", "facts_path": "", "arrays_path": None}}
+        elif r.random() < 0.04:  # builds `repoint` raises on (restore answers False)
+            s["builds"] = r.choice([[1], {"b1": 5}, "b"])
+        files["session.json"] = json.dumps(s).encode("utf-8", "surrogatepass")
+    fp = r.random()
+    if fp < 0.6 and isinstance(facts, dict):
+        files["scene/scene.json"] = json.dumps(facts).encode()
+    elif fp < 0.66:
+        files["scene/scene.json"] = r.choice([b"[1]", b"{cut", b"null"])
+    elif fp < 0.7 and isinstance(facts, dict):
+        files["scene/scene.json"] = "\ufeff".encode() + json.dumps(facts).encode()
+    put(rec, packed(files))
+    drop(key(sid, "midrun/answer/n_1.json"))
+    pick = r.random()
+    if pick < 0.2:  # a message sent during the run, not yet taken into the record (now and then answered, pictured)
+        note = {"id": "n_1", "words": "finer near the inlet please", "time": now - 5, "pictures": []}
+        if r.random() < 0.3:
+            note["pictures"] = ["shot.png"]
+        put(slot, note)
+        if r.random() < 0.4:
+            put(key(sid, "midrun/answer/n_1.json"), {"answer": "I will make it finer there.", "at": now - 2})
+    elif pick < 0.24:  # a slot that is no JSON, or one only Python's json.loads reads
+        put(slot, r.choice([b"{cut", b'{"id": "n_1", "\\ud800": 1}']))
 
 
 def changes_part(ops):
@@ -374,6 +474,10 @@ def save_body(sid):
     row = moved(row, time.time())
     if r.random() < 0.7:
         row = {**row, "state": "waiting"}
+    older = (row.get("kind") == "plan" and isinstance(row.get("form"), dict) and row["form"]
+             and r.random() < float(os.environ.get("OLDER", "0.3")))
+    if older:  # a card from before it held its plan's commands: `_row` takes them first (the seeded record)
+        row = {**row, "state": "waiting", "form": {**row["form"], "commands": None}}
     if changes_part(ops) and row.get("state") == "waiting":
         row = {**row, "state": r.choice(["approved", "starting", "withdrawn"])}  # (the part's unit or flow on a card
         #  that is not waiting: no unit change, no re-plan)
@@ -389,6 +493,8 @@ def save_body(sid):
         drop(key(sid, "card_changes.json"))
     if r.random() < 0.7:
         cid, rev = row.get("id"), row.get("revision")
+        if older and isinstance(rev, int) and r.random() < 0.5:
+            rev += 1  # (the revision the card holds once its commands are taken)
     body = {"id": cid, "revision": rev, "ops": ops}
     if isinstance(ops, list) and ops and isinstance(ops[0], dict) and r.random() < 0.15:
         # what a client may send beside an op: an int written -0, dicts shaped like the ports' markers
@@ -482,7 +588,15 @@ async def seed(db, sid):
         card = {**card, "form": form, **({"part": part} if r.random() < 0.8 else {})}
     if r.random() < 0.5:  # when its plan was put up (a message sent after it is not on it)
         card = {**card, "at": now - r.choice([5, 60, 900, 7200])}
-    keep(key(sid, "front_card.json"), card if r.random() < 0.85 else None)
+    older = WITH and r.random() < float(os.environ.get("OLDER", "0.3"))
+    if older:  # a card from before it held its plan's commands, its plan's record beside it
+        card, s_rec, facts = older_card(card, now)
+        put(key(sid, "front_card.json"), card)
+        keep_record(sid, s_rec, facts, now)
+    else:
+        drop(key(sid, "record.tar.gz"))
+        drop(key(sid, "midrun/slot/000000.json"))
+        keep(key(sid, "front_card.json"), card if r.random() < 0.85 else None)
     # the plan's one record, and the part check drawn for it (or for another record: drawn again first)
     record = r.choice(RECORDS[2:6] if r.random() < 0.5 else RECORDS)  # (mostly a record that says the analysis)
     keep(f"sessions/{sid}/geometry_check/opus_stage.json", record)
@@ -522,6 +636,7 @@ async def seed(db, sid):
          if r.random() < 0.6 else None)
     # the newest turn's slot when nobody typed it (a part read, a study round): no message of the user's was missed
     keep(key(sid, f"extras/unasked-{newest}.json"), {"status": "failed", "reply": ""} if r.random() < 0.2 else None)
+    return bool(older)
 
 
 async def main():
@@ -531,12 +646,13 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
     bad, asked, seen, timed, tally = 0, 0, {}, 0, {}
-    repaired, rseen, rtally, saves, stally, staged = 0, {}, {}, 0, {}, {}
+    repaired, rseen, rtally, saves, stally, staged, otally = 0, {}, {}, 0, {}, {}, {}
     for rnd in range(int(os.environ.get("ROUNDS", "120"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 6 == 0 else [])
         for sid in sids:
+            older = False
             if sid in OWN:
-                await seed(db, sid)
+                older = await seed(db, sid)
                 if r.random() < 0.4:  # read once already: the card holds the part as it is now
                     await asyncio.to_thread(ask, 18100, sid)
             try:
@@ -546,6 +662,7 @@ async def main():
             kept = [key(canon, "front_card.json"), f"sessions/{canon}/geometry_check/opus_stage.json",
                     f"sessions/{canon}/geometry_check/scout.json"]
             before = [get(k) for k in kept]
+            seeded = before[0]
             t0 = time.time()
             py = await asyncio.to_thread(read_card, 18100, sid)
             for k, raw in zip(kept, before):
@@ -569,6 +686,10 @@ async def main():
                     print("KEPT DIFF", rnd, sid, "\n  python", py[1:], "\n  rust  ", rs[1:])
             if py[1] != kept_of(before[0]):
                 tally["card held anew"] = tally.get("card held anew", 0) + 1
+            if older:
+                taken = b'"commands": null' in (before[0] or b"") and b'"commands": null' not in (py[1] or b"")
+                k = f"older card{', commands taken' if taken else ''}: {who} answered {py[0][0]}"
+                otally[k] = otally.get(k, 0) + 1
             py, rs = py[0], rs[0]
             asked += 1
             seen[py[0]] = seen.get(py[0], 0) + 1
@@ -589,6 +710,8 @@ async def main():
             except ValueError:
                 canon = sid
             fk = key(canon, "front_card.json")
+            if older and r.random() < 0.6:  # the older card put back: the repair's `_row` takes its commands first
+                restore(fk, seeded)
             before = [get(k) for k in kept]
             body, ctype = repair_body(canon)
             t0 = time.time()
@@ -601,6 +724,9 @@ async def main():
             rs = await asyncio.to_thread(post_repair, 18200, sid, body, ctype)
             if lines() == had:  # answered by Rust itself
                 k = f"Rust answered {rs[0][0]}"
+                rtally[k] = rtally.get(k, 0) + 1
+            if b'"commands": null' in (before[0] or b"") and b'"commands": null' not in (py[1] or b""):
+                k = f"older card's commands taken: {'Rust' if lines() == had else 'Python'} answered"
                 rtally[k] = rtally.get(k, 0) + 1
             repaired += 1
             rseen[py[0][0]] = rseen.get(py[0][0], 0) + 1
@@ -627,6 +753,9 @@ async def main():
             rs = await asyncio.to_thread(post_save, 18200, sid, body, ctype)
             k = f"Rust answered {rs[0][0]}" if lines() == had else f"Python answered {py[0][0]}"
             stally[k] = stally.get(k, 0) + 1
+            if b'"commands": null' in (before[0] or b"") and b'"commands": null' not in (py[1] or b""):
+                k = f"older card's commands taken: {'Rust' if lines() == had else 'Python'} answered {py[0][0]}"
+                stally[k] = stally.get(k, 0) + 1
             if py[0][0] in (409, 422):
                 detail = json.loads(py[0][2]).get("detail")
                 why = f"{py[0][0]}: " + (str(detail.get("message"))[:40] if isinstance(detail, dict) else "body refused")
@@ -651,6 +780,11 @@ async def main():
     print(f"repairs asked {repaired}, statuses {rseen}, left to Python {len(rleft)}, {rtally}")
     print(f"saves asked {saves}: {stally}")
     print(f"card reads that settled the record or drew the check (GEOMETRY={os.environ['GEOMETRY']}): {staged}")
+    print(f"older plan cards read (OLDER={os.environ.get('OLDER', '0.3')}): {otally}")
+    took = sum(n for k, n in otally.items() if "commands taken: Rust" in k)
+    if sum(otally.values()) >= 20 and not took:  # (a regression handing every older card to Python must not pass)
+        print("FAIL: no older card's commands were taken by Rust")
+        bad += 1
     for what in ("card view", "card write"):
         why = {}
         for line in open(os.path.join(os.path.dirname(fb), "cv-rust.log"), errors="replace"):
