@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/card_form_base.py",
   "files": 48,
-  "fingerprint": "54e857e19d69e028",
+  "fingerprint": "7bcdb838c9aebdca",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -45,7 +45,7 @@
     "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
     "src/meshpipeline/render/review_artifacts.py": "ca588f050ac09879bfa81483b4a2d2bd3cdb42426b99ef60c83124e23cfdec86",
     "src/meshpipeline/sandbox/__init__.py": "3504b9ff0169e2073b1584c9c87d916acbae6021f8b5ff10941b905b8f06a829",
-    "src/meshpipeline/sandbox/foam_case_guard.py": "9202d3153317f2eb77d413925eecab65e0e1d2ba021d5ee1375b81cdd825c514",
+    "src/meshpipeline/sandbox/foam_case_guard.py": "d02666ca7aacd2446bb48a837907c409480a9b819e2b19416bcc7c17dc482a52",
     "src/meshpipeline/sandbox/safe_exec.py": "f41c4410a19740c5f5a0393192a95829d26216a377fc8c28faeff55205668cb6",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b",
