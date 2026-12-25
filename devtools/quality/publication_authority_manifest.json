@@ -4193,6 +4193,32 @@
   "roots": []
  },
  {
+  "context": "application/chat_attachments.py::_html_text::search#1|NotAPublisher|not-a-publisher|",
+  "path": "application/chat_attachments.py",
+  "qualname": "_html_text",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "_BLOCK_OPEN",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "application/chat_attachments.py::_html_text::search#2|NotAPublisher|not-a-publisher|",
+  "path": "application/chat_attachments.py",
+  "qualname": "_html_text",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 2,
+  "receiver": "_BLOCK_CLOSE[opened.group(1).lower()]",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
   "context": "application/chat_attachments.py::sniff::search#1|NotAPublisher|not-a-publisher|",
   "path": "application/chat_attachments.py",
   "qualname": "sniff",
