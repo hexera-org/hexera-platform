@@ -841,3 +841,42 @@ def _gmsh_closed_between_modules():
     _close_gmsh()
     yield
     _close_gmsh()
+
+
+# --------------------------------------------------------------------------- OCC STEP/IGES statics per test
+# Interface_Static is process-wide OpenCASCADE state. Tests that set "write.step.unit" (inches, feet, ...)
+# to exercise unit handling would otherwise leave it for whichever test the shard runs next, which then
+# writes its own STEP in that unit and reads back a scale it never asked for. The defaults are read
+# once at import and put back after every test.
+import pytest as _pytest  # noqa: E402
+
+_OCC_TEXT_STATICS = ("write.step.unit",)
+_OCC_INT_STATICS = ("read.iges.bspline.continuity", "read.stepcaf.subshapes.name")
+
+
+def _occ_defaults():
+    # Read once, at conftest import, before any test can change them.
+    try:
+        from OCP.Interface import Interface_Static
+    except Exception:  # noqa: BLE001 - no OCC in this environment
+        return None, {}
+    values: dict[str, object] = {n: Interface_Static.CVal_s(n) for n in _OCC_TEXT_STATICS}
+    values.update({n: Interface_Static.IVal_s(n) for n in _OCC_INT_STATICS})
+    return Interface_Static, values
+
+
+_OCC_STATIC_API, _OCC_DEFAULTS = _occ_defaults()
+
+
+@_pytest.fixture(autouse=True)
+def _restore_occ_statics():
+    yield
+    if _OCC_STATIC_API is None:
+        return
+    api = _OCC_STATIC_API
+    for name, value in _OCC_DEFAULTS.items():
+        if isinstance(value, int):
+            if api.IVal_s(name) != value:
+                api.SetIVal_s(name, value)
+        elif value is not None and api.CVal_s(name) != value:
+            api.SetCVal_s(name, value)
