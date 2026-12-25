@@ -21,7 +21,7 @@ COUNTED = {"crossing": "crossing triangles", "cells": "bad cells", "crash": "fac
 #: the whole line of a stop whose program died there (its record's `broke_off`), and by its step's words of one where "stopped at" that
 #: step and a count say nothing
 BROKE_OFF = "The meshing program broke off here{again}."
-SAID_WHOLE = {"a step that made no progress": "The mesher made no progress here{again}, so it was stopped.",
+SAID_WHOLE = {"a step that came to no result": "The mesher came to no result here{again}, so it was stopped.",
               "the machine's memory": "The machine's memory ran out here{again}."}
 #: the Pipeline's steps as a sentence names them
 STEP_SAID = {"surface": "the surface mesh", "far_field": "the far field", "volume": "the volume mesh", "layers": "the wall layers",

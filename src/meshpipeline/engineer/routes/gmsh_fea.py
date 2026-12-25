@@ -110,6 +110,8 @@ class GmshFea:
         self.threads = int(threads)
         #: how the CAD is read when Opus changed it after a failed build (gmsh_prep.READING); {}: the build's own way
         self.reading: dict[str, Any] = {}
+        #: the file as the user named it (its maker sets it, from the upload's record): what the solver files say they were made of
+        self.file = ""
 
     @property
     def cad(self) -> str:
@@ -253,7 +255,7 @@ class GmshFea:
         """One build in a child. `watch`: the surface watch (engineer/surface_watch) that stops it when a surface keeps
         the mesher quiet."""
         out = run_dir / "builds" / build_id
-        job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls,
+        job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(out), "controls": controls, "file": self.file,
                **({"reading": dict(self.reading)} if self.reading else {}),
                **({"one_thread": True} if SPOT.one_by_one(controls) else {}),
                **({"spot_edges": str(edges)} if (edges := SPOT.edges_from(run_dir, controls)) else {}),

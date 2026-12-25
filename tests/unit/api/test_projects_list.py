@@ -1,9 +1,10 @@
 # Responsibility: Verify THE PROJECTS LIST (19 Dec): one row per part's conversation with its runs inside (a redo in
-#   the same chat is a run, never a row), newest activity first, titled by the user's name, else the file; read in TWO
-#   lean queries that never select a job's whole dispatch payload or final record (the run list did, and the page gave
-#   up); fast on a user with hundreds of runs; and a rename that persists, is the caller's own and keeps its place.
-# Boundaries: the application module and the routes over a recording session double (no Postgres timing test exists
-#   for it).
+#   the same chat is a run, never a row), newest activity first, titled by the user's name, else the file; read so that a
+#   run's two big records are opened only for the projects that are returned, whatever else the tenant has; page by page
+#   and by a search over every project, neither losing nor repeating one; told "unchanged" without opening a record; and
+#   a rename that persists, is the caller's own and keeps its place.
+# Boundaries: the application module and the routes over a session double that answers as the tables would. The same
+#   reads on a real Postgres are tests/integration/test_projects_list_postgres.py's.
 from __future__ import annotations
 
 import time
@@ -18,6 +19,7 @@ from meshpipeline.api.v1 import projects as route
 from meshpipeline.api.v1.simulation import mesh_kind_of
 from meshpipeline.application import projects as P
 from meshpipeline.persistence.models import ChatSession, JobStatus, SimulationJob
+from meshpipeline.persistence.repositories import project_repository
 
 pytestmark = pytest.mark.asyncio
 
@@ -32,7 +34,7 @@ def part(sid, *, name=None, file="fea_bracket.step", label="bracket", at=T0):
 
 def run(sid, *, at, status="succeeded", final=PASSED, number=None, file="fea_bracket.step", rerun=False):
     return SimpleNamespace(id=uuid.uuid4(), status=status, created_at=at, ended_at=at + timedelta(minutes=4),
-                           current_attempt=1, failed_reason=None, is_rerun=rerun,
+                           updated_at=at + timedelta(minutes=4), current_attempt=1, failed_reason=None, is_rerun=rerun,
                            session_id=str(sid) if sid else None, purpose="structural", final=final,
                            file=file, label="bracket", build_number=number)
 
@@ -130,16 +132,23 @@ class _Result:
 
 
 class _Recorder:
-    """An AsyncSession double that records every statement and answers with the rows it was given."""
+    """An AsyncSession double that records every statement and answers with the rows it was given: the parts, every run's
+    place, or the runs a statement asks for by their ids."""
 
     def __init__(self, parts=(), runs=()):
-        self.statements = []
+        self.statements, self.opened = [], []
         self.parts, self.runs = list(parts), list(runs)
 
     async def execute(self, statement):
         self.statements.append(statement)
-        first = statement.selected_columns[0].table.name
-        return _Result(self.runs if first == "simulation_jobs" else self.parts)
+        if statement.selected_columns[0].table.name != "simulation_jobs":
+            return _Result(self.parts)
+        ids = statement.compile().params.get("ids")
+        if ids is None:
+            return _Result(self.runs)
+        self.opened += ids
+        wanted = set(ids)
+        return _Result([r for r in self.runs if r.id in wanted])
 
 
 def _big_columns(statement):
@@ -160,38 +169,183 @@ def _many(projects=60, runs_each=8):
     return parts, runs
 
 
-async def test_the_list_is_two_queries_and_never_reads_the_big_columns():
+async def listed(db, **asked):
+    return await P.list_projects(db, "engineer@example.com", kind_of=mesh_kind_of, **asked)
+
+
+async def test_only_the_runs_of_the_projects_returned_are_opened():
+    """24 Dec: 8 rows took as long as 500, for every run of the tenant was opened for them."""
     parts, runs = _many()
     db = _Recorder(parts, runs)
-    got = await P.list_projects(db, "engineer@example.com", kind_of=mesh_kind_of)
-    assert len(db.statements) == 2, "one read of the parts and one of the runs, never a read per row"
+    got = await listed(db, limit=8)
+    assert len(db.statements) == 3, "the parts, the runs' places and the runs shown: never a read per row"
     for st in db.statements:
         assert not _big_columns(st), f"the list selects a whole JSON column: {_big_columns(st)}"
-    assert len(got["items"]) == 60 and all(p["run_count"] == 8 for p in got["items"]) and got["more"] is False
+    assert [p["file"] for p in got["items"]] == [f"part_{i}.step" for i in range(59, 51, -1)] and got["more"] is True
+    assert sorted(db.opened) == sorted(uuid.UUID(r["id"]) for p in got["items"] for r in p["runs"])
+    assert len(db.opened) == 8 * 8
+
+
+async def test_the_light_reads_open_no_record_the_ledger_can_answer_for():
+    """The runs' places are read for the tenant's whole history: the only key they take from a payload is the session of
+    a run the build ledger does not know."""
+    from sqlalchemy.dialects import postgresql
+    db = _Recorder()
+    await listed(db)
+    parts_sql, places_sql = (str(st.compile(dialect=postgresql.dialect())) for st in db.statements)
+    assert "final_result" not in places_sql and places_sql.count("dispatch_payload ->") == 1, places_sql
+    assert "coalesce(CAST(part_builds.session_id AS TEXT), simulation_jobs.dispatch_payload" in places_sql, places_sql
+    assert "simulation_jobs" not in parts_sql and "messages" not in parts_sql, parts_sql
+
+
+async def test_a_run_opens_each_of_its_records_for_all_its_keys_together():
+    """Each `->` on a stored record unpacks the whole of it: nine keys, nine times (0.3 ms each on 60 KB)."""
+    from sqlalchemy.dialects import postgresql
+    a = uuid.uuid4()
+    db = _Recorder([part(a)], [run(a, at=T0)])
+    await listed(db)
+    sql = str(db.statements[-1].compile(dialect=postgresql.dialect()))
+    assert "->" not in sql, sql
+    assert sql.count("jsonb_to_record") == 2, sql
+    for key in project_repository.FINAL_KEYS:
+        assert f"{key} JSONB" in sql, key
 
 
 async def test_hundreds_of_runs_group_in_well_under_a_second():
     parts, runs = _many(projects=150, runs_each=12)        # 1,800 runs
     db = _Recorder(parts, runs)
     t = time.perf_counter()
-    got = await P.list_projects(db, "engineer@example.com", kind_of=mesh_kind_of)
+    got = await listed(db)
     took = time.perf_counter() - t
-    assert len(got["items"]) == 150
+    assert len(got["items"]) == 150 and got["more"] is False
     assert took < 0.5, f"grouping 1,800 runs took {took:.2f} s"
 
 
-async def test_more_says_when_older_projects_were_left_out(monkeypatch):
+async def test_page_after_page_every_project_comes_once_in_the_lists_order():
+    parts, runs = _many(projects=23, runs_each=2)
+    same = [part(uuid.uuid4(), file=f"tie_{i}.step", at=T0 + timedelta(minutes=5)) for i in range(6)]   # (one moment for all)
+    lone = [run(None, at=T0 + timedelta(minutes=k, seconds=30), file=f"lone_{k}.stp") for k in range(3)]
+    db = _Recorder([*parts, *same], sorted([*runs, *lone], key=lambda r: r.created_at, reverse=True))
+    whole = (await listed(db))["items"]
+    assert len(whole) == 23 + 6 + 3
+    seen, place, pages = [], "", 0
+    while True:
+        got = await listed(db, limit=7, after=P.cursor_of(place) if place else None)
+        seen, pages = seen + got["items"], pages + 1
+        assert got["more"] is (got["next"] is not None)
+        if not got["next"]:
+            break
+        place = got["next"]
+    assert pages == 5 and seen == whole
+
+
+async def test_a_page_no_list_ever_ended_at_is_refused():
+    for words in ("yesterday", "2026-12-19T09:00:00+00:00", "~", "nothing~x"):
+        with pytest.raises(HTTPException) as e:
+            await route.list_projects(SimpleNamespace(headers={}), before=words, owner_id="o", organization_id="")
+        assert e.value.status_code == 422, words
+
+
+async def test_a_search_finds_every_project_by_title_file_and_kind_of_mesh():
+    parts, runs = _many(projects=60, runs_each=2)
+    a, b = uuid.uuid4(), uuid.uuid4()
+    old = T0 - timedelta(days=30)
+    parts += [part(a, name="Left Wing, rev B", file="body_7.step", at=old), part(b, file="old_door.stp", at=old)]
+    runs += [SimpleNamespace(**{**vars(run(b, at=old, file="old_door.stp")),
+                                "final": {**PASSED, "mesh_size": {"noun": "shell elements"}}})]
+    db = _Recorder(parts, runs)
+
+    async def found(q, **asked):
+        db.opened.clear()
+        return [p["session_id"] for p in (await listed(db, limit=8, q=q, **asked))["items"]]
+
+    assert await found("WING left") == [str(a)], "every word, in any order, whatever its case"
+    assert await found("body_7.step") == [str(a)], "a renamed project is still found by its file"
+    assert await found("old door") == [str(b)], "the oldest one too, far beyond the rows of one page"
+    assert len(db.opened) == 1, "a word in the title opens no run but the shown one's"
+    assert await found("shell") == [str(b)] and await found("door shell") == [str(b)]
+    assert await found("wing shell") == [] and await found("zzz") == []
+    assert db.opened == [], "a word no kind of mesh has opens nothing"
+    # a search is paged as the list is
+    first = await listed(db, limit=40, q="part_")
+    rest = await listed(db, limit=40, q="part_", after=P.cursor_of(first["next"]))
+    assert len(first["items"]) == 40 and len(rest["items"]) == 20 and rest["next"] is None
+    assert not {p["id"] for p in first["items"]} & {p["id"] for p in rest["items"]}
+
+
+async def test_an_unchanged_list_is_told_so_without_opening_a_record():
+    parts, runs = _many(projects=12, runs_each=3)
+    db = _Recorder(parts, runs)
+    first = await listed(db, limit=8)
+    db.opened.clear()
+    again = await listed(db, limit=8, known=first["stamp"])
+    assert again["items"] is None and again["stamp"] == first["stamp"] and db.opened == []
+    newest, live = runs[0], runs[1]
+    for change, back in (
+            (lambda: setattr(newest, "status", "failed"), lambda: setattr(newest, "status", "succeeded")),
+            (lambda: setattr(newest, "updated_at", T0 + timedelta(days=1)), lambda: setattr(newest, "updated_at", first_write)),
+            (lambda: setattr(parts[-1], "name", "Another name"), lambda: setattr(parts[-1], "name", None)),
+            (lambda: db.runs.remove(newest), lambda: db.runs.insert(0, newest))):
+        first_write = newest.updated_at
+        change()
+        assert (await listed(db, limit=8, known=first["stamp"]))["items"], "what a row says has changed"
+        back()
+        assert (await listed(db, limit=8, known=first["stamp"]))["items"] is None
+    # a run that goes on is written every few seconds, which is no change; a change the page does not show is none either
+    live.status, live.ended_at = "running", None
+    running = (await listed(db, limit=8))["stamp"]
+    live.updated_at += timedelta(seconds=9)
+    parts[0].name = "The oldest one"
+    assert (await listed(db, limit=8, known=running))["items"] is None
+
+
+async def test_the_route_answers_304_to_the_etag_it_gave(monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
     parts, runs = _many(projects=5, runs_each=1)
-    got = await P.list_projects(_Recorder(parts, runs), "e", limit=3, kind_of=mesh_kind_of)
-    assert len(got["items"]) == 3 and got["more"] is True
+
+    class _Db(_Recorder):
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(route, "get_db", lambda: _Db(parts, runs))
+    app = FastAPI()
+    app.include_router(route.router, prefix="/projects")
+    app.dependency_overrides[route.owner_dep] = lambda: "o"
+    app.dependency_overrides[route.org_dep] = lambda: ""
+    client = TestClient(app)
+    first = client.get("/projects?limit=3")
+    assert first.status_code == 200 and set(first.json()) == {"items", "more", "next"} and len(first.json()["items"]) == 3
+    again = client.get("/projects?limit=3", headers={"If-None-Match": first.headers["etag"]})
+    assert again.status_code == 304 and again.content == b"" and again.headers["etag"] == first.headers["etag"]
+    assert client.get("/projects?limit=4", headers={"If-None-Match": first.headers["etag"]}).status_code == 200
+    rest = client.get("/projects", params={"before": first.json()["next"]}).json()
+    assert len(rest["items"]) == 2 and rest["next"] is None
+    # the page of the release before asks without a word more, and gets its whole list
+    assert len(client.get("/projects").json()["items"]) == 5
+
+
+async def test_nobody_gets_more_than_the_most_rows_of_one_read(monkeypatch):
+    monkeypatch.setattr(P, "PROJECTS_MAX", 4)
+    parts, runs = _many(projects=9, runs_each=1)
+    got = await listed(_Recorder(parts, runs), limit=100000)
+    assert len(got["items"]) == 4 and got["more"] is True
 
 
 async def test_the_reads_are_scoped_to_the_caller():
-    db = _Recorder()
-    await P.list_projects(db, "engineer@example.com", kind_of=mesh_kind_of)
-    for st in db.statements:
-        sql = str(st.compile(compile_kwargs={"literal_binds": True}))
-        assert "engineer@example.com" in sql, "every read carries the tenant predicate"
+    a, org = uuid.uuid4(), uuid.uuid4()
+    for asked, column, value in (({}, "owner_id", "engineer@example.com"),
+                                 ({"organization_id": str(org)}, "organization_id", org)):
+        db = _Recorder([part(a)], [run(a, at=T0)])
+        await listed(db, q="shell bracket", **asked)       # (the reads of a search are among them)
+        assert len(db.statements) >= 3
+        for st in db.statements:
+            compiled = st.compile()
+            table = st.selected_columns[0].table.name
+            assert f"{table}.{column} = " in str(compiled) and value in compiled.params.values(), str(compiled)
 
 
 class _NullDb:
@@ -252,11 +406,10 @@ async def test_a_run_is_named_by_its_build_the_pickers_way_never_its_ledger_numb
     named.build_k = 3
     got = grouped([part(a)], [named, run(a, at=T0 + timedelta(hours=1))])
     assert [r["build_name"] for r in got[0]["runs"]] == [None, "Build 3"]
-    db = _Recorder()
-    await P.list_projects(db, "engineer@example.com", kind_of=mesh_kind_of)
+    db = _Recorder([part(a)], [named])
+    await listed(db)
     from sqlalchemy.dialects import postgresql
-    runs_sql = next(sql for sql in (str(st.compile(dialect=postgresql.dialect())) for st in db.statements)
-                    if sql.startswith("SELECT simulation_jobs.id"))
+    runs_sql = str(db.statements[-1].compile(dialect=postgresql.dialect()))
     assert "AS build_k" in runs_sql and "count(distinct(part_builds_1.study_id))" in runs_sql
     assert "part_builds_1.session_id = part_builds.session_id" in runs_sql      # (counted within the run's own part)
 

@@ -622,6 +622,8 @@ FLOW = [
            "build": {"type": "string", "description": "deliver only: the build to deliver (an id of this turn, or "
                                                       "'delivered' for the mesh the user has). Leave out for the best "
                                                       "so far, as the build results' best_so_far says"},
+           "check_again": {"type": "boolean", "description": "deliver only: check once more that all the mesh's cells "
+                                                             "hang together, when that could not be checked"},
            "how_far_off": {"type": "string"}, "likely_gain": {"type": "string"},
            "build_time": {"type": "string"}, "user_waited": {"type": "string"},
            "same_fix_failed_before": {"type": "string"}, "why": {"type": "string"},

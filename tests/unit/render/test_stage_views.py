@@ -380,11 +380,11 @@ def test_a_stopped_build_keeps_its_place_and_the_steps_it_finished(tmp_path, mon
     look = _payload(store, "stop")["look"]
     assert np.isclose(np.linalg.norm(look["dir"]), 1, atol=1e-3) and abs(np.dot(look["dir"], look["up"])) < 1e-3
     assert look["dir"][0] > 0.5                                        # (from the side the place lies on)
-    # its whole mesh kept, which misses a check: the steps that made it are pictured as any build's are
+    # its whole mesh kept, a stop all the same: the steps that made it are pictured as any build's are
     d = flow_case(tmp_path / "builds" / "b1" / "case" / "constant")
     if d != tmp_path / "builds" / "b1" / "case" / "constant" / "polyMesh":
         d.rename(tmp_path / "builds" / "b1" / "case" / "constant" / "polyMesh")
-    store = _stop_kept(tmp_path, monkeypatch, {**place, "mesh_stands": True})
+    store = _stop_kept(tmp_path, monkeypatch, {**place, "finished_mesh_kept": True})
     assert SV.read_index("j7", store=store)["b1"].keys() == {"stop", "surface", "volume_cut", "far_field"}
     # stopped by the user, or no stop told: nothing
     assert not _stop_kept(tmp_path, monkeypatch, place, {"stopped": True}).objects

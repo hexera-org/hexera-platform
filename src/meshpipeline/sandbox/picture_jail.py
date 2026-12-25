@@ -335,7 +335,9 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
                 p.chmod(0o444 if p.is_file() else 0o555)
             d.chmod(0o555)
         argv = [sys.executable, "-I", "-B", str(CHILD), str(root / "spec.json")]
-        if mesh_to is None:
+        # (code with no clock is watched for silence, whatever it is to leave)
+        watched = mesh_to is not None or limits.wall_s is None
+        if not watched:
             proc = subprocess.Popen(argv, env=_env(work), cwd=str(work), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, close_fds=True, start_new_session=True)
         else:
@@ -344,7 +346,7 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
                 proc = subprocess.Popen(argv, env={**_env(work), "OMP_NUM_THREADS": str(cores)}, cwd=str(work),
                                         stdin=subprocess.PIPE, stdout=said, stderr=log, close_fds=True, start_new_session=True)
         stood = ""
-        if mesh_to is not None:
+        if watched:
             stood = _watched(proc, root, work, check, silent_s)
             so, se = _bytes(root / "printed.txt"), _bytes(root / "mesher.log")
         else:
@@ -362,9 +364,11 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
                        seconds=time.monotonic() - t0)
         res_file = work / "result.json"
         result = json.loads(res_file.read_text(encoding="utf-8")) if res_file.is_file() else {}
+        if result.get("error"):
+            result["error"] = _with_its_memory(str(result["error"]), limits)
         if proc.returncode != 0 or not result:
             why = _signal_words(proc.returncode) or (se or b"").decode("utf-8", "replace")[-1500:]
-            return Run(False, printed=printed, error=stood or f"the code stopped: {why}".strip(), jailed=True,
+            return Run(False, printed=printed, error=stood or f"the code stopped: {_with_its_memory(why, limits)}".strip(), jailed=True,
                        seconds=time.monotonic() - t0, mesher=mesher)
         if mesh_to is not None:
             made = next((p for p in (out / "mesh.npz", out / "mesh.brep") if _is_own(p)), None)
@@ -515,6 +519,12 @@ def _watched(proc: subprocess.Popen, root: Path, work: Path, check: Check | None
     return ""
 
 
+def _with_its_memory(error: str, limits: Limits) -> str:
+    """An error by memory with how much the code could take."""
+    ran_out = "MemoryError" in error or "bad_alloc" in error
+    return f"{error} (out of memory: it may hold up to {limits.memory_bytes / 2 ** 30:.0f} GiB here)" if ran_out else error
+
+
 def _signal_words(rc: int | None) -> str:
     if rc is None or rc >= 0:
         return ""
@@ -522,7 +532,7 @@ def _signal_words(rc: int | None) -> str:
     if sig == signal.SIGXCPU:
         return "it used more CPU time than allowed"
     if sig == signal.SIGKILL:
-        return "it was killed (memory or time)"
+        return "it was killed from outside, as a program is when its machine has no memory left"
     if sig == signal.SIGSYS:
         return "it made a system call the jail forbids"
     return f"it was ended by signal {sig}"

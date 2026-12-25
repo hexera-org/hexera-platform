@@ -1221,15 +1221,15 @@ def open_joints(prep: Prepared) -> dict:
 
 
 def write_all(workspace, prep: Prepared, *, units: str = "m", source: str = "", connection: str = "bonded",
-              groups: dict | None = None) -> dict:
-    """mesh.inp, mesh.bdf and mesh.cdb for the assembly. Returns (the deck's record, exports). The deck
+              groups: dict | None = None, others: bool = True) -> dict:
+    """mesh.inp, mesh.bdf and mesh.cdb for the assembly (`others` False: mesh.inp alone). Returns (the deck's record, exports). The deck
     is the deliverable; EACH solver file is written on its own, and one that fails is left out with
     its reason ({"error": ...}) - a note, never a lost mesh (Areen, 24 Oct: only a broken mesh fails)."""
     ws = Path(workspace)
     named = {"groups": groups} if groups else {}
     deck = write_inp(ws / "mesh.inp", prep, units=units, source=source, connection=connection, **named)
     out: dict = {"deck": deck}
-    for solver, name, write in (("nastran", "mesh.bdf", write_bdf), ("ansys", "mesh.cdb", write_cdb)):
+    for solver, name, write in (("nastran", "mesh.bdf", write_bdf), ("ansys", "mesh.cdb", write_cdb)) if others else ():
         try:
             out[solver] = write(ws / name, prep, units=units, source=source, **named)
         except Exception as exc:  # noqa: BLE001 - a missing solver file is a note

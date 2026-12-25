@@ -228,12 +228,49 @@ def test_an_idle_quiet_child_is_stalled_sooner_but_a_busy_quiet_one_waits_its_wi
         assert busy.poll() is None
         idle_cpu.poll()
     assert idle_cpu.poll() is pw.Verdict.stalled and idle_cpu.record().why == "idle"
-    # CPU is not progress: the busy one is still stopped at its own (long) window
+    # gmsh meshes in it and can go round for ever: with its (long) window's worth of processor time and no word it is stopped
     while busy.poll() is None:
         clk.advance(60)
         cpu["s"] += 60.0
-    assert busy.record().why == "no_token"
+    assert busy.record().why == "goes_round"
     assert busy.record().seconds_quiet >= pw.STAGE_KINDS["cad_surface"].window_s
+
+
+@pytest.mark.parametrize("kind", [k for k in pw.STAGE_KINDS if k not in pw.GOES_ROUND])
+def test_a_step_that_computes_without_a_word_is_never_ended_and_one_that_stops_computing_is(kind):
+    clk, cpu = FakeClock(), {"s": 0.0}
+    w = pw.ChildWatch(1, kind, clock=clk, cpu_reader=lambda _pid: cpu["s"])
+    for _ in range(int(3 * pw.LONGEST_WINDOW_S // 60)):
+        clk.advance(60)
+        cpu["s"] += 60.0
+        assert w.poll() is None
+    while w.poll() is None:                                 # (it waits on something that will not come)
+        clk.advance(60)
+    assert w.record().why in ("idle", "no_token")
+
+
+def _gmsh_goes_quiet(share: float, silences: list[float]) -> float:
+    """How long a fill is quiet when it is ended, after healthy silences of these lengths, with this share of a core."""
+    clk, cpu = FakeClock(), {"s": 0.0}
+    w = pw.ChildWatch(1, "fill", clock=clk, cpu_reader=lambda _pid: cpu["s"])
+    for n in silences:
+        clk.advance(n)
+        cpu["s"] += share * n
+        w.watch.token(f"a line after {n} s")
+        assert w.poll() is None
+    while w.poll() is None:
+        clk.advance(5)
+        cpu["s"] += share * 5
+    said = w.record().sentence(then="so it was stopped there")
+    assert w.record().why == "goes_round" and "went round for" in said and "without a result" in said and "no progress" not in said
+    return w.record().seconds_quiet
+
+
+def test_a_fill_gone_round_is_ended_by_its_own_measure_not_by_the_clock_of_a_crowded_machine():
+    window = pw.STAGE_KINDS["fill"].window_s
+    assert _gmsh_goes_quiet(1.0, [5.0]) == pytest.approx(window, abs=10)
+    assert _gmsh_goes_quiet(0.25, [5.0]) == pytest.approx(4 * window, abs=25)            # a quarter of a core
+    assert _gmsh_goes_quiet(1.0, [5.0, 100.0]) == pytest.approx(pw.OWN_SILENCES * 100.0, abs=10)     # a bigger mesh
 
 
 # --------------------------------------------------------------------------- the stuck child's process group

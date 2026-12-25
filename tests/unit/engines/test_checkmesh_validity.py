@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 
 import pytest
 
@@ -48,7 +49,7 @@ End
 """
 
 #: the same mesh with only the quality failure left: skewness is quality, never validity
-_SKEW_ONLY = "\n".join(ln for ln in _INVALID.splitlines()
+_SKEW_ONLY = "\n".join(ln for ln in _INVALID.replace("Failed 3 mesh checks.", "Failed 1 mesh checks.").splitlines()
                        if "Zero or negative face area" not in ln and "non-orthogonality errors" not in ln)
 
 
@@ -161,3 +162,96 @@ def test_the_faces_past_90_degrees_are_counted_with_those_past_70(tmp_path, monk
 def test_an_angle_of_a_millionth_of_a_degree_is_not_read_as_one_degree(engine, tmp_path, monkeypatch):
     square = _INVALID.replace("Max: 118.682", "Max: 1.20741829727e-06")
     assert _read(engine, square, tmp_path, monkeypatch)["max_non_ortho"] == 1.20741829727e-06
+
+
+# --------------------------------------------------------------------------------- every line, by one reading, everywhere
+#: EVERY FAILED LINE CHECKMESH v2412 CAN WRITE, as it begins in its own programs, and what it makes of the mesh: "said" is about shape
+#: alone, "holds" keeps the mesh back
+LINES = {
+    "Max skewness ": "said", "High aspect ratio cells found": "said", "Cells with small determinant ": "said", "Concave cells ": "said",
+    "Faces with small interpolation weight ": "said", "Faces with small volume ratio ": "said",
+    # no mesh a solver reads: cells, faces and points that are wrong in themselves
+    "Open cells found": "holds", "Zero or negative cell volume detected": "holds", "Zero or negative face area detected": "holds",
+    "Error in face pyramids": "holds", "Error in face tets": "holds", "Number of non-orthogonality errors": "holds",
+    "Faces not in upper triangular order": "holds", "Unused points found in the mesh": "holds", "Cells with invalid face labels found": "holds",
+    # its outside is not closed, or its patches and zones do not fit it
+    "Boundary openness ": "holds", "Boundary definition is in error": "holds", "Problem with boundary patch ": "holds",
+    "Duplicate boundary patch ": "holds", "Problem with faceZone ": "holds", "Problem with pointZone ": "holds",
+    "Inconsistent patches across processors": "holds", "Inconsistent zones across processors": "holds",
+    # a flat or a wedge case that is none
+    "Total number of faces on empty patches": "holds", "Number of edges not aligned with or perpendicular to ": "holds",
+    "Wedge patch ": "holds", "Wedges do not have the same axis": "holds", "Cannot find opposite wedge for wedge ": "holds"}
+#: ... and one nobody has read before
+NEVER_SEEN = "Cells with something new about them found, number of cells: 3"
+
+
+def _records(line: str) -> list[dict]:
+    """A record of a mesh that failed on this line alone, in every form one is kept in: nothing in its fatal list."""
+    bare = {"mesh_ok": False, "cells": 10, "fatal": [], "failed_checks": 1}
+    return [{**bare, "failed": [{"said": line, "invalid": False, "count": 3}]}, {**bare, "checkmesh_failed": [line]},
+            {**bare, "failed_check_names": [line.split(":")[0]]}]
+
+
+@pytest.mark.parametrize("line, verdict", [*LINES.items(), (NEVER_SEEN, "holds")])
+def test_a_failed_line_holds_the_mesh_back_unless_it_is_known_to_be_about_shape_alone(line, verdict):
+    from meshpipeline.engineer import ready_mesh as RM
+    from meshpipeline.engines import cfd_engineer as CE
+    from meshpipeline.engines import check_stops as CS
+    from meshpipeline.engines import checkmesh_validity as CV
+    told, holds = line.strip(), verdict == "holds"
+    assert len(LINES) == 28 and sum(v == "said" for v in LINES.values()) == len(CV.SHAPE_ONLY)
+    for shown in (line, f"{line} 0.5, number of faces: 3"):
+        assert bool(fatal_defects(f"Checking geometry...\n ***{shown}\nFailed 1 mesh checks.\n")) is holds
+    for q in _records(line):
+        assert bool(CV.faults(q)) is holds and bool(CV.with_faults(q)["fatal"]) is holds, q
+    stop = CS.stops(_records(line)[0])
+    assert stop is not None and stop.valid is not holds and stop.checks[0]["invalid"] is holds
+    # the product's own check: held back with checkMesh's words, or told with them (a skewness and an aspect ratio by their figure)
+    rows = CE.final_check({}, {"quality": {"mesh_ok": False, "inverted": 0, "checkmesh_failed": [line]}})
+    assert RM.ready({"ok": True, "mesh_path": "m", "final_check": rows}) is not holds
+    assert told.startswith(("Max skewness", "High aspect")) or told in rows[0]["words"], rows
+    assert bool(rows and not rows[0].get(RM.SAID_ONLY)) is holds
+
+
+def test_a_check_with_no_line_of_its_own_holds_the_mesh_back():
+    from meshpipeline.engines.checkmesh_validity import UNNAMED, faults
+    skewed = {"mesh_ok": False, "max_skewness": 7.0}
+    for q in ({"mesh_ok": False}, {"mesh_ok": False, "failed_checks": 1}, {"mesh_ok": False, "failed_checks": 1, "max_non_ortho": 80.0},
+              {"mesh_ok": False, "failed_checks": 2, "failed_check_names": ["Max skewness"]}, {**skewed, "failed_checks": 2}):
+        assert faults(q) == [UNNAMED], q
+    for q in ({}, {"mesh_ok": True, "failed_checks": 0}, skewed, {**skewed, "failed_checks": 1}, {"mesh_ok": False, "max_non_ortho": 80.0},
+              {"mesh_ok": False, "failed_checks": 2, "failed_check_names": ["Max skewness", "High aspect ratio cells found"]}):
+        assert faults(q) == [], q
+    assert fatal_defects("Checking geometry...\n ***Max skewness = 7, 3 highly skew faces detected\nFailed 2 mesh checks.\n") == [UNNAMED]
+    # a check that did not finish is that alone, and a fault that is named already is not told a second time by its line
+    died = {"mesh_ok": False, "fatal": ["checkMesh did not finish"], "check_unmeasured": True, "failed_check_names": ["the mesh check did not finish"]}
+    assert faults(died) == ["checkMesh did not finish"]
+    assert faults({"mesh_ok": False, "fatal": [NEVER_SEEN], "failed_checks": 1, "failed_check_names": [NEVER_SEEN.split(":")[0]]}) == [NEVER_SEEN]
+
+
+@pytest.mark.parametrize("engine", ["snappy", "cfmesh", "netgen", "bodyfit"])
+def test_a_record_written_before_a_line_was_known_is_read_as_one_written_now(engine, tmp_path):
+    """A run taken up again: the mesh and its record lie there from another version."""
+    fx = importlib.import_module(f"meshpipeline.engines.{engine}.foam_exec")
+    for q in _records(NEVER_SEEN):
+        (tmp_path / "mesh_quality.json").write_text(json.dumps(q))
+        assert fx.check_mesh(tmp_path)["fatal"][0].startswith("Cells with something new about them found")
+    said = {**_records("Max skewness = 7")[0], "regions": 1}
+    (tmp_path / "mesh_quality.json").write_text(json.dumps(said))
+    assert fx.check_mesh(tmp_path) == said
+
+
+@pytest.mark.parametrize("engine", ["snappy", "cfmesh", "netgen"])
+def test_every_failed_line_is_told_with_its_number_and_its_places(engine, tmp_path, monkeypatch):
+    from meshpipeline.engines import check_stops as CS
+    from meshpipeline.engines import fatal_places as FP
+    fx, flat = importlib.import_module(f"meshpipeline.engines.{engine}.foam_exec"), "Cells with small determinant (< 0.001) found, number of cells: 2"
+    monkeypatch.setattr(fx, "scan_case_dicts", lambda ws: "")
+    monkeypatch.setattr(FP, "places_of", lambda ws, named, bashrc: ([[0.1, 0.2, 0.3]] if named[0][1] == "newCells" else [[0.4, 0.5, 0.6]], ""))
+    for line, name, at in ((NEVER_SEEN, "newCells", [0.1, 0.2, 0.3]), (flat, "underdeterminedCells", [0.4, 0.5, 0.6])):
+        out = f"Checking geometry...\n ***{line}\n  <<Writing 3 cells to set {name}\n\nFailed 1 mesh checks.\n\nEnd\n"
+        monkeypatch.setattr(fx, "run_guarded", lambda *a, _out=out, **k: _Proc(_out))
+        q = fx.check_mesh(tmp_path)
+        stop = CS.stops(q)
+        assert stop is not None and stop.at == [at] and line in stop.words and stop.count == (2 if line == flat else 3), stop
+        assert q["fatal"] == ([] if line == flat else [line]) and stop.valid is (line == flat) and "fatal_unplaced" not in q

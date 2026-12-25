@@ -44,7 +44,7 @@ class _ProbeGraph:
     async def aget_state(self, config=None):
         return _AbsentSnapshot()
 
-    async def ainvoke(self, state, config=None):
+    async def ainvoke(self, state, config=None, **_):
         self._seen["at_entry"] = fence.current_ownership()
         self._seen["entry_task"] = asyncio.current_task().get_name()
         self._entered.set()

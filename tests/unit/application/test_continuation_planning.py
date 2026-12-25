@@ -1,6 +1,8 @@
 # Responsibility: Verify a resumed thread continues from its checkpoint, refreshing geometry without resetting position.
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from meshpipeline.application.fenced_checkpointer import (
@@ -18,11 +20,13 @@ class _Log:
 
 
 class _Materialized:
+    ref = SimpleNamespace(sha256="as it came")
     def to_state(self): return {"local_path": "/w/geom.step", "source_id": "src-1"}
 
 
 class _Graph:
-    def __init__(self): self.updates = []
+    def __init__(self, part: str = "as it came"): self.updates, self.part = [], part
+    async def aget_state(self, cfg): return SimpleNamespace(values={"geometry": {"ref": {"sha256": self.part}}})
     async def aupdate_state(self, cfg, values): self.updates.append((cfg, values))
 
 
@@ -136,6 +140,12 @@ async def test_a_pending_resume_substitutes_geometry_without_resetting_position(
     assert set(values) == {"geometry"}, (
         f"the resume wrote more than the geometry handle: {sorted(values)} - the saved channel "
         f"state and pending task list must survive untouched")
+
+
+async def test_a_part_the_run_had_repaired_is_not_put_back_to_what_it_was():
+    g, mat = _Graph("repaired"), _Materialized()
+    assert await enter_graph(g, CFG, plan_continuation("pending", STATE, mat), mat, job_id="j", generation=2, jlog=_Log()) is None
+    assert g.updates == []
 
 
 async def test_an_unstarted_thread_starts_again_without_touching_the_checkpoint():

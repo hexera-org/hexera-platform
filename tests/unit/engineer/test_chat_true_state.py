@@ -102,13 +102,13 @@ def test_a_run_whose_machine_was_lost_waits_for_the_next_one(recorded, moment):
     """Nothing of the lost machine is told as going on: real Opus said "the 6 mm one is the one going to you" of a mesh that
     went with it, and a build that machine was making was still said to run."""
     run = now(recorded.ask(moment, ASKED).text)
-    assert "taken back" in run["waits"] and run["waiting_for"]["seconds"] >= 0
+    assert "machine was lost" in run["waits"] and run["waiting_for"]["seconds"] >= 0
     assert run["ready"] == [] and not {"step", "in_review", "building", "between_builds", "builds_so_far", "started_over"} & set(run)
 
 
 def test_a_run_begun_again_on_another_machine_says_so(recorded):
     run = now(recorded.ask("started over", ASKED).text)
-    assert "taken back" in run["started_over"]["why"] and run["ready"] == []
+    assert "machine was lost" in run["started_over"]["why"] and run["ready"] == []
     assert not {"waits", "waiting_for", "in_review", "building", "builds_so_far"} & set(run)
 
 

@@ -158,9 +158,9 @@ def test_layers_at_a_spot_go_on_from_the_snapped_mesh(tmp_path):
     assert (run / "builds/b2/case/snappy_stages/snapped.tgz").is_file()
 
 
-def test_the_mesh_kept_as_it_is_is_the_one_of_the_stop_not_one_whose_faces_were_closed_since(tmp_path):
-    """A can's stop, 22 Dec: "the mesh kept as it is, its flagged faces with it" handed over the mesh of a try to close them."""
-    run, close, keep = _run(tmp_path), {"id": "C2", "op": "fix_spot", "how": "close"}, {"id": "C3", "op": "fix_spot", "how": "as_is"}
+def test_faces_are_closed_in_the_mesh_of_the_stop_not_in_one_closed_since(tmp_path):
+    """A can's stop, 22 Dec: the mesh of a try to close its faces was taken for the mesh of the stop."""
+    run, close = _run(tmp_path), {"id": "C2", "op": "fix_spot", "how": "close"}
     done = {"b1": SIZE, "b2": [*SIZE, {**close, "base": "b1"}]}
     for k, (name, ctl) in enumerate(done.items()):
         case = _build(run, name, ctl)
@@ -168,8 +168,7 @@ def test_the_mesh_kept_as_it_is_is_the_one_of_the_stop_not_one_whose_faces_were_
         (case / "constant" / "polyMesh" / "owner").write_text(name)
         np.savez(case.parent / "mesh_facts.npz", C=np.zeros((1, 3)))
         os.utime(case.parent / "plan.json", (k, k))
-    for asked, base in (([{**keep, "base": "b1"}], "b1"), ([{**close, "base": "b1"}, {**keep, "base": "b2"}], "b2"),
-                        ([{**close, "base": "b1"}, {**close, "base": "b2"}], "b2")):
+    for asked, base in (([{**close, "base": "b1"}, {**close, "base": "b2"}], "b2"),):
         assert FS.start_of(run, [*SIZE, *asked]) == ("finished", run / "builds" / base / "case")
 
 
@@ -218,7 +217,7 @@ def test_a_stage_that_crashed_says_no_place_it_does_not_know_and_goes_on_from_th
     assert spot["faults_of_that_surface"] == [{"at_mm": [1, 1, 0], "how_many": 1}]
     ways = FS.ways(spot)
     assert not any(ways[h].cannot for h in ("go_on", "layers", "layer_check", "snap", "script"))
-    assert "no finished mesh" in ways["as_is"].cannot and "no finished mesh" in ways["close"].cannot
+    assert "as_is" not in ways and "no finished mesh" in ways["close"].cannot
     ctl = [*SIZE, {"id": "C2", **FS.own({"how": "go_on", "why": "x"}, spot), "base": "b1"}]
     text, plan, _rows = _fix(run, _build(run, "b2", ctl), ctl)
     assert text == DICT and plan == {"from": "snapped", "areas": [], "close": False}
@@ -345,8 +344,7 @@ def test_a_build_with_invalid_cells_stops_for_opus_instead_of_being_built_again(
     assert calls == [False, True]
 
 
-@pytest.mark.parametrize(("how", "ok"), [(None, False), ("as_is", True)])
-def test_faces_openfoam_calls_too_skewed_stop_the_build_unless_opus_keeps_them(tmp_path, monkeypatch, how, ok):
+def test_faces_openfoam_calls_too_skewed_are_told_beside_the_finished_mesh(tmp_path, monkeypatch):
     from meshpipeline.engineer.routes import foam_cfd as FC
     from meshpipeline.engineer.routes.base import BuildResult
     run = _run(tmp_path)
@@ -365,15 +363,12 @@ def test_faces_openfoam_calls_too_skewed_stop_the_build_unless_opus_keeps_them(t
 
     monkeypatch.setattr(FC.FoamCfd, "build", build)
     route = FC.SnappyCfd("x.step")
-    r = route.build(run, "b1", [*SIZE, *([{"op": "fix_spot", "base": "b0", "how": how}] if how else [])])
-    assert r.ok is ok
-    if ok:
-        assert "2 faces stay more skewed" in r.notes[-1] and FS.read(run / "builds" / "b1") is None
-        return
+    r = route.build(run, "b1", SIZE)
     spot = FS.read(run / "builds" / "b1")
+    assert r.ok and not r.error and FX.stands(spot) and "as_is" not in FS.ways(spot)
     assert "2 faces more skewed than it allows (the worst 17.5)" in spot["why"] and "1 of the skewed ones" in spot["why"]
     assert spot["at_mm"] == [[20, 20, 0]] and spot["count"] == 2
-    assert not any(FS.ways(spot)[h].cannot for h in ("as_is", "close", "layers", "layer_check", "snap", "size", "script"))
+    assert not any(FS.ways(spot)[h].cannot for h in ("close", "layers", "layer_check", "snap", "size", "script"))
 
 
 @pytest.mark.parametrize(("native", "error", "kind", "says", "kept"), [
@@ -413,7 +408,7 @@ def test_every_way_a_run_can_end_is_a_stop_that_names_its_step_and_why(tmp_path,
     assert spot["at_mm"] == []                               # (a program that stopped names no place)
     assert ("the_surface_it_was_given" in spot) == (kind not in FS.AFTER)
     ways = FS.ways(spot)
-    assert set(ways) == {"as_is", "go_on", "close", "layers", "layer_check", "snap", "size", "script", "repair"}
+    assert set(ways) == {"go_on", "close", "layers", "layer_check", "snap", "size", "script", "repair"}
     assert not ways["go_on"].cannot and not ways["script"].cannot
     # made again as it is, it goes on from the last good step, and a mesh that was made is not made again
     ctl = [*SIZE, {"id": "C2", **FS.own({"how": "go_on", "why": "x"}, spot), "base": "b1"}]

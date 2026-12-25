@@ -344,7 +344,7 @@ def _exchange_with(monkeypatch, ws, results, *, total_s=None):
         def bucket(self, name):
             return bucket
     monkeypatch.setattr(gx, "storage_client", lambda: _Client())
-    monkeypatch.setattr(crc, "_tar_dir", lambda ws: b"tar")
+    monkeypatch.setattr(crc, "_tar_dir", lambda ws, held=(): b"tar")
     monkeypatch.setattr(crc, "_start", lambda *a, **k: starts.append(1) or None)
     seq = list(results)
     monkeypatch.setattr(crc, "_poll_gcs_json", lambda *a, **k: seq.pop(0))

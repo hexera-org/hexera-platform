@@ -2,17 +2,16 @@
 #   A hosted front end refuses one reply over its own size (Cloud Run: 32 MiB) - but only a reply that states its length;
 #   one sent in pieces has no limit there. So a body longer than one piece leaves without a Content-Length, in pieces,
 #   whichever route made it: a mesh, its section, a colour, a report, a download.
-# Owns: that rule (InPieces); handing a compressed body through the console's relay as it is (RelayEncoding); and one
-#   reply made of pieces, compressed off the event loop (in_pieces).
+# Owns: that rule (InPieces); and one reply made of pieces, compressed off the event loop (in_pieces).
 # Boundaries: transport only - it never reads a body's meaning, and sets no size a reply may have.
-# Collaborates with: api/app.py (installs both), apps/console/src/lib/product-api/proxy.ts (the relay), and the routes
+# Collaborates with: api/app.py (installs it), apps/console/src/lib/product-api/proxy.ts (the relay), and the routes
 #   that serve meshes (api/v1/simulation.py, api/v1/workspace/surface.py, api/v1/workspace/builds.py).
 from __future__ import annotations
 
 import zlib
 from collections.abc import Iterable, Iterator, Mapping
 
-from starlette.datastructures import Headers, MutableHeaders
+from starlette.datastructures import MutableHeaders
 from starlette.responses import StreamingResponse
 
 #: how much of a body goes at once. Not a limit: a longer body is more pieces
@@ -22,10 +21,6 @@ PIECE = 1024 * 1024
 LEVEL = 1
 #: a reply made of many short chunks (a mesh of many faces) goes out this much at a time, not a chunk at a time
 GATHER = 64 * 1024
-#: the console's relay asks for a compressed body to be left compressed (ASK), and is told how it is packed (TOLD):
-#: its fetch would unpack a body marked with Content-Encoding, and the browser would be sent the long form
-ASK = "x-relay-encoding"
-TOLD = "x-relay-encoded"
 
 
 class InPieces:
@@ -61,27 +56,6 @@ class InPieces:
         await self.app(scope, receive, pieces)
 
 
-class RelayEncoding:
-    """A compressed reply the relay asked for as it is: named in TOLD instead of Content-Encoding, which the relay turns
-    back for the browser. Outside the gzip middleware; a caller that does not ask gets the plain HTTP form."""
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or ASK not in Headers(scope=scope):
-            return await self.app(scope, receive, send)
-
-        async def named(message):
-            if message["type"] == "http.response.start":
-                h = MutableHeaders(raw=message["headers"])
-                if "content-encoding" in h:
-                    h[TOLD] = h["content-encoding"]
-                    del h["content-encoding"]
-            await send(message)
-        await self.app(scope, receive, named)
-
-
 def _packed(chunks: Iterable[bytes]) -> Iterator[bytes]:
     z = zlib.compressobj(LEVEL, zlib.DEFLATED, 31)
     for c in chunks:
@@ -111,4 +85,4 @@ def in_pieces(request, chunks: Iterable[bytes], *, media_type: str, headers: Map
     return StreamingResponse(_gathered(chunks), media_type=media_type, headers=h)
 
 
-__all__ = ["ASK", "GATHER", "LEVEL", "PIECE", "TOLD", "InPieces", "RelayEncoding", "in_pieces"]
+__all__ = ["GATHER", "LEVEL", "PIECE", "InPieces", "in_pieces"]

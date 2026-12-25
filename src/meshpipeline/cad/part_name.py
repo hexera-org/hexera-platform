@@ -10,6 +10,7 @@ after the uploaded file itself: "bracket_v2-final.STEP" reads "bracket v2 final"
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 
 #: The most of a STEP file read for its product name (the PRODUCT entity is near the top).
@@ -148,6 +149,13 @@ def upload_name(original_filename: str) -> str:
     """The uploaded file's name exactly as the user saw it on their disk, without its folder: what the check
     panel heads itself with (never title-cased or re-spaced, so the user recognises their file)."""
     return Path(str(original_filename or "").replace("\\", "/")).name[:MAX_CHARS * 2]
+
+
+def in_a_deck(original_filename: str) -> str:
+    """The uploaded file's name as a line of a solver file may hold it: plain ASCII on one line, an accent dropped, a sign that has
+    no plain letter as "_"."""
+    plain = unicodedata.normalize("NFKD", upload_name(original_filename))
+    return "".join(c if " " <= c <= "~" else "_" for c in plain if not unicodedata.combining(c))
 
 
 def part_name(path: Path | str | None, original_filename: str = "") -> str:

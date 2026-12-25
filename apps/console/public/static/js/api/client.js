@@ -59,7 +59,7 @@ export async function apiFetch(url, opts) {
   try {
     r = await fetch(url, opts);
   } catch (e) {
-    notifier.offline();
+    if (!(opts && opts.signal && opts.signal.aborted)) notifier.offline();   // (its caller gave it up: no word on the network)
     throw e;
   }
   notifier.online();

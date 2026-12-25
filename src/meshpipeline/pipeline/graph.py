@@ -828,6 +828,10 @@ def _fenced(name: str, fn):
         # (rather than in each node) means a NEW node is fenced by construction.
         from meshpipeline.application import execution_fence as _fence
         await _fence.assert_current_owner(f"graph node {name}")
+        # A STEP THAT ENDED TWO WORKERS OF THIS RUN is not run a third time: the run goes on with what is there without it
+        from meshpipeline.pipeline.ended_twice import instead
+        if (without := await instead(name, state)) is not None:
+            return without
         # ...and the one place every node's start, end, wall time and crash reach the job's run log
         return await _logged_node(name, fn, state)
 

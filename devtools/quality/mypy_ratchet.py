@@ -68,6 +68,9 @@ def collect() -> set[str]:
 
 
 def main() -> int:
+    global BASELINE
+    if "--baseline" in sys.argv:            # (another list than the checked-in one: its tests write into a copy)
+        BASELINE = Path(sys.argv[sys.argv.index("--baseline") + 1])
     try:
         return _run()
     except MypyDidNotRun as why:

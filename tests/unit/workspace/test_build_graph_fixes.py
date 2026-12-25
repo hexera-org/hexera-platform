@@ -45,8 +45,8 @@ ROUTES = {
     "wrap": ("hexcore", [SIZE, {"id": "C2", "op": "wrap"}], ["wrap"], "the wall surface", {"kind": "open", "spots": 1}, "surface",
              "Stopped at the wall surface: 1 place."),
     # (a step of no one part of the mesh: the last thing its mesher did says where it was)
-    "no progress": ("hexcore", [SIZE], [*WALL, "cubes"], "a step that made no progress", {"kind": "stalled"}, "volume",
-                    "The mesher made no progress here, so it was stopped."),
+    "no progress": ("hexcore", [SIZE], [*WALL, "cubes"], "a step that came to no result", {"kind": "stalled"}, "volume",
+                    "The mesher came to no result here, so it was stopped."),
 }
 #: everything a mesh goes through, for the build that gets there
 WHOLE = {"gmsh": ["edges", "surface", "volume", "optimising"], "snappy": ["surface", "background", "castellating", "snapping", "layers"],
@@ -253,7 +253,7 @@ def test_a_mesher_program_that_broke_off_is_one_plain_line_on_its_step(engine, a
 @pytest.mark.parametrize(("engine", "keys", "stop", "said"), [
     ("gmsh", ["edges", "surface", "volume"], {"at": "volume", "step": "filling the volume", "spots": 2}, "Stopped at filling the volume again: 2 places."),
     ("gmsh", ["edges", "surface", "volume"], {"at": "volume", "step": "filling the volume", "kind": "unforeseen", "broke_off": True}, "The meshing program broke off here again."),
-    ("hexcore", [*WALL, "cubes"], {"at": "volume", "step": "a step that made no progress"}, "The mesher made no progress here again, so it was stopped."),
+    ("hexcore", [*WALL, "cubes"], {"at": "volume", "step": "a step that came to no result"}, "The mesher came to no result here again, so it was stopped."),
     ("hexcore", [*WALL, "cubes"], {"at": "volume", "step": "the machine's memory"}, "The machine's memory ran out here again."),
     # a build whose record does not say where: what its mesher did last, or nothing is claimed
     ("gmsh", ["edges", "surface", "volume"], None, "Stopped at the volume mesh again."),

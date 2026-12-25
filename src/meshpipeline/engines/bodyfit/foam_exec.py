@@ -13,7 +13,13 @@ import subprocess
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.engines.checkmesh_validity import CheckUnfinished, fatal_defects, read_whole, stopped_words
+from meshpipeline.engines.checkmesh_validity import (
+    CheckUnfinished,
+    fatal_defects,
+    read_whole,
+    stopped_words,
+    with_faults,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +79,7 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
             try:
                 measured = json.loads(cached.read_text())
                 if isinstance(measured, dict) and measured:
-                    return measured
+                    return with_faults(measured)
             except (OSError, ValueError):
                 logger.warning("mesh_quality.json unreadable; measuring locally instead")
     reason = scan_case_dicts(ws)
@@ -98,6 +104,8 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
         facts = getattr(getattr(exc, "record", None), "facts", lambda **_k: None)(then="so the mesh is not checked")
         return {"mesh_ok": False, "fatal": [words], "failed_checks": 1, "check_unmeasured": True, "check_words": words,
                 "failed_check_names": ["the mesh check did not finish"], **({"check_watch": facts} if facts else {}),
+                **({"check_ran_out": {k: float(getattr(exc, k, 0.0) or 0.0) for k in ("used_gib", "limit_gib")}}
+                   if getattr(exc, "out_of_memory", False) else {}),
                 "skew_faces": 0, "skew_fraction": 0.0}
     q: dict = {"mesh_ok": "Mesh OK" in out}
     for k, pat in _CM.items():
@@ -115,10 +123,10 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
         t = line.strip()
         if t.startswith("***"):
             w = re.split(r"[,:=]", t.lstrip("*").strip(), maxsplit=1)[0].strip()
-            if w and w not in names:
+            if w and w[:80] not in names:
                 names.append(w[:80])
     if names:
-        q["failed_check_names"] = names[:8]
+        q["failed_check_names"] = names
     # faces past checkMesh's 70-degree line: a warning to checkMesh, a corrector to the solver (LAD-cfd-17 weighs it)
     # (it counts those past 90 in a line of their own and not here: both are past 70)
     q["severe_non_ortho_faces"] = sum(int(n) for n in re.findall(

@@ -186,7 +186,8 @@ class JobPublisher:
         if not op_id:
             self.emit(event)
             return
-        key = f"{self.agent}:{event.type}:{op_id}:g{_current_generation()}"
+        from meshpipeline.contracts.run_began import begun_under
+        key = f"{self.agent}:{event.type}:{op_id}:g{begun_under(self.job_id) or _current_generation()}"
         self._emit_guarded(event, op_key=key)
 
     def check(self, statement: str, *, ok: bool, detail: str = "") -> None:

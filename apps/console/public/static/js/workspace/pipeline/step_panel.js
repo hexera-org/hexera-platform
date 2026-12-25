@@ -266,7 +266,8 @@ function checksSection(checks, title = "Checks") {
   const c = list(checks).filter((x) => x && x.name);
   if (!c.length) return null;
   const judged = c.filter((x) => isNum(x.passed) && isNum(x.of));
-  const aside = judged.length ? `${judged.reduce((s, x) => s + x.passed, 0)} of ${judged.reduce((s, x) => s + x.of, 0)} pass` : "";
+  const left = c.filter((x) => x.result === "not_judged").length;        // (no pass is claimed for one nobody judged)
+  const aside = judged.length ? `${judged.reduce((s, x) => s + x.passed, 0)} of ${judged.reduce((s, x) => s + x.of, 0)} pass${left ? `, ${left} not judged` : ""}` : "";
   const BY = { opus: "Opus", product: "product check", limits: "your limit" };
   return sec(title, aside, c.map((x) => {
     const lim = x.bar || (has(x.op) && has(x.limit) ? `${{ ">=": "\u2265", "<=": "\u2264" }[x.op] || x.op} ${num(x.limit)}` : "");

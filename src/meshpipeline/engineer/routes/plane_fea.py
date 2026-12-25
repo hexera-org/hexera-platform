@@ -324,7 +324,7 @@ def _rows(ids: list[int], per: int = 12) -> str:
 
 
 def write_deck(path: Path, mesh: dict[str, Any], sec: Mapping[str, Any], kind: str, order: int, thickness_mm: float | None,
-               groups: list[dict[str, Any]]) -> None:
+               groups: list[dict[str, Any]], *, source: str = "") -> None:
     """The model as an Abaqus / CalculiX input file, in metres: plane elements in the section's own x-y, the parts'
     element sets, and every named group as nodes, element edges (*SURFACE) or elements."""
     u, v = axes(sec["normal"])
@@ -333,7 +333,7 @@ def write_deck(path: Path, mesh: dict[str, Any], sec: Mapping[str, Any], kind: s
     code = "CPE" if kind == MA.PLANE_STRAIN else "CPS"
     said = {k: ", ".join(f"{x:.6g}" for x in w) for k, w in (("x", u), ("y", v), ("origin", sec["origin"] * 1e-3))}
     with open(path, "w", encoding="ascii", newline="\n") as fh:
-        fh.write(f"*HEADING\n{MA.KINDS[kind]}, SI units (m)\n** the model's x is the part's ({said['x']}), its y ({said['y']}), "
+        fh.write(f"*HEADING\n{MA.KINDS[kind]}, SI units (m)\n" + (f"** Source: {source}\n" if source else "") + f"** the model's x is the part's ({said['x']}), its y ({said['y']}), "
                  f"its origin ({said['origin']}) m\n*NODE, NSET=NALL\n")
         fh.writelines(f"{i}, {a:.9g}, {b:.9g}, 0.\n" for i, (a, b) in enumerate(xy.tolist(), start=1))
         at = 1
@@ -502,6 +502,7 @@ def _json(path: Path) -> dict[str, Any]:
 def _build(job: Mapping[str, Any]) -> None:
     import gmsh
 
+    from meshpipeline.cad.part_name import in_a_deck
     from meshpipeline.engineer import gmsh_facts as GF
     from meshpipeline.engineer.routes.base import write_json
     from meshpipeline.engines.determinism import job_cpus
@@ -512,6 +513,7 @@ def _build(job: Mapping[str, Any]) -> None:
     scene = json.loads(Path(job["scene"]).read_text(encoding="utf-8"))
     kinds = MA.of(controls, [str(p["id"]) for p in scene.get("parts") or []] or ["P0"])
     kind = next(v["as"] for v in kinds.values() if v["as"] in MA.PLANE)
+    source = in_a_deck(str(job.get("file") or ""))
     result: dict[str, Any] = {"ok": False, "engine": "gmsh", "applied": [], "notes": [], "error": ""}
     t0 = time.monotonic()
     scale, sec = 1.0, None
@@ -580,11 +582,11 @@ def _build(job: Mapping[str, Any]) -> None:
         groups, group_rows = _groups(controls, mesh, sizes)
         for b in mesh["blocks"]:
             b.pop("deck", None)
-        write_deck(work / DECK, mesh, sec, kind, order, deep, groups)
+        write_deck(work / DECK, mesh, sec, kind, order, deep, groups, source=source)
         for g in groups:
             if g["segments"] is not None:
                 g["sides"] = _sides(mesh, g["segments"])
-        write_deck(work / DECK, mesh, sec, kind, order, deep, groups)
+        write_deck(work / DECK, mesh, sec, kind, order, deep, groups, source=source)
         gmsh.option.setNumber("Mesh.MshFileVersion", 4.1)
         for p in sorted(set(sec["parts"].values())):
             gmsh.model.addPhysicalGroup(2, [f for f, v in sec["parts"].items() if v == p], name=f"Part_{p or 1}")

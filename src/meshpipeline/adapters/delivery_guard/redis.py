@@ -33,6 +33,9 @@ class RedisDeliveryGuard:
         # worker at the same moment is not lost between a read and a write.
         self._client().eval(_FORGIVE_LUA, 1, k(f"job:{job_id}:deliveries"))
 
+    def got_further(self, job_id: str) -> None:
+        self._client().set(k(f"job:{job_id}:deliveries"), 1, ex=_TTL_SECONDS)
+
 
 _FORGIVE_LUA = """
 local n = tonumber(redis.call('GET', KEYS[1]) or '0')

@@ -10,8 +10,14 @@ from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.contracts.native_time import STALL_WINDOW_S
-from meshpipeline.engines.checkmesh_validity import CheckUnfinished, fatal_defects, read_whole, stopped_words
-from meshpipeline.engines.fatal_places import places_of, tell
+from meshpipeline.engines import check_stops
+from meshpipeline.engines.checkmesh_validity import (
+    CheckUnfinished,
+    fatal_defects,
+    read_whole,
+    stopped_words,
+    with_faults,
+)
 from meshpipeline.sandbox.safe_exec import run_guarded
 
 logger = logging.getLogger(__name__)
@@ -64,7 +70,7 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
             try:
                 measured = json.loads(cached.read_text())
                 if isinstance(measured, dict) and measured:
-                    return measured
+                    return with_faults(measured)
             except (OSError, ValueError):
                 logger.warning("mesh_quality.json unreadable; measuring locally instead")
     reason = scan_case_dicts(ws)
@@ -94,13 +100,9 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
     # is fully solvable; this fraction - not the single worst value - is the honest quality signal.
     q.setdefault("skew_faces", 0)
     q["skew_fraction"] = (q["skew_faces"] / q["faces"]) if q.get("faces") else 0.0
-    if not region and q["fatal"]:
-        tell(q, ws, out, bashrc=bashrc)            # WHERE the mesh is invalid and how much of it, not only that it is
-    if not region and q["skew_faces"]:
-        # and where OpenFOAM's own check flags a face as too skewed (its bar, not one of ours)
-        q["skew_points"], why = places_of(ws, [("faceSet", "skewFaces")], bashrc=bashrc)
-        if why:
-            q["skew_unplaced"] = why
+    if not region:
+        # every check it failed, WHERE and how much of it, as the other OpenFOAM meshers tell it
+        check_stops.tell(q, ws, out, bashrc=bashrc)
     mr = re.search(r"Number of regions:\s*(\d+)", out)
     if mr:
         # Region count is INFORMATION, not a hard gate. A disconnected region is a defect

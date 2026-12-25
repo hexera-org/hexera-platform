@@ -414,7 +414,7 @@ class _Hangs:
     def __init__(self, saved):
         self.saved = saved
 
-    async def ainvoke(self, graph_input, config=None):
+    async def ainvoke(self, graph_input, config=None, **_):
         await asyncio.Event().wait()
 
     async def aget_state(self, config):

@@ -365,7 +365,7 @@ def test_rejected_terminal_cas_stale_worker_cannot_publish_success(tmp_path, mon
         winner_msg = render_message(winner_fr)
 
         class _RacingStub(sup.StubGraph):
-            async def ainvoke(self, initial_state, config=None):
+            async def ainvoke(self, initial_state, config=None, **_):
                 st = await super().ainvoke(initial_state, config)
                 # competing terminal winner: a reaper finalizes running→failed, atomically
                 eng2 = create_async_engine(provcfg.POSTGRES_DSN, pool_size=2)

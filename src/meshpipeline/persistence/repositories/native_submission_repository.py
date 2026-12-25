@@ -257,24 +257,30 @@ def cancelled_by_owner(*, job_id) -> bool:
     return row is not None and str(row[0]) == "cancelled"
 
 
-#: THE SAME RUN FROM AN EARLIER GENERATION: the same job, the same planned operation, the same
-#: payload and engine - newest first. A failed one is no run to adopt.
+#: THE SAME RUN FROM AN EARLIER GENERATION: the same job, the same payload and engine - newest first. Its number, its attempt and
+#: its machine may be others: they say nothing of what was meshed. One that was never accepted is no run to adopt.
 _EARLIER = """
-select operation_key
+select operation_key, semantic_operation
   from native_submission_claims
- where job_id = %(job)s and execution_generation < %(gen)s and semantic_operation = %(op)s
+ where job_id = %(job)s and execution_generation < %(gen)s
    and payload_digest = %(digest)s and engine = %(engine)s and disposition <> 'failed'
- order by execution_generation desc
+ order by execution_generation desc, created_at desc
 """
 
 
-def earlier_runs(*, job_id, execution_generation: int, semantic_operation: str, payload_digest: str,
-                 engine: str) -> list[str]:
-    """The operation keys of this same run submitted under an earlier generation of the job (RUN-4):
+def earlier_runs(*, job_id, execution_generation: int, payload_digest: str, engine: str) -> list[tuple[str, str]]:
+    """(operation key, operation) of each run with this very payload submitted under an earlier generation of the job (RUN-4):
     a new owner collects one still running, or already finished, instead of meshing again."""
     with _connect() as conn, conn.cursor() as cur:
-        cur.execute(_EARLIER, {"job": str(job_id), "gen": int(execution_generation),
-                               "op": semantic_operation, "digest": payload_digest, "engine": engine})
+        cur.execute(_EARLIER, {"job": str(job_id), "gen": int(execution_generation), "digest": payload_digest,
+                               "engine": engine})
+        return [(str(r[0]), str(r[1])) for r in cur.fetchall()]
+
+
+def operation_keys_of(job_id) -> list[str]:
+    """Every run this job submitted, by its operation key."""
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute("select operation_key from native_submission_claims where job_id = %(job)s", {"job": str(job_id)})
         return [str(r[0]) for r in cur.fetchall()]
 
 

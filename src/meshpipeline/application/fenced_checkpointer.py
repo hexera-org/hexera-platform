@@ -9,6 +9,7 @@ from typing import Any, NamedTuple
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
 from meshpipeline.application import execution_fence as _fence
+from meshpipeline.application.run_goes_on import FILES, LOST, SETTINGS
 
 logger = logging.getLogger(__name__)
 
@@ -17,14 +18,17 @@ class FencedCheckpointer(BaseCheckpointSaver):
 
     def __init__(self, inner: BaseCheckpointSaver, *, job_id: str = "",
                  execution_generation: int = 0, approved_intent_fingerprint: str = "",
-                 state_schema_version: Any = None) -> None:
+                 state_schema_version: Any = None, settings: dict[str, str] | None = None, folder: Any = None) -> None:
         super().__init__(serde=getattr(inner, "serde", None))
         self._inner = inner
+        self._folder = folder           # (application/run_folder: the files a saved step stands on are copied beside it)
         self._identity = {
             "job_id": str(job_id),
             "execution_generation": int(execution_generation),
             "approved_intent_fingerprint": str(approved_intent_fingerprint or ""),
             "state_schema_version": state_schema_version,
+            # (what the run was asked with: a step counts for the worker that takes the run up only when it is the same)
+            **({SETTINGS: dict(settings)} if settings else {}),
         }
 
  # identity
@@ -37,7 +41,7 @@ class FencedCheckpointer(BaseCheckpointSaver):
         return self._inner.config_specs
 
     def checkpoint_identity(self, *, attempt: int = 0) -> dict:
-        return {**self._identity, "attempt": int(attempt)}
+        return {**self._identity, "attempt": int(attempt), **({FILES: self._folder.asks()} if self._folder is not None else {})}
 
     def __getattr__(self, item):
         # Only reached for attributes defined on NEITHER this class nor BaseCheckpointSaver -
@@ -124,7 +128,8 @@ class FencedCheckpointer(BaseCheckpointSaver):
                     for _v in _w.values():
                         if isinstance(_v, dict) and "retry_count" in _v:
                             attempt = int(_v.get("retry_count") or 0)
-                return {**metadata, "meshpipeline": self.checkpoint_identity(attempt=attempt)}
+                lost = (metadata.get("meshpipeline") or {}).get(LOST)      # (of the one state a worker goes on from)
+                return {**metadata, "meshpipeline": {**self.checkpoint_identity(attempt=attempt), **({LOST: lost} if lost else {})}}
         except Exception:  # noqa: BLE001 - enrichment is never worth losing a checkpoint over
             logger.warning("checkpoint metadata stamping failed - persisting unstamped",
                            exc_info=True)
@@ -173,6 +178,11 @@ def disposition_of(snapshot) -> str:
     return "pending" if snapshot.next else "complete"
 
 
+def nothing_saved(disposition: str) -> bool:
+    """Whether this claim's own thread holds no step of the run."""
+    return disposition in ("absent", "unstarted")
+
+
 class Continuation(NamedTuple):
 
     #: The graph input. `None` means CONTINUE from the durable position - LangGraph resumes the
@@ -191,11 +201,19 @@ class Continuation(NamedTuple):
 def plan_continuation(disposition: str, initial_state, materialized) -> Continuation:
     # An unstarted thread saved only a previous process's copy of the input, carrying THAT
     # process's local geometry path. This process's own initial state is the correct input.
-    if disposition in ("absent", "unstarted"):
+    if nothing_saved(disposition):
         return Continuation(initial_state, False, disposition)
     if disposition == "pending":
         return Continuation(None, materialized is not None, disposition)
     return Continuation(None, False, disposition)
+
+
+async def _goes_on_with(graph, graph_config, materialized) -> bool:
+    """Whether the saved run goes on with the part this process fetched: one it had repaired since is its own file, and the part as
+    it came would undo the repair."""
+    kept = ((await graph.aget_state(graph_config)).values or {}).get("geometry") or {}
+    sha = (kept.get("ref") or {}).get("sha256")
+    return not sha or sha == materialized.ref.sha256
 
 
 async def enter_graph(graph, graph_config, continuation: Continuation, materialized, *,
@@ -207,7 +225,7 @@ async def enter_graph(graph, graph_config, continuation: Continuation, materiali
         return continuation.graph_input
     if continuation.disposition == "pending":
         jlog.info("Resuming job %s from its durable position (generation=%d)", job_id, generation)
-        if continuation.refresh_geometry:
+        if continuation.refresh_geometry and await _goes_on_with(graph, graph_config, materialized):
             await graph.aupdate_state(graph_config, {"geometry": materialized.to_state()})
     else:
         jlog.info("Job %s has a COMPLETE saved graph and no terminal status - reconciling the "

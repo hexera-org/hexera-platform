@@ -141,7 +141,7 @@ def test_a_worker_busy_in_one_long_step_keeps_its_lease_and_a_stuck_one_does_not
 def test_the_keeper_holds_the_job_s_machines_as_the_job_does(monkeypatch):
     from meshpipeline.adapters.mesh_execution import gce_vm
     held: list[str] = []
-    monkeypatch.setattr(gce_vm, "renew_job_hold", held.append)
+    monkeypatch.setattr(gce_vm, "renew_job_hold", lambda job, **_kw: held.append(job))
     monkeypatch.setattr(gce_vm.provcfg, "GCP_PROJECT_ID", "p")
     monkeypatch.setattr(gce_vm.provcfg, "GCP_MESH_BUCKET", "b")
     assert lk._resolve(lk.DEFAULT_HOLD)({"ownership": {"job_id": "job-1"}}) and held == ["job-1"]

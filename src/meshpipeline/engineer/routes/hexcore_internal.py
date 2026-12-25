@@ -751,6 +751,8 @@ def _measure(job: dict[str, Any]) -> None:
             write_json(out / "result.json", res)
         (facts.get("air") or {}).pop("far_out", None)
         write_json(Path(res["facts_path"]), facts)
+    except MemoryError:
+        raise
     except Exception as exc:  # noqa: BLE001 - the openings' figures are words; the mesh stands without them
         res.setdefault("notes", []).append(f"the openings could not be measured ({exc})"[:300])
         write_json(out / "result.json", res)
@@ -770,7 +772,8 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    from meshpipeline.engines import child_says
+    sys.exit(child_says.run(lambda: main(sys.argv)))
 
 
 __all__ = ["HexCoreInternal", "MODULE", "commands", "copy_staged", "internal_defaults", "opening_facts",

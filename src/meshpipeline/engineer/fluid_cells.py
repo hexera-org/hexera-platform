@@ -23,9 +23,13 @@ KINDS = ("hexahedron", "prism", "tetrahedron", "pyramid", "polyhedron")
 def read(case: Path) -> tuple[dict[str, Any], np.ndarray, np.ndarray] | None:
     """(the mesh as engines/cfd_cell_measures reads it, every cell's volume and centre, metres), or None."""
     from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.child_says import say
+    say("measuring", "Reading the finished mesh")
     try:
         mesh = CM.read(case)
         return None if mesh is None else (mesh, *CM.volumes_and_centres(mesh))
+    except MemoryError:
+        raise                       # (no figure left out in silence: the mesh stands, and was not measured)
     except Exception:  # noqa: BLE001 - the cells' sizes are a measure less; the build stands
         logger.warning("the cells of %s were not measured", case, exc_info=True)
         return None
@@ -35,7 +39,9 @@ def arrays(got: tuple[dict[str, Any], np.ndarray, np.ndarray], *, flat: int | No
     """{VC, VH, VW}: every cell's centre, size and volume (mm). `flat`: the axis a 2D mesh is one cell deep along: a cell is
     its face on the front of it."""
     from meshpipeline.engines import cfd_cell_measures as CM
+    from meshpipeline.engines.child_says import say
     mesh, V, C = got
+    say("measuring", "Measuring the size of every cell")
     if flat is None:
         H = CS.of_cells(mesh, V, CM.kind_of_cells(mesh))
     else:
@@ -47,6 +53,12 @@ def arrays(got: tuple[dict[str, Any], np.ndarray, np.ndarray], *, flat: int | No
         H = np.bincount(own, its, len(V)) / np.maximum(np.bincount(own, minlength=len(V)), 1)
     return {"VC": (np.asarray(C, float) * 1e3).astype(np.float32), "VH": (H * 1e3).astype(np.float32),
             "VW": (np.abs(np.asarray(V, float)) * 1e9).astype(np.float32)}
+
+
+def _highest(vals: np.ndarray, n: int) -> np.ndarray:
+    """The rows of the `n` highest, highest first; equal ones in the mesh's own order. (All 20 million were put in order for 60.)"""
+    some = np.arange(len(vals)) if len(vals) <= n else np.flatnonzero(vals >= np.partition(vals, len(vals) - n)[len(vals) - n])
+    return some[np.argsort(-vals[some], kind="stable")][:n]
 
 
 def past_limits(non_ortho: np.ndarray, skewness: np.ndarray, volume: np.ndarray) -> np.ndarray:
@@ -74,7 +86,7 @@ def worst(got: tuple[dict[str, Any], np.ndarray, np.ndarray], H: np.ndarray, kin
     def rows(vals: np.ndarray, other: np.ndarray, name: str, other_name: str) -> list[dict[str, Any]]:
         return [{"at_mm": [round(float(x), 4) for x in at[i]], name: round(float(vals[i]), 3),
                  other_name: round(float(other[i]), 3), "kind": kinds[int(kind[i])],
-                 "size_mm": round(float(H[i]), 5)} for i in np.argsort(-vals)[:LISTED]]
+                 "size_mm": round(float(H[i]), 5)} for i in _highest(vals, LISTED)]
     return {"cfd": True, "bad_cells": int(bad.sum()), "metric": "checkMesh's non-orthogonality (degrees) and skewness, per cell; worst first",
             "max_non_ortho_by_kind": {n: round(float(no[kind == k].max()), 2) for k, n in enumerate(kinds) if (kind == k).any()},
             "over_65_deg": int((no > 65.0).sum()), "over_70_deg": int((no > NON_ORTHO_LIMIT).sum()),
@@ -90,6 +102,8 @@ def onto(facts: dict[str, Any], held: dict[str, np.ndarray], case: Path, *, flat
         return
     try:
         its = arrays(got, flat=flat)
+    except MemoryError:
+        raise
     except Exception:  # noqa: BLE001 - as above
         logger.warning("the cells of %s were not sized", case, exc_info=True)
         return
@@ -97,6 +111,8 @@ def onto(facts: dict[str, Any], held: dict[str, np.ndarray], case: Path, *, flat
     facts["fluid"] = CS.spread(its["VH"], its["VW"])
     try:
         facts["bad_elements"] = worst(got, its["VH"], held=held)
+    except MemoryError:
+        raise
     except Exception:  # noqa: BLE001 - as above
         logger.warning("the worst cells of %s were not found", case, exc_info=True)
 

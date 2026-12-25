@@ -30,7 +30,7 @@ from tests.unit.engineer.test_engineer_review_3 import _Store  # noqa: E402
 
 from meshpipeline.contracts import build_stop as BS  # noqa: E402
 from meshpipeline.contracts import fix_spot as FX  # noqa: E402
-from meshpipeline.contracts import mesh_execution, progress_clock  # noqa: E402
+from meshpipeline.contracts import progress_clock  # noqa: E402
 from meshpipeline.contracts.model_inference import ModelRoundResult, ProviderAttemptInfo  # noqa: E402
 from meshpipeline.contracts.model_routing import FailureCategory  # noqa: E402
 from meshpipeline.engineer import reach as RC  # noqa: E402
@@ -144,7 +144,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(R, "_hooks", {p: [h for h in hs if not h[0].endswith("stage_views_hook")] for p, hs in R._hooks.items()})
     monkeypatch.setattr(RC, "AGAIN_S", (5.0, 20.0, 60.0))
     let_go, marked = [], []
-    monkeypatch.setattr(mesh_execution, "release_job_machines", let_go.append)
+    monkeypatch.setattr(RC, "machine_due", lambda due: let_go.append(due) or True)
     real = progress_clock.waiting
 
     @contextlib.contextmanager
@@ -187,10 +187,43 @@ def nothing_builds(s, monkeypatch, *, until=99):
     monkeypatch.setattr(route, "build", build)
 
 
+# ----------------------------------------------------------------------------------------------- the machine it holds
+@pytest.mark.parametrize("flow", [False, True])
+def test_a_run_needs_its_machine_for_a_build_and_until_a_flow_mesh_is_solved_on(world, monkeypatch, flow):
+    due, checked = [], []
+
+    class Last:
+        def __call__(self, _bounds, _facts):
+            return []
+
+        def before_delivery(self, _rec):
+            checked.append(list(due))
+            return []
+    s = world(Recorded([reply(*FIRST), reply(LOOKS, decide())], when_empty=REPORT))
+    s.final_check, made = Last(), s._made
+
+    def said(needed):
+        due.append(needed)
+        s.purpose = "fea"
+    monkeypatch.setattr(S, "machine_due", said)
+    monkeypatch.setattr(s, "_made", lambda *a: (made(*a), setattr(s, "purpose", "cfd" if flow else "fea"))[0])
+    assert asyncio.run(s.turn("blocks about 6 mm")).delivered == "b1"
+    assert checked == [[True, flow]] and due == [True, flow, False]
+
+
+def test_nothing_is_due_on_the_machine_after_a_build_that_failed(world, monkeypatch):
+    due = []
+    s = world(Recorded([reply(*FIRST)], when_empty=REPORT))
+    nothing_builds(s, monkeypatch)
+    monkeypatch.setattr(S, "machine_due", due.append)
+    asyncio.run(s.turn("blocks about 6 mm"))
+    assert due[:2] == [True, False]
+
+
 # ----------------------------------------------------------------------------------------------- Opus can't be reached
-@pytest.mark.parametrize("seconds,machine", [(120, []), (3 * 3600, [JOB])])
+@pytest.mark.parametrize("seconds", [120, 3 * 3600])
 @pytest.mark.parametrize("why", [FailureCategory.SERVICE_UNAVAILABLE, FailureCategory.INSUFFICIENT_BALANCE])
-def test_a_run_waits_for_opus_and_goes_on_where_it_was(world, seconds, machine, why):
+def test_a_run_waits_for_opus_and_goes_on_where_it_was(world, seconds, why):
     eng = Recorded([reply(*FIRST), reply(LOOKS, decide()), reply(decide())], when_empty=REPORT)
     away = Away(eng, world.clock, after=1, seconds=seconds, why=why)
     s = world(away)
@@ -207,13 +240,13 @@ def test_a_run_waits_for_opus_and_goes_on_where_it_was(world, seconds, machine, 
     assert world.clock.now - seconds <= RC.LONGEST_PAUSE_S + RC.LOOK_S
     assert len(away.asked_at) <= 6 + seconds / RC.LONGEST_PAUSE_S
     assert max(world.marked) > RC.LONGEST_PAUSE_S if seconds > 3600 else world.marked
-    # a mesh machine is not kept for hours
-    assert world.let_go == machine
+    # nothing is due on its mesh machine meanwhile, and what was due before is due again after
+    assert world.let_go == [False, True]
     assert s.reach.waits[0]["seconds"] == pytest.approx(seconds, abs=RC.LONGEST_PAUSE_S + 5)
 
 
-@pytest.mark.parametrize("seconds, machine", [(120, False), (900, True), (3 * 3600, True)])
-def test_a_service_that_holds_its_requests_open_is_away_too_and_the_user_hears_it_after_a_minute(world, seconds, machine):
+@pytest.mark.parametrize("seconds", [120, 900, 3 * 3600])
+def test_a_service_that_holds_its_requests_open_is_away_too_and_the_user_hears_it_after_a_minute(world, seconds):
     eng = HeldOpen(Recorded([reply(*FIRST), reply(LOOKS, decide()), reply(decide())], when_empty=REPORT), world.clock, after=1, seconds=seconds)
     s = world(eng)
     out = asyncio.run(s.turn("Blocks of about 6 mm."))
@@ -223,7 +256,7 @@ def test_a_service_that_holds_its_requests_open_is_away_too_and_the_user_hears_i
     gaps = [b - a for a, b in zip(eng.asked_at, eng.asked_at[1:], strict=False)]
     assert all(RC.QUIET_S <= g <= RC.LONGEST_PAUSE_S + 3 * RC.LOOK_S for g in gaps), gaps
     assert seconds <= s.reach.waits[0]["seconds"] <= seconds + RC.LONGEST_PAUSE_S + 3 * RC.LOOK_S
-    assert bool(world.let_go) is machine
+    assert world.let_go == [False, True]
     assert RC.STILL in s.box
 
 

@@ -411,7 +411,7 @@ def test_a_new_image_is_pulled_before_the_next_run(tmp_path):
 
 
 def test_a_held_vm_waits_as_long_as_its_job_holds_it(tmp_path):
-    # the builder takes an hour over the next run: no idle clock, the job's hold keeps the VM
+    # the next mesh step takes an hour to come: the job's hold keeps the VM
     calls = _run_held(tmp_path, delete_code="200", container_runs_s=60, held_until=10**6, released_at=1000 + 7200,
                       next_run_at=1000 + 3600)
     assert len([c for c in calls if c.startswith("docker run")]) == 2
@@ -419,11 +419,11 @@ def test_a_held_vm_waits_as_long_as_its_job_holds_it(tmp_path):
 
 
 def test_a_held_vm_whose_job_stopped_renewing_ends_itself(tmp_path):
-    # the worker died: the hold is not renewed after 1300, so the VM ends HOLD_STALE_S after it
+    # the worker died: the hold is not renewed after 1300, so the VM ends WARM_IDLE_S after it
     calls = _run_held(tmp_path, delete_code="403", container_runs_s=60, held_until=1300)
     assert len([c for c in calls if c.startswith("docker run")]) == 1
     assert any(c.startswith("shutdown") for c in calls)
-    assert any(f"has not renewed its hold in {G.HOLD_STALE_S} s" in c for c in calls if c.startswith("logger"))
+    assert any(f"has not renewed its hold in {G.WARM_IDLE_S} s" in c for c in calls if c.startswith("logger"))
 
 
 def test_a_vm_with_no_holder_runs_once_and_ends_as_before(tmp_path):
@@ -705,9 +705,14 @@ def test_a_hold_stays_unbroken_while_renewed_and_restarts_after_a_gap(monkeypatc
     G.renew_job_hold("job-9", now=1000, force=True)
     G.renew_job_hold("job-9", now=1060)
     assert store["vm-holds/job-9"] == "1060|1000" and G.hold_since("job-9", now=1100) == 1000
+    G.renew_job_hold("job-9", now=1070, due=False)                           # nothing is due: the idle time runs from here
+    G.renew_job_hold("job-9", now=1500)                                      # (whoever renews it for the run leaves it)
+    assert store["vm-holds/job-9"].split("|")[:2] == ["1070", "1000"] and G.hold_since("job-9", now=1100) == 1000
+    G.renew_job_hold("job-9", now=1060, due=True)                            # a build: needed again, never broken
+    assert store["vm-holds/job-9"] == "1060|1000"
     assert G.hold_since("job-9", now=1060 + G.HOLD_UNBROKEN_S + 1) is None   # lapsed
     G.renew_job_hold("job-9", now=1060 + G.HOLD_UNBROKEN_S + 1)
-    assert G.hold_since("job-9", now=1400) == 1060 + G.HOLD_UNBROKEN_S + 1   # broken: unbroken only from now
+    assert G.hold_since("job-9", now=1700) == 1060 + G.HOLD_UNBROKEN_S + 1   # broken: unbroken only from now
     monkeypatch.setattr(G, "list_vms", lambda session=None: [])
     G.release_job_vms("job-9")
     assert store == {} and "job-9" not in G._HELD

@@ -511,6 +511,78 @@ def test_tmp96_a_rework_checkmesh_fails_is_undone_and_said(tmp_path, monkeypatch
     assert _hash(tmp_path) == before
 
 
+def test_changes_whose_check_ran_out_of_memory_are_made_on_the_bigger_machine_and_never_left_out(tmp_path, monkeypatch):
+    """A check stopped by its machine's memory was read as one that found something, and the change was undone."""
+    import json
+
+    from meshpipeline.contracts import mesh_machine as MM
+    from meshpipeline.contracts.native_time import run_off_the_wall
+    from meshpipeline.engines.bodyfit import runner as RN
+    _spec_case(tmp_path, [{"id": i, "tool": "layers", "where": {"point": [20, 20, 1], "radius_mm": 16}, "args": {"n": 5}}
+                          for i in ("c7", "c8")])
+    ok = {"mesh_ok": True, "fatal": [], "failed_checks": 0, "cells": 1777}
+    ran_out = {"mesh_ok": False, "fatal": ["checkMesh did not finish"], "failed_checks": 1, "check_unmeasured": True,
+               "check_words": "checkMesh did not finish", "check_ran_out": {"used_gib": 29.5, "limit_gib": 31.2}}
+    # the base, the first change, the second (no room), then the second again on the next machine
+    calls = _fake_check(monkeypatch, [ok, ok, ran_out, ok])
+    real, made, mark = LR.run_one, [], tmp_path / "constant" / "polyMesh" / "second"
+
+    def one(ws, c, **kw):
+        """The first change is made; the second only leaves its mark on the mesh."""
+        made.append(c["id"])
+        if c["id"] == "c7":
+            one.rec = real(ws, c, **kw)
+            return dict(one.rec)
+        mark.write_text("x")
+        return {**one.rec, "_made": None}
+    monkeypatch.setattr(LR, "run_one", one)
+    ends = []
+
+    def once(_cap):
+        ends.append(RN._run_bodyfit_local(tmp_path, bashrc="/none"))
+        if len(ends) == 1:                                       # (as the first change left it, the second undone)
+            assert _stack_at(tmp_path, 20, 20)[0] == 5 and not mark.exists() and not (tmp_path / LR.KEEP_DIR).exists()
+        return ends[-1]
+    out = run_off_the_wall(tmp_path, once, engine="bodyfit")
+    assert ends[0]["out_of_memory"] and ends[0]["used_gib"] == 29.5 and MM.read(tmp_path)["where"] == "gce"
+    assert out["rc"] == 0 and "the change before that one" in out["stage_words"], out["stage_words"]
+    assert made == ["c7", "c8", "c8"] and mark.exists() and len(calls) <= 5          # (the mesh it goes on from checked once more at most)
+    rows = json.loads((tmp_path / LR.RESULTS_FILE).read_text())["rows"]
+    assert [(r["id"], r["done"]) for r in rows] == [("c7", True), ("c8", True)], rows
+    assert np.load(tmp_path / LR.MADE_FILE).max() == 1             # (which cells the first change made is still known)
+
+
+def test_on_the_largest_machine_a_change_that_cannot_be_checked_is_undone_and_told_so(tmp_path, monkeypatch):
+    import json
+
+    from meshpipeline.contracts import mesh_machine as MM
+    _spec_case(tmp_path, [{"id": "c7", "tool": "layers", "where": {"point": [20, 20, 1], "radius_mm": 16}, "args": {"n": 5}}])
+    MM.write(tmp_path, {"where": "gce", "machine": MM.CEILING.name})
+    before = _hash(tmp_path)
+    how = "it was stopped before the machine ran out of memory (930 of 961 GiB)"
+    _fake_check(monkeypatch, [{"mesh_ok": True, "fatal": [], "failed_checks": 0, "cells": 1777},
+                              {"mesh_ok": False, "fatal": [how], "failed_checks": 1, "check_unmeasured": True, "check_words": how,
+                               "check_ran_out": {"used_gib": 930.0, "limit_gib": 961.0}}])
+    LR.run_reworks(tmp_path, bashrc="/none")
+    row = json.loads((tmp_path / LR.RESULTS_FILE).read_text())["rows"][0]
+    assert not row["done"] and "its check did not finish" in row["note"] and "930 of 961" in row["note"]
+    assert "found what it did not before" not in row["note"] and _hash(tmp_path) == before
+
+
+def test_a_change_that_ran_out_of_memory_itself_is_made_again_on_the_bigger_machine(tmp_path, monkeypatch):
+    from meshpipeline.engines.bodyfit.hexcore_block import OutOfMemoryStop
+    _spec_case(tmp_path, [{"id": "c7", "tool": "improve_quality", "where": {"point": [20, 20, 1], "radius_mm": 16}}])
+    _fake_check(monkeypatch, [{"mesh_ok": True, "fatal": [], "failed_checks": 0, "cells": 1777}])
+
+    def none_left(*_a, **_k):
+        raise MemoryError
+    monkeypatch.setattr(LR, "rework", none_left)
+    before = _hash(tmp_path)
+    with pytest.raises(OutOfMemoryStop) as stop:
+        LR.run_reworks(tmp_path, bashrc="/none")
+    assert stop.value.goes_on["plan"][LR.WENT]["n"] == 0 and _hash(tmp_path) == before
+
+
 def test_tmp96_where_checkmesh_cannot_run_no_rework_is_tried_and_that_is_said(tmp_path, monkeypatch):
     import json
     _spec_case(tmp_path, [{"id": "c7", "tool": "layers", "where": {"point": [20, 20, 1], "radius_mm": 16},

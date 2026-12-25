@@ -1,6 +1,6 @@
 # Responsibility: Read an ASCII OpenFOAM labelList (a polyMesh's owner or neighbour) into an array, whatever its size.
 # Boundaries: a reader - it judges nothing; None when the file is not a list it can trust.
-# Collaborates with: engines/snappy/solvability.py and engines/cfmesh/solvability.py (the trial solve and the lean region count).
+# Collaborates with: engines/one_piece.py (the count of the pieces) and engines/cfmesh/solvability.py (the trial solve).
 """AN OPENFOAM LABEL LIST, READ IN PIECES AND CHECKED.
 
 On the lab (28 Oct), the worker's lean region count for job 6cb2d606's 107 M-cell cfMesh mesh raised

@@ -15,16 +15,27 @@ import logging
 import re
 import shutil
 import signal
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.contracts import stop_places as PLACES
 from meshpipeline.engines.bodyfit import hexcore as HX
 from meshpipeline.engines.bodyfit import hexcore_block as HB
-from meshpipeline.engines.checkmesh_validity import BY_DESIGN, missed
+from meshpipeline.engines.checkmesh_validity import (
+    BY_DESIGN,
+    defects_of,
+    failed_lines,
+    faults,
+    in_words,
+    lines_of,
+    missed,
+    own_words_of,
+)
 from meshpipeline.engines.mesher_stage import read_steps
 
 logger = logging.getLogger(__name__)
@@ -39,8 +50,6 @@ COLUMNS = "spot_columns.npz"
 COLUMNS_BEFORE = "spot_columns_before.npz"
 #: the part's triangles by CAD face (mm: X, T, F), when a layer fix names faces
 FACES = "spot_faces.npz"
-#: beside a mesh that stopped with cells that miss a check: the entry of the way that made it, for a fix that keeps it (AS_IS)
-ENTRY, AS_IS = "spot_entry.json", "as_is"
 #: in KEPT: gmsh's own extrusion was tried on this wall and its layers came out broken
 GROWN_BROKEN = "grown_layers_broken"
 #: the columns as built before any fix, kept for the next build; the surface a stopped fill was given
@@ -136,26 +145,20 @@ def _kept(ws: Path) -> dict:
 def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], prepare: Callable[[], None],
         bashrc: str, threads: int, log_lines: list) -> dict | None:
     """The layers, the fill and the join, once, the way the plan and the engineer's fixes say. The entry of the mesh that
-    was made (in constant/polyMesh), or None with record["spot"] saying what stopped and where."""
+    was made (in constant/polyMesh), or None with record["spot"] saying what stopped and where. A whole mesh that misses a check
+    has both: it is finished like any other, and the stop is told beside it (contracts/fix_spot.STANDS)."""
     kept = _kept(ws) if spec.get(RESUME) else {}
-    if (r := standing(ws, spec)) is not None:
-        record["hexcore"] = kept.get("hexcore") or {}
-        spec[HX.SPEC_KEY] = record["hexcore"]
-        record["kept"] = ["wall", *(["cubes"] if record["hexcore"].get("ok") else []), "mesh"]
-        record["routes"].append({k: v for k, v in r.items() if k != "quality"})
-        log_lines.append(f"[bodyfit] route {r.get('route')}: the mesh as it stood, kept as Opus said")
-        return r
-    (ws / ENTRY).unlink(missing_ok=True)
-    if (ws / COLUMNS).is_file():                # (the build before's: a stop before the layers grow has none to tell)
+    made = _made_already(ws, spec)
+    if made is None and (ws / COLUMNS).is_file():       # (the build before's: a stop before the layers grow has none to tell)
         (ws / COLUMNS).replace(ws / COLUMNS_BEFORE)
     cut = _cut_for(spec)
     core = kept.get("hexcore") or {}
-    if core.get("ok") and kept.get("cut_for") == cut and (ws / HX.CORE_DIR / "core").is_dir() \
-            and (ws / HX.JOIN_FILE).is_file():
-        record["hexcore"] = {**core, "seconds": 0.0, "kept": True}
+    if made is not None or (core.get("ok") and kept.get("cut_for") == cut and (ws / HX.CORE_DIR / "core").is_dir()
+                            and (ws / HX.JOIN_FILE).is_file()):
+        record["hexcore"] = {**core, "seconds": 0.0, "kept": True} if core else {}
         spec[HX.SPEC_KEY] = record["hexcore"]
         HB.set_precision(ws / "system" / "controlDict")
-        record["kept"] = ["wall", "cubes"]
+        record["kept"] = ["wall", *(["cubes"] if core.get("ok") else []), *(["mesh"] if made is not None else [])]
     else:
         record["kept"] = ["wall"] if (record.get("surface") or {}).get("kept") else []
         prepare()
@@ -163,18 +166,25 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
     (ws / KEPT).write_text(json.dumps({"surface": record.get("surface"), "cut_for": cut, "hexcore": core,
                                       "wrap": record.get("wrap"), GROWN_BROKEN: bool(kept.get(GROWN_BROKEN))}, default=float))
     fill = str((fixes(spec, "fill_with") or [{}])[-1].get("fill") or "")
-    if core and not core.get("ok") and core.get("why") != HX.WHY_RULE and fill != "tetrahedra":
+    if made is None and core and not core.get("ok") and core.get("why") != HX.WHY_RULE and fill != "tetrahedra":
         return _stop(ws, spec, record, "cubes", str(core.get("why") or "the cubes could not be built"),
                      core.get("places_mm") or (core.get("fallback") or {}).get("places_mm") or [], log_lines)
     route = _way(spec, fill)
     asked = route
-    if route == "A" and fixes(spec, "layers"):
+    if made is not None:
+        route = str(made["entry"]["route"])
+    elif route == "A" and fixes(spec, "layers"):
         route = _collapse(ws, spec)
     filler = HX.CUBES if spec.get(HX.SPEC_KEY) and fill != "tetrahedra" and route not in ("iA", "iB") else HX.TETS
-    shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
-    for old in (FILL_SURFACE, FILL_MADE, FILL_BY, f"bodyfit_{route}.json"):                  # (never the last build's word for this one)
-        (ws / old).unlink(missing_ok=True)
-    r = route_fn(ws, route, spec, bashrc=bashrc, threads=threads, filler=filler)
+    if made is not None:
+        from meshpipeline.engines.bodyfit import runner as R
+        r = R.weighed(ws, spec, dict(made["entry"]), made["mended"], bashrc=bashrc, t0=time.monotonic())
+        log_lines.append(f"[bodyfit] route {route}: the mesh as it was made on the machine before, checked here")
+    else:
+        shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
+        for old in (FILL_SURFACE, FILL_MADE, FILL_BY, f"bodyfit_{route}.json"):              # (never the last build's word for this one)
+            (ws / old).unlink(missing_ok=True)
+        r = route_fn(ws, route, spec, bashrc=bashrc, threads=threads, filler=filler)
     r.update(filler=filler, filler_why=HX.WHY_CUBES if filler == HX.CUBES else HX.WHY_RULE,
              filler_words="" if filler == HX.CUBES or not core.get("ok") else
              ALL_TETS_WORDS if fill == "tetrahedra" else GROWN_WORDS)
@@ -189,8 +199,11 @@ def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], pr
         log_lines.append(f"[bodyfit] route {route}: " + ("mesh OK" if r.get("mesh_ok") else "checks missed" if missed(r) else
                                                          "mesh OK, its layer cells long by design"))
         if missed(r):
-            return _bad_cells(ws, spec, record, r, log_lines)
-        (ws / FILL_SURFACE).unlink(missing_ok=True)
+            _bad_cells(ws, spec, record, r, log_lines)
+            if not FX.stands(record["spot"]):
+                return None
+        else:
+            (ws / FILL_SURFACE).unlink(missing_ok=True)
         if inside(spec):
             from meshpipeline.engines.bodyfit import openings_flat as OF
             record["openings"] = OF.measure(ws, spec)
@@ -607,17 +620,20 @@ def _grown_broken(ws: Path) -> None:
 def _bad_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) -> None:
     """ONE BAD CELL IS A STOP AT THAT CELL (Areen, 22 Dec: "one bad cell in the fill: a stop at that cell"). A mesh was made and
     some of its cells are broken, or miss a check of OpenFOAM's: every one of them with its place and how bad it is, in the
-    layers or in the fill. The mesh stays where it is, and the entry of the way that made it beside it (ENTRY): a fix works
-    on it, or Opus keeps it as it is (standing). Nothing is made another way here."""
+    layers or in the fill. The mesh stays where it is: one whose cells are all whole is finished and measured with the stop beside
+    it (contracts/fix_spot.STANDS), one with broken cells is not. Nothing is made another way here."""
     from meshpipeline.engines.bodyfit import bad_cells as BC
-    fatal = [str(x) for x in r.get("fatal") or []]
     try:
         log = (ws / "log.checkMesh").read_text(errors="replace")
     except OSError:
         log = ""
+    # (what holds it back, by the one reading of it: the lines of its own log, the record's names where there is none)
+    checked = {**(r.get("quality") or {}), **r, "checkmesh_failed": failed_lines(log)}
+    fatal = faults(checked)
     said = [x for x in BC.failed_checks(log) if BY_DESIGN not in x[0].lower()]
     names = [s for _words, sets in said for s in sets]
-    broken = [s for s in names if s in BC.BROKEN]
+    # (with a line nobody listed, the set checkMesh wrote for it)
+    broken = [s for words, sets in said for s in sets if s in BC.BROKEN or defects_of(words) == [own_words_of(words)]]
     try:
         rows = BC.missed(ws, broken if fatal and broken else names)
     except (OSError, ValueError, IndexError, MemoryError) as exc:
@@ -638,15 +654,13 @@ def _bad_cells(ws: Path, spec: dict, record: dict, r: dict, log_lines: list) -> 
     if fatal and r.get("route") in ("A", "A2") and inside.get("in_the_layers"):
         _grown_broken(ws)
     unmeasured = bool(r.get("check_unmeasured") or (r.get("quality") or {}).get("check_unmeasured"))
-    if not fatal:
-        (ws / ENTRY).write_text(json.dumps(r, default=float))
-    why = ("the mesh has " + ", ".join(fatal) if fatal else
-           "the mesh stands, and its check did not finish, so what is wrong in it is not known" if unmeasured else
+    why = ("the mesh is made, and its check did not finish, so what is wrong in it is not known: " + ", ".join(fatal) if unmeasured else
+           in_words(fatal) if fatal else
            "every cell of the mesh is whole, and it misses "
            + (f"{len(said)} of OpenFOAM's checks: " + "; ".join(words.rstrip(".") for words, _sets in said) if said else
-              ", ".join(map(str, (r.get("quality") or {}).get("failed_check_names") or [])) or "a check that has no name"))
+              ", ".join(x for x in lines_of(checked) if BY_DESIGN not in x.lower())))
     return _stop(ws, spec, record, "cells", why, places * MM, log_lines, every=True, checks={x["set"]: len(x["at_m"]) for x in rows}, misses=misses,
-                 mesh_stands=not fatal and not unmeasured, **inside)
+                 **{FX.STANDS: not fatal and not unmeasured}, **inside)
 
 
 def all_tets(spec: dict) -> bool:
@@ -654,14 +668,27 @@ def all_tets(spec: dict) -> bool:
     return str((fixes(spec, "fill_with") or [{}])[-1].get("fill") or "") == "tetrahedra"
 
 
-def standing(ws: Path, spec: dict) -> dict | None:
-    """The entry of the mesh the build before stopped with, when Opus's last word on it is to keep it as it is; else None."""
-    if not spec.get(RESUME) or (spec.get(FIXES) or [{}])[-1].get("how") != AS_IS or not (ws / "constant" / "polyMesh" / "owner").is_file():
+#: in a plan that goes on where its last run ended: the mesh was made, and its check ran out of that machine's memory. What
+#: is run is the check (runner.weighed), with the entry of the way that made the mesh and its mend
+CHECK_NEXT = "_check_next"
+
+
+def _made_already(ws: Path, spec: dict) -> dict | None:
+    """CHECK_NEXT of this plan, when the mesh it speaks of is here. Said once: a case made from this one is a mesh of its own."""
+    made = spec.pop(CHECK_NEXT, None)
+    if made is None:
         return None
-    try:
-        return json.loads((ws / ENTRY).read_text())
-    except (OSError, ValueError):
-        return None
+    from meshpipeline.engines.bodyfit import plan as P
+    P.write_spec(ws, spec)
+    return made if spec.get(RESUME) and (ws / "constant" / "polyMesh" / "owner").is_file() else None
+
+
+def for_the_next(ws: Path) -> list[Path]:
+    """What a build keeps only for the one that goes on from it, in its own case and in those of its separate spaces: the cubes, the
+    wall as it was joined, the spaces' own meshes. None of it is the mesh, so none of it is handed over."""
+    from meshpipeline.engines.bodyfit import wall_spot as WSP
+    names, spaces = (HX.CORE_DIR, HX.JOIN_FILE, KEPT, WSP.JOINED, WSP.KEPT), [p for p in Path(ws).glob("_spaces/*") if p.is_dir()]
+    return [p for p in (*(d / n for d in (Path(ws), *spaces) for n in names), *(d / "constant" for d in spaces)) if p.exists()]
 
 
 def join_places(ws: Path) -> list[list[float]]:
@@ -808,7 +835,7 @@ def shape(ws: Path, stack, spec: dict, rec: dict) -> None:
         rec["spot_layers"] = rows
 
 
-__all__ = ["ALL_TETS_WORDS", "FACES", "all_tets", "FILLS", "FILL_SURFACE", "FIXES", "KEPT", "RESUME", "COLUMNS_BEFORE", "AS_IS", "ENTRY", "aims", "as_extruded", "filler",
-           "filler_name", "fixes", "grown_by_gmsh", "grown_whole", "heights_asked", "inside", "join_places", "keep_stack", "kept_stack", "kept_wall",
+__all__ = ["ALL_TETS_WORDS", "FACES", "all_tets", "FILLS", "FILL_SURFACE", "FIXES", "KEPT", "RESUME", "COLUMNS_BEFORE", "aims", "as_extruded", "filler",
+           "filler_name", "fixes", "for_the_next", "grown_by_gmsh", "grown_whole", "heights_asked", "inside", "join_places", "keep_stack", "kept_stack", "kept_wall",
            "kept_wrap", "least_height", "name_a_place", "narrow_gaps", "note_columns", "note_heights", "note_tops", "on_faces", "reach",
-           "read_columns", "run", "shape", "standing", "wall_nodes"]
+           "read_columns", "run", "shape", "wall_nodes"]

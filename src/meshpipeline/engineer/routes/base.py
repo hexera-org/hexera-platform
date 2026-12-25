@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -17,6 +18,8 @@ from meshpipeline.contracts.build_stop import STOPPED, STOPPED_BY_USER
 from meshpipeline.sandbox import liveness
 from meshpipeline.sandbox.liveness import STALLED
 from meshpipeline.sandbox.safe_exec import signal_name
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -158,19 +161,51 @@ def _progress(log: Path, watch: Path | None) -> tuple:
 
 
 def run_child(module: str, args: list[str], *, log: Path, stall_s: float = STALL_S, watch: Path | None = None,
-              poll_s: float = 2.0, reader: Any = None) -> tuple[int, float, str]:
+              poll_s: float = 2.0, reader: Any = None, on: dict[str, Any] | None = None) -> tuple[int, float, str]:
     """Run `python -m module args...` until it ends - however long that is, while it makes progress (its log or its
     `watch` folder changing). Returns (exit code, seconds, last lines of its log); exit code STALLED means it showed
-    no progress for `stall_s` and was stopped. `reader`: see run_watched."""
+    no progress for `stall_s` and was stopped. `reader`: see run_watched. `on`: the machine it needs (a contracts/
+    mesh_machine decision), there or not at all."""
+    from meshpipeline.contracts import mesh_machine as MM
     from meshpipeline.engines import build_machine as BM
     argv, env = [sys.executable, "-m", module, *args], _child_env()
-    machine = BM.machine_for(module, args)      # RUN-20: the machine the job holds, when it is up now
+    machine = "" if on else BM.machine_for(module, args)      # RUN-20: the machine the job holds, when it is up now
 
     def there() -> Any:
-        return BM.MachineChild(module, args, machine=machine, log=log, watch=watch is not None,
-                               here=lambda: _here(argv, log, env=env, mode="a"))
+        return BM.MachineChild(module, args, on=on or MM.held(machine), log=log, watch=watch is not None,
+                               here=None if on else lambda: _here(argv, log, env=env, mode="a"))
     return run_watched(argv, log=log, env=env, stall_s=stall_s, watch=watch, poll_s=poll_s, reader=reader,
-                       start=there if machine else None)
+                       start=there if on or machine else None)
+
+
+def run_where_it_fits(module: str, args: list[str], *, mesh: Path, log: Path, watch: Path, reader: Any,
+                      stall_s: float = STALL_S) -> tuple[int, float, str]:
+    """A PROGRAM THAT READS A FINISHED MESH, ON A MACHINE THAT HOLDS THE MESH (RUN-3): it begins where run_child begins it, and
+    when there was no memory left for it there, the same program runs one machine up, until it ends in another way, ran on the
+    largest, or that machine was not to be had. `mesh`: the folder of the mesh it reads, whose files the machine carries too."""
+    from meshpipeline.cad.fork_map import limits
+    from meshpipeline.contracts import mesh_execution as ME
+    from meshpipeline.contracts import mesh_machine as MM
+    from meshpipeline.contracts import mesh_progress
+    from meshpipeline.engines import build_machine as BM
+    from meshpipeline.engines import child_says
+    t0, free = time.monotonic(), float(limits()["free_mb"]) / 1024
+    held = BM.machine_for(module, args)
+    on = MM.held(held) if held else None
+    code, _s, tail = run_child(module, args, log=log, stall_s=stall_s, watch=watch, reader=reader)
+    while child_says.had_no_room(code) and ME.mesh_executor_bound():
+        files = sum(p.stat().st_size for p in mesh.rglob("*") if p.is_file()) / 2 ** 30
+        up = MM.step_up(on) if on else MM.choose(process_gib=free, workspace_gib=files, why="out_of_memory")
+        if up is None:
+            break
+        logger.warning("%s had no memory left on %s (%s): it runs again on %s", module, (on or {}).get("machine") or (on or {}).get(
+            "where") or "the worker", child_says.ended_words(code, tail), up["machine"] or up["where"])
+        mesh_progress.report({"key": "shell_local", "label": "shell_local", "words":
+                              f"This step goes on on a bigger machine ({up['memory_gib']:.0f} GB). Your mesh is safe"})
+        reader.anew(time.monotonic())
+        on = up
+        code, _s, tail = run_child(module, args, log=log, stall_s=stall_s, watch=watch, reader=reader, on=on)
+    return code, time.monotonic() - t0, tail
 
 
 def _here(argv: list[str], log: Path, *, cwd: Path | None = None, env: dict[str, str] | None = None, mode: str = "w"):

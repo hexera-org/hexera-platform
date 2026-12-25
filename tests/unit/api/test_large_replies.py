@@ -143,20 +143,18 @@ ROUTES = {
 }
 
 
-@pytest.mark.parametrize("relay", [False, True], ids=["browser", "console relay"])
 @pytest.mark.parametrize("what", ["the job's view", "the build's view", "the light grid", "the section", "a step's view"])
-def test_a_reply_over_the_front_doors_limit_arrives_whole(app, big, what, relay):
+def test_a_reply_over_the_front_doors_limit_arrives_whole(app, big, what):
     server, port = _serve(app.app)
     try:
         code, head, body = _through_the_front_door(
             port, ROUTES[what].format(view=app.view),
-            {"Accept-Encoding": "gzip", "X-User-Id": "u", **({pieces.ASK: "1"} if relay else {})})
+            {"Accept-Encoding": "gzip", "X-User-Id": "u"})
     finally:
         server.should_exit = True
     assert code == 200 and len(body) > FRONT_DOOR, (code, len(body), body[:200])
     assert "content-length" not in head
-    # packed once, and named where the caller reads it: the relay's own header, so its fetch passes the bytes on
-    assert (head.get(pieces.TOLD), head.get("content-encoding")) == (("gzip", None) if relay else (None, "gzip"))
+    assert head.get("content-encoding") == "gzip"                         # packed once, and named where a caller reads it
     if what in ("the section", "a step's view"):
         assert body == big.packed                                         # the stored bytes, not packed again
         return

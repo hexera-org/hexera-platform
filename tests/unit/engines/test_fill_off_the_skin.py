@@ -106,6 +106,51 @@ def test_a_plain_plan_beside_a_flat_patch_of_coarse_cubes_is_filled(tmp_path):
     assert got["volume"] == pytest.approx(128.0 ** 3 - 64.0 ** 3, rel=1e-9) and got["thinnest"] > 0.01 * 4.0
 
 
+FAR = '''
+import json
+import gmsh
+import numpy as np
+from meshpipeline.engines.bodyfit import skin_side as SK
+gmsh.initialize(["-v", "3"], interruptible=False)
+gmsh.logger.start()
+gmsh.model.occ.addBox(-120.0, -120.0, -120.0, 320.0, 270.0, 260.0)      # (a body of 40 mm in the air of three to four of it)
+gmsh.model.occ.synchronize()
+skin = np.array([[0, 0, 0], [40, 0, 0], [40, 30, 0], [0, 30, 0]], float)
+far = gmsh.model.mesh.field.add("MathEval")
+gmsh.model.mesh.field.setString(far, "F", "20")
+rec = {}
+gmsh.model.mesh.field.setAsBackgroundMesh(SK.keep_off(gmsh, far, skin, np.array([[0, 1, 2], [0, 2, 3]]), rec))
+for name, size in (("Min", 5.0), ("Max", 20.0), ("ExtendFromBoundary", 0), ("FromCurvature", 0), ("FromPoints", 0)):
+    gmsh.option.setNumber("Mesh.MeshSize" + name, size)
+gmsh.model.mesh.generate(2)
+print("GOT", json.dumps({"triangles": len(gmsh.model.mesh.getElementsByType(2)[0]), "off": rec["fill_off_flat_skin"]["triangles"],
+                         "warned": sum("No scalar" in x for x in gmsh.logger.get())}))
+'''
+
+
+def test_the_far_field_keeps_the_size_the_fill_asks_there():
+    """The sides of the air lie many bodies away from the skin. Read as "size 0" there, they were meshed at the smallest size there is,
+    and a plain block's fill stood still at the second of them."""
+    pytest.importorskip("gmsh")
+    p = subprocess.run([sys.executable, "-c", FAR], capture_output=True, text=True, timeout=600)
+    assert p.returncode == 0, (p.stdout + p.stderr)[-400:]
+    got = json.loads(p.stdout.split("GOT", 1)[1])
+    area = 2 * (320.0 * 270.0 + 320.0 * 260.0 + 270.0 * 260.0)
+    assert got["off"] == 2 and got["warned"] == 0
+    assert got["triangles"] == pytest.approx(area / (20.0 ** 2 * 3 ** 0.5 / 4), rel=0.3)
+
+
+def test_no_other_field_can_say_a_size_of_zero():
+    """gmsh reads 0 where a view has nothing, and drops it unless it is told to keep what is not above zero: only the field that says
+    "no point here" may ask for that, and it covers the whole model."""
+    from pathlib import Path
+
+    import meshpipeline
+    root = Path(meshpipeline.__file__).parent
+    asks = [p.relative_to(root).as_posix() for p in root.rglob("*.py") if '"CropNegativeValues", 0' in p.read_text(encoding="utf-8")]
+    assert asks == ["engines/bodyfit/skin_side.py"]
+
+
 def test_only_triangles_that_share_a_plane_with_a_neighbour_are_kept_off():
     from meshpipeline.engines.bodyfit import skin_side as SK
     g = np.array([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0], [8, 0, 1e-3], [8, 4, 1e-3]], float) + 100.0

@@ -262,6 +262,44 @@ def test_a_script_sets_the_heights_there(case):
     assert "stopped" in SC.script_rows("raise ValueError('no')", ws, spot)[1]
 
 
+@pytest.mark.skipif(not picture_jail.available()[0], reason="no jail on this machine")
+def test_a_layer_script_has_the_part_the_machines_memory_and_no_clock(case, tmp_path, monkeypatch):
+    """It had the 3 GB, 40 s and 60 s of a picture, and no part for the inside() its writer reads of."""
+    root, ws, scene = case
+    spot = _spot(root, scene)
+    spot["all_mm"] = spot["at_mm"]
+    part = tmp_path / "block.stl"
+    X = np.array([[x, y, z] for x in (0, 0.01) for y in (0, 0.01) for z in (0, 0.01)])
+    quads = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+    part.write_text("solid b\n" + "".join(
+        "facet normal 0 0 0\nouter loop\n" + "".join("vertex " + " ".join(map(str, X[i])) + "\n" for i in t) + "endloop\nendfacet\n"
+        for a, b, c, d in quads for t in ((a, b, c), (a, c, d))) + "endsolid b\n")
+    seen = {}
+    real = picture_jail.run
+
+    def run(code, data, **kw):
+        seen.update(kw)
+        return real(code, data, **kw)
+    monkeypatch.setattr(picture_jail, "run", run)
+    asks = "HEIGHTS = [[*p, 5.0, 0.25] for p in ([5.0, 5.0, 5.0], [50.0, 5.0, 5.0]) if inside([p])[0]]"
+    rows, why = SC.script_rows(asks, ws, spot, cad=part, to_mm=1000.0)
+    assert not why and rows["HEIGHTS"] == [[5.0, 5.0, 5.0, 5.0, 0.25]]
+    assert seen["limits"].wall_s is None and seen["limits"].cpu_s is None and seen["limits"].memory_bytes >= 8 * 1024 ** 3
+    assert "no file of it" in SC.script_rows(asks, ws, spot)[1]
+
+
+@pytest.mark.skipif(not picture_jail.available()[0], reason="no jail on this machine")
+def test_a_script_that_ended_says_whether_it_was_memory_or_silence(monkeypatch):
+    import dataclasses
+    import signal
+    box = dataclasses.replace(picture_jail.Limits(), cpu_s=None, wall_s=None)
+    got = picture_jail.run("import numpy as np\nnp.ones(10 ** 10)", {}, limits=box)
+    assert "out of memory: it may hold up to 3 GiB here" in got.error, got.error
+    got = picture_jail.run("import time\ntime.sleep(60)", {}, limits=box, silent_s=2.0)
+    assert "said nothing for" in got.error and "memory" not in got.error, got.error
+    assert "no memory left" in picture_jail._signal_words(-signal.SIGKILL) and "time" not in picture_jail._signal_words(-signal.SIGKILL)
+
+
 def test_only_an_exact_repeat_of_a_fix_is_refused(case):
     """The session's fix_spot, on a bare session: refused with no stop, or as the very same fix on the very same
     state; any other way goes on."""
@@ -394,33 +432,31 @@ def _made(ws, log, sets, tmp=None):
 SETS = {"highAspectRatioCells": ("cellSet", [21]), "nonOrthoFaces": ("faceSet", [1, 2, 3]), "skewFaces": ("faceSet", [5, 9])}
 
 
-def test_one_bad_cell_stops_at_that_cell_with_the_mesh_kept(case):
-    """A mesh that stands and misses a check comes to Opus as a stop: every cell and face that misses it, its place and how
+def test_a_whole_mesh_that_misses_a_check_is_made_with_the_stop_beside_it(case):
+    """A mesh that stands and misses a check is a finished one, and comes to Opus with a stop beside it: every cell and face that misses it, its place and how
     bad it is; what is only a remark of checkMesh's, or a thin layer's long cells, is not among them; the mesh stays, and
     nothing is made in its place."""
     root, ws, scene = case
     got, rec, calls, _c = _run(ws, dict(PLAN), {"mesh_ok": False, "cells": 64}, {"fill_threads": 1}, made=lambda: _made(ws, LOG, SETS))
-    assert got is None and calls == [("P", HX.CUBES)]
+    assert got["cells"] == 64 and calls == [("P", HX.CUBES)]
     s = rec["spot"]
-    assert s["kind"] == "cells" and s["count"] == 2 and s["mesh_stands"] and s["checks"] == {"skewFaces": 2}
+    assert s["kind"] == "cells" and s["count"] == 2 and FX.stands(s) and s["kept"] == ["wall", "cubes"] and s["checks"] == {"skewFaces": 2}
     assert [m[0] for m in s["misses"]] == ["skewFaces", "skewFaces"] and s["misses"][0][1] is not None
     assert "Max skewness" in s["why"] and "aspect ratio" not in s["why"].lower() and "non-orthogonal" not in s["why"]
-    assert (ws / "constant" / "polyMesh" / "owner").exists() and json.loads((ws / SF.ENTRY).read_text())["cells"] == 64
+    assert (ws / "constant" / "polyMesh" / "owner").exists()
     told = SC.say(root / "builds" / "b1", s, scene)
     assert told["mesh_stands"] and [p.get("misses") for p in told["places"]] != [None]
     assert "2 skewFaces" in SC.words(told) or "skew" in SC.words(told)
 
 
-def test_the_mesh_is_kept_as_it_is_only_when_opus_says_so(case):
+def test_a_fix_at_such_a_mesh_goes_on_from_its_wall_and_cubes(case):
     _root, ws, _scene = case
     spec = {**PLAN}
     _run(ws, spec, {"mesh_ok": False, "cells": 64}, {"fill_threads": 1}, made=lambda: _made(ws, LOG, SETS))
-    keep = {**spec, SF.RESUME: True, SF.FIXES: [{"id": "C1", "how": "as_is"}]}
-    got, rec, calls, _c = _run(ws, keep, {"mesh_ok": True})
-    assert got["cells"] == 64 and got["mesh_ok"] is False and not calls and "mesh" in rec["kept"]
-    other = {**spec, SF.RESUME: True, SF.FIXES: [{"id": "C1", "how": "layers", "count": 0, "places": [[0, 0, 0, 1.0, 0.0]]}]}
-    got, _rec, calls, _c = _run(ws, other, {"mesh_ok": True})
-    assert calls and not (ws / SF.ENTRY).exists()                       # the old mesh's entry never outlives a new build
+    (ws / SF.KEPT).write_text(json.dumps({**json.loads((ws / SF.KEPT).read_text()), "surface": {"ok": True}}))
+    fix = {**spec, SF.RESUME: True, SF.FIXES: [{"id": "C1", "how": "layers", "count": 0, "places": [[0, 0, 0, 1.0, 0.0]]}]}
+    got, rec, calls, cores = _run(ws, fix, {"mesh_ok": True})
+    assert got["mesh_ok"] and calls and not cores and rec["kept"] == ["wall", "cubes"] and not rec.get("spot")
 
 
 def test_a_broken_cell_is_the_stop_and_a_leaning_face_is_not(case):
@@ -428,11 +464,11 @@ def test_a_broken_cell_is_the_stop_and_a_leaning_face_is_not(case):
     log = LOG.replace(" ***Max skewness = 6.1, 2 highly", " ***Error in face pyramids: 2 faces are incorrectly oriented.\n  <<Writing 2 faces with incorrect "
                       "orientation to set wrongOrientedFaces\n ***Max skewness = 6.1, 2 highly")
     sets = {**SETS, "wrongOrientedFaces": ("faceSet", [7, 8])}
-    _got, rec, _calls, _c = _run(ws, dict(PLAN), {"mesh_ok": False, "fatal": ["2 wrongly oriented faces"]}, {"fill_threads": 1},
-                                 made=lambda: _made(ws, log, sets))
+    got, rec, _calls, _c = _run(ws, dict(PLAN), {"mesh_ok": False, "fatal": ["2 wrongly oriented faces"]}, {"fill_threads": 1},
+                                made=lambda: _made(ws, log, sets))
     s = rec["spot"]
-    assert {m[0] for m in s["misses"]} == {"wrongOrientedFaces"} and s["count"] == 2 and not s.get("mesh_stands")
-    assert not (ws / SF.ENTRY).exists()
+    assert got is None
+    assert {m[0] for m in s["misses"]} == {"wrongOrientedFaces"} and s["count"] == 2 and not FX.stands(s)
 
 
 # ---------------------------------------------------------------- where a filler stopped: its skin measured first (22 Dec)

@@ -853,9 +853,6 @@ async def deliver_succeeded_run(session_factory, *, job_id: str, owner_id: str, 
                     raise RuntimeError(
                         "delivery report missing a required artifact despite normal return")
                 delivered = report.delivered
-                # the run's big files kept in the exchange bucket are in the artifact store now,
-                # committed: their exchange copies go (RUN-7; the bucket's lifecycle backs this up)
-                release_kept(_Path(workspace))
                 # Delivery succeeds at most once per run, so the announcement is ONE operation
                 # however many upload attempts preceded it.
                 publish(job_id).note(

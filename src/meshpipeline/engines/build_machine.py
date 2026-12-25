@@ -1,5 +1,6 @@
-# Responsibility: Run one engineer's build child (an FEA solid, a thin sheet) on the machine its job holds instead of
-#   beside the worker (RUN-20): the same child program, its files back in the build's folder, its log as it is written.
+# Responsibility: Run one engineer's build child (an FEA solid, a thin sheet), or a program that reads a whole finished mesh
+#   (its measuring, its trial solve), on the machine its job holds instead of beside the worker (RUN-20): the same child
+#   program, its files back in the build's folder, its log as it is written.
 # Owns: the job file the worker writes (JOB_FILE), the child's stand-in the build loop watches (MachineChild), and the
 #   machine's side (run_job).
 # Boundaries: decides nothing about the mesh. Which cores a mesher runs on is engines/mesher_cores'. The exchange is the
@@ -8,6 +9,7 @@
 #   runtime/mesh_runner (the machine's side), adapters/mesh_execution/cloud_run_client (the log on its way, the stop).
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import json
 import logging
@@ -19,10 +21,11 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.engines import child_says
 from meshpipeline.sandbox import liveness
 
 logger = logging.getLogger(__name__)
@@ -33,9 +36,19 @@ JOB_FILE = "engineer_build.json"
 STOP_FILE = "engineer_build.stop"
 #: the programs a job file may start, each with the argument its job file follows; nothing else is ever run from one
 PROGRAMS: dict[str, tuple[str, ...]] = {"meshpipeline.engineer.routes.gmsh_fea": ("build",),
-                                        "meshpipeline.engineer.routes.sheet_fea": ()}
+                                        "meshpipeline.engineer.routes.sheet_fea": (),
+                                        "meshpipeline.engineer.routes.hexcore": ("measure",),
+                                        "meshpipeline.engineer.routes.hexcore_internal": ("measure",),
+                                        "meshpipeline.engineer.routes.foam_cfd": ("measure",),
+                                        "meshpipeline.engines.solve_job": ("solve",)}
+#: those that build nothing: they read the mesh in their own build's folder and nothing else. (That mesh was made on the machine
+#: and lies in the bucket, so it is named and not sent. In the worker's memory a large one is most of what there is, and the
+#: worker carries the run.)
+READS_A_MESH = frozenset(m for m, verb in PROGRAMS.items() if verb in (("measure",), ("solve",)))
 #: the run's folder, and a file outside it, inside the workspace
 RUN, OUTSIDE = "run", "outside"
+#: how the folders begin that a build is packed in for its machine, and comes home to
+SENT_FROM = "engineer_build_"
 #: the workspace in the job's paths, written for the machine it runs on
 WS_MARK = "@ws"
 #: pass numbers of these runs, apart from the platform's (1, 2, ...) and the hex core's (1000 and up)
@@ -74,10 +87,13 @@ def job_path(module: str, args: list[str]) -> Path | None:
 def machine_for(module: str, args: list[str]) -> str:
     """The machine this child runs on: the one its job holds, when it is up now; "" = here. Never waited for: a build
     begins here at once rather than wait for a machine to start. But a job that had one and lost it gets one like it again:
-    its builds were made for that size."""
+    its builds were made for that size. A program that only reads a finished mesh has no machine started for it: it begins
+    beside the worker, and is given one when it has no room there (routes/base.run_where_it_fits)."""
     from meshpipeline.contracts import mesh_execution as ME
     if job_path(module, args) is None or not ME.mesh_executor_bound():
         return ""
+    if module in READS_A_MESH:
+        return ME.machine_up_now()
     machine = ME.machine_up_now() or ME.machine_had()
     if not machine:
         ME.goes_without()
@@ -126,8 +142,9 @@ def pack(ws: Path, module: str, args: list[str], *, watch: bool) -> Path:
     job = json.loads(path.read_text(encoding="utf-8"))
     out = path.parent.resolve()
     run = out.parent.parent
+    reads = module in READS_A_MESH
     _put(run / "scene", ws / RUN / "scene")
-    for d in {out, *_named_builds(json.dumps(job), run / "builds")}:
+    for d in {out, *([] if reads else _named_builds(json.dumps(job), run / "builds"))}:
         _put(d, ws / RUN / "builds" / d.name)
     outside: dict[str, str] = {}
 
@@ -144,11 +161,11 @@ def pack(ws: Path, module: str, args: list[str], *, watch: bool) -> Path:
         for root in (run, path.parent.parent.parent):
             if p == root or root in p.parents:
                 at = f"{RUN}/{p.relative_to(root).as_posix()}".rstrip("/")
-                if p.is_file() and not (ws / at).exists():
+                if not reads and p.is_file() and not (ws / at).exists():
                     # (the part itself: kept_reading.behind_the_card and part_input.opened leave it in the run's folder)
                     brought(p, ws / at)
                 return f"{WS_MARK}/{at}"
-        if not p.exists():
+        if reads or not p.exists():
             return s
         if s not in outside:
             outside[s] = f"{OUTSIDE}/{len(outside)}/{p.name}"
@@ -156,7 +173,8 @@ def pack(ws: Path, module: str, args: list[str], *, watch: bool) -> Path:
         return f"{WS_MARK}/{outside[s]}"
 
     moved = _moved(job, change)
-    for key in ("cad", "scene"):                # (what every build opens first: without it nothing is sent, and it runs here)
+    # (what every build opens first: without it nothing is sent, and it runs here. What only reads the mesh opens no CAD, and none is sent)
+    for key in ("scene",) if reads else ("cad", "scene"):
         if moved.get(key) and not (ws / str(moved[key]).removeprefix(f"{WS_MARK}/")).is_file():
             raise FileNotFoundError(f"what the build names as its {key} is not in what is sent: {job[key]}")
     (ws / RUN / "builds" / out.name / path.name).unlink(missing_ok=True)       # (a link to the worker's own)
@@ -173,17 +191,18 @@ def bring_home(ws: Path, run: Path, build: str) -> None:
     job = json.loads((ws / JOB_FILE).read_text(encoding="utf-8"))
     there, names = str(job.get("root") or ""), job.get("outside") or {}
     for p in src.rglob("*"):
-        if not p.is_file() or p.name == "job.json":
+        if not p.is_file() or p == ws / str(job.get("job")):
             continue
         to = dst / p.relative_to(src)
         to.parent.mkdir(parents=True, exist_ok=True)
         # (not the log: whoever reads it as it grows keeps a place in it, and the machine's paths there are only words)
         if there and p.suffix in (".json", ".txt"):
-            text = p.read_text(encoding="utf-8", errors="replace")
+            was = text = p.read_text(encoding="utf-8", errors="replace")
             for there_path, here_path in names.items():
                 text = text.replace(f"{there}/{there_path}", here_path)
             text = text.replace(f"{there}/{RUN}", str(run))
-            p.write_text(text, encoding="utf-8")
+            if text != was:
+                p.write_text(text, encoding="utf-8")
         os.replace(p, to) if p.stat().st_dev == to.parent.stat().st_dev else shutil.copy2(p, to)
 
 
@@ -199,9 +218,10 @@ def _noted(result: Path, words: str) -> None:
 class MachineChild:
     """The child as run_watched sees one (subprocess.Popen's wait and kill), running on the machine. `waiting`: it has
     not started yet, or its machine itself is silent, so its quiet is not a stall. `moves`: what it wrote that the log does
-    not show. `again`: how often it began anew, its log with it, because its machine was lost."""
+    not show. `again`: how often it began anew, its log with it, because its machine was lost. `on`: that machine, as
+    contracts/mesh_machine decides one. `here`: starts it beside the worker when the machine did not run it; None: it needs that machine."""
 
-    def __init__(self, module: str, args: list[str], *, machine: str, log: Path, watch: bool, here: Callable[[], Any]):
+    def __init__(self, module: str, args: list[str], *, on: dict[str, Any], log: Path, watch: bool, here: Callable[[], Any] | None):
         self.log, self.here = log, here
         self.moves = self.again = 0
         self.local: Any = None
@@ -210,7 +230,7 @@ class MachineChild:
         self._spoke: float | None = None                        # (when its machine last gave a sign of life)
         self._at = 0
         self._stop = threading.Event()
-        self._run = (module, list(args), machine, watch)
+        self._run = (module, list(args), on, watch)
         ctx = contextvars.copy_context()
         self._thread = threading.Thread(target=ctx.run, args=(self._go,), name="engineer-build", daemon=True)
         self._thread.start()
@@ -225,9 +245,12 @@ class MachineChild:
                 return self.code
             if self._stop.is_set():
                 return -9
-            if self.gone:
+            if self.gone and self._run[0] not in READS_A_MESH:
                 raise MachineLost(self.gone)
-            # THE MACHINE DID NOT RUN IT (refused, none to be had, its files not back): the same child, here, and the user knows
+            if self.here is None:
+                return child_says.NO_MACHINE
+            # THE MACHINE DID NOT RUN IT (refused, none to be had, its files not back): the same child, here, and the user knows.
+            # (A program that reads a finished mesh too when its machines were lost: it takes no more memory than is free here)
             self._say_here()
             self.local = self.here()
         return int(self.local.wait(timeout=timeout))
@@ -237,13 +260,12 @@ class MachineChild:
         if self.local is not None:
             self.local.kill()
 
-    @staticmethod
-    def _say_here() -> None:
+    def _say_here(self) -> None:
         from meshpipeline.contracts import mesh_progress
         n = os.cpu_count() or 1
-        mesh_progress.report({"key": "shell_local", "label": "shell_local",
-                              "words": "The mesh machine could not run this build, so it is built on this machine "
-                                       f"({n} core{'' if n == 1 else 's'})"})
+        what = ("The mesh machine could not take this step, so it is done on this machine" if self._run[0] in READS_A_MESH else
+                "The mesh machine could not run this build, so it is built on this machine")
+        mesh_progress.report({"key": "shell_local", "label": "shell_local", "words": f"{what} ({n} core{'' if n == 1 else 's'})"})
 
     @property
     def waiting(self) -> bool:
@@ -277,34 +299,44 @@ class MachineChild:
             self._at = start + len(raw)
 
     def _go(self) -> None:
+        from meshpipeline.contracts import last_words
         from meshpipeline.contracts import mesh_execution as ME
         from meshpipeline.contracts import mesh_machine as MM
         from meshpipeline.contracts.native_time import wall_s
-        module, args, machine, watch = self._run
+        module, args, on, watch = self._run
         path = job_path(module, args)
         assert path is not None
         try:
-            with tempfile.TemporaryDirectory(prefix="engineer_build_", dir=str(path.resolve().parents[2])) as tmp:
+            with tempfile.TemporaryDirectory(prefix=SENT_FROM, dir=str(path.resolve().parents[2])) as tmp:
                 ws = Path(tmp)
                 run = pack(ws, module, args, watch=watch)
-                MM.write(ws, MM.held(machine))
+                MM.write(ws, on)
                 ME.note_native_pass(ws, _next_pass())
-                with ME.build_child(self):
-                    got = ME.run_mesh(ws, engine="gmsh", timeout=wall_s(MM.held(machine)))
+                with ME.build_child(self), _of_a_mesh_that_stands(module):
+                    got = ME.run_mesh(ws, engine="gmsh", timeout=wall_s(on))
                 child = got.get("engineer_build") if isinstance(got, dict) else None
                 if not isinstance(child, dict) and isinstance(got, dict):
                     if ME.abandonment_reason() or "ABANDONED]" in str(got.get("log_tail")):
                         self.code, self.ended = -9, "its job was taken from this worker"          # (nothing is started for it here)
                         return
                     if (got.get("vm_ended") or {}).get("why") == "out_of_memory" or got.get("out_of_memory"):
-                        self.code, self.ended = -9, "its machine reported that it ran out of memory"    # (this one has less)
+                        # (this one has less)
+                        self.code = child_says.NO_ROOM if module in READS_A_MESH else -9
+                        self.ended = "its machine reported that it ran out of memory"
                         return
                     if got.get(ME.MACHINE_LOST_KEY):
                         self.gone = str(got.get("log_tail") or "")[:300]
                         return
+                if (said := last_words.of(got)) and self._at and not isinstance(child, dict):
+                    # (its child was at work when the program round it broke: a build that failed, with what is known of it)
+                    self.code, self.ended = 1, last_words.words(said)
+                    with open(self.log, "a", encoding="utf-8") as fh:
+                        fh.write(f"\n{self.ended}\n")
+                    (path.parent / "native.json").write_text(json.dumps(got, default=str), encoding="utf-8")
+                    return
                 if not isinstance(child, dict):
                     logger.warning("a build was not run on its machine (%s): it runs here",
-                                   str((got or {}).get("log_tail"))[:300])
+                                   str((got or {}).get("log_tail"))[:last_words.MOST])
                     return
                 bring_home(ws, run, path.parent.name)
                 if got.get("stage_words"):
@@ -314,7 +346,36 @@ class MachineChild:
             logger.warning("a build was not run on its machine (%s: %s): it runs here", type(exc).__name__, str(exc)[:300])
 
 
+@contextlib.contextmanager
+def _of_a_mesh_that_stands(module: str) -> Iterator[None]:
+    """What the exchange with the machine says of a run is said of a mesh being built ("Sending your part to the mesher"). For a program
+    that reads a finished one only its signs of life are, and that its machine stopped, in words that do not say the mesh is lost."""
+    from meshpipeline.contracts import mesh_progress
+    if module not in READS_A_MESH or not mesh_progress.listened_to():
+        yield
+        return
+    said = mesh_progress.sink()
+
+    def only(stage: dict) -> None:
+        if stage.get("beat"):
+            said(stage)
+        elif stage.get("key") == "machine_lost":
+            said({**stage, "words": "The machine working on your finished mesh stopped. The mesh is safe, and this step begins again on "
+                                    "a new one"})
+    with mesh_progress.relaying(only):
+        yield
+
+
 # # the machine's side
+
+def _files(folder: Path) -> dict[Path, tuple[int, int, int]]:
+    out = {}
+    for p in folder.rglob("*"):
+        if p.is_file():
+            st = p.stat()
+            out[p] = (st.st_mtime_ns, st.st_size, st.st_ino)
+    return out
+
 
 def is_job(ws: str | Path) -> bool:
     return (Path(ws) / JOB_FILE).is_file()
@@ -350,6 +411,7 @@ def run_job(ws: str | Path) -> dict[str, Any]:
     if "machine_cpus" in build:
         build["machine_cpus"] = job_cpus()
     path.write_text(json.dumps(build), encoding="utf-8")
+    came = _files(ws / RUN)
     (ws / JOB_FILE).write_text(json.dumps({**job, "root": str(ws)}), encoding="utf-8")
     log, stop, t0 = path.parent / "build.log", ws / STOP_FILE, time.monotonic()
     still = liveness.Stillness(liveness.STILL_S, [log])
@@ -372,6 +434,10 @@ def run_job(ws: str | Path) -> dict[str, Any]:
                     proc.wait()
                     code = liveness.STALLED
                     break
+    # WHAT IT LEFT AS IT CAME STAYS HERE: the worker has it (a finished mesh of 5 GB went home again with its measured numbers)
+    for p, was in _files(ws / RUN).items():
+        if p != path and came.get(p) == was:
+            p.unlink()
     return {"rc": 0, "timed_out": False, "log_tail": "",
             "engineer_build": {"code": int(code), "seconds": round(time.monotonic() - t0, 1), "cpus": job_cpus()}}
 
@@ -404,5 +470,5 @@ def said(ws: str | Path) -> dict[str, Any]:
     return {"from": start, "text": text, "moves": moves}
 
 
-__all__ = ["JOB_FILE", "MachineChild", "PROGRAMS", "STOP_FILE", "bring_home", "is_job", "job_path", "machine_for", "pack",
+__all__ = ["JOB_FILE", "MachineChild", "PROGRAMS", "READS_A_MESH", "STOP_FILE", "bring_home", "is_job", "job_path", "machine_for", "pack",
            "run_job", "said"]

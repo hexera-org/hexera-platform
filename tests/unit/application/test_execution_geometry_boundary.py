@@ -64,7 +64,7 @@ def _stub_runtime(monkeypatch, wt, seen: dict, *, store: _Store, row=None,
 
             return SimpleNamespace(next=(), values={}, tasks=(), created_at=None, config={})
 
-        async def ainvoke(self, state, config=None):
+        async def ainvoke(self, state, config=None, **_):
             seen["invocations"] = seen.get("invocations", 0) + 1
             seen["state"] = dict(state)
             return {**state, "reviewer_verdict": "FAIL", "outcome_message": "done"}

@@ -1,6 +1,8 @@
 # Responsibility: Say which of checkMesh's own failed checks make an OpenFOAM mesh invalid - one reading for every OpenFOAM-family engine.
 # Boundaries: pure text reading of checkMesh's output; it runs nothing and judges no quality bar (skewness, aspect ratio and the like stay quality).
-# Collaborates with: engines/{snappy,cfmesh,netgen,snappy_multiregion}/foam_exec.check_mesh and engines/snapgrid/native.parse_check_mesh (each reads a finished check with read_whole and sets q["fatal"] from it).
+# Collaborates with: engines/{bodyfit,snappy,cfmesh,netgen,snappy_multiregion}/foam_exec.check_mesh and engines/snapgrid/native.parse_check_mesh
+#   (each reads a finished check with read_whole and sets q["fatal"] from it); engines/check_stops, engines/bodyfit/spot_fill,
+#   engineer/routes/foam_cfd and engines/cfd_engineer.final_check (faults: what holds the mesh of a record back).
 """WHAT CHECKMESH CALLS INVALID IS INVALID HERE (docs/RULES.md VER-1, SW-1).
 
 Every gate, the fallback ladder and the delivery read a mesh's validity from one
@@ -22,12 +24,17 @@ line between the two cell centres runs backwards through it. No finite-volume sc
 So the validity list is checkMesh's own: the four markers as before, plus every failed check
 ("***" line) of the kind the board's cross-check counts as validity - zero or negative face area,
 non-orthogonality errors, faces out of upper-triangular order, unused points, duplicates, points out of
-range, broken topology. Skewness, aspect ratio, determinants, weights, warped or concave faces stay
-quality: they are measured and told, never "invalid".
+range, broken topology.
+
+WHAT IS LISTED IS WHAT DOES NO HARM, NEVER WHAT DOES. The checks known to be about shape alone (SHAPE_ONLY:
+skewness, long cells, small determinants, concave cells, small weights and volume ratios) are measured and told, never
+"invalid". Every other line checkMesh fails holds the mesh back, one nobody has read before too: it goes on in
+checkMesh's own words, as does a check it counts as failed and gives no line for (UNNAMED).
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 #: (marker in the lower-cased output, the defect in words). Kept as markers over the whole output for the
@@ -56,6 +63,17 @@ STARRED_FATAL: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+#: THE FAILED CHECKS THAT ARE ABOUT SHAPE ALONE, by how checkMesh's own line begins: every cell is closed and holds a volume, so a
+#: solver runs on the mesh, less exact at those places. (with `checkMesh -constant`, as every mesher runs it, only the first two
+#: are made; the others are its -allGeometry checks)
+SHAPE_ONLY = ("max skewness", "high aspect ratio cells found", "cells with small determinant", "concave cells",
+              "faces with small interpolation weight", "faces with small volume ratio")
+#: a check it counts as failed, with no line that says which
+UNNAMED = "a failed check that has no name"
+#: checkMesh's own bars for the two figures its records always hold: past the first it fails the mesh, past the second it warns
+SKEWNESS_BAR, NON_ORTHO_BAR = 4.0, 70.0
+
+
 #: the one check a mesh misses by design: checkMesh flags cells over 1000 times as long as high, and a wall layer asked for a
 #: thin first cell is made of them (0.0002 mm on 1.25 mm of wall: 3,886)
 BY_DESIGN = "aspect ratio"
@@ -69,7 +87,9 @@ def missed(q: Any) -> int:
 
 class CheckUnfinished(RuntimeError):
     """checkMesh ended before its last line (it crashed, was killed, stopped, or never started): what it printed until
-    then judges nothing."""
+    then judges nothing. `out_of_memory`: this machine had not enough for it, whether our own guard stopped it or the system did."""
+    out_of_memory = False
+    used_gib = limit_gib = 0.0
 
 
 #: checkMesh ends on one of these two lines, whatever it found
@@ -100,7 +120,14 @@ def read_whole(proc: Any) -> str:
     out = (proc.stdout or "") + (proc.stderr or "")
     if _ENDS.search(out):
         return out
-    raise CheckUnfinished(ended_words(proc))
+    exc = CheckUnfinished(ended_words(proc))
+    rc = int(proc.returncode or 0)
+    if rc in (-9, 137) or "std::bad_alloc" in out:
+        # (nothing of ours sends that signal and leaves it at that: a step we stop is told as stopped. It is the system's, for memory)
+        from meshpipeline.sandbox.liveness import memory_in_use
+        exc.out_of_memory = True
+        exc.used_gib = exc.limit_gib = round((memory_in_use() or (0, 0))[1] / 2 ** 30, 2)
+    raise exc
 
 
 def stopped_words(exc: BaseException, out: str = "", tool: str = "checkMesh") -> str:
@@ -118,16 +145,80 @@ def failed_lines(out: str) -> list[str]:
     return [re.sub(r"\s+", " ", ln.strip()) for ln in (out or "").splitlines() if ln.strip().startswith("***")]
 
 
+def own_words_of(line: str) -> str:
+    """One failed line as checkMesh words it, without its stars."""
+    return re.sub(r"\s+", " ", str(line)).strip().lstrip("*").strip()
+
+
+def defects_of(line: str) -> list[str]:
+    """WHAT ONE FAILED LINE MAKES OF THE MESH, the one answer for every mesher and every reader: nothing where the check is about
+    shape alone (SHAPE_ONLY); the defects it is known to name; else the line itself, which holds the mesh back as it reads."""
+    said = own_words_of(line)
+    low = said.lower()
+    known = [label for marker, label in CHECKMESH_FATAL if marker in low] + [label for p, label in STARRED_FATAL if p.search(said)]
+    if known:
+        return list(dict.fromkeys(known))
+    return [] if low.startswith(SHAPE_ONLY) else [said or UNNAMED]
+
+
+def in_words(found: Iterable[str]) -> str:
+    """These faults in a sentence: the defects known by name, and what else checkMesh fails the mesh for in its own words."""
+    listed = {label for _m, label in CHECKMESH_FATAL} | {label for _p, label in STARRED_FATAL}
+    rows = list(found)
+    named, own = [f for f in rows if f in listed], [f.rstrip(". ") for f in rows if f not in listed]
+    return "; and ".join([*(["the mesh has " + ", ".join(named)] if named else []),
+                          *(["OpenFOAM's check fails the mesh for: " + "; ".join(own)] if own else [])])
+
+
 def fatal_defects(out: str) -> list[str]:
-    """The validity defects checkMesh's output names, in words, each once ([] for a valid mesh)."""
-    low = (out or "").lower()
-    found = [label for marker, label in CHECKMESH_FATAL if marker in low]
-    stars = failed_lines(out)
-    for pattern, label in STARRED_FATAL:
-        if label not in found and any(pattern.search(s) for s in stars):
-            found.append(label)
-    return found
+    """What holds a mesh back by checkMesh's output, each once ([] for a valid mesh): the defects it names, then every failed line
+    nobody listed in its own words, then a check it counts as failed without a line."""
+    low, stars = (out or "").lower(), failed_lines(out)
+    of = [d for s in stars for d in defects_of(s)]
+    known = [label for marker, label in CHECKMESH_FATAL if marker in low] + [label for _p, label in STARRED_FATAL if label in of]
+    counted = re.search(r"Failed\s+(\d+)\s+mesh\s+check", out or "")
+    return list(dict.fromkeys([*known, *of, *([UNNAMED] if counted and int(counted.group(1)) > len(stars) else [])]))
 
 
-__all__ = ["BY_DESIGN", "CHECKMESH_FATAL", "CheckUnfinished", "STARRED_FATAL", "failed_lines", "fatal_defects", "missed", "read_whole",
-           "stopped_words"]
+def lines_of(q: Mapping[str, Any]) -> list[str]:
+    """The failed lines a mesh's record holds, as whole as it holds them: with their places (engines/check_stops), as the facts of
+    a build carry them, or their names alone."""
+    rows = [str(r["said"]) for r in q.get("failed") or [] if isinstance(r, Mapping) and r.get("said")]
+    return rows or [str(x) for x in q.get("checkmesh_failed") or q.get("failed_check_names") or []]
+
+
+def faults(q: Mapping[str, Any]) -> list[str]:
+    """WHAT HOLDS THE MESH OF A RECORD BACK ([]: a solver runs on it). Its fatal list and every failed line it holds that is not known
+    to be about shape alone, so that a record written before that line was known is read as one written now. Where it failed more
+    checks than it holds lines for, that is one too: only a skewness (or, with no count, an angle) past checkMesh's own bar tells
+    which check it was."""
+    found = [str(x) for x in q.get("fatal") or []]
+    if q.get("check_unmeasured"):
+        return found
+    lines = lines_of(q)
+    for d in (d for ln in lines for d in defects_of(ln)):
+        if not any(f.startswith(d) for f in found):          # (a line's name is how the whole line begins)
+            found.append(d)
+    counted = q.get("failed_checks")
+    failed = int(counted or 0) or int(q.get("mesh_ok") is False)
+    told = len(lines) or int(_past(q.get("max_skewness"), SKEWNESS_BAR) or bool(q.get("skew_faces")) or (
+        counted is None and _past(q.get("max_non_ortho"), NON_ORTHO_BAR)))
+    return found if found or failed <= told else [UNNAMED]
+
+
+def _past(v: Any, bar: float) -> bool:
+    try:
+        return float(v or 0.0) > bar
+    except (TypeError, ValueError):
+        return False
+
+
+def with_faults(q: dict[str, Any]) -> dict[str, Any]:
+    """A record as it is read from beside its mesh: the same one, its fatal list holding every fault of it."""
+    held = faults(q)
+    return q if held == [str(x) for x in q.get("fatal") or []] else {**q, "fatal": held}
+
+
+__all__ = ["BY_DESIGN", "CHECKMESH_FATAL", "CheckUnfinished", "NON_ORTHO_BAR", "SHAPE_ONLY", "SKEWNESS_BAR", "STARRED_FATAL", "UNNAMED",
+           "defects_of", "failed_lines", "fatal_defects", "faults", "in_words", "lines_of", "missed", "own_words_of", "read_whole", "stopped_words",
+           "with_faults"]

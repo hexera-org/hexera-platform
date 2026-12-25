@@ -99,11 +99,12 @@ def run(argv: list[str], *, base_s: float, cap_s: float, folder: Path | str, env
     if not _mesh_machine_ready() or len(argv) < 3 or argv[1] != "-m" or argv[2] not in MODULES:
         return sa.run_following(argv, base_s=base_s, cap_s=cap_s, folder=ws, env=env)
     result = _remote(argv, ws, base_s=base_s, cap_s=cap_s)
+    from meshpipeline.contracts import last_words
     from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE
 
     if (not isinstance(result, dict) or (result.get("rc") == RC_INFRASTRUCTURE and not result.get("timed_out"))
-            or result.get("too_big_for_worker")):
-        why = str((result or {}).get("log_tail") or "no result")[:300] if isinstance(result, dict) else "no result"
+            or result.get("too_big_for_worker") or last_words.of(result)):
+        why = str((result or {}).get("log_tail") or "no result")[:last_words.MOST] if isinstance(result, dict) else "no result"
         logger.warning("shell run: the mesh machine did not run it (%s); it runs on this machine", why)
         _say_here()
         return sa.run_following(argv, base_s=base_s, cap_s=cap_s, folder=ws, env=env)

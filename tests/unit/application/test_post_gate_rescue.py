@@ -59,7 +59,7 @@ class _Graph:
     def __init__(self, exc: BaseException, saved: dict | None, read_fails: bool = False):
         self.exc, self.saved, self.read_fails = exc, saved, read_fails
 
-    async def ainvoke(self, graph_input, config=None):
+    async def ainvoke(self, graph_input, config=None, **_):
         raise self.exc
 
     async def aget_state(self, config):

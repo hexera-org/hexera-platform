@@ -12,8 +12,12 @@
 whether something is not moving, or working really really slowly, or stuck on something, and only then fail it").
 
 A step is stopped only when
-* it is STALLED: no progress token for its stage kind's window (STAGE_KINDS), or no token AND no CPU in its whole
-  process tree for IDLE_WINDOW_S (a tree that neither works nor writes is waiting on something that will not come);
+* it is STALLED: no token AND no CPU in its whole process tree for IDLE_WINDOW_S (a tree that neither works nor writes
+  is waiting on something that will not come). A STEP THAT COMPUTES IS NOT ENDED FOR ITS SILENCE (24 Dec: a wall's loop
+  that needed longer than the layers' five minutes was stopped while it worked). One kind is: gmsh can go round for ever
+  without a word (GOES_ROUND), so a stage it meshes in is stuck when nothing of it moved for its kind's window, for
+  OWN_SILENCES times the longest silence it has had itself, and with that window's worth of processor time burned in it.
+  Our own code in such a stage says that it computes (signs_of_life), so what is quiet there is gmsh;
 * it is CRAWLING: it gives tokens, but its own counted pace over a long stretch projects a finish beyond
   CRAWL_MULTIPLE times what its counted plan takes at the slowest healthy pace ever measured for its kind, AND
   more than CRAWL_FLOOR_S still to go;
@@ -21,8 +25,7 @@ A step is stopped only when
 
 A PROGRESS TOKEN is: a counter the step reports going up (Watch.tick(done), a counter parsed out of a child's log -
 iteration, cells, layers), a NEW distinct line in a watched log (a line repeated over and over is not progress), or
-a watched output file growing / a new one appearing. A burning CPU with no token is NOT progress: CPU only keeps
-a quiet step from the shorter idle stop, never from its stage window.
+a watched output file growing / a new one appearing.
 
 THE WINDOWS ARE MEASURED (rule WATCH-2). tools: /home/areen/progress_lab/tools/gaps.py over the healthy hex core
 runs of the 4 Dec sweep (batch 001 and the owner cases, 547 runs; gaps closed by a time stop left out). The child
@@ -79,6 +82,13 @@ CRAWL_MULTIPLE = 20.0
 CRAWL_FLOOR_S = 12 * 3600.0
 #: ...judged only on its pace over a long stretch: at least this long, and never before the stage window.
 CRAWL_PACE_S = 3600.0
+
+#: the kinds of step gmsh itself meshes in: the only library here that was seen to compute for ever without a word (21 Dec:
+#: one discrete surface past 1,800 s; 22 Dec: fills on a surface that crosses itself)
+GOES_ROUND = frozenset({"cad_surface", "plan", "fill", "layers", "solid", "surface_mesh", "volume_mesh", "shell"})
+#: ...and it is only stuck past this many times its own longest silence in this very step (as engines/mesher_log.STOP_MULTIPLE
+#: for a solid's build): a bigger mesh is slower at everything
+OWN_SILENCES = 12.0
 
 
 class Verdict(str, enum.Enum):
@@ -178,7 +188,7 @@ class WatchRecord:
     seconds_quiet: float = 0.0
     elapsed_s: float = 0.0
     window_s: float = 0.0
-    why: str = ""                     # no_token | idle | crawl | user_limit
+    why: str = ""                     # no_token | idle | goes_round (it computed all that time) | crawl | user_limit
     done: float | None = None
     total: float | None = None
     projected_left_s: float | None = None
@@ -212,7 +222,8 @@ def _minutes(seconds: float) -> int:
 
 
 def user_sentence(rec: WatchRecord, then: str = "so the next approach was used") -> str:
-    """"The <step> made no progress for N minutes, so the next approach was used." (stalled), "... was moving so
+    """"The <step> made no progress for N minutes, so the next approach was used." (stalled: it stood still), "... went round
+    for N minutes without a result, ..." (stalled: it computed all that time, GOES_ROUND), "... was moving so
     slowly that it would have needed about N more hours, ..." (crawling), "... was stopped at the N-minute limit
     you set, ..." (user_limit); "" for a healthy step. `then` says what the caller did next, in plain words."""
     step = "The " + (rec.plain or kind_of(rec.kind).plain)
@@ -225,7 +236,9 @@ def user_sentence(rec: WatchRecord, then: str = "so the next approach was used")
         return f"{step} was stopped at the {_minutes(rec.elapsed_s)}-minute limit you set, {then}."
     if rec.verdict == Verdict.stalled.value:
         n = _minutes(rec.seconds_quiet)
-        return f"{step} made no progress for {n} minute{'' if n == 1 else 's'}, {then}."
+        long = f"{n} minute{'' if n == 1 else 's'}"
+        return f"{step} went round for {long} without a result, {then}." if rec.why == "goes_round" else \
+            f"{step} made no progress for {long}, {then}."
     return ""
 
 
@@ -293,9 +306,11 @@ class Watch:
     def quiet_s(self, now: float | None = None) -> float:
         return max(0.0, (self._clock() if now is None else now) - self.last_token_at)
 
-    def stuck(self, *, idle: bool = False) -> Verdict | None:
+    def stuck(self, *, idle: bool = False, worked_s: float | None = None, computes: bool = False) -> Verdict | None:
         """None while the step makes progress; Verdict.stalled / .crawling / .user_limit once it does not.
-        `idle` = the caller saw no CPU in the step's process tree since its last token (ChildWatch passes it)."""
+        `idle` = the caller saw no CPU in the step's process tree since its last token (ChildWatch passes it).
+        `worked_s` = the processor seconds it burned since then; None where nobody can tell (then its window decides).
+        `computes` = the step itself asks, between two of its own moves: only its pace or the user's limit ends it."""
         if self._verdict is not Verdict.ok:
             return self._verdict
         now = self._clock()
@@ -303,8 +318,12 @@ class Watch:
         quiet = now - self.last_token_at
         if self.user_limit_s is not None and elapsed >= self.user_limit_s:
             return self._fire(Verdict.user_limit, "user_limit")
-        if quiet >= self.window_s:
-            return self._fire(Verdict.stalled, "no_token")
+        if quiet >= self.window_s and not computes:
+            from meshpipeline.sandbox.liveness import MIN_CPU_SHARE
+            if worked_s is None or worked_s < MIN_CPU_SHARE * quiet:
+                return self._fire(Verdict.stalled, "no_token")
+            if self.kind.name in GOES_ROUND and quiet >= OWN_SILENCES * self.longest_quiet[0] and worked_s >= self.window_s:
+                return self._fire(Verdict.stalled, "goes_round")
         if idle and quiet >= min(IDLE_WINDOW_S, self.window_s):
             return self._fire(Verdict.stalled, "idle")
         if self._crawling(now, elapsed):
@@ -429,7 +448,7 @@ class ChildWatch:
                  total: float | None = None, total_counter: str | None = None, lines_are_tokens: bool = True,
                  watched: str = "", clock: Callable[[], float] = time.monotonic,
                  cpu_reader: Callable[[int], float | None] = _tree_cpu, window_s: float | None = None,
-                 user_limit_s: float | None = None, plain: str = "") -> None:
+                 user_limit_s: float | None = None, plain: str = "", idle_stop: bool = True) -> None:
         self.pid = pid
         self.watch = Watch(kind, total=total, watched=watched or ", ".join(str(p) for p in logs) or "child",
                            clock=clock, window_s=window_s, user_limit_s=user_limit_s, plain=plain)
@@ -446,6 +465,9 @@ class ChildWatch:
         self._cpu = cpu_reader(pid) if pid is not None else None
         self._cpu_t = clock()
         self._idle_since: float | None = None
+        #: processor seconds burned since the last token, and that token's time
+        self._worked, self._worked_from = 0.0, self.watch.last_token_at
+        self._readable, self._idle_stop = False, idle_stop
 
     def _idle_s(self) -> float:
         """How long the child's whole tree has burned no real CPU AND given no token (0 while it works).
@@ -456,9 +478,14 @@ class ChildWatch:
         cpu = self._cpu_reader(self.pid)
         if cpu is None or self._cpu is None:
             self._cpu, self._cpu_t, self._idle_since = cpu, now, None
+            self._readable = False
             return 0.0
+        self._readable = True
         from meshpipeline.sandbox.liveness import MIN_CPU_S, MIN_CPU_SHARE
         burned, dt = cpu - self._cpu, max(0.0, now - self._cpu_t)
+        if self._worked_from != self.watch.last_token_at:
+            self._worked, self._worked_from = 0.0, self.watch.last_token_at
+        self._worked += max(0.0, burned)            # (a helper that ended takes its count with it)
         if burned >= max(MIN_CPU_S, MIN_CPU_SHARE * dt):
             self._idle_since = None
         elif self._idle_since is None:
@@ -478,7 +505,7 @@ class ChildWatch:
                 self.watch.token(f"file {os.path.basename(name)} {size} bytes")
         self._sizes = sizes
         idle = self._idle_s() >= min(IDLE_WINDOW_S, self.watch.window_s)
-        return self.watch.stuck(idle=idle)
+        return self.watch.stuck(idle=idle and self._idle_stop, worked_s=self._worked if self._readable else None)
 
     def _line(self, line: str) -> None:
         text = line.strip()

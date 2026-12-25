@@ -238,9 +238,8 @@ SPEC = EngineSpec(
             _VC(_VA.QUALITY, "max non-orthogonality + skewness (checkMesh) + layer census",
                 "the measured OpenFOAM criteria the reviewer weighs, and the layers counted on the delivered mesh "
                 "against the plan"),
-            _VC(_VA.SOLVABILITY, "FV pressure-Poisson operator assembled from owner/neighbour and solved (PCG+AMG)",
-                "a checkMesh-valid FV mesh can still be numerically unsolvable; the actual solve is the "
-                "ground-truth usability check"),
+            _VC(_VA.SOLVABILITY, "all cells hang together: checkMesh counts one piece for each space the mesh was made for",
+                "a checkMesh-valid mesh can still lie in separate pieces, on which a solver's equations have no single answer"),
             _VC(_VA.CONFORMANCE, "patch-role contract + case-level far-field extent + CAD fidelity",
                 "the mesh must expose the declared wall and far field, typed as the solver needs, its box the size "
                 "asked, and its wall on the CAD"),

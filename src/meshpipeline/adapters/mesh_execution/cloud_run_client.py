@@ -9,8 +9,9 @@ import json
 import logging
 import re
 import tarfile
+import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -53,16 +54,23 @@ class CloudRunMeshExecutor:
 
     def remote_state(self, operation_key: str) -> str | None:
         """What became of the run under `operation_key`, read from its exchange (RUN-4, for a new
-        owner deciding whether to adopt it): "result" - its result is written; "running" - its
-        beacon was written within the stall window (WAIT_STALL_S); None - neither."""
+        owner deciding whether to adopt it): "result" - its result is written; "failed" - it is, and the
+        mesher failed; "running" - its beacon was written within the stall window (WAIT_STALL_S); None -
+        neither."""
         return remote_state(operation_key)
 
-    def renew_job(self, job_id: str) -> None:
-        """The job's meshing run still holds its VMs (RUN-4, gce_vm.renew_job_hold)."""
+    def renew_job(self, job_id: str, *, due: bool | None = None) -> None:
+        """The job's meshing run still holds its VMs, and needs them now or not (RUN-4, gce_vm.renew_job_hold)."""
         if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
             return
         from meshpipeline.adapters.mesh_execution.gce_vm import renew_job_hold
-        renew_job_hold(job_id)
+        renew_job_hold(job_id, due=due)
+
+    def release_results(self, operation_keys: Sequence[str]) -> int:
+        """What these runs left in their exchange, deleted: their job is over. How many objects were asked to go."""
+        if not (provcfg.GCP_PROJECT_ID and provcfg.GCP_MESH_BUCKET):
+            return 0
+        return release_results(operation_keys)
 
     def release_job(self, job_id: str) -> None:
         """The job has ended: delete the VMs held for it (RUN-4, gce_vm.release_job_vms)."""
@@ -152,7 +160,7 @@ def require_cloudrun_config() -> None:
         )
 
 
-def _tar_dir(path: Path) -> bytes:
+def _tar_dir(path: Path, held: Sequence[Any] = ()) -> bytes:
     # The workspace's CHILDREN, never the directory itself. arcname="." emits a member literally
     # named "." alongside "./case" and friends, and safe_extract._safe_member_path rejects "." as
     # an empty name - so the archive this produced could never be opened by the extractor on the
@@ -167,7 +175,10 @@ def _tar_dir(path: Path) -> bytes:
     # what the transport survives. The same enumerator scopes the claim's payload digest, so
     # what is hashed and what is uploaded stay one set by construction. No declaration means
     # every child, exactly as before.
-    root = Path(path)
+    #
+    # `held`: the files the bucket has already (engines/bucket_files.send). The archive names them and does not carry them.
+    from meshpipeline.engines import bucket_files as BF
+    root, out = Path(path), {k.rel for k in held}
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz", compresslevel=EXCHANGE_GZIP_LEVEL) as tf:
         def whole(member: tarfile.TarInfo) -> tarfile.TarInfo:
@@ -175,7 +186,11 @@ def _tar_dir(path: Path) -> bytes:
             tf.inodes.clear()  # type: ignore[attr-defined]
             return member
         for f in _submitted(root):
-            tf.add(str(f), arcname=f.relative_to(root).as_posix(), filter=whole)
+            tf.add(str(f), arcname=f.relative_to(root).as_posix(), filter=lambda ti: None if ti.name in out else whole(ti))
+        if held:
+            with tempfile.TemporaryDirectory(prefix="mesh_held_") as tmp:
+                BF.write_record(tmp, held, BF.HELD_FILE)
+                tf.add(str(Path(tmp) / BF.HELD_FILE), arcname=BF.HELD_FILE)
     return buf.getvalue()
 
 
@@ -187,13 +202,35 @@ def _submitted(root: Path) -> list[Path]:
     return payload if payload is not None else [c for c in sorted(root.iterdir()) if c.name != NATIVE_LOGS_DIR]
 
 
-def _submission_sizes(root: Path, data: bytes) -> dict[str, str]:
+def _files_of(root: Path) -> list[Path]:
+    """Every file and folder of the submission, one by one."""
+    return [f for c in _submitted(root) for f in (c.rglob("*") if c.is_dir() else [c])]
+
+
+def _big_files(root: Path, bucket: Any, bucket_name: str, in_key: str) -> list[Any]:
+    """The submission's big files, in the bucket (engines/bucket_files.send). One that can't be put there rides in the archive,
+    as every file did."""
+    from meshpipeline.adapters.mesh_execution.gcs_exchange import kept_writer
+    from meshpipeline.engines import bucket_files as BF
+
+    def there(_bucket: str, key: str) -> int | None:
+        blob = bucket.get_blob(key)
+        return None if blob is None else blob.size
+    try:
+        return BF.send(root, _files_of(root), bucket=bucket_name, input_key=in_key, writer=kept_writer, there=there)
+    except Exception:  # noqa: BLE001 - an economy: the whole case goes in its archive
+        logger.warning("the case's big files could not be sent on their own: they go in its archive", exc_info=True)
+        return []
+
+
+def _submission_sizes(root: Path, data: bytes, held: Sequence[Any] = ()) -> dict[str, str]:
     """HOW BIG THE SUBMISSION IS, written on its object for the mesh machine to unpack it by (gcs_exchange.download_workspace).
     A case that goes on from a finished mesh carries that mesh, gigabytes of it: under the generic limits the run ended before
     its mesher started, with no result."""
     from meshpipeline.sandbox.safe_extract import measured
-    inside = measured(f for c in _submitted(root) for f in (c.rglob("*") if c.is_dir() else [c]))
-    return {k: str(v) for k, v in {**inside, "packed": len(data)}.items()}
+    out = {root / k.rel for k in held}
+    inside = measured(f for f in _files_of(root) if f not in out)
+    return {k: str(v) for k, v in {**inside, "packed": len(data), "held": sum(k.bytes for k in held)}.items()}
 
 
 #: Upload transport for the submission archive. Without an explicit chunk size the storage SDK
@@ -311,7 +348,8 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
                 # THE LAST BEACON FIRST: the steps the mesher noted since the last look (a 23-second shell run noted
                 # three between two looks, dev-areen job 735f7acb, and only the first was ever said) are said, and on
                 # the stream, before the mesh is said built
-                _relay_progress(bucket, progress_key, seen)
+                if _relay_progress(bucket, progress_key, seen) and heard is not None:
+                    heard["stage"] = seen.get("stage", "")
                 mesh_progress.settle()
             return json.loads(blob.download_as_bytes())
         if heard_at is None and time.time() - start < (NEVER_HEARD_VM_S if start_s is None else start_s):
@@ -358,6 +396,34 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
         time.sleep(POLL_S)
 
 
+def _exchange_keys(operation_key: str) -> list[str]:
+    """Every object of one run's exchange, by name."""
+    from meshpipeline.adapters.mesh_execution.exchange_coordinates import coordinates_for
+    from meshpipeline.artifact_keys import progress_key_beside, stop_key_beside
+    c = coordinates_for(operation_key)
+    return [c.input_object_key, c.output_object_key, c.result_object_key, progress_key_beside(c.output_object_key),
+            stop_key_beside(c.output_object_key)]
+
+
+def release_results(operation_keys: Sequence[str], *, bucket: Any = None) -> int:
+    """See CloudRunMeshExecutor.release_results. EXACTLY the keys these runs own, each deleted by name, never a prefix. Never raises:
+    the bucket's own lifecycle takes what is left."""
+    gone = 0
+    try:
+        if bucket is None:
+            from meshpipeline.adapters.mesh_execution.gcs_exchange import storage_client
+            bucket = storage_client().bucket(provcfg.GCP_MESH_BUCKET)
+        for key in (k for op in operation_keys for k in _exchange_keys(op)):
+            try:
+                bucket.blob(key).delete()
+                gone += 1
+            except Exception:  # noqa: BLE001 - not there, which is the state wanted; or left to the bucket's lifecycle
+                logger.debug("an exchange object was not deleted", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - tidying, after the run
+        logger.warning("the exchange of %d run(s) was not cleared (%s)", len(operation_keys), type(exc).__name__)
+    return gone
+
+
 def remote_state(operation_key: str, *, bucket=None, now: float | None = None) -> str | None:
     """See CloudRunMeshExecutor.remote_state. Never raises: an unreadable exchange is None."""
     try:
@@ -367,8 +433,10 @@ def remote_state(operation_key: str, *, bucket=None, now: float | None = None) -
         if bucket is None:
             from meshpipeline.adapters.mesh_execution.gcs_exchange import storage_client
             bucket = storage_client().bucket(provcfg.GCP_MESH_BUCKET)
-        if bucket.blob(coords.result_object_key).exists():
-            return "result"
+        done = bucket.get_blob(coords.result_object_key)
+        if done is not None:
+            said = json.loads(done.download_as_bytes())
+            return "result" if isinstance(said, dict) and said.get("rc") == 0 and not said.get("timed_out") else "failed"
         beacon = bucket.get_blob(progress_key_beside(coords.output_object_key))
         updated = getattr(beacon, "updated", None) if beacon is not None else None
         if updated is not None:
@@ -565,23 +633,39 @@ def _vm_words(machine: dict | None) -> str:
     return f"a {machine.get('machine')} VM" if machine and machine.get("machine") else "the mesh VM"
 
 
-def _vm_ended(engine: str, ended: dict, machine: dict | None) -> dict:
+def _vm_said(ended: dict, how: str, step: str) -> dict:
+    """The last words of a run whose container ended without a result, from its machine's log (contracts/last_words)."""
+    import base64
+
+    from meshpipeline.contracts import last_words
+    try:
+        log = base64.b64decode(str(ended.get("said") or "")).decode("utf-8", "replace")
+    except ValueError:
+        log = ""
+    return {last_words.KEY: last_words.said(log, step=step, end=how)}
+
+
+def _vm_ended(engine: str, ended: dict, machine: dict | None, step: str = "") -> dict:
     """RUN-4: the run's VM said how its mesh container ended when the container wrote no result (gce_vm.report_end):
     out of memory (`out_of_memory`, so the same case runs one machine up: contracts/native_time.run_off_the_wall),
     stopped at the machine's wall, or ended with an exit code - a run that RAN and stopped part way (GONE_MARKER),
-    read at once instead of after WAIT_STALL_S of silence, and never told as a run that was not taken."""
+    read at once instead of after WAIT_STALL_S of silence, and never told as a run that was not taken. `step`: the last
+    step it named; what it wrote last comes with it (_vm_said)."""
     from meshpipeline.adapters.mesh_execution import gce_vm as G
     why = str(ended.get("why") or "")
     code = str(ended.get("exit_code") or "unknown")
-    where = _vm_words(machine)
+    where, told = _vm_words(machine), {k: v for k, v in ended.items() if k != "said"}
     if why == G.END_OUT_OF_MEMORY:
         return {**_fail(engine, f"{GONE_MARKER} {where} ran out of memory part way through the mesh"),
-                "out_of_memory": True, "vm_ended": dict(ended)}
+                "out_of_memory": True, "vm_ended": told, **_vm_said(ended, f"{where} ran out of memory", step)}
     if why == G.END_DEADLINE:
+        how = f"{where} stopped it at the end of its time, while it was still working"
         detail = f"{where} stopped the mesher at the machine's wall while it was still working"
     else:
+        how = f"exit code {code} on {where}"
         detail = f"the mesher on {where} ended part way through the mesh without a result (exit code {code})"
-    return {**_fail(engine, f"{GONE_MARKER} {detail}"), "vm_ended": dict(ended)}
+    said = {} if why in (G.END_STOPPED, G.END_MACHINE) else _vm_said(ended, how, step)
+    return {**_fail(engine, f"{GONE_MARKER} {detail}"), "vm_ended": told, **said}
 
 
 def _timed_out(engine: str, deadline_s: float, operation) -> dict:
@@ -967,6 +1051,8 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                          "memory_gib": mesh_machine.CLOUD_RUN_GIB}
     wait_s = timeout + 600 + (VM_START_S if on_vm else 0)
     again = 0                       # how often the run was sent again because its machine was lost
+    held: list[Any] = []            # the case's files that the bucket has and its archive only names
+    from meshpipeline.engines import bucket_files as BF
     try:
         from meshpipeline.adapters.mesh_execution.gcs_exchange import storage_client
         ws = Path(workspace)
@@ -974,8 +1060,9 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         if submit:
             mesh_progress.report({"key": "uploading", "label": "sending the part to the mesh machine"})
             in_blob = bucket.blob(in_key, chunk_size=_UPLOAD_CHUNK_BYTES)
-            packed = _tar_dir(ws)
-            in_blob.metadata = _submission_sizes(ws, packed)
+            held = _big_files(ws, bucket, bucket_name, in_key)
+            packed = _tar_dir(ws, held)
+            in_blob.metadata = _submission_sizes(ws, packed, held)
             in_blob.upload_from_string(packed, content_type="application/gzip", timeout=_UPLOAD_TIMEOUT_S)
             # A large upload takes minutes; a run given up meanwhile starts nothing.
             reason = abandonment_reason()
@@ -1128,9 +1215,12 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         # safe reading of that is "not collected", so the objects stay for someone who can.
         if not isinstance(result, dict) or "rc" not in result:
             return _fail(engine, "the result document is not a recognised mesh result")
+        if str(result.get("log_tail") or "").startswith(RUN_NOT_STARTED_TAG):
+            BF.forget(held)         # (whatever kept it from starting, its case is sent whole the next time)
         if isinstance(result.get("vm_ended"), dict):
             # RUN-4: the VM's container ended with no result of its own, and the VM said how: nothing to collect
-            return {**_vm_ended(engine, result["vm_ended"], machine if on_vm else None), "ran_on": ran_on}
+            return {**_vm_ended(engine, result["vm_ended"], machine if on_vm else None, str(heard.get("stage") or "")),
+                    "ran_on": ran_on}
 
         # bounded, fail-closed extraction of the returned workspace tar (size/entry/ratio/type
         # limits) - never unbounded extractall, even for our own tar. Streamed to a file beside
@@ -1139,8 +1229,6 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         # ws holds the staged inputs, the plan and the builder's records, so a refused archive
         # must leave it untouched: safe_extract stages the members beside it and moves them over
         # only after the whole archive extracted, and an uncollected result keeps the workspace.
-        import tempfile
-
         from meshpipeline.sandbox.safe_extract import safe_extract_tar
         # ROOM ON THIS WORKER, measured before a byte is written (every mesh: its limits are sized by
         # what was built, up to RESULT_MAX_BYTES, and a worker's disk is finite). A result that
@@ -1148,7 +1236,6 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         _room = worker_room(bucket, out_key, result, ws.parent)
         if _room is not None:
             return {**_room, "ran_on": ran_on}
-        from meshpipeline.engines import bucket_files as BF
         # the files a previous result kept in the bucket, and its stand-ins, are not this result's
         BF.clear(ws)
         import time as _time
@@ -1170,6 +1257,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             BF.clear(ws)
             raise
         if _kept:
+            BF.remember(_kept.values())         # (a step that goes on from this mesh names its files, and sends none)
             from meshpipeline.adapters.mesh_execution.gcs_exchange import kept_reader
             # the big files this worker's own checks read come home now, unpacked to their place
             _got = BF.fetch(ws, kept_reader)
@@ -1227,7 +1315,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         if on_vm and vm_holder() and (collection_complete or isinstance(result, dict)):
             # HELD FOR ITS JOB (RUN-4): the VM's run is done, the VM is not - it waits for the job's next
             # run (a remesh takes it at once, no boot, no image pull), and the job's end releases it
-            # (release_job); one whose hold goes stale (gce_vm.HOLD_STALE_S) ends itself, and the sweep deletes it.
+            # (release_job); one whose hold goes stale (gce_vm.WARM_IDLE_S) ends itself, and the sweep deletes it.
             logger.info("mesh VM for %s kept for its job's next run (%s)", engine,
                         "its result was collected" if collection_complete else "its result was written")
         elif on_vm and (collection_complete or isinstance(result, dict)) and not getattr(operation, "lent", False):
@@ -1241,21 +1329,9 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
                 done = find_vm(instance_name(operation_key, str(machine["machine"])))
             _stop(done, engine=engine,
                   why="its result was collected" if collection_complete else "its result was written")
-        handed_on = False
-        if bucket is not None and collection_complete:
-            # A JOB HANDED ON while its result was being collected (RUN-4): the result may be the
-            # next owner's to collect (application/native_submission adopts it), so the exchange is
-            # left for it - the bucket's lifecycle tidies it - and this worker's own fence refuses
-            # its copy
-            try:
-                _why = abandonment_reason() or ""
-                handed_on = bool(_why) and not ends_the_remote_run(_why)
-            except Exception:  # noqa: BLE001
-                handed_on = False
-            if handed_on:
-                logger.warning("the job was handed on while its result was collected: its exchange "
-                               "is left for the job's next owner")
-        if bucket is not None and collection_complete and not handed_on:
+        # A JOB'S RESULT STAYS until its run has ended (release_results): here it is only on this worker's disk, and its worker
+        # may be lost before a word of it is written down. Whoever takes the run up collects it (application/native_submission).
+        if bucket is not None and collection_complete and not vm_holder():
             # EXACTLY the keys this operation owns, each deleted by name. Never a prefix delete:
             # the coordinates are derived per operation key, and a prefix sweep here could take
             # another job's or another generation's exchange with it.

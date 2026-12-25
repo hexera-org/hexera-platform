@@ -31,6 +31,8 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.contracts.quality_limits import SKEWNESS_LIMIT
+
 HEX, PRISM = 0, 1
 #: what names cells by number and is not renumbered here: with one of these the mesh is left as it is
 ZONES = ("cellZones", "faceZones")
@@ -203,9 +205,9 @@ def join_steep(m: dict, patches: list[dict], limit: float, may: Callable[[dict, 
             patch = Patch(M, cells, faces, cc1)
             got = patch.measure(M["points"][patch.points])
             inner = faces < M["n_internal"]
-            cap_no, cap_sk = np.full(len(faces), limit), np.full(len(faces), BM.SKEW_CEIL)
+            cap_no, cap_sk = np.full(len(faces), limit), np.full(len(faces), SKEWNESS_LIMIT)
             cap_no[inner] = np.maximum(limit, info["carry"]["no"][faces[inner]])
-            cap_sk[inner] = np.maximum(BM.SKEW_CEIL, info["carry"]["sk"][faces[inner]])
+            cap_sk[inner] = np.maximum(SKEWNESS_LIMIT, info["carry"]["sk"][faces[inner]])
             _one_for_one(M, faces, inner, got["non_ortho"], cap_no, new[C[:, 0]], no[C[:, 2]] - BM.AIM_MARGIN)
             bad = (got["non_ortho"] > cap_no + 1e-6) | (inner & (got["skew"] > cap_sk + 1e-6)) | (got["orth"] <= 0)
             rows = np.full(M["n_cells"], -1)

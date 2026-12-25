@@ -15,10 +15,12 @@ from typing import Any, Protocol, runtime_checkable
 from meshpipeline.contracts.mesh_execution import (
     CANCELLED_BY_OWNER,
     HANDED_ON,
+    NATIVE_PASS_FACT,
     RC_INFRASTRUCTURE,
     abandonment_watch,
     vm_hold,
 )
+from meshpipeline.contracts.mesh_machine import MACHINE_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,11 @@ class ProviderMeshExecutor(Protocol):
             operation_key: str) -> dict: ...
 
 
+#: files of a submission that say where it runs and which try it is, never what is meshed: the machine chosen for it and why, and
+#: its number (contracts/mesh_machine, contracts/mesh_execution.NATIVE_PASS_FACT). Every other file counts.
+NOT_OF_THE_MESH = frozenset({MACHINE_FILE, NATIVE_PASS_FACT})
+
+
 def workspace_digest(workspace: Any) -> str:
     # THE BUNDLE, not the path: sorted relative names and their content hashes. Stored with the
     # claim so a replay that would upload different content is refused as an identity conflict
@@ -49,6 +56,9 @@ def workspace_digest(workspace: Any) -> str:
     # outputs and on anything written after dispatch, content the submission never uploads -
     # an honest replay would have been refused as an identity conflict over bytes the provider
     # never saw. No declaration means every file, exactly the old behaviour.
+    #
+    # WHERE IT RUNS AND WHICH TRY IT IS say nothing of the mesh (NOT_OF_THE_MESH): the same case on another
+    # machine is the same case, and a worker that takes a run up finds what the lost one had meshed.
     from meshpipeline.contracts.mesh_execution import submission_payload_files
     root = Path(workspace)
     payload = submission_payload_files(root)
@@ -58,7 +68,7 @@ def workspace_digest(workspace: Any) -> str:
         p for p in root.rglob("*") if p.is_file() and NATIVE_LOGS_DIR not in p.relative_to(root).parts)
     parts = [
         f"{path.relative_to(root)}:{hashlib.sha256(_content(path)).hexdigest()}"
-        for path in files
+        for path in files if path.name not in NOT_OF_THE_MESH
     ]
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
@@ -243,27 +253,29 @@ class ClaimingMeshExecutor:
                operation: str) -> dict | None:
         """THE NEW OWNER ADOPTS THE RUNNING MESH (RUN-4, 28 Oct). A job taken over - its lease lapsed,
         its worker lost - may still have its mesh running, or finished, on the machine the earlier
-        generation started: the same operation, the same payload. The new owner collects that run
-        instead of meshing again (the cyclone's 7 hours would have been). None when there is none
-        to adopt - nothing running and no result: the run is submitted as usual."""
+        generation started: the same payload, whatever number, attempt or machine it ran under. The new
+        owner collects that run instead of meshing again (the cyclone's 7 hours would have been). A run
+        that FAILED is this run's answer only when it was this very operation: on another machine the same
+        payload may go through. None when there is none to adopt - nothing running and no result: the run
+        is submitted as usual."""
         from meshpipeline.persistence.repositories import native_submission_repository as claims
         probe = getattr(self._inner, "remote_state", None)
         collect = getattr(self._inner, "collect", None)
         if probe is None or collect is None:
             return None
         try:
-            keys = claims.earlier_runs(job_id=own.job_id, execution_generation=own.execution_generation,
-                                       semantic_operation=operation, payload_digest=digest, engine=engine)
+            runs = claims.earlier_runs(job_id=own.job_id, execution_generation=own.execution_generation,
+                                       payload_digest=digest, engine=engine)
         except Exception as exc:  # noqa: BLE001 - not known: mesh as usual
             logger.warning("could not look for an earlier run of job %s to adopt (%s)", own.job_id,
                            type(exc).__name__)
             return None
-        for key in keys:
+        for key, was in runs:
             try:
                 state = probe(key)
             except Exception:  # noqa: BLE001 - an unanswerable probe is no run to adopt
                 state = None
-            if state not in ("result", "running"):
+            if state not in ("result", "running") and not (state == "failed" and was == operation):
                 continue
             logger.warning("job %s generation %s adopts the mesh an earlier generation started (%s, "
                            "operation %s) instead of meshing again", own.job_id,
@@ -277,11 +289,11 @@ class ClaimingMeshExecutor:
             return {**result, "adopted_from": key}
         return None
 
-    def renew_job(self, job_id: str) -> None:
+    def renew_job(self, job_id: str, *, due: bool | None = None) -> None:
         """The job's meshing run still holds its machines (RUN-4, contracts/mesh_execution.hold_job_machines)."""
         renew = getattr(self._inner, "renew_job", None)
         if renew is not None:
-            renew(job_id)
+            renew(job_id, due=due)
 
     def warm_session(self, session_id: str) -> str:
         """A machine ready before Proceed (RUN-20): no run is submitted by it, so it needs no claim. None is made ready
@@ -330,6 +342,13 @@ class ClaimingMeshExecutor:
         writes its one file twice."""
         return self._inner.run_aside(workspace, engine=engine, timeout=timeout,  # type: ignore[attr-defined]
                                      session_id=session_id, only_there=only_there)
+
+    def release_results(self, job_id: str) -> None:
+        """The job is over: what its runs left in the exchange goes (contracts/mesh_execution.release_job_results)."""
+        release = getattr(self._inner, "release_results", None)
+        if release is not None:
+            from meshpipeline.persistence.repositories.native_submission_repository import operation_keys_of
+            release(operation_keys_of(job_id))
 
     def release_job(self, job_id: str) -> None:
         """The job has ended: the machines held for it (RUN-4) are released (contracts/mesh_execution)."""

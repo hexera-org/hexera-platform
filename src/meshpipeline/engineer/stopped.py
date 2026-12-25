@@ -24,7 +24,7 @@ AT = {
     "the fill between the layers and the cubes": "volume", "joining the cubes to the layers' fill": "volume",
     "the finished cells": "quality", "the machine's memory": "", "an opening of the finished mesh": "quality",
     "putting the separate spaces side by side": "volume", "writing the finished cells as OpenFOAM's mesh": "volume",
-    "a step that made no progress": "", "after the wall": "volume",
+    "a step that came to no result": "", "after the wall": "volume",
     # snappyHexMesh and the programs round it, and the meshers that stop as it does (foam_spot, surface_fix)
     "the surface handed to the mesher": "surface", "making the mesh": "", "cutting the cells to the part": "volume",
     "moving the wall onto the part": "volume", "adding the wall layers": "layers", "reading the part's sharp edges": "surface",

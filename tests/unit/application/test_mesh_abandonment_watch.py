@@ -228,7 +228,7 @@ def test_the_meshing_run_renews_its_hold_until_it_stops(monkeypatch):
     calls: list = []
 
     class _P:
-        def renew_job(self, job_id):
+        def renew_job(self, job_id, *, due=None):
             calls.append(job_id)
             renewed.set()
 

@@ -447,7 +447,7 @@ def test_a_re_run_single_build_says_its_number_and_keeps_the_line_for_opus(monke
         return row
     monkeypatch.setattr(build_repository.BuildRepository, "get_by_job", get_by_job)
     line = asyncio.run(cleanup.lost_build_note(Session, "job-1"))
-    assert line == "The machine running this build was taken back; restarting it."
+    assert line == "The machine running this build was lost. Another one takes it up from its last finished step."
     assert row.summary == line and commits
 
 
@@ -462,17 +462,19 @@ def test_the_ledger_sync_keeps_the_line_while_the_re_run_builds():
     assert DB.job_fields(job)["summary"] == ""
 
 
-async def test_the_reaper_tells_the_run_block_the_build_s_number(monkeypatch):
+async def test_the_reaper_writes_the_line_for_opus_and_says_nothing_to_the_user(monkeypatch):
     from tests.unit.application.test_worker_loss_rerun import _Launcher, _lost, _reap
 
     from meshpipeline.application.maintenance import cleanup
 
+    kept = []
+
     async def note(session_factory, job_id):
-        return "The machine running this build was taken back; restarting it."
+        kept.append(job_id)
     monkeypatch.setattr(cleanup, "lost_build_note", note)
     result, _updates, events = await _reap(monkeypatch, [_lost()], _Launcher())
     assert result["rerun"] == ["job-lost"]
-    assert [e[2] for e in events if e[0] == "note"] == ["The machine running this build was taken back; restarting it."]
+    assert kept == ["job-lost"] and not [e for e in events if e[0] == "note"]
 
 
 class LineRedis(FakeRedis):

@@ -62,8 +62,12 @@ def test_the_passage_count_reads_the_hex_cores_spaces(tmp_path):
     assert passages_side_by_side(tmp_path) == 1
     (tmp_path / PASSAGES_FILE).write_text(json.dumps({"runs": [], "spaces": 3, "by": "bodyfit"}))
     assert passages_side_by_side(tmp_path) == 3
-    from meshpipeline.engines.bodyfit.solvability import _passages_meshed
-    assert _passages_meshed(tmp_path) == 3
+    from meshpipeline.engines.bodyfit.solvability import check_solvability
+    (tmp_path / "constant" / "polyMesh").mkdir(parents=True)
+    (tmp_path / "constant" / "polyMesh" / "owner").write_text("not read")
+    for pieces, passes in ((3, True), (4, False)):
+        (tmp_path / "mesh_quality.json").write_text(json.dumps({"regions": pieces, "fatal": []}))
+        assert check_solvability(tmp_path)[0] is passes
 
 
 def test_hex_core_declares_it_meshes_separate_passages():

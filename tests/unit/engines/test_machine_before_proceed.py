@@ -46,9 +46,9 @@ class Cloud:
         monkeypatch.setattr("meshpipeline.adapters.mesh_execution.gcs_exchange.download_exchange_bytes",
                             lambda key, bucket=None: self.ready.get(key))
 
-    def renew(self, holder, *, now=None, force=False):
+    def renew(self, holder, *, now=None, force=False, due=None):
         t = time.time()
-        self.holds[holder] = (t, self.holds.get(holder, (t, t))[1])
+        self.holds[holder] = G.Hold(t, self.holds.get(holder, (t, t))[1], due is False)
 
     def insert(self, *, name, holder, machine, warm=False, **kw):
         self.asked.append(machine)
@@ -239,7 +239,11 @@ def test_a_small_case_uses_it_and_a_bigger_machine_is_kept(monkeypatch, tmp_path
     assert got["machine"] == M and MM.read(tmp_path)["where"] == "gce" and MM.fallback(got) is not None
     MM.write(tmp_path, MM.for_cells(60e6))
     assert MM.use_ready(tmp_path, "j") is None
+    # a case that fell back once is made into every case after it: the run's machine is looked for again at each of them
     MM.write(tmp_path, {**MM.choose(process_gib=1, workspace_gib=1), "why": "vm_unavailable"})
+    assert MM.use_ready(tmp_path, "j")["machine"] == M == MM.read(tmp_path)["machine"]
+    # ...and one whose mesher does not fit it stays where it was
+    MM.write(tmp_path, {**MM.choose(process_gib=1, workspace_gib=1), "why": "vm_unavailable", "process_gib": 500.0})
     assert MM.use_ready(tmp_path, "j") is None
 
 

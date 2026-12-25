@@ -451,8 +451,16 @@ def keep_finished(case: Path, ws: Path) -> None:
             shutil.copy2(Path(case) / name, Path(ws) / name)
 
 
-def finished_back(ws: Path) -> bool:
+#: in PLAN, from FINISHED: that mesh lies where a mesh lies already (the run before made it, on a smaller machine), and the
+#: last stage it has
+LIES_THERE = "lies_there"
+
+
+def finished_back(ws: Path, *, lies_there: bool = False) -> bool:
     src, poly = Path(ws) / KEPT / FINISHED, Path(ws) / "constant" / "polyMesh"
+    if lies_there and (poly / "owner").is_file():
+        _of_now(poly)
+        return True
     if not (src / "owner").is_file():
         return False
     shutil.rmtree(poly, ignore_errors=True)

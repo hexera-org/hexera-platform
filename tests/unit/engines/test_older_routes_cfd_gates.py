@@ -8,6 +8,7 @@ import json
 import numpy as np
 import pytest
 
+from meshpipeline.engines import one_piece
 from meshpipeline.engines.bodyfit import flow_gates as BF
 from meshpipeline.engines.bodyfit import solvability as BS
 from meshpipeline.engines.cfmesh import flow_gates as CF
@@ -109,7 +110,7 @@ def test_a_port_refusal_states_what_was_measured_and_names_no_engine_or_tool(tmp
 
 
 # ---------------------------------------------------------------------------------------- R3 solvability
-@pytest.mark.parametrize("mod", [BS, CS, SS, NV], ids=["bodyfit", "cfmesh", "snappy", "netgen"])
+@pytest.mark.parametrize("mod", [CS, NV], ids=["cfmesh", "netgen"])
 def test_a_trial_solve_with_nothing_to_solve_claims_nothing(mod):
     # None is "no solvability stage" to the executor: no "a solver run on this mesh converges" line
     assert mod._solve_fv_laplacian(np.array([0]), np.array([0]), 1, {}) is None
@@ -130,10 +131,10 @@ def test_unreadable_connectivity_is_no_solve_claimed(tmp_path, monkeypatch, mod,
     _owner_only(tmp_path)
     fe = importlib.import_module(f"meshpipeline.engines.{exec_mod}.foam_exec")
     monkeypatch.setattr(fe, "check_mesh", lambda ws: {"fatal": []})
-    monkeypatch.setattr(mod, "_read_foam_labels", lambda p: None)
+    monkeypatch.setattr(mod if mod is CS else one_piece, "_read_foam_labels" if mod is CS else "read_foam_labels", lambda p: None)
     metrics: dict = {}
     assert mod.check_solvability(tmp_path, metrics) is None
-    assert metrics["iters"] is None
+    assert metrics.get("iters") is None and "regions" not in metrics
 
 
 def test_netgen_unreadable_connectivity_is_no_solve_claimed(tmp_path, monkeypatch):
@@ -146,11 +147,11 @@ def test_netgen_unreadable_connectivity_is_no_solve_claimed(tmp_path, monkeypatc
 
 def test_a_real_solve_still_passes_and_fails():
     o, n = np.arange(0, 49), np.arange(1, 50)
-    ok, _ = BS._solve_fv_laplacian(o, n, 50, {})
+    ok, _ = CS._solve_fv_laplacian(o, n, 50, {})
     assert ok
     o2 = np.concatenate([np.arange(0, 24), np.arange(25, 49)])
     n2 = np.concatenate([np.arange(1, 25), np.arange(26, 50)])
-    ok, diag = BS._solve_fv_laplacian(o2, n2, 50, {})
+    ok, diag = CS._solve_fv_laplacian(o2, n2, 50, {})
     assert not ok and "[UNSOLVABLE]" in diag
 
 

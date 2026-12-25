@@ -55,7 +55,7 @@ CASES = [
     ("domain_extent", FailureCause.DOMAIN_EXTENT,
      {"misses": [{"direction": "downstream", "requested": 10.0, "measured": 4.0}]},
      ["downstream is 4 reference lengths where you asked for 10"]),
-    ("solvability", FailureCause.NOT_SOLVABLE, {}, ["did not converge"]),
+    ("solvability", FailureCause.NOT_SOLVABLE, {}, ["a piece of their own"]),
     ("finalize", FailureCause.ENGINE_CRASHED, {"engine": "snappyHexMesh"},
      ["The mesher (snapped cube mesh) stopped before it finished"]),
 ]
@@ -97,7 +97,7 @@ def test_a_declared_gate_is_never_guessed_from_its_key():
 
 def test_a_seam_without_a_recorded_cause_is_still_named():
     fr = _fail("solvability")
-    assert fr.failure_cause == "not_solvable" and "did not converge" in render_message(fr)
+    assert fr.failure_cause == "not_solvable" and "a piece of their own" in render_message(fr) and "solver would not run" not in render_message(fr)
 
 
 def test_a_review_that_did_not_conclude_is_not_blamed_on_a_gate():

@@ -323,10 +323,11 @@ def held(name: str) -> dict:
 def use_ready(workspace, job_id: str) -> dict | None:
     """RUN-20, BEFORE A CASE MESHES: a case that would run on the standard machine runs on the machine its job
     already has, when it is up and its memory holds the mesher; so does a plan sent to one of READY_MACHINES by its size,
-    whichever of them the job has. A plan that needs another VM keeps its decision. None: nothing changed."""
+    whichever of them the job has. A plan that needs another VM keeps its decision. LOOKED FOR AT EVERY RUN: a case that
+    fell back to the standard machine once (`vm_unavailable`) carries that decision into every case made from it, and its
+    job's machine may be up again. None: nothing changed."""
     have = read(workspace)
-    if have and (have.get("why") == "vm_unavailable"
-                 or (have.get("where") != "cloud_run" and have.get("machine") not in READY_MACHINES)):
+    if have and have.get("where") != "cloud_run" and have.get("machine") not in READY_MACHINES:
         return None
     from meshpipeline.contracts import mesh_execution as ME
     m = _by_name(ME.ready_machine(job_id))

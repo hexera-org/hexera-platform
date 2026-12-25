@@ -202,7 +202,7 @@ async def test_worker_seeds_dispute_state_from_parent_workspace(tmp_path, monkey
 
             return SimpleNamespace(next=(), values={}, tasks=(), created_at=None, config={})
 
-        async def ainvoke(self, state, config=None):
+        async def ainvoke(self, state, config=None, **_):
             captured.update(state)
             return {**state, "reviewer_verdict": "FAIL", "outcome_message": "done"}
 

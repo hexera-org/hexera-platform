@@ -84,7 +84,7 @@ def test_a_job_that_finds_no_machine_asks_for_one_and_its_next_build_runs_on_it(
     vm, = cloud.vms.values()
     meta = G._meta(vm)
     assert vm["labels"]["job"] == G.job_label("job-1") and cloud.asked == [M]
-    assert meta["hold-lease"] == G.hold_url("job-1") and meta["hold-stale"] == str(G.HOLD_STALE_S) and "mesh-run" not in meta
+    assert meta["hold-lease"] == G.hold_url("job-1") and meta["hold-stale"] == str(G.WARM_IDLE_S) and "mesh-run" not in meta
 
 
 def test_it_is_held_by_its_job_and_goes_the_way_of_every_job_s_machine(cloud):
@@ -255,20 +255,44 @@ def clock(cloud, monkeypatch):
     return on
 
 
-def test_a_start_longer_than_the_idle_time_keeps_its_machine(cloud, clock):
-    """dev-areen, 23 Dec: 7 to 11 minutes of reading before the first build, and the machine was gone."""
+def test_a_machine_stays_while_a_mesh_step_is_on_or_due_and_its_idle_time_otherwise(cloud, clock):
+    """dev-areen, 23 Dec: 7 to 11 minutes of reading before the first build, and the machine was gone. 24 Dec: one stood idle
+    through an hour in which nothing was due on it."""
     G.warm_session_vm("s1", MM.READY_MACHINES)
     cloud.say_ready()
     long = 4 * G.WARM_IDLE_S // 60
     with ME.hold_job_machines("job-1", every_s=0.005), ME.taking_over("job-1", "s1"):
         ME.machine_settled()
-        clock(long, held="job-1")                                   # the part is read
+        clock(long, held="job-1")                                   # the part is read: its first mesh step is due
+        assert BM.machine_for(*BUILD) == M and ME.machine_due(False)
+        with ME._on_the_machine():
+            clock(long, held="job-1")                               # ... and is on
+        ME.machine_due(True)
+        clock(long, held="job-1")                                   # its mesh is to be measured and solved on
+        assert cloud.asked == [M] and len(cloud.vms) == 1
+        _let_go(cloud)                                              # nothing is due: Opus thinks, or cannot be reached
+        clock(G.WARM_IDLE_S // 60 - 2)
         assert BM.machine_for(*BUILD) == M
-        clock(long, held="job-1")                                   # Opus thinks between two builds
-        assert BM.machine_for(*BUILD) == M
-    assert cloud.asked == [M] and len(cloud.vms) == 1
-    clock(long)                                                     # (nobody holds it any more: it ends itself)
-    assert not cloud.vms
+        ME.machine_due(True)
+        clock(long, held="job-1")                                   # (a step came in time)
+        _let_go(cloud)
+        clock(G.WARM_IDLE_S // 60)
+        assert not cloud.vms and cloud.asked == [M]
+    with ME.hold_job_machines("job-1", due=False, every_s=0.005):   # a run that builds no mesh
+        assert not ME.machine_due(False)
+
+
+def _let_go(cloud):
+    assert ME.machine_due(False)
+    _wait(lambda: cloud.holds["job-1"].idle)
+
+
+def test_a_worker_that_takes_a_run_over_finds_the_machine_the_one_before_had(cloud):
+    """What a job had is known to the worker that gave it; the next one finds the job's machine by the job's name on it."""
+    body = G.instance_body(name="mesh-big-own", zone="r-a", machine=M, image="i", account="a", input_uri="gs://b/in",
+                           output_uri="gs://b/out", engine="bodyfit", timeout=1000, disk_gb=200, holder="job-1")
+    cloud.vms["mesh-big-own"] = {**body, "id": "77", "zone": "r-a", "status": "RUNNING"}
+    assert not G.had("job-1") and G.ready_machine("job-1") == M == G.had("job-1")
 
 
 def _lost(cloud):
@@ -298,6 +322,24 @@ def test_every_build_that_goes_without_asks_for_one_for_the_next(cloud, before):
         asked = len(cloud.asked)
         assert [BM.machine_for(*BUILD) for _ in range(3)] == [M] * 3
     assert len(cloud.asked) == asked and len(cloud.vms) == 1
+
+
+@pytest.mark.parametrize(("before", "on"), [(_up, M), (_refused, ""), (_lost, "")], ids=["it is up", "it never had one", "it is lost"])
+@pytest.mark.parametrize("module", sorted(BM.READS_A_MESH))
+def test_what_only_reads_a_mesh_has_no_machine_started_for_it(cloud, before, on, module):
+    """It takes the job's machine while that is up, and else begins beside the worker: nothing is asked for on its account."""
+    if before is _refused:
+        before(cloud)
+    with ME.taking_over("job-1", "s1"):
+        ME.machine_settled()
+        if before is not _refused:
+            _up(cloud)
+            assert BM.machine_for(*BUILD) == M              # (its mesh was made there)
+            before(cloud)
+        cloud.refuse, asked, there = False, len(cloud.asked), len(cloud.vms)
+        assert BM.machine_for(module, [*BM.PROGRAMS[module], BUILD[1][-1]]) == on
+        ME.machine_settled()
+        assert len(cloud.asked) == asked and len(cloud.vms) == there == bool(on)
 
 
 def test_a_job_that_was_stopped_or_has_ended_asks_for_none(cloud, monkeypatch):

@@ -24,11 +24,11 @@ from meshpipeline.engines.snappy.stages import CHECK, FINISHED, HELPERS
 OP, FILE = "fix_spot", "spot.json"
 #: what can be changed at a spot, and the stage it is made in (script: the triangles it reads, engineer/surface_fix)
 HOWS = {"script": "castellated", "cells": "castellated", "snap": "snapped", "layers": "layered", "layer_check": "layered",
-        "go_on": "layered", "close": "finished", "as_is": "finished", "surface_as_is": "castellated"}
+        "go_on": "layered", "close": "finished", "surface_as_is": "castellated"}
 #: Opus's as_is at a stop before the mesher (engineer/fluid_skin): the surface meshed with what was found on it
 SURFACE_AS_IS = "surface_as_is"
 #: what can be asked with no setting of its own
-PLAIN = ("layer_check", "go_on", "close", "as_is", SURFACE_AS_IS)
+PLAIN = ("layer_check", "go_on", "close", SURFACE_AS_IS)
 #: an area with no size given reaches this many of the wall cells measured there round each place
 REACH_CELLS = 5.0
 #: bad cells within this many wall cells of each other are one spot
@@ -45,7 +45,7 @@ DOING = {**WHY, **HELPERS}
 #: the stops of a mesh that was made whole: everything of it stands, and only what follows it is made again
 AFTER = (CHECK, "createPatch", "reconstructParMesh")
 #: what changes nothing of a mesh, so that a stage made without it is the same one
-SAME_MESH = ("go_on", "as_is")
+SAME_MESH = ("go_on",)
 
 
 def of(controls: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -465,8 +465,6 @@ def write(case: Path, run_dir: Path, controls: list[dict[str, Any]], got: dict[s
             said = "nothing changed: the step that stopped made again, from the last good one"
         elif how == "close":
             said = "the faces OpenFOAM's check flags closed onto their neighbours in the finished mesh"
-        elif how == "as_is":
-            said = "the mesh kept as it is, its flagged faces with it"
         else:
             said = ("the layer stage checks every cell it makes (snappyHexMesh's strict bars), over the whole wall: "
                     "where a layer would leave a bad cell it is made thinner or left out")
@@ -551,9 +549,7 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
         "close": Way("only the flagged faces themselves are closed onto their neighbours in the finished mesh: no stage is made "
                      "again, every cell and layer stays. A closing that would leave a worse face is not made",
                      cannot=unfinished or ("" if raw.get("at_mm") else "the check named no face to close")),
-        "as_is": THE_SURFACE_AS_IS if kind == "surface" else Way("the mesh kept with these faces in it, and the user told how many and where: a solver runs on it, "
-                     "less exact there", cannot=unfinished or (
-                         "" if raw.get("mesh_is_valid_but_for_skewed_faces") else "it has worse than skewed faces: no solver runs on it")),
+        **({"as_is": THE_SURFACE_AS_IS} if kind == "surface" else {}),
         "go_on": Way("nothing changed: the step that stopped made again, from the last good one",
                      cannot="" if raw.get("crashed") else "no step was cut short: run again unchanged it makes this same mesh"),
         "layers": Way("by count, at the places or on faces, the rest of the wall as asked", needs=("count", *at),
@@ -568,7 +564,7 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
         "script": SCRIPT}
     # (the finished mesh and the stage that failed first, then the stages before it, the later ones last)
     order = ["finished", *(["layered", "snapped", "castellated"] if kind not in WHY else [kind]), *reversed(list(WHY))]
-    made_in = {"size": HOWS["cells"], **HOWS}
+    made_in = {"size": HOWS["cells"], "as_is": HOWS["close"], **HOWS}
     return {**dict(sorted(out.items(), key=lambda x: order.index(made_in[x[0]]))), "repair": Way()}
 
 
@@ -579,7 +575,7 @@ def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
         return {"op": OP, "how": "script", "code": a["code"], **{k: a[k] for k in ("at_mm", "reach_mm") if a.get(k) is not None}}
     if how == "snap":
         return {"op": OP, "how": "snap", **dict(a.get("more") or {})}
-    if how in PLAIN:
-        return {"op": OP, "how": SURFACE_AS_IS if how == "as_is" and raw.get("kind") == "surface" else how}
+    if how in PLAIN or how == "as_is":
+        return {"op": OP, "how": SURFACE_AS_IS if how == "as_is" else how}
     return {"op": OP, "how": "cells" if how == "size" else "layers",
             **{k: a[k] for k in ("at_mm", "reach_mm", "where", "faces", "size_mm", "count") if a.get(k) is not None}}

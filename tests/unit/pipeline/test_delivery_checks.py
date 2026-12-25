@@ -24,6 +24,9 @@ from meshpipeline.pipeline import delivery_checks as DC
 from meshpipeline.pipeline import executor as X
 from meshpipeline.pipeline import opus_run as OR
 
+#: the trial solve is a program of its own (engines/solve_job); here the engine is a stand-in, so it is made in this process
+pytestmark = pytest.mark.usefixtures("solves_here")
+
 #: the engines Opus drives: the flow routes' own meshers, and FEA's
 OPUS_ENGINES = ("bodyfit", "snappy", "cfmesh", "netgen", "vmtk", "gmsh")
 
@@ -127,7 +130,7 @@ def test_the_executor_calls_the_same_functions_and_holds_no_copy():
     src = inspect.getsource(X)
     for used in ("gate_ctx(", "trial_solve", "openings_of("):
         assert used in src
-    for copied in ("GateCtx(", "check_connected", "openings_set.read"):
+    for copied in ("GateCtx(", "one_piece.check", "openings_set.read"):
         assert copied not in src, f"{copied} is pipeline/delivery_checks' own"
 
 
@@ -215,7 +218,7 @@ def test_the_trial_solve_is_made_once_on_the_mesh_opus_decided_to_deliver(tmp_pa
     check, rec = _checks(tmp_path, monkeypatch, "bodyfit", lambda _k: (True, ""), fake), _build(tmp_path, "bodyfit")
     rec["final_check"] = check(rec, {})
     assert rec["final_check"] == [] and fake.solves == 0                # (not with every build)
-    s = SimpleNamespace(final_check=check, s={"builds": {"b1": rec}})
+    s = SimpleNamespace(final_check=check, s={"builds": {"b1": rec}}, dir=tmp_path, twice="")
     for _ in range(3):
         asyncio.run(EngineerSession._checked_for_delivery(s, "b1"))
     assert fake.solves == 1
@@ -237,24 +240,106 @@ def test_checks_longer_than_the_build_are_made_once_on_the_mesh_opus_delivers(tm
     second["final_check"] = check(second, {})
     assert made == ["b1"], "the checks would take 100 s on a build of 60 s"
     assert second["final_check"] == [] and "longer than the build" in second[DC.UNJUDGED][0]["why"], "and Opus is told so"
-    s = SimpleNamespace(final_check=check, s={"builds": {"b2": second}})
+    s = SimpleNamespace(final_check=check, s={"builds": {"b2": second}}, dir=tmp_path, twice="")
     for _ in range(2):
         asyncio.run(EngineerSession._checked_for_delivery(s, "b2"))
     assert made == ["b1", "b2"] and [m[DC.CHECK] for m in second["final_check"]] == ["cad_fidelity"]
     assert DC.UNJUDGED not in second
 
 
-def test_a_mesh_over_one_jobs_limit_has_its_regions_counted_instead(tmp_path, monkeypatch):
-    (tmp_path / "constant" / "polyMesh").mkdir(parents=True)
-    (tmp_path / "constant" / "polyMesh" / "owner").write_text("0")
-    monkeypatch.setattr("meshpipeline.engines.snappy.solvability.check_connected", lambda _ws: (False, "2 separate regions"))
-    got = DC.trial_solve(tmp_path, lambda *_a: pytest.fail("solved"), over_limit=True)
-    assert got.ok is False and got.regions_only and "2 separate regions" in got.facts["disconnected"]
+@pytest.mark.parametrize("step", ["the check of the finished mesh", "the trial solve"])
+def test_the_checks_that_waited_and_the_trial_solve_are_steps_of_their_own(tmp_path, monkeypatch, step):
+    """One that ended two workers is left out and told as not known; the other one is still made."""
+    from meshpipeline.engineer import goes_on as GO
+    from meshpipeline.engineer.session import EngineerSession
+    fake, made = _Engine(), []
+    check, rec = _checks(tmp_path, monkeypatch, "bodyfit", lambda _k: (True, ""), fake), _build(tmp_path, "bodyfit")
+    check._rows = lambda rec, unjudged=None: made.append(json.loads((tmp_path / GO.DOING).read_text())["step"]) or []
+    rec.update({"final_check": [], DC.WAITING: True})
+    s = SimpleNamespace(final_check=check, s={"builds": {"b1": rec}}, dir=tmp_path, twice=step, _not_solved=EngineerSession._not_solved)
+    asyncio.run(EngineerSession._checked_for_delivery(s, "b1"))
+    late = step == "the check of the finished mesh"
+    assert made == ([] if late else ["the check of the finished mesh"]) and fake.solves == late
+    assert [m for m in rec["final_check"] if m.get("not_judged") and step in str(m)], rec["final_check"]
+
+
+class _NoRoom(_Engine):
+    """An engine whose trial solve has no memory: raised, or read by the engine's own solve as its answer."""
+
+    def __init__(self, raised: bool = True):
+        super().__init__()
+        self.raised = raised
+
+    def check_solvability(self, _ws, metrics=None):
+        self.solves += 1
+        if self.raised:
+            raise MemoryError
+        return False, "[UNSOLVABLE] AMG preconditioner setup failed on the FV pressure operator: MemoryError: ."
+
+
+def _pieces(monkeypatch, n):
+    """The count of the pieces, stood in for: no mesh is there to read."""
+    def check(_ws, _check_mesh, metrics=None):
+        if n is None:
+            raise MemoryError
+        (metrics if metrics is not None else {}).update(regions=n, passages=1)
+        return n == 1, "" if n == 1 else f"[UNSOLVABLE] {n} separate regions."
+    monkeypatch.setattr("meshpipeline.engines.one_piece.check", check)
+
+
+@pytest.mark.parametrize("raised", [True, False])
+@pytest.mark.parametrize("whole", [True, False])
+def test_with_no_memory_for_the_solve_the_regions_are_counted(tmp_path, monkeypatch, raised, whole):
+    monkeypatch.setattr("meshpipeline.engines.runtime.get_engine", lambda _n="": _NoRoom(raised))
+    _pieces(monkeypatch, 1 if whole else 2)
+    got = DC.trial_solve(tmp_path, "cfmesh")
+    if whole:           # (it is all that solve can find)
+        assert got.ok is True and not got.why
+    else:               # (a mesh in pieces is the mesh's own fault, however little memory there is)
+        assert got.ok is False and "2 separate regions" in got.facts["disconnected"] and not got.why
+
+
+def test_a_solve_that_could_not_be_made_is_told_and_the_mesh_goes_out(tmp_path, monkeypatch):
+    _pieces(monkeypatch, None)
+    fake, out = _solved_then_judged(tmp_path, monkeypatch, _NoRoom())
+    assert fake.solves == 1, "the executor takes the answer that it was not made, and why"
+    assert out["executor_success"] is True and out["solvability_failed"] is False
+    (row,) = [c for c in out["requirement_caveats"] if c["kind"] == "check_not_made"]
+    assert "out of memory" in row["words"]
+
+
+def test_opus_reads_it_and_may_ask_for_it_again(tmp_path, monkeypatch):
+    from meshpipeline.engineer.session import EngineerSession
+    _pieces(monkeypatch, None)
+    fake = _NoRoom()
+    check, rec = _checks(tmp_path, monkeypatch, "bodyfit", lambda _k: (True, ""), fake), _build(tmp_path, "bodyfit")
+    _mesh_files(Path(rec["mesh_path"]).parent.parent)
+    s = SimpleNamespace(final_check=check, s={"builds": {"b1": rec}}, dir=tmp_path, twice="")
+    for _ in range(2):
+        asyncio.run(EngineerSession._checked_for_delivery(s, "b1"))
+    (row,) = rec["final_check"]
+    assert fake.solves == 1 and row["not_judged"] and "out of memory" in row["words"]
+    asyncio.run(EngineerSession._checked_for_delivery(s, "b1", again=True))
+    assert fake.solves == 2 and len(rec["final_check"]) == 1
+    fake.check_solvability = lambda _ws, metrics=None: (metrics.update(residual=1e-7) or (True, ""))
+    asyncio.run(EngineerSession._checked_for_delivery(s, "b1", again=True))
+    assert rec["final_check"] == [], "made now, and it solves: nothing is left to say"
+
+
+def test_the_mesh_is_marked_safe_before_the_solve_begins(tmp_path, monkeypatch):
+    from meshpipeline.engineer.routes import stands
+    seen: list[str] = []
+    fake = _Solver()
+    solve = fake.check_solvability
+    monkeypatch.setattr(stands, "checked", lambda out: seen.append(Path(out).name))
+    fake.check_solvability = lambda ws, metrics=None: seen.append("solve") or solve(ws, metrics)
+    check, rec = _checks(tmp_path, monkeypatch, "bodyfit", lambda _k: (True, ""), fake), _build(tmp_path, "bodyfit")
+    assert check.before_delivery(rec) == [] and seen == ["b1", "solve"]
 
 
 # ------------------------------------------------------------------ the same solve is never made twice on one mesh
 class _Solver(_Engine):
-    """An engine whose trial solve answers `ok` (None: it could not solve; a number: with that residual)."""
+    """An engine whose trial solve answers `ok` (None: the cells could not be read for it), with that residual."""
 
     def __init__(self, ok=True, residual=1e-7):
         super().__init__()
@@ -327,19 +412,18 @@ def test_a_broken_kept_answer_is_solved_again(tmp_path, monkeypatch, spoil):
     assert fake.solves == 2 and out["executor_success"] is True
 
 
-@pytest.mark.parametrize("ok,residual", [(None, None), (False, None)])
-def test_a_solve_that_could_not_run_is_not_kept(tmp_path, monkeypatch, ok, residual):
-    fake, _out = _solved_then_judged(tmp_path, monkeypatch, _Solver(ok, residual))
+def test_a_refusal_without_a_solve_is_not_kept(tmp_path, monkeypatch):
+    fake, _out = _solved_then_judged(tmp_path, monkeypatch, _Solver(False, None))
     assert fake.solves == 2 and not list((tmp_path / "engineer").glob("trial_solve_*.json"))
 
 
 def test_the_solves_own_settings_are_part_of_what_it_was_made_on(tmp_path, monkeypatch):
-    from meshpipeline.engines.bodyfit import solvability as S
+    from meshpipeline.engines.cfmesh import solvability as S
     _mesh_files(tmp_path)
-    before = DC.solved_on(tmp_path, "bodyfit")
-    assert before and DC.solved_on(tmp_path, "bodyfit") == before != DC.solved_on(tmp_path, "bodyfit", over_limit=True)
+    before = DC.solved_on(tmp_path, "cfmesh")
+    assert before and DC.solved_on(tmp_path, "cfmesh") == before
     monkeypatch.setattr(S, "_MAX_ITERS", 7)
-    assert DC.solved_on(tmp_path, "bodyfit") != before
+    assert DC.solved_on(tmp_path, "cfmesh") != before
 
 
 class _Told:
@@ -359,7 +443,7 @@ class _Told:
 
 @pytest.mark.parametrize("engine,tried", [("bodyfit", True), ("gmsh", False)])
 def test_a_trial_solve_is_told_only_of_a_mesh_it_is_made_on(tmp_path, monkeypatch, engine, tried):
-    """An FEA solid has none: "Trying a solver run on it" stood on the page over a mesh nothing was tried on."""
+    """An FEA solid has none: "Checking that all cells hang together" stood on the page over a mesh nothing was tried on."""
     import meshpipeline.settings.policy as polcfg
     told, fake = _Told(), _Solver(True if tried else None)
     _checks(tmp_path, monkeypatch, engine, lambda _k: (True, ""), fake)          # (every gate of the mesher passes)
@@ -375,8 +459,8 @@ def test_a_trial_solve_is_told_only_of_a_mesh_it_is_made_on(tmp_path, monkeypatc
     monkeypatch.setattr(X, "TrainingLogger", lambda _j: SimpleNamespace(log=lambda *_a, **_k: None))
     monkeypatch.setattr(polcfg, "SOLVABILITY_GATE_ENABLED", True)
     out = asyncio.run(X.node_executor({"job_id": "j", "engine": engine, "openfoam_workspace": str(tmp_path)}))
-    assert out["executor_success"] is True and fake.solves == 1
-    assert ("Trying a solver run on it" in told.lines) is tried, told.lines
+    assert out["executor_success"] is True and fake.solves == int(tried)
+    assert ("Checking that all cells hang together" in told.lines) is tried, told.lines
 
 
 def test_every_mesher_that_solves_says_so_and_no_other():
@@ -392,7 +476,7 @@ def test_every_mesher_that_solves_says_so_and_no_other():
 def test_decide_makes_it_before_the_second_review():
     from meshpipeline.engineer.session import EngineerSession
     src = inspect.getsource(EngineerSession._decide)
-    assert src.index("_checked_for_delivery(best)") < src.index("_run_checker(best)")
+    assert src.index("_checked_for_delivery(best, ") < src.index("_run_checker(best)")
 
 
 # ------------------------------------------------------------------ nothing unmeasured is told as passed

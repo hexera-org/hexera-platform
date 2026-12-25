@@ -258,7 +258,7 @@ class Loop:
         if self.w is None:
             return False
         _note(self.kind, self.w.quiet_s())
-        self.verdict = self.w.stuck()
+        self.verdict = self.w.stuck(computes=True)
         return self.verdict is not None
 
     def done(self) -> None:

@@ -11,7 +11,13 @@ from pathlib import Path
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.contracts.native_time import STALL_WINDOW_S
 from meshpipeline.engines import check_stops
-from meshpipeline.engines.checkmesh_validity import CheckUnfinished, fatal_defects, read_whole, stopped_words
+from meshpipeline.engines.checkmesh_validity import (
+    CheckUnfinished,
+    fatal_defects,
+    read_whole,
+    stopped_words,
+    with_faults,
+)
 from meshpipeline.sandbox.safe_exec import run_guarded
 
 logger = logging.getLogger(__name__)
@@ -61,7 +67,7 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
             try:
                 measured = json.loads(cached.read_text())
                 if isinstance(measured, dict) and measured:
-                    return measured
+                    return with_faults(measured)
             except (OSError, ValueError):
                 logger.warning("mesh_quality.json unreadable; measuring locally instead")
     reason = scan_case_dicts(ws)

@@ -6372,6 +6372,21 @@
   "roots": []
  },
  {
+  "context": "application/taken_up.py::say::note#1|ExecutionEventPublisher|execution-owned|application/taken_up.py::execution_publisher",
+  "path": "application/taken_up.py",
+  "qualname": "say",
+  "semantic": "note",
+  "method": "anote",
+  "ordinal": 1,
+  "receiver": "execution_publisher(job_id, agent=stage or None)",
+  "authority": "ExecutionEventPublisher",
+  "lifecycle": "execution-owned",
+  "gated_required": true,
+  "roots": [
+   "application/taken_up.py::execution_publisher"
+  ]
+ },
+ {
   "context": "application/terminal_finalize.py::finalize_crash::error#1|NotAPublisher|not-a-publisher|application/terminal_finalize.py::callers of finalize_crash()",
   "path": "application/terminal_finalize.py",
   "qualname": "finalize_crash",
@@ -7629,6 +7644,32 @@
   "roots": []
  },
  {
+  "context": "contracts/last_words.py::said::search#1|NotAPublisher|not-a-publisher|",
+  "path": "contracts/last_words.py",
+  "qualname": "said",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "_CRASH",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "contracts/last_words.py::said::search#2|NotAPublisher|not-a-publisher|",
+  "path": "contracts/last_words.py",
+  "qualname": "said",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 2,
+  "receiver": "_CURRENT",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
   "context": "contracts/mesh_progress.py::publishing_sink._publish_stage::mesh_stage#1|ExecutionEventPublisher|execution-owned|contracts/mesh_progress.py::parameter",
   "path": "contracts/mesh_progress.py",
   "qualname": "publishing_sink._publish_stage",
@@ -8531,6 +8572,19 @@
   "method": "check",
   "ordinal": 1,
   "receiver": "CNT",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engines/bodyfit/solvability.py::check_solvability::check#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/bodyfit/solvability.py",
+  "qualname": "check_solvability",
+  "semantic": "check",
+  "method": "check",
+  "ordinal": 1,
+  "receiver": "one_piece",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
   "gated_required": false,
@@ -11069,6 +11123,19 @@
   "roots": []
  },
  {
+  "context": "engines/snappy/solvability.py::check_solvability::check#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/snappy/solvability.py",
+  "qualname": "check_solvability",
+  "semantic": "check",
+  "method": "check",
+  "ordinal": 1,
+  "receiver": "one_piece",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
   "context": "engines/snappy/stages.py::_worst_square::search#1|NotAPublisher|not-a-publisher|",
   "path": "engines/snappy/stages.py",
   "qualname": "_worst_square",
@@ -11271,6 +11338,19 @@
   "method": "search",
   "ordinal": 1,
   "receiver": "re",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "engines/solve_job.py::solve::check#1|NotAPublisher|not-a-publisher|",
+  "path": "engines/solve_job.py",
+  "qualname": "solve",
+  "semantic": "check",
+  "method": "check",
+  "ordinal": 1,
+  "receiver": "one_piece",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
   "gated_required": false,
@@ -11956,6 +12036,19 @@
   "method": "error",
   "ordinal": 1,
   "receiver": "logger",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
+  "context": "runtime/mesh_runner.py::_broke::error#1|NotAPublisher|not-a-publisher|",
+  "path": "runtime/mesh_runner.py",
+  "qualname": "_broke",
+  "semantic": "error",
+  "method": "error",
+  "ordinal": 1,
+  "receiver": "logging.getLogger(__name__)",
   "authority": "NotAPublisher",
   "lifecycle": "not-a-publisher",
   "gated_required": false,

@@ -119,7 +119,7 @@ def test_a_wrap_stage_whose_program_keeps_writing_is_not_cut_past_the_wrap_windo
         (work / "skin.log").write_text("x" * (i + 1))           # the inner program's log growing: a token
     t, clock, sleep = _fake_time(0.9 * PW.LONGEST_WINDOW_S, grow)
     t0 = t[0]
-    done = WS.run_step(_child(0.5), "wrap", log_path=tmp_path / "log.stage", outputs=[work], clock=clock, sleep=sleep,
+    done = WS.run_step(_child(6), "wrap", log_path=tmp_path / "log.stage", outputs=[work], clock=clock, sleep=sleep,
                        window_s=PW.LONGEST_WINDOW_S, idle=False, memory=lambda: None, poll_s=0.0)
     assert done.returncode == 0 and t[0] - t0 > 2 * PW.STAGE_KINDS["wrap"].window_s
 

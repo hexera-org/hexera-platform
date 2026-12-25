@@ -600,8 +600,7 @@ def _describe(cause: object, facts: Mapping | None = None, *,
         what = str(f.get("reason") or "The mesh came out a different size from your part.").strip()
         return (what if what.endswith(".") else what + "."), GO_AGAIN
     if c is FailureCause.NOT_SOLVABLE:
-        return ("A trial solve on the mesh did not converge, so a flow solver would not run on "
-                "it.", GO_AGAIN)
+        return ("Some cells of the mesh lie in a piece of their own, so no flow reaches them.", GO_AGAIN)
     if c is FailureCause.REGION_SPLIT:
         return ("The parts of the assembly did not come out as separate meshes that meet "
                 "cleanly.",

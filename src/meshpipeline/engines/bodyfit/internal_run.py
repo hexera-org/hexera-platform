@@ -18,6 +18,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engines import region_size as RS
 from meshpipeline.engines.bodyfit import count_again as CNT
 from meshpipeline.engines.bodyfit import wall_told as WT
@@ -208,13 +209,20 @@ def _reaches(sub: Path, spec: dict, rows: list[dict]) -> bool:
         return True
     lo, hi = V.min(axis=0), V.max(axis=0)
     for r in rows:
-        if r.get("how") == SF.AS_IS:
-            continue
         at = [*((p[:3], SF.reach(spec, p)) for p in r.get("places") or []), *((b[:3], b[3]) for b in r.get("balls") or []),
               *(((np.add(b[:3], b[3:6]) / 2).tolist(), np.subtract(b[3:6], b[:3]) / 2) for b in r.get("boxes") or [])]
         if r.get("faces") or not at or any(((np.asarray(c) + far >= lo) & (np.asarray(c) - far <= hi)).all() for c, far in at):
             return True
     return False
+
+
+def _most_changed(rows: list[dict]) -> list[dict]:
+    """One row for each layer fix, of the space it changed the most columns in: a fix is given to every space and lies in one."""
+    best: dict = {}
+    for r in rows:
+        if r.get("id") not in best or int(r.get("columns") or 0) > int(best[r.get("id")].get("columns") or 0):
+            best[r.get("id")] = r
+    return list(best.values())
 
 
 def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict:
@@ -239,6 +247,7 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
     log_lines: list[str] = [f"[bodyfit] {len(spaces)} separate spaces, each meshed on its own and put side by side"]
     subs: list[Path] = []
     failed, stop, memory = "", {}, {}
+    stood: list[dict] = []
     from meshpipeline.engines.bodyfit import spot_fill as SF
     new = _new_since_all_made(ws, spec)
     for k, (sp, w) in enumerate(zip(spaces, weights, strict=True), start=1):
@@ -261,10 +270,13 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
                  **({"surface": told} if (told := WT.kept(rec.get("surface"))) else {})}
         record["spaces"].append(entry)
         record["routes"] += [{**r, "space": k} for r in rec.get("routes") or [] if isinstance(r, dict)]
-        if rec.get("spot"):
+        record["layer_shapes"] = _most_changed([*(record.get("layer_shapes") or []), *(rec.get("layer_shapes") or [])])
+        if FX.stands(rec.get("spot")):
+            stood.append({**rec["spot"], "space": k, "openings": names})        # (its mesh is whole: the others are made too)
+        elif rec.get("spot"):
             # (the engineer fixes this one; the spaces made before it are on hand for the build that goes on)
             record["spot"] = {**rec["spot"], "space": k, "openings": names}
-            record["layer_shapes"], record["kept"] = rec.get("layer_shapes") or [], rec.get("kept") or []
+            record["kept"] = rec.get("kept") or []
             failed = f"space {k} ({', '.join(names)}) stopped at the {rec['spot']['kind']}: {rec['spot']['why']}"
             break
         if int(out.get("rc") or 0) != 0 or not (sub / "constant" / "polyMesh" / "owner").exists():
@@ -304,11 +316,12 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
             SF._stop(ws, spec, record, "spaces", failed, [], log_lines)
     if not failed:
         q = R._check(ws, bashrc=bashrc)
-        # (a check a space misses was a stop of that space, and Opus kept it so: only what no space missed is new here)
-        kept_so = (spec.get(SF.FIXES) or [{}])[-1].get("how") == SF.AS_IS or any(missed(r) for r in record["routes"])
-        if q.get("fatal") or (missed(q) and not kept_so):
+        if q.get("fatal") or missed(q):
             SF._bad_cells(ws, spec, record, {"fatal": q.get("fatal"), "route": "spaces", "quality": q}, log_lines)
-            failed, q = f"the {len(subs)} spaces put side by side: {record['spot']['why']}", {}
+            if not FX.stands(record["spot"]):
+                failed, q = f"the {len(subs)} spaces put side by side: {record['spot']['why']}", {}
+            elif len(stood) == 1 and stood[0]["count"] == record["spot"]["count"]:
+                record["spot"] = stood[0]               # (all of it lies in one space, whose own stop knows its layers too)
     if len(subs) == len(spaces) and record.get("spot"):
         record["spot"]["kept"] = ["wall", "the mesh of every space"]
         (ws / SPACES_MADE).write_text(json.dumps([r.get("id") for r in spec.get(SF.FIXES) or []]))
@@ -332,7 +345,7 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
         (ws / PASSAGES_FILE).write_text(json.dumps({"runs": [], "spaces": len(routes), "by": "bodyfit",
                                                     "openings": [e["openings"] for e in record["spaces"]]}))
         record["built"] = {"route": route, "cells": q.get("cells")}
-        for sub in subs:
+        for sub in subs if not record.get("spot") else ():      # (a build that goes on from the stop puts them side by side again)
             shutil.rmtree(sub / "constant", ignore_errors=True)
     else:
         log_lines.append(f"[bodyfit] {failed}")
@@ -471,8 +484,9 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
         if spot_built is not None:
             built = {"route": spot_built["route"], "why": "the way the plan asked, built once"}
             record["pick"] = {**built, "rule": RULE_ROUTES}
-            shutil.rmtree(ws / HX.CORE_DIR, ignore_errors=True)
-            (ws / HX.JOIN_FILE).unlink(missing_ok=True)
+            if not record.get("spot"):          # (a build with a stop keeps its cubes: the next one goes on from them)
+                shutil.rmtree(ws / HX.CORE_DIR, ignore_errors=True)
+                (ws / HX.JOIN_FILE).unlink(missing_ok=True)
     else:
         log_lines.append(f"[bodyfit] fluid surface: {surf.get('why') or 'failed'}")
     q: dict = {}

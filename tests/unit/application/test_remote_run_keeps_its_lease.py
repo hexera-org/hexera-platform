@@ -11,6 +11,7 @@ run; a run already sending its result back is never stopped; and a new owner ado
 earlier generation started instead of meshing again."""
 from __future__ import annotations
 
+import json
 import os
 import threading
 from pathlib import Path
@@ -205,21 +206,23 @@ def test_the_exchange_says_whether_a_run_is_still_there():
     key = "a" * 64
 
     class _B:
-        def __init__(self, result: bool, beacon_age_s: float | None) -> None:
+        def __init__(self, result: dict | None, beacon_age_s: float | None) -> None:
             self.result, self.age = result, beacon_age_s
 
-        def blob(self, _k):
-            return SimpleNamespace(exists=lambda: self.result)
-
-        def get_blob(self, _k):
+        def get_blob(self, k):
+            if k.endswith("result.json"):
+                said = self.result
+                return None if said is None else SimpleNamespace(download_as_bytes=lambda: json.dumps(said).encode())
             if self.age is None:
                 return None
             return SimpleNamespace(updated=dt.datetime.fromtimestamp(10_000.0 - self.age, tz=dt.UTC))
 
-    assert crc.remote_state(key, bucket=_B(True, None), now=10_000.0) == "result"
-    assert crc.remote_state(key, bucket=_B(False, 60.0), now=10_000.0) == "running"
-    assert crc.remote_state(key, bucket=_B(False, crc.WAIT_STALL_S + 1), now=10_000.0) is None
-    assert crc.remote_state(key, bucket=_B(False, None), now=10_000.0) is None
+    assert crc.remote_state(key, bucket=_B({"rc": 0}, None), now=10_000.0) == "result"
+    assert crc.remote_state(key, bucket=_B({"rc": 137}, None), now=10_000.0) == "failed"
+    assert crc.remote_state(key, bucket=_B({"rc": 0, "timed_out": True}, None), now=10_000.0) == "failed"
+    assert crc.remote_state(key, bucket=_B(None, 60.0), now=10_000.0) == "running"
+    assert crc.remote_state(key, bucket=_B(None, crc.WAIT_STALL_S + 1), now=10_000.0) is None
+    assert crc.remote_state(key, bucket=_B(None, None), now=10_000.0) is None
 
 
 # ------------------------------------------------------------------ the new owner adopts the run
@@ -251,7 +254,8 @@ def new_owner(monkeypatch, tmp_path):
     monkeypatch.setattr(claims, "claim", lambda **kw: claims.ClaimOutcome(
         claims.ClaimResult.acquired, claims.operation_key("job", 2, kw["semantic_operation"]),
         claims.Disposition.claimed))
-    monkeypatch.setattr(claims, "earlier_runs", lambda **kw: seen.setdefault("asked", kw) and ["gen1key"])
+    monkeypatch.setattr(claims, "earlier_runs", lambda **kw: seen.setdefault("asked", kw) and seen["runs"])
+    seen["runs"] = [("gen1key", "native_mesh_submission:attempt_1")]
     monkeypatch.setattr(claims, "mark_accepted", lambda **kw: seen["accepted"].append(kw))
     monkeypatch.setattr(claims, "still_owned", lambda **kw: True)
     ws = tmp_path / "attempt_1"
@@ -268,8 +272,52 @@ def test_a_new_owner_collects_the_mesh_still_running_instead_of_meshing_again(ne
     assert provider.collected == ["gen1key"] and provider.ran == []
     assert out["adopted_from"] == "gen1key"
     assert seen["accepted"] and seen["accepted"][0]["provider_reference"] == "adopted:gen1key"
-    # the same run: same job, operation, payload and engine, an earlier generation
+    # the same run: same job, payload and engine, an earlier generation
     assert seen["asked"]["execution_generation"] == 2 and seen["asked"]["engine"] == "gmsh"
+
+
+@pytest.mark.parametrize(("state", "operation", "adopted"), [
+    ("result", "native_mesh_submission:attempt_1:pass_2:on_c2d-standard-32", True),
+    ("running", "native_mesh_submission:attempt_1:pass_2:on_c2d-standard-32", True),
+    # one that failed answers for this run only when it was this very one: another machine may get through
+    ("failed", "native_mesh_submission:attempt_1", True),
+    ("failed", "native_mesh_submission:attempt_1:on_n2-highmem-8", False)])
+def test_what_was_meshed_counts_and_not_the_machine_or_the_try(new_owner, state, operation, adopted):
+    from meshpipeline.application.native_submission import ClaimingMeshExecutor
+    ws, seen = new_owner
+    seen["runs"] = [("gen1key", operation)]
+    provider = _Provider({"gen1key": state})
+    ClaimingMeshExecutor(provider).run(ws, engine="snappy", timeout=60)
+    assert (provider.collected == ["gen1key"], bool(provider.ran)) == (adopted, not adopted)
+
+
+def test_which_differences_between_two_cases_matter_and_which_do_not(tmp_path):
+    """MAY DIFFER: the machine it is sent to and why, which try it is, the moment a CAD file was written, the folder it lies in.
+    MUST BE THE SAME: every other byte - the part, the plan, the sizes, a file more or less."""
+    import shutil
+
+    from meshpipeline.application.native_submission import workspace_digest
+    a = tmp_path / "generation_1" / "attempt_1" / "case"
+    (a / "system").mkdir(parents=True)
+    step = "ISO-10303-21;\nHEADER;\nFILE_NAME('part','{t}',(''),(''),'','','');\nENDSEC;\nDATA;\n#1=POINT({x});\n"
+    files = {"part.step": step.format(t="2026-12-24T01:09:00", x=1), "system/snappyHexMeshDict": "maxCells 8000000;",
+             "mesh_machine.json": '{"machine": "c2d-standard-32", "why": "speed"}', ".native_pass": "1"}
+    for name, text in files.items():
+        (a / name).write_text(text)
+    same = workspace_digest(a)
+
+    def with_(name: str, text: str | None) -> str:
+        b = tmp_path / "other" / "case"
+        shutil.rmtree(b, ignore_errors=True)
+        shutil.copytree(a, b)
+        (b / name).unlink(missing_ok=True) if text is None else (b / name).write_text(text)
+        return workspace_digest(b)
+    for name, text in (("mesh_machine.json", '{"machine": "n2-highmem-8"}'), ("mesh_machine.json", None), (".native_pass", "2"),
+                       ("part.step", step.format(t="2026-12-24T02:08:00", x=1))):
+        assert with_(name, text) == same, f"{name} says nothing of the mesh"
+    for name, text in (("system/snappyHexMeshDict", "maxCells 9000000;"), ("part.step", step.format(t="2026-12-24T01:09:00", x=2)),
+                       ("system/snappyHexMeshDict", None), ("system/more", "")):
+        assert with_(name, text) != same, f"{name} changes what is meshed"
 
 
 def test_the_same_shape_staged_again_is_the_same_payload(tmp_path):

@@ -55,7 +55,8 @@ RUN_UNCOLLECTED_TAG = "[CLOUD_RUN_RESULT_UNCOLLECTED]"
 #: its number with every run (MESH_CONTRACT_ENV); a mesh job that speaks another does not mesh: it
 #: answers with a PLATFORM_UPDATING result, and the worker waits and submits again
 #: (application/platform_contract has the API <-> worker half, 25 Oct).
-MESH_EXCHANGE_VERSION = 2
+#: 3: a case names its big files (engines/bucket_files.HELD_FILE), and the mesh job brings them.
+MESH_EXCHANGE_VERSION = 3
 MESH_CONTRACT_ENV = "HEXERA_MESH_CONTRACT"
 #: The gzip level of the payload's archive (the returned workspace is packed on every core of the
 #: mesher, engines/bucket_files.bundle_chunks). Not the tarfile default of 9: on a 3.5 M-cell car's ASCII polyMesh + volume VTK (1.08 GB), level 9 took
@@ -278,7 +279,7 @@ def abandonment_watch(check: Callable[[], str | None] | None) -> Iterator[None]:
 
 #: THE JOB A BIG-MACHINE VM IS HELD FOR (RUN-4): bound by the submission authority (application/
 #: native_submission) around every provider call, read by the VM route. A job keeps ONE VM per machine
-#: type for as long as its meshing run holds it (hold_job_machines) - a remesh, a step up's return or a rerun
+#: type for as long as its meshing run needs it (hold_job_machines) - a remesh, a step up's return or a rerun
 #: takes the VM that is already up instead of booting another and pulling the image again - and the job's end
 #: releases it (release_job_machines). Unbound ("") means no holder: the VM ends with its run, as before.
 _vm_holder: ContextVar[str] = ContextVar("mesh_vm_holder", default="")
@@ -301,37 +302,108 @@ def vm_holder() -> str:
 VM_HOLD_RENEW_S = 60
 
 
+class _Held:
+    """Whether the run needs the machine it holds: a mesh step is on it, or one is due (machine_due)."""
+
+    def __init__(self, due: bool) -> None:
+        import threading
+        self.due, self.on = due, 0
+        self.lock, self.changed, self.over = threading.Lock(), threading.Event(), False
+
+    @property
+    def needed(self) -> bool:
+        return self.due or self.on > 0
+
+    def set(self, *, due: bool | None = None, on: int = 0) -> bool:
+        """What it was due before."""
+        with self.lock:
+            was, needed = self.due, self.needed
+            self.due, self.on = self.due if due is None else due, self.on + on
+            if self.needed != needed:
+                self.changed.set()
+        return was
+
+
+_held: ContextVar[_Held | None] = ContextVar("mesh_machines_held", default=None)
+
+
+def machine_due(due: bool) -> bool:
+    """WHAT THE RUN DOES NEXT NEEDS ITS MACHINE, OR NOT AS FAR AS IS KNOWN (RUN-4). Due: the first mesh step of a run, a build
+    on its way, and the measuring and trial solve of a mesh that is built. Not due: a build that failed and is Opus's to
+    mend, a mesh whose checks are done, a wait for Opus. The machine then stands for its normal idle time (gce_vm.WARM_IDLE_S)
+    and ends itself. What it was before."""
+    held = _held.get()
+    return held is not None and held.set(due=due)
+
+
 @contextmanager
-def hold_job_machines(job_id: Any, *, every_s: float = VM_HOLD_RENEW_S) -> Iterator[None]:
-    """THE MESHING RUN'S LOCK ON ITS VMS (RUN-4): while the job's graph runs - every remesh, rerun, step and
-    retry of it - its hold is renewed every `every_s`, so a VM it holds stays up between its runs however long
-    the builder takes, and is never deleted for being idle. A thread, not a task: a step that holds the event
-    loop must not cost the job its VM. When the run stops renewing (it ended, or its worker died) the VM ends
-    itself once the hold is stale (gce_vm.HOLD_STALE_S); the job's end releases it at once
-    (release_job_machines)."""
+def _on_the_machine() -> Iterator[None]:
+    """A run is on a machine: it is needed until that run is back, whatever is due after it."""
+    held = _held.get()
+    if held is not None:
+        held.set(on=1)
+    try:
+        yield
+    finally:
+        if held is not None:
+            held.set(on=-1)
+
+
+@contextmanager
+def hold_job_machines(job_id: Any, *, due: bool = True, every_s: float = VM_HOLD_RENEW_S) -> Iterator[None]:
+    """THE MESHING RUN'S LOCK ON ITS VMS (RUN-4): while the job's graph runs and needs its machine (machine_due: from the start
+    until its first mesh step, during each one, and until the mesh is measured and solved on), its hold is renewed every
+    `every_s`, so the VM stays up however long a step takes. Not needed, the hold is written once more and left: the VM ends
+    itself gce_vm.WARM_IDLE_S later, the one idle time every ready machine has, unless a step comes before that. The same
+    when the worker dies. The job's end releases it at once (release_job_machines). A thread, not a task: a step that holds
+    the event loop must not cost the job its VM. `due`: False for a run that builds no mesh."""
     import threading
 
     renew = getattr(_executor, "renew_job", None)
     if renew is None or not job_id:
         yield
         return
-    stop = threading.Event()
+    held = _Held(due)
 
     def _keep() -> None:
-        while not stop.wait(every_s):
+        wrote: bool | None = None
+        while True:
+            held.changed.wait(every_s)
+            if held.over:
+                return
+            held.changed.clear()
+            needed = held.needed
+            if not needed and wrote is False:
+                continue
             try:
-                renew(str(job_id))
+                renew(str(job_id), due=needed)
+                wrote = needed
             except Exception as exc:  # noqa: BLE001 - a missed renewal is retried; the hold outlasts several
                 logger.warning("the hold on job %s's machines was not renewed (%s)", job_id, type(exc).__name__)
 
     keeper = threading.Thread(target=_keep, name=f"vm-hold-{job_id}", daemon=True)
     keeper.start()
+    token = _held.set(held)
     try:
         yield
     finally:
-        stop.set()
+        _held.reset(token)
+        held.over = True
+        held.changed.set()
         # a renewal in flight finishes before the run goes on to release the hold, or it would write it back
         keeper.join(timeout=60)
+
+
+def release_job_results(job_id: Any) -> None:
+    """The job is over: what its runs left on the way home is deleted. Until then it stays, whatever became of the worker that
+    fetched it. Best effort, never raises: the exchange's own lifecycle takes what is left."""
+    release = getattr(_executor, "release_results", None)
+    if release is None or not job_id:
+        return
+    try:
+        release(str(job_id))
+    except Exception as exc:  # noqa: BLE001 - tidying, after the run
+        logger.warning("the results of job %s were not cleared (%s)", job_id, type(exc).__name__)
 
 
 def release_job_machines(job_id: Any) -> None:
@@ -697,7 +769,7 @@ def run_mesh(workspace: Any, *, engine: str, timeout: int) -> dict:
     try:
         # NATIVE TIME, not model time: the builder loops' budgets stand still while this runs
         from meshpipeline.contracts import progress_clock
-        with progress_clock.native_run():
+        with progress_clock.native_run(), _on_the_machine():
             _taken_over()
             result = _executor.run(workspace, engine=engine, timeout=timeout)
     except BaseException as exc:

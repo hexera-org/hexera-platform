@@ -128,7 +128,7 @@ def _stopped(job_id: str, build: dict, folder: Path, out: Path, spot: dict, step
                          {"dir": [round(float(v), 5) for v in way], "up": [round(float(v), 5) for v in up]})
         made.update({"stop": got} if got else {})
     whole = next((p for p in (out / "case" / "constant" / "polyMesh", out / "mesh.msh") if p.exists()), None) \
-        if spot.get("finished_mesh_kept") or spot.get("mesh_stands") else None
+        if spot.get("finished_mesh_kept") else None
     if whole is None and (wall := SP.wall_of(out, spot, step)) is not None and len(wall[1]):
         made["surface"] = SV.wall(*wall)
     kept = SV.store_views(job_id, bid, made, views) if made else {}

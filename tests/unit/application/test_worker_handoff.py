@@ -15,7 +15,6 @@ import pytest
 
 from meshpipeline.application import worker_handoff
 from meshpipeline.application.worker_handoff import (
-    HANDOFF_NOTE,
     WorkerDraining,
     hand_back,
     run_unless_draining,
@@ -280,9 +279,8 @@ async def test_the_job_is_released_and_put_back_on_the_queue(world):
     assert launcher.launched == [(str(own.job_id), _Jobs.PAYLOAD)]
     # a planned move is not a crash: it must not count toward the poison-job redelivery cap
     assert guard.forgiven == [str(own.job_id)]
-    # ...and the user is told, in plain words, that it moved and needs nothing from them
-    assert said == [(str(own.job_id), HANDOFF_NOTE, "handoff:g2")]
-    assert "run it again" not in HANDOFF_NOTE
+    # ...and the user reads one line, said by the worker that takes the run up: only that one knows from where it goes on
+    assert said == []
 
 
 async def test_a_job_cancelled_meanwhile_is_not_put_back_and_nothing_is_promised(world):

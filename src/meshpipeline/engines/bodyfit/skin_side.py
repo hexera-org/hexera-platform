@@ -71,7 +71,10 @@ def keep_off(gmsh, field: int | None, X: np.ndarray, T: np.ndarray, rec: dict) -
     if not len(on):
         return field
     tets = np.concatenate([_slabs(X[on]), np.full((len(on), 1, 4), NO_POINT)], axis=1)
-    lo, hi = X[np.unique(T)].min(axis=0), X[np.unique(T)].max(axis=0)
+    # EVERY PLACE OF THE MODEL IS IN THE VIEW: where it has nothing gmsh reads size 0, the smallest cell there is, and the far field round
+    # a body is many bodies away from its skin (a plain block's air stood still at the second side of its box)
+    box, P = np.asarray(gmsh.model.getBoundingBox(-1, -1), float).reshape(2, 3), X[np.unique(T)]
+    lo, hi = np.minimum(box[0], P.min(axis=0)), np.maximum(box[1], P.max(axis=0))
     pad = float((hi - lo).max())
     lo, hi = lo - pad, hi + pad
     # (gmsh looks among a view's tetrahedra first and then among its hexahedra: one round everything answers for the rest)

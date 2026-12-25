@@ -368,6 +368,14 @@ def test_inside_a_mesh_that_misses_a_check_stops_there_and_the_mesh_stays(tmp_pa
     assert (tmp_path / "constant" / "polyMesh" / "owner").read_text() == "iP"
 
 
+@pytest.mark.parametrize("name, whole", [("Max skewness", True), ("Boundary openness (1e-3 0 0) possible hole", False)])
+def test_inside_a_check_about_shape_alone_leaves_a_finished_mesh_and_no_other_does(tmp_path, monkeypatch, name, whole):
+    from meshpipeline.contracts import fix_spot as FX
+    IR, started, spec = _internal_case(tmp_path, monkeypatch, {"iP": {**_ok(failed=1), "failed_check_names": [name]}})
+    out = IR.run(tmp_path, spec, bashrc="")
+    assert (out["rc"] == 0) is whole is FX.stands(out["bodyfit"]["spot"]) and started == ["iP"] and name in out["bodyfit"]["spot"]["why"]
+
+
 def _stall():
     from meshpipeline.sandbox.safe_exec import StalledExpired
     return StalledExpired(["iP"], 60, silence_s=900.0, ran_s=1000.0)

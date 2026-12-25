@@ -687,8 +687,8 @@ def summary(pl: Plan, prep, checked: dict, sc: dict, held: dict | None = None) -
 
 
 def write(ws: Path | str, mesh, controls: list[dict] | None, *, groups: dict | None = None, units: str = "m",
-          source: str = "", mm_per_unit: float = 1000.0, unv: bool = False) -> dict:
-    """mesh.inp, mesh.bdf, mesh.cdb and mesh.msh (mesh.unv too with `unv`) of an assembly into `ws`, all from one prepared
+          source: str = "", mm_per_unit: float = 1000.0, unv: bool = False, others: bool = True) -> dict:
+    """mesh.inp, mesh.bdf, mesh.cdb (`others`) and mesh.msh (mesh.unv too with `unv`) of an assembly into `ws`, all from one prepared
     mesh (fea_assembly_deck: every part its own set and property, every face Part_k_Face_j, the joints as the plan says,
     the engineer's groups; fea_assembly_msh for gmsh's formats). Returns {"deck", "exports", "assembly", "msh"}. Raises
     when the mesh cannot be written as an assembly (the caller keeps its own files); gmsh's files alone failing is
@@ -700,14 +700,14 @@ def write(ws: Path | str, mesh, controls: list[dict] | None, *, groups: dict | N
     prep, sc, loose = prepared(mesh, pl)
     named = assembly_groups(prep, groups) or None
     written = AD.write_all(ws, prep, units=units, source=source,
-                           connection="contact" if sc.get("mode") == "contact" else "bonded", groups=named)
+                           connection="contact" if sc.get("mode") == "contact" else "bonded", groups=named, others=others)
     try:
         msh = AM.write(Path(ws) / "mesh.msh", prep, groups=named, loose=loose, unv=Path(ws) / "mesh.unv" if unv else None)
     except Exception as exc:  # noqa: BLE001 - the solver files stand; the caller says which mesh its .msh is
         msh = {"error": f"{type(exc).__name__}: {exc}"[:300]}
     checked = open_check(prep)
     held = joined(mesh, pl, prep, checked)
-    return {"deck": written["deck"], "exports": {"nastran": written["nastran"], "ansys": written["ansys"]},
+    return {"deck": written["deck"], "exports": {k: written[k] for k in ("nastran", "ansys") if k in written},
             "assembly": summary(pl, prep, checked, sc, held), "msh": msh}
 
 

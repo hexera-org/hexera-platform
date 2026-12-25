@@ -106,6 +106,8 @@ def _measure(ws: Path, bashrc: str, out: dict, timing: dict) -> None:
         logger.warning("checkMesh after meshing did not finish", exc_info=True)
         (ws / "mesh_quality.json").unlink(missing_ok=True)
         out["not_checked"] = str(exc) or type(exc).__name__
+        if (ran_out := next((e for e in (exc, exc.__cause__) if getattr(e, "out_of_memory", False)), None)) is not None:
+            out["check_ran_out_gib"] = float(getattr(ran_out, "used_gib", 0.0) or 0.0)
 
 
 def run_snappy(workspace, *, context=None, bashrc: str = _DEFAULT_BASHRC,
@@ -225,6 +227,7 @@ MESHER = "snappyHexMesh"
 
 def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                       timeout: int = 1800) -> dict:
+    from meshpipeline.contracts import mesh_machine as MM
     from meshpipeline.contracts.execution_guard import BuildStopped
     from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE
     from meshpipeline.contracts.native_time import STALL_WINDOW_S
@@ -241,7 +244,7 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
     start, areas = str(plan.get("from") or ""), list(plan.get("areas") or [])
     stage_words = ""
     if start == ST.FINISHED:
-        if not ST.finished_back(ws):
+        if not ST.finished_back(ws, lies_there=bool(plan.get(ST.LIES_THERE))):
             stage_words, start = "the finished mesh of the build before was not here, so this one was made from the start", ""
     elif start:
         _r = ST.put_back(ws, start)
@@ -382,12 +385,12 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
                                       missing=[p for p, there in stopped.outputs_present.items() if not there])
             # (what is left where a mesh lies is a background box or half a mesh; the good stages are kept beside it)
             shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
-        elif start == ST.FINISHED:
+        elif start == ST.FINISHED and not plan.get(ST.LIES_THERE):
             _was = ST.record_of(ws)
             fault, before = str(_was.get("fault") or ""), int(_was.get("skewed_before_layers") or 0)
         elif fatal or skewed:
             fault, before = ST.at_fault(ws, lambda c, l: _sh(c, l, name=ST.CHECK, authoritative=False).ok, fatal=fatal,
-                                        skewed=skewed, last=(whole or skipped)[-1])
+                                        skewed=skewed, last=str(plan.get(ST.LIES_THERE) or (whole or skipped)[-1]))
         # (kept whatever came of the run: a fix after this one, or after the reviewer's look, goes on from them)
         out["stages_kept"] = ST.pack(ws, ranks=nproc, fault=fault, skewed_before_layers=before)
         if fault:
@@ -396,6 +399,13 @@ def _run_snappy_local(workspace, *, bashrc: str = _DEFAULT_BASHRC,
             # (the same run on a bigger machine starts from here: contracts/native_time.run_off_the_wall)
             last = out["stages_kept"][-1]
             out["goes_on_from"] = {"file": ST.PLAN, "plan": {**plan, "from": last}, "words": f"it went on from its {last} mesh"}
+        elif made and "check_ran_out_gib" in out and MM.step_up(MM.read(ws)) is not None:
+            # THE MESH IS MADE, AND ONLY ITS CHECK DID NOT FIT THIS MACHINE: checked on a bigger one, nothing made again. On
+            # the largest there is it is told (not_checked), with the number
+            out.update(out_of_memory=True, used_gib=out["check_ran_out_gib"], goes_on_from={
+                "file": ST.PLAN, "plan": {
+                    "areas": areas, "from": ST.FINISHED, ST.LIES_THERE: str(plan.get(ST.LIES_THERE) or (whole or skipped)[-1])},
+                "words": "it went on from the finished mesh, which was still to be checked"})
         timing["keep_stages_s"] = round(_time.monotonic() - t_k, 1)
         if stage_words:
             out["stage_words"] = stage_words

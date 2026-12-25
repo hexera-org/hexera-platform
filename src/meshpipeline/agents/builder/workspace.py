@@ -157,9 +157,13 @@ def _write_workspace_context_files(
 # so engine bundles never import meshpipeline.agents.*).
 
 
+def attempt_folder(job_id: str, attempt_num: int, generation: int = 0) -> Path:
+    return rtcfg.WORKSPACE_BASE / job_id / f"generation_{int(generation)}" / f"attempt_{attempt_num}"
+
+
 def _setup_workspace(job_id: str, attempt_num: int, engine: str = "",
                      generation: int = 0) -> Path:
-    workspace = rtcfg.WORKSPACE_BASE / job_id / f"generation_{int(generation)}" / f"attempt_{attempt_num}"
+    workspace = attempt_folder(job_id, attempt_num, generation)
     workspace.mkdir(parents=True, exist_ok=True)
     from meshpipeline.engines.registry import get_spec
     get_spec(engine).scaffold_workspace(workspace)

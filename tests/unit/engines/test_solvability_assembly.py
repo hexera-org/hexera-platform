@@ -9,7 +9,6 @@ import pytest
 import scipy.sparse as sp
 
 from meshpipeline.engines.cfmesh import solvability as CF
-from meshpipeline.engines.snappy import solvability as SN
 
 
 def _reference(owner, neigh, n_cells):
@@ -29,7 +28,7 @@ def _random_graph(seed, n_cells=60, n_faces=150):
     return owner[keep], neigh[keep]
 
 
-@pytest.mark.parametrize("mod", [CF, SN], ids=["cfmesh", "snappy"])
+@pytest.mark.parametrize("mod", [CF], ids=["cfmesh"])
 @pytest.mark.parametrize("seed", [0, 1, 2])
 def test_csr_assembly_equals_the_lil_pinned_operator(mod, seed):
     owner, neigh = _random_graph(seed)
@@ -40,7 +39,7 @@ def test_csr_assembly_equals_the_lil_pinned_operator(mod, seed):
     assert L.indices.dtype == np.int32
 
 
-@pytest.mark.parametrize("mod", [CF, SN], ids=["cfmesh", "snappy"])
+@pytest.mark.parametrize("mod", [CF], ids=["cfmesh"])
 def test_duplicate_faces_between_two_cells_sum_like_before(mod):
     owner = np.array([0, 1, 1, 2]); neigh = np.array([1, 2, 2, 3])   # cells 1-2 share two faces
     L = mod._assemble_pinned_laplacian(owner, neigh, 4)
@@ -49,7 +48,7 @@ def test_duplicate_faces_between_two_cells_sum_like_before(mod):
     assert L[1, 2] == -2.0 and L[1, 1] == 3.0
 
 
-@pytest.mark.parametrize("mod", [CF, SN], ids=["cfmesh", "snappy"])
+@pytest.mark.parametrize("mod", [CF], ids=["cfmesh"])
 def test_reference_cell_is_pinned(mod):
     owner, neigh = _random_graph(7)
     L = mod._assemble_pinned_laplacian(owner, neigh, 60).toarray()
@@ -58,7 +57,7 @@ def test_reference_cell_is_pinned(mod):
     assert np.allclose(L, L.T)
 
 
-@pytest.mark.parametrize("mod", [CF, SN], ids=["cfmesh", "snappy"])
+@pytest.mark.parametrize("mod", [CF], ids=["cfmesh"])
 def test_the_solve_still_passes_a_connected_chain_and_rejects_a_split_one(mod):
     o = np.arange(0, 49); n = np.arange(1, 50)
     ok, diag = mod._solve_fv_laplacian(o, n, 50, {})
@@ -70,11 +69,4 @@ def test_the_solve_still_passes_a_connected_chain_and_rejects_a_split_one(mod):
 
 
 def test_no_lil_conversion_remains():
-    for mod in (CF, SN):
-        assert "tolil" not in inspect.getsource(mod)
-
-
-def test_the_two_engine_copies_stay_identical():
-    # engine-adapter seam: cfmesh and snappy each own a copy; a fix must land in both
-    assert inspect.getsource(CF._assemble_pinned_laplacian) == inspect.getsource(SN._assemble_pinned_laplacian)
-    assert inspect.getsource(CF._solve_fv_laplacian) == inspect.getsource(SN._solve_fv_laplacian)
+    assert "tolil" not in inspect.getsource(CF)

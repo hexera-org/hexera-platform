@@ -28,7 +28,7 @@ MAX_NON_ORTHO = Criterion(
     rationale=(
         f"{_QL.NON_ORTHO_LIMIT:.0f}° is checkMesh's own bar (it counts faces past it as severely "
         "non-orthogonal): above it, gradient/laplacian discretisation degrades and needs "
-        "non-orthogonal correctors. Advisory - the FV solvability gate is the hard check."),
+        "non-orthogonal correctors. Advisory."),
     evidence_url=OF_MESH_VALIDITY,
 )
 

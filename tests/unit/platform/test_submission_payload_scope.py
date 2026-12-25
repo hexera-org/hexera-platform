@@ -114,15 +114,15 @@ def test_digest_ignores_what_the_upload_never_carries_and_pins_what_it_does(tmp_
     assert workspace_digest(ws) != before
 
 
-def test_the_facts_themselves_are_part_of_the_payload_identity(tmp_path):
+def test_the_declared_scope_is_part_of_the_payload_identity_and_the_number_of_the_try_is_not(tmp_path):
+    from meshpipeline.application.native_submission import attempt_scoped_operation
     ws = _retry_pass_workspace(tmp_path)
     _declare(ws)
-    base = workspace_digest(ws)
-    note_native_pass(ws, 3)                        # a revised pass is a different submission
-    assert workspace_digest(ws) != base
-    note_native_pass(ws, 2)
-    assert workspace_digest(ws) == base            # an exact replay re-derives the identity
-    note_native_payload(ws, ["system"])            # a different declared scope likewise
+    base, second = workspace_digest(ws), attempt_scoped_operation(ws)
+    note_native_pass(ws, 3)
+    assert workspace_digest(ws) == base            # the same files ask for the same mesh, whichever try it is ...
+    assert attempt_scoped_operation(ws) != second  # ... and a run that tries again is an operation of its own: it is meshed again
+    note_native_payload(ws, ["system"])            # another declared scope is another payload
     assert workspace_digest(ws) != base
 
 

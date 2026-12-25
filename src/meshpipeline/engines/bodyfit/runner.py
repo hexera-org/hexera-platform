@@ -325,7 +325,7 @@ def _check(ws: Path, *, bashrc: str) -> dict:
     with ThreadPoolExecutor(1) as beside:
         if CM.holding():
             beside.submit(measured)
-        return check_mesh(ws, bashrc=bashrc)
+        return HB.raise_if_check_ran_out(ws, check_mesh(ws, bashrc=bashrc))
 
 
 def _check_mended(ws: Path, *, bashrc: str, mended: dict | None = None) -> tuple[dict, dict]:
@@ -357,8 +357,10 @@ def _check_mended(ws: Path, *, bashrc: str, mended: dict | None = None) -> tuple
         if built is None and fails(q) > (False, int(bool(q.get("skew_faces")))):
             # more than skewness is missed: the mesh as it was built is checked too
             SM.swap(ws)
-            built = again()
-            SM.swap(ws)
+            try:
+                built = again()
+            finally:
+                SM.swap(ws)
         if built is not None and fails(q) > fails(built):
             # never expected (every moved cell is checked the right way out): the mesh as built is put back
             logger.warning("bodyfit: the skew mend did not pass the check; the mesh as built is kept")
@@ -419,12 +421,16 @@ def _band_mended(ws: Path, q: dict, rec: dict, *, bashrc: str) -> tuple[dict, di
         (ws / BAND_MEND_FILE).write_text(json.dumps(bm, indent=1, default=float))
         rec = {**rec, "band_mend": bm}
     except Exception as exc:  # noqa: BLE001 - the mesh as built stands; the mend is a refinement of it
-        logger.warning("bodyfit: the band mend could not run (%s)", exc)
-        why = f"{type(exc).__name__}: {exc}"[:300]
         if whole:                               # (it broke after it began: the mesh it began with is put back, and is the one checked)
             pm, backup = ws / "constant" / "polyMesh", ws / "before_band_mend" / "polyMesh"
             shutil.rmtree(pm, ignore_errors=True)
             shutil.move(str(backup), str(pm))
+        if isinstance(exc, HB.OutOfMemoryStop):
+            shutil.rmtree(ws / "before_band_mend", ignore_errors=True)
+            raise                               # (the check of it did not fit this machine: the whole of it on the next one)
+        logger.warning("bodyfit: the band mend could not run (%s)", exc)
+        why = f"{type(exc).__name__}: {exc}"[:300]
+        if whole:
             q = _check(ws, bashrc=bashrc)
         shutil.rmtree(ws / "before_band_mend", ignore_errors=True)
         rec = {**rec, "band_mend": {"changed": False, "why": why, "put_back": why}}
@@ -570,7 +576,12 @@ def weighed(ws: Path, spec: dict, entry: dict, mended: dict | None, *, bashrc: s
     and told by. `mended`: the join's own record of that mend, None when nothing was joined."""
     # LAD-cfd-tmp83: the highly skewed faces are mended where they are before the route is weighed
     CNT.filled(spec, ws)
-    q, mended = _check_mended(ws, bashrc=bashrc, mended=mended)
+    try:
+        q, mended = _check_mended(ws, bashrc=bashrc, mended=mended)
+    except HB.OutOfMemoryStop as stop:
+        # (it stands: the bigger machine checks it, and makes nothing again)
+        stop.made = (ws, json.loads(json.dumps({"entry": entry, "mended": mended}, default=float)))
+        raise
     if mended:
         entry["skew_mend"] = mended
     entry["mesh_ok"] = bool(q.get("mesh_ok"))
@@ -652,18 +663,23 @@ def _run_bodyfit_local(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT
     from meshpipeline.engines.bodyfit import local_rework as LRW
     if (ws / LRW.REWORK_FILE).is_file() and (ws / "constant" / "polyMesh" / "owner").is_file():
         # LAD-cfd-tmp96: a build that reworks areas of its base build's mesh - only those areas change
-        return LRW.run_reworks(ws, bashrc=bashrc)
+        def run() -> dict:
+            return LRW.run_reworks(ws, bashrc=bashrc)
+    else:
+        def run() -> dict:
+            return _run_counted(ws, timeout=timeout, bashrc=bashrc)
     try:
-        return _run_counted(ws, timeout=timeout, bashrc=bashrc)
+        return run()
     except HB.OutOfMemoryStop as stop:
         return _out_of_memory(ws, stop)
 
 
-def goes_on_from(ws: Path) -> dict | None:
+def goes_on_from(ws: Path, made: dict | None = None) -> dict | None:
     """Where the same plan goes on from after a run that was cut off (out of memory, the machine's own time limit): the
     wall, and the cubes once they were cut - written down as each is done (spot_fill.KEPT). {"file", "plan", "words"}:
-    the file to write beside the case before the next run, what it says, and the step gone on from in plain words. None
-    when nothing is kept: the run starts over."""
+    the file to write beside the case before the next run, what it says, and the step gone on from in plain words. `made`:
+    the mesh itself is made and lies in the case, only its check is to come (spot_fill.CHECK_NEXT). None when nothing is
+    kept: the run starts over."""
     ws = Path(ws)
     try:
         spec, kept = P.read_spec(ws), json.loads((ws / SF.KEPT).read_text())
@@ -671,6 +687,9 @@ def goes_on_from(ws: Path) -> dict | None:
         return None
     if not spec or not kept.get("surface") or not (ws / SF.wall_file(spec)).is_file():
         return None
+    if made is not None:
+        return {"file": P.SPEC_FILE, "plan": {**spec, SF.RESUME: True, SF.CHECK_NEXT: made},
+                "words": "it went on from the finished mesh, which was still to be checked"}
     cubes = bool((kept.get("hexcore") or {}).get("ok")) and (ws / HX.JOIN_FILE).is_file()
     return {"file": P.SPEC_FILE, "plan": {**spec, SF.RESUME: True},
             "words": "it went on from the finished wall" + (" and cubes" if cubes else "")}
@@ -678,13 +697,19 @@ def goes_on_from(ws: Path) -> dict | None:
 
 def _out_of_memory(ws: Path, stop: HB.OutOfMemoryStop) -> dict:
     """LAD-cfd-tmp72: the run ended out of memory on a box smaller than its plan's machine - nothing delivered, the wall
-    and the cubes it had made kept, the reason said as memory, and `out_of_memory` set so the product runs the same plan
-    one machine up (contracts/native_time RUN-3), from what is kept (`goes_on_from`)."""
+    and the cubes it had made kept (and the mesh, when it was made and only its check or a change to it ran out), the reason
+    said as memory, and `out_of_memory` set so the product runs the same plan one machine up (contracts/native_time RUN-3),
+    from what is kept (`goes_on_from`)."""
     from meshpipeline.sandbox.safe_exec import describe_native_result
-    shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
+    made = stop.made[1] if stop.made is not None and stop.made[0] == ws else None
+    kept = stop.goes_on or goes_on_from(ws, made)
+    if stop.goes_on is None and (made is None or kept is None):
+        shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
     from meshpipeline.engines.bodyfit.deliverable import plain
     words = (f"This machine ran out of memory while building {plain(stop.step)} ({stop.used_gib:.1f} GB in use), so "
-             "nothing was made coarser: the same plan runs again on a bigger machine.")
+             "nothing was made coarser: the same plan runs again on a bigger machine.") if stop.step != HB.CHECKING else (
+             f"This machine ran out of memory while checking the finished mesh ({stop.used_gib:.1f} GB in use). The mesh is "
+             "kept as it is, and is checked on a bigger machine.")
     try:
         record = json.loads((ws / REPORT_FILE).read_text())
     except (OSError, ValueError):
@@ -694,7 +719,6 @@ def _out_of_memory(ws: Path, stop: HB.OutOfMemoryStop) -> dict:
     (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
     out = describe_native_result(returncode=1, args=[MODULE], stage="bodyfit", output=f"[BODYFIT_NO_MESH] {words}")
     out.update(out_of_memory=True, used_gib=stop.used_gib, bodyfit=record)
-    kept = goes_on_from(ws)
     if kept:
         out["goes_on_from"] = kept
     logger.warning("bodyfit: %s", words)
@@ -860,7 +884,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     record["pick"] = dict(built) if built else {"route": None, "why": None}
     if built is not None and (record.get("floor_mend") or {}).get("words"):
         record["pick"]["floor_mend_words"] = record["floor_mend"]["words"]
-    if not record.get("spot"):                  # (a stopped build keeps its cubes: the next one goes on from them)
+    if not record.get("spot"):                  # (a build with a stop keeps its cubes: the next one goes on from them)
         shutil.rmtree(ws / HX.CORE_DIR, ignore_errors=True)
         for f in (HX.JOIN_FILE, SF.KEPT, WSP.JOINED, WSP.KEPT):
             (ws / f).unlink(missing_ok=True)

@@ -144,7 +144,7 @@ class StubGraph:
         from types import SimpleNamespace
         return SimpleNamespace(next=(), values={}, tasks=(), created_at=None, config={})
 
-    async def ainvoke(self, initial_state, config=None):
+    async def ainvoke(self, initial_state, config=None, **_):
         n = self._native
         state = dict(initial_state)
         state.update({

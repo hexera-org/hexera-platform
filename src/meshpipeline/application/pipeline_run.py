@@ -854,6 +854,12 @@ async def _run_async(req: JobRequest) -> dict:
             return _prep.refusal
         _materialized = _prep.materialized
         _disposition = _prep.disposition
+        # (known before a word is said: the lines of a run that goes on are the lines it has said already)
+        from meshpipeline.application import run_goes_on as _goes_on
+        from meshpipeline.application import taken_up as _taken
+        from meshpipeline.application.fenced_checkpointer import nothing_saved
+        from meshpipeline.contracts.run_began import begun as _begun
+        _begun(job_id, await _taken.begun_before(job_id, _ckpt_generation) if nothing_saved(_disposition) else 0)
         if _materialized is not None:
             # UNIT-7: the stage size is the size that gets meshed - a run that would stage the part a plain unit factor
             # away from the size confirmed on the check reads its file in the unit that makes it that size (said;
@@ -1164,6 +1170,11 @@ async def _run_async(req: JobRequest) -> dict:
         # exactly (no duplicated native/model work).
         _generation = ownership.execution_generation if ownership is not None else 0
         _thread_id = f"{job_id}:s{STATE_SCHEMA_VERSION}:g{_generation}"
+        _settings = _goes_on.settings_of(initial_state, source=req.geometry_source, interpretation=req.geometry_interpretation)
+        # THE FOLDER THIS RUN WORKS IN, copied to the store while it goes on (application/run_folder): a worker's disk goes with it
+        from meshpipeline.application import run_folder as _rf
+        _source_file = [_materialized.local_path] if _materialized is not None else []
+        _folder = _rf.RunFolder(job_id, _generation, leave_out=_source_file) if _generation else None
         graph_config = {"configurable": {"thread_id": _thread_id}}
         _using_memory_saver = False
         _checkpointer_ok = False
@@ -1173,7 +1184,7 @@ async def _run_async(req: JobRequest) -> dict:
             return FencedCheckpointer(
                 inner, job_id=job_id, execution_generation=_generation,
                 approved_intent_fingerprint=req.approved_intent_fingerprint or "",
-                state_schema_version=STATE_SCHEMA_VERSION)
+                state_schema_version=STATE_SCHEMA_VERSION, settings=_settings, folder=_folder)
 
 
         # CONTINUATION: what to hand `ainvoke`, given what the durable thread already holds.
@@ -1181,8 +1192,33 @@ async def _run_async(req: JobRequest) -> dict:
         _continuation = _fc.plan_continuation(_disposition, initial_state, _materialized)
 
         async def _graph_input(graph):
-            return await _fc.enter_graph(graph, graph_config, _continuation, _materialized,
-                                         job_id=job_id, generation=_generation, jlog=jlog)
+            _again = _generation > 1 or not _fc.nothing_saved(_disposition)
+            _here, _brought = await asyncio.to_thread(_rf.stands, job_id, _generation, leave_out=_source_file) if _again else \
+                (_rf.NOTHING, None)
+            if _brought is not None and _folder is not None:
+                await asyncio.to_thread(_folder.goes_on_from, _brought)
+            _went_on = None
+            if _continuation.is_fresh and _generation > 1:
+                # AN EARLIER WORKER HAD THIS RUN AND WAS LOST: it goes on from its last good step (application/run_goes_on)
+                _went_on = await _goes_on.go_on(graph.checkpointer, graph.nodes, job_id=job_id, schema=STATE_SCHEMA_VERSION,
+                                                generation=_generation, settings=_settings, source=req.geometry_source, here=_here,
+                                                now={k: initial_state.get(k) for k in ("geometry", "pipeline_deadline_epoch",
+                                                                                       "agent_model_configs")},
+                                                how_far=lambda began: _taken.turns_came(job_id, began)[1])
+                if _went_on is None:
+                    _begun(job_id, 0)
+                    if await _goes_on.was_lost(graph.checkpointer, job_id=job_id, schema=STATE_SCHEMA_VERSION,
+                                               generation=_generation):
+                        await _taken.say(job_id, _generation, _goes_on.STARTS_AGAIN)
+                else:
+                    if _folder is not None and _went_on.lost > 1 and _went_on.next == "":
+                        _folder.stays = True              # (what cannot be handed over is not thrown away)
+                    await _taken.goes_on(job_id, _generation, _went_on)
+            _input = None if _went_on else await _fc.enter_graph(graph, graph_config, _continuation, _materialized,
+                                                                 job_id=job_id, generation=_generation, jlog=jlog)
+            if _folder is not None:
+                await asyncio.to_thread(_folder.begins)
+            return _input
 
         async def _invoke_with_heartbeat(graph):
             if ownership is None:
@@ -1256,16 +1292,20 @@ async def _run_async(req: JobRequest) -> dict:
                 from meshpipeline.application.post_gate_rescue import run_to_end as _run_to_end
                 from meshpipeline.application.worker_handoff import run_unless_draining
 
-                # THE MESHING RUN HOLDS ITS BIG-MACHINE VMS (RUN-4) for as long as it runs: one taken
-                # for a run stays up for the next remesh, never deleted for waiting on the builder
+                # THE MESHING RUN HOLDS ITS BIG-MACHINE VMS (RUN-4) for as long as a mesh step is on or
+                # due: one taken for a run stays up until its mesh is measured and solved on
                 from meshpipeline.contracts.mesh_execution import abandonment_watch, hold_job_machines, taking_over
+                builds = (req.repair_goal or {}).get("goal") != "standalone"
                 with execution_ownership(ownership, session_factory=AsyncSessionLocal), \
                         abandonment_watch(None if ownership is None else abandonment_watch_for(ownership)), \
-                        hold_job_machines(job_id), \
-                        taking_over(job_id, session_id,       # RUN-20: the machine made ready is the job's from now
-                                    ask=(req.repair_goal or {}).get("goal") != "standalone"):     # (that one builds no mesh)
-                    return await run_unless_draining(
-                        _run_to_end(graph, await _graph_input(graph), graph_config, jlog=jlog))
+                        hold_job_machines(job_id, due=builds), \
+                        taking_over(job_id, session_id, ask=builds):     # RUN-20: the machine made ready is the job's from now
+                    try:
+                        return await run_unless_draining(
+                            _run_to_end(graph, await _graph_input(graph), graph_config, jlog=jlog))
+                    except WorkerDraining:
+                        await _goes_on.given_back(graph.checkpointer, graph_config)
+                        raise
             finally:
                 _stop.set()
                 try:
@@ -1866,6 +1906,9 @@ async def _run_async(req: JobRequest) -> dict:
         # before the crash handler below, which would otherwise fail the job for a machine going
         # away - the very outcome this path exists to prevent (application/worker_handoff.py).
         from meshpipeline.application.worker_handoff import hand_back
+        # (what is new in its folder goes to the store first: the next worker is on another machine)
+        if _folder is not None:
+            await asyncio.to_thread(_folder.ends, wait_s=_rf.LAST_COPY_S)
         # (Raised only from the graph run, which starts after the claim: `ownership` is bound.)
         return await hand_back(AsyncSessionLocal, ownership, jlog=jlog)
 
@@ -1931,6 +1974,12 @@ async def _run_async(req: JobRequest) -> dict:
         # The crash must still reach Celery and monitoring.
         raise
     finally:
+        if (_kept := locals().get("_folder")) is not None:
+            # NOTHING OF A RUN THAT IS OVER STAYS IN THE STORE BUT WHAT IT HANDED OVER; one that goes on elsewhere keeps all of it
+            await asyncio.to_thread(_kept.ends)
+            if not _kept.stays:
+                await _rf.let_go_if_over(AsyncSessionLocal, job_id, _kept.claim, built=(locals().get("final_state") or {}).get(
+                    "openfoam_workspace"))
         await _worker_engine.dispose()
         # Eager per-loop cleanup of the GLOBAL engine: any surface that fell back to
         # persistence.session.get_db during this task (orphan persistence, geometry

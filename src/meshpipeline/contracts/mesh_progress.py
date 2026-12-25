@@ -36,6 +36,11 @@ def listened_to() -> bool:
     return _SINK.get() is not None
 
 
+def sink() -> StageSink:
+    """Where what is reported here goes; nowhere when nobody listens."""
+    return _SINK.get() or (lambda _stage: None)
+
+
 def report(stage: dict | None) -> None:
     """The mesher says it is at `stage` ({"key", "label"}). Never raises."""
     sink = _SINK.get()
@@ -67,15 +72,21 @@ def narrating(publisher: Callable[[], ExecutionEventPublisher], loop, *, op_pref
     import asyncio
 
     from meshpipeline.contracts import narration as N
-    said = [0]
+    said: list[tuple] = []
 
     def sink(stage: dict) -> None:
         if not stage.get("key"):
             return                                  # (a sign of life)
-        said[0] += 1
         kind, words = N.stage_words(str(stage["key"]))
-        asyncio.run_coroutine_threadsafe(N.astep(publisher(), kind, words, op_id=f"{op_prefix}:{said[0]}"), loop).add_done_callback(
-            lambda f: f.exception() if not f.cancelled() else None)
+        words = N.plain(str(stage.get("words") or "")) or words
+        # (a step that goes on is said again only when its count has moved)
+        now = (str(stage["key"]), words, stage.get("n"))
+        if stage.get("n") is not None and said and said[-1] == now:
+            return
+        said.append(now)
+        asyncio.run_coroutine_threadsafe(N.astep(publisher(), kind, words, n=stage.get("n"), of=stage.get("of"),
+                                                 unit=str(stage.get("unit") or ""), op_id=f"{op_prefix}:{len(said)}"), loop
+                                         ).add_done_callback(lambda f: f.exception() if not f.cancelled() else None)
     return sink
 
 
@@ -310,4 +321,4 @@ def stage_op_prefix(workspace, n: int) -> str:
     return "mesh_stage:" + "/".join(parts) + f":{int(n)}"
 
 
-__all__ = ["StageSink", "Timeline", "after_mesh", "beat", "publishing_sink", "relayed", "relaying", "report", "settle", "stage_op_prefix"]
+__all__ = ["StageSink", "Timeline", "after_mesh", "beat", "publishing_sink", "relayed", "relaying", "report", "settle", "sink", "stage_op_prefix"]

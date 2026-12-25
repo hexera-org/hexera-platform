@@ -21,15 +21,18 @@ def _polymesh(ws: Path, owner, neighbour) -> None:
     _foam_list(ws / "constant" / "polyMesh" / "neighbour", neighbour)
 
 
+def check_connected(ws):
+    from meshpipeline.engines import one_piece
+    return one_piece.check(ws, lambda _ws: {})
+
+
 class TestRegionCountOverTheLimit:
     def test_one_connected_region_passes(self, tmp_path):
-        from meshpipeline.engines.snappy.solvability import check_connected
         # cells 0-1-2 in a row; boundary faces owned by each
         _polymesh(tmp_path, [0, 1, 0, 1, 2], [1, 2])
         assert check_connected(tmp_path) == (True, "")
 
     def test_a_disconnected_pocket_fails(self, tmp_path):
-        from meshpipeline.engines.snappy.solvability import check_connected
         # cells 0-1 joined, cell 2 on its own
         _polymesh(tmp_path, [0, 0, 1, 2], [1])
         ok, why = check_connected(tmp_path)
@@ -37,7 +40,6 @@ class TestRegionCountOverTheLimit:
 
     def test_one_region_per_passage_meshed_is_fine(self, tmp_path):
         from meshpipeline.cad.fluid_passages import PASSAGES_FILE
-        from meshpipeline.engines.snappy.solvability import check_connected
         _polymesh(tmp_path, [0, 0, 1, 2], [1])
         (tmp_path / PASSAGES_FILE).write_text(json.dumps({"runs": ["_passages/p1"]}))
         assert check_connected(tmp_path)[0]

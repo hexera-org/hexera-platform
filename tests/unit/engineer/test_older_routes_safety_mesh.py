@@ -21,11 +21,11 @@ DOWN = ModelRoundResult(failure_marker="non_transient: refused")
 
 
 class _NothingPlannedBuilds:
-    """A real route whose planned builds come out with no mesh; `skewed`: the mesh is there, and stopped only for its skewed
-    faces. Every build's commands are kept for the test."""
+    """A real route whose planned builds come out with no mesh; `broken`: the mesh is there, and stopped for its broken
+    cells. Every build's commands are kept for the test."""
 
-    def __init__(self, inner, skewed: bool = False):
-        self.inner, self.skewed, self.got = inner, skewed, []
+    def __init__(self, inner, broken: bool = False):
+        self.inner, self.broken, self.got = inner, broken, []
         self.name, self.purpose = inner.name, inner.purpose
 
     def __getattr__(self, k):
@@ -33,18 +33,17 @@ class _NothingPlannedBuilds:
 
     def build(self, run_dir, build_id, controls, *, stall_s=S.STALL_S):
         self.got.append((build_id, [dict(c) for c in controls]))
-        if self.skewed:
-            FX.write(run_dir / "builds" / build_id, {"why": "3 skewed faces", "kind": "finished",
-                                                     "mesh_is_valid_but_for_skewed_faces": True})
+        if self.broken:
+            FX.write(run_dir / "builds" / build_id, {"why": "3 cells turned inside out", "kind": "finished", "count": 3})
         return BuildResult(build_id=build_id, ok=False, seconds=0.0, error="the volume could not be meshed")
 
 
-def _fea(tmp_path, eng, *, skewed=False, **caps):
+def _fea(tmp_path, eng, *, broken=False, **caps):
     from tests.unit.engineer import synthetic_parts as SP
     from tests.unit.engineer.recorded import checker_passes
 
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
-    route = _NothingPlannedBuilds(GmshFea(SP.two_blocks(tmp_path)), skewed)
+    route = _NothingPlannedBuilds(GmshFea(SP.two_blocks(tmp_path)), broken)
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={"gmsh": route}, engineer=eng,
                           checker=checker_passes(), caps=S.Caps(**caps) if caps else None)
     return s, route
@@ -68,11 +67,11 @@ def _tool_results(eng: Recorded, name: str) -> list[dict]:
 
 
 @gmsh_needed
-@pytest.mark.parametrize("skewed", [False, True])
-def test_nothing_is_built_in_opus_s_place(tmp_path, skewed):
+@pytest.mark.parametrize("broken", [False, True])
+def test_nothing_is_built_in_opus_s_place(tmp_path, broken):
     # Opus plans, its build fails, then Opus cannot be reached: the user is told, and gets no mesh Opus never chose - also
-    # where the build stopped only for skewed faces: keeping it so is Opus's word (fix_spot "as_is")
-    s, route = _fea(tmp_path, Recorded([_plan_and_build(6.0)]), skewed=skewed)
+    # where a mesh is there with cells no solver runs on
+    s, route = _fea(tmp_path, Recorded([_plan_and_build(6.0)]), broken=broken)
     out = asyncio.run(s.turn("blocks about 6 mm"))
     assert [b for b, _c in route.got] == ["b1"] and not out.delivered and not out.mesh_path
     assert "No mesh could be built for this part" in " ".join(out.messages)

@@ -70,7 +70,7 @@ def _wire(monkeypatch, final_state: dict, upload_fails: bool = False, bad_report
 
             return SimpleNamespace(next=(), values={}, tasks=(), created_at=None, config={})
 
-        async def ainvoke(self, state, config=None):
+        async def ainvoke(self, state, config=None, **_):
             return {**state, **final_state}
 
     monkeypatch.setattr(graph_module, "build_graph", lambda checkpointer=None: FakeGraph())

@@ -365,3 +365,14 @@ def test_the_checks_words_are_a_persons(live):
       '224 edge(s)/vertex(es) carry a tolerance', '1,024 face(s) are tiny', ''].map(window.__sp.plain)""")
     assert got == ["The surface passes through itself: 4 pairs of faces cross", "1 pair of separate bodies pass into each other",
                    "224 edges/vertices carry a tolerance", "1,024 faces are tiny", ""], got
+
+
+def test_the_count_beside_the_checks_says_how_many_nobody_judged(live):
+    """A mesh made after the one handed over is measured, not judged: "1 of 1 pass" over its open lines claims too much."""
+    setup(live)
+    product = {"name": "Product check", "result": "passed", "passed": 1, "of": 1, "by": "product"}
+    line = {"name": "Skew", "result": "not_judged", "value": 75.7, "bar": "limit 70 degrees", "built": "75.7 degrees", "by": "opus"}
+    fix = {"id": "fix:b2", "kind": "fix", "label": "Fix 1", "status": "done", "checks": [product, line, {**line, "name": "Shape"}]}
+    assert "1 of 1 pass, 2 not judged" in mount_node(live, "build_graph", fix)["asides"].values()
+    judged = {**fix, "checks": [product, {**line, "result": "failed", "passed": 0, "of": 1}]}
+    assert "1 of 2 pass" in mount_node(live, "build_graph", judged)["asides"].values()

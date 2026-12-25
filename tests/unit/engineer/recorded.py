@@ -99,7 +99,7 @@ def locked_ids(messages: list[dict[str, Any]]) -> list[str]:
         text = c[0].get("text", "") if isinstance(c, list) and c and isinstance(c[0], dict) else str(c or "")
         if "measured numbers:\n" in text:
             rows, _end = json.JSONDecoder().raw_decode(text.split("measured numbers:\n", 1)[1])
-            return [r["id"] for r in rows]
+            return [r["id"] for r in rows] if isinstance(rows, list) else []      # (a report's check has the numbers alone)
     return []
 
 

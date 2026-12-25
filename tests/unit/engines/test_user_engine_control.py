@@ -97,7 +97,7 @@ def _stub_infra(monkeypatch, wt, captured, tmp_path=None):
 
             return SimpleNamespace(next=(), values={}, tasks=(), created_at=None, config={})
 
-        async def ainvoke(self, state, config=None):
+        async def ainvoke(self, state, config=None, **_):
             captured.update(state)
             return {**state, "reviewer_verdict": "FAIL", "outcome_message": "done"}
 

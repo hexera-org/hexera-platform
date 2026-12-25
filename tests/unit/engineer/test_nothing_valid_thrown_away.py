@@ -37,6 +37,24 @@ def test_another_fix_is_let_through_after_any_number_and_the_mesh_goes_out(tmp_p
     assert s.t["phase"] == "must_report" and "come first" in last["next"] and "refused" not in last
 
 
+def test_a_mesh_nobody_could_measure_can_go_out_until_one_is_measured(tmp_path):
+    """Its measuring ended the program twice: it is the only mesh there is, and "no mesh could be built" was said of it."""
+    s = S.EngineerSession(tmp_path / "run", purpose="cfd", routes={}, engineer=None, checker=None, final_check=CE.final_check)
+    s.s["builds"] = {"b1": {"ok": True, "engine": "bodyfit", "mesh_path": "m", "numbers": {}, "no_numbers": True,
+                            "final_check": [{"what": S.NOT_JUDGED_CHECK, "measured": "nothing", "not_judged": True}]}}
+    s.t = {"mode": "build", "builds": ["b1"], "best": "b1", "best_scores": {}, "rebuilds": 0, "sendbacks": 0, "decisions": [], "lines": [],
+           "started": s.clock(), "phase": "working", "checks": [{"build": "b1", "by": "checker", "verdicts": {}, "measured": {}, "notes": {},
+                                                                 "broken": [], "summary": ""}]}
+    # it cannot be drawn either: asked for, that is said, and it no longer holds the mesh back
+    assert "nobody could look at it" in s._t_look_views({}, S.TurnOutcome())["refused"]
+    first = asyncio.run(s._t_decide({"action": "deliver", "why": "x"}, S.TurnOutcome()))
+    assert S.NOT_JUDGED_CHECK in first["weigh"][0]
+    asyncio.run(s._t_decide({"action": "deliver", "why": "x"}, S.TurnOutcome()))
+    assert s.t["phase"] == "must_report" and s.t["decided"] == "b1"
+    # one that was measured takes its place, whatever its numbers are
+    assert s._keep_or_undo("b2", {"health": {"past_70": 9.0}}, {"product_check": 0.5}, {}) and s.t["best"] == "b2"
+
+
 def _with_steep_faces(tmp_path, tried=()):
     """A flow mesh whose every line passed its review, with 49 faces past 70 degrees in two places, on a route that can change
     it in place."""

@@ -192,7 +192,9 @@ class Patch:
             msv = np.linalg.norm(sv, axis=2)
             svHat = sv / (msv + 1e-300)[..., None]
             reach = np.abs(np.einsum("bij,bij->bi", svHat[:, self.row], P - Cf[:, self.row]))
-            fd = np.maximum(0.2 * np.linalg.norm(d, axis=2), np.maximum.reduceat(reach, fs, axis=1)) + 1e-300
+            # (OpenFOAM: a face between two cells and one on a patch are held to different least lengths)
+            least = np.where(self.internal, 0.2, 0.4) * np.linalg.norm(d, axis=2)
+            fd = np.maximum(least, np.maximum.reduceat(reach, fs, axis=1)) + 1e-300
             skew = msv / fd
             cos = np.einsum("bij,bij->bi", Sf, d) / (magS * np.linalg.norm(d, axis=2))
             # orthogonal quality (checkMesh's cell figure, by face): the face normal against the line to each centre

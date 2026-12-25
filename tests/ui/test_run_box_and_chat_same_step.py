@@ -12,13 +12,13 @@ import pytest
 from conftest import assert_clean
 
 from meshpipeline import events as E
-from meshpipeline.application.maintenance.cleanup import LOST_BUILD_LINE
+from meshpipeline.application.run_goes_on import STARTS_AGAIN
 from meshpipeline.contracts import run_rows as RR
 
 pytestmark = pytest.mark.ui
 
 ENGINE = E.note("engine_select", "Mesh engine: Tetrahedral mesh - for a stress analysis")
-MOVED = E.note("", LOST_BUILD_LINE)
+MOVED = E.note("", STARTS_AGAIN)
 #: a run whose engine is set before it starts, one mesh, as far as the review
 PINNED = [E.stage("geometry_admission"), E.stage("engine_select"), ENGINE, E.attempt("builder", 1),
           E.note("builder", "Designing the mesh"), E.narrate("builder", "measure", "Measuring the part"),
@@ -81,13 +81,13 @@ def test_the_move_is_said_on_the_step_the_run_begins_again_with(live):
     log = _wire([*PINNED, MOVED, *PINNED])
     page = live.evaluate(READ.replace("__LOG__", json.dumps(log)), timeout=60)
     n = len(PINNED)
-    assert "Meshing the surfaces" in page[n - 1]["said"] and LOST_BUILD_LINE not in page[n - 1]["said"]
+    assert "Meshing the surfaces" in page[n - 1]["said"] and STARTS_AGAIN not in page[n - 1]["said"]
     # nothing of the lost machine's steps is left in the box, and why it began again stays there
     assert "Meshing the surfaces" not in page[n]["said"]
-    assert page[n + 1]["said"].count(LOST_BUILD_LINE) == 1 and page[-1]["said"].count(LOST_BUILD_LINE) == 1
+    assert page[n + 1]["said"].count(STARTS_AGAIN) == 1 and page[-1]["said"].count(STARTS_AGAIN) == 1
     # a job no machine had begun yet has nothing to begin again
     only = live.evaluate(READ.replace("__LOG__", json.dumps(_wire([MOVED, *PINNED]))), timeout=60)
-    assert LOST_BUILD_LINE not in only[1]["said"]
+    assert STARTS_AGAIN not in only[1]["said"]
 
 
 def test_a_run_lost_for_good_ends_in_no_step(live):

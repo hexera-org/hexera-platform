@@ -18,7 +18,8 @@ THE SIZE OF A PLACE: the size half of it, by volume, area or length, is finer th
 of a corner speak for a whole wall."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -76,7 +77,8 @@ def on_surface(X: np.ndarray, tris: np.ndarray) -> float:
 def _round(points: np.ndarray, verts: np.ndarray, start: np.ndarray, count: np.ndarray) -> np.ndarray:
     """The length round each polygon (its corners end to end in `verts`)."""
     out = np.empty(len(count))
-    for a in range(0, len(count), _BLOCK):
+
+    def of(a: int) -> None:
         b = min(len(count), a + _BLOCK)
         if (start[a:b][1:] == start[a:b][:-1] + count[a:b][:-1]).all():
             v = verts[int(start[a]):int(start[b - 1]) + int(count[b - 1])]
@@ -89,6 +91,52 @@ def _round(points: np.ndarray, verts: np.ndarray, start: np.ndarray, count: np.n
         after[at + n - 1] = at
         p = points[v]
         out[a:b] = np.add.reduceat(np.linalg.norm(p[after] - p, axis=1), at)
+    _on_every_core(of, len(count))
+    return out
+
+
+def _on_every_core(fn: Callable[[int], Any], rows: int) -> list[Any]:
+    """fn(first row) of every _BLOCK of `rows`, on this process's cores (engines/in_order), its results in the blocks' order."""
+    if rows <= _BLOCK:
+        return [fn(0)] if rows else []
+    from meshpipeline.engines.in_order import in_order
+    return list(in_order(fn, range(0, rows, _BLOCK), piece_bytes=1000.0 * _BLOCK, room_bytes=float("inf")))
+
+
+#: hexahedra whose six faces are gathered in one pass over the mesh's faces
+_BOXES = 1 << 23
+
+
+def _middle_directions(side: np.ndarray, own: np.ndarray, nei: np.ndarray, boxes: np.ndarray, nc: int) -> np.ndarray:
+    """The size of each hexahedron of `boxes` (cells, ascending) from the lengths round its six faces (`side`). The lengths round
+    the three pairs of opposite faces are 2(b + c), 2(a + c), 2(a + b): the middle pair's is short of their sum by the middle
+    direction."""
+    from meshpipeline.engines.in_order import in_order
+    out, row = np.empty(len(boxes)), np.full(nc, -1, np.int32)
+    faces = [(cells, a) for cells in (own, nei) for a in range(0, len(cells), _BLOCK)]
+    for first in range(0, len(boxes), _BOXES):
+        some = boxes[first:first + _BOXES]
+        row[some] = np.arange(len(some), dtype=np.int32)
+        six, filled = np.empty((len(some), 6)), np.zeros(len(some), np.int64)
+
+        def of(piece: tuple[np.ndarray, int], row=row) -> tuple[np.ndarray, ...]:
+            cells, a = piece
+            its = row[cells[a:a + _BLOCK]]
+            f = np.flatnonzero(its >= 0)
+            f = f[np.argsort(its[f], kind="stable")]
+            its = its[f]
+            starts = np.flatnonzero(np.r_[True, its[1:] != its[:-1]]) if len(its) else f
+            many = np.diff(np.r_[starts, len(its)])
+            return its, side[a + f], np.arange(len(its)) - np.repeat(starts, many), its[starts], many
+        for its, long, nth, cells, many in in_order(of, faces, piece_bytes=60.0 * _BLOCK, room_bytes=float("inf")):
+            six[its, filled[its] + nth] = long
+            filled[cells] += many
+
+        def sizes(a: int, six=six, first=first) -> None:
+            s = np.sort(six[a:a + _BLOCK], axis=1)
+            out[first + a:first + a + len(s)] = s.sum(axis=1) / 8.0 - (s[:, 2] + s[:, 3]) / 4.0
+        _on_every_core(sizes, len(some))
+        row[some] = -1
     return out
 
 
@@ -119,17 +167,7 @@ def of_cells(mesh: Mapping, volume: np.ndarray, kind: np.ndarray) -> np.ndarray:
         out[kind == PRISM] = summed(np.where(count == 3, side, 0.0))[kind == PRISM] / 6.0
     boxes = np.flatnonzero(kind == HEX)
     if len(boxes):
-        # the lengths round the three pairs of opposite faces are 2(b + c), 2(a + c), 2(a + b): the middle pair's is short of
-        # their sum by the middle direction
-        row = np.full(nc, -1, np.int32)
-        for a in range(0, len(boxes), _BLOCK):
-            some = boxes[a:a + _BLOCK]
-            row[some] = np.arange(len(some), dtype=np.int32)
-            f, g = np.flatnonzero(row[own] >= 0), np.flatnonzero(row[nei] >= 0)
-            cell = np.concatenate([row[own[f]], row[nei[g]]])
-            six = np.sort(np.concatenate([side[f], side[g]])[np.argsort(cell, kind="stable")].reshape(-1, 6), axis=1)
-            out[some] = six.sum(axis=1) / 8.0 - (six[:, 2] + six[:, 3]) / 4.0
-            row[some] = -1
+        out[boxes] = _middle_directions(side, own, nei, boxes, nc)
     return out
 
 

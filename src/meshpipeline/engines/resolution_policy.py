@@ -80,7 +80,9 @@ SOUND_KEY = "sound_attempts"
 #: The caveat kinds a sound mesh is delivered with (application/final_result renders them).
 RESOLUTION_SHORT = "resolution_short"
 OVER_CELL_LIMIT = "over_cell_limit"
-NOTE_KINDS = (RESOLUTION_SHORT, OVER_CELL_LIMIT)
+#: a check that could not be made on it (no memory for it, its machine lost): neither passed nor failed, and said
+CHECK_NOT_MADE = "check_not_made"
+NOTE_KINDS = (RESOLUTION_SHORT, OVER_CELL_LIMIT, CHECK_NOT_MADE)
 
 #: THE GATES THAT ARE NOTES on a sound mesh: gate key -> the caveat kind it becomes. Declared on
 #: each engine's GateSpec as blocking=False; listed here so the executor and the rulebook agree.
@@ -224,7 +226,7 @@ def gate_cell_limit(ctx) -> tuple[bool, str]:
     if n <= limit:
         return True, ""
     # RUN-9: the machine it was meshed on, when that was a bigger one sized for the count asked for
-    # (the note then only says the size); still a note, so the worker never runs its trial solve
+    # (the note then only says the size); still a note
     try:
         from meshpipeline.contracts import mesh_machine as MM
         carried = MM.cells_carried(MM.read(ctx.workspace))
@@ -859,6 +861,8 @@ def _mm(metres: float | None) -> str | None:
 def note_lines(c: Mapping) -> list[str]:
     """The note in plain words, one fact a line."""
     kind = c.get("kind")
+    if kind == CHECK_NOT_MADE:
+        return [f"  - {str(c.get('words') or 'One check was not made on this mesh').strip().rstrip('.')}."]
     if kind == OVER_CELL_LIMIT:
         cells, limit = _num(c.get("cells")), _num(c.get("limit"))
         carried = _num(c.get("machine_cells"))
@@ -912,7 +916,7 @@ def note_lines(c: Mapping) -> list[str]:
     return lines
 
 
-__all__ = ["CELL_LIMIT_PROVES", "ROOM_SHARE", "cite_plan", "ENGINE_BETTER_OF_TWO", "GATES_THAT_ARE_ROWS", "MISS_TIE",
+__all__ = ["CHECK_NOT_MADE", "CELL_LIMIT_PROVES", "ROOM_SHARE", "cite_plan", "ENGINE_BETTER_OF_TWO", "GATES_THAT_ARE_ROWS", "MISS_TIE",
            "attempt_choice", "choice_line", "engine_choice", "near_misses", "standing_order", "verdict_context", "verdict_standing",
            "gate_cell_limit", "LADDER_FILE", "LAD_AFTER_SWITCH", "LAD_CELL_LIMIT", "LAD_DELIVER_SOUND", "LAD_RUNG",
            "NOTE_GATES", "NOTE_KINDS", "OVER_CELL_LIMIT", "PLAN_GAP_LOCAL",

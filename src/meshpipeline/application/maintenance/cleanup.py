@@ -220,27 +220,21 @@ def stalled_jobs_clause(now: datetime) -> ColumnElement[bool]:
 
 
 #: The mark a job carries once the reaper has re-run it after losing its worker, in the dispatch
-#: bookkeeping column that already records how the job was sent to the queue. One re-run, not
-#: more: a job that loses its worker twice may be what is killing the worker (a VM run out of
-#: memory by the mesh), and a third machine would go the same way.
+#: bookkeeping column that already records how the job was sent to the queue. It says that it
+#: happened and stops nothing: every worker of ours is a machine that can be taken away, so a long
+#: run may lose several, and each goes on from the last good step (application/run_goes_on). A job
+#: that KILLS its worker is known by getting no further: the step that ended two workers in a row is
+#: not run a third time (contracts/ended_twice), and one that never gets as far as a step is ended
+#: by the redelivery cap (application/execution_fence.guard_redelivery).
 RERUN_MARK = "rerun_worker_lost"
 
 def restarts_of(job) -> int:
-    """How many times the run was started again because its worker was lost: 0 or 1, read off
-    RERUN_MARK. Exact without a counter of its own: the reaper re-runs a job ONCE (a second loss
-    fails it), the mark is written in the same compare-and-set as the re-run - by the scheduled
+    """Whether the run was taken up again because its worker was lost, as 0 or 1, read off
+    RERUN_MARK. The mark is written in the same compare-and-set as the re-run - by the scheduled
     sweep and by the immediate one a dead worker's lease keeper runs (runtime/lost_worker) alike -
     and nothing overwrites it afterwards (the launch record's write is guarded on a first launch).
     A hand-back of a worker shutting down on purpose is a move, not a restart, and is not counted."""
     return 1 if (getattr(job, "pipeline_dispatch_state", None) or "") == RERUN_MARK else 0
-
-
-#: Said to the user when the reaper re-runs their job. Plain words: what happened, that it is
-#: handled, and that nothing is needed from them.
-#: Not "on another machine": a worker process that dies is now picked up within seconds
-#: (runtime/lost_worker), and the next worker may well be on the same machine.
-RERUN_NOTE = ("The worker running your job stopped before it finished, so we started your job "
-              "again. Nothing is needed from you.")
 
 
 def rerun_eligible(job, now: datetime) -> bool:
@@ -252,8 +246,9 @@ def rerun_eligible(job, now: datetime) -> bool:
     verdict, so nothing there argues against running it again.
 
     Only a job that HELD a lease and lost it: a running row that never held one predates leases.
-    Only once (RERUN_MARK). Only with a dispatch payload to re-launch. However long it had run: the
-    new run starts from the beginning with its whole time (persistence/lease.claim_execution).
+    Only with a dispatch payload to re-launch. However long it had run, and however often it was
+    (RERUN_MARK says what ends one that kills its workers): the next worker goes on from the last
+    good step, with its whole time (persistence/lease.claim_execution).
 
     A job RELEASED but never confirmed back on the queue (a pending job still carrying its release
     mark, see stalled_jobs_clause) is launched again whatever its mark says: nothing was lost
@@ -264,8 +259,7 @@ def rerun_eligible(job, now: datetime) -> bool:
     if getattr(job, "lease_expires_at", None) is None:
         return False
     if job.status == JobStatus.running:
-        return ((getattr(job, "pipeline_dispatch_state", None) or "") != RERUN_MARK
-                and bool(getattr(job, "dispatch_payload", None)))
+        return bool(getattr(job, "dispatch_payload", None))
     if not (job.status == JobStatus.pending
               and getattr(job, "active_worker_token", None) is None
               and getattr(job, "started_at", None) is not None):
@@ -297,16 +291,15 @@ def waits_on(job) -> bool:
             and bool(getattr(job, "dispatch_payload", None)))
 
 
-#: THE RUN BLOCK'S LINE when the job is a build of a part, and the same fact for Opus: the build's
-#: row carries it as its summary while it runs again (engineer/ws_tools/part_facts says a changed build on the next
-#: turn); the run's end writes its own summary over it. The same words as a study build's (study_service.LOST_LINE).
-#: Said under the build it is about, so "this build", never its ledger number (wave 10).
-LOST_BUILD_LINE = "The machine running this build was taken back; restarting it."
+#: WHAT OPUS READS of a build whose machine was lost, when the job is a build of a part: the build's
+#: row carries it as its summary while it goes on (engineer/ws_tools/part_facts says a changed build on the next
+#: turn); the run's end writes its own summary over it. The user reads one line, and the worker that takes the run
+#: up says it: only that one knows from which step it goes on (application/pipeline_run._taken_up).
+LOST_BUILD_LINE = "The machine running this build was lost. Another one takes it up from its last finished step."
 
 
 async def lost_build_note(session_factory, job_id) -> str:
-    """The line for a re-run job that is a part's build, kept on the build's row for Opus; "" when
-    the job is no build of a part (the plain RERUN_NOTE is said instead). Never raises."""
+    """LOST_BUILD_LINE, kept on the build's row for Opus; "" when the job is no build of a part. Never raises."""
     try:
         from meshpipeline.persistence.repositories.build_repository import BuildRepository
         async with session_factory() as db:
@@ -318,25 +311,21 @@ async def lost_build_note(session_factory, job_id) -> str:
                 row.summary = line
                 await db.commit()
             return line
-    except Exception as exc:  # noqa: BLE001 - the plain note is said instead
+    except Exception as exc:  # noqa: BLE001 - Opus reads the run's own line on its next turn
         logger.info("reap_stalled_jobs: job %s's build was not read (%s)", job_id, type(exc).__name__)
         return ""
 
 
 def publish_job_note(job_id: str, text: str, op_id: str) -> None:
-    """Tell the user their job is being moved to another machine. Best effort, never raises.
+    """Tell the user something of a job no worker is running (WAITS_NOTE). Best effort, never raises.
 
-    Said by the two paths that move a job whose owner is gone or going: this reaper's re-run, and
-    a worker handing its job back as its VM shuts down (application/worker_handoff.py). Neither
-    speaks AS the run - one has no ownership at all, the other is giving it up - so both use this
-    maintenance-authority channel rather than the execution publisher. `op_id` makes a repeat of
-    the same move one event."""
+    It speaks for no run - there is no ownership - so it uses this maintenance-authority channel rather
+    than the execution publisher. `op_id` makes a repeat of the same line one event."""
     try:
         from meshpipeline.contracts.event_stream import publisher
         publisher(job_id).note(text, op_id=op_id)
     except Exception as exc:
-        logger.warning("could not tell the user job %s is moving to another machine: %s",
-                       job_id, exc)
+        logger.warning("a line of job %s was not said: %s", job_id, exc)
 
 
 async def _reap_stalled_async() -> dict:
@@ -371,8 +360,8 @@ async def _reap_stalled_async() -> dict:
             )).scalars().all()
             for job in rows:
                 _was = job.status
-                # ONE AUTOMATIC RE-RUN for a job whose worker was lost (rerun_eligible says why).
-                # Back to `pending` with no owner, marked as re-run once and as released-but-not-
+                # AN AUTOMATIC RE-RUN for a job whose worker was lost (rerun_eligible says why).
+                # Back to `pending` with no owner, marked as re-run and as released-but-not-
                 # yet-queued (lease_expires_at = now), and re-launched after the commit below; the
                 # next worker claims it as a new execution generation. Compare-and-set on the state
                 # and the lease the row was SELECTED with, so a worker that heartbeat in between -
@@ -457,7 +446,7 @@ async def _reap_stalled_async() -> dict:
 
         # THE RE-RUNS, launched only now that `pending` is committed: a worker that takes the
         # message at once must find the job waiting for it, not still `running` under a lease.
-        # Confirmed once the launcher has the message, and only then is the user told. A launch
+        # Confirmed once the launcher has the message. A launch
         # that fails - or a sweep that dies before confirming - leaves the release mark, and the
         # next sweep a lease later launches it again, until the deadline says there is no point.
         from meshpipeline.persistence.lease import LeaseRepository
@@ -479,8 +468,7 @@ async def _reap_stalled_async() -> dict:
             rerun_ids.append(job_id)
             logger.warning("reap_stalled_jobs: job %s lost its worker (lease_expires=%s) - "
                            "re-launched, automatically", job_id, job.lease_expires_at)
-            publish_job_note(job_id, await lost_build_note(_SessionLocal, job.id) or RERUN_NOTE,
-                             op_id=f"rerun:{job_id}")
+            await lost_build_note(_SessionLocal, job.id)
         for job in waiting:
             job_id = str(job.id)
             async with _SessionLocal() as db:

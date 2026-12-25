@@ -1,13 +1,13 @@
 # Responsibility: Verify what cfMesh and Netgen builds stop with (the approved pipeline, steps 6 to 9): every fault checkMesh found is a stop
 #   with its places, whatever ended the run is said as what it was with its figures, a fault of the surface is never told as the
-#   place a mesher stopped at, and a mesh that stands is not made again to be kept or to be checked.
+#   place a mesher stopped at, a whole mesh stays the finished build it is with the stop beside it, and one whose check died is not
+#   made again to be checked.
 # Boundaries: no mesher runs. The records its run leaves (native.json, mesh_quality.json) are written here, the measuring child and
 #   the mesh machine answer at the seams they are called through.
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -70,21 +70,39 @@ def _told(out, engine: str = "cfmesh") -> dict:
 
 
 @pytest.mark.parametrize("engine", FIXERS)
-def test_faults_a_solver_still_runs_on_stop_a_build_and_may_be_kept(engine, tmp_path):
+def test_faults_a_solver_still_runs_on_are_told_beside_a_finished_mesh(engine, tmp_path):
     out = _run(tmp_path, native={"rc": 0}, quality=SKEWED)
     r = _stopped(tmp_path, ok=True)
     got = _told(out, engine)
-    assert not r.ok and "40 faces more skewed" in got["reason"] and got["how_much"] == 40 and got["places"][0]["at_mm"] == [1.0, 0.5, 0.5], got
-    assert "as_is" in got["ways"] and "go_on" in got["ways_not_now"] and got["finished_mesh_kept"]
-    r = _stopped(tmp_path, ok=True, kept_so=True)
-    assert r.ok and "40 faces more skewed" in r.notes[-1] and "by choice" in r.notes[-1]
+    assert r.ok and not r.error and json.loads((out / "result.json").read_text())["ok"], r
+    assert "40 faces more skewed" in got["reason"] and got["how_much"] == 40 and got["places"][0]["at_mm"] == [1.0, 0.5, 0.5], got
+    assert got[FX.STANDS] == FX.STANDS_SAID and "as_is" not in got["ways"] and "go_on" in got["ways_not_now"], got
 
 
-def test_an_invalid_mesh_is_never_kept_as_it_is(tmp_path):
+@pytest.mark.parametrize("engine", FIXERS)
+@pytest.mark.parametrize("line", ["Boundary openness (1e-3 0 0) possible hole in boundary description.", "Cells with something new found, number of cells: 4", ""])
+def test_a_failed_check_nobody_knows_to_be_harmless_is_a_failed_build(engine, line, tmp_path):
+    out = _run(tmp_path, native={"rc": 0}, quality={"mesh_ok": False, "cells": 10, "fatal": [], "failed_checks": 1,
+                                                   "failed": [{"said": line, "invalid": False}] if line else []})
+    r = _stopped(tmp_path, ok=True, name={"cfmesh": "cfMesh", "netgen": "Netgen"}[engine])
+    got = _told(out, engine)
+    assert not r.ok and FX.STANDS not in got and (line or "a failed check that has no name") in got["reason"], got
+
+
+def test_a_figure_under_vmtks_own_floor_is_no_failed_line_of_checkmeshs(tmp_path):
+    from meshpipeline.engines import cfd_engineer as CE
+    out = _run(tmp_path, native={"rc": 0}, quality={"mesh_ok": False, "cells": 10, "fatal": [], "min_quality": 0.01})
+    assert _stopped(tmp_path, ok=True, name="VMTK").ok and FX.read(out) is None
+    (row,) = CE.final_check({}, {"quality": {"mesh_ok": False, "inverted": 0, "fatal": [], "min": 0.01}})      # (the product's check holds it)
+    assert row["what"] == "checkMesh faults" and not row.get("said_only")
+
+
+def test_an_invalid_mesh_is_a_failed_build(tmp_path):
     out = _run(tmp_path, native={"rc": 0}, quality=INVALID)
-    r = _stopped(tmp_path, ok=True, kept_so=True)
+    r = _stopped(tmp_path, ok=True)
     got = _told(out)
-    assert not r.ok and "3 negative-volume cells" in got["reason"] and got["how_much"] == 3 and "as_is" in got["ways_not_now"], got
+    assert FX.STANDS not in got and not json.loads((out / "result.json").read_text())["ok"]
+    assert not r.ok and "3 negative-volume cells" in got["reason"] and got["how_much"] == 3 and "as_is" not in got["ways"], got
 
 
 def test_a_check_that_died_is_told_as_that_with_the_mesh_kept(tmp_path):
@@ -92,7 +110,7 @@ def test_a_check_that_died_is_told_as_that_with_the_mesh_kept(tmp_path):
     assert not _stopped(tmp_path, ok=True).ok
     got = _told(out)
     assert got["kind"] == "check" and "SIGKILL" in got["reason"] and got["finished_mesh_kept"] and "check" in got["step"], got
-    assert "go_on" in got["ways"] and "as_is" in got["ways_not_now"] and "the_surface_it_was_given" not in got
+    assert "go_on" in got["ways"] and "as_is" not in got["ways"] and "the_surface_it_was_given" not in got
 
 
 def test_a_run_out_of_memory_says_so_with_its_figures(tmp_path):
@@ -137,7 +155,7 @@ def test_a_mesh_given_up_half_way_is_not_one_that_stands(tmp_path):
     _stopped(tmp_path, at_mm=[[1.0, 0.5, 0.5]])
     got = _told(out)
     assert got["places"][0]["at_mm"] == [1.0, 0.5, 0.5] and got["how_much"] == 1 and "finished_mesh_kept" not in got, got
-    assert "as_is" in got["ways_not_now"] and got["step"] == "making the mesh"
+    assert "as_is" not in got["ways"] and got["step"] == "making the mesh"
 
 
 def test_a_count_that_cannot_be_held_is_a_stop_too(tmp_path):
@@ -146,14 +164,6 @@ def test_a_count_that_cannot_be_held_is_a_stop_too(tmp_path):
     r = _stopped(tmp_path, error=f"{CLASH}cells of 1 mm come to about 900,000,000 cells here, and the largest machine meshes 200,000,000")
     got = _told(out)
     assert not r.ok and r.error.startswith(CLASH) and got["kind"] == "count" and "900,000,000" in got["reason"] and got["step"] == "planning the mesh"
-
-
-class _Route(SimpleNamespace):
-    """What on_the_mesh asks of a route."""
-    name, module, job_id = "cfmesh", "x", ""
-
-    def _pass(self, _run_dir):
-        return 1
 
 
 def _seams(monkeypatch, checked: dict | None = None) -> list:
@@ -178,30 +188,22 @@ def _seams(monkeypatch, checked: dict | None = None) -> list:
 
 
 @pytest.mark.parametrize("cls", [foam_cfd.CfMeshCfd, netgen_cfd.NetgenCfd])
-def test_a_mesh_kept_as_it_is_is_not_made_again(cls, tmp_path, monkeypatch):
+def test_a_check_that_died_is_run_again_alone(cls, tmp_path, monkeypatch):
     size = {"id": "C1", "op": "size", "size_mm": 1.0}
-    _run(tmp_path, native={"rc": 0}, quality=SKEWED, controls=[size])
-    asked = _seams(monkeypatch)
-    route = cls("part.step", 1.0)
+    out = _run(tmp_path, native={"rc": 0}, quality=CS.unfinished("checkMesh did not finish: it was killed (SIGKILL); it wrote nothing"),
+               controls=[size])
+    _stopped(tmp_path, ok=True)
+    asked = _seams(monkeypatch, checked=SKEWED)
     for f in ("_build_once", "_configure"):
         if hasattr(cls, f):
             monkeypatch.setattr(cls, f, lambda *_a, **_k: pytest.fail("the mesh was made again"))
-    r = route.build(tmp_path, "b2", [size, {"id": "S1", "op": FX.OP, "how": "as_is", "base": "b1"}])
-    assert r.ok and asked == ["measured"] and any("40 faces more skewed" in n for n in r.notes), (r, asked)
-    assert (tmp_path / "builds" / "b2" / "case" / "constant" / "polyMesh" / "owner").is_file() and "b2" in r.mesh_path
+    word = [size, {"id": "S1", "op": FX.OP, "how": "go_on", "base": "b1"}]
     # with anything else changed too the mesh is another one: it is made
-    assert SF.finished(tmp_path, [{**size, "size_mm": 2.0}, {"id": "S1", "op": FX.OP, "how": "as_is", "base": "b1"}]) is None
-
-
-def test_a_check_that_died_is_run_again_alone(tmp_path, monkeypatch):
-    out = _run(tmp_path, native={"rc": 0}, quality=CS.unfinished("checkMesh did not finish: it was killed (SIGKILL); it wrote nothing"))
-    _stopped(tmp_path, ok=True)
-    asked = _seams(monkeypatch, checked=SKEWED)
-    word = [{"id": "S1", "op": FX.OP, "how": "go_on", "base": "b1"}]
-    r = SF.on_the_mesh(_Route(), tmp_path, "b2", word, SF.finished(tmp_path, word), stall_s=1.0)
+    assert SF.finished(tmp_path, [{**size, "size_mm": 2.0}, word[1]]) is None
+    r = cls("part.step", 1.0).build(tmp_path, "b2", word)
     assert r.ok and asked[-1] == "measured" and asked[0] == {"base": "b1", "reworks": []}, asked
     assert json.loads((tmp_path / "builds" / "b2" / "case" / "mesh_quality.json").read_text()) == SKEWED
-    assert not _stopped(tmp_path, ok=True, bid="b2").ok and out.is_dir()
+    assert FX.stands(FX.read(tmp_path / "builds" / "b2")) and "b2" in r.mesh_path and out.is_dir()
 
 
 def _pipe(sheet: bool = False) -> SF.Skin:

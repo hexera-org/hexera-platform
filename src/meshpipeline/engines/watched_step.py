@@ -12,8 +12,8 @@
 """INT-tmp48  THE HEX CORE'S STEPS STOP ON A STALL OR A CRAWL, NEVER ON A CLOCK. Every child the hex core starts (its
            gmsh stages, the OpenFOAM tools, the inside wrap's programs, the CAD kernel's fluid build) and its in-process
            wall gate run under the progress watch (WATCH-1..4): a step that still gives progress tokens (a new log line,
-           a counter going up, an output file growing) runs to its end, however long; it is stopped only when it gave
-           no token for its kind's measured window (STAGE_KINDS), gave no token and burned no CPU for IDLE_WINDOW_S,
+           a counter going up, an output file growing) or computes runs to its end, however long; it is stopped only when it
+           gave no token and burned no CPU for IDLE_WINDOW_S, when gmsh goes round in it without a word (GOES_ROUND),
            or crawls past CRAWL_MULTIPLE of its counted plan with CRAWL_FLOOR_S still to go - or at a limit the user
            typed (user_limit_s). Then that step alone fails (StepStopped, with its WatchRecord), the caller's next
            planned step runs, and the user is told in the record's own sentence. The memory guard (MEMORY_GUARD_SHARE
@@ -130,7 +130,7 @@ def run_step(args: Sequence[str], kind: str, *, cwd: str | os.PathLike | None = 
             kw["preexec_fn"] = preexec_fn
         proc = popen(list(args), **kw)
         wkw: dict[str, Any] = {"cpu_reader": cpu_reader} if cpu_reader is not None else {}
-        cw = PW.ChildWatch(proc.pid if idle else None, kind,
+        cw = PW.ChildWatch(proc.pid, kind, idle_stop=idle,
                            logs=[*logs, *([log_path] if log_path is not None else [])],
                            counters=counters, outputs=outputs, total=total, total_counter=total_counter, clock=clock,
                            user_limit_s=user_limit_s, plain=plain, window_s=window_s,

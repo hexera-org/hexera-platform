@@ -162,7 +162,7 @@ def test_every_place_a_build_can_stop_at_is_a_step_of_the_pipeline():
 
 @pytest.mark.parametrize(("words", "steps", "at"), [
     ("the wall layers", ["wall", "cubes", "layers"], "layers"), ("the finished cells", ["layers", "cells"], "quality"),
-    ("a step that made no progress", ["wall", "cubes"], "volume"), ("a step that made no progress", ["wall", "cubes", "layers"], "layers"),
+    ("a step that came to no result", ["wall", "cubes"], "volume"), ("a step that came to no result", ["wall", "cubes", "layers"], "layers"),
     ("a step nobody named", ["uploading", "starting", "surface", "background"], "far_field"), ("a step nobody named", [], "surface")])
 def test_the_step_is_the_stops_own_else_the_last_the_mesher_was_in(words, steps, at):
     assert ST.record({"kind": "x"}, words, [{"key": k} for k in steps])["at"] == at

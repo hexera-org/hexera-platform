@@ -20,6 +20,8 @@ hexera-recent{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .pj-none,.pj-more{margin:0;padding:.875rem 1rem;color:var(--text-muted);font-size:var(--fs-md,14px)}
 .pj-none[hidden],.pj-more[hidden]{display:none}
 .pj-more{padding:.75rem 0 0;color:var(--text-faint);font-size:var(--fs-xs,12px)}
+.pj-again{padding:0;border:0;background:none;color:var(--text);font:inherit;text-decoration:underline;text-underline-offset:.2em;
+  cursor:pointer}
 
 /* the runs button sits above the row's link (dashboard.css .row-link covers the row) */
 .pj-col-runs{width:1%;white-space:nowrap;text-align:right}

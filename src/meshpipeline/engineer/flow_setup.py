@@ -43,7 +43,7 @@ def ground_on(c: dict[str, Any]) -> bool | None:
 
 def put(session: Any, op: str, fields: dict[str, Any], sources: Any, *, unit: str = "") -> dict[str, Any]:
     """Set `fields` of one of the three commands over what stands of it: what is not named stays, and so does what the user
-    holds. What the tool answers: what was refused, what stays theirs, and the card's rows as they are now."""
+    holds. What the tool answers: what was refused, what stays theirs, and the card's rows as they are now (docs/RULES.md FLOW-12)."""
     sources = {k: v for k, v in sources.items() if isinstance(v, dict)} if isinstance(sources, dict) else {}
     s = session.s
     was = last(s.get("controls"), op)

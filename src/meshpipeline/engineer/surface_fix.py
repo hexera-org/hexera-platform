@@ -34,7 +34,7 @@ ROOM = "script_skin.json"
 #: triangles on one edge that fold back onto each other: their normals point apart to within this angle (degrees)
 FOLD_DEG = 1.0
 #: what goes on from the run or the mesh as it stands, with no change at a spot
-ON_THE_MESH = ("as_is", "go_on")
+ON_THE_MESH = ("go_on",)
 #: outside the spot the surface must be where it was, to this share of its size
 SAME = 1e-6
 
@@ -440,11 +440,7 @@ class Fixer:
     def ways(self, raw: dict[str, Any]) -> dict[str, Way]:
         """Everything that can be done on this mesher, by contracts/fix_spot's names, at every stop."""
         at, kind = () if raw.get("at_mm") else ("at_mm|where",), str(raw.get("kind"))
-        return {"as_is": FS.THE_SURFACE_AS_IS if kind == "surface" else
-                Way("the mesh kept with what checkMesh found in it, and the user told how much and where: a solver runs on it, "
-                             "less exact there", cannot="this build left no finished mesh" if not raw.get("finished_mesh_kept") else
-                             "" if raw.get("mesh_is_valid") else "no solver is known to run on it: its check did not finish" if kind == "check" else
-                             "checkMesh calls it invalid: no solver runs on it"),
+        return {**({"as_is": FS.THE_SURFACE_AS_IS} if kind == "surface" else {}),
                 "go_on": Way("the check run again on the mesh that was made" if kind == "check" else
                              "nothing changed, the same run again: for one stopped from outside (killed, out of memory). One that failed "
                              "on the part itself fails the same way again",
@@ -597,8 +593,11 @@ def _cells_planned(case: Path, nat: dict[str, Any]) -> int | None:
 def _cut_short(nat: dict[str, Any], name: str, planned: int | None) -> tuple[str, str, dict[str, Any]]:
     """(the kind, the words, the figures) of a run that did not end by itself: out of memory, no sign of life, killed or
     crashed. ("", "", {}) for one that did."""
+    from meshpipeline.contracts import last_words as LW
     from meshpipeline.contracts.native_time import STALL_WINDOW_S
     from meshpipeline.engineer.routes.base import exit_words, last_words
+    if ended := LW.of(nat):
+        return "crashed", LW.words(ended), {}
     rc, last = int(nat.get("rc") or 0), last_words(str(nat.get("log_tail") or ""))
     last = f". The last of its log: {last}" if last else ""
     if nat.get("out_of_memory"):
@@ -616,11 +615,11 @@ def _cut_short(nat: dict[str, Any], name: str, planned: int | None) -> tuple[str
 
 
 def stopped(run_dir: Path, build_id: str, r, *, makes: str, surface: Path, cell_mm: float | None, fixes: bool,
-            rims: bool = False, kept_so: bool = False, at_mm: list[list[float]] | None = None):
+            rims: bool = False, at_mm: list[list[float]] | None = None):
     """The spot a build of these meshers failed at, or left faults at, beside the build (foam_spot's record): what checkMesh
     found when there is a mesh, what the mesher's own record says of the step that failed when there is none (`at_mm`: the
-    places it named itself). `r` comes back as a failed build then. `kept_so`: Opus chose to keep the mesh with the faults a
-    solver runs on."""
+    places it named itself). `r` comes back as a failed build then; a mesh with faults a solver still runs on is whole, and stays the
+    finished build it is with the stop beside it (contracts/fix_spot.STANDS)."""
     from meshpipeline.engines.check_stops import stops
     from meshpipeline.engines.count_aim import CLASH
     out = Path(run_dir) / "builds" / build_id
@@ -633,19 +632,21 @@ def stopped(run_dir: Path, build_id: str, r, *, makes: str, surface: Path, cell_
     name, nat = makes.split(":")[0], of("native.json")
     # (a mesh a step gave up half way through lies there too: it stands when its mesher said it was done)
     mesh = (out / "case" / "constant" / "polyMesh" / "owner").is_file() and int(nat.get("rc") or 0) == 0 and "rc" in nat
-    found, failed, big = stops(of("case/mesh_quality.json")), dict(nat.get("stop") or {}), dict(nat.get("oversize") or {})
-    if r.ok and (found is None or (kept_so and found.valid)):
-        if found is not None:
-            r.notes.append(f"{found.words}: kept as it is, by choice")
+    checked, failed, big = of("case/mesh_quality.json"), dict(nat.get("stop") or {}), dict(nat.get("oversize") or {})
+    if name == "VMTK":
+        # (it checks its own tetrahedra, not with checkMesh: that it is not content counts no failed line. What it names is told)
+        checked.pop("mesh_ok", None)
+    found = stops(checked)
+    if r.ok and found is None:
         return r
+    whole = bool(r.ok and found is not None and found.valid)
     kind, cut, more = _cut_short(nat, name, _cells_planned(out / "case", nat))
     points: list[list[float]] = []
     count = 0
     if found is not None:
         points, count = [[v * 1e3 for v in p] for p in found.at], found.count
         kind, why = ("check", f"{name} made a mesh, and {found.words}") if found.unmeasured else ("cells", f"{name} made a mesh; {found.words}")
-        more = {**({"failed_checks": found.checks} if found.checks else {}), **({"mesh_is_valid": True} if found.valid else {}),
-                **({"mesh_is_valid_but_for_skewed_faces": True} if found.valid else {})}
+        more = {**({"failed_checks": found.checks} if found.checks else {}), **({FX.STANDS: True} if whole else {})}
     elif not (out / "native.json").exists():
         kind, why = "count" if r.error.startswith(CLASH) else "fix" if fixes else "case", r.error
     elif big:
@@ -669,6 +670,8 @@ def stopped(run_dir: Path, build_id: str, r, *, makes: str, surface: Path, cell_
     FS.say(out, why=why, kind=kind, scene=of(scene.resolve()), scene_npz=scene.with_suffix(".npz"), cell_mm=cell_mm,
            points_mm=points, count=count, **kept, **more,
            made_again="the whole mesh, with a change to the surface or its sizes in it: this mesher makes it in one go")
+    if whole:
+        return r
     # (numbers that cannot all hold are read by their first words: engineer/session)
     r.ok, r.error = False, r.error if kind == "count" else f"stopped at one spot: {why}"
     res = of("result.json")
@@ -679,18 +682,12 @@ def stopped(run_dir: Path, build_id: str, r, *, makes: str, surface: Path, cell_
 
 
 # ------------------------------------------------------------------------------------------------- the mesh that stands
-def keeps(controls: list[dict[str, Any]]) -> bool:
-    """Whether Opus chose to keep the mesh with the faults a solver runs on."""
-    return any(c.get("how") == "as_is" for c in FS.of(controls))
-
-
-def finished(run_dir: Path, controls: list[dict[str, Any]]) -> tuple[Path, dict[str, Any], dict[str, Any], bool] | None:
-    """THE MESH A STOP LEFT IS NOT MADE AGAIN TO BE KEPT, OR TO BE CHECKED: the build of the stop, Opus's word on it, that build's
-    job and whether its check is run again, when that word is the only thing new. None: this build makes its mesh."""
+def finished(run_dir: Path, controls: list[dict[str, Any]]) -> tuple[Path, dict[str, Any], dict[str, Any]] | None:
+    """A MESH WHOSE CHECK DIED IS NOT MADE AGAIN TO BE CHECKED: the build of the stop, Opus's word on it and that build's job, when
+    that word is the only thing new. None: this build makes its mesh."""
     c = next(iter(reversed(FS.of(controls))), {})
     base = Path(run_dir) / "builds" / str(c.get("base") or "-")
-    again = c.get("how") == "go_on" and (FS.read(base) or {}).get("kind") == "check"
-    if not (again or c.get("how") == "as_is") or not (base / "case" / "constant" / "polyMesh" / "owner").is_file():
+    if c.get("how") != "go_on" or (FS.read(base) or {}).get("kind") != "check" or not (base / "case" / "constant" / "polyMesh" / "owner").is_file():
         return None
     try:
         job = dict(json.loads((base / "job.json").read_text(encoding="utf-8")))
@@ -698,43 +695,44 @@ def finished(run_dir: Path, controls: list[dict[str, Any]]) -> tuple[Path, dict[
         return None
     if FS._plain([x for x in controls if x is not c]) != FS._plain(list(job.get("controls") or [])):
         return None
-    return base, c, job, again
+    return base, c, job
 
 
 def on_the_mesh(route: Any, run_dir: Path, build_id: str, controls: list[dict[str, Any]],
-                made: tuple[Path, dict[str, Any], dict[str, Any], bool], *, stall_s: float) -> Any:
-    """The build that goes on from the finished mesh of the stop (`finished`): kept as Opus says, or checked again."""
+                made: tuple[Path, dict[str, Any], dict[str, Any]], *, stall_s: float) -> Any:
+    """The build that goes on from the finished mesh of the stop (`finished`): checked again."""
     from meshpipeline.engineer.routes import stands as ST
     from meshpipeline.engineer.routes.base import BuildResult, write_json
     from meshpipeline.engineer.routes.hexcore import run_case
     from meshpipeline.engines.bodyfit import local_rework as LRW
-    (base, c, job, again), out = made, Path(run_dir) / "builds" / build_id
+    (base, c, job), out = made, Path(run_dir) / "builds" / build_id
     t0 = time.monotonic()
+    if (r := ST.left_to_measure(route, out, controls, t0, stall_s)) is not None:
+        return r
     shutil.rmtree(out / "case", ignore_errors=True)
     shutil.copytree(base / "case", out / "case", ignore=shutil.ignore_patterns(".native_payload"))
     for f in ("plan.json", "native.json"):
         if (base / f).is_file():
             shutil.copy2(base / f, out / f)
     stood, notes = ST.rows_of(base, controls)
-    rows = [*stood, {"id": c.get("id"), "op": OP, "how": c["how"], "done": True, "note":
-            "the check run again on the mesh that was made; nothing was made again" if again else "the mesh kept as it is, what checkMesh found with it"}]
+    rows = [*stood, {"id": c.get("id"), "op": OP, "how": c["how"], "done": True,
+                     "note": "the check run again on the mesh that was made; nothing was made again"}]
 
     def ended(why: str, *, ours: bool = False) -> Any:
         write_json(out / "result.json", {"ok": False, "engine": route.name, "applied": rows, "notes": [], "error": why})
         return BuildResult(build_id=build_id, ok=False, seconds=round(time.monotonic() - t0, 1), engine=route.name, applied=rows, error=why,
                            ours=ours)
-    if again:
-        # (the machine that has OpenFOAM: a rework of no place checks the mesh as it stands)
-        (out / "case" / "mesh_quality.json").unlink(missing_ok=True)
-        write_json(out / "case" / LRW.REWORK_FILE, {"base": base.name, "reworks": []})
-        try:
-            ran = run_case(out / "case", job_id=route.job_id, pass_no=route._pass(run_dir))
-        except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
-            return ended(ST.not_run(exc), ours=True)
-        if fault := ST.machine_fault(ran):
-            return ended(ST.not_run(fault), ours=True)
-        if not (out / "case" / "mesh_quality.json").is_file():
-            return ended(f"the check did not come back: {FX.ends(ran.get('log_tail'))}")
+    # (the machine that has OpenFOAM: a rework of no place checks the mesh as it stands)
+    (out / "case" / "mesh_quality.json").unlink(missing_ok=True)
+    write_json(out / "case" / LRW.REWORK_FILE, {"base": base.name, "reworks": []})
+    try:
+        ran = run_case(out / "case", job_id=route.job_id, pass_no=route._pass(run_dir))
+    except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
+        return ended(ST.not_run(exc), ours=True)
+    if (no := ST.no_mesh(ran, out)) is not None:
+        return ended(no.why, ours=no.ours)
+    if not (out / "case" / "mesh_quality.json").is_file():
+        return ended(f"the check did not come back: {FX.ends(ran.get('log_tail'))}")
     write_json(out / "result.json", {"ok": False, "engine": route.name, "applied": rows, "notes": notes, "error": ""})
     write_json(out / "job.json", {**job, "out": str(out), "controls": list(controls),
                                   **({"polymesh": str(out / "case" / "constant" / "polyMesh")} if job.get("polymesh") else {})})

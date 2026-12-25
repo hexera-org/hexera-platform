@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import math
 import shutil
+import signal
 import sys
 import threading
 import time
@@ -40,8 +42,12 @@ from meshpipeline.engineer.routes.base import (
 )
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 from meshpipeline.engineer.size_rows import NOT_DONE_TOL
+from meshpipeline.engines import child_says
 from meshpipeline.engines import count_aim as CA
 from meshpipeline.engines.bodyfit import count_again as CNT
+from meshpipeline.engines.checkmesh_validity import failed_lines, lines_of, own_words_of, with_faults
+
+logger = logging.getLogger(__name__)
 
 MODULE = "meshpipeline.engineer.routes.hexcore"
 #: what the hex core planner reads of the run's state (engines/bodyfit/driver.plan_case, ground_of, may_wrap): the
@@ -96,6 +102,24 @@ def next_pass(run_dir: Path) -> int:
     return PASS_BASE + n
 
 
+def cells_to_carry(ws: Path) -> int:
+    """How many cells the run of this case has to hold: those of the mesh that lies in it or that a run before made of it (some
+    places changed, a check, a fill made again), else what its plan counts on, the planner's or the engineer's, the larger."""
+    from meshpipeline.engines.bodyfit import plan as PL
+    from meshpipeline.engines.bodyfit import runner as R
+    from meshpipeline.engines.bodyfit import spot_script as SS
+
+    def of(name: str) -> dict[str, Any]:
+        try:
+            return dict(json.loads((Path(ws) / name).read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            return {}
+    report, spec = of(R.REPORT_FILE), of(PL.SPEC_FILE)
+    made = [SS.how_many(Path(ws) / "constant" / "polyMesh"), of(R.QUALITY_FILE).get("cells"),
+            (report.get("built") or {}).get("cells"), *(r.get("cells") for r in report.get("routes") or [])]
+    return max(int(float(n or 0)) for n in (*made, *(spec.get(k) for k in ("estimated_cells", "planner_estimated_cells"))))
+
+
 def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bodyfit") -> dict[str, Any]:
     """One planned case meshed by `engine` where the CFD mesher runs: the mesh machine when the run has one (a pass of
     its own, and off its wall to a bigger machine as the platform's driver does), else here (the lab, the tests) - by
@@ -112,7 +136,12 @@ def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bod
     from meshpipeline.engines.runtime import get_engine
     note_native_pass(ws, pass_no)
     from meshpipeline.contracts import mesh_machine
-    mesh_machine.use_ready(ws, job_id)          # RUN-20: the machine made ready before Proceed, when the job has one
+    # RUN-9 / RUN-13: A MESH TOO BIG FOR THE STANDARD MACHINE IS NOT SENT THERE, and a change of some places of one no more
+    # than the whole of it: its check holds all its cells
+    before = mesh_machine.read(ws)
+    if mesh_machine.route_cells(ws, cells_to_carry(ws), why="its cells") != before:
+        mesh_machine.route_build(ws, None, engine=engine, job_id=job_id)        # (the why record)
+    mesh_machine.use_ready(ws, job_id)          # RUN-20: the machine its job holds, looked for at every run
     runner = get_engine(engine)
     # (a mesher stopped at its machine's time limit says nothing any more: what it kept is read off the folder)
     kept = getattr(runner, "goes_on_from", None)
@@ -327,14 +356,14 @@ class HexCore(GmshCfd):
         try:
             from meshpipeline.engines import cfd_exports
             cfd_exports.ask(out / "case", controls)
-            if not laid and (why := SC.arm(run_dir, out, controls, resumed=going_on, cores=self.threads)):
+            if not laid and (why := SC.arm(run_dir, out, controls, resumed=going_on, cores=self.threads, cad=self.cad, to_mm=self.k)):
                 SC.not_run(run_dir, out, controls, why)
                 return failed(why)
             ran = run_case(out / "case", job_id=self.job_id, pass_no=self._pass(run_dir))
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(ST.not_run(exc), ours=True)
-        if fault := ST.machine_fault(ran):
-            return failed(ST.not_run(fault), ours=True)
+        if (no := ST.no_mesh(ran, out)) is not None:
+            return failed(no.why, ours=no.ours)
         _tell_the_machine(out, ran)
         write_json(out / "native.json", ran)        # all the mesh machine said, beside the build
         _count_settled(out, controls, ran)
@@ -354,10 +383,11 @@ class HexCore(GmshCfd):
         again = (ran.get("bodyfit") or {}).get("same_as")
         if isinstance(again, dict):
             return failed(BS.same_words(again, out / "case", Path(job["scene"]).with_suffix(".npz")))
-        spot = (ran.get("bodyfit") or {}).get("spot")
-        if isinstance(spot, dict):
+        spot, made = (ran.get("bodyfit") or {}).get("spot"), int(ran.get("rc", 1)) == 0 and (out / "case" / "mesh_quality.json").exists()
+        # (a stop whose mesh is whole is a finished build: it is measured, and the stop is written beside it then, _measure)
+        if isinstance(spot, dict) and not (made and FX.stands(spot)):
             return failed(SC.words(SC.say(out, spot, Path(job["scene"]))))
-        if int(ran.get("rc", 1)) != 0 or not (out / "case" / "mesh_quality.json").exists():
+        if not made:
             stop = (ran.get("bodyfit") or {}).get("wall_stop")
             if isinstance(stop, dict):
                 if stop.get("kind") in ("slow", "died") and CW.resumed(out):
@@ -406,8 +436,8 @@ def try_rework(route: Any, run_dir: Path, c: dict[str, Any], controls: list[dict
     """WHAT A REWORK WOULD DO, BEFORE A BUILD IS SPENT ON IT (22 Dec, a fan: "improve quality" built for four minutes
     to come out as it went in): run on a copy of its base's mesh, whichever mesher made that. {changed, note, before,
     after}, what it made kept for the build; nothing changed: `why`, and the same as a `stop` (contracts/fix_spot). A tool
-    that crashed, hung or ran out of memory is such a stop too, `crashed`. None when there is no such mesh here to try it on
-    (the build says so), or the user stopped it."""
+    that crashed or hung is such a stop too, `crashed`. None when there is no such mesh here to try it on (the build says
+    so), when this machine has no memory to try it (the build makes it on a mesh machine), or the user stopped it."""
     base = str(c.get("base") or "")
     bdir = run_dir / "builds" / base
     out = bdir / f"{TRY_DIR}_{uuid.uuid4().hex[:8]}"
@@ -427,6 +457,9 @@ def try_rework(route: Any, run_dir: Path, c: dict[str, Any], controls: list[dict
         if code == STOPPED:
             return None
         got = _result(out, "tried.json")
+        if code in (child_says.NO_ROOM, -signal.SIGKILL) or got.pop("ran_out", None):
+            logger.warning("%s was not tried before its build: %s", c.get("tool"), child_says.ended_words(code, tail) or "out of memory")
+            return None
         return got if code == 0 and got else _try_broke(todo[0], base, code, stall_s, tail)
     finally:
         shutil.rmtree(out, ignore_errors=True)
@@ -469,6 +502,8 @@ def rework_build(route: Any, run_dir: Path, build_id: str, controls: list[dict[s
         write_json(out / "result.json", {"ok": False, "engine": route.name, "applied": rows, "notes": [], "error": why})
         return BuildResult(build_id=build_id, ok=False, seconds=round(time.monotonic() - t0, 1), engine=route.name,
                            applied=rows, notes=[], error=why, ours=ours)
+    if (r := ST.left_to_measure(route, out, controls, t0, stall_s)) is not None:
+        return r
     out.mkdir(parents=True, exist_ok=True)
     if why := rework_case(route, run_dir, out, controls, stall_s=stall_s):
         return ended(why)
@@ -477,8 +512,8 @@ def rework_build(route: Any, run_dir: Path, build_id: str, controls: list[dict[s
         ran = run_case(out / "case", job_id=route.job_id, pass_no=route._pass(run_dir))
     except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
         return ended(ST.not_run(exc), ours=True)
-    if fault := ST.machine_fault(ran):
-        return ended(ST.not_run(fault), ours=True)
+    if (no := ST.no_mesh(ran, out)) is not None:
+        return ended(no.why, ours=no.ours)
     _tell_the_machine(out, ran)
     if int(ran.get("rc", 1)) != 0 or not (out / "case" / "mesh_quality.json").exists():
         return ended(f"the rework of {base} did not finish: {FX.ends(ran.get('log_tail'))}")
@@ -489,12 +524,7 @@ def rework_build(route: Any, run_dir: Path, build_id: str, controls: list[dict[s
     was = json.loads((run_dir / "builds" / base / "job.json").read_text(encoding="utf-8"))
     write_json(out / "job.json", {**was, "out": str(out), "controls": list(controls),
                                   **({"polymesh": str(out / "case" / "constant" / "polyMesh")} if was.get("polymesh") else {})})
-    mesh_progress.report({"key": "measuring", "label": "measuring"})
-    code, _s, tail = run_child(route.module, ["measure", str(out / "job.json")], stall_s=stall_s, log=out / "measure.log", watch=out)
-    r = BuildResult.from_dict({**_result(out), "build_id": build_id, "seconds": round(time.monotonic() - t0, 1)})
-    if code != 0:           # (the change itself takes seconds: it is made again with the measuring)
-        r.ok, r.ours, r.error = False, True, (f"the changed mesh could not be measured ({exit_words(code)}: {tail}): {ST.OURS}")
-    return r
+    return ST.measured(route, out, t0, stall_s)
 
 
 def redone_areas(result: dict[str, Any], facts: dict[str, Any]) -> None:
@@ -635,9 +665,10 @@ def _try(job: dict[str, Any]) -> None:
         rec = LRW.run_one(out, job["item"], limit_deg=limit)
         if rec.get("changed"):
             LRW.keep_tried(out, pm, keep, rec)
+    ran_out = rec.pop(LRW.RAN_OUT, None) is not None
     if rec.get("changed"):
         (keep / "key").write_text(_tried_key(job["item"], float(job["limit_deg"])))
-    write_json(out / "tried.json", {"changed": bool(rec.get("changed")), "note": LRW.rework_words(job["item"], rec, job["base"]),
+    write_json(out / "tried.json", {"changed": bool(rec.get("changed")), **({"ran_out": True} if ran_out else {}), "note": LRW.rework_words(job["item"], rec, job["base"]),
                                     **({} if rec.get("changed") else
                                        {"stop": {**LRW.stop_of(rec, job["item"]), "kept": [f"{job['base']}, as it was"]}}),
                                     **{k: rec.get(k) for k in ("before", "after", "why", "crashed", "looked", "seconds", "printed", "wall_off_the_part_mm")
@@ -2094,6 +2125,8 @@ def _air_cells(ws: Path, plan: dict[str, Any]) -> tuple[dict[str, Any], dict[str
         out["regions"] = rows
     try:
         out["bad_cells"] = FC.worst(read, Hc, CELL_KINDS, held=arrays)
+    except MemoryError:
+        raise
     except Exception:  # noqa: BLE001 - the worst cells are a figure less, never a build less
         pass
     return arrays, out
@@ -2336,19 +2369,16 @@ def _limits_planned(plan: dict[str, Any], c: dict[str, Any]) -> str:
     return "; ".join(words)
 
 
-def _checkmesh_failed(log_path: Path) -> dict[str, Any]:
-    """checkMesh's own failed checks (its lines starting "***", as it words them) and its worst aspect ratio, for the
-    facts the engineer reads; {} when there is no log."""
+def _checkmesh_failed(log_path: Path, q: dict[str, Any] | None = None) -> dict[str, Any]:
+    """checkMesh's own failed checks (its lines starting "***", every one, as it words them) and its worst aspect ratio, for the
+    facts the engineer reads. Where a mesher leaves no log: the lines its record `q` holds; {} when there is neither."""
     try:
         log = log_path.read_text(errors="replace")
     except OSError:
-        return {}
+        return {"checkmesh_failed": told} if (told := lines_of(q or {})) else {}
     from meshpipeline.engines.bodyfit.spot_rework import aspect_in
-    failed = [ln.strip().lstrip("*").strip() for ln in log.splitlines() if ln.strip().startswith("***")]
-    out: dict[str, Any] = {"max_aspect_ratio": aspect_in(log)}
-    if failed:
-        out["checkmesh_failed"] = failed[:8]
-    return out
+    failed = [own_words_of(ln) for ln in failed_lines(log)] or lines_of(q or {})
+    return {"max_aspect_ratio": aspect_in(log), **({"checkmesh_failed": failed} if failed else {})}
 
 
 def _limits_built(ws: Path, plan: dict[str, Any], q: dict[str, Any], applied: list[dict[str, Any]]) -> dict:
@@ -2385,7 +2415,8 @@ def _limits_built(ws: Path, plan: dict[str, Any], q: dict[str, Any], applied: li
     bm = _band_mend_read(ws)
     if bm is not None and "max_non_ortho" in out:
         out["max_non_ortho"]["mend"] = {k: bm.get(k) for k in ("changed", "faces_over_before", "faces_over_after",
-                                                                "max_before", "max_after", "points_moved", "why")}
+                                                                "max_before", "max_after", "points_moved",
+                                                                "skew_max_changed_before", "skew_max_changed_after", "why")}
         if row is not None:
             row["note"] += "; " + _band_mend_note(bm, float(lim["max_non_ortho"]))
     return out
@@ -2487,6 +2518,18 @@ def fill_facts(q: dict[str, Any]) -> dict[str, Any]:
                               ("hexahedra_with_one_face_split_at_the_join", split), ("words", said)) if v}
 
 
+def _stop_beside(out: Path, scene_path: Path, notes: list[str]) -> None:
+    """The stop of a whole mesh that misses a check, written beside the finished build once it is measured (contracts/fix_spot.STANDS):
+    a build whose measuring stopped has none, and the same commands go on from its mesh."""
+    try:
+        native = out / "native.json"
+        spot = ((json.loads(native.read_text(encoding="utf-8")) if native.is_file() else {}).get("bodyfit") or {}).get("spot")
+        if isinstance(spot, dict) and FX.stands(spot):
+            SC.say(out, spot, scene_path)
+    except Exception as exc:  # noqa: BLE001 - said on its own; the mesh stands without it
+        notes.append(f"the places its check names could not be written down ({type(exc).__name__}: {exc})"[:300])
+
+
 def _measure(job: dict[str, Any]) -> None:
     from concurrent.futures import ThreadPoolExecutor
 
@@ -2504,7 +2547,7 @@ def _measure(job: dict[str, Any]) -> None:
     try:
         from meshpipeline.engines import layer_walls as LW
         plan = json.loads((out / "plan.json").read_text())
-        q = json.loads((ws / "mesh_quality.json").read_text())
+        q = with_faults(json.loads((ws / "mesh_quality.json").read_text()))
         # (the air's cells are measured while the wall's are: both only read the mesh)
         with ThreadPoolExecutor(1) as beside:
             the_air = beside.submit(_air_cells, ws, plan)
@@ -2520,7 +2563,7 @@ def _measure(job: dict[str, Any]) -> None:
                             "max_non_ortho": q.get("max_non_ortho"), "max_skewness": q.get("max_skewness"),
                             "past_limit_faces": q.get("severe_non_ortho_faces"), "mesh_ok": bool(q.get("mesh_ok")),
                             # 19 Dec, lab: a failed checkMesh told Opus only "fails" - which check, with its number
-                            **_checkmesh_failed(ws / "log.checkMesh")}
+                            **_checkmesh_failed(ws / "log.checkMesh", q)}
         facts["fill"] = fill_facts(q)
         from meshpipeline.engines.bodyfit import spot_fill as SF
         if not kinds.get("hexahedra") and (SF.all_tets(plan) or SF.ALL_TETS_WORDS in str(facts["fill"].get("words") or "")):
@@ -2593,11 +2636,15 @@ def _measure(job: dict[str, Any]) -> None:
             SC.on_mesh(out, list(job.get("controls") or []), result["applied"], [str(plan.get("wall_name") or "wall")])
         except Exception as exc:  # noqa: BLE001 - said on its own; the mesh stands without it
             result["notes"].append(f"what the fix did on the finished mesh could not be measured ({type(exc).__name__}: {exc})"[:300])
+        child_says.say("measuring", "Writing down what was measured")
         facts["downloads"] = downloads(ws)
         save(out / "mesh_facts.npz", arrays)
         write_json(out / "mesh_facts.json", facts)
         result.update(ok=True, elements=facts["elements"], mesh_path=str(ws / "constant" / "polyMesh"),
                       facts_path=str(out / "mesh_facts.json"), arrays_path=str(out / "mesh_facts.npz"))
+        _stop_beside(out, scene_path, result["notes"])
+    except MemoryError:
+        raise                     # (the mesh stands, and was not measured: engines/child_says.run, stands.measured)
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
         result["error"] = f"{type(exc).__name__}: {exc}"
     finally:
@@ -2621,4 +2668,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(child_says.run(lambda: main(sys.argv)))

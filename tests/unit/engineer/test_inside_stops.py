@@ -15,6 +15,7 @@ from tests.unit.engineer.recorded import SAID as FIX_WORDS
 from tests.unit.engineer.test_any_failure import FLUID, SAID, Mesher, Opus, _children, _route, cads  # noqa: F401
 
 from meshpipeline.cad.stl_io import write_stl_binary
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.engineer import cfd_wall as CW
 from meshpipeline.engineer.routes import hexcore_internal as HI
 from meshpipeline.engines.bodyfit import internal as I
@@ -158,7 +159,7 @@ class Spaces:
         from meshpipeline.engines.bodyfit import runner as R
         from meshpipeline.engines.bodyfit import spot_fill as SF
         self.ws, self.IR, self.SF, self.made = ws, IR, SF, []
-        self.merge, self.fatal, self.at, self.misses, self.ok = 0, [], [], "", True
+        self.merge, self.fatal, self.at, self.misses, self.stands = 0, [], [], "", {}
 
         def one(sub, _spec, **_k):
             self.made.append(sub.name)
@@ -168,7 +169,8 @@ class Spaces:
             (sub / SF.KEPT).write_text("{}")
             np.savez(sub / SF.COLUMNS, V=np.array([[x, 0, 0], [x + 10, 10, 10]]), T=np.zeros((0, 3), int), s=np.ones(2))
             return {"rc": 0, "bodyfit": {"surface": {"ok": True}, "pick": {"route": "iP"}, "built": {"route": "iP", "cells": 10},
-                                        "routes": [{"route": "iP", "mesh_ok": self.ok}]}}
+                                        "routes": [{"route": "iP", "mesh_ok": sub.name not in self.stands}],
+                                        **({"spot": dict(self.stands[sub.name])} if sub.name in self.stands else {})}}
 
         def foam(_ws, _cmd, log, **_k):
             if self.merge:
@@ -218,16 +220,41 @@ def test_broken_cells_of_the_merged_mesh_stop_at_their_places_and_a_fix_there_is
     assert s.run([fix], resume=True)["bodyfit"]["built"] and s.made == ["s2"]
 
 
-def test_a_check_only_the_merged_mesh_misses_is_a_stop_and_one_kept_as_it_is_in_a_space_is_no_new_one(tmp_path, monkeypatch):
+def test_a_check_the_merged_mesh_misses_is_told_beside_it_with_every_space_made(tmp_path, monkeypatch):
     s = Spaces(tmp_path, monkeypatch)
     s.misses, s.at = "Max skewness = 9", [[0.205, 0.005, 0.005]]
-    got = s.run()["bodyfit"]
-    assert not got.get("built") and got["spot"]["mesh_stands"] and got["spot"]["at_mm"] == [[205.0, 5.0, 5.0]], got.get("spot")
-    assert s.run([{"id": "C1", "how": "as_is"}], resume=True)["bodyfit"]["built"] and not s.made, "a space was made again to keep a mesh"
-    other = Spaces(tmp_path / "other", monkeypatch)
-    other.misses, other.at, other.ok = s.misses, s.at, False
-    (tmp_path / "other").mkdir()
-    assert other.run()["bodyfit"]["built"]
+    out = s.run()
+    got = out["bodyfit"]
+    assert out["rc"] == 0 and out["quality"]["cells"] == 20 and got["built"] and FX.stands(got["spot"]), got.get("spot")
+    assert got["spot"]["at_mm"] == [[205.0, 5.0, 5.0]] and "the mesh of every space" in got["spot"]["kept"]
+    # a fix there is made in its space alone, the other one's mesh is on hand
+    fix = {"id": "C1", "how": "finer_cells", "balls": [[205.0, 5.0, 5.0, 2.0]], "boxes": []}
+    s.misses, s.at = "", []
+    again = s.run([fix], resume=True)["bodyfit"]
+    assert again["built"] and not again.get("spot") and s.made == ["s2"]
+
+
+def test_a_space_whose_mesh_misses_a_check_keeps_no_other_space_from_being_made(tmp_path, monkeypatch):
+    s = Spaces(tmp_path, monkeypatch)
+    s.misses, s.at = "Max skewness = 9", [[0.105, 0.005, 0.005]]
+    s.stands = {"s1": {"kind": "cells", "why": "it misses a check", "count": 1, "at_mm": [[105.0, 5.0, 5.0]], "layer_share": [0.5], FX.STANDS: True}}
+    out = s.run()
+    spot = out["bodyfit"]["spot"]
+    assert out["rc"] == 0 and s.made == ["s1", "s2"] and out["bodyfit"]["built"]
+    assert spot["space"] == 1 and spot["layer_share"] == [0.5] and spot["openings"] == ["in_a", "out_a"], spot
+    # two of them: every place of the mesh, as its own check names them
+    both = Spaces(tmp_path / "both", monkeypatch)
+    (tmp_path / "both").mkdir()
+    both.misses, both.at, both.stands = s.misses, [*s.at, [0.205, 0.005, 0.005]], {**s.stands, "s2": s.stands["s1"]}
+    assert both.run()["bodyfit"]["spot"]["count"] == 2
+
+
+def test_a_check_nobody_knows_to_be_harmless_stops_the_spaces_put_side_by_side(tmp_path, monkeypatch):
+    s = Spaces(tmp_path, monkeypatch)
+    s.misses, s.at = "Boundary openness (1e-3 0 0) possible hole in boundary description.", [[0.105, 0.005, 0.005]]
+    got = s.run()
+    assert got["rc"] != 0 and not got["bodyfit"].get("built") and not FX.stands(got["bodyfit"]["spot"])
+    assert "Boundary openness (1e-3 0 0) possible hole" in got["bodyfit"]["spot"]["why"]
 
 
 def test_a_fix_with_no_place_after_every_space_was_meshed_is_made_in_all_of_them(tmp_path, monkeypatch):

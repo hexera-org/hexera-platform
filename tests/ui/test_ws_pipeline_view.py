@@ -162,3 +162,12 @@ def test_nine_meshes_are_a_folder_to_pick_from_and_one_whole_spine(live):
     assert [g[0] for g in live.evaluate(STRIP) if g[2] == "true"] == ["Mesh 4"]
     assert live.evaluate("document.querySelectorAll('#t-host .wpl-step').length") == len(members["24"]["nodes"])
     assert_clean(live, "nine meshes")
+
+
+def test_the_cads_unit_says_what_it_is_where_no_file_name_stands_before_it(live):
+    got = live.evaluate("""(async () => {
+      const { linesOf } = await import('/static/js/workspace/pipeline/pipeline_view.js');
+      const cad = (more) => ({kind: 'cad', outputs: [{key: 'unit_to_mm', value: 1000}], ...more});
+      return [linesOf(cad({})), linesOf(cad({detail: {file: 'part.step'}})), linesOf({kind: 'cad', outputs: []})];
+    })()""")
+    assert got == [["drawn in m"], ["part.step \u00b7 m"], []]

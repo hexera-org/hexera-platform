@@ -8,6 +8,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import meshpipeline.settings.providers as provcfg
 from meshpipeline.contracts.mesh_execution import SubmissionIndeterminate
@@ -50,11 +51,11 @@ END_STOPPED = "stopped"
 SELF_DELETE_TRIES = 3
 
 #: HELD FOR ITS JOB (RUN-4): a VM held by a job (contracts/mesh_execution.vm_hold) waits, its run done, for
-#: the job's next run - a remesh, a step back down, a rerun - for as long as the job's meshing run holds it:
-#: the run renews the hold (HOLDS_PREFIX/<job>, its time) every contracts VM_HOLD_RENEW_S while it runs, and
-#: the VM ends itself once the hold is gone (released) or older than HOLD_STALE_S (its worker died). Its next
-#: run is handed to it in its metadata and starts at once on a machine that is up, its image already pulled.
-HOLD_STALE_S = 300
+#: the job's next run - a remesh, a step back down, a rerun - for as long as the job's meshing run needs it:
+#: the run renews the hold (HOLDS_PREFIX/<job>, its time) every contracts VM_HOLD_RENEW_S while a mesh step is on or
+#: due, and the VM ends itself once the hold is gone (released) or older than WARM_IDLE_S (nothing was due, or its
+#: worker died): one idle time for every ready machine. Its next run is handed to it in its metadata and starts at
+#: once on a machine that is up, its image already pulled.
 #: Where a job's hold on its VMs is kept, in the exchange bucket.
 HOLDS_PREFIX = "vm-holds/"
 #: Compute Engine's lifetime limit for a held VM, at least (it cannot be moved once the VM is up): room for
@@ -72,7 +73,7 @@ WARM_IDLE_S = 600
 WARM_LABEL = "warm"
 #: Where a VM says it is up with the image pulled, in the exchange bucket: <name>, holding its instance id.
 READY_PREFIX = "vm-ready/"
-#: A hold this close to WARM_IDLE_S is not trusted at the take-over: the VM may be ending itself.
+#: A hold this close to WARM_IDLE_S is not trusted for another run: the VM may be ending itself.
 WARM_EDGE_S = 60
 #: How old a VM still booting may be for a flow run to wait for it, and how long the run waits at most (a VM is ready 45 to
 #: 56 s after it is asked for: dev-areen, 22 Dec). Then the run goes where it always went; the VM is there for the job's next
@@ -134,7 +135,7 @@ pull_image() {
 # place - never over one the mesher wrote (ifGenerationMatch=0: a result already there is kept, HTTP 412)
 report_end() {
   B=${OUT#gs://}; BUCKET=${B%%/*}; KEY=${B#*/}; RES="${KEY%/*}/result.json"
-  BODY="{\"rc\": -3, \"timed_out\": false, \"vm_ended\": {\"why\": \"$1\", \"exit_code\": \"$2\", \"rule\": \"__RULE__\"}, \"log_tail\": \"[CLOUD_RUN_FAILED] $ENG: the mesh VM's container ended without a result ($1, exit code $2)\"}"
+  BODY="{\"rc\": -3, \"timed_out\": false, \"vm_ended\": {\"why\": \"$1\", \"exit_code\": \"$2\", \"rule\": \"__RULE__\", \"said\": \"$3\"}, \"log_tail\": \"[CLOUD_RUN_FAILED] $ENG: the mesh VM's container ended without a result ($1, exit code $2)\"}"
   CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $(token)" \
     -H 'Content-Type: application/json' --data-binary "$BODY" \
     "https://storage.googleapis.com/upload/storage/v1/b/$BUCKET/o?uploadType=media&ifGenerationMatch=0&name=${RES//\//%2F}")
@@ -164,11 +165,12 @@ run_one() {
 # --cpus: every core of the VM, stated as the container's CPU QUOTA. The mesher sizes its parallel
 # work by that quota (engines/determinism.snappy_ranks); without one it fell back to MESH_THREADS (8)
 # and snappyHexMesh ran 8 ranks on a 16-, 32- or 64-core VM. Same machine type, same count.
-# not --rm: how the container ended (out of memory, its exit code) is read once it has, then it is removed
+# not --rm: how the container ended (out of memory, its exit code, the last it wrote) is read once it has, then it is removed
 docker run -d --name mesh --cpus "$(nproc)" \
     -e INPUT_URI="$IN" -e OUTPUT_URI="$OUT" -e ENGINE="$ENG" -e TIMEOUT="$T" \
     -e HEXERA_MESH_CONTRACT="$CON" \
     -e MESH_SNAPPY_RANKS="$RANKS" \
+    -e PYTHONFAULTHANDLER=1 \
     -e TMPDIR=/work -v /mnt/stateful_partition/work:/work \
     "$IMG" python -m meshpipeline.runtime.mesh_runner || say "the mesh container did not start"
   while [ "$(docker inspect -f '{{.State.Running}}' mesh 2>/dev/null)" = "true" ]; do
@@ -199,9 +201,11 @@ docker run -d --name mesh --cpus "$(nproc)" \
       WHY=__EXIT__
     fi
   fi
+  # (the last it wrote goes with how it ended, before it is removed; in base64, so nothing in it can break the document)
+  SAID=$(docker logs --tail 80 mesh 2>&1 | tail -c 6000 | base64 | tr -d '\n')
   docker rm -f mesh >/dev/null 2>&1 || true
   say "the mesh container has exited ($WHY, exit code $CODE)"
-  report_end "$WHY" "$CODE"
+  report_end "$WHY" "$CODE" "$SAID"
 }
 LEASE=$(get instance/attributes/hold-lease || true)
 HELD_AT=$(date +%s)
@@ -245,7 +249,7 @@ while true; do
     "$MD/instance/attributes/?recursive=true&wait_for_change=true&timeout_sec=__POLL__" || sleep __POLL__
 done
 """.replace("__TRIES__", str(SELF_DELETE_TRIES)).replace("__MARGIN__", str(CONTAINER_MARGIN_S)).replace(
-    "__POLL__", str(HOLD_POLL_S)).replace("__STALE__", str(HOLD_STALE_S)).replace("__RULE__", RULE_WALL).replace(
+    "__POLL__", str(HOLD_POLL_S)).replace("__STALE__", str(WARM_IDLE_S)).replace("__RULE__", RULE_WALL).replace(
     "__DEADLINE__", END_DEADLINE).replace("__OOM__", END_OUT_OF_MEMORY).replace("__EXIT__", END_EXIT).replace(
     "__STOPPED__", END_STOPPED).replace("__MACHINE__", END_MACHINE).replace("__LOOK__", str(STOP_LOOK_S))
 
@@ -367,7 +371,7 @@ def instance_body(*, name: str, zone: str, machine: str, image: str, account: st
         if job:
             # (asked for by the conversation's job itself, ask_for_job_vm: the job's from its first moment)
             labels["job"] = job_label(job)
-            meta |= {"hold-lease": hold_url(job), "hold-stale": str(HOLD_STALE_S)}
+            meta |= {"hold-lease": hold_url(job), "hold-stale": str(WARM_IDLE_S)}
     elif holder:
         labels["job"] = job_label(holder)
     # the last backstop past the VM's own stop at the machine's wall (RULE_WALL)
@@ -424,11 +428,13 @@ def _lifetime_left_s(vm: dict, now: float) -> float:
     return created + limit - now
 
 
-#: Renewals this close together keep a hold UNBROKEN (renew_job_hold): well inside HOLD_STALE_S, so a VM that
+#: Renewals this close together keep a hold UNBROKEN (renew_job_hold): well inside WARM_IDLE_S, so a VM that
 #: saw no gap this long cannot have ended itself.
-HOLD_UNBROKEN_S = HOLD_STALE_S - 2 * HOLD_POLL_S
+HOLD_UNBROKEN_S = WARM_IDLE_S - WARM_EDGE_S
 #: The jobs this process holds VMs for: only they renew a hold (a job that never took a VM writes nothing).
 _HELD: set[str] = set()
+#: the third field of a hold whose run needs no machine for now
+_IDLE = "idle"
 
 
 def hold_object(holder: str) -> str:
@@ -442,21 +448,30 @@ def hold_url(holder: str) -> str:
             f"{quote(hold_object(holder), safe='')}?alt=media")
 
 
-def _read_hold(holder: str) -> tuple[float, float] | None:
-    """(when the hold was last renewed, since when it has been unbroken), or None when there is none. A read
-    that fails for any other reason RAISES: unreadable is not released."""
+class Hold(NamedTuple):
+    """`at`: when it was last renewed; `since`: since when it has been unbroken; `idle`: the run needs no machine for now, so
+    whoever renews it for the run (the lease keeper, while the worker is stuck in one step) leaves it."""
+
+    at: float
+    since: float
+    idle: bool = False
+
+
+def _read_hold(holder: str) -> Hold | None:
+    """The job's hold, or None when there is none. A read that fails for any other reason RAISES: unreadable is not
+    released."""
     from meshpipeline.adapters.mesh_execution.gcs_exchange import download_exchange_bytes
     raw = download_exchange_bytes(hold_object(holder), bucket=str(provcfg.GCP_MESH_BUCKET or ""))
     if raw is None:
         return None
-    at, _, since = raw.decode("utf-8", "replace").partition("|")
+    at, since, idle = (*raw.decode("utf-8", "replace").split("|"), "", "")[:3]
     try:
-        return float(at), float(since or at)
+        return Hold(float(at), float(since or at), idle == _IDLE)
     except ValueError:
         return None
 
 
-def _read_hold_or_none(holder: str) -> tuple[float, float] | None:
+def _read_hold_or_none(holder: str) -> Hold | None:
     try:
         return _read_hold(holder)
     except Exception as exc:  # noqa: BLE001 - not known: no hold to continue (a VM is then not reused)
@@ -464,19 +479,23 @@ def _read_hold_or_none(holder: str) -> tuple[float, float] | None:
         return None
 
 
-def renew_job_hold(holder: str, *, now: float | None = None, force: bool = False) -> None:
+def renew_job_hold(holder: str, *, now: float | None = None, force: bool = False, due: bool | None = None) -> None:
     """The job's meshing run still holds its VMs: write `<now>|<since>` to its hold, `since` carried over while
     the renewals are unbroken (HOLD_UNBROKEN_S apart at most). Only for a job that holds VMs: one that took a
-    VM here (`force`), or whose hold is already there - a run adopted from a worker that handed the job on."""
+    VM here (`force`), or whose hold is already there - a run adopted from a worker that handed the job on.
+    `due` (contracts/mesh_execution.machine_due): False writes that nothing is due on them, and WARM_IDLE_S runs from now;
+    not given (another process renews for the run) leaves a hold that says so as it is."""
     now = time.time() if now is None else now
     prev = _read_hold_or_none(holder)
     if not (force or holder in _HELD or prev is not None):
         return
+    if due is None and not force and prev is not None and prev.idle:
+        return
     _HELD.add(holder)
     from meshpipeline.adapters.mesh_execution.gcs_exchange import storage_client
-    since = prev[1] if prev is not None and now - prev[0] <= HOLD_UNBROKEN_S else now
+    since = prev.since if prev is not None and now - prev.at <= HOLD_UNBROKEN_S else now
     storage_client().bucket(provcfg.GCP_MESH_BUCKET).blob(hold_object(holder)).upload_from_string(
-        f"{int(now)}|{int(since)}", content_type="text/plain")
+        f"{int(now)}|{int(since)}" + (f"|{_IDLE}" if due is False else ""), content_type="text/plain")
 
 
 def hold_since(holder: str, *, now: float | None = None) -> float | None:
@@ -490,8 +509,8 @@ def hold_since(holder: str, *, now: float | None = None) -> float | None:
 
 def _last_run(vm: dict) -> tuple[bool, float | None]:
     """(whether the VM's current run is over - its result is written, or it was collected and its exchange
-    released, input included - and seconds since its beacon was last written, None when unknown), read from the
-    exchange its metadata names. Never raises: unreadable reads as busy."""
+    released, input included - and seconds since it was last heard from: its beacon, or the result of a run that ended
+    before its first; None when unknown), read from the exchange its metadata names. Never raises: unreadable reads as busy."""
     meta = _meta(vm)
     if (vm.get("labels") or {}).get(WARM_LABEL) and not meta.get("mesh-run"):
         return True, 0.0            # RUN-20: ready before Proceed, no run on it yet
@@ -504,11 +523,11 @@ def _last_run(vm: dict) -> tuple[bool, float | None]:
         from meshpipeline.adapters.mesh_execution.gcs_exchange import storage_client
         from meshpipeline.artifact_keys import progress_key_beside, result_key_beside
         bucket = storage_client().bucket(bucket_name)
-        done = bool(bucket.blob(result_key_beside(key)).exists()) or bool(
-            in_key and not bucket.blob(in_key).exists())
-        beacon = bucket.get_blob(progress_key_beside(key))
-        updated = getattr(beacon, "updated", None) if beacon is not None else None
-        return done, None if updated is None else max(0.0, time.time() - updated.timestamp())
+        result = bucket.get_blob(result_key_beside(key))
+        done = result is not None or bool(in_key and not bucket.blob(in_key).exists())
+        heard = [b.updated.timestamp() for b in (result, bucket.get_blob(progress_key_beside(key)))
+                 if getattr(b, "updated", None) is not None]
+        return done, max(0.0, time.time() - max(heard)) if heard else None
     except Exception as exc:  # noqa: BLE001 - not known is busy: the VM is left alone
         logger.warning("mesh VM %s: its last run could not be read (%s)", vm.get("name"), type(exc).__name__)
         return False, None
@@ -604,9 +623,24 @@ def _held_vm(name: str, holder: str, machine: str, *, meta: dict, timeout: int,
         return _ref(vm), False
     if up and not done:
         return None, False
-    delete_vm(_ref(vm), why="it could not take its job's next run (its hold lapsed, stopped, or too little "
-                            "lifetime left)")
+    delete_vm(_ref(vm), why=f"it could not take its job's next run: {_not_reusable(vm, timeout, up, roomy, idle_s, since)}")
     return None, _wait_gone(name)
+
+
+def _not_reusable(vm: dict, timeout: int, up: bool, roomy: bool, idle_s: float | None, since: float | None) -> str:
+    """Why a held VM did not take its job's next run (_held_vm's conditions and reusable's, one by one), for the log."""
+    now = time.time()
+    if not up:
+        return f"it is {str(vm.get('status') or 'gone').lower()}"
+    if not roomy:
+        return "its disk is too small for this one"
+    if idle_s is None:
+        return "nothing says when its last run was heard from"
+    if since is None or since > now - idle_s:
+        return f"its hold lapsed since its last run ended {idle_s:.0f} s ago"
+    if (left := _lifetime_left_s(vm, now)) < int(timeout) + CONTAINER_MARGIN_S + 600:
+        return f"it has {left:.0f} s of its lifetime left and the run may take {timeout} s"
+    return "Compute Engine did not take the change"
 
 
 class _NameTaken(Exception):
@@ -1043,7 +1077,7 @@ def lend_session_vm(session_id: str, *, input_uri: str, output_uri: str, engine:
 
     from meshpipeline.contracts.mesh_machine import held, usable_gib_of
     hold = _read_hold_or_none(warm_holder(session_id))
-    if hold is None or time.time() - hold[0] > WARM_IDLE_S - WARM_EDGE_S:
+    if hold is None or time.time() - hold[0] > HOLD_UNBROKEN_S:
         return None                 # (it may be ending itself)
     for vm in _session_vms(session_id):
         machine = _machine_of(vm)
@@ -1093,13 +1127,13 @@ def adopt_session_vm(job_id: str, session_id: str) -> str:
         why = "its job needs one VM only"
         if not out and str(vm.get("status") or "") in LIVE:
             hold = _read_hold_or_none(warm_holder(session_id))
-            if (hold is None or time.time() - hold[0] > WARM_IDLE_S - WARM_EDGE_S) and _last_run(vm)[0]:
+            if (hold is None or time.time() - hold[0] > HOLD_UNBROKEN_S) and _last_run(vm)[0]:
                 why = "its conversation had been idle, and it may be ending itself"
             else:
                 renew_job_hold(job_id, force=True)
                 # (the VM reads the new hold at its next look; the old one stays good meanwhile, and is never deleted:
                 # a VM between the two would read it as released)
-                if _hand_over(vm, {"hold-lease": hold_url(job_id), "hold-stale": str(HOLD_STALE_S)}) \
+                if _hand_over(vm, {"hold-lease": hold_url(job_id), "hold-stale": str(WARM_IDLE_S)}) \
                         and _set_labels(vm, {"job": job_label(job_id)}) and _taken_back(str(vm.get("name"))):
                     out = _machine_of(vm)
                     if _says_ready(vm):
@@ -1181,11 +1215,14 @@ def ready_machine(job_id: str, *, sleep=time.sleep) -> str:
     """RUN-20: the machine of the VM this job took over, or of the one that took a lost one's place, when a run handed to it
     now starts at once; "" with none. One still booting is waited for (READY_WAIT_S), and then left for the job's next run;
     one that has stopped, or never came up (READY_WITHIN_S), is let go."""
+    from meshpipeline.contracts.mesh_machine import READY_MACHINES
     label, waited = job_label(job_id), 0
+    # (a run that goes on in another worker does not know what it had)
+    its = (had(job_id),) if had(job_id) else READY_MACHINES
     while True:
         vm = next((v for v in list_vms() if (v.get("labels") or {}).get("job") == label
                    and ((v.get("labels") or {}).get(WARM_LABEL)
-                        or (_meta(v).get("mesh-run") and _machine_of(v) == had(job_id)))), None)
+                        or (_meta(v).get("mesh-run") and _machine_of(v) in its))), None)
         if vm is None:
             return ""
         up = str(vm.get("status") or "") in LIVE
@@ -1298,7 +1335,7 @@ def release_job_vms(holder: str, *, why: str = "its job has ended") -> int:
                and delete_vm(_ref(vm), why=why))
 
 
-__all__ = ["CONTAINER_MARGIN_S", "HOLDS_PREFIX", "HOLD_LIFETIME_S", "HOLD_STALE_S", "LABEL", "SELF_DELETE_TRIES", "STARTUP_SCRIPT",
+__all__ = ["CONTAINER_MARGIN_S", "HOLDS_PREFIX", "HOLD_LIFETIME_S", "LABEL", "SELF_DELETE_TRIES", "STARTUP_SCRIPT",
            "READY_PREFIX", "WARM_IDLE_S", "WARM_LABEL", "adopt_session_vm", "lend_session_vm", "ready_machine",
            "ready_url", "up_now",
            "stop_run", "warm_holder", "warm_session_vm", "VmReference", "delete_vm", "describe_vm", "find_vm", "instance_body", "instance_name", "job_label",

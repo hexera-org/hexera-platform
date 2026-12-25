@@ -14,6 +14,7 @@ from meshpipeline.agents.builder.messages import _build_initial_messages
 from meshpipeline.agents.builder.workspace import (
     _setup_workspace,
     _write_workspace_context_files,
+    attempt_folder,
 )
 from meshpipeline.cad.internal_surface import STAGING_GATE as _STAGING_GATE
 
@@ -516,6 +517,23 @@ def takes_model_loop(state, engine: str) -> bool:
     return takes
 
 
+def _left_by_a_lost_worker(job_id: str, attempt_num: int, generation: int) -> Path | None:
+    """This very attempt's folder when Opus's turn in it goes on (engineer/goes_on): the part is staged in it, and what Opus has set
+    since - its openings, the case it built - is in it too. Staged again, the part took its time once more and Opus's openings were
+    the intake's again."""
+    from meshpipeline.engineer.goes_on import left_in
+    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
+    folder = attempt_folder(job_id, attempt_num, generation)
+    return folder if left_in(folder / ENGINEER_DIR, job_id) is not None else None
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
 def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     from meshpipeline.agents.builder.tools import _active_tools
     from meshpipeline.engines.registry import default_engine
@@ -531,6 +549,13 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     # superseded generation's files can never be read or clobbered by the current one.
     generation = int(state.get("execution_generation", 0) or 0)
     retry_count = state.get("retry_count", 0) + 1
+    if (left := _left_by_a_lost_worker(job_id, retry_count, generation)) is not None:
+        logger.warning("Builder: attempt %d goes on in the folder its lost worker left - job_id=%s", retry_count, job_id)
+        return BuilderAttempt(
+            mode=mode, engine=engine, generation=generation, retry_count=retry_count, workspace=left, geometry=geometry,
+            source_path=source_path, messages=[], tools=[], request_txt=_text(left / "request.txt") or str(state.get("request_txt") or ""),
+            review_brief_txt=str(state.get("review_brief_txt") or ""),
+            max_rounds=bcfg.BUILDER_RETRY_MAX_ROUNDS if mode == "retry" else bcfg.BUILDER_MAX_ROUNDS)
     workspace = _setup_workspace(job_id=job_id, attempt_num=retry_count, engine=engine,
                                  generation=generation)
     # THE OLD BUILDER MODEL'S PROMPT is written only for an attempt a builder model may read it on (reviewer_render R3):

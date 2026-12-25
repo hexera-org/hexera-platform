@@ -23,9 +23,8 @@ from meshpipeline.engines.bodyfit import wall_spot as WS
 
 OP, FILE = "fix_spot", "spot.json"
 #: layers: fewer, thinner or none there; finer_cells: smaller cells round the place; fill_with: another filler; script:
-#: Opus's own python sets the layer heights there; columns: gmsh's extruded layers grown again one by one, the whole wall;
-#: as_is: the mesh that stopped only for checks it misses, kept as it stands
-HOWS = ("layers", "finer_cells", "fill_with", "layer_script", "columns", "as_is")
+#: Opus's own python sets the layer heights there; columns: gmsh's extruded layers grown again one by one, the whole wall
+HOWS = ("layers", "finer_cells", "fill_with", "layer_script", "columns")
 FILLS = ("hxt", "delaunay", "tetrahedra")
 #: the ways to say round what (faces beside them only where the layers are the wall's)
 ROUND_THEM = ("at_mm", "reach_mm", "where")
@@ -114,8 +113,6 @@ def before(c: dict[str, Any], was: Path, scene_npz: Path) -> tuple[str, dict[str
             if spot.get("grown_by") == "gmsh" else ("the layers were grown column by column already: it would do the same again", {})
     if how == "layer_script":
         return "", {}
-    if how == "as_is":
-        return "", {"changes": "nothing: the mesh goes on as it stands, " + _missed_words(spot)}
     try:
         a = area_of(c, spot)
         spec = P.read_spec(case)
@@ -264,12 +261,6 @@ def misses_there(rows: list[list[Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _missed_words(spot: dict[str, Any]) -> str:
-    """What a mesh kept as it stands misses, for the user."""
-    return "with " + (", ".join(f"{int(v):,} in {k}" for k, v in (spot.get("checks") or {}).items()) or "the check it misses") \
-        + f" at {len(spot.get('places') or [])} spot(s)"
-
-
 def say(out: Path, spot: dict[str, Any], scene: Path) -> dict[str, Any]:
     """The spot written beside the build, as Opus reads it: the stage, the faces and parts, the places, the reason, what
     was kept."""
@@ -403,7 +394,7 @@ def words(spot: dict[str, Any]) -> str:
              "join": "the join between the cubes and the band", "cells": "the finished cells",
              "openings_off": "an opening of the finished mesh", "spaces": "putting the separate spaces side by side",
              "to_openfoam": "writing the finished cells as OpenFOAM's mesh",
-             "memory": "the machine's memory", "quiet": "a step that made no progress"}.get(str(spot.get("kind")), "")
+             "memory": "the machine's memory", "quiet": "a step that came to no result"}.get(str(spot.get("kind")), "")
     if spot.get("kind") in ("fill", "quiet") and spot.get("filled_with"):
         where += f" (the filler was {spot['filled_with']})"
     n, guess = len(spot["places"]), bool(spot.get("suspected"))   # (a guess is never told as a place on a face)
@@ -445,21 +436,19 @@ def go_on(run_dir: Path, out: Path, controls: list[dict[str, Any]], job: dict[st
         return False
     ws = out / "case"
     shutil.rmtree(ws, ignore_errors=True)
-    stands = got[-1].get("how") == "as_is"                      # (the mesh goes on too, with the log of its check)
-    shutil.copytree(was / "case", ws, ignore=shutil.ignore_patterns(*(() if stands else ("log.*", "*.log")), "polyMesh.*", "bodyfit_report.json",
+    shutil.copytree(was / "case", ws, ignore=shutil.ignore_patterns("log.*", "*.log", "polyMesh.*", "bodyfit_report.json",
                                                                     "mesh_quality.json", "bodyfit_collapse.json"))
-    if not stands:
-        shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
+    shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
     shutil.copy2(was / "plan.json", out / "plan.json")
     res = _json(was / "result.json")
-    res.update(res.get(ST.AS_MADE) or {})                       # (a finished mesh that goes on is measured again)
+    res.update(res.get(ST.AS_MADE) or {})                       # (as they were before its mesh was measured onto them)
     fixes = {c.get("id") for c in of(controls)}
     from meshpipeline.engineer.routes.base import write_json
     write_json(out / "result.json", {
         "ok": False, "planned": True, "engine": "bodyfit", "error": "",
         "applied": [r for r in res.get("applied") or [] if r.get("id") not in fixes],
         "notes": [*(n for n in res.get("notes") or [] if not str(n).startswith("goes on from ")),
-                  f"goes on from {was.name}: " + ("its mesh is kept as it stands" if stands else "its wall and cubes are kept, only the spot changes")]})
+                  f"goes on from {was.name}: its wall and cubes are kept, only the spot changes"]})
     return True
 
 
@@ -471,8 +460,10 @@ def _finer(spec: dict[str, Any], rows: list[dict[str, Any]], cid: str, balls: li
     rows.append({"id": cid, "how": "finer_cells", "balls": balls, "boxes": boxes})
 
 
-def arm(run_dir: Path, out: Path, controls: list[dict[str, Any]], *, resumed: bool, cores: int = 1) -> str:
-    """The engineer's fixes written into the case the mesher reads. '' or why a fix could not be."""
+def arm(run_dir: Path, out: Path, controls: list[dict[str, Any]], *, resumed: bool, cores: int = 1, cad: str | Path = "",
+        to_mm: float = 1.0) -> str:
+    """The engineer's fixes written into the case the mesher reads. '' or why a fix could not be. `cad`: the part's own file
+    (`to_mm`: millimetres per unit of it), for a script."""
     from meshpipeline.engines.bodyfit import plan as P
     from meshpipeline.engines.bodyfit import spot_fill as SF
     ws = out / "case"
@@ -484,11 +475,13 @@ def arm(run_dir: Path, out: Path, controls: list[dict[str, Any]], *, resumed: bo
     for c in of(controls):
         spot = read(run_dir / "builds" / str(c.get("base") or "")) or {}
         how, cid = str(c.get("how")), str(c.get("id"))
-        if how in ("fill_with", "columns", "as_is"):
+        if how == "as_is":           # (in a run from before a whole mesh was a finished build of itself)
+            continue
+        if how in ("fill_with", "columns"):
             rows.append({"id": cid, "how": how, **({"fill": fill_of(c)} if how == "fill_with" else {})})
             continue
         if how == "layer_script":
-            got, why = script_rows(str(c.get("code") or ""), ws, spot, cores=cores,
+            got, why = script_rows(str(c.get("code") or ""), ws, spot, cores=cores, cad=cad, to_mm=to_mm,
                                    least=SF.least_height(ws, spec, SF.fixes(spec, "layers")))
             if why:
                 return f"{cid}: {why}"
@@ -530,8 +523,12 @@ WALLS = ("bodyfit_surface.stl", "bodyfit_isurface.msh", "_spaces/s1/bodyfit_isur
 
 
 #: the script's names, from the files beside it
-_BEFORE = '''import json, numpy as np
-_w = np.load({wall!r}); NODES, TRIANGLES = _w["V"], _w["T"]
+_BEFORE = '''import glob as _g, json, os as _o, numpy as np
+_d = _o.path.join(_o.path.dirname(_o.getcwd()), "data")
+_w = np.load(_o.path.join(_d, "wall.npz")); NODES, TRIANGLES = _w["V"], _w["T"]
+PART, PART_TO_MM = next(iter(_g.glob(_o.path.join(_d, "part.*"))), None), {to_mm!r}
+import hexera_part as _h
+globals().update(_h.of_room({{"PART": PART, "PART_TO_MM": PART_TO_MM}}))
 SPOT = json.loads({spot!r}); LAYERS_MM = SPOT.get("layers_height_mm"); WALL_CELL_MM = SPOT.get("wall_cell_mm")
 '''
 _AFTER = '''
@@ -539,10 +536,12 @@ print("\\nROWS" + json.dumps({k: [[round(float(v), 5) for v in r] for r in globa
 '''
 
 
-def script_rows(code: str, ws: Path, spot: dict[str, Any], *, cores: int = 1, least: float = 0.0) -> tuple[dict[str, list[list[float]]], str]:
+def script_rows(code: str, ws: Path, spot: dict[str, Any], *, cores: int = 1, least: float = 0.0, cad: str | Path = "",
+                to_mm: float = 1.0) -> tuple[dict[str, list[list[float]]], str]:
     """Opus's own layers and cells at the spot: its script runs locked down on the wall's nodes and triangles and leaves
     HEIGHTS, rows of x, y, z, reach (mm) and the share of the stack's height kept there, and / or SIZES, rows of x, y, z,
-    reach and the cell size there (mm). (both, why not)."""
+    reach and the cell size there (mm). `cad`: the part's own file, for its inside(), wall() and on_part(). (both, why not)."""
+    import dataclasses
     import io
 
     from meshpipeline.engines.bodyfit import spot_fill as SF
@@ -556,12 +555,10 @@ def script_rows(code: str, ws: Path, spot: dict[str, Any], *, cores: int = 1, le
     np.savez(buf, V=V, T=T)
     told = json.dumps({k: v for k, v in spot.items() if k not in ("all_mm", "all_misses")}
                       | {"at_mm": spot.get("all_mm") or [], "misses": spot.get("all_misses") or []})
-    head = ("import os as _o, sys as _s\n"
-            "_d = _o.path.join(_o.path.dirname(_o.getcwd()), 'data')\n")
-    run = JAIL.run(head + _BEFORE.format(wall="wall.npz", spot=told).replace("np.load('wall.npz')",
-                                                                             "np.load(_o.path.join(_d, 'wall.npz'))")
-                   + code + _AFTER, {"wall.npz": buf.getvalue()},
-                   limits=JAIL.Limits(printed_chars=400_000), cores=cores)
+    part = Path(cad) if str(cad) and Path(cad).is_file() else None
+    # (a wall of a few million triangles needs the machine's memory and its time: ended by silence alone, as every script that meshes)
+    run = JAIL.run(_BEFORE.format(spot=told, to_mm=float(to_mm)) + code + _AFTER, {"wall.npz": buf.getvalue(), **JAIL._part_file(part)},
+                   limits=dataclasses.replace(JAIL._mesh_limits(cores), printed_chars=2 ** 31), cores=cores)
     # (the jail is the picture jail and says a script that saved no picture failed: ROWS is this script's last line)
     if "ROWS" not in run.printed:
         return {}, f"the script stopped: {run.error or 'it left neither HEIGHTS nor SIZES'}"
@@ -588,7 +585,9 @@ def fix_rows(controls: list[dict[str, Any]], record: dict[str, Any], *, out: Pat
     rows, new = [], [c.get("id") for c in _new(got)] if (got := of(controls)) else []
     for c in got:
         how, r = c.get("how"), shaped.get(c.get("id"))
-        m = measured(out, c) if out is not None and c.get("id") in new and how != "as_is" else {}
+        if how == "as_is":           # (as in arm: it changes nothing)
+            continue
+        m = measured(out, c) if out is not None and c.get("id") in new else {}
         if c.get("sized") and not r:
             note, done = f"your script set the cell size at {c['sized']} place(s)" + ("; " + FM.cells_words(m, "cubes") if m else ""), True
         elif how in ("layers", "layer_script"):
@@ -606,10 +605,6 @@ def fix_rows(controls: list[dict[str, Any]], record: dict[str, Any], *, out: Pat
             if m:
                 note += "; " + FM.columns_words(m)
             done = bool(r and r["columns"])
-        elif how == "as_is":
-            done = "mesh" in (record.get("kept") or [])
-            was = (read(out.parent / str(c.get("base") or "-")) if out is not None else None) or {}
-            note = "the mesh kept as it stood, " + _missed_words(was) if done else "no mesh stood to be kept: this one was made anew"
         elif how == "columns":
             done = not isinstance(m.get("layers"), str)
             note = "every layer column of the wall was grown again one by one; " + FM.columns_words(m) if m else "every layer column of the wall is grown one by one"
@@ -687,7 +682,7 @@ STEPS = {"cubes": "building the cubes", "layers": "the wall layers", "fill": "th
          "join": "joining the cubes to the layers' fill", "cells": "the finished cells", "memory": "the machine's memory",
          "openings_off": "an opening of the finished mesh", "spaces": "putting the separate spaces side by side",
          "to_openfoam": "writing the finished cells as OpenFOAM's mesh",
-         "quiet": "a step that made no progress", FX.UNFORESEEN: "after the wall"}
+         "quiet": "a step that came to no result", FX.UNFORESEEN: "after the wall"}
 
 
 def step(raw: dict[str, Any]) -> str:
@@ -700,15 +695,8 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
     known = bool(raw.get("all_mm") or raw.get("at_mm")) and not raw.get("suspected")      # (never a guess taken for the place)
     at = () if known else ("at_mm|where",)
     layers = int(raw.get("layers") or 0) > 0
-    from meshpipeline.engines.bodyfit.bad_cells import BROKEN
-    broken = [k for k in raw.get("checks") or {} if k in BROKEN]
     whole = raw.get("grown_by") == "gmsh"
     return {
-        "as_is": Way("the mesh kept with these cells in it, and the user told how many, where and how bad: every cell is whole, so a "
-                     "solver runs on it, less exact there. It is then a build like any other, and rework_region changes its cells at a "
-                     "place, all the others as they are",
-                     cannot="" if raw.get("mesh_stands") else "this build left no finished mesh" if raw.get("kind") != "cells" else
-                     f"it has cells no solver runs on ({', '.join(broken)})" if broken else "what is wrong in this mesh is not known"),
         "layers": Way("tapered into the layers round it. Each "
                       "place says layers_share_now: what is asked there is lower than that. Only there and in the ring that steps down to it: every "
                       "other column stays where it stands, also one that is broken"
@@ -728,7 +716,7 @@ def ways(raw: dict[str, Any]) -> dict[str, Way]:
                      by=(*FILLS, *(("columns",) if whole else ())), needs=("by",)),
         "script": Way("NODES and TRIANGLES are the wall (mm), SPOT the stop with every place in SPOT['at_mm'] (and, for a "
                       "finished mesh, what each one misses and its value in SPOT['misses']), LAYERS_MM the "
-                      "full stack, WALL_CELL_MM, np; leave HEIGHTS, rows of x, y, z, reach_mm, share of the stack's height "
+                      "full stack, WALL_CELL_MM, np, PART the CAD file (times PART_TO_MM for mm); leave HEIGHTS, rows of x, y, z, reach_mm, share of the stack's height "
                       "(0 none), and / or SIZES, rows of x, y, z, reach_mm, cell size in mm", needs=("code",)),
         "repair": Way()}
 
@@ -743,8 +731,6 @@ def earlier(raw: dict[str, Any]) -> dict[str, tuple[Any, dict[str, Any]]]:
 def own(a: dict[str, Any], raw: dict[str, Any]) -> dict[str, Any]:
     """Opus's answer as this step's own command."""
     how = str(a["how"])
-    if how == "as_is":
-        return {"op": OP, "how": "as_is"}
     if how == "again":
         return {"op": OP, "how": "columns"} if a["by"] == "columns" else {"op": OP, "how": "fill_with", "fill": a["by"]}
     if how == "script":

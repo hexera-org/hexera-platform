@@ -320,6 +320,6 @@ def run_one(case: str | Path, c: Mapping[str, Any], *, limit_deg: float) -> dict
         return {**rec, "why": str(why), "looked": why.looked}
     except Exception as exc:  # noqa: BLE001 - a local fix is never fatal: the mesh stays as it was
         logger.warning("spot script: not applied", exc_info=True)
-        return {**rec, "ok": False, "changed": False, "crashed": True, "why": f"{type(exc).__name__}: {str(exc)[:300]}"}
+        return {**rec, "ok": False, "changed": False, "crashed": True, "why": f"{type(exc).__name__}: {str(exc)[:300]}", **LR.ran_out(exc)}
     finally:
         rec["seconds"] = round(time.monotonic() - t0, 2)

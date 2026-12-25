@@ -123,7 +123,7 @@ class PassageCfd(FoamCfd):
             return r
         case = run_dir / "builds" / build_id / "case"
         return SF.stopped(run_dir, build_id, r, makes=self.makes, surface=case / self.skin, cell_mm=self.cell_mm(case),
-                          fixes=any(c.get("op") == FIX for c in controls), rims=self.rims, kept_so=SF.keeps(controls))
+                          fixes=any(c.get("op") == FIX for c in controls), rims=self.rims)
 
     def surface_handed(self, case: Path, controls: list[dict[str, Any]]) -> tuple[dict[str, Path], str, Any] | None:
         """The staged fluid's one closed file, its patches named in it, and the staging's point in the fluid. One the mesher
@@ -142,8 +142,6 @@ class PassageCfd(FoamCfd):
                     stall_s: float = STALL_S) -> BuildResult:
         out = run_dir / "builds" / build_id
         case = out / "case"
-        shutil.rmtree(case, ignore_errors=True)
-        case.mkdir(parents=True, exist_ok=True)
         t0 = time.monotonic()
         scene_path = run_dir / "scene" / "scene.json"
         job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k,
@@ -152,6 +150,8 @@ class PassageCfd(FoamCfd):
         if (stood := ST.standing(out, job)) is not None:
             ST.go_on(stood, out, job)               # (this very mesh stands: only its measuring stopped)
             return ST.measured(self, out, t0, stall_s)
+        shutil.rmtree(case, ignore_errors=True)
+        case.mkdir(parents=True, exist_ok=True)
         applied: list[dict[str, Any]] = []
         notes: list[str] = []
 
@@ -204,8 +204,8 @@ class PassageCfd(FoamCfd):
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(ST.not_run(exc), ours=True)
-        if fault := ST.machine_fault(ran):
-            return failed(ST.not_run(fault), ours=True)
+        if (no := ST.no_mesh(ran, out)) is not None:
+            return failed(no.why, ours=no.ours)
         write_json(out / "native.json", ran)        # all the runner said: a stop is written from it
         # what the run did by itself or could not measure, told with the build (as routes/foam_cfd tells cfMesh's)
         notes += [str(x) for x in (ran.get("quality") or {}).get("told") or [] if str(x).strip()]

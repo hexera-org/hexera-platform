@@ -59,6 +59,26 @@ def test_a_real_part_asked_a_thousand_times_too_fine_stays_small():
         assert CF._weighed(shape, chord)[1] < 2 * room
 
 
+def test_memory_the_process_let_go_hides_nothing_of_what_a_drawing_takes():
+    """400 MB of small blocks freed before the drawing, the last one held so that the allocator keeps them all: a ball was then
+    drawn eight times finer than in a fresh process, and took 490 MB of the 128 there were."""
+    pytest.importorskip("OCP")
+    import ctypes
+
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeSphere
+    libc, room = ctypes.CDLL("libc.so.6"), 128 * 2 ** 20
+    libc.malloc.restype, libc.malloc.argtypes, libc.free.argtypes = ctypes.c_void_p, [ctypes.c_size_t], [ctypes.c_void_p]
+    held = [libc.malloc(400) for _ in range(1_000_000)]
+    for block in held[:-1]:
+        libc.free(block)
+    shape = BRepPrimAPI_MakeSphere(50.0).Shape()
+    _s, chord = CF.drawn_within(shape, 5e-6, size=173.0, most=3_000_000, room_bytes=room)
+    CF._brep_drawn(shape, 173.0)                                # (its own drawing let go)
+    took = CF._weighed(shape, chord)[1]
+    libc.free(held[-1])
+    assert took < 2 * room
+
+
 @pytest.mark.parametrize("scale", [1000.0, 1 / 0.0254])
 def test_one_part_in_two_units_is_drawn_alike(tmp_path, monkeypatch, scale):
     pytest.importorskip("OCP")

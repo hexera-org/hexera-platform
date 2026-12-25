@@ -36,6 +36,25 @@ def test_a_step_that_gets_on_leaves_marks_and_one_that_goes_round_leaves_no_more
     assert len(lines) <= 6
 
 
+def test_our_own_code_that_goes_round_the_same_lines_says_that_it_computes_and_gmsh_does_not(tmp_path):
+    env = {**os.environ, "PYTHONPATH": str(Path(SL.__file__).parents[2])}
+    head = HEAD.replace("every_s=0.05", "every_s=0.05, still_s=1.0")
+    loop = "def work(s):\n    end = time.time() + s\n    while time.time() < end:\n        pass\n"
+    wait = "def work(s):\n    time.sleep(s)\n"
+    gmsh = tmp_path / "lib" / "gmsh.py"
+    gmsh.parent.mkdir()
+    gmsh.write_text("import time\n" + loop)
+    said = {}
+    for name, text in (("ours", loop + "work(5)\n"), ("waits", wait + "work(5)\n"),
+                       ("gmsh", f"sys.path.insert(0, {str(gmsh.parent)!r})\nimport gmsh\ngmsh.work(5)\n")):
+        d = tmp_path / name
+        d.mkdir()
+        subprocess.run([sys.executable, _module(d, head + text), str(d)], check=True, env=env)
+        said[name] = [x for x in (d / SL.FILE).read_text().splitlines() if "still computing after" in x]
+    assert len(said["ours"]) >= 2 and "work:" in said["ours"][0], said
+    assert not said["waits"] and not said["gmsh"], said
+
+
 def test_the_file_of_marks_is_watched_for_every_stage(tmp_path):
     for stage in ("surface", "isurface", "iP", "P", "iB"):
         assert tmp_path / SL.FILE in R.stage_outputs(tmp_path, stage)

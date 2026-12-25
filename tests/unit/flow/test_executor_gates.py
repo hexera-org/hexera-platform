@@ -35,7 +35,7 @@ MANIFEST = {
 
 
 @pytest.fixture
-def quiet(monkeypatch):
+def quiet(monkeypatch, solves_here):
     class _TL:
         def __init__(self, job_id): pass
         def log(self, *a, **k): pass
@@ -66,6 +66,7 @@ def _arm(monkeypatch, ws: Path, *, finalize_ok=True, manifest_ok=True,
                 return on_solvability(w, metrics_out)
             return (True, "") if solvable else (False, "[UNSOLVABLE] singular operator")
     monkeypatch.setattr(ex, "get_engine", lambda n="": _FakeEngine())
+    monkeypatch.setattr("meshpipeline.engines.runtime.get_engine", lambda n="": _FakeEngine())
     monkeypatch.setattr(fg, "_validate_manifest",
                         lambda *a, **k: (manifest_ok, "" if manifest_ok else "bad manifest"))
     monkeypatch.setattr(contract_mod, "check_contract",
@@ -137,10 +138,26 @@ async def test_contract_gate_crash_raises_system_failure(quiet, monkeypatch, tmp
         await ex.node_executor(_state(tmp_path))
 
 
-async def test_solvability_gate_crash_raises_system_failure(quiet, monkeypatch, tmp_path):
+@pytest.mark.parametrize("broke", [MemoryError(""), RuntimeError("the solver's library is missing")])
+async def test_a_trial_solve_that_could_not_be_made_refuses_nothing_and_is_told(quiet, monkeypatch, tmp_path, broke):
+    """It is a program of its own: its end says nothing about the mesh, which passed every other check."""
     def _crash(w, metrics):
-        raise MemoryError("AMG blew up")
+        raise broke
+    monkeypatch.setattr("meshpipeline.engines.one_piece.check", lambda ws, _check_mesh, metrics=None: _crash(ws, metrics))
     _arm(monkeypatch, tmp_path, on_solvability=_crash)
+    out = await ex.node_executor(_state(tmp_path))
+    assert out["executor_success"] is True and out["solvability_failed"] is False
+    (row,) = out["requirement_caveats"]
+    assert row["kind"] == "check_not_made" and (str(broke) or "out of memory") in row["words"]
+
+
+async def test_our_own_part_of_the_trial_solve_breaking_is_a_system_failure(quiet, monkeypatch, tmp_path):
+    from meshpipeline.pipeline import delivery_checks
+    _arm(monkeypatch, tmp_path)
+
+    def broken(*_a):
+        raise OSError("disk full")
+    monkeypatch.setattr(delivery_checks, "_solve_apart", broken)
     with pytest.raises(SystemFailure):
         await ex.node_executor(_state(tmp_path))
 
@@ -183,22 +200,21 @@ async def test_a_note_gate_on_a_sound_mesh_is_a_caveat_not_a_failure(quiet, monk
     assert solved, "the trial solve still runs on a mesh short of the floor"
 
 
-async def test_over_the_cell_limit_the_trial_solve_is_not_run(quiet, monkeypatch, tmp_path):
-    """LAD-cfd-4: a sound mesh over one job's cell limit is delivered with the note, and the
-    worker's trial solve - whose matrix outgrows the worker - is not run on it."""
+async def test_over_the_cell_limit_the_trial_solve_is_made_too(quiet, monkeypatch, tmp_path):
+    """LAD-cfd-4: a sound mesh over one job's cell limit is delivered with the note. Its trial solve is a program of its own, so
+    no count of cells is a reason to leave it out."""
     from meshpipeline.engines.gates import GateSpec
     from meshpipeline.engines.resolution_policy import gate_cell_limit
 
-    def _never(w, m):
-        raise AssertionError("no trial solve over the cell limit")
-    _arm(monkeypatch, tmp_path, on_solvability=_never)
+    solved = []
+    _arm(monkeypatch, tmp_path, on_solvability=lambda w, m: solved.append(1) or (True, ""))
     m = json.loads((tmp_path / "mesh_manifest.json").read_text())
     (tmp_path / "mesh_manifest.json").write_text(json.dumps(
         {**m, "cell_count": polcfg.CELL_HARD_LIMIT + 1}))
     _with_gates(monkeypatch, (GateSpec(key="cell_limit", blocking=False, check=gate_cell_limit),))
     out = await ex.node_executor(_state(tmp_path))
     assert out["executor_success"] is True
-    assert [c["kind"] for c in out["requirement_caveats"]] == ["over_cell_limit"]
+    assert [c["kind"] for c in out["requirement_caveats"]] == ["over_cell_limit"] and solved
 
 
 # node_executor publishes through the ownership-checked port. These tests exercise the gate

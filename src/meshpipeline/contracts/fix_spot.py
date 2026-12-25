@@ -44,7 +44,13 @@ SAME = {
 UNFORESEEN = "unforeseen"
 #: what of a record is for a script, or for the front itself, and not told
 #: (pairs: the crossings by their two faces, which the places say)
-NOT_TOLD = ("all_mm", "all_misses", "pairs", "wall_faces", "ways", "go_on_from", "drop", "key", "can_use", "in_place")
+NOT_TOLD = ("all_mm", "all_misses", "pairs", "wall_faces", "ways", "go_on_from", "drop", "key", "can_use", "in_place", "broke_off")
+
+#: VER-whole1: on a stop whose mesh is whole: it only misses checks a solver runs with. Such a mesh is a build that came through, finished and
+#: measured like any other and ready for the user, and the stop is told beside it; it is no failed build
+STANDS = "mesh_stands"
+STANDS_SAID = ("this mesh is whole, finished and measured: a solver runs on it, less exact at these places. It is ready for the user as "
+               "it is (deliver hands it over, with these places told), and it stays while something is mended there in a new build")
 
 _NUM, _LIST = {"type": "number"}, {"type": "array", "items": {"type": "string"}}
 SAYS = ("A BUILD THAT STOPPED (its failed_at) IS FIXED THERE, whatever step and mesher it was: the change is at the spot alone, and "
@@ -107,6 +113,11 @@ def read(folder: Path) -> dict[str, Any] | None:
         return json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def stands(raw: Mapping[str, Any] | None) -> bool:
+    """Whether the mesh of this stop is whole, and so a finished build (STANDS)."""
+    return raw is not None and raw.get(STANDS) is True
 
 
 def unforeseen(folder: Path, why: str, **more: Any) -> dict[str, Any]:
@@ -180,8 +191,8 @@ def told(raw: Mapping[str, Any], step: str, ways: Mapping[str, Way], tried: Sequ
            **({"later_steps": {n: {"ways_not_now": {h: f"the build stopped at {step}, so there is no mesh yet for this to work on"
                                                     for h in w if h not in ("script", "repair")}} for n, w in later.items()}} if later else {})}
     said = {"why", "kind", "count", "faces", "parts", "at_mm", "places", "kept", "surface_kept", "stages_kept", "stage", "places_in_all",
-            *NOT_TOLD}
-    return {**one, **({"place": "none is known"} if not rows and not one["faces"] else {}),
+            STANDS, *NOT_TOLD}
+    return {**one, **({"place": "none is known"} if not rows and not one["faces"] else {}), **({STANDS: STANDS_SAID} if stands(raw) else {}),
             **{k: PLACES.short(v) for k, v in raw.items() if k not in said and v not in (None, [], {}, "")}}
 
 

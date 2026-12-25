@@ -1,5 +1,5 @@
-# Responsibility: Keep a big mesh result's delivery-only files in the exchange bucket, so the worker that collects the run never holds them on its disk or in its memory.
-# Owns: which files stay in the bucket, the record of them that rides home (KEPT_FILE), the light stand-ins the worker reads instead, and the byte streams delivery builds its downloads from.
+# Responsibility: Keep a big mesh result's delivery-only files in the exchange bucket, so the worker that collects the run never holds them on its disk or in its memory; and let a case that goes on from a mesh name the files the bucket has instead of carrying them.
+# Owns: which files stay in the bucket, the record of them that rides home (KEPT_FILE), the light stand-ins the worker reads instead, the byte streams delivery builds its downloads from, and the big files of a case on their way to a mesher (send, bring).
 # Boundaries: no storage client - the caller hands in a writer or a reader for one object; it decides no verdict and changes no mesh.
 # Collaborates with: adapters/mesh_execution/gcs_exchange (the mesher side: keep, then archive the rest), adapters/mesh_execution/cloud_run_client (the worker side: collect), application/artifact_uploader (delivery streams), engines/gmsh/viewer_surface + engines/manifest (the stand-ins).
 """BIG RESULTS STAY IN THE BUCKET (RUN-7).
@@ -32,6 +32,14 @@ straight from the bucket into the artifact store (`raw_chunks`, `bundle_chunks`)
 members, kept or fetched and unchanged, pass through as the mesher packed them, so nothing big is
 compressed on the worker or written to its disk - and the objects are deleted once the delivery is
 stored (`release`).
+
+A CASE THAT GOES ON FROM A FINISHED MESH finds that mesh in the bucket. It used to carry it: 4.9 GB,
+packed on one core of the worker, took minutes before every step, though the machine that made the
+mesh had just sent the same bytes home. A big file of a case is known by its content (SHA-256): one
+an earlier result left in the bucket is only named (HELD_FILE), one the bucket does not have is
+packed there on every core, and either way the mesh machine brings it to its place (`bring`) and
+checks that it is the very file. What the bucket has, this machine's ledger knows (`known`); a
+ledger that is lost, or an object that is gone, costs a sending and nothing else.
 """
 from __future__ import annotations
 
@@ -39,6 +47,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import tarfile
 import time
 import zlib
@@ -80,6 +89,11 @@ FETCHED_FILE = "fetched_from_bucket.json"
 #: CHAT-llm13: the delivered mesh place by place (engines/place_index.FILE), written beside the viewer's stand-in
 PLACE_INDEX_FILE = "place_index.json"
 STAND_INS = (KEPT_FILE, VIEWER_MESH_FILE, REVIEW_SURFACE_FILE, FETCHED_FILE, PLACE_INDEX_FILE)
+#: The files of a case that are in the bucket and not in its archive, with where each one is (send, bring).
+HELD_FILE = "held_in_bucket.json"
+#: How long this machine remembers what the bucket has: the bucket's own lifecycle is two days, and an object is looked
+#: for before it is named.
+KNOWN_FOR_S = 2 * 24 * 3600
 
 #: How each file is packed: DEFLATE at level 1 (the delivery's bundle at level 9 took 93 minutes on
 #: the worker for a 22 GB polyMesh; the mesher packs it once, fast, on all its CPUs), in pieces of
@@ -116,6 +130,7 @@ class Kept:
     mode: int           # the file's permission bits
     fetch: bool = False  # the worker unpacks it to its place at collection (it reads it)
     crc32: int = 0      # CRC-32 of its tar data (the bytes and the padding)
+    sha256: str = ""    # its content, by which a later case finds it (hex; "" in a record from before this was kept)
 
 
 # ------------------------------------------------------------------------------------------ mesher
@@ -225,12 +240,12 @@ def pack(src: Path, sink: BinaryIO, *, pool=None, ahead: int = 0) -> tuple[int, 
     return size, out, md5.hexdigest(), crc
 
 
-def write_record(workspace, kept: Iterable[Kept]) -> None:
+def write_record(workspace, kept: Iterable[Kept], name: str = KEPT_FILE) -> None:
     rows = {k.rel: {"bucket": k.bucket, "key": k.key, "bytes": k.bytes, "gz_bytes": k.gz_bytes,
-                    "gz_md5": k.gz_md5, "mode": k.mode, "fetch": bool(k.fetch), "crc32": k.crc32}
+                    "gz_md5": k.gz_md5, "mode": k.mode, "fetch": bool(k.fetch), "crc32": k.crc32, "sha256": k.sha256}
             for k in kept}
-    (Path(workspace) / KEPT_FILE).write_text(json.dumps({"version": 1, "rule": RULE, "files": rows}, indent=1,
-                                                        sort_keys=True))
+    (Path(workspace) / name).write_text(json.dumps({"version": 1, "rule": RULE, "files": rows}, indent=1,
+                                                   sort_keys=True))
 
 
 def write_stand_ins(workspace) -> list[str]:
@@ -276,15 +291,41 @@ def write_stand_ins(workspace) -> list[str]:
     return made
 
 
+def digest(path: Path) -> str:
+    """The SHA-256 of a file's own bytes, hex."""
+    with path.open("rb") as fh:
+        return hashlib.file_digest(fh, "sha256").hexdigest()
+
+
+def _stored(ws: Path, files: list[Path], *, bucket: str, beside: str, writer: Callable[[str, str], Any],
+            fetched: Callable[[Path], bool]) -> list[Kept]:
+    """`files` packed into the bucket on every core, each an object of its own `beside` a run's archive; a row for each."""
+    import uuid
+    from concurrent.futures import ThreadPoolExecutor
+    run = uuid.uuid4().hex
+    cores = _cores()
+    sent = min(cores, len(files))              # files on their way at once, the cores shared between them
+
+    def one(p: Path) -> Kept:
+        rel = p.relative_to(ws).as_posix()
+        key = object_key(beside, rel, run)
+        mode = p.stat().st_mode & 0o7777
+        content = digests.submit(digest, p)
+        with writer(bucket, key) as sink:
+            raw, gz, md5, crc = pack(p, sink, pool=pool, ahead=max(2, 2 * cores // sent))
+        return Kept(rel=rel, bucket=bucket, key=key, bytes=raw, gz_bytes=gz, gz_md5=md5, mode=mode,
+                    fetch=fetched(p), crc32=crc, sha256=content.result())
+
+    with ThreadPoolExecutor(cores) as pool, ThreadPoolExecutor(sent) as digests, ThreadPoolExecutor(sent) as streams:
+        return list(streams.map(one, files))   # zlib, the digest and the upload release the GIL
+
+
 def keep(workspace, *, bucket: str, output_key: str,
          writer: Callable[[str, str], Any]) -> list[Kept]:
     """Send the big files of `workspace` home on their own (the module text): the stand-ins first,
     then each packable file packed to `writer(bucket, key)` - a context manager giving a binary
     writer - and removed here once stored (the archive then carries the rest); then the record,
     each row marked to be fetched home or kept in the bucket. Returns every row."""
-    import uuid
-    from concurrent.futures import ThreadPoolExecutor
-
     ws = Path(workspace)
     files = packable(ws)
     if not files:
@@ -292,21 +333,7 @@ def keep(workspace, *, bucket: str, output_key: str,
     stays = set(keepable(ws))
     if stays:
         write_stand_ins(ws)
-    run = uuid.uuid4().hex
-    cores = _cores()
-    sent = min(cores, len(files))              # files on their way at once, the cores shared between them
-
-    def one(p: Path) -> Kept:
-        rel = p.relative_to(ws).as_posix()
-        key = object_key(output_key, rel, run)
-        mode = p.stat().st_mode & 0o7777
-        with writer(bucket, key) as sink:
-            raw, gz, md5, crc = pack(p, sink, pool=pool, ahead=max(2, 2 * cores // sent))
-        return Kept(rel=rel, bucket=bucket, key=key, bytes=raw, gz_bytes=gz, gz_md5=md5, mode=mode,
-                    fetch=p not in stays, crc32=crc)
-
-    with ThreadPoolExecutor(cores) as pool, ThreadPoolExecutor(sent) as streams:
-        kept = list(streams.map(one, files))   # zlib and the upload release the GIL
+    kept = _stored(ws, files, bucket=bucket, beside=output_key, writer=writer, fetched=lambda p: p not in stays)
     # the record first: a file is only removed here once its record says where it is
     write_record(ws, kept)
     for k in kept:
@@ -327,11 +354,12 @@ def clear(workspace) -> None:
             pass
 
 
-def read_record(workspace, *, bucket: str | None = None, prefix: str | None = None) -> dict[str, Kept]:
+def read_record(workspace, *, bucket: str | None = None, prefix: str | None = None,
+                name: str = KEPT_FILE) -> dict[str, Kept]:
     """The kept files of `workspace` by path, {} when none. With `bucket` and `prefix` (the
     collecting worker's own exchange coordinates) every row must name an object of THIS run - a
     record is the remote's word, and a worker never reads an object it did not give out."""
-    p = Path(workspace) / KEPT_FILE
+    p = Path(workspace) / name
     if not p.is_file():
         return {}
     try:
@@ -347,7 +375,7 @@ def read_record(workspace, *, bucket: str | None = None, prefix: str | None = No
             k = Kept(rel=pure.as_posix(), bucket=str(r["bucket"]), key=str(r["key"]),
                      bytes=int(r["bytes"]), gz_bytes=int(r["gz_bytes"]), gz_md5=str(r["gz_md5"]),
                      mode=int(r["mode"]) & 0o7777, fetch=bool(r.get("fetch", False)),
-                     crc32=int(r["crc32"]) & 0xFFFFFFFF)
+                     crc32=int(r["crc32"]) & 0xFFFFFFFF, sha256=str(r.get("sha256") or ""))
             if k.bytes <= 0 or k.gz_bytes <= 0:
                 raise KeptFileError(f"kept file {rel!r} is empty")
             if bucket is not None and k.bucket != bucket:
@@ -462,6 +490,22 @@ def _unchanged(p: Path, k: Kept, record: Mapping[str, Any]) -> bool:
         return False
 
 
+def _placed(ws: Path, k: Kept, chunks: Iterable[bytes]) -> int:
+    """A row's file written to its place: under a temporary name, renamed over once it is whole; its size."""
+    dest = ws / k.rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(f".{dest.name}.fetching")
+    try:
+        with tmp.open("wb") as fh:
+            for chunk in chunks:
+                fh.write(chunk)
+        tmp.chmod(k.mode)
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return k.bytes
+
+
 def fetch(workspace, opener: Opener, *, threads: int = 4) -> int:
     """At collection: unpack every row marked fetch to its place in `workspace` (a temporary name,
     then renamed over), its size checked, its permission bits restored; then, once every file is in
@@ -474,22 +518,8 @@ def fetch(workspace, opener: Opener, *, threads: int = 4) -> int:
     if not rows:
         return 0
 
-    def one(k: Kept) -> int:
-        dest = ws / k.rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_name(f".{dest.name}.fetching")
-        try:
-            with tmp.open("wb") as fh:
-                for chunk in raw_chunks(k, opener):
-                    fh.write(chunk)
-            tmp.chmod(k.mode)
-            tmp.replace(dest)
-        finally:
-            tmp.unlink(missing_ok=True)
-        return k.bytes
-
     with ThreadPoolExecutor(max_workers=max(1, min(threads, len(rows)))) as pool:
-        total = sum(pool.map(one, rows))
+        total = sum(pool.map(lambda k: _placed(ws, k, raw_chunks(k, opener)), rows))
     files = {k.rel: _stamp(ws / k.rel) for k in rows}
     at = time.time_ns()                 # after every stamp: a change from here on may share its tick
     (ws / FETCHED_FILE).write_text(json.dumps({"version": 2, "at": at, "files": files}, sort_keys=True))
@@ -519,6 +549,105 @@ def packed_chunks(k: Kept, opener: Opener) -> Iterator[bytes]:
             yield chunk
     if n != k.gz_bytes or md5.hexdigest() != k.gz_md5:
         raise KeptFileError(f"{k.rel}: the stored object does not match its record")
+
+
+# --------------------------------------------------------------------------- a case on its way to a mesher
+
+def _ledger() -> Path:
+    """Where this machine notes what the bucket has: one small file for each content, shared by its processes."""
+    import tempfile
+    return Path(tempfile.gettempdir()) / f"hexera_in_bucket_{os.getuid() if hasattr(os, 'getuid') else 0}"
+
+
+def remember(rows: Iterable[Kept]) -> None:
+    """Note where the bucket has each of these files, by its content. Never a reason to lose a result."""
+    folder = _ledger()
+    try:
+        folder.mkdir(mode=0o700, exist_ok=True)
+        old = time.time() - KNOWN_FOR_S
+        for p in folder.iterdir():
+            if p.stat().st_mtime < old:
+                p.unlink(missing_ok=True)
+        for k in rows:
+            if k.sha256:
+                tmp = folder / f".{k.sha256}.{os.getpid()}"
+                tmp.write_text(json.dumps({"bucket": k.bucket, "key": k.key, "bytes": k.bytes, "gz_bytes": k.gz_bytes,
+                                           "gz_md5": k.gz_md5, "crc32": k.crc32}))
+                tmp.replace(folder / k.sha256)
+    except OSError:
+        logger.warning("what the bucket has could not be noted: a later case sends its files again", exc_info=True)
+
+
+def forget(rows: Iterable[Kept]) -> None:
+    """These files are not to be found in the bucket any more: a later case sends them again."""
+    for k in rows:
+        (_ledger() / (k.sha256 or "-")).unlink(missing_ok=True)
+
+
+def known(content: str, *, rel: str, mode: int) -> Kept | None:
+    """The row of a file with this content, as `rel` of a case; None when this machine knows of none."""
+    try:
+        r = json.loads((_ledger() / content).read_text())
+        return Kept(rel=rel, bucket=str(r["bucket"]), key=str(r["key"]), bytes=int(r["bytes"]), gz_bytes=int(r["gz_bytes"]),
+                    gz_md5=str(r["gz_md5"]), mode=mode, fetch=True, crc32=int(r["crc32"]), sha256=content)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def send(workspace, files: Iterable[Path], *, bucket: str, input_key: str, writer: Callable[[str, str], Any],
+         there: Callable[[str, str], int | None]) -> list[Kept]:
+    """THE BIG FILES OF A CASE (PACK_FROM_BYTES or more, of the `files` it is made of), each a row of where the bucket has it: the
+    object an earlier result left when it is still `there` (its size, None when it is gone), else one packed now beside the
+    case's archive."""
+    from concurrent.futures import ThreadPoolExecutor
+    ws = Path(workspace)
+    big = [p for p in files if p.is_file() and not p.is_symlink() and p.stat().st_size >= PACK_FROM_BYTES]
+    if not big:
+        return []
+
+    def has(p: Path) -> Kept | None:
+        k = known(digest(p), rel=p.relative_to(ws).as_posix(), mode=p.stat().st_mode & 0o7777)
+        return k if k is not None and k.bucket == bucket and there(k.bucket, k.key) == k.gz_bytes else None
+    with ThreadPoolExecutor(min(_cores(), len(big))) as pool:
+        had = dict(zip(big, pool.map(has, big), strict=True))
+    new = [p for p, k in had.items() if k is None]
+    stored = _stored(ws, new, bucket=bucket, beside=input_key, writer=writer, fetched=lambda p: True) if new else []
+    remember(stored)
+    rows = [k for k in had.values() if k is not None]
+    logger.info("a case's big files: %.2f GB in the bucket already, %.2f GB packed for it", sum(k.bytes for k in rows) / 1e9,
+                sum(k.bytes for k in stored) / 1e9)
+    return rows + stored
+
+
+def bring(workspace, opener: Opener, *, bucket: str, most: int) -> int:
+    """On the mesh machine: the files a case names (HELD_FILE) brought to their places, each checked to be the very file. The
+    record is only believed as far as the bucket is the case's own and the whole is no more than the sender measured
+    (`most`). Returns the bytes written."""
+    from concurrent.futures import ThreadPoolExecutor
+    ws = Path(workspace)
+    rows = list(read_record(ws, bucket=bucket, name=HELD_FILE).values())
+    if not rows:
+        return 0
+    need, free = sum(k.bytes for k in rows), shutil.disk_usage(ws).free
+    if need > most:
+        raise KeptFileError(f"the case names {need} bytes of files, over the {most} it was sent with")
+    if need > free:
+        raise KeptFileError(f"the disk has {free / 1e9:.1f} GB free and the case's mesh needs {need / 1e9:.1f} GB")
+
+    def one(k: Kept) -> int:
+        content = hashlib.sha256()
+
+        def checked() -> Iterator[bytes]:
+            for chunk in raw_chunks(k, opener):
+                content.update(chunk)
+                yield chunk
+            if content.hexdigest() != k.sha256:
+                raise KeptFileError(f"{k.rel}: the bucket has another file in its place")
+        return _placed(ws, k, checked())
+    with ThreadPoolExecutor(min(_cores(), len(rows))) as pool:
+        total = sum(pool.map(one, rows))
+    (ws / HELD_FILE).unlink()
+    return total
 
 
 # ------------------------------------------------------------------------------------------ bundle
@@ -625,7 +754,9 @@ Entry = tuple[str, Path | bytes | None, Kept | None]
 def bundle_chunks(entries: Iterable[Entry], opener: Opener | None = None, *, as_new: bool = True,
                   level: int = GZIP_LEVEL) -> Iterator[bytes]:
     """The .tar.gz of `entries`, streamed (`as_new`: with no times or owners, so the same files give the same bytes;
-    else each file's own): ONE gzip member whose deflate stream is
+    else each file's own). Two names of one file go as two files, and what is neither a file nor a folder (a link above
+    all) is left out, or refused `as_new`: for one of them the extractor refuses the whole archive. ONE gzip member whose
+    deflate stream is
     each header and each local file compressed here, on every core, each kept file's object passed through as it
     is stored (raw DEFLATE pieces on sync flushes join as one stream), and tar's end; its trailer's
     CRC-32 is combined from each part's own. Every gzip reader reads it - a stream reader too -
@@ -662,14 +793,13 @@ def bundle_chunks(entries: Iterable[Entry], opener: Opener | None = None, *, as_
                 ti.size = len(path)
                 yield local(_header(_norm(ti)) + path + _padding(len(path)))
                 continue
-            if as_new:
-                # (two names of one file are two files, never a link)
-                probe.inodes.clear()  # type: ignore[attr-defined]
+            probe.inodes.clear()  # type: ignore[attr-defined]     # (it writes a second name of a file it has seen as a link)
             got = probe.gettarinfo(str(path), arcname=name)
-            if got is None:                                    # (a socket or the like: no file to carry)
-                continue
-            if as_new and got.issym():                         # (what it points at may be anywhere: never sent)
+            if as_new and got is not None and got.issym():     # (what it points at may be anywhere: never sent)
                 raise KeptFileError(f"{name} is a link")
+            if got is None or not (got.isreg() or got.isdir()):
+                logger.warning("%s is neither a file nor a folder: it is not sent", name)
+                continue
             yield local(_header(_norm(got) if as_new else got))
             if got.isreg() and got.size:
                 for data, c, n in _pieces(path, pool, 2 * cores, level):
@@ -713,8 +843,8 @@ def release(workspace, deleter: Callable[[str, str], None]) -> int:
     return gone
 
 
-__all__ = ["BUNDLE_LEVEL", "DECKS", "FEA_MESH", "FETCHED_FILE", "KEEP_FROM_BYTES", "KEPT_FILE", "PACK_FROM_BYTES",
+__all__ = ["BUNDLE_LEVEL", "DECKS", "FEA_MESH", "FETCHED_FILE", "HELD_FILE", "KEEP_FROM_BYTES", "KEPT_FILE", "PACK_FROM_BYTES",
            "PLACE_INDEX_FILE", "REVIEW_SURFACE_FILE", "STAND_INS", "VIEWER_MESH_FILE", "Entry", "Kept", "KeptFileError",
-           "bundle_chunks", "bundle_entries", "clear", "fetch", "gzipped", "keep", "keepable", "kept", "object_key", "pack", "packable",
-           "packed_chunks", "present", "raw_chunks", "read_record", "release", "workspace_entries", "write_record",
+           "bring", "bundle_chunks", "bundle_entries", "clear", "digest", "fetch", "forget", "gzipped", "keep", "keepable", "kept", "object_key", "pack", "packable",
+           "packed_chunks", "present", "raw_chunks", "read_record", "release", "remember", "send", "workspace_entries", "write_record",
            "write_stand_ins"]

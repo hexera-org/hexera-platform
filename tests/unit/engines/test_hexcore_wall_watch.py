@@ -80,18 +80,22 @@ def test_a_child_that_keeps_printing_progress_runs_past_its_window_and_a_silent_
     assert WA.QUIET.get("wrap_fine", 0.0) >= 1.0
 
 
-def test_an_in_process_loop_is_judged_before_its_tick():
+def test_an_in_process_loop_runs_through_a_long_round_and_stops_only_by_its_pace():
     from meshpipeline.cad.alpha_wrap import watched as WA
     from meshpipeline.engines import progress_watch as PW
     now = [0.0]
     loop = WA.Loop("the gate")
-    loop.w = PW.Watch("wall", clock=lambda: now[0], window_s=10.0, plain="clean-up of the wall")
+    loop.w = PW.Watch("fill", total=5e7, clock=lambda: now[0], window_s=10.0, plain="clean-up of the wall")
     now[0] = 5.0
-    assert not loop.tick()            # a round of 5 s: moving
-    now[0] = 30.0
-    assert loop.tick()                # the round since took 25 s, past the 10 s window: stuck
+    assert not loop.tick(1)
+    now[0] = 1500.0
+    assert not loop.tick(2) and loop.facts(then="") is None      # a round of 25 minutes: it computes, so it goes on
+    done = 2
+    while not loop.tick(done) and now[0] < 1e5:                  # 5 a minute of 50 million: it would take years
+        now[0] += 60.0
+        done += 5
     f = loop.facts(then="so the wall was judged as it was")
-    assert f["verdict"] == "stalled" and "clean-up of the wall made no progress" in f["words"]
+    assert f["verdict"] == "crawling" and "clean-up of the wall was moving so slowly" in f["words"]
 
 
 def test_the_gate_reads_no_clock_under_the_watch(monkeypatch):

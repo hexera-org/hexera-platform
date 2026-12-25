@@ -22,6 +22,7 @@ from meshpipeline.contracts import mesh_progress
 from meshpipeline.engineer import bodies as BODIES
 from meshpipeline.engineer import cad_gap as CAD_GAP
 from meshpipeline.engineer import finished_mesh as FM
+from meshpipeline.engineer import goes_on as GO
 from meshpipeline.engineer import kept_reading as KEPT
 from meshpipeline.engineer import prompts as PR
 from meshpipeline.engineer import ready_mesh as RM
@@ -44,6 +45,10 @@ OP_STOPPED = "fea:engineer:stopped"
 OP_RECORD = "fea:engineer:record"
 #: ... and that Opus is out of reach, or answers again (engineer/reach)
 OP_WAIT = "fea:engineer:wait"
+#: a worker was lost: from what the run goes on
+OP_LOST = "fea:engineer:lost"
+#: a step that ended two workers, said with its name
+OP_TWICE = "fea:engineer:twice"
 #: the line saying how a triangle file was made to close (cad/triangle_solid)
 OP_TRIANGLES = "fea:engineer:triangles"
 #: ... and the step the reading of the part is at, looked for this often while this run reads it itself
@@ -221,6 +226,8 @@ def _place_commands(folder: Path, old: Mapping, ids: dict[str, Any]) -> str:
     and those on a place that is not found taken out of force until Opus sets them again: said here for the turn's facts
     ("" when every command has its place)."""
     path = folder / "session.json"
+    if not path.exists():
+        return ""               # (nothing is set on the numbers before: a worker was lost between the reading and its first record)
     s = json.loads(path.read_text(encoding="utf-8"))
     commands = s.get("controls") or []
     if BODIES.as_drawn(old):
@@ -461,6 +468,7 @@ def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str
     import gmsh
     import numpy as np
 
+    from meshpipeline.cad.part_name import in_a_deck
     from meshpipeline.contracts.mesh_units import COMPLETED_MESH_UNIT
     from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
     from meshpipeline.engineer.routes.plane_fea import WORK as PLANE_WORK
@@ -475,7 +483,7 @@ def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str
         return _write_sheet(ws, mesh_mm.parent, controls=controls, report=report, floor_check=floor_check, panel=panel)
 
     mesh_progress.report({"key": "writing", "label": "writing"})
-    source = "Hexera gmsh engine (Opus)"
+    source = in_a_deck(str(_read_json(mesh_mm.parent / "job.json").get("file") or ""))
     started = not gmsh.isInitialized()
     if started:
         gmsh.initialize(["-noenv"], interruptible=False)
@@ -551,7 +559,7 @@ def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str
         # AN ASSEMBLY: every part its own set and property, every face Part_k_Face_j, the joints as set_joints says
         # (fea_assembly_deck); the one-mesh files above stand when that cannot be written, and say why
         assembly, deck, exports = _assembly_files(ws, mesh, controls, groups, deck, exports, source=source,
-                                                  mixed=mixed, units=str(COMPLETED_MESH_UNIT.value))
+                                                  mixed=mixed, units=str(COMPLETED_MESH_UNIT.value), others=solver_files)
         _joined_said(assembly, (panel or {}).get("part_names") or {}, (panel or {}).get("parts_through", ()))
     mesh_progress.report({"key": "measured", "label": "measured"})
     try:
@@ -658,7 +666,7 @@ _ONE_MESH = ("mesh.inp, .bdf, .cdb and .msh are the one-mesh files: the parts sh
 
 
 def _assembly_files(ws: Path, mesh, controls: list[dict], groups: dict, deck: dict, exports: dict, *, source: str,
-                    mixed: bool, units: str) -> tuple[dict, dict, dict]:
+                    mixed: bool, units: str, others: bool = True) -> tuple[dict, dict, dict]:
     """An assembly's mesh.inp, .bdf, .cdb and .msh (and the .unv asked for) from one prepared mesh
     (engines/fea_engineer_joints.write), written aside and moved over the one-mesh files only once written. Returns (quality.json's fea.assembly, the deck's
     record, the exports). LOCAL FIX, NEVER FATAL: a writer that fails leaves the one-mesh file it would have
@@ -675,10 +683,10 @@ def _assembly_files(ws: Path, mesh, controls: list[dict], groups: dict, deck: di
     tmp = Path(tempfile.mkdtemp(prefix=".assembly_", dir=ws))
     try:
         got = J.write(tmp, mesh, controls, groups=groups, units=units, source=source,
-                      mm_per_unit=mm, unv=_unv_asked(controls))
+                      mm_per_unit=mm, unv=others and _unv_asked(controls), others=others)
         out = dict(exports)
         said, whole = [], []
-        for solver, name in (("nastran", "mesh.bdf"), ("ansys", "mesh.cdb")):
+        for solver, name in (("nastran", "mesh.bdf"), ("ansys", "mesh.cdb")) if others else ():
             rec = got["exports"].get(solver) or {}
             if "error" in rec or not (tmp / name).is_file():
                 # this solver's assembly file failed: its one-mesh file stays, said
@@ -1141,6 +1149,8 @@ class EngineerJob:
     picks_engine = True     # the engine is chosen as it designs (FEA); a CFD run's is settled before it starts
     #: the faces the user named with a role (named_roles; drive_with sets them for the run)
     named: list[dict[str, str]] = []
+    #: whether the files other solvers read are written beside the mesh's own (other_files)
+    solver_files = True
     no_part = ("The part's solid did not reach the mesher, so no mesh was made. Please upload the file again.")
     #: a plain fact, with no guessed cause or remedy (lead decision 4, wave 13)
     unreadable = UNREADABLE
@@ -1239,7 +1249,15 @@ class EngineerJob:
                 delivered: str) -> None:
         write_delivery(ws, mesh_path, controls=list(build.get("controls") or []), report=report, floor_check=floor,
                        panel={**panel_numbers(build), "build": delivered}, named=self.named,
-                       solver_files=getattr(self, "solver_files", True))
+                       solver_files=self.solver_files)
+
+    def other_files(self, mesh_path: Path, build: Mapping[str, Any]) -> list[str]:
+        """The files for other solvers a delivery writes beside the mesh's own and can go out without (`solver_files`), as the user reads
+        them; [] when it writes none."""
+        from meshpipeline.engineer.routes.plane_fea import WORK as PLANE_WORK
+        if self.purpose != "fea" or Path(mesh_path).parent.name in (PLANE_WORK, SHEET_WORK):
+            return []
+        return ["Nastran (.bdf)", "Ansys (.cdb)", *(["I-DEAS (.unv)"] if _unv_asked(list(build.get("controls") or [])) else [])]
 
 
 #: WHAT THE USER DOES NEXT after a run that delivered nothing, said as it really happens (clean-out end_to_end R5-R7,
@@ -1419,9 +1437,13 @@ class _Reading:
                 await looks
 
 
+def _ref_of(state: Mapping | None) -> Mapping:
+    """The record of the upload this run was approved with."""
+    return ((state or {}).get("geometry") or {}).get("ref") or {}
+
+
 def _source_sha(state: Mapping) -> str:
-    """The sha of the upload this run was approved with."""
-    return str(((state.get("geometry") or {}).get("ref") or {}).get("sha256") or "")
+    return str(_ref_of(state).get("sha256") or "")
 
 
 def _as_uploaded(triangles: Mapping | None, step: Path) -> bool:
@@ -1511,13 +1533,20 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         return False, (outcome.terminal_value or marker or kind.failure_marker), outcome
 
     ws = Path(workspace)
+    here = ws / ENGINEER_DIR
+    if job_id and here.exists() and (left := await asyncio.to_thread(GO.end_left_programs, here)):
+        logger.warning("%s engineer: %d program(s) a lost worker had left running were ended - job_id=%s", kind.purpose, left, job_id)
+    # A WORKER OF THIS RUN WAS LOST IN ITS TURN, OR AFTER IT (engineer/goes_on): the turn goes on, and nothing that was done before
+    # it is done again - the part is staged and read, the fluid found and Opus's own changes to it made
+    lost = await asyncio.to_thread(GO.left_in, here, str(job_id or ""))
+    was: dict[str, Any] = dict((lost or {}).get(GO.OPENED) or {})
     # FEA FROM A TRIANGLE FILE (18 Dec): an STL, OBJ, GLB or mesh 3DM that closes is made a solid here; one that does not is
     # read as its surface, and where it is open is Opus's turn fact (kind.turn_facts)
-    triangles = await asyncio.to_thread(kind.stage, ws)
+    triangles = was.get("triangles") if lost else await asyncio.to_thread(kind.stage, ws)
     # (CFD inside a part: the fluid is found once, before the part is read; a part with none stops here, said)
-    if missing := await kind.find(ws, state, publish=START.speaker(publish), job_id=str(job_id or ""), source_path=source_path):
+    if not lost and (missing := await kind.find(ws, state, publish=START.speaker(publish), job_id=str(job_id or ""), source_path=source_path)):
         return await _stop(missing, "what the job needs was not found in the part")
-    solid = await asyncio.to_thread(kind.prepare, ws) if kind.staged(ws) is not None else {}
+    solid = was.get("solid") or {} if lost else await asyncio.to_thread(kind.prepare, ws) if kind.staged(ws) is not None else {}
     step = kind.staged(ws)
     if step is None:
         return await _stop(kind.no_part, "no staged part")
@@ -1527,6 +1556,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
 
     def make_route(cad: Path, k: float) -> Any:
         route = kind.route(cad, k, ws=ws, state=state, job_id=str(job_id or ""))
+        route.file = str(_ref_of(state).get("original_filename") or "")
         if chosen and hasattr(route, "reading"):
             route.reading = dict(chosen)
         if solid and hasattr(route, "part"):
@@ -1534,7 +1564,6 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         if read_triangles and triangles and hasattr(route, "part"):
             route.part = {**(route.part or {}), **triangle_part(triangles)}
         return route
-    here = ws / ENGINEER_DIR
     parent = change_job_of(state)
     sid = str((state or {}).get("session_id") or "")
     if sid and not (here / "session.json").exists():
@@ -1560,7 +1589,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     asks_opus = kind.purpose == "fea"       # (a reading that fails is a stop Opus answers; a CFD run reads the surface instead)
     if asks_opus:
         chosen.update(_record_field(here, "reading") or {})
-    if triangles and chosen.get("close") and not triangles.get("closed"):
+    if triangles and chosen.get("close") and not triangles.get("closed") and not lost:
         # HOW IT IS CLOSED WAS CHOSEN BEFORE THIS RUN: done now, never asked twice; one that does not work here is told
         triangles = await asyncio.to_thread(_closed_as_chosen, ws, chosen, triangles)
     if triangles and (said := triangle_words(ws, triangles)):
@@ -1590,7 +1619,10 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     old: dict | None = None             # the reading the record's commands were set on, when the run reads the part again
     reads = _Reading(START.speaker(publish), job_id)
     try:
-        if carried and _read_of(here, sha, mm):
+        if lost:
+            cad = Path(was["cad"])
+            route = GO.open_again(make_route(cad, was["unit_to_mm"]), was)
+        elif carried and _read_of(here, sha, mm):
             # the record already has this solid's scene (and its millimetres): its ids stay the same
             route = await asyncio.to_thread(opened)
         elif not chosen and _as_uploaded(triangles, step) and (kept := await _behind_the_card(
@@ -1665,13 +1697,16 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
                               final_check=checks, session_id=sid)
     # (the job this run's builds belong to: the workspace's after_build hook reads it)
     session.job_id = str(job_id or "")
+    if not lost:
+        # (what the staging said of the part; how it is opened is added with every record: engineer/session.save)
+        session.s[GO.OPENED] = {"triangles": triangles, "solid": solid}
     read = _read_json(here / "scene" / "scene.json")
     if (box_mm := read.get("box_mm")) and (read.get("loaded") or {}).get("size_known") is not False:
         # (every finished mesh is held to the part's own size, right after its build: session._size_row)
         session.part_mm = [b - a for a, b in zip(box_mm[:3], box_mm[3:6], strict=True)]
         session.part_inside = str((state or {}).get("flow_topology") or "") == "internal" or kind.purpose == "internal_cfd"
     # THE FINISHED MESH THIS RUN CHANGES, with its files (step 10: a change of one place changes only that place)
-    away = FM.other_faces(session) if renamed else await asyncio.to_thread(FM.bring, session, job=str(parent or ""))
+    away = "" if lost else FM.other_faces(session) if renamed else await asyncio.to_thread(FM.bring, session, job=str(parent or ""))
     if not kind.picks_engine and session.s.get("engine") != kind.route_name:
         # A CFD RUN'S ENGINE IS SETTLED BEFORE IT STARTS (engines/cfd_engineer: the hex core, or the engine the user
         # asked for): the record builds on that route
@@ -1698,7 +1733,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         facts += "\n" + found
     if unread:
         facts += "\n" + unread
-    facts += loose_told((state or {}).get("loose_surface"))
+    facts += loose_told((state or {}).get("loose_surface")) + unrepaired_told((state or {}).get("repair_attempt"))
     if moved := [f"{a} -> {b}" for a, b in renamed.items() if not BODIES.is_body(a)]:        # (bodies: session._bodies_now)
         facts += ("\n[The part was read again for the run; these face / edge numbers changed and your commands "
                   "were renamed to match: " + ", ".join(moved) + "]")
@@ -1706,7 +1741,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         facts += "\n" + not_placed
     if away:
         facts += FM.missing_said(str(session.s.get("delivered")), away)
-    if sid:
+    if sid and not lost:
         # PROCEED BUILDS THE SAVED CARD (Areen, 21 Dec): a Save no talk turn has taken into the record yet is taken now,
         # before the first build, and told in this turn's facts (application/card_form)
         from meshpipeline.application import card_form as CF
@@ -1717,7 +1752,9 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     words, pressed = build_turn_input(words, facts, chatted=bool(session.s.get("chat")), first_words=kind.first_words,
                                       back=back)
     quoted = [w for w in words.splitlines() if w]
-    first = [True]
+    first = [not (lost and session.s[GO.KEY]["said"]["messages"])]
+    # (a line is said once by its name: those of a worker that goes on are counted on from the ones before)
+    nth = f"{len(session.s[GO.KEY]['lost_in']) + 1}." if lost else ""
 
     async def on_say(text: str) -> None:
         await _say(publish, text, OP_PLAN if first[0] else OP_REPORT, quoted)
@@ -1734,9 +1771,13 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         line = str(words or "").strip().rstrip("…. ")
         if line:
             steps[0] += 1
-            await N.astep(publish, "plan", line, op_id=f"fea:engineer:step:{steps[0]}")
+            await N.astep(publish, "plan", line, op_id=f"fea:engineer:step:{nth}{steps[0]}")
 
     session.on_tool = on_tool
+
+    async def on_twice(words: str) -> None:
+        await _tell(words, f"{OP_TWICE}:{nth}")
+    session.on_twice = on_twice
     if publish is not None and job_id:
         session.on_build = _build_box(publish, here, kind, session)
         lines = [0]
@@ -1747,7 +1788,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             from meshpipeline.contracts import narration as N
             lines[0] += 1
             for line in (words, words.split(":", 1)[0]):
-                if await N.astep(publish, "ready", line, op_id=f"engineer:ready:{lines[0]}"):
+                if await N.astep(publish, "ready", line, op_id=f"engineer:ready:{nth}{lines[0]}"):
                     return
         session.on_ready = on_ready
         waits = [0]
@@ -1757,7 +1798,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             # run's report
             from meshpipeline.contracts import narration as N
             waits[0] += 1
-            await N.astep(publish, "wait" if waiting else "goes_on", words, op_id=f"{OP_WAIT}:{waits[0]}")
+            await N.astep(publish, "wait" if waiting else "goes_on", words, op_id=f"{OP_WAIT}:{nth}{waits[0]}")
         session.on_wait = on_wait
     if job_id:
         # THE USER MAY TAKE A READY MESH while this run improves it (the chat's Opus writes the mark: ws_tools/take_ready)
@@ -1769,7 +1810,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     # delivered none, from the last mesh delivered before it, or from scratch, and says which. Any other message no
     # build took up (a run picked up by a new worker, a stopped run's, one whose change run could not start) goes into
     # this mesh before its first build, as one sent now would.
-    seen: set[str] = set()
+    seen: set[str] = {str(n.get("id")) for n in session.s.get("midrun") or []} if lost else set()
 
     def inbox() -> list[dict]:
         # (one the talk is still reading has no `about` yet: read again at the next step)
@@ -1791,7 +1832,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         # (no publisher: a run nobody watches, as for every other line of it)
         if job_id and publish is not None and now not in said_engine:
             said_engine.append(now)
-            await say_chosen(str(job_id), *now, op_id=f"{OP_ENGINE}:{len(said_engine)}")
+            await say_chosen(str(job_id), *now, op_id=f"{OP_ENGINE}:{nth}{len(said_engine)}")
     if kind.picks_engine:
         mark, loop = session.on_lock, asyncio.get_running_loop()
 
@@ -1806,8 +1847,11 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             # (said again at the first build only when the engineer changed it)
             await say_engine()
     # (whether the mesh the last run chose is the user's: this run starts from what they have - engineer/handover)
-    await session.settle_handover()
-    pending = [n for n in session.s.get("midrun") or [] if not n.get("taken")]
+    if lost:
+        await _tell(GO.line(session), f"{OP_LOST}:{nth}")
+    else:
+        await session.settle_handover()
+    pending = [n for n in session.s.get("midrun") or [] if not n.get("taken") and not lost]
     followup: list[dict] = []
     parent = change_job_of(state)
     if pending and parent and sid:
@@ -1826,6 +1870,12 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         """(the turn's outcome, None), or (None, how the run ends) when it failed with no valid mesh."""
         try:
             return await unless_silent(turn), None
+        except GO.EndedTwice as twice:
+            # THE SAME STEP ENDED TWO WORKERS, and it is the one Opus is asked in: the best mesh goes out with that said
+            logger.warning("%s engineer: %s - job_id=%s", kind.purpose, twice, job_id)
+            out = await asyncio.to_thread(salvage_turn, session, quiet=twice.said)
+            if out is None:
+                return None, await _stop(QUIET_BEFORE_BUILD.format(why=twice.said), str(twice))
         except JobSilent as quiet:
             # ONLY SILENCE ENDS A RUN (contracts/job_silence): nothing moves in this turn any more. The best mesh it has made
             # goes out, with why the run ended said
@@ -1847,6 +1897,19 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         clear). None when it is, else why not. No mesh chosen: nothing to write."""
         if not out.mesh_path or not Path(out.mesh_path).exists():
             return None
+        rec = session.s["builds"].get(str(out.delivered)) or {}
+        if session.twice == GO.WRITING and rec.get(GO.ONLY_THE_MESH) != job_id and (missing := kind.other_files(Path(out.mesh_path), rec)):
+            # THE FINISHED MESH GOES OUT, without the files that take the most to write
+            # (this run only: the next one that hands this mesh over writes them)
+            rec[GO.ONLY_THE_MESH], session.twice = job_id, ""
+            said = GO.ONLY_THE_MESH_SAID.format(files=", ".join(missing[:-1]) + " and " + missing[-1])
+            session.save()
+            out.messages.append(said)
+            await _tell(said, f"{OP_LOST}:files:{nth}")
+        kind.solver_files = rec.get(GO.ONLY_THE_MESH) != job_id
+        if not GO.may(session, GO.WRITING if kind.solver_files else GO.WRITING_MESH):
+            step, session.twice = session.twice, ""
+            return RuntimeError(GO.TWICE.format(step=step))
         why: Exception | None = None
         for attempt in (1, 2):
             try:
@@ -1867,7 +1930,8 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         report = "\n".join(out.messages[1:]) if len(out.messages) > 1 else (out.messages[0] if out.messages else "")
         return session.s["builds"].get(str(out.delivered), {}), report
 
-    out, ended = await worked(session.turn(words, picks=picks, notes=followup or None, pressed=pressed))
+    out, ended = await worked(session.go_on() if lost else
+                              session.turn(words, picks=picks, notes=followup or None, pressed=pressed))
     if ended is not None:
         return ended
     met: set[type] = set()
@@ -1922,6 +1986,15 @@ def loose_told(fact: Any) -> str:
     return (f"\n[Measured on the part: {int(fact['loose_faces']):,} of its {int(fact.get('faces') or 0):,} faces "
             f"({100.0 * float(fact.get('area_share') or 0.0):.1f}% of its surface area) belong to none of its "
             f"{int(fact.get('solids') or 0):,} solids. A mesh of the solids does not have those surfaces.]")
+
+
+def unrepaired_told(repair: Any) -> str:
+    """A CAD repair that ended two workers of this run (pipeline/ended_twice), for Opus: the part it meshes is as it was given. "" for
+    every other repair."""
+    from meshpipeline.contracts import ended_twice as ET
+    if not isinstance(repair, Mapping) or not (repair.get("detail") or {}).get(ET.KEY):
+        return ""
+    return f"\n[{repair.get('reason')} Nothing of the part was repaired: it is as the user gave it.]"
 
 
 def delivery_floor(session: Any, delivered: str, report: str) -> dict:

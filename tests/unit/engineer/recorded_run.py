@@ -200,15 +200,16 @@ class Run:
             await say.anote("Designing the mesh", op_id="designing:2")
         asyncio.run(refused())
         self.keep("refused")
-        # ITS MACHINE IS LOST during the review: the reaper runs the job once more, then no more
-        from meshpipeline.application.maintenance.cleanup import LOST_BUILD_LINE, RERUN_MARK
+        # ITS MACHINE IS LOST during the review, and the next one finds nothing it can go on from
+        from meshpipeline.application.maintenance.cleanup import RERUN_MARK
+        from meshpipeline.application.run_goes_on import STARTS_AGAIN
         lost = {"status": "pending", "pipeline_dispatch_state": RERUN_MARK}
         # ... while a build runs, with a mesh ready beside it
         self.go("rebuild")
-        asyncio.run(_publisher(self.log, "").anote(LOST_BUILD_LINE, op_id="rerun:0"))
+        asyncio.run(_publisher(self.log, "").anote(STARTS_AGAIN, op_id="rerun:0"))
         self.keep("machine lost in a build", **lost)
         self.go("review")
-        asyncio.run(_publisher(self.log, "").anote(LOST_BUILD_LINE, op_id="rerun:1"))
+        asyncio.run(_publisher(self.log, "").anote(STARTS_AGAIN, op_id="rerun:1"))
         self.keep("machine lost", **lost)
         # ... and the next machine takes the run up: it begins with the part again
         asyncio.run(_publisher(self.log, "geometry_admission").astage(op_id="verdict:2"))

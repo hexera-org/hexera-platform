@@ -3,7 +3,7 @@
 # Owns: which failed calls are worth waiting for (away), when a call nothing comes back for is one (QUIET_S), how long a pause
 #   between two asks is (pauses), and the waiting itself
 #   (Reach): it says so to the user, keeps the run's sign of life, looks for the user's word that they take a ready mesh, and
-#   lets the job's mesh machine go when the wait is long.
+#   says that nothing is due on the job's mesh machine meanwhile.
 # Boundaries: it asks nothing by itself and knows no tool, mesh or message: the session gives it the call to make. A stopped or
 #   lost job ends the wait as it ends any other step (the task is cancelled); the next worker asks Opus again.
 # Collaborates with: engineer/session.py (every call of a build's turn), contracts/progress_clock.py (a pause is no silence),
@@ -17,6 +17,7 @@ from collections.abc import Awaitable, Callable, Iterator
 from typing import Any
 
 from meshpipeline.contracts import live_reply, progress_clock
+from meshpipeline.contracts.mesh_execution import machine_due
 from meshpipeline.contracts.model_inference import ModelRoundResult, ProviderAttemptInfo
 from meshpipeline.contracts.model_routing import FailureCategory
 
@@ -34,9 +35,6 @@ QUIET_S = 60.0
 LEAVING_S = 20.0
 #: how often a pause looks whether the user takes a ready mesh or stopped the turn
 LOOK_S = 3.0
-#: how long the job's mesh machine stays up for a run that waits: as long as one made ready waits for its conversation
-#: (adapters/mesh_execution/gce_vm.WARM_IDLE_S). The next build starts another, in the minutes this one was kept for
-MACHINE_KEPT_S = 600.0
 #: failures the same request meets again however long it waits: the request is at fault, not the way to Opus. Every other one
 #: (down, busy, slow, a limit or a balance used up, a key that is refused) can be over the next time it is asked
 THE_REQUEST = frozenset({FailureCategory.INVALID_REQUEST, FailureCategory.TOOL_SCHEMA, FailureCategory.POLICY_REJECTION,
@@ -94,7 +92,7 @@ class Reach:
         self.ours = False               #: ... because the request we wrote was wrong (OURS)
         self.waits: list[dict[str, float]] = []        #: every wait of this session: {from, seconds}, for the record
         self._since: float | None = None
-        self._told = self._let_go = False
+        self._told = self._due = False
         self._next: Iterator[float] = iter(())
 
     async def ask(self, once: Callable[[], Awaitable[ModelRoundResult | None]], *, wait: bool = True,
@@ -175,12 +173,8 @@ class Reach:
             await self.said(WAITING_READY if self.ready() else WAITING, True)
         elif self._told:
             await self.line(STILL)
-        so_far = now - self._since
-        if so_far >= MACHINE_KEPT_S and not self._let_go and self.job():
-            self._let_go = True
-            from meshpipeline.contracts.mesh_execution import release_job_machines
-            logger.warning("Opus is away for %.0f s: the job's mesh machine is let go - job_id=%s", so_far, self.job())
-            await asyncio.to_thread(release_job_machines, self.job())
+        if first:
+            self._due = machine_due(False)      # (its machine stands for its idle time and no longer: contracts/mesh_execution)
         pause = max(LOOK_S, next(self._next) - (now - asked if silent else 0.0))
         ends = now + pause
         with progress_clock.waiting(pause + 2 * LOOK_S):
@@ -206,10 +200,11 @@ class Reach:
             return
         logger.warning("Opus answers again after %.0f s - job_id=%s", self.clock() - self._since, self.job())
         self.waits[-1]["seconds"] = round(self.clock() - self._since, 1)
-        told, self._since, self._told, self._let_go = self._told, None, False, False
+        machine_due(self._due)
+        told, self._since, self._told = self._told, None, False
         if told:
             await self.said(BACK, False)
 
 
-__all__ = ["AGAIN_S", "BACK", "LONGEST_PAUSE_S", "LOOK_S", "MACHINE_KEPT_S", "OURS", "QUIET_S", "Reach", "SILENT", "STILL", "THE_REQUEST", "WAITING", "WAITING_READY",
+__all__ = ["AGAIN_S", "BACK", "LONGEST_PAUSE_S", "LOOK_S", "OURS", "QUIET_S", "Reach", "SILENT", "STILL", "THE_REQUEST", "WAITING", "WAITING_READY",
            "away", "ours", "pauses"]

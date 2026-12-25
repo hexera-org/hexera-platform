@@ -3,7 +3,8 @@
 # Owns: which points may move (those that belong solely to tetrahedra and lie on no boundary patch; then the layers' top
 # points that touch no cube, no join and no patch), the local search
 # that moves them, the guards a move must pass (every cell the right way out and not squashed, no face round it more
-# out of square than max(it was, the limit), no face more skewed than max(it was, 4)), the sweeps and their stall, the
+# out of square than max(it was, the limit), no face more skewed than max(it was, 4)), what a move may trade between the
+# two figures (the worse of the two, each against its own line, has to get better), the sweeps and their stall, the
 # record (faces over before/after, worst before/after, points moved, and for every face left over: where, which two
 # cells, why), and writing the points back in the file's own format.
 # Boundaries: moving points rewrites constant/polyMesh/points only (faces, cells and patches never change), through a temp file
@@ -29,14 +30,16 @@ for "non-orthogonality under 65" is served by a small local mend there, not a re
   and every layer under the outermost stay as they are;
 * round each face past the limit, the free corners of its two cells (then of the next ring of cells) are moved by a
   deterministic pattern search: one point a step along an axis, the best step of all kept, halved when none helps. A
-  move is kept only when the non-orthogonality past the aim (AIM_MARGIN under the limit) round the spot goes down and
-  every guard holds: every cell touching a moved point keeps its face pyramids the right way out and at least
+  move is kept only when the faces round the spot get better by the WORSE of their two figures, each held against its own
+  line: the non-orthogonality past the aim (AIM_MARGIN under the limit), the skewness past what skew_mend brings a spot
+  under before this step (SKEW_AIM, one number for the two). An angle is never bought with a face left just under the
+  skewness line (a wall mesh had 3.96 turned into 3.9999 so). And every guard holds: every cell touching a moved point keeps its face pyramids the right way out and at least
   MIN_VOLUME_SHARE of its old volume, no face there rises past max(its old non-orthogonality, the limit) or past
-  max(its old skewness, SKEW_CEIL);
+  max(its old skewness, SKEWNESS_LIMIT);
 * sweeps over the faces still past the limit repeat while a sweep lowers them (no clock): they end when no face is past
   the limit or when a sweep moved nothing (a stall);
-* the whole mesh is measured again before anything is written: if a face anywhere is worse than the mend allows, or a
-  cell is under its volume share, nothing is written. The points file is written to a temp file in the same folder
+* the whole mesh is measured again before anything is written: if a face anywhere is worse than the mend allows, the changed
+  faces together are no better by the worse of the two figures, or a cell is under its volume share, nothing is written. The points file is written to a temp file in the same folder
   (ascii or binary as it was, the FoamFile header and every unmoved point byte for byte as they were), read back and
   checked, then put in place in one step;
 * each face left past the limit is listed with its centre (mm), its two cells' kinds and why: no free point (its
@@ -54,11 +57,12 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.contracts.quality_limits import SKEWNESS_LIMIT
+from meshpipeline.engines.bodyfit.skew_mend import SKEW_AIM
+
 logger = logging.getLogger(__name__)
 
 RULE = "LAD-cfd-tmp95"
-#: no face round a moved point becomes more skewed than max(it was, this): checkMesh's own "highly skew" line
-SKEW_CEIL = 4.0
 #: a cell touching a moved point keeps at least this share of its old volume
 MIN_VOLUME_SHARE = 0.5
 #: the search aims this many degrees under the limit, so a face just squared is not back past it by rounding
@@ -294,9 +298,10 @@ class Region:
 # the search round one face
 # #
 
-def _score(no: np.ndarray, aim: float) -> float:
-    over = np.maximum(no - aim, 0.0)
-    return float(np.sum(over * over))
+def _past(no: np.ndarray, skew: np.ndarray, limit: float) -> np.ndarray:
+    """How far each face is past its aim, by the worse of its two figures, each as a share of its own line: its angle past
+    `limit` less AIM_MARGIN, its skewness past SKEW_AIM."""
+    return np.maximum(np.maximum((no - (limit - AIM_MARGIN)) / limit, (skew - SKEW_AIM) / SKEWNESS_LIMIT), 0.0)
 
 
 def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor: np.ndarray | None = None,
@@ -304,9 +309,10 @@ def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor
            only: np.ndarray | None = None) -> tuple[np.ndarray, dict, int, dict]:
     """The pattern search on the local points `movable` of `patch` (skew_mend.Patch) from local points X: (points,
     their measure, moves kept, how often each guard stopped a better move at the last step tried). A move is kept only
-    when it lowers the non-orthogonality past the aim and every guard holds (module docstring). `vol_floor` (over the
+    when it lowers what the faces are past their aims (`_past`) and every guard holds (module docstring). `vol_floor` (over the
     patch's cells) and `no_cap` (over its faces) are taken from the mesh as built when given, so several searches over
-    one spot never add up past a guard; else from X. `only` (local face indices): score those faces alone."""
+    one spot never add up past a guard; else from X. A face with no bound on its skewness (`skew_cap` inf) counts by its
+    angle alone. `only` (local face indices): score those faces alone."""
     from meshpipeline.engines.bodyfit.skew_mend import CELLS_AT_A_POINT, _Tries
     start = patch.measure(X)
     blocked = dict.fromkeys(_GUARDS, 0)
@@ -315,11 +321,13 @@ def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor
     aim = limit - AIM_MARGIN
     vol_floor = MIN_VOLUME_SHARE * start["vol"] if vol_floor is None else vol_floor
     no_cap = (np.maximum(start["non_ortho"], limit) if no_cap is None else no_cap) + _EPS_DEG
-    skew_cap = (np.maximum(start["skew"], SKEW_CEIL) if skew_cap is None else skew_cap) + _EPS_SKEW
+    skew_cap = (np.maximum(start["skew"], SKEWNESS_LIMIT) if skew_cap is None else skew_cap) + _EPS_SKEW
+    by_skew = np.where(np.isfinite(skew_cap), 1.0, 0.0)
     sc = slice(None) if only is None else only
     h0 = STEP_START * float(np.cbrt(np.min(np.abs(start["vol"]))))
     best = start
-    b_sum = _score(best["non_ortho"][sc], aim)
+    was = _past(best["non_ortho"], best["skew"] * by_skew, limit) ** 2
+    b_sum = float(was[sc].sum())
     h, kept = h0, 0
     mv = np.asarray(movable, np.int64)
     counted = np.zeros(len(patch.faces), bool)
@@ -327,10 +335,9 @@ def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor
     # the points tried together (skew_mend: only the cells each one touches are measured), in groups that keep the arrays small
     group = max(1, int(CHUNK_VERTS // (len(_DIRS) * max(1, len(patch.fv) // max(1, len(patch.cells)) * CELLS_AT_A_POINT))))
     tries = [_Tries(patch, mv[i:i + group]) for i in range(0, len(mv), group)]
-    while h >= h0 * STEP_END and b_sum > 0.0 and kept < MAX_MOVES:
+    while h >= h0 * STEP_END and best["non_ortho"][sc].max() > aim and kept < MAX_MOVES:
         t_best, move = b_sum * (1.0 - 1e-9), None
         last = dict.fromkeys(_GUARDS, 0)
-        was = np.maximum(best["non_ortho"] - aim, 0.0) ** 2
         for g, t in enumerate(tries):
             pts = mv[g * group:(g + 1) * group]
             t.now(best["cc"])
@@ -343,7 +350,7 @@ def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor
                      "volume": every(r["vol"] >= vol_floor[t.of_cell], t.cell_from),
                      "non_ortho": every(r["non_ortho"] <= no_cap[t.of_face], t.face_from),
                      "skewness": every(r["skew"] <= skew_cap[t.of_face], t.face_from)}
-            over = np.maximum(r["non_ortho"] - aim, 0.0)
+            over = _past(r["non_ortho"], r["skew"] * by_skew[t.of_face], limit)
             t_raw = b_sum + np.add.reduceat((over * over - was[t.of_face]) * counted[t.of_face], t.face_from, axis=1)
             better = t_raw < t_best
             for name in _GUARDS:
@@ -364,7 +371,8 @@ def search(patch, X: np.ndarray, movable: np.ndarray, *, limit: float, vol_floor
             h *= 0.5
             continue
         X, best = Y, r
-        b_sum = _score(best["non_ortho"][sc], aim)
+        was = _past(best["non_ortho"], best["skew"] * by_skew, limit) ** 2
+        b_sum = float(was[sc].sum())
         kept += 1
     return X, best, kept, blocked
 
@@ -388,7 +396,7 @@ def _blocked_words(b: dict | None) -> str:
         return "no small move of a free point lowers it further (a local best)"
     names = {"inverted": "a cell turned inside out", "volume": f"a cell under {MIN_VOLUME_SHARE:.0%} of its volume",
              "non_ortho": "a neighbouring face past max(its own value, the limit)",
-             "skewness": f"a face past max(its own skewness, {SKEW_CEIL:g})"}
+             "skewness": f"a face past max(its own skewness, {SKEWNESS_LIMIT:g})"}
     top = sorted(((v, k) for k, v in b.items() if v), reverse=True)
     return "the moves that would lower it were stopped by " + ", ".join(f"{names[k]} (x{v})" for v, k in top)
 
@@ -663,11 +671,13 @@ def mend_points(m: dict, limit: float, *, kind: np.ndarray | None = None,
         p0 = Patch(m, cells_t, faces_t, cc0).measure(m["points"][Patch(m, cells_t, faces_t, cc0).points])
         pt = Patch(m, cells_t, faces_t, cc_new)
         p1 = pt.measure(X[pt.points])
-        sk_cap = np.maximum(p0["skew"], SKEW_CEIL) + 1e-6
-        if len(worse) or not p1["ok"] or np.any(share < MIN_VOLUME_SHARE - 1e-9) or np.any(p1["skew"] > sk_cap):
+        sk_cap = np.maximum(p0["skew"], SKEWNESS_LIMIT) + 1e-6
+        p_was, p_now = (float(np.sum(_past(p["non_ortho"], p["skew"], limit) ** 2)) for p in (p0, p1))
+        if (len(worse) or not p1["ok"] or np.any(share < MIN_VOLUME_SHARE - 1e-9) or np.any(p1["skew"] > sk_cap)
+                or p_now > p_was * (1.0 + 1e-9)):
             raise ValueError(f"the whole-mesh check after the mend failed ({len(worse)} faces past max(their own "
-                             "non-orthogonality, the limit), or a cell turned, squashed or too skewed): nothing "
-                             "written")
+                             "non-orthogonality, the limit), or a cell turned, squashed or too skewed, or the worse of "
+                             "the changed faces' two figures grew): nothing written")
         far = np.linalg.norm(X - m["points"], axis=1) * 1000.0
         rec.update(moved_max_mm=round(float(far.max()), 5), layer_top_moved=int((moved & top).sum()),
                    layer_top_moved_max_mm=round(float(far[top].max(initial=0.0)), 5),
@@ -780,6 +790,18 @@ def write_points(pm: Path, X: np.ndarray, moved: np.ndarray) -> str:
 # on a case
 # #
 
+def _skew_of(m: dict, cells: np.ndarray) -> float:
+    """The worst skewness on the faces of these cells (bool, each cell of the mesh), read there and nowhere else."""
+    from meshpipeline.engines.bodyfit.skew_mend import Patch
+    at = np.flatnonzero(cells)
+    if not len(at):
+        return 0.0
+    faces = _faces_of_cells_global(m, at)
+    beside = np.concatenate([m["owner"][faces], m["neighbour"][faces[faces < len(m["neighbour"])]]])
+    patch = Patch(m, at, faces, measure_cells(m, m["points"], np.unique(beside))[1])
+    return round(float(patch.measure(m["points"][patch.points])["skew"].max()), 4)
+
+
 def _joined_and_moved(pm: Path, m: dict, limit: float) -> tuple[dict, dict, dict | None]:
     """The mesh with its steep faces taken out, in the order that changes least: the ends of layers joined to the layer under
     them (cell_join: no point could cure those), then points moved, then the fill's own cells joined where no point helped.
@@ -814,6 +836,11 @@ def _joined_and_moved(pm: Path, m: dict, limit: float) -> tuple[dict, dict, dict
     r.update(before, changed=True, faces_over_after=int(len(over)), max_after=round(float(no3.max()), 4),
              joined_layer_ends=int(a["joined"]), joined_in_the_fill=int(b["joined"]), cells_before=int(m["n_cells"]),
              cells_after=int(m3["n_cells"]))
+    # (the other figure of every cell changed, joined or moved, before and after)
+    new = b["cell"][a["cell"]]
+    changed = np.bincount(new, minlength=int(m3["n_cells"])) > 1
+    changed[b["cell"][_cells_touching(m1, np.flatnonzero(np.any(X != m1["points"], axis=1)))]] = True
+    r.update(skew_max_changed_before=_skew_of(m, changed[new]), skew_max_changed_after=_skew_of(m3, changed))
     if b["joined"]:
         # (the faces still there, by where they are: their numbers changed; one a join left in the place of a steeper one has no
         # try of its own to tell of)
@@ -889,6 +916,9 @@ def words(rec: dict | None) -> str:
          + (f"the top of the wall layers gave way there by up to {float(rec['layer_top_moved_max_mm']):.2g} mm; the wall, "
             "the layers under it and the cubes did not move." if rec.get("layer_top_moved") else
             "the layers, the cubes and the walls did not move."))
+    was, now = (rec.get(f"skew_max_changed_{k}") for k in ("before", "after"))
+    if was is not None and now is not None:
+        s += f" The worst skewness of the cells it changed: {float(was):.2f} before, {float(now):.2f} after (the line is {SKEWNESS_LIMIT:g})."
     if a:
         s += f" {a} stay past it: the points there are held by the join or the wall, or every move breaks a guard."
         g = rec.get("gave_up")

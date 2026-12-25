@@ -17,7 +17,7 @@ worker also sweeps, at start and every SWEEP_EVERY_S, and deletes a VM of this d
 A VM HELD FOR ITS JOB (its `job` label, gce_vm.instance_body; RUN-4) waits, its run done, for the job's next
 run: its written result is no reason to delete it. It is deleted when its job has ended (or no job has its
 id), or when its job's hold on it (gce_vm.renew_job_hold) has gone unrenewed for HELD_STALE_S - past the
-gce_vm.HOLD_STALE_S after which it ends itself. However long it waits while its job still holds it, it stays.
+gce_vm.WARM_IDLE_S after which it ends itself. However long it waits while its job still holds it, it stays.
 
 A VM still WORKING is never touched (28 Oct): one whose beacon (runtime/mesh_runner, every minute while it
 meshes and while it sends its result back) was written within WORKING_S is left alone, whatever its claim says -
@@ -44,8 +44,8 @@ STOPPED = frozenset({"TERMINATED", "STOPPED", "STOPPING", "SUSPENDED"})
 #: A VM whose beacon was written this recently is working (the waiting worker's own stall window,
 #: cloud_run_client.WAIT_STALL_S: its beacon pulses every minute while it lives).
 WORKING_S = 900 + 300
-#: A held VM whose job's hold has not been renewed for this long should have ended itself (gce_vm.HOLD_STALE_S).
-HELD_STALE_S = 300 + WORKING_S
+#: A held VM whose job's hold has not been renewed for this long should have ended itself (gce_vm.WARM_IDLE_S).
+HELD_STALE_S = 600 + WORKING_S
 #: A VM ready for a conversation should have ended itself after gce_vm.WARM_IDLE_S; this much later it is swept.
 WARM_STALE_S = 600 + 300
 

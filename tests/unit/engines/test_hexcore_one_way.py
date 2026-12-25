@@ -8,6 +8,7 @@ import subprocess
 
 import pytest
 
+from meshpipeline.contracts import fix_spot as FX
 from meshpipeline.contracts import mesh_machine as MM
 from meshpipeline.engines.bodyfit import hexcore as HX
 from meshpipeline.engines.bodyfit import plan as P
@@ -57,10 +58,10 @@ def case(tmp_path, monkeypatch):
             r = SOUND if route is None else route
             if isinstance(r, BaseException):
                 raise r
-            if "mesh_ok" in r:
+            if callable(r) or "mesh_ok" in r:
                 (ws / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
                 (ws / "constant" / "polyMesh" / "owner").write_text(name)
-            return {**r, "route": name}
+            return r(ws, name, spec_) if callable(r) else {**r, "route": name}
         monkeypatch.setattr(R, "_stage", step)
         monkeypatch.setattr(R.HB, "prepare", prepare)
         monkeypatch.setattr(R, "_route_once", once)
@@ -83,10 +84,21 @@ def test_a_mesh_with_steep_faces_is_delivered_and_nothing_else_is_built(case):
     assert out["rc"] == 0 and len(routes) == 1
 
 
-def test_a_mesh_that_misses_a_check_stops_there_and_the_mesh_stays(case):
-    out, _stages, routes = case(route={**SOUND, "failed_checks": 1, "mesh_ok": False})
-    assert out["rc"] != 0 and out["bodyfit"]["spot"]["kind"] == "cells" and out["bodyfit"]["spot"]["mesh_stands"]
-    assert len(routes) == 1 and (case.ws / "constant" / "polyMesh" / "owner").is_file()
+def test_a_whole_mesh_that_misses_a_check_is_finished_with_the_stop_beside_it(case):
+    out, _stages, routes = case(route={**SOUND, "failed_checks": 1, "mesh_ok": False, "failed_check_names": ["Max skewness"]})
+    rec = out["bodyfit"]
+    assert out["rc"] == 0 and rec["built"]["cells"] == 1000 and rec["spot"]["kind"] == "cells" and FX.stands(rec["spot"])
+    assert len(routes) == 1 and (case.ws / "constant" / "polyMesh" / "owner").is_file() and (case.ws / R.QUALITY_FILE).is_file()
+    assert (case.ws / SF.KEPT).is_file() and (case.ws / HX.JOIN_FILE).is_file()        # a fix there goes on from its cubes
+
+
+@pytest.mark.parametrize("names", [[], ["Boundary openness (1e-3 0 0) possible hole in boundary description."], ["Cells with something new found"],
+                                   ["Max skewness", "Cells with something new found"]])
+def test_a_check_nobody_knows_to_be_harmless_stops_the_build(case, names):
+    out, _stages, routes = case(route={**SOUND, "failed_checks": len(names) or 1, "mesh_ok": False, "failed_check_names": names})
+    spot = out["bodyfit"]["spot"]
+    assert out["rc"] != 0 and spot["kind"] == "cells" and not FX.stands(spot) and len(routes) == 1
+    assert (names[-1].rstrip(".") if names else "no name") in spot["why"], spot["why"]
 
 
 def test_a_route_that_makes_no_mesh_stops_the_build_there(case):
@@ -100,7 +112,7 @@ def test_a_route_that_makes_no_mesh_stops_the_build_there(case):
 
 def test_broken_cells_stop_the_build_and_are_never_filled_another_way(case):
     out, _stages, routes = case(route={**SOUND, "mesh_ok": False, "fatal": ["open cells"]})
-    assert out["bodyfit"]["spot"]["kind"] == "cells" and len(routes) == 1
+    assert out["rc"] != 0 and out["bodyfit"]["spot"]["kind"] == "cells" and len(routes) == 1 and not FX.stands(out["bodyfit"]["spot"])
 
 
 def test_cubes_that_cannot_be_built_stop_the_build_before_any_fill(case):
@@ -131,6 +143,69 @@ def test_out_of_memory_with_a_bigger_machine_left_goes_on_there_from_the_wall_an
     again, stages, routes = case(**go["plan"])
     assert again["rc"] == 0 and stages == [] and len(routes) == 1
     assert again["bodyfit"]["surface"]["kept"] and again["bodyfit"]["kept"] == ["wall", "cubes"]
+
+
+def _weighed(ws, name, spec):
+    """The mesh as a route leaves it, with its own check to come."""
+    return R.weighed(ws, spec, {"route": name, "wall_bare_share": 0.25}, {}, bashrc="/none", t0=0.0)
+
+
+def _checks(monkeypatch, *said):
+    """checkMesh, saying these in turn (the last one from then on)."""
+    seen = []
+
+    def check(ws, **_kw):
+        seen.append((ws / "constant" / "polyMesh" / "owner").read_text())
+        return dict(said[min(len(seen), len(said)) - 1])
+    monkeypatch.setattr(R, "check_mesh", check)
+    return seen
+
+
+RAN_OUT = {"mesh_ok": False, "fatal": ["checkMesh did not finish: it was stopped before the machine ran out of memory (29.5 of 31.2 GiB)"],
+           "failed_checks": 1, "check_unmeasured": True, "check_ran_out": {"used_gib": 29.5, "limit_gib": 31.2}}
+
+
+def test_a_check_out_of_memory_keeps_the_mesh_and_is_made_on_the_bigger_machine_alone(case, monkeypatch):
+    from meshpipeline.contracts.native_time import run_off_the_wall
+    seen = _checks(monkeypatch, RAN_OUT, SOUND["quality"])
+    out, stages, routes = case(route=_weighed)
+    assert out["out_of_memory"] and out["used_gib"] == 29.5 and "spot" not in out["bodyfit"]
+    assert (case.ws / "constant" / "polyMesh" / "owner").read_text() == "P"
+    assert "The mesh is kept as it is" in out["bodyfit"]["no_mesh_why"]
+    del stages[:], routes[:]
+    first = [out]
+    done = run_off_the_wall(case.ws, lambda _cap: first.pop() if first else R._run_bodyfit_local(case.ws), engine="bodyfit")
+    assert done["rc"] == 0 and (stages, routes) == ([], []) and seen == ["P", "P"]
+    assert done["bodyfit"]["built"]["cells"] == 1000 and done["bodyfit"]["kept"] == ["wall", "cubes", "mesh"]
+    assert done["bodyfit"]["routes"][0]["wall_bare_share"] == 0.25                # (what its way said of it goes with it)
+    assert "went on from the finished mesh" in done["stage_words"] and MM.read(case.ws)["where"] == "gce"
+    assert SF.CHECK_NEXT not in P.read_spec(case.ws)                              # (a case made from this one is a mesh of its own)
+
+
+def test_a_check_out_of_memory_on_the_largest_machine_is_told_with_its_number(case, monkeypatch):
+    _largest(case.ws)
+    _checks(monkeypatch, RAN_OUT)
+    out, _stages, routes = case(route=_weighed)
+    spot = out["bodyfit"]["spot"]
+    assert not out.get("out_of_memory") and len(routes) == 1 and "29.5 of 31.2" in spot["why"]
+    assert "the mesh is made, and its check did not finish" in spot["why"] and (case.ws / "constant" / "polyMesh" / "owner").is_file()
+
+
+def test_the_mesh_a_mend_began_with_is_put_back_when_the_check_after_it_ran_out(tmp_path, monkeypatch):
+    from meshpipeline.engines.bodyfit import band_mend as BM
+    pm = tmp_path / "constant" / "polyMesh"
+    pm.mkdir(parents=True)
+    (pm / "owner").write_text("as built")
+    steep = {"mesh_ok": True, "fatal": [], "failed_checks": 0, "cells": 1000, "max_non_ortho": 80.0}
+    seen = _checks(monkeypatch, steep, RAN_OUT)
+
+    def mend(ws, _lim):
+        (pm / "owner").write_text("mended")
+        return {"changed": True}
+    monkeypatch.setattr(BM, "mend_non_ortho", mend)
+    with pytest.raises(R.HB.OutOfMemoryStop):
+        R.weighed(tmp_path, {"wall_name": "body"}, {"route": "P"}, None, bashrc="/none", t0=0.0)
+    assert seen == ["as built", "mended"] and (pm / "owner").read_text() == "as built"
 
 
 def test_a_wall_out_of_memory_with_a_bigger_machine_left_starts_over_there(case):

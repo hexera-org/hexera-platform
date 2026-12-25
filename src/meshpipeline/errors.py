@@ -50,6 +50,9 @@ class FailureClass(str, enum.Enum):
     # Nothing moved in the run for a whole quiet window past its time - no mesher, no call of Opus, no work of
     # its own - so it was ended (contracts/job_silence). Ours: something hung.
     WENT_QUIET         = "went_quiet"
+    # The program running the job ended twice in the same step, with nothing finished between the two, so that step was
+    # not run a third time (contracts/ended_twice). Ours: the step takes its worker with it.
+    ENDED_TWICE        = "ended_twice"
     # review evidence (we could not JUDGE the mesh; not the provider, not the mesh)
     # Telling a user "an AI service is unavailable" when the truth is "your mesh's quality
     # evidence was incomplete" is a lie that also hides a real quality signal. This is a
@@ -62,7 +65,7 @@ class FailureClass(str, enum.Enum):
             FailureClass.PROVIDER_TRANSIENT, FailureClass.PROVIDER_DOWN,
             FailureClass.DEPENDENCY_DOWN, FailureClass.RESOURCE, FailureClass.INTERNAL,
             FailureClass.REVIEW_EVIDENCE_MISSING, FailureClass.DATA_INTEGRITY,
-            FailureClass.WORKER_LOST, FailureClass.NEVER_STARTED, FailureClass.WENT_QUIET,
+            FailureClass.WORKER_LOST, FailureClass.NEVER_STARTED, FailureClass.WENT_QUIET, FailureClass.ENDED_TWICE,
         )
 
     @property
@@ -252,6 +255,10 @@ _USER_MESSAGES: dict[FailureClass, str] = {
         "The run stopped moving on our side before it had a finished mesh, so it was ended. This is not a "
         "problem with your geometry or request. " + GO_AGAIN
     ),
+    FailureClass.ENDED_TWICE: (
+        "The program running this job ended twice in the same step, so the run was ended there. This is on our side, "
+        "not your geometry or request. " + GO_AGAIN
+    ),
 }
 
 # THE DOMAIN CLASSES: the problem is the user's input, so the sentence says so and names the
@@ -295,6 +302,7 @@ _FAILED_REASON: dict[FailureClass, str] = {
     FailureClass.WORKER_LOST:             "unhandled",
     FailureClass.NEVER_STARTED:           "unhandled",
     FailureClass.WENT_QUIET:              "unhandled",
+    FailureClass.ENDED_TWICE:             "unhandled",
 }
 
 

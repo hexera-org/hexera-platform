@@ -96,6 +96,7 @@ def _route_for(here: Path, session_id: str, owner_id: str, source: dict | None, 
     def make_route(part: Any) -> Any:
         route = cls(part.path, part.unit_to_mm, **kw)
         route.part = part.job()
+        route.file = str((source or {}).get("original_filename") or "")
         # (set_unit: the user's unit, recorded where the check, the scene, a proposed run and the run all read it)
         route.unit_change = unit_changer(Path(here), session_id, source, purpose, owner_id=owner_id, flow=flow)
         return route

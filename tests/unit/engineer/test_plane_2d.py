@@ -134,13 +134,13 @@ def test_a_2d_run_is_built_looked_at_and_delivered_by_opus(tmp_path, monkeypatch
     monkeypatch.setattr(ports, "router_checker", lambda job_id="", user_id="": checker_passes())
     ws = tmp_path / "ws"
     _stage(_part(tmp_path), ws)
-    state = {"purpose": "structural", OR.RUN_OWNER: OR.OWNER_OPUS, "job_id": "j1",
+    state = {"purpose": "structural", OR.RUN_OWNER: OR.OWNER_OPUS, "job_id": "j1", "geometry": {"ref": {"original_filename": "Plate A.step"}},
              "user_notes": [{"text": said, "source": "chat", "turn": 1}]}
     ok, _marker, _outcome = asyncio.run(FE.drive(ws, state, job_id="j1", publish=SimpleNamespace(), run=_Run()))
     assert ok, told
     q = json.loads((ws / "quality.json").read_text())
     assert q["fea"]["made_by"] == "engineer" and not q["fatal"] and q["fea"]["plane"]["model"] == MA.PLANE_STRESS
-    assert "TYPE=CPS" in (ws / "mesh.inp").read_text()
+    assert "TYPE=CPS" in (ws / "mesh.inp").read_text() and "** Source: Plate A.step\n" in (ws / "mesh.inp").read_text()
     assert FE.engineer_results(ws)
     seen = read_msh(ws, by_face=True)
     drawn = sum(len(polygons) for _name, polygons, *_rest in seen["patches"])

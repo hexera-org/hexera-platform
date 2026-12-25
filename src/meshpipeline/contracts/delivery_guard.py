@@ -20,6 +20,9 @@ class DeliveryGuard(Protocol):
     def forgive_attempt(self, job_id: str) -> None:
         ...
 
+    def got_further(self, job_id: str) -> None:
+        ...
+
 
 _guard: DeliveryGuard | None = None
 
@@ -53,3 +56,17 @@ def forgive_attempt(job_id: str) -> None:
     except Exception as exc:  # noqa: BLE001 - see the docstring
         logger.warning("could not forgive the delivery of job %s (%s) - it still counts toward "
                        "the redelivery cap", job_id, type(exc).__name__)
+
+
+def got_further(job_id: str) -> None:
+    """The run this delivery takes up had finished something since the one before it: the count begins again with this delivery.
+    The cap is for a job that keeps coming back WITHOUT getting anywhere, never a number of machines a long run may lose. Best
+    effort, like the above."""
+    further = getattr(_guard, "got_further", None)
+    if further is None:
+        return
+    try:
+        further(job_id)
+    except Exception as exc:  # noqa: BLE001 - see forgive_attempt
+        logger.warning("could not begin the deliveries of job %s anew (%s) - they still count toward the redelivery cap",
+                       job_id, type(exc).__name__)

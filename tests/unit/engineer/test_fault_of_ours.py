@@ -15,13 +15,18 @@ from tests.unit.engineer.flow_routes import flow_routes
 from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply, session
 
 from meshpipeline.application.native_submission import OPERATION_LENGTH, attempt_scoped_operation
-from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE, note_native_pass
+from meshpipeline.contracts import last_words as LW
+from meshpipeline.contracts.mesh_execution import MACHINE_LOST_KEY, RC_INFRASTRUCTURE, note_native_pass
+from meshpipeline.contracts.narration import stage_words
 from meshpipeline.engineer.routes import base as B
 from meshpipeline.engineer.routes import hexcore as HC
 from meshpipeline.engineer.routes import stands
+from meshpipeline.engineer.session import EngineerSession
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 DOWN = "the VM went away"
+DIED = ("Traceback (most recent call last):\n  File \"/app/src/meshpipeline/engines/made_up.py\", line 41, in read\n"
+        "KeyError: 'domain_min'\n")
 ROUTES = flow_routes()
 
 
@@ -42,6 +47,8 @@ class Machine:
         self.jobs.append(attempt_scoped_operation(case))
         if isinstance(self.down, BaseException):
             raise self.down
+        if isinstance(self.down, dict):
+            return self.down
         if self.down:
             return {"rc": RC_INFRASTRUCTURE, "timed_out": False, "log_tail": f"[VM]\n{self.down}"}
         case = Path(case)
@@ -90,6 +97,13 @@ def route(request, tmp_path, monkeypatch):
     return r
 
 
+def _session_of(run, route):
+    """As much of Opus's session as writes a build's stop."""
+    me = EngineerSession.__new__(EngineerSession)
+    me.dir, me.routes, me.s = run, {route.name: route}, {"engine": route.name, "controls": [], "builds": {}}
+    return me
+
+
 def _build(route, run, bid, controls):
     """The route's own build under whatever finds the fluid first (that has its own tests)."""
     if hasattr(route, "_built"):
@@ -113,6 +127,31 @@ def test_a_machine_that_did_not_run_is_our_fault_and_no_stop_of_the_mesher(route
     m.down = None
     again = _build(route, tmp_path, "b2", [SIZE])
     assert m.runs == 2 and not again.ours
+
+
+def test_only_a_lost_machine_invites_the_same_commands_again(route, tmp_path, monkeypatch):
+    m = Machine(route, monkeypatch)
+    for bid, more, again in (("b1", {MACHINE_LOST_KEY: True}, True), ("b2", {}, False)):
+        m.down = {"rc": RC_INFRASTRUCTURE, "timed_out": False, "log_tail": DOWN, **more}
+        got = _build(route, tmp_path, bid, [SIZE])
+        assert got.ours and stands.OURS in got.error and (stands.LOST in got.error) == again
+
+
+def test_a_meshing_program_that_died_is_a_stop_with_its_last_words(route, tmp_path, monkeypatch):
+    m = Machine(route, monkeypatch)
+    m.down = LW.result(LW.said(DIED, step="cells"))
+    got = _build(route, tmp_path, "b1", [SIZE])
+    first = got.error.splitlines()[0]
+    assert not got.ok and not got.ours and "KeyError: 'domain_min'" in first and "engines/made_up.py:41 in read" in first
+    assert stage_words("cells")[1] in first and "Traceback" in got.error
+    assert stands.LOST not in got.error and stands.OURS not in got.error
+    out = tmp_path / "builds" / "b1"
+    assert LW.of_build(out)["step"] == "cells"
+    # the stop Opus reads is that, and marked for the user's row
+    me = _session_of(tmp_path, route)
+    me._reaches_opus(route, "b1", got, [SIZE])
+    stop = json.loads((out / "spot.json").read_text())
+    assert stop["broke_off"] is True and "KeyError: 'domain_min'" in stop["why"]
 
 
 def test_no_mesh_job_has_the_name_of_an_earlier_one(route, tmp_path, monkeypatch):
@@ -161,22 +200,31 @@ def test_a_mesh_whose_measuring_stopped_is_measured_again_and_never_built_again(
 
 
 @gmsh_needed
-@pytest.mark.parametrize("ours", [True, False])
-def test_the_same_commands_are_built_again_only_after_a_fault_of_ours(tmp_path, ours):
+@pytest.mark.parametrize(("kind", "times"), [("lost", 3), ("ours", 2), ("died", 1)])
+def test_the_same_commands_run_again_only_while_nothing_says_they_would_end_the_same(tmp_path, kind, times):
+    """A lost machine says nothing about them; any other fault of ours is no accident once it came back with the same words; a
+    program that died on them dies on them again."""
     from tests.unit.engineer import synthetic_parts as SP
     cad = SP.two_blocks(tmp_path)
     line = {"id": "A1", "says": "blocks about 6 mm", "kind": "asked",
             "measure": {"what": "element_size", "where": ["all"]}, "target": 6.0, "tolerance_pct": 10}
     size = ("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived("asked 6 mm")}})
     plan = ("state_plan", {"message": "Blocks at about 6 mm.", "acceptance": [line]})
-    eng = Recorded([reply(size, plan, ("build", {})), reply(decide("rebuild", "the machine was down"), ("build", {}))],
+    again = reply(decide("rebuild", "once more"), ("build", {}))
+    eng = Recorded([reply(size, plan, ("build", {})), again, again],
                    when_empty=reply(decide("deliver", "it failed"), ("report", {"message": "No mesh was made."})))
     s = session(tmp_path, cad, eng, checker_passes())
     ran: list[str] = []
+    words = LW.words(LW.said(DIED, step="cells")) if kind == "died" else stands.not_run(DOWN, lost=kind == "lost")
 
     def down(run_dir, build_id, controls, **_kw):
         ran.append(build_id)
-        return B.BuildResult(build_id=build_id, ok=False, seconds=0.1, engine="gmsh", error=stands.not_run(DOWN), ours=ours)
+        return B.BuildResult(build_id=build_id, ok=False, seconds=0.1, engine="gmsh", error=words, ours=kind != "died")
     s.routes["gmsh"].build = down
     asyncio.run(s.turn("blocks about 6 mm"))
-    assert ran == (["b1", "b2"] if ours else ["b1"])
+    assert ran == ["b1", "b2", "b3"][:times]
+    heard = json.dumps(s.s["messages"], default=str)
+    refused = [m["content"] for m in s.s["messages"] if m.get("role") == "tool" and "Building them again fails the same way" in str(m["content"])]
+    assert bool(refused) == (kind != "lost")
+    assert all(("KeyError: 'domain_min'" if kind == "died" else DOWN) in said for said in refused)
+    assert ("count as tried now" in heard) == (kind == "ours")

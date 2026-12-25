@@ -135,7 +135,8 @@ async def run_to_end(graph, graph_input, config, *, jlog: Any = logger) -> dict:
     (contracts/job_silence) ends the same way."""
     from meshpipeline.contracts.job_silence import JobSilent, unless_silent
     try:
-        return await unless_silent(graph.ainvoke(graph_input, config=config))
+        # (sync: a step is saved before the next one starts, so a worker lost in the next has lost nothing of it)
+        return await unless_silent(graph.ainvoke(graph_input, config=config, durability="sync"))
     except Exception as exc:
         if _never_rescued(exc):
             raise

@@ -22,6 +22,9 @@ from meshpipeline.engineer.routes import stands as ST
 from meshpipeline.engineer.routes.base import STALL_S, BuildResult, write_json
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
 from meshpipeline.engineer.surface_fix import CFMESH
+from meshpipeline.engines import check_stops as CS
+from meshpipeline.engines import checkmesh_validity as CV
+from meshpipeline.engines import child_says
 from meshpipeline.engines.count_aim import CLASH
 
 MODULE = "meshpipeline.engineer.routes.foam_cfd"
@@ -345,9 +348,8 @@ class FoamCfd(GmshCfd):
         """Opus's fixes at the spots a build before this one failed at, into the case just written. This mesher keeps no
         stage to go on from: they are not made, said."""
         for c in controls:
-            if c.get("op") == FIX and c.get("how") in ("go_on", "as_is"):
-                _rows(applied, c, True, "nothing changed: the same run made again" if c["how"] == "go_on" else
-                      "what checkMesh finds that a solver still runs on is kept in the mesh")
+            if c.get("op") == FIX and c.get("how") == "go_on":
+                _rows(applied, c, True, "nothing changed: the same run made again")
             elif c.get("op") == FIX and c.get("how") != foam_spot.SURFACE_AS_IS and not any(r.get("id") == c.get("id") for r in applied):
                 _rows(applied, c, False, f"{self.makes.split(':')[0]} makes its mesh in one go: it has no stage to go on "
                                          "from at one spot")
@@ -393,8 +395,6 @@ class FoamCfd(GmshCfd):
         out = run_dir / "builds" / build_id
         case = out / "case"
         self._run_dir = run_dir
-        shutil.rmtree(case, ignore_errors=True)
-        case.mkdir(parents=True, exist_ok=True)
         self.handed = None
         t0 = time.monotonic()
         scene_path = run_dir / "scene" / "scene.json"
@@ -415,6 +415,8 @@ class FoamCfd(GmshCfd):
             ST.go_on(stood, out, job)               # (this very mesh stands: only its measuring stopped)
             return ST.measured(self, out, t0, stall_s)
 
+        shutil.rmtree(case, ignore_errors=True)
+        case.mkdir(parents=True, exist_ok=True)
         try:
             # the mesher's own case skeleton (system/controlDict and the rest), as every fresh attempt of it gets one -
             # the staged inputs copied in after are files only (19 Dec lab: cfMesh stopped on no controlDict)
@@ -453,8 +455,8 @@ class FoamCfd(GmshCfd):
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(ST.not_run(exc), ours=True)
-        if fault := ST.machine_fault(ran):
-            return failed(ST.not_run(fault), ours=True)
+        if (no := ST.no_mesh(ran, out)) is not None:
+            return failed(no.why, ours=no.ours)
         meshed = self.as_meshed(case, got)
         if meshed is not got:
             got = meshed
@@ -645,7 +647,8 @@ class SnappyCfd(FoamCfd):
         FS.write(case, run_dir, controls, got, run_dir / "scene" / "scene.npz", applied, notes)
 
     def _stopped(self, run_dir: Path, build_id: str, r: BuildResult, *, fixes: bool) -> BuildResult:
-        """The spot this build failed at or left bad cells at, told to Opus: the step, what happened in facts, the places."""
+        """The spot this build failed at or left bad cells at, told to Opus: the step, what happened in facts, the places. A mesh that
+        misses only checks about shape is whole: it stays the finished build it is, with the stop beside it (contracts/fix_spot.STANDS)."""
         from meshpipeline.engineer import foam_spot as FS
         from meshpipeline.engines.snappy.stages import CHECK, HELPERS, OWN, STAGES, wants_layers
         out = run_dir / "builds" / build_id
@@ -661,28 +664,24 @@ class SnappyCfd(FoamCfd):
         more_: dict[str, Any] = {}
         found: list[str] = []
         if r.ok:
-            fatal, skewed = [str(x) for x in q.get("fatal") or []], int(q.get("skew_faces") or 0)
-            kept_so = any(c.get("how") == "as_is" for c in FS.of(plan.get("controls") or [])) and not fatal
-            if not fatal and (not skewed or kept_so):
-                if skewed:
-                    r.notes.append(f"{skewed} faces stay more skewed than OpenFOAM's check allows, the worst "
-                                   f"{float(q.get('max_skewness') or 0):.3g}: kept as it is, by choice")
+            fatal, skewed, flagged = CV.faults(q), int(q.get("skew_faces") or 0), CS.told_with_it(q)
+            if not fatal and not skewed and not flagged:
                 return r
             at = [[float(v) * 1e3 for v in p[:3]] for p in q.get("fatal_points") or []]
-            points = at + [[float(v) * 1e3 for v in p[:3]] for p in q.get("skew_points") or []]
+            points = at + [[float(v) * 1e3 for v in p[:3]] for p in [*(q.get("skew_points") or []), *(p for f in flagged for p in f.get("points") or [])]]
             bad = max(int(q.get("fatal_count") or 0), len(at), len(fatal))
-            count, kind = (bad if fatal else 0) + skewed, stage or "layered"
+            count, kind = (bad if fatal else 0) + skewed + sum(int(f.get("count") or 1) for f in flagged), stage or "layered"
             unplaced = [str(x) for x in q.get("fatal_unplaced") or []]
             found = [*([", ".join(fatal) + (f" ({bad:,} cells or faces)" if at else "")
                         + (f"; no place is known of: {', '.join(unplaced)}" if unplaced else "")] if fatal else []),
                      *([f"{skewed} faces more skewed than it allows (the worst {float(q.get('max_skewness') or 0):.3g})"]
-                       if skewed else [])]
+                       if skewed else []), *(CS.words(f).rstrip(". ") for f in flagged)]
             before = int(nat.get("skewed_before_layers") or 0)
             why = f"checkMesh found {' and '.join(found)}; " + (
                 "the step that made them is not known" if not stage else f"made by {FS.WHY.get(kind, kind)}" + (
                     ", so they were there before any layer" if kind == "snapped" else
                     f", but {before} of the skewed ones were there before the layers" if before else ", the stage before had none"))
-            more_ = {"mesh_is_valid_but_for_skewed_faces": True} if not fatal else {}
+            more_ = {FX.STANDS: True} if not fatal else {}
             if (out / "case" / "constant" / "polyMesh" / "owner").is_file():
                 more_["finished_mesh_kept"] = True
         elif nat.get("not_checked"):
@@ -721,6 +720,8 @@ class SnappyCfd(FoamCfd):
                points_mm=points, count=count, **more_, stages=[
                    s for s in STAGES
                    if s in (nat.get("stages_kept") or []) or s in FS.stages_kept(run_dir, plan.get("controls") or [])])
+        if FX.stands(more_):
+            return r
         r.ok, r.error = False, f"stopped at one spot: {why}"
         res = of("result.json")
         for row in [*r.applied, *(res.get("applied") or [])]:
@@ -903,6 +904,8 @@ class CfMeshCfd(FoamCfd):
         def failed(why: str, applied: list[dict[str, Any]] | None = None, *, ours: bool = False) -> BuildResult:
             return BuildResult(build_id=build_id, ok=False, seconds=round(time.monotonic() - t0, 1), engine=self.name, ours=ours,
                                applied=list(_result(out).get("applied") or []) if applied is None else applied, error=why)
+        if (r := ST.left_to_measure(self, out, controls, t0, stall_s)) is not None:
+            return r
         if refused := SCRIPT_2D if any(c.get("tool") == SS.TOOL for c in controls if c.get("op") == "rework") else \
                 rework_case(self, run_dir, out, controls, stall_s=stall_s):
             return failed(refused, [{"id": c.get("id"), "op": "rework", "done": False, "note": refused}
@@ -920,8 +923,8 @@ class CfMeshCfd(FoamCfd):
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(ST.not_run(exc), ours=True)
-        if fault := ST.machine_fault(ran):
-            return failed(ST.not_run(fault), ours=True)
+        if (no := ST.no_mesh(ran, out)) is not None:
+            return failed(no.why, ours=no.ours)
         write_json(out / "native.json", ran)
         if int(ran.get("rc", 1)) != 0:
             return failed(f"the places could not be changed: {FX.ends(ran.get('log_tail'))}")
@@ -954,7 +957,7 @@ class CfMeshCfd(FoamCfd):
         except (OSError, ValueError, KeyError, TypeError):
             cell = 0.0
         return SF.stopped(run_dir, build_id, r, makes=self.makes, cell_mm=cell or None, fixes=bool(foam_spot.of(controls)),
-                          kept_so=SF.keeps(controls), at_mm=_openings_lost(out / "case"),
+                          at_mm=_openings_lost(out / "case"),
                           surface=out / "case" / (FLUID_BOUNDARY if getattr(self, "flow", "") == "internal" else SURFACE))
 
     def strategy(self, controls, scene, analysis, applied, notes):
@@ -1470,7 +1473,7 @@ def _measure(job: dict[str, Any]) -> None:
             # AN UNMEASURED CHECK IS NEITHER FAILED NOR PASSED (wave 7 cfd R4): with no checkMesh record the build is
             # not measured - it fails as unmeasured, as the hex core's does - never "checkMesh faults: 1"
             raise FileNotFoundError("checkMesh left no record (mesh_quality.json) for this build: it was not measured")
-        q = json.loads((ws / "mesh_quality.json").read_text())
+        q = CV.with_faults(json.loads((ws / "mesh_quality.json").read_text()))
         patches = read_boundary_patches(ws / "constant" / "polyMesh")
         if plan.get("flow") == "internal" and _closed_openings(ws, plan, q, patches):
             write_json(ws / "mesh_quality.json", q)
@@ -1495,7 +1498,7 @@ def _measure(job: dict[str, Any]) -> None:
         facts["quality"] = {"metric": "OpenFOAM checkMesh (wall sizes measured on the wall faces)",
                             "min": None, "inverted": len(q.get("fatal") or []),
                             "max_non_ortho": q.get("max_non_ortho"), "max_skewness": q.get("max_skewness"),
-                            "mesh_ok": bool(q.get("mesh_ok")), **_checkmesh_failed(ws / "log.checkMesh")}
+                            "mesh_ok": bool(q.get("mesh_ok")), **_checkmesh_failed(ws / "log.checkMesh", q)}
         from meshpipeline.engineer.routes.built_sizes import built_box, by_cad_face, layers_onto, onto
         if (built := (q.get("layer_built") or {}).get("median_built")) is not None:
             _by_wall(layers_onto(facts, float(built), {} if flat is not None else by_cad_face(ws, q, walls, arrays["O"], scene), scene),
@@ -1525,6 +1528,7 @@ def _measure(job: dict[str, Any]) -> None:
                                   foam_spot.wall_cell_mm(plan.get("configured") or {}) or 0.0, _layers_asked(job))
             except Exception as exc:  # noqa: BLE001 - said on its own; the mesh stands without it
                 result["notes"].append(f"what the fix did on the mesh could not be measured ({type(exc).__name__}: {exc})"[:300])
+        child_says.say("measuring", "Writing down what was measured")
         facts["downloads"] = downloads(ws)
         redone_areas(result, facts)
         save(out / "mesh_facts.npz", arrays)
@@ -1537,6 +1541,8 @@ def _measure(job: dict[str, Any]) -> None:
         if engine == "snappy":
             from meshpipeline.engines.snappy.snappy_runner import cut_short
             result["notes"] += [w for w in [cut_short(ws)] if w]
+    except MemoryError:
+        raise                     # (the mesh stands, and was not measured: engines/child_says.run, stands.measured)
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
         result["error"] = f"{type(exc).__name__}: {exc}"
     finally:
@@ -1554,4 +1560,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(child_says.run(lambda: main(sys.argv)))

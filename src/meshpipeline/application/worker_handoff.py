@@ -15,15 +15,9 @@ celery's main process gets SIGTERM, stops taking work, and marks the worker as d
 (runtime/worker_drain.py). The run polls that mark while its graph runs (`run_unless_draining`).
 On a yes it cancels the graph, gives the job back (`hand_back`: lease released, status back to
 `pending`, a fresh message on the queue) and returns. The next free worker claims it as a new
-execution generation and runs it from the start; the user is told the job moved and needs nothing
-from them. All of it inside the ~90 seconds a VM being deleted gets.
-
-WHY FROM THE START, NOT FROM THE CHECKPOINT. The LangGraph checkpoint is durable, but the attempt
-it points into is not: the builder's case files and the mesh the executor checks live in the
-attempt workspace on the dying VM's own disk (agents/builder/workspace.py). A checkpoint resumed
-on another machine past the builder would find no mesh and fail with a cause that is not true
-("the mesher stopped before it finished"). A new generation is the takeover the lease model
-already proves safe; resuming mid-run needs the attempt workspace in durable storage first.
+execution generation and goes on from its last good step, its folder brought from the store
+(application/run_goes_on, application/run_folder); the user reads one line, and that worker says it,
+since only it knows from where. All of it inside the ~90 seconds a VM being deleted gets.
 """
 from __future__ import annotations
 
@@ -47,12 +41,6 @@ DRAIN_POLL_SECONDS = 1.0
 #: How long the cancelled graph gets to unwind before the job is handed back regardless. The
 #: hand-back fences the old execution, so anything still unwinding after it can write nothing.
 CANCEL_GRACE_SECONDS = 15.0
-
-#: Said to the user the moment the job leaves the machine. Plain words: what happened, that it is
-#: handled, and that nothing is needed from them.
-HANDOFF_NOTE = ("The machine running this job is being shut down, so the job is moving to another "
-                "machine and will start again there. Nothing is needed from you.")
-
 
 class WorkerDraining(Exception):
     """The worker is shutting down and the run was stopped so its job can be handed back.
@@ -153,15 +141,6 @@ async def relaunch(db, job_id: str, payload: dict | None, *, log: Any = logger) 
     return True
 
 
-def _announce(ownership, job_id: str) -> None:
-    # Through the same channel the reaper's re-run speaks on: the hand-back is giving up the
-    # job's ownership, not acting as its run, so it says so as the maintenance authority does.
-    # Best effort: a note that cannot be said never blocks the hand-back, which is the part the
-    # user actually needs.
-    from meshpipeline.application.maintenance.cleanup import publish_job_note
-    publish_job_note(job_id, HANDOFF_NOTE, op_id=f"handoff:g{ownership.execution_generation}")
-
-
 async def hand_back(session_factory, ownership, *, jlog: Any = logger, lease_repo=None,
                     job_repo=None) -> dict:
     """Give the job this worker owns back to the queue. Returns the task's result detail.
@@ -170,8 +149,7 @@ async def hand_back(session_factory, ownership, *, jlog: Any = logger, lease_rep
        marked released-but-not-yet-requeued. Refused when the job was cancelled or taken over
        meanwhile - then there is nothing to give, and nothing is said.
     2. Take back this run's delivery count: a planned move is not a crash (contracts/delivery_guard).
-    3. Re-launch it, and only then clear the mark (LeaseRepository.confirm_requeued) and tell the
-       user it moved. The message cannot be published inside the release's transaction, so the
+    3. Re-launch it, and only then clear the mark (LeaseRepository.confirm_requeued). The message cannot be published inside the release's transaction, so the
        mark is what makes a process dying between the two recoverable: the reaper launches any
        job still marked released-but-unqueued a lease later, instead of it waiting unseen until
        its deadline. The same holds when the launch itself fails.
@@ -213,7 +191,6 @@ async def hand_back(session_factory, ownership, *, jlog: Any = logger, lease_rep
         jlog.warning("job %s is back on the queue but the confirmation was not recorded (%s) - "
                      "a second message may follow, and its claim will refuse it",
                      job_id, type(exc).__name__)
-    _announce(ownership, job_id)
     from meshpipeline.contracts import run_log
     run_log.record(job_id, "job", "job_handed_back", severity="WARNING",
                    generation=int(ownership.execution_generation or 0))
@@ -222,5 +199,5 @@ async def hand_back(session_factory, ownership, *, jlog: Any = logger, lease_rep
     return {"job_id": job_id, "status": "handed_back"}
 
 
-__all__ = ["CANCEL_GRACE_SECONDS", "DRAIN_POLL_SECONDS", "HANDOFF_NOTE", "WorkerDraining",
+__all__ = ["CANCEL_GRACE_SECONDS", "DRAIN_POLL_SECONDS", "WorkerDraining",
            "hand_back", "relaunch", "run_unless_draining"]

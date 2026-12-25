@@ -14,7 +14,8 @@ from pathlib import Path
 REPO = Path(__file__).parents[2]
 
 # the Projects page as the console draws it: its sheets (legacy-styles.tsx), the sidebar's recent projects and the list,
-# on the mock layer's answers plus `n` generated projects of 1-4 runs each
+# on the mock layer's answers plus `n` generated projects of 1-4 runs each. Every question about the list is kept in
+# globalThis.ASKED; `first` runs before the lists do (a test's own answers), `until` is what the page then waits for
 _PAGE = """(async () => {
   const m = await import('/static/js/api/mock_workspace.js'); await m.ready;
   for (const s of ["dashboard.css", "projects.css", "press.css"]) {
@@ -36,13 +37,25 @@ _PAGE = """(async () => {
       updated_at: runs[0].created_at, status: "succeeded", tone: "ok", status_words: "Ready", verdict: "Passed",
       kind_words: kw, latest_run_id: runs[0].id, run_count: n, runs };
   });
+  globalThis.ASKED = [];
+  const plain = globalThis.fetch;
+  globalThis.fetch = (u, o) => {
+    if (/\\/projects(\\?|$)/.test(String(u))) {
+      const q = new URL(u, location.href).searchParams;
+      ASKED.push({ limit: Number(q.get("limit")) || null, before: q.get("before"), q: q.get("q"), at: performance.now(),
+                   etag: ((o && o.headers) || {})["If-None-Match"] || "" });
+    }
+    return plain(u, o);
+  };
+  %(first)s
   await import("/static/js/projects/elements.js");
   document.body.className = "";
   document.body.innerHTML = `<div class="shell"><aside class="sidebar"><hexera-recent limit="8" runs-href="/runs"></hexera-recent></aside>
     <main class="main"><div class="page page--wide"><div class="page__head"><div><h1 class="page__title">Projects</h1></div></div>
     <hexera-projects runs-href="/runs"></hexera-projects></div></main></div>`;
   const el = document.querySelector("hexera-projects");
-  for (let i = 0; i < 400 && !el.querySelector("tbody tr"); i++) await new Promise((r) => setTimeout(r, 25));
+  const until = () => %(until)s;
+  for (let i = 0; i < 400 && !until(); i++) await new Promise((r) => setTimeout(r, 25));
   return el.querySelectorAll("tbody tr").length;
 })()"""
 
@@ -64,11 +77,18 @@ def _mock(page, base_url):
                          "return !!m.installed(); })()"), "the mock layer did not install"
 
 
-def _projects_page(page, base_url, n: int = 300) -> int:
+def _projects_page(page, base_url, n: int = 300, first: str = "", until: str = "el.querySelector('tbody tr')") -> int:
     _mock(page, base_url)
-    rows = page.evaluate(_PAGE % {"n": n}, timeout=60)
-    page.wait_for("document.querySelectorAll('hexera-recent .sidebar__run').length > 0", what="the recent projects")
+    rows = page.evaluate(_PAGE % {"n": n, "first": first, "until": until}, timeout=60)
+    if "tbody tr" in until:
+        page.wait_for("document.querySelectorAll('hexera-recent .sidebar__run').length > 0", what="the recent projects")
     return rows
+
+
+#: the page's clock `n` times as fast, so a minute of patience is a second or two of the test
+_FAST = """{ const n = %d, late = globalThis.setTimeout, now = Date.now.bind(Date), t0 = now();
+  globalThis.setTimeout = (f, ms, ...a) => late(f, (ms || 0) / n, ...a);
+  Date.now = () => t0 + (now() - t0) * n; }"""
 
 
 def _demo(page, base_url):
@@ -100,11 +120,14 @@ def test_a_held_button_looks_pressed_and_lets_go_after_release(page, base_url):
     x, y = _centre(page, sel)
     page._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y})
     page._send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1})
-    page.settle(0.2)
+    page.wait_for(f"!['none', '1'].includes(getComputedStyle(document.querySelector({json.dumps(sel)})).scale)",
+                  what="the press to show")
     held = _pressed_look(page, sel)
     _shot(page, "1_button_pressed")
     page._send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x, "y": y, "button": "left", "clickCount": 1})
-    page.settle(0.4)
+    page.wait_for(f"getComputedStyle(document.querySelector({json.dumps(sel)})).outlineStyle !== 'solid' && "
+                  f"['none', '1'].includes(getComputedStyle(document.querySelector({json.dumps(sel)})).scale)",
+                  what="the press to go")
     after = _pressed_look(page, sel)
     # press.css: a small press-in, a lighter tint and the accent ring while held, all gone once let go
     assert held["pressing"], held
@@ -124,8 +147,8 @@ def test_the_press_style_reaches_every_kind_of_control_in_the_workspace(page, ba
         const el = document.querySelector(sel);
         if (!el) { out.push([sel, 'missing']); continue; }
         el.setAttribute('data-pressing', '');
-        await new Promise((r) => setTimeout(r, 250));   // past the press-in transition
-        const s = getComputedStyle(el);
+        const s = getComputedStyle(el);                 // (the press-in runs with the frames, not with a clock)
+        for (let i = 0; i < 100 && ['none', '1'].includes(s.scale); i++) await new Promise((r) => setTimeout(r, 50));
         out.push([sel, [s.scale, s.outlineStyle]]);
         el.removeAttribute('data-pressing');
       }
@@ -208,31 +231,205 @@ def test_escape_keeps_the_old_name(page, base_url):
 # ---------------------------------------------------------------- 3. search on the Projects page
 
 
-def test_search_filters_by_project_or_part_name_as_you_type(page, base_url):
-    rows = _projects_page(page, base_url, n=300)
-    assert rows == 301, rows
-    got = page.evaluate("""(() => {
+def test_search_finds_every_project_as_you_type_the_ones_not_loaded_too(page, base_url):
+    _projects_page(page, base_url, n=300)
+    got = page.evaluate("""(async () => {
       const box = document.querySelector('.pj-search'), out = {};
-      const shown = () => [...document.querySelectorAll('hexera-projects tbody tr')].filter((t) => !t.hidden);
-      for (const q of ['manifold', 'door 1', 'mirror_7.step', 'zzz', '']) {
-        const t0 = performance.now();
+      const rows = () => [...document.querySelectorAll('hexera-projects tbody tr')];
+      const line = () => document.querySelector('.pj-more');
+      for (const q of ['manifold', 'door 29', 'mirror_287.step', 'shell 286', 'zzz', '']) {
         box.value = q; box.dispatchEvent(new Event('input'));
-        out[q] = { n: shown().length, ms: performance.now() - t0,
-                   titles: shown().slice(0, 3).map((t) => t.querySelector('.row-link').textContent),
-                   none: document.querySelector('.pj-none').hidden ? '' : document.querySelector('.pj-none').textContent };
+        const o = out[q] = { at_once: rows().length };
+        for (let i = 0; i < 200 && !line().hidden; i++) await new Promise((r) => setTimeout(r, 20));
+        o.titles = rows().map((t) => t.querySelector('.row-link').textContent);
+        o.none = document.querySelector('.pj-none').hidden ? '' : document.querySelector('.pj-none').textContent;
+        o.asked = ASKED.filter((a) => a.q === q).length;
       }
       return out;
+    })()""", timeout=60)
+    # the loaded rows that match stand with the keystroke, before any answer; what is not loaded follows
+    assert 0 < got["manifold"]["at_once"] < len(got["manifold"]["titles"]) + 1, got["manifold"]
+    assert all("Manifold" in t for t in got["manifold"]["titles"]), got["manifold"]
+    assert got["door 29"]["titles"] == ["Door panel 290", "Door panel 294", "Door panel 298"], got["door 29"]
+    assert got["mirror_287.step"]["titles"] == ["Mirror 287"], got["mirror_287.step"]     # the part's file finds it too
+    assert got["shell 286"]["titles"] == ["Door panel 286"], got["shell 286"]             # and its kind of mesh
+    assert got["zzz"]["titles"] == [] and got["zzz"]["none"] == "No project matches “zzz”.", got["zzz"]
+    assert len(got[""]["titles"]) >= 8 and got[""]["asked"] == 0, got[""]
+    # a keystroke costs what drawing the rows costs and little more: the two by turns, for this machine has other work too
+    key, draw = page.evaluate("""(() => {
+      const el = document.querySelector('hexera-projects'), box = el.querySelector('.pj-search'), key = [], draw = [];
+      const timed = (into, what) => { const t = performance.now(); what(); into.push(performance.now() - t); };
+      box.value = 'a';
+      for (let i = 0; i < 31; i++) {
+        timed(draw, () => el.paint());
+        timed(key, () => box.dispatchEvent(new Event('input')));
+      }
+      return [key, draw].map((all) => all.sort((a, b) => a - b)[15]);
     })()""")
-    assert got["manifold"]["n"] == 75 and all("Manifold" in t for t in got["manifold"]["titles"]), got["manifold"]
-    assert got["door 1"]["n"] > 0 and all(t.startswith("Door panel 1") for t in got["door 1"]["titles"]), got["door 1"]
-    assert got["mirror_7.step"]["n"] == 1, got["mirror_7.step"]  # the part's file name finds it too
-    assert got["zzz"]["n"] == 0 and got["zzz"]["none"] == "No project matches “zzz”.", got["zzz"]
-    assert got[""]["n"] == 301, got[""]
-    worst = max(v["ms"] for v in got.values())
-    assert worst < 50, f"a keystroke took {worst:.1f} ms on 301 projects"
+    assert key < 5 * draw, f"a keystroke took {key:.2f} ms, drawing the rows {draw:.2f} ms"
     page.evaluate("(() => { const b = document.querySelector('.pj-search'); b.value = 'manifold'; "
                   "b.dispatchEvent(new Event('input')); })()")
     _shot(page, "3_search")
+
+
+def test_a_search_says_when_it_got_no_answer_and_only_the_last_words_typed_count(page, base_url):
+    _projects_page(page, base_url, n=300, first="""globalThis.LATE = [];
+      globalThis.__WS_PROJECTS_ANSWER__ = (u, o, a) => {
+        const q = u.searchParams.get("q");
+        if (q === "gone") return Promise.resolve(new Response("{}", { status: 403 }));
+        if (q === "manifold") return new Promise((r) => LATE.push(() => r(new Response(JSON.stringify(a)))));
+        return null; };""")
+    typed = ("(() => { const b = document.querySelector('.pj-search'); b.value = %s; "
+             "b.dispatchEvent(new Event('input')); })()")
+    page.evaluate(typed % "'manifold'")
+    page.wait_for("LATE.length > 0", what="the first search")
+    page.evaluate(typed % "'mirror 287'")
+    page.wait_for("document.querySelectorAll('hexera-projects tbody tr').length === 1", what="the second search")
+    page.evaluate("LATE.forEach((go) => go())")
+    page.settle(0.2)
+    assert page.evaluate("document.querySelector('hexera-projects tbody .row-link').textContent") == "Mirror 287"
+    page.evaluate(typed % "'gone'")
+    page.wait_for("/couldn't search all your projects/.test(document.querySelector('.pj-more').textContent)",
+                  what="the search that got no answer")
+    assert page.evaluate("document.querySelector('.pj-none').hidden"), "nothing found is said only when it was searched"
+
+
+# ---------------------------------------------------------------- 3b. the list is there at once and never hangs
+
+
+def test_the_page_asks_for_what_its_window_shows_and_the_next_rows_on_the_way_down(page, base_url):
+    _projects_page(page, base_url, n=300)
+    page.settle(0.5)
+    first = page.evaluate("""(() => {
+      const rows = [...document.querySelectorAll('hexera-projects tbody tr')], h = rows[0].offsetHeight;
+      return { n: rows.length, asked: ASKED.map((a) => [a.limit, a.before]), h,
+               fits: Math.ceil((innerHeight - rows[0].getBoundingClientRect().top) / h),
+               scrolls: document.scrollingElement.scrollHeight > innerHeight || [...document.querySelectorAll('.main, .page')]
+                 .some((e) => e.scrollHeight > e.clientHeight + 1) };
+    })()""")
+    assert first["asked"] == [[first["fits"] + 2, None]], f"one question for both lists, a windowful and two rows: {first}"
+    assert first["n"] == first["fits"] + 2 and first["scrolls"], first
+    page.evaluate("document.querySelector('hexera-projects tbody tr:last-child').scrollIntoView()")
+    page.wait_for(f"document.querySelectorAll('hexera-projects tbody tr').length > {first['n']}", what="the next rows")
+    page.settle(0.4)
+    ids = page.evaluate("[...document.querySelectorAll('hexera-projects tbody tr')].map((t) => t.dataset.id)")
+    assert len(ids) == len(set(ids)) and ids[first["n"]:] == [f"p-{i}" for i in range(first["n"] - 1, len(ids) - 1)], ids
+    more = page.evaluate("ASKED.slice(1).map((a) => [a.limit, a.before])")
+    assert more and all(limit == first["n"] and before for limit, before in more), more
+    # a list read anew keeps the older rows that were loaded
+    page.evaluate("(async () => { const d = await import('/static/js/projects/data.js'); await d.read(); })()")
+    assert page.evaluate("[...document.querySelectorAll('hexera-projects tbody tr')].map((t) => t.dataset.id)") == ids
+    _shot(page, "3b_scrolled")
+
+
+def test_a_taller_window_asks_for_the_rows_it_lacks(page, base_url):
+    _projects_page(page, base_url, n=300)
+    page.settle(0.3)
+    was = page.evaluate("document.querySelectorAll('hexera-projects tbody tr').length")
+    page.evaluate("""(() => { Object.defineProperty(globalThis, 'innerHeight', { value: innerHeight * 3, configurable: true });
+      dispatchEvent(new Event('resize')); })()""")
+    page.wait_for(f"document.querySelectorAll('hexera-projects tbody tr').length > {was}", what="the rows of a taller window")
+
+
+def test_a_connection_that_never_answers_is_given_up_and_asked_again(page, base_url):
+    """The first question hangs for ever (a laptop that slept, a dropped network): the page leaves it and asks again."""
+    rows = _projects_page(page, base_url, n=20, first=_FAST % 20 + """
+      let n = 0; globalThis.__WS_PROJECTS_ANSWER__ = () => (n++ ? null : new Promise(() => {}));
+      globalThis.SAID = new Set();
+      const look = setInterval(() => { const s = document.querySelector('.pj-state'); if (s) SAID.add(s.textContent); }, 5);""")
+    assert rows > 1
+    said = page.evaluate("[...SAID]")
+    assert any("No answer yet. We are asking again." in s for s in said), said
+    assert page.evaluate("ASKED.length") >= 2
+
+
+def test_no_answer_at_all_ends_in_the_notice_with_its_button(page, base_url):
+    _projects_page(page, base_url, n=20, first=_FAST % 60 + """
+      globalThis.DEAD = true; globalThis.__WS_PROJECTS_ANSWER__ = () => (DEAD ? new Promise(() => {}) : null);""",
+                   until="el.querySelector('.pj-state').dataset.state === 'failed'")
+    got = page.evaluate("""({ list: document.querySelector('.pj-state').textContent,
+      side: document.querySelector('hexera-recent').textContent, tries: ASKED.length })""")
+    assert "We couldn't load your projects" in got["list"] and "Try again" in got["list"], got
+    assert "Couldn't load your projects." in got["side"] and "Try again" in got["side"], got
+    assert "Loading" not in got["list"] + got["side"], got
+    assert got["tries"] >= 3, got
+    _shot(page, "3b_no_answer")
+    page.evaluate("DEAD = false; document.querySelector('.pj-retry').click()")
+    page.wait_for("document.querySelectorAll('hexera-projects tbody tr').length > 1", what="the list after Try again")
+    page.wait_for("document.querySelectorAll('hexera-recent .sidebar__run').length > 0", what="the sidebar after Try again")
+    assert page.evaluate("document.querySelector('.pj-state').textContent") == ""
+
+
+def test_the_page_seen_again_or_a_network_that_is_back_asks_at_once(page, base_url):
+    """At the page's own pace: the hanging question is left the moment the page is seen, not when its time is up."""
+    for event in ("document.dispatchEvent(new Event('visibilitychange'))", "dispatchEvent(new Event('online'))"):
+        _projects_page(page, base_url, n=20, first="""
+          let n = 0; globalThis.__WS_PROJECTS_ANSWER__ = () => (n++ ? null : new Promise(() => {}));""",
+                       until="ASKED.length === 1")
+        assert page.evaluate("document.querySelectorAll('hexera-projects tbody tr').length") == 0
+        took = page.evaluate(f"""(async () => {{ const t = performance.now(); {event};
+          for (let i = 0; i < 400 && !document.querySelector('hexera-projects tbody tr'); i++) await new Promise((r) => setTimeout(r, 5));
+          return performance.now() - t; }})()""")
+        assert page.evaluate("document.querySelectorAll('hexera-projects tbody tr').length") > 1, event
+        limit = page.evaluate("(async () => (await import('/static/js/projects/data.js')).TRY_MS)()")
+        assert took < limit / 2, f"{event}: the list came after {took:.0f} ms"
+
+
+def test_a_row_that_cannot_be_drawn_is_told_and_costs_no_other_row(page, base_url):
+    _projects_page(page, base_url, n=20, first="""globalThis.__WS_PROJECTS__.splice(2, 0, null);
+      globalThis.__WS_PROJECTS__[4].runs = null;""")
+    page.settle(0.3)
+    got = page.evaluate("""({ state: document.querySelector('.pj-state').textContent,
+      rows: [...document.querySelectorAll('hexera-projects tbody tr')].map((t) => t.textContent).slice(0, 5),
+      side: [...document.querySelectorAll('hexera-recent .sidebar__run-title')].map((t) => t.textContent) })""")
+    assert got["state"] == "", got
+    assert got["rows"][3] == "This project can't be shown." and "Manifold 1" in got["rows"][2], got
+    assert "Loading" not in str(got["side"]) and len(got["side"]) == 6, got
+    _shot(page, "3b_a_row_lost")
+
+
+def test_a_list_that_cannot_be_drawn_is_shown_as_failed_never_as_loading(page, base_url):
+    _projects_page(page, base_url, n=20, first="""customElements.whenDefined('hexera-projects').then((C) => {
+        C.prototype.measure = () => 20; C.prototype.paint = () => { throw new Error('a page test'); }; });
+      customElements.whenDefined('hexera-recent').then((C) => { C.prototype.draw = () => { throw new Error('a page test'); }; });""",
+                   until="el.querySelector('.pj-state').dataset.state === 'failed'")
+    got = page.evaluate("""({ list: document.querySelector('.pj-state').textContent,
+      side: document.querySelector('hexera-recent').textContent })""")
+    assert "We couldn't load your projects" in got["list"] and "Try again" in got["list"], got
+    assert "Couldn't show your projects." in got["side"], got
+
+
+def test_an_unchanged_list_is_asked_for_by_its_etag_and_not_drawn_again(page, base_url):
+    _projects_page(page, base_url, n=20, first="""globalThis.__WS_PROJECTS_ANSWER__ = (u, o, a) => {
+        const tag = 'W/"' + JSON.stringify(a.items.map((p) => [p.id, p.title])).length + '-' + (globalThis.TURN || 0) + '"';
+        return Promise.resolve((o.headers || {})["If-None-Match"] === tag ? new Response(null, { status: 304 })
+          : new Response(JSON.stringify(a), { headers: { ETag: tag } })); };""")
+    page.settle(0.3)
+    got = page.evaluate("""(async () => {
+      const d = await import('/static/js/projects/data.js');
+      const row = () => document.querySelector('hexera-projects tbody tr'), was = row();
+      was.querySelector('.col-when').textContent = 'old';
+      await d.read();
+      const kept = { same: row() === was, when: was.querySelector('.col-when').textContent, etag: ASKED.at(-1).etag };
+      globalThis.TURN = 1;
+      await d.read();
+      return { kept, anew: row() !== was };
+    })()""")
+    assert got["kept"]["etag"], got
+    assert got["kept"]["same"] and got["kept"]["when"] != "old", f"the rows stand, their ages are the present ones: {got}"
+    assert got["anew"], got
+
+
+def test_an_api_from_before_the_paging_still_gives_its_newest_rows(page, base_url):
+    """During a release the page can be newer than the API, which knows no `next`, `before` or `q`."""
+    _projects_page(page, base_url, n=300, first="""globalThis.__WS_PROJECTS_ANSWER__ = (u, o, a) => {
+        const n = Number(u.searchParams.get("limit"));
+        return Promise.resolve(new Response(JSON.stringify({ items: __WS_PROJECTS__.slice(0, n), more: true }))); };""")
+    page.evaluate("document.querySelector('hexera-projects tbody tr:last-child').scrollIntoView()")
+    page.settle(0.5)
+    got = page.evaluate("""({ n: document.querySelectorAll('hexera-projects tbody tr').length, asked: ASKED.length,
+      line: document.querySelector('.pj-more').textContent })""")
+    assert got["asked"] == 1 and got["line"] == f"Showing your {got['n']} newest projects.", got
 
 
 # ---------------------------------------------------------------- 4. one row per project, its runs in a dropdown
@@ -288,7 +485,7 @@ def test_the_list_speaks_of_projects(page, base_url):
     _projects_page(page, base_url, n=3)
     words = page.evaluate("""(() => {
       const el = document.querySelector('hexera-projects'), out = {};
-      for (const k of ['loading', 'failed', 'empty']) { el.state(k); out[k] = el.querySelector('.pj-state').textContent; }
+      for (const k of ['loading', 'waiting', 'failed', 'empty']) { el.state(k); out[k] = el.querySelector('.pj-state').textContent; }
       el.state('');
       out.head = [...el.querySelectorAll('thead th')].map((t) => t.textContent).join(' ');
       out.search = el.querySelector('.pj-search').placeholder;
@@ -313,3 +510,14 @@ def test_the_console_names_the_page_projects():
     assert '"Projects"' in sections
     for text in (sidebar, runs_page, sections):
         assert not re.search(r">\s*Runs\s*<|\"Runs\"|>\s*New run\s*<|We couldn't load your runs", text)
+
+
+def test_the_sidebars_list_takes_its_number_the_way_react_hands_it_over(page, base_url):
+    """React sets a value as a PROPERTY where the element has one of that name (24 Dec: `limit` was a method of the
+    element; the number took its place, and neither list ever read)."""
+    _projects_page(page, base_url, n=20)
+    page.evaluate("""(() => { const el = document.createElement("hexera-recent"); el.id = "handed"; el.limit = 3;
+      el.setAttribute("runs-href", "/runs"); document.body.append(el); })()""")
+    page.wait_for("document.querySelectorAll('#handed .sidebar__run').length > 0", what="its rows")
+    assert page.evaluate("document.querySelectorAll('#handed .sidebar__run').length") == 3
+    assert not page.page_errors, page.page_errors

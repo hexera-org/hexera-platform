@@ -38,9 +38,10 @@ class Machine:
         if self.fails:
             return {"rc": ME.RC_INFRASTRUCTURE, "timed_out": False, "log_tail": self.fails}
         there = self.where / f"m{self.runs}"
-        there.mkdir()
+        there.mkdir(parents=True)
         packed = _tar_dir(ws)                       # (what the machine has is what the exchange brings it, and nothing else)
         safe_extract_tar(fileobj=io.BytesIO(packed), dest=there, limits=limits_for(_submission_sizes(ws, packed)))
+        shutil.copytree(there, self.where / f"came{self.runs}")         # (what it left as it came, the machine lets go)
         got: dict = {}
         if self.away:
             self.away.rename(self.where / "not_seen_there")
@@ -132,7 +133,7 @@ def test_a_part_that_lies_in_the_runs_own_folder_goes_there_too(tmp_path, machin
     machine.away = run / Path(folder).parts[0]
     got = route.build(run, "b1", controls)
     assert machine.runs == 1 and got.ok, got.error
-    there = tmp_path / "m1" / BM.RUN / folder
+    there = tmp_path / "came1" / BM.RUN / folder
     assert (there / cad.name).read_bytes() == upload.read_bytes()
     assert bool(OPENED.beside(there / cad.name)) is kept_shape
 
@@ -144,6 +145,25 @@ def test_a_build_whose_part_is_gone_is_not_sent(tmp_path, machine):
     (tmp_path / "ws").mkdir()
     with pytest.raises(FileNotFoundError, match="p.step"):
         BM.pack(tmp_path / "ws", "meshpipeline.engineer.routes.gmsh_fea", ["build", str(build / "job.json")], watch=False)
+
+
+@pytest.mark.parametrize("module", sorted(BM.READS_A_MESH))
+def test_what_only_reads_the_mesh_goes_without_the_part_wherever_that_lies(tmp_path, machine, module):
+    build, cad, scene = (tmp_path / "run" / x for x in ("builds/b1", "part_in/p.step", "scene/scene.json"))
+    for f, text in ((cad, "ISO-10303-21;"), (scene, "{}"), (build / "case" / "owner", "0")):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
+    (build / "job.json").write_text(json.dumps({"cad": str(cad), "scene": str(scene), "out": str(build)}))
+    verb = [*BM.PROGRAMS[module], str(build / "job.json")]
+    (tmp_path / "ws").mkdir()
+    BM.pack(tmp_path / "ws", module, verb, watch=False)
+    sent = tmp_path / "ws" / BM.RUN
+    assert (sent / "builds/b1/case/owner").is_file() and (sent / "scene/scene.json").is_file() and not (sent / "part_in").exists()
+    # (its scene it does open)
+    scene.unlink()
+    (tmp_path / "ws2").mkdir()
+    with pytest.raises(FileNotFoundError, match="scene"):
+        BM.pack(tmp_path / "ws2", module, verb, watch=False)
 
 
 def test_one_the_machine_does_not_run_is_made_here(tmp_path, machine):

@@ -230,7 +230,7 @@ _REASON_BY_CAUSE: dict[FailureCause, str] = {
     FailureCause.MESH_QUALITY: "its cells came out too badly shaped to use",
     FailureCause.UNDER_RESOLVED: "it could not fit enough cells across the narrowest passage",
     FailureCause.CELL_BUDGET: "its mesh came out bigger than one job allows",
-    FailureCause.NOT_SOLVABLE: "a trial solve on its mesh did not converge",
+    FailureCause.NOT_SOLVABLE: "some of its mesh's cells lie in a piece of their own",
     FailureCause.PATCH_NOT_CAPTURED: "it lost one of your boundaries",
     FailureCause.CONTRACT_MISMATCH: "a boundary did not come out under the name you approved",
     FailureCause.BOUNDARY_TYPE: "a boundary came out with the wrong type",
@@ -590,10 +590,9 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         how = (f" (its residual was {res:.2g} after {its:.0f} iterations)"
                if res is not None and its is not None else "")
         return {"kind": GATE_CONCERN, "gate": gate,
-                "words": (f"The short trial solve of the pressure equation on this mesh did not "
-                          f"converge{how}, although every cell check passed"),
-                "way_on": "start your solver with lower relaxation factors; a finer mesh usually helps if it "
-                          "still does not converge"}
+                "words": (f"Equations on this mesh's cells could not be solved{how}, although every cell check passed. No flow was "
+                          "computed"),
+                "way_on": "look for cells in a piece of their own: a passage that is closed off, or a gap meant to be open"}
     if gate == "layer_stack":
         # CFDREQ-28: the sound mesh kept when no other engine kept more of the stack - its share said. RESULT-3: ONE
         # coverage figure leads, the one the check judges, said as what it measures; the wall by its layers follows it,
@@ -1117,14 +1116,16 @@ def classify(state: Mapping) -> Failure | None:
             return Failure(NEVER, "resolution_short",
                            "the mesh is sound but has fewer cells across its narrowest passage "
                            "than the floor", StopClass.CHECK_FAILED.value)
-        if _rp.note_caveats(state.get("requirement_caveats")):
+        # (a check that could not be made stopped nothing)
+        short = [c for c in state.get("requirement_caveats") or () if not (isinstance(c, Mapping) and c.get("kind") == _rp.CHECK_NOT_MADE)]
+        if _rp.note_caveats(short):
             return Failure(NEVER, "over_cell_limit",
                            "the mesh is sound and bigger than one job is built to",
                            StopClass.CHECK_FAILED.value)
-        if state.get("requirement_caveats"):
+        if short:
             # said by the caveat itself: every near miss read "the far-field domain came out short of the size you
             # asked for" - the aircraft of 30 Nov (run eight) ended attempt 1 on CFDREQ-46's thin-parts caveat so
-            return Failure(NEVER, "requirements_near_miss", near_miss_words(state.get("requirement_caveats")),
+            return Failure(NEVER, "requirements_near_miss", near_miss_words(short),
                            StopClass.CHECK_FAILED.value)
         if str(state.get("reviewer_verdict", "") or "").upper() == "FAIL":
             # a validated mesh the review did not pass (a user's dispute is the only rebuild that
@@ -1711,7 +1712,7 @@ CHECK_WORDS = {
     "layer_stack": "the boundary-layer check",
     "quality_floor": "the cell-shape check",
     "sicn_floor": "the element-quality check",
-    "solvability": "the trial solve",
+    "solvability": "the check that all cells hang together",
     "cad_fidelity": "the check against your CAD",
     "port_areas": "the openings check",
     "measured_limits": "the quality limits",

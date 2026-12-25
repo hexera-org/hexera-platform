@@ -1329,6 +1329,10 @@ class OutOfMemoryStop(Exception):
     def __init__(self, step: str, used_gib: float = 0.0, limit_gib: float = 0.0) -> None:
         super().__init__(f"{step}: out of memory ({used_gib:.1f} of {limit_gib:.1f} GiB)")
         self.step, self.used_gib, self.limit_gib = str(step), float(used_gib or 0.0), float(limit_gib or 0.0)
+        #: the folder whose mesh is MADE, and what its check needs of it (spot_fill.CHECK_NEXT): only the check is run again
+        self.made: tuple[Path, dict] | None = None
+        #: where the next machine goes on from, when the step knows it itself (contracts/native_time._went_on)
+        self.goes_on: dict | None = None
 
 
 def bigger_machine(ws: Path) -> bool:
@@ -1348,6 +1352,26 @@ def raise_if_out_of_memory(ws: Path, exc: BaseException, step: str) -> None:
     if memory and bigger_machine(ws):
         raise OutOfMemoryStop(step, float(getattr(exc, "used_gib", 0.0) or 0.0),
                               float(getattr(exc, "limit_gib", 0.0) or 0.0)) from exc
+
+
+def memory_of(exc: BaseException) -> dict | None:
+    """What was in use of how much (GiB) when the memory guard stopped a step (`exc`), 0 where it is not known (our own code
+    got no more); None for any other end."""
+    if getattr(exc, "out_of_memory", False) or isinstance(exc, MemoryError):
+        return {"used_gib": float(getattr(exc, "used_gib", 0.0) or 0.0), "limit_gib": float(getattr(exc, "limit_gib", 0.0) or 0.0)}
+    return None
+
+
+def raise_if_check_ran_out(ws: Path, q: dict) -> dict:
+    """RULE_OOM for checkMesh: `q`, its record of a mesh that is made. Stopped by the machine's memory it says nothing of the
+    mesh, so with a bigger machine left the mesh is checked there (OutOfMemoryStop); else `q` as it is."""
+    if (ran_out := q.get("check_ran_out")) and bigger_machine(ws):
+        raise OutOfMemoryStop(CHECKING, ran_out["used_gib"], ran_out["limit_gib"])
+    return q
+
+
+#: the step whose memory stop leaves a whole mesh behind, in a user's words
+CHECKING = "the check of the finished mesh"
 
 
 def _fill_stack(ws: Path, spec: dict, points_m: np.ndarray):

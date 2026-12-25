@@ -135,6 +135,46 @@ def test_a_mesh_whose_check_did_not_finish_stands_and_is_not_called_good(run, ho
     assert out["stages_kept"] == ["castellated", "snapped"]
 
 
+def test_a_check_out_of_memory_is_made_on_the_bigger_machine_with_the_mesh_as_it_lies(run, monkeypatch):
+    from meshpipeline.contracts import mesh_machine as MM
+    from meshpipeline.contracts.native_time import run_off_the_wall
+    from meshpipeline.engines.snappy import foam_exec
+    real, room = safe_exec.run_guarded, []
+
+    def guarded(*a, **k):
+        if not room:
+            raise safe_exec.MemoryExpired(["checkMesh"], 60, used_gib=29.5, limit_gib=31.2)
+        return real(*a, **k)
+    monkeypatch.setattr(foam_exec, "run_guarded", guarded)
+    out, _ran = run()
+    assert out["rc"] == 0 and out["out_of_memory"] and out["used_gib"] == 29.5 and "29.5 of 31.2" in out["not_checked"]
+    assert out["goes_on_from"]["plan"] == {"areas": [], "from": ST.FINISHED, ST.LIES_THERE: "layered"}
+    first = [out]
+
+    def once(_cap):
+        if first:
+            return first.pop()
+        room.append(1)
+        got, ran = run()
+        assert ran == ["checkMesh"]                               # (nothing is made again)
+        return got
+    done = run_off_the_wall(run.ws, once, engine="snappy")
+    assert done["rc"] == 0 and done["quality"]["cells"] == 1000 and "not_checked" not in done and "out_of_memory" not in done
+    assert MM.read(run.ws)["where"] == "gce" and "went on from the finished mesh" in done["stage_words"]
+
+
+def test_on_the_largest_machine_a_check_out_of_memory_is_told_with_its_number(run, monkeypatch):
+    from meshpipeline.contracts import mesh_machine as MM
+    from meshpipeline.engines.snappy import foam_exec
+
+    def guarded(*_a, **_k):
+        raise safe_exec.MemoryExpired(["checkMesh"], 60, used_gib=930.0, limit_gib=961.0)
+    monkeypatch.setattr(foam_exec, "run_guarded", guarded)
+    MM.write(run.ws, {"where": "gce", "machine": MM.CEILING.name})
+    out, _ran = run()
+    assert out["rc"] == 0 and "930" in out["not_checked"] and "out_of_memory" not in out and "goes_on_from" not in out
+
+
 def test_a_step_of_our_own_that_breaks_is_a_stop_too(run, monkeypatch):
     monkeypatch.setattr(ST, "collect", lambda *_a, **_k: (_ for _ in ()).throw(ValueError("a list could not be read")))
     out, _ran = run()

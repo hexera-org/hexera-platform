@@ -1060,6 +1060,7 @@ def _grouped(work: Path, c: Mapping[str, Any], on: Mapping[str, list[int]]) -> d
 
 def _build(job: Mapping[str, Any]) -> None:
     from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad.part_name import in_a_deck
     from meshpipeline.contracts import model_spec as MS
     from meshpipeline.engineer.routes.base import write_json
     from meshpipeline.engines import shell_run as SR
@@ -1107,7 +1108,7 @@ def _build(job: Mapping[str, Any]) -> None:
         SPOT.SOLIDS[0] = any(v["as"] in (MA.SOLID, MA.MIX) for v in plan.kinds.values())
         SPOT.TOUCHED[0] = bool(plan.first) or any(b.parent != out for b in out.parent.glob("*/result.json"))
         SPOT.SET[:] = [{k: v for k, v in c.items() if k not in ("id", "code")} for c in plan.controls]
-        source = Path(job["cad"]).name
+        source = in_a_deck(str(job.get("file") or ""))
         with ms.warm_extractions():
             if cad_parts:
                 rec = SR.run(work, step, mm_per_unit=mm, source=source, target=give["target"], requirements=req)
@@ -1200,7 +1201,7 @@ def build(route: Any, run_dir: Path, build_id: str, controls: list[dict[str, Any
 
     out = run_dir / "builds" / build_id
     write_json(out / "job.json", {"cad": route.cad, "unit_to_mm": route.k, "out": str(out), "controls": controls,
-                                  "scene": str(run_dir / "scene" / "scene.json"), "machine_cpus": machine_cpus()})
+                                  "file": getattr(route, "file", ""), "scene": str(run_dir / "scene" / "scene.json"), "machine_cpus": machine_cpus()})
     # (a sheet that stops at one spot is Opus's to fix there, engines/shell_spot: its child is started with the model)
     from meshpipeline.engines import shell_ai_fix as SAF
     start = (SAF.placed([sys.executable, "-m", module]) or ["", "-m", module])[2:]

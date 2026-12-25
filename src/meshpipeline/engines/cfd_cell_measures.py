@@ -431,14 +431,20 @@ def _blocks(nf: int):
         yield f0, min(nf, f0 + FACE_BLOCK)
 
 
-def _each_block(fn, m: dict):
+def _each_block(fn, m: dict, doing: str = ""):
     """fn(f0, f1) of every block of `m`'s faces, in order, on this process's cores (engines/in_order) - as many blocks at
-    once as the measure's share of the memory (MEMORY_SHARE) holds beside the mesh and its figures."""
+    once as the measure's share of the memory (MEMORY_SHARE) holds beside the mesh and its figures. `doing`: what a program of its
+    own says of it, with how far it is (engines/child_says)."""
+    from meshpipeline.engines.child_says import say
     from meshpipeline.engines.in_order import in_order
     nf = len(m["size"])
     # (a wall measured by its faces alone holds no cells: engines/cfd_picked)
     held = working_set(points=len(m["points"]), cells=m.get("n_cells", 0), faces=nf, face_verts=len(m["verts"])) - BLOCK_BYTES
-    return in_order(lambda b: fn(*b), _blocks(nf), piece_bytes=BLOCK_BYTES, room_bytes=MEMORY_SHARE * _limit_bytes() - held)
+    made = in_order(lambda b: fn(*b), _blocks(nf), piece_bytes=BLOCK_BYTES, room_bytes=MEMORY_SHARE * _limit_bytes() - held)
+    for done, got in enumerate(made, 1):
+        if doing:
+            say("measuring", doing, n=min(nf, done * FACE_BLOCK), of=nf, unit="faces")
+        yield got
 
 
 def _faces(m: dict) -> tuple[np.ndarray, np.ndarray]:
@@ -547,7 +553,7 @@ def _volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
             n_ = _Side(nei[f0:i1])
             out.append((n_.cells, n_.sums(Cf[:i1 - f0])))
         return out
-    for sides in _each_block(centres, m):
+    for sides in _each_block(centres, m, "Finding the middle of every cell"):
         for cells, s in sides:
             cEst[cells] += s
     cEst /= np.maximum(nfc, 1.0)[:, None]
@@ -570,7 +576,7 @@ def _volumes_and_centres(m: dict) -> tuple[np.ndarray, np.ndarray]:
             out.append((side.cells, side.sums(pv_n),
                         side.sums(pv_n[:, None] * (0.75 * Cf[:i1 - f0] + 0.25 * cEst[n_]))))
         return out
-    for sides in _each_block(pyramids, m):
+    for sides in _each_block(pyramids, m, "Measuring the volume of every cell"):
         for cells, pv, pvc in sides:
             vol[cells] += pv
             cc[cells] += pvc
@@ -728,7 +734,7 @@ def _measure(m: dict, volumes: tuple[np.ndarray, np.ndarray] | None = None, *, o
                 out.append((s.cells, s.worst(sk[top], np.maximum), s.worst(q, np.minimum), s.sums(absS[top]),
                             s.sums(v6[top]), s.sums(magS[top])))
         return out, inner
-    for sides, inner in _each_block(figures, m):
+    for sides, inner in _each_block(figures, m, "Measuring the shape of every cell"):
         for cells, sk, *sums in sides:
             skew[cells] = np.maximum(skew[cells], sk)
             if not sums:

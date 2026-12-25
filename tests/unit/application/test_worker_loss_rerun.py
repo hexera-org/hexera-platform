@@ -1,5 +1,5 @@
-# Responsibility: Verify a job whose worker was lost is re-run once, automatically, instead of the user being told to
-#                 say "run it again" - and failed as before when it is lost a second time or cannot be re-run.
+# Responsibility: Verify a job whose worker was lost is re-run, automatically and as often as it takes, instead of the user
+#                 being told to say "run it again" - and failed as before when it cannot be re-run.
 # Boundaries: the reaper's selection rules and its per-row decision, over a recording session and a stub launcher.
 from __future__ import annotations
 
@@ -41,6 +41,12 @@ def test_a_job_that_lost_its_worker_is_re_run():
     assert cleanup.rerun_eligible(_lost(), NOW) is True
 
 
+def test_a_job_that_lost_an_earlier_worker_too_is_re_run():
+    # every worker is a machine that can be taken away: a long run may lose several, and each goes on from the last good step.
+    # One that kills its workers is ended by the step it dies in (contracts/ended_twice) or by the redelivery cap
+    assert cleanup.rerun_eligible(_lost(pipeline_dispatch_state=cleanup.RERUN_MARK), NOW) is True
+
+
 def test_a_release_never_confirmed_queued_is_launched_again_whatever_its_mark():
     # A hand-back (or a re-run) whose process died between the commit and the publish: nothing
     # was lost - no worker ran it - so it is the launch that has to happen, not a verdict.
@@ -50,7 +56,6 @@ def test_a_release_never_confirmed_queued_is_launched_again_whatever_its_mark():
 
 
 @pytest.mark.parametrize("why, over", [
-    ("it was already re-run once", {"pipeline_dispatch_state": cleanup.RERUN_MARK}),
     ("it never held a lease - a row from before leases", {"lease_expires_at": None}),
     ("there is nothing to re-launch", {"dispatch_payload": None}),
     ("no worker took it within the time its release was given",
@@ -133,7 +138,7 @@ async def test_the_reaper_re_runs_a_lost_job_once_and_tells_the_user(monkeypatch
     assert result["rerun"] == ["job-lost"] and result["reaped"] == []
     release, confirm = updates
     values = _values(release)
-    # back to waiting for a worker, owned by nobody, and marked so a second loss is not re-run
+    # back to waiting for a worker, owned by nobody, and marked as taken up again
     assert values["status"] == JobStatus.pending and values["active_worker_token"] is None
     assert values["pipeline_dispatch_state"] == cleanup.RERUN_MARK
     # its wait for a worker is bounded; the claim then gives the new run its whole time
@@ -154,15 +159,13 @@ async def test_the_reaper_re_runs_a_lost_job_once_and_tells_the_user(monkeypatch
     assert _values(confirm) == {"lease_expires_at": None}
     assert released_at in confirm.whereclause.compile().params.values()
     assert launcher.launched == [("job-lost", _lost().dispatch_payload)]
-    notes = [e for e in events if e[0] == "note"]
-    assert notes and "started your job again" in notes[0][2]
-    assert "run it again" not in notes[0][2], "the user was still asked to retry by hand"
+    # the user reads one line, and the worker that takes the run up says it: only that one knows from where it goes on
+    assert not [e for e in events if e[0] == "note"]
     assert not [e for e in events if e[0] == "closing"], "a re-run job was closed as failed"
 
 
-async def test_a_job_lost_a_second_time_is_failed_as_before(monkeypatch):
-    result, updates, events = await _reap(
-        monkeypatch, [_lost(pipeline_dispatch_state=cleanup.RERUN_MARK)], _Launcher())
+async def test_a_lost_job_that_cannot_be_launched_again_is_failed(monkeypatch):
+    result, updates, events = await _reap(monkeypatch, [_lost(dispatch_payload=None)], _Launcher())
 
     assert result["reaped"] == ["job-lost"] and result["rerun"] == []
     (stmt,) = updates

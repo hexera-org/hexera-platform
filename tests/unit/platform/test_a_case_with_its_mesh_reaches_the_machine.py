@@ -68,6 +68,26 @@ class Blob:
     def delete(self, **_kw):
         self.bucket.store.pop(self.key, None)
 
+    def open(self, mode, **_kw):
+        return _Written(self) if "w" in mode else io.BytesIO(self.bucket.store[self.key][0])
+
+    @property
+    def size(self):
+        return len(self.bucket.store[self.key][0])
+
+
+class _Written(io.BytesIO):
+    """What is written to a blob as a stream: there once it is closed."""
+
+    def __init__(self, blob):
+        super().__init__()
+        self.blob = blob
+
+    def close(self):
+        if not self.closed:
+            self.blob.upload_from_string(self.getvalue())
+        super().close()
+
 
 class Machine:
     """The mesh machine: the image\'s own entry point on what was sent, `on_the_way` first; `found` is what its mesher had."""

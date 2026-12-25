@@ -560,7 +560,18 @@ export function install({ seed = null, now = Date.now() } = {}) {
   };
   const nameOf = () => ({ id: sid, session_id: sid, title: titleOf(), name: part.name || null, file: part.file });
   const routes = [
-    [/^\/api\/v1\/projects$/, () => json({ items: [projectOf(), ...clone(globalThis.__WS_PROJECTS__ || [])], more: false })],
+    // as the server cuts it: `limit` rows after the row `before` names, those a search `q` finds; a test's own answer
+    // (globalThis.__WS_PROJECTS_ANSWER__(url, options, answer): a Response, a promise of one, or nothing) goes first
+    [/^\/api\/v1\/projects$/, (m, u, o) => {
+      const words = (u.searchParams.get("q") || "").toLowerCase().split(/\s+/).filter(Boolean);
+      const all = [projectOf(), ...clone(globalThis.__WS_PROJECTS__ || [])].filter((p) => !words.length || (p
+        && words.every((w) => [p.title, p.file, p.kind_words].filter(Boolean).join(" ").toLowerCase().includes(w))));
+      const from = u.searchParams.get("before") ? all.findIndex((p) => p && p.id === u.searchParams.get("before")) + 1 : 0;
+      const items = all.slice(from, from + (Number(u.searchParams.get("limit")) || all.length));
+      const more = from + items.length < all.length;
+      const answer = { items, more, next: more ? items[items.length - 1].id : null };
+      const own = globalThis.__WS_PROJECTS_ANSWER__ && globalThis.__WS_PROJECTS_ANSWER__(u, o || {}, answer);
+      return own || json(answer); }],
     [new RegExp(`^/api/v1/projects/${sid}$`), (m, u, o) => {
       if (o && String(o.method || "").toUpperCase() === "PATCH") {
         let body = {};

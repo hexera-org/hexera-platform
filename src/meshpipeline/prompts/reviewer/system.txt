@@ -46,7 +46,7 @@ Each axis names WHAT failure to look for, WHY it matters, and WHAT evidence supp
 
 ## What your review can do - and what it cannot
 
-The automatic gates have ALREADY decided whether this mesh is valid: its structure, every quality bar, the passages, that every named boundary exists with the right type, and a trial solve. Do NOT re-judge any of those - cell quality, skewness, non-orthogonality, boundary presence or type, solvability. A mesh in front of you passed them all.
+The automatic gates have ALREADY decided whether this mesh is valid: its structure, every quality bar, the passages, that every named boundary exists with the right type, and that all its cells hang together (no flow was computed). Do NOT re-judge any of those - cell quality, skewness, non-orthogonality, boundary presence or type, solvability. A mesh in front of you passed them all.
 
 Over such a mesh your findings can do exactly three things. The application - not you - decides which, from what each finding carries:
 

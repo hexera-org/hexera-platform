@@ -13,6 +13,8 @@ from typing import Any
 
 from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
 from meshpipeline.engineer.ready_mesh import SAID_ONLY
+from meshpipeline.engines import checkmesh_validity as CV
+from meshpipeline.engines.check_stops import count_in, told_with_it
 from meshpipeline.engines.fea_engineer import UNREADABLE, EngineerJob, drive_with
 
 logger = logging.getLogger(__name__)
@@ -204,26 +206,23 @@ def staged_to_metres(ws: Path) -> float:
     return k if k > 0 else 1.0
 
 
-#: checkMesh's own bars for the checks that are SAID, never gated (its skewness bar 4, its severe non-orthogonality 70
-#: degrees): a mesh whose only failed checks are these is valid - its fatal faults are engines/checkmesh_validity's
-SAID_SKEWNESS, SAID_NON_ORTHO = 4.0, 70.0
-#: checkMesh's failed-check lines that are said, never gated (the words it uses for skewness, non-orthogonality and
-#: aspect ratio; its fatal classes are read separately into the quality record's `fatal`)
-SAID_WORDS = ("skew", "non-orthogonal", "aspect ratio")
+#: checkMesh's own bars for the figures that are SAID, never gated (its skewness bar 4, its severe non-orthogonality 70 degrees)
+SAID_SKEWNESS, SAID_NON_ORTHO = CV.SKEWNESS_BAR, CV.NON_ORTHO_BAR
 
 
 def final_check(rec: Mapping, facts: Mapping) -> list[dict]:
     """The CFD gating bar on a built case, inside the engineer's loop: no fatal checkMesh fault (the platform's own
-    gating criterion, engines/openfoam_criteria.FATAL_TOPOLOGY). Non-orthogonality and skewness are said, not gated:
-    checkMesh's "Failed n mesh checks" (mesh_ok false) gates only when something other than them failed (the nine-body assembly, mesh
-    hunt 21 Dec: a valid snappyHexMesh build, no fatal fault, 3-5 boundary faces at skewness 7 past checkMesh's 4, was
-    called "checkMesh faults: 1" and could never pass)."""
+    gating criterion, engines/openfoam_criteria.FATAL_TOPOLOGY). The checks known to be about shape alone are said, not gated (the
+    nine-body assembly, mesh hunt 21 Dec: a valid snappyHexMesh build, no fatal fault, 3-5 boundary faces at skewness 7 past
+    checkMesh's 4, was called "checkMesh faults: 1" and could never pass). Every other line checkMesh fails gates, in its own
+    words, one nobody listed too (engines/checkmesh_validity.faults, the one reading of it for every mesher)."""
     q = dict(facts.get("quality") or {})
     misses: list[dict] = []
-    if int(q.get("inverted") or 0):
-        misses.append({"what": "checkMesh faults", "measured": int(q["inverted"]), "floor": 0, "op": "=="})
-    elif q.get("mesh_ok") is False and not _only_said(q):
-        misses.append({"what": "checkMesh faults", "measured": 1, "floor": 0, "op": "=="})
+    held = CV.faults(q)
+    if n := int(q.get("inverted") or 0) or len(held):
+        own = [ln for ln in map(CV.own_words_of, CV.lines_of(q)) if CV.defects_of(ln)]
+        misses.append({"what": "checkMesh faults", "measured": n, "floor": 0, "op": "==", **({
+            "words": f"OpenFOAM's own check fails this mesh: {'; '.join(ln.rstrip('. ') for ln in own)}"} if own else {})})
     from meshpipeline.pipeline.engine_fallback import SOLVER_HARD_NON_ORTHO
     worst = q.get("max_non_ortho")
     if isinstance(worst, (int, float)) and worst > SOLVER_HARD_NON_ORTHO:
@@ -261,21 +260,12 @@ def _past_the_flags(q: Mapping, facts: Mapping, *, steep: bool) -> list[dict]:
                     "floor": SAID_SKEWNESS, "op": "<=", **({"under_floor": int(n), "of": "cells"} if n else {}), "short": 0.0,
                     **({"where": {k: at[k] for k in ("at_mm", "touches", "part", "inside") if at.get(k)}} if at.get("at_mm") else {}),
                     SAID_ONLY: True})
+    # (the other checks about shape alone, each by its own line: no line checkMesh fails goes unread)
+    for r in told_with_it({"failed": [{"said": CV.own_words_of(ln)} for ln in CV.lines_of(q)]}):
+        n = count_in(r["said"])
+        out.append({"what": "a check of OpenFOAM's that is about shape alone", "measured": n or 1, "floor": 0, "op": "==", "short": 0.0,
+                    "words": f"OpenFOAM's check flags, and a solver still runs on it: {r['said'].rstrip('. ')}", SAID_ONLY: True})
     return out
-
-
-def _only_said(q: Mapping) -> bool:
-    """Whether a mesh checkMesh failed, with no fatal fault, failed only on what is said (skewness, non-orthogonality,
-    aspect ratio): its failed-check lines when the record has them, else its measured skewness or non-orthogonality
-    past checkMesh's own bar. Unknown is gated."""
-    lines = [str(x).lower() for x in q.get("checkmesh_failed") or []]
-    if lines:
-        return all(any(w in ln for w in SAID_WORDS) for ln in lines)
-    try:
-        return (float(q.get("max_skewness") or 0.0) > SAID_SKEWNESS
-                or float(q.get("max_non_ortho") or 0.0) > SAID_NON_ORTHO)
-    except (TypeError, ValueError):
-        return False
 
 
 def deliver_case(ws: Path, case: Path, *, build: Mapping, report: str, floor: Mapping, delivered: str) -> None:
@@ -283,13 +273,15 @@ def deliver_case(ws: Path, case: Path, *, build: Mapping, report: str, floor: Ma
     report, the exports) laid into the run's workspace as the platform's own run leaves them, and marked as the
     engineer's: the finalize, the downloads and the viewer read it as any hex core run."""
     from meshpipeline.contracts.mesh_execution import NATIVE_PASS_FACT
+    from meshpipeline.engines.bodyfit.spot_fill import for_the_next
+    left = {case / NATIVE_PASS_FACT, *for_the_next(case)}        # (the build's own pass on the mesh machine is never the run's)
     for item in case.iterdir():
-        if item.name == NATIVE_PASS_FACT:
-            continue        # the build's own pass on the mesh machine, never the run's
+        if item in left:
+            continue
         dst = ws / item.name
         if item.is_dir():
             shutil.rmtree(dst, ignore_errors=True)
-            shutil.copytree(item, dst)
+            shutil.copytree(item, dst, ignore=lambda d, names: [n for n in names if Path(d) / n in left])
         else:
             shutil.copy2(item, dst)
     qp = ws / "mesh_quality.json"

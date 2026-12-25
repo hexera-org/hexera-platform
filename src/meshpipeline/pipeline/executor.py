@@ -12,6 +12,7 @@ import meshpipeline.settings.policy as polcfg
 from meshpipeline.application.execution_publisher import execution_publisher
 from meshpipeline.capture.logger import TrainingLogger
 from meshpipeline.contracts.failure_cause import SEAM_CAUSES
+from meshpipeline.contracts.mesh_execution import machine_due
 from meshpipeline.engines import resolution_policy as _rp
 from meshpipeline.engines.runtime import get_engine
 
@@ -896,54 +897,32 @@ async def _judge(state: PipelineState) -> dict:
                     # ONE publication site for the size check, said whichever way it went (unmeasured: not said)
                     await _pub.acheck("The mesh is the size of your part", ok=not _tsv.wrong)
 
-            # OVER ONE JOB'S CELL LIMIT (LAD-cfd-4) the trial solve is not run here: its matrix
-            # for a mesh past the limit outgrows this worker's memory (7.3 M cells took an 8 GiB
-            # worker down before the solver was made lean). checkMesh's fatal topology stands in
-            # for it, and a lean count of the mesh's connected regions (one per passage meshed):
-            # a disconnected pocket is what the solve would catch that the fatal list does not.
-            _skip_solve = any(k == "cell_limit" for k, _ in _noted)
-            if _skip_solve:
-                logger.info("Executor: trial solve skipped - the mesh is over one job's cell "
-                            "limit (LAD-cfd-4) - job_id=%s", job_id)
-                if (executor_success and not contract_failed
-                        and (Path(workspace) / "constant" / "polyMesh" / "owner").exists()):
-                    _conn = await asyncio.to_thread(
-                        _DC.trial_solve, Path(workspace), None, over_limit=True, engine=str(state.get("engine") or ""),
-                        kept_in=_DC.kept_solves(workspace) if _owned else None)
-                    if _conn.ok is False:
-                        executor_success = False
-                        failed_gate = "solvability"
-                        failure_cause = SEAM_CAUSES["solvability"].value
-                        failure_facts = dict(_conn.facts)
-                        solvability_failed = True
-                        # G8 (LAD-cfd-8): kept deliverable, its separate pieces said
-                        from meshpipeline.pipeline import engine_fallback as _lad
-                        _refused_deliverable = _lad.deliverable_refusal(
-                            "solvability", (mesh_manifest or {}).get("quality"), failure_facts)
-                        executor_output += f"\n{_conn.said}"
-                        logger.warning("Executor: region count REJECTED an over-limit mesh - "
-                                       "job_id=%s: %s", job_id, _conn.said[:200])
             if (
                 executor_success
                 and not contract_failed
                 and mesh_manifest
                 and polcfg.SOLVABILITY_GATE_ENABLED
-                and not _skip_solve
             ):
                 try:
                     # ENGINE-OWNED seam (like finalize/gates above): each engine
-                    # declares its own solvability check. OpenFOAM engines assemble
-                    # + solve the FV pressure-Poisson operator; gmsh returns None
+                    # declares its own. OpenFOAM engines look that the
+                    # cells hang together; gmsh returns None
                     # because its SICN>0 gate already IS its solvability guarantee.
-                    _solv = get_engine(state.get("engine", "")).check_solvability
                     if _DC.has_trial_solve(str(state.get("engine") or "")):     # (never said of a mesh nothing is tried on)
-                        await _pub.anote("Trying a solver run on it", op_id=f"solvability:{_n}")
+                        await _pub.anote("Checking that all cells hang together", op_id=f"solvability:{_n}")
                     # (made before Opus delivered this very mesh: its kept answer is taken, by the mesh's content)
-                    _result = await asyncio.to_thread(
-                        _DC.trial_solve, Path(workspace), _solv, metrics=solvability_metrics,
-                        engine=str(state.get("engine") or ""), kept_in=_DC.kept_solves(workspace) if _owned else None,
-                    )
-                    if _result.ok is None:
+                    from meshpipeline.contracts import mesh_progress
+                    with mesh_progress.relayed(_pub, mesh_progress.after_mesh(workspace, "solve"), _n):
+                        _result = await asyncio.to_thread(
+                            _DC.trial_solve, Path(workspace), str(state.get("engine") or ""), metrics=solvability_metrics,
+                            kept_in=_DC.kept_solves(workspace) if _owned else None)
+                    machine_due(False)
+                    if _result.why:
+                        # NOT MADE IS NOT FAILED: the mesh passed every other check and goes out, and the user reads that nobody
+                        # tried a solver on it and why
+                        requirement_caveats = [*requirement_caveats, _DC.not_made_caveat(_DC.SOLVE, _result.why)]
+                        logger.warning("Executor: the trial solve was not made (%s) - job_id=%s", _result.why, job_id)
+                    elif _result.ok is None:
                         logger.info("Executor: no dedicated solvability stage for this "
                                     "engine (covered by its gates) - job_id=%s", job_id)
                     elif not _result.ok:
@@ -962,12 +941,10 @@ async def _judge(state: PipelineState) -> dict:
                             "Executor: solvability gate REJECTED mesh - job_id=%s: %s",
                             job_id, _result.said[:200],
                         )
-                        await _pub.acheck("The solver cannot run this mesh - the pressure "
-                                   "equation does not solve", ok=False)
+                        await _pub.acheck("Some cells of the mesh lie in a piece of their own, so no flow reaches them", ok=False)
                     else:
                         logger.info("Executor: solvability gate PASSED - job_id=%s", job_id)
-                        await _pub.acheck("A solver run on this mesh converges - the pressure "
-                                   "equation assembles and solves", ok=True)
+                        await _pub.acheck("All cells of the mesh hang together", ok=True)
                 except Exception as _sv_exc:
                     # A CRASH in the solvability check (checkMesh subprocess can't run,
                     # OOM in the AMG solve, etc.) is a SYSTEM failure, not a verdict on

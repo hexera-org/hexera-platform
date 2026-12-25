@@ -457,7 +457,7 @@ def part(tmp_path):
 def _made(part, bid="b1"):
     """The build as Opus's session makes it (session._made)."""
     run, route = part
-    me = SimpleNamespace(dir=run, caps=SimpleNamespace(stall_s=base.STALL_S), s={"engine": "gmsh"})
+    me = SimpleNamespace(dir=run, caps=SimpleNamespace(stall_s=base.STALL_S), s={"engine": "gmsh"}, twice="")
     return EngineerSession._made(me, route, bid, SIZE)
 
 

@@ -1135,6 +1135,8 @@ def _render_outcome(fr: FinalResult) -> str:
                          if kinds and kinds <= {NARROW_PASSAGES, _RESOLUTION_SHORT, FLUID_GAP_NAMED}
                          else "Delivered with a note on its size:"
                          if kinds and kinds <= {_OVER_CELL_LIMIT, PART_NEEDS_MORE}
+                         else "Delivered, with one check not made:"
+                         if kinds == {_CHECK_NOT_MADE}
                          else "Delivered with a concern about its size:"
                          if kinds == {PHYSICAL_SCALE}
                          else "Delivered on a wrapped surface:"
@@ -1192,7 +1194,7 @@ def _render_outcome(fr: FinalResult) -> str:
                     lines.extend(_physical_scale_lines(c))
                 elif kind == WRAPPED_SURFACE:
                     lines.extend(_mesh_wrap_lines(c))
-                elif kind in (_RESOLUTION_SHORT, _OVER_CELL_LIMIT):
+                elif kind in (_RESOLUTION_SHORT, _OVER_CELL_LIMIT, _CHECK_NOT_MADE):
                     # a sound mesh short of one of our own bars: the note says it all
                     from meshpipeline.engines.resolution_policy import note_lines
                     lines.extend(note_lines(c))
@@ -1214,7 +1216,7 @@ def _render_outcome(fr: FinalResult) -> str:
                                  "(see the result record)")
             # the narrow-gap note says everything it needs in its own lines; the closing speaks
             # for the rest
-            core = kinds - {NARROW_PASSAGES, PHYSICAL_SCALE, _RESOLUTION_SHORT, _OVER_CELL_LIMIT,
+            core = kinds - {NARROW_PASSAGES, PHYSICAL_SCALE, _RESOLUTION_SHORT, _OVER_CELL_LIMIT, _CHECK_NOT_MADE,
                             WRAPPED_SURFACE, CAD_FIDELITY, GATE_CONCERN, PART_NEEDS_MORE,
                             FLUID_GAP_NAMED}
             if WRAPPED_SURFACE in kinds and not core:
@@ -1240,9 +1242,8 @@ def _render_outcome(fr: FinalResult) -> str:
                 # NEVER claim every check passed when a layer caveat exists: the pipeline's
                 # own quality review judged layer coverage short of its bar. 'Solver-ready'
                 # is scoped to what was actually measured.
-                lines.append("The mesh passes all structural quality gates and a "
-                             "pressure-operator solvability check - the case will run. The "
-                             "quality review judged near-wall layer coverage short of its "
+                lines.append("The mesh passes all structural quality gates, and all its "
+                             "cells hang together. The quality review judged near-wall layer coverage short of its "
                              "bar; treat near-wall quantities accordingly.")
         lines.append("Mesh generation completed successfully.")
         if fr.engine:                    # the name the user reads ("hex core", "snappyHexMesh"), never the key
@@ -2085,6 +2086,8 @@ _RESOLUTION_SHORT = "resolution_short"
 #: on the record of a project from before 22 Dec 2026 (CFDREQ-46, retired)
 _THIN_SHORT = "thin_parts_short"
 _OVER_CELL_LIMIT = "over_cell_limit"
+#: ... and a check that could not be made on it: no pass, no refusal, and never left out in silence
+_CHECK_NOT_MADE = "check_not_made"
 
 
 #: RUN-18: the caveat kind a sound mesh carries when the part needs more cells than were built - past the size we
@@ -2705,7 +2708,8 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
             # wave 13 decision 5: a review that did not finish is never "passed", even when the measured limits held
             return "review_inconclusive"
         # WRAP-told: a mesh built on a wrapped surface is never a plain pass - it passes with its wrap note
-        return ("passed_with_notes" if measured.get("outcome") == "concerns" or WRAPPED_SURFACE in kinds
+        # ... and so does one a check could not be made on: its note says which and why
+        return ("passed_with_notes" if measured.get("outcome") == "concerns" or kinds & {WRAPPED_SURFACE, _CHECK_NOT_MADE}
                 else "passed")
     if status == TerminalStatus.succeeded.value:
         if REVIEW_INCONCLUSIVE in kinds:
@@ -2713,7 +2717,7 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
         if verdict == ReviewVerdict.failed.value or REVIEW_CONCERNS in kinds:
             return "delivered_with_concerns"
         if verdict == ReviewVerdict.passed.value:
-            return "passed_with_notes" if WRAPPED_SURFACE in kinds else "passed"
+            return "passed_with_notes" if kinds & {WRAPPED_SURFACE, _CHECK_NOT_MADE} else "passed"
         repair = fr.get("repair") if isinstance(fr.get("repair"), Mapping) else {}
         if repair.get("choice") == "standalone":
             return None                 # a repaired CAD file, no mesh: no mesh review applies
@@ -2736,6 +2740,8 @@ def review_concerns_of(fr: Mapping | None) -> list[str]:
         if isinstance(c, Mapping) and c.get("kind") == GATE_CONCERN and c.get("words"):
             # the check that did not pass, first (RESULT-1)
             out.append(_plain_rule_ids(str(c["words"])))
+        if c.get("kind") == _CHECK_NOT_MADE and c.get("words"):
+            out.append(str(c["words"]))
         if isinstance(c, Mapping) and c.get("kind") == REVIEW_CONCERNS:
             for item in c.get("items") or []:
                 if isinstance(item, Mapping) and item.get("label"):

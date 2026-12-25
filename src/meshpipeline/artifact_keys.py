@@ -36,6 +36,16 @@ def finished_mesh_key(job: str) -> str:
     return f"{_PREFIX}/{job}/finished_mesh.tar.gz"
 
 
+def run_folder_key(job: str, claim: int) -> str:
+    """What is safe of the folder a run works in while it goes on, one list for each claim (application/run_folder)."""
+    return f"{_PREFIX}/{job}/run/{int(claim)}/list.json"
+
+
+def run_folder_part_key(job: str, claim: int, name: str) -> str:
+    """The files such a list names: what was new at one copy, or one big file."""
+    return f"{_PREFIX}/{job}/run/{int(claim)}/{name}"
+
+
 def finished_mesh_word_key(job: str) -> str:
     """How far the keeping of that folder is (engineer/finished_mesh.word)."""
     return f"{_PREFIX}/{job}/finished_mesh.json"

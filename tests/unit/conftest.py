@@ -722,6 +722,23 @@ _CAD_TIER = ("tests", "unit", "cad")
 
 
 @_pytest.fixture
+def solves_here(monkeypatch):
+    """The trial solve is a program of its own (engines/solve_job). A stand-in engine lives in this process, so it is asked here; one
+    that breaks is told as that program's end is."""
+    from meshpipeline.engines import child_says, solve_job
+    from meshpipeline.pipeline import delivery_checks
+
+    def here(workspace, engine, _near):
+        try:
+            return solve_job.solve(Path(workspace), engine)
+        except MemoryError:
+            return solve_job.not_made(child_says.no_room_words())
+        except Exception as exc:  # noqa: BLE001 - as its exit code
+            return solve_job.not_made(f"{type(exc).__name__}: {exc}")
+    monkeypatch.setattr(delivery_checks, "_solve_apart", here)
+
+
+@_pytest.fixture
 def real_export_check():
     """Request this fixture to run `delivery_check.export_check` for real in a cad unit test."""
     return True

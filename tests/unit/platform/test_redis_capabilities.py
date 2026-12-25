@@ -125,6 +125,25 @@ def test_forgiving_a_delivery_never_fails_the_hand_back(monkeypatch):
         delivery_guard.forgive_attempt("job-x")     # never raises
 
 
+def test_a_run_that_got_further_begins_its_count_again(monkeypatch):
+    from types import SimpleNamespace
+
+    import meshpipeline.adapters.delivery_guard.redis as guard_mod
+    from meshpipeline.contracts import delivery_guard
+    kept = {}
+    fake = SimpleNamespace(set=lambda key, n, ex=None: kept.__setitem__(key, (n, ex)))
+    monkeypatch.setattr(guard_mod, "sync_client", lambda **k: fake)
+    monkeypatch.setattr(delivery_guard, "_guard", guard_mod.RedisDeliveryGuard())
+    delivery_guard.got_further("job-x")
+    assert kept == {"job:job-x:deliveries": (1, guard_mod._TTL_SECONDS)}
+
+    class _Down:
+        def got_further(self, job_id): raise ConnectionError("redis down")
+    for guard in (_Down(), object(), None):
+        monkeypatch.setattr(delivery_guard, "_guard", guard)
+        delivery_guard.got_further("job-x")         # never raises
+
+
 # rate limit: the fixed-window counter
 @pytest.mark.asyncio
 async def test_the_rate_limit_store_counts_per_identity_window_under_the_preserved_key(monkeypatch):

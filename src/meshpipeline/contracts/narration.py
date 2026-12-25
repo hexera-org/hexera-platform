@@ -71,6 +71,8 @@ STAGES: dict[str, tuple[str, str]] = {
     "checking":     ("check",   "Checking the cells"),
     # a flow mesh back from the mesh machine, measured for the gates and for Opus (engineer/routes)
     "measuring":    ("check",   "Measuring every cell"),
+    # a finished flow mesh tried with a solver, a program of its own (engines/solve_job)
+    "trial_solve":  ("check",   "Checking that all cells hang together"),
     "returning":    ("export",  "Sending the finished mesh back"),
     # the hex core's own steps, which it notes itself (engines/mesher_stage.note; engines/bodyfit/runner)
     "wall":         ("refine",  "Meshing the wall"),

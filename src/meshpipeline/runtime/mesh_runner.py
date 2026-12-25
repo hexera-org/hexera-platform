@@ -167,11 +167,35 @@ def contract_refusal(contract: str) -> dict | None:
                          "so nothing was meshed")}
 
 
+def _broke(ws: str, exc: BaseException, step: str = "") -> dict:
+    """THE PROGRAM BROKE, AND ITS RESULT SAYS ON WHAT (contracts/last_words): an error of ours ended the container with exit code 1
+    and no result, its traceback went with it, and nobody knew what to do about the build. The files come home as they are."""
+    import logging
+
+    from meshpipeline.contracts import last_words
+    from meshpipeline.engines.dispatch import returned_bytes
+    from meshpipeline.engines.mesher_stage import read_stage
+    logging.getLogger(__name__).error("the run broke", exc_info=exc)
+    rec = last_words.of_error(exc, step=step or str((read_stage(ws) or {}).get("key") or ""))
+    return {**last_words.result(rec), "returned_bytes": returned_bytes(ws)}
+
+
+def _here(output_uri: str) -> None:
+    """The first word, before the case is unpacked: the machine is up. A big case takes a while, and a run that ended in it had
+    said nothing, so its machine could not be told from one that never came up, and was thrown away."""
+    from meshpipeline.adapters.mesh_execution.gcs_exchange import upload_progress
+    now = time.time()
+    try:
+        upload_progress(output_uri, {"key": "starting", "label": "starting", "at": now, "progress_at": now, "alive_at": now})
+    except Exception:  # noqa: BLE001 - a courtesy, as every beacon is
+        pass
+
+
 def run(input_uri: str, output_uri: str, engine: str, timeout: int, contract: str = "") -> dict:
     from meshpipeline.adapters.mesh_execution.gcs_exchange import download_workspace, upload_result
     from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE, RUN_NOT_STARTED_TAG
     from meshpipeline.engines import inside_job
-    from meshpipeline.engines.dispatch import run_engine_local
+    from meshpipeline.engines.dispatch import returned_bytes, run_engine_local
     from meshpipeline.sandbox.safe_extract import WorkspaceExtractionError
 
     refused = contract_refusal(contract)
@@ -179,6 +203,7 @@ def run(input_uri: str, output_uri: str, engine: str, timeout: int, contract: st
     # mid-update). Said in a result document like any run, so the worker waits and submits
     # again instead of reading a workspace this runner might misread.
     if refused is None:
+        _here(output_uri)
         try:
             ws = download_workspace(input_uri)
         except WorkspaceExtractionError as exc:         # (said the same way, or the run ends with no word of why)
@@ -202,12 +227,20 @@ def run(input_uri: str, output_uri: str, engine: str, timeout: int, contract: st
         try:
             result = (inside_job.run_job(ws) if inside_job.is_job(ws)
                       else run_engine_local(ws, engine=engine, timeout=int(timeout)))
+        except (Exception, SystemExit) as exc:
+            result = _broke(ws, exc)
         finally:
             # the mesher is done; the beacon goes on pulsing while the result is sent back, so the
             # waiting worker never takes a long upload for a remote that is gone
             returning.set()
         result.pop("workspace_tar", None)
-        upload_result(output_uri, ws, result)
+        try:
+            upload_result(output_uri, ws, result)
+        except Exception as exc:  # noqa: BLE001 - its word goes home without its files, or nobody learns what became of them
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="mesh_broke_") as empty:
+                result = {**_broke(ws, exc, RETURNING["key"]), "returned_bytes": returned_bytes(empty)}
+                upload_result(output_uri, empty, result)
     finally:
         stop.set()
     return result

@@ -16,6 +16,7 @@ import importlib.util
 import json
 import logging
 import shutil
+import tempfile
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -28,6 +29,8 @@ logger = logging.getLogger(__name__)
 
 #: the folder a build is laid out in while it is checked, beside the build; gone afterwards
 CHECKED_IN = "_checked"
+#: ... and how the ones begin that a mesh is laid out in for its trial solve
+SOLVED_IN = "trial_solve_"
 #: a row's own mark: the check it comes from (a route's own rows carry none)
 CHECK = "check"
 #: a build's checks that measure nothing on a mesh of its kind, with why (its record's key)
@@ -37,8 +40,12 @@ WAITING = "checks_wait_for_delivery"
 #: the trial solve and the part's size, by the names pipeline/executor refuses a mesh with
 SOLVE, TRUE_SIZE, FINALIZE = "solvability", "true_size", "finalize"
 #: what the checks that are no gate of an engine prove, in the user's words
-PROVES = {SOLVE: "A solver run on this mesh converges", TRUE_SIZE: "The mesh is the size of your part",
+#: (the solve: every face between two cells counts the same, no area, angle or speed is read, so nothing here says a flow was computed)
+PROVES = {SOLVE: "All cells of the mesh hang together",
+          TRUE_SIZE: "The mesh is the size of your part",
           FINALIZE: "The mesh's files are complete and its numbers were measured"}
+#: a check that can end without an answer, as a user reads what was not done
+NOT_MADE = {SOLVE: "whether all its cells hang together"}
 #: the engine an FEA mesh is finalized and checked as
 FEA_ENGINE = "gmsh"
 #: (measured, bar, how they compare) as the gates name them in their facts
@@ -69,14 +76,14 @@ def gate_ctx(state: Mapping[str, Any], workspace: Any, engine: str = "") -> Any:
 
 @dataclass
 class Solve:
-    """What the trial solve said: ok None where the engine has no such stage or nothing could be solved."""
+    """What the trial solve said: ok None where the engine has no such stage, or where it was not made (`why`)."""
 
     ok: bool | None
     said: str = ""
     facts: dict[str, Any] = field(default_factory=dict)
     metrics: dict[str, Any] = field(default_factory=dict)
-    #: only the count of connected regions was made (a mesh over one job's cell limit)
-    regions_only: bool = False
+    #: why it was not made on this mesh: no solve that failed, and never told as one that passed
+    why: str = ""
 
 
 def kept_solves(workspace: Any) -> Path | None:
@@ -92,7 +99,14 @@ def has_trial_solve(engine: str) -> bool:
     return bool(engine) and importlib.util.find_spec(f"meshpipeline.engines.{engine}.solvability") is not None
 
 
-def solved_on(workspace: Any, engine: str, over_limit: bool = False) -> str:
+def _from_the_mesh_check(workspace: Any, engine: str) -> bool:
+    """Whether the mesh check's record answers it: nothing of the mesh is read then, so it needs no program of its own."""
+    from meshpipeline.engines import one_piece
+    own = importlib.import_module(f"meshpipeline.engines.{engine}.solvability")
+    return bool(getattr(own, "FROM_THE_MESH_CHECK", False)) and one_piece.recorded(Path(workspace))
+
+
+def solved_on(workspace: Any, engine: str) -> str:
     """WHAT A TRIAL SOLVE IS MADE ON, by content: the mesh's own files, the case's settings, how many passages it was meshed
     as, and the solve's own numbers (its tolerance, its most steps). "" when it cannot be read: the solve is then made."""
     from meshpipeline.cad.fluid_passages import passages_side_by_side
@@ -100,7 +114,7 @@ def solved_on(workspace: Any, engine: str, over_limit: bool = False) -> str:
     try:
         solver = vars(importlib.import_module(f"meshpipeline.engines.{engine}.solvability"))
         settings = {k: v for k, v in solver.items() if k.isupper() and isinstance(v, int | float | str)}
-        h.update(json.dumps([engine, bool(over_limit), passages_side_by_side(ws), settings], sort_keys=True).encode())
+        h.update(json.dumps([engine, passages_side_by_side(ws), settings], sort_keys=True).encode())
         mesh = ws / "constant" / "polyMesh"
         for f in sorted(p for d in (mesh, ws / "system") if d.is_dir() for p in d.iterdir() if p.is_file()):
             h.update(f"\n{f.relative_to(ws).as_posix()} {f.stat().st_size}\n".encode())
@@ -117,8 +131,8 @@ def _solve_kept(path: Path, on: str) -> Solve | None:
     """The answer kept for this very mesh; None when there is none, or it is not whole: the solve is then made."""
     try:
         was = json.loads(path.read_text(encoding="utf-8"))
-        if was["on"] == on and isinstance(was["ok"], bool):
-            return Solve(was["ok"], str(was["said"]), dict(was["facts"]), dict(was["metrics"]), bool(was["regions_only"]))
+        if was["on"] == on and (isinstance(was["ok"], bool) or was["ok"] is None and was["why"]):
+            return Solve(was["ok"], str(was["said"]), dict(was["facts"]), dict(was["metrics"]), str(was["why"]))
     except FileNotFoundError:
         return None
     except (OSError, KeyError, TypeError, ValueError):
@@ -126,48 +140,67 @@ def _solve_kept(path: Path, on: str) -> Solve | None:
     return None
 
 
-def trial_solve(workspace: Any, stage: Callable[..., Any], *, over_limit: bool = False,
-                metrics: dict[str, Any] | None = None, engine: str = "", kept_in: Path | None = None) -> Solve:
+def trial_solve(workspace: Any, engine: str, *, metrics: dict[str, Any] | None = None, kept_in: Path | None = None,
+                again: bool = False) -> Solve:
     """THE TRIAL SOLVE, made once on one mesh (it takes minutes on a large one): `kept_in` is where its answer is kept, with
-    what it was made on (solved_on). The same mesh with the same settings takes that answer; anything else is solved. Only an
-    answer the solver itself gave is kept, never a solve that could not run."""
-    on = solved_on(workspace, engine, over_limit) if kept_in is not None and has_trial_solve(engine) else ""
+    what it was made on (solved_on). The same mesh with the same settings takes that answer, one that it was not made and why among
+    them, unless it is asked for `again`; anything else is solved. A mesher whose meshes are not tried this way: ok None."""
+    kept: dict[str, Any] = metrics if metrics is not None else {}
+    if not has_trial_solve(engine):
+        return Solve(None, metrics=kept)
+    if _from_the_mesh_check(workspace, engine):
+        from meshpipeline.engines import solve_job as SJ
+        got = _answer(SJ.solve(Path(workspace), engine))
+        kept.update(got.metrics)
+        return got
+    on = solved_on(workspace, engine) if kept_in is not None else ""
     path = Path(kept_in or "") / f"trial_solve_{on}.json"
-    if on and (was := _solve_kept(path, on)) is not None:
+    if on and (was := _solve_kept(path, on)) is not None and not (again and was.why):
         logger.info("the trial solve of this very mesh is kept (%s) - not made again", path.name)
-        (metrics if metrics is not None else {}).update(was.metrics)
+        kept.update(was.metrics)
         return was
-    got = _solve_now(workspace, stage, over_limit=over_limit, metrics=metrics)
-    if on and got.ok is not None and (got.regions_only or got.metrics.get("residual") is not None):
+    got = _answer(_solve_apart(Path(workspace), engine, kept_in))
+    kept.update(got.metrics)
+    if on and (got.why or got.metrics.get("residual") is not None or "regions" in got.metrics):
         try:
             path.write_text(json.dumps({"on": on, "ok": got.ok, "said": got.said, "facts": got.facts, "metrics": got.metrics,
-                                        "regions_only": got.regions_only}, default=float), encoding="utf-8")
+                                        "why": got.why}, default=float), encoding="utf-8")
         except (OSError, TypeError, ValueError):
             logger.warning("the trial solve's answer was not kept", exc_info=True)
     return got
 
 
-def _solve_now(workspace: Any, stage: Callable[..., Any], *, over_limit: bool, metrics: dict[str, Any] | None) -> Solve:
-    """The pressure equation solved on a flow mesh (`stage`: the engine's own check_solvability). OVER ONE JOB'S CELL LIMIT
-    (LAD-cfd-4) its matrix would outgrow the worker, so the mesh's connected regions are counted instead: a pocket no flow
-    reaches is what the solve would catch that checkMesh does not. Raises what the stage raises."""
-    ws, kept = Path(workspace), metrics if metrics is not None else {}
-    if over_limit:
-        if not (ws / "constant" / "polyMesh" / "owner").exists():
-            return Solve(None, metrics=kept, regions_only=True)
-        from meshpipeline.engines.snappy.solvability import check_connected
+def _solve_apart(workspace: Path, engine: str, near: Path | None) -> dict[str, Any]:
+    """The solve as a program of its own (engines/solve_job), on a machine that holds it. Its matrix is most of a machine's
+    memory on a large mesh, and this process carries the run: a finished mesh of 20 million cells was lost with it.
+    However that program ends, this one reads how. Its answer as solve_job leaves it."""
+    from meshpipeline.engineer.routes.base import run_where_it_fits
+    from meshpipeline.engines import child_says
+    from meshpipeline.engines import solve_job as SJ
+    with tempfile.TemporaryDirectory(prefix=SOLVED_IN, dir=str(near or workspace.parent)) as tmp:
+        out = Path(tmp) / "builds" / "mesh"
+        out.mkdir(parents=True)
+        SJ.lay(workspace, out / SJ.CASE)
+        job, log = out / "job.json", out / "solve.log"
+        job.write_text(json.dumps({"case": str(out / SJ.CASE), "engine": engine}), encoding="utf-8")
         try:
-            ok, said = check_connected(ws)
-        except MemoryError:
-            logger.warning("the region count ran out of memory - passing on checkMesh's fatal list")
-            return Solve(None, metrics=kept, regions_only=True)
-        return Solve(ok, str(said), {} if ok else {"disconnected": str(said)[:400]}, kept, True)
-    got = stage(ws, kept)
-    if got is None:
-        return Solve(None, metrics=kept)
-    said = str(got[1] or "")
-    # (its first sentence is what it found; the rest is an older builder's advice)
-    return Solve(bool(got[0]), said, {} if got[0] else {**kept, "said": said.split("] ", 1)[-1].split(". ")[0][:400]}, kept)
+            code, seconds, tail = run_where_it_fits(SJ.MODULE, [SJ.VERB, str(job)], mesh=out, log=log, watch=out, reader=child_says.Reader(log))
+            got = (SJ.not_made(child_says.ended_words(code, tail)) if code != 0
+                   else json.loads((out / SJ.ANSWER).read_text(encoding="utf-8")))
+            logger.info("the trial solve took %.0f s: %s", seconds, got["why"] or ("it solves" if got["ok"] else "it does not solve"))
+        except (OSError, ValueError) as exc:
+            got = SJ.not_made(f"it left no answer ({type(exc).__name__})")
+    return got
+
+
+def _answer(got: Mapping[str, Any]) -> Solve:
+    ok, said, metrics = got["ok"], str(got["said"]), dict(got["metrics"])
+    facts: dict[str, Any] = {}
+    if ok is False:
+        # (its first sentence is what it found; the rest is an older builder's advice)
+        facts = {"disconnected": said[:400]} if metrics.get("regions", 0) > metrics.get("passages", 1) else {
+            **metrics, "said": said.split("] ", 1)[-1].split(". ")[0][:400]}
+    return Solve(ok, said, facts, metrics, str(got["why"]))
 
 
 def finalized(workspace: Any, state: Mapping[str, Any], engine: str) -> dict[str, Any]:
@@ -230,6 +263,13 @@ def not_judged(key: str, why: str, proves: str = "") -> dict[str, Any]:
     proves = proves or PROVES.get(key) or key
     return {CHECK: key, "what": f"the check \"{proves}\" could not be made", "words": f"Not judged - {proves}: {why}",
             "measured": None, "where": {}, "not_judged": True, SAID_ONLY: True}
+
+
+def not_made_caveat(key: str, why: str) -> dict[str, Any]:
+    """The same, as the user reads it with the delivered mesh (engines/resolution_policy.CHECK_NOT_MADE)."""
+    from meshpipeline.engines.resolution_policy import CHECK_NOT_MADE
+    return {"kind": CHECK_NOT_MADE, "gate": key, "words": f"One check was not made on this mesh, {NOT_MADE[key]}: {why}. It passed every "
+                                                          "other check"}
 
 
 def _why(exc: BaseException) -> str:
@@ -378,33 +418,43 @@ class DeliveryChecks:
         finally:
             shutil.rmtree(ws, ignore_errors=True)
 
-    def before_delivery(self, rec: Mapping[str, Any]) -> list[dict[str, Any]]:
+    def waited(self, rec: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """The delivery's checks that waited for the mesh Opus decided to deliver (waits), made on it now; [] when none did."""
+        rows = self._delivery(rec, list(rec.get("final_check") or [])) if rec.get(WAITING) else []
+        if isinstance(rec, dict):
+            rec.pop(WAITING, None)
+        return rows
+
+    def before_delivery(self, rec: Mapping[str, Any], *, again: bool = False) -> list[dict[str, Any]]:
         """Once, on the mesh Opus decided to deliver: the delivery checks that waited for it (waits), and on a flow mesh the
-        trial solve. What they found; [] when all hold."""
+        trial solve - `again` when Opus asks for one that could not be made. What they found; [] when all hold."""
         mesh = Path(str(rec.get("mesh_path") or ""))
         if not rec.get("mesh_path") or not mesh.exists():
             return []
-        waited = self._delivery(rec, list(rec.get("final_check") or [])) if rec.get(WAITING) else []
-        return waited + (self._solved({**rec, "final_check": [*(rec.get("final_check") or []), *waited]}, mesh)
-                         if mesh.name == "polyMesh" else [])
+        return self.waited(rec) + (self._solved(rec, mesh, again) if mesh.name == "polyMesh" else [])
 
-    def _solved(self, rec: Mapping[str, Any], mesh: Path) -> list[dict[str, Any]]:
+    def _solved(self, rec: Mapping[str, Any], mesh: Path, again: bool) -> list[dict[str, Any]]:
+        from meshpipeline.contracts.execution_guard import JobGivenUp
+        from meshpipeline.engineer.routes import stands
         from meshpipeline.engines.gates import refuse
-        from meshpipeline.engines.runtime import get_engine
-        over = any(m.get(CHECK) == "cell_limit" for m in rec.get("final_check") or [])
+        out = self.root / "builds" / str(rec.get("build_id") or "")
         try:
-            engine = engine_of(rec)
-            got = trial_solve(mesh.parent.parent, get_engine(engine).check_solvability, over_limit=over, engine=engine,
-                              kept_in=self.root)
+            if rec.get("build_id") and out.is_dir():
+                stands.checked(out)         # THE MESH IS SAFE FROM HERE: whatever becomes of the solve, it can be handed over
+            got = trial_solve(mesh.parent.parent, engine_of(rec), kept_in=self.root, again=again)
+        except JobGivenUp:
+            raise
         except Exception as exc:  # noqa: BLE001 - said; the executor's own run of it still stands behind
             logger.warning("delivery checks: the trial solve could not run", exc_info=True)
             return [not_judged(SOLVE, _why(exc))]
+        if got.why:
+            return [not_judged(SOLVE, got.why)]
         if got.ok is not False:
             return []
         quality = dict((rec.get("numbers") or {}).get("quality") or {})
         return [row(SOLVE, refuse(got.said, "", **{k: v for k, v in got.facts.items() if v is not None}), quality=quality)]
 
 
-__all__ = ["CHECK", "CHECKED_IN", "DeliveryChecks", "FINALIZE", "PROVES", "SOLVE", "Solve", "TRUE_SIZE", "UNJUDGED", "WAITING", "beside_the_run",
+__all__ = ["CHECK", "CHECKED_IN", "DeliveryChecks", "FINALIZE", "PROVES", "SOLVE", "SOLVED_IN", "Solve", "TRUE_SIZE", "UNJUDGED", "WAITING", "beside_the_run",
            "engine_of", "finalized", "gate_ctx", "gate_rows", "kept_solves", "not_judged", "openings_of", "row", "size_row",
            "solved_on", "trial_solve"]

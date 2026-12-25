@@ -73,3 +73,26 @@ def test_no_check_runs_against_a_clock_and_every_one_is_read_whole(engine):
     calls = [c for c in ast.walk(tree) if isinstance(c, ast.Call)]
     assert not [k.arg for c in calls for k in c.keywords if k.arg == "timeout"]
     assert any(getattr(c.func, "id", "") == "read_whole" for c in calls)
+
+
+@pytest.mark.parametrize("rc,wrote,ours", [(137, "Checking geometry...", True), (-9, "", True), (134, "terminate called after throwing an instance of 'std::bad_alloc'", True),
+                                           (1, "--> FOAM FATAL ERROR: cannot find file", False), (139, "Checking geometry...", False)])
+def test_a_check_the_system_ended_for_memory_is_told_as_that_and_no_other_end_is(rc, wrote, ours):
+    from types import SimpleNamespace
+    with pytest.raises(V.CheckUnfinished) as told:
+        V.read_whole(SimpleNamespace(returncode=rc, stdout=wrote, stderr=""))
+    assert told.value.out_of_memory is ours and (told.value.used_gib > 0) is ours
+
+
+def test_a_finished_mesh_whose_check_the_system_ended_is_checked_one_machine_up(tmp_path, monkeypatch):
+    """The hex core's own way there: the mesh stays, and only its check goes on."""
+    from types import SimpleNamespace
+
+    from meshpipeline.engines.bodyfit import foam_exec as F
+    from meshpipeline.engines.bodyfit import hexcore_block as HB
+    monkeypatch.setattr(F, "scan_case_dicts", lambda _ws: "")
+    monkeypatch.setattr("meshpipeline.engines.watched_step.run_captured", lambda *_a, **_k: SimpleNamespace(returncode=137, stdout="Time = 0", stderr=""))
+    q = F.check_mesh(tmp_path)
+    assert q["check_ran_out"]["used_gib"] > 0
+    with pytest.raises(HB.OutOfMemoryStop):
+        HB.raise_if_check_ran_out(tmp_path, q)

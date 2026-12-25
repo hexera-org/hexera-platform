@@ -173,7 +173,8 @@ export function linesOf(node) {
     const file = ((node.inputs || []).find((i) => i.key === "file") || {}).value || d.file;
     const u = UNIT_WORDS[outOf(node, "unit_to_mm")];
     const unit = u ? `${u}${outOf(node, "unit_assumed") ? " (assumed)" : ""}` : "";
-    if (file || unit) out.push([file, unit].filter(Boolean).join(" \u00b7 "));
+    // (a unit alone reads as nothing: with no file name before it, it says what it is)
+    if (file || unit) out.push(file ? [file, unit].filter(Boolean).join(" \u00b7 ") : `drawn in ${unit}`);
     const b = outOf(node, "box_mm");
     if (Array.isArray(b) && b.length === 6 && b.every(isNum)) {
       out.push(`${dec(b[3] - b[0])} \u00d7 ${dec(b[4] - b[1])} \u00d7 ${dec(b[5] - b[2])} mm`);

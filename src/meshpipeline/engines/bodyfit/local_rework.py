@@ -1038,7 +1038,7 @@ def rework(case_dir, where: dict, tool: str, args: dict | None = None, *, wall_p
         return rec
     except Exception as exc:  # noqa: BLE001 - local fix, never fatal: the mesh stays exactly as it was
         logger.warning("local rework: not applied", exc_info=True)
-        rec.update(ok=False, changed=False, crashed=True, why=f"{type(exc).__name__}: {str(exc)[:300]}")
+        rec.update(ok=False, changed=False, crashed=True, why=f"{type(exc).__name__}: {str(exc)[:300]}", **ran_out(exc))
         return rec
     finally:
         rec["seconds"] = round(time.monotonic() - t0, 2)
@@ -1066,7 +1066,8 @@ def _moved(m: dict, pm: Path, kind: np.ndarray, area: np.ndarray, picked: np.nda
     t1 = time.monotonic()
     X, r = BM.mend_points(m, float(limit_deg), kind=k2, faces=only, local=True)
     rec["moves"] = {k: r.get(k) for k in ("faces_over_before", "faces_over_after", "max_before", "max_after",
-                                          "points_moved", "layer_top_moved", "layer_top_moved_max_mm", "why")
+                                          "points_moved", "layer_top_moved", "layer_top_moved_max_mm",
+                                          "skew_max_changed_before", "skew_max_changed_after", "why")
                     if r.get(k) is not None}
     held = [str(x.get("why") or "") for x in r.get("left") or []]
     if held:
@@ -2327,7 +2328,7 @@ def rework_layers(case_dir, where: dict, args: dict, *, wall_points_mm: np.ndarr
         return rec
     except Exception as exc:  # noqa: BLE001 - local fix, never fatal: the mesh stays exactly as it was
         logger.warning("local rework (layers): not applied", exc_info=True)
-        rec.update(ok=False, changed=False, crashed=True, why=f"{type(exc).__name__}: {str(exc)[:300]}")
+        rec.update(ok=False, changed=False, crashed=True, why=f"{type(exc).__name__}: {str(exc)[:300]}", **ran_out(exc))
         return rec
     finally:
         rec["seconds"] = round(time.monotonic() - t0, 2)
@@ -2595,6 +2596,15 @@ def _start_check(ws: Path, bashrc: str, check_mesh):
     return wait
 
 
+#: in a rework's record: the memory it ran out of (GiB, hexcore_block.memory_of)
+RAN_OUT = "_ran_out"
+
+
+def ran_out(exc: BaseException) -> dict:
+    from meshpipeline.engines.bodyfit.hexcore_block import memory_of
+    return {RAN_OUT: got} if (got := memory_of(exc)) is not None else {}
+
+
 def run_one(ws, c: dict, *, limit_deg: float) -> dict:
     """One rework of REWORK_FILE run on the mesh in `ws`: its record. Never raises."""
     tool, where, args = str(c.get("tool") or ""), dict(c.get("where") or {}), dict(c.get("args") or {})
@@ -2606,9 +2616,11 @@ def run_one(ws, c: dict, *, limit_deg: float) -> dict:
             return spot_script.run_one(ws, c, limit_deg=limit_deg)
         return rework_layers(ws, where, args, **how) if tool == "layers" else rework(ws, where, tool, args, **how)
     except Exception as exc:  # noqa: BLE001 - local fix, never fatal (rework itself never raises; belt and braces)
-        return {"ok": False, "changed": False, "crashed": True, "why": f"{type(exc).__name__}: {str(exc)[:200]}"}
+        return {"ok": False, "changed": False, "crashed": True, "why": f"{type(exc).__name__}: {str(exc)[:200]}", **ran_out(exc)}
 
 
+#: the mesh as it was before the change being made, beside the case
+KEEP_DIR = "_rework_keep"
 #: a rework already run on this very mesh before the build was asked for (keep_tried), beside the case
 TRIED_DIR = "_rework_tried"
 #: in a tried rework's record: the room round its area on the small mesh it was made on (spot_rework), 0 on the whole one
@@ -2661,10 +2673,44 @@ def use_tried(ws, tried) -> dict:
 def run_reworks(workspace, *, bashrc: str) -> dict:
     """The reworks in workspace/REWORK_FILE run on the case's mesh one after another, each checked with checkMesh
     and undone when the check finds an error it did not find before; then the mesh's quality record written as a
-    build writes it. A rework that cannot finish never ends the run: its area stays as it was and its row says why."""
+    build writes it. A rework that cannot finish never ends the run: its area stays as it was and its row says why.
+    THE MACHINE'S MEMORY IS NO REASON TO LEAVE A CHANGE OUT: one that ran out of it, or whose check did, ends the run
+    (hexcore_block.OutOfMemoryStop) with the mesh as it was before that change, and the bigger machine goes on there."""
+    from meshpipeline.engines.bodyfit.hexcore_block import OutOfMemoryStop
     from meshpipeline.engines.cfd_cell_measures import read_once
-    with read_once():
-        return _run_reworks(Path(workspace), bashrc=bashrc)
+    at: dict[str, Any] = {}
+    try:
+        with read_once():
+            return _run_reworks(Path(workspace), at, bashrc=bashrc)
+    except OutOfMemoryStop as stop:
+        stop.goes_on = _go_on_there(Path(workspace), at)
+        raise
+
+
+#: in REWORK_FILE of a run that goes on where the one before ran out of memory: how many changes are made or refused
+#: already, their rows and pictures, and the record of the mesh as it lies there
+WENT = "went"
+
+
+def _go_on_there(ws: Path, at: dict) -> dict:
+    """The mesh as it was before the change that did not come through, and the file that says so to the next run
+    (contracts/native_time._went_on)."""
+    import json
+    import shutil
+    pm, keep = ws / "constant" / "polyMesh", ws / KEEP_DIR
+    if at.get("open") and (keep / "owner").is_file():
+        shutil.rmtree(pm, ignore_errors=True)
+        keep.replace(pm)
+    for left in (keep, ws / TRIED_DIR, ws / "_base_check"):
+        shutil.rmtree(left, ignore_errors=True)
+    if at.get("made") is not None:
+        np.save(ws / MADE_FILE, at["made"])
+    ask = json.loads((ws / REWORK_FILE).read_text())
+    went = json.loads(json.dumps({k: at.get(k) for k in ("n", "rows", "views", "said", "q0")}, default=str))
+    n = int(went["n"] or 0)
+    return {"file": REWORK_FILE, "plan": {**ask, WENT: went},
+            "words": "it went on from the mesh as it was before that change" if not n else
+            f"it went on from the mesh with the {'change' if n == 1 else f'{n} changes'} before that one"}
 
 
 def _stacks(make):
@@ -2677,7 +2723,9 @@ def _stacks(make):
         return None
 
 
-def _run_reworks(ws: Path, *, bashrc: str) -> dict:
+def _run_reworks(ws: Path, at: dict, *, bashrc: str) -> dict:
+    """run_reworks's work. `at` holds, for a run that ends out of memory, where it is: how many of the changes are settled
+    (`n`), whether one is being made (`open`), and what is known of the mesh so far."""
     import json
     import shutil
 
@@ -2688,6 +2736,7 @@ def _run_reworks(ws: Path, *, bashrc: str) -> dict:
     from meshpipeline.engines.bodyfit import runner as R
     from meshpipeline.engines.bodyfit import spot_script as SS
     from meshpipeline.engines.bodyfit.foam_exec import check_mesh
+    from meshpipeline.engines.bodyfit.hexcore_block import OutOfMemoryStop, bigger_machine, raise_if_check_ran_out
     from meshpipeline.engines.bodyfit.spot_rework import on_spot
     from meshpipeline.engines.cfd_cell_measures import kind_volume_shares
     from meshpipeline.sandbox.safe_exec import describe_native_result
@@ -2701,19 +2750,25 @@ def _run_reworks(ws: Path, *, bashrc: str) -> dict:
         q0 = json.loads((ws / R.QUALITY_FILE).read_text())
     except (OSError, ValueError):
         q0 = {}
+    went = dict(spec.get(WENT) or {})
+    q0 = dict(went.get("q0") or q0)
     asked = LW.asked_of(ws)
     (ws / R.QUALITY_FILE).unlink(missing_ok=True)
     # `said`: the record of the mesh as it stands, `now`: the same, when checkMesh read that whole mesh here
     said: dict = {**q0, **({ASPECT: spec[ASPECT]} if spec.get(ASPECT) is not None else {})}
     now: dict | None = None
-    rows: list[dict] = []
-    views: list[dict] = []
-    keep = ws / "_rework_keep"
+    said = dict(went.get("said") or said)
+    rows: list[dict] = list(went.get("rows") or [])
+    views: list[dict] = list(went.get("views") or [])
+    keep = ws / KEEP_DIR
     todo = list(spec.get("reworks") or [])
     # which rework made each cell of the mesh (0 = the base build), for the pictures of each area's edge
+    made: np.ndarray | None = np.load(ws / MADE_FILE) if went.get("n") and (ws / MADE_FILE).is_file() else None
     (ws / MADE_FILE).unlink(missing_ok=True)
-    made: np.ndarray | None = None
     for k, c in enumerate(todo, start=1):
+        if k <= int(went.get("n") or 0):
+            continue                                            # (settled on the machine before this one)
+        at.update(n=k - 1, open=False, rows=list(rows), views=list(views), said=said, q0=q0, made=made)
         tool = str(c.get("tool") or "")
         tried = ws / TRIED_DIR if k == 1 and c.get("tried") else None
         stacks = _stacks(lambda: LS.before(pm, asked))
@@ -2728,6 +2783,7 @@ def _run_reworks(ws: Path, *, bashrc: str) -> dict:
                 base_check = _start_check(ws, bashrc, check_mesh)
             shutil.rmtree(keep, ignore_errors=True)
             shutil.copytree(pm, keep)
+            at["open"] = True
             rec, q1 = {}, None
             if tried_room(tried) == 0:
                 try:
@@ -2737,6 +2793,10 @@ def _run_reworks(ws: Path, *, bashrc: str) -> dict:
                     shutil.rmtree(pm, ignore_errors=True)
                     shutil.copytree(keep, pm)
             rec = rec or run_one(ws, c, limit_deg=limit)
+            if (out := rec.pop(RAN_OUT, None)) and bigger_machine(ws):
+                if base_check is not None:
+                    base_check()                                 # (it reads a copy: over before the copy goes)
+                raise OutOfMemoryStop("the change to the mesh", out["used_gib"], out["limit_gib"])
         if rec.get("changed"):
             for x in ZONED:                 # (a tried mesh is put over the base's files, and theirs name cells it does not have)
                 (pm / x).unlink(missing_ok=True)
@@ -2744,7 +2804,7 @@ def _run_reworks(ws: Path, *, bashrc: str) -> dict:
         shutil.rmtree(ws / TRIED_DIR, ignore_errors=True)
         rec.pop("_edge", None)
         if base_check is not None:
-            now = base_check()
+            now = raise_if_check_ran_out(ws, base_check())
             if not now.get("cells"):
                 # no checkMesh here: no rework can be checked, so none stays and the mesh is the base's
                 if rec.get("changed"):
@@ -2760,15 +2820,16 @@ def _run_reworks(ws: Path, *, bashrc: str) -> dict:
             new = ""
             if q1 is None:
                 (ws / R.QUALITY_FILE).unlink(missing_ok=True)
-                q1 = now = check_mesh(ws, bashrc=bashrc)
-                new = _new_errors(said, q1)
+                q1 = now = raise_if_check_ran_out(ws, check_mesh(ws, bashrc=bashrc))
+                new = f"its check did not finish: {q1.get('check_words')}" if q1.get("check_unmeasured") else _new_errors(said, q1)
             else:
                 now = None
             if new:
                 shutil.rmtree(pm, ignore_errors=True)
                 shutil.copytree(keep, pm)
                 now = said
-                stopped(rec, "check_failed", f"checkMesh found what it did not before ({new}), so it was undone")
+                stopped(rec, "check_failed", f"it was undone, as {new}" if q1.get("check_unmeasured") else
+                        f"checkMesh found what it did not before ({new}), so it was undone")
             else:
                 said = {**said, ASPECT: None, **q1}         # (a check of the whole mesh has it in its log alone)
                 rec["checkmesh"] = {k: q1.get(k) for k in ("mesh_ok", "max_non_ortho", "max_skewness",
@@ -2792,9 +2853,10 @@ def _run_reworks(ws: Path, *, bashrc: str) -> dict:
                                                         "checkmesh", "seconds", "why", "crashed", "printed", "wall_off_the_part_mm")
                                 if rec.get(k) is not None} | ({} if rec.get("changed") else {"stop": stop_of(rec, c)})})
     # the mesh's record, as a build writes it: the check, the layer census, the kinds
+    at.update(n=len(todo), open=False, rows=list(rows), views=list(views), said=said, q0=q0, made=made)
     (ws / R.QUALITY_FILE).unlink(missing_ok=True)
     # `said` is the check of the mesh as it stands (the last rework kept, or the base)
-    q = {**q0, **(said if said.get("cells") else check_mesh(ws, bashrc=bashrc))}
+    q = {**q0, **(said if said.get("cells") else raise_if_check_ran_out(ws, check_mesh(ws, bashrc=bashrc)))}
     if ASPECT not in q0:
         q.pop(ASPECT, None)                              # (spot_rework's, from the check's log: readers take it there)
     pspec = PL.read_spec(ws) or {}
