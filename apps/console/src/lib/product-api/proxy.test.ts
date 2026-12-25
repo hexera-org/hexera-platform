@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { createServer } from "node:http";
+import { createServer, get } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
+
+import { NodeNextRequest, NodeNextResponse } from "next/dist/server/base-http/node";
+import { sendResponse } from "next/dist/server/send-response";
 
 import { buildProductApiRequest, proxyProductApiRequest, relayedResponse } from "./proxy";
 
@@ -120,23 +123,14 @@ test("relays a gzipped upstream reply as the plain body fetch decoded it to", as
   assert.equal((await relayed.json()).reply.length, 9000);
 });
 
-test("a body the API left packed reaches the browser packed, and named so", async () => {
-  const packed = gzipSync(JSON.stringify({ surface: "x".repeat(9000) }));
-  const relayed = relayedResponse(new Response(packed, {
-    headers: { "content-type": "application/json", "x-relay-encoded": "gzip" },
-  }));
-
-  assert.equal(relayed.headers.get("content-encoding"), "gzip");
-  assert.equal(relayed.headers.get("x-relay-encoded"), null);
-  assert.deepEqual(Buffer.from(await relayed.arrayBuffer()), packed);
-});
-
-test("a long reply goes through in pieces, packed as the API sent it", async () => {
-  // a real server and a real fetch: what the API's middleware (api/middleware/pieces.py) sends the relay
-  const packed = gzipSync(randomBytes(40 * 1024 * 1024));
+test("a long packed reply comes out of the relay whole and in its long form, whatever it holds", async () => {
+  // a real server and a real fetch: a body handed on packed would reach the browser as gzip nobody names (Next takes
+  // content-encoding off a route handler's Response)
+  const body = randomBytes(40 * 1024 * 1024);
+  const packed = gzipSync(body);
   const api = createServer((req, res) => {
-    assert.equal(req.headers["x-relay-encoding"], "1");
-    res.writeHead(200, { "content-type": "application/octet-stream", "x-relay-encoded": "gzip" });
+    assert.equal(req.headers["accept-encoding"], "gzip");
+    res.writeHead(200, { "content-encoding": "gzip", "content-type": "application/octet-stream" });
     for (let at = 0; at < packed.length; at += 1 << 20) {
       res.write(packed.subarray(at, at + (1 << 20)));
     }
@@ -148,12 +142,43 @@ test("a long reply goes through in pieces, packed as the API sent it", async () 
       new Request("https://console.hexera.ai/api/v1/simulation/j/section.bin", { headers: { "accept-encoding": "gzip" } }),
       ["simulation", "j", "section.bin"], "user@example.com",
     );
-    assert.equal(relayed.headers.get("content-encoding"), "gzip");
+    assert.equal(relayed.headers.get("content-encoding"), null);
     assert.equal(relayed.headers.get("content-length"), null);
-    assert.ok(Buffer.from(await relayed.arrayBuffer()).equals(packed));
+    assert.ok(Buffer.from(await relayed.arrayBuffer()).equals(body));
   } finally {
     delete process.env.HEXERA_API_BASE_URL;
     api.close();
+  }
+});
+
+test("what Next writes to the browser is what the API said, under the name of its own packing", async () => {
+  // THE WHOLE WAY: a packed API reply, a real fetch, the relay, and Next's own sender onto a real socket. Next decides
+  // which headers of a Response leave the server, and a new version may decide differently.
+  const said = JSON.stringify({ projects: "x".repeat(60_000) });
+  const api = createServer((_req, res) => {
+    res.writeHead(200, { "content-encoding": "gzip", "content-type": "application/json" });
+    res.end(gzipSync(said));
+  }).listen(0);
+  const console_ = createServer((req, res) => {
+    void proxyProductApiRequest(
+      new Request("https://console.hexera.ai/api/v1/projects", { headers: { "accept-encoding": "gzip" } }),
+      ["projects"], "user@example.com",
+    ).then((relayed) => sendResponse(new NodeNextRequest(req), new NodeNextResponse(res), relayed));
+  }).listen(0);
+  process.env.HEXERA_API_BASE_URL = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+  try {
+    const got = await new Promise<{ body: Buffer; encoding: string | undefined }>((resolve, reject) => {
+      get({ headers: { "accept-encoding": "gzip" }, port: (console_.address() as AddressInfo).port }, (res) => {
+        const pieces: Buffer[] = [];
+        res.on("data", (piece: Buffer) => pieces.push(piece));
+        res.on("end", () => { resolve({ body: Buffer.concat(pieces), encoding: res.headers["content-encoding"] }); });
+      }).on("error", reject);
+    });
+    assert.equal((got.encoding === "gzip" ? gunzipSync(got.body) : got.body).toString(), said);
+  } finally {
+    delete process.env.HEXERA_API_BASE_URL;
+    api.close();
+    console_.close();
   }
 });
 
