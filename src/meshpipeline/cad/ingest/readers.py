@@ -385,16 +385,18 @@ def read_3mf(path: Path) -> SurfaceMesh:
             raise SurfaceError(refusal)
         root_part = _3mf_root_part(zf)
         models: dict[str, Any] = {}
+        tally = [0]                              # vertices + triangles read, every part together
 
         def model(part: str):
             part = part.lstrip("/")
             if part not in models:
-                models[part] = _parse_3mf_model(zf, part)
+                models[part] = _parse_3mf_model(zf, part, tally)
             return models[part]
 
         root = model(root_part)
         parts: list[SurfaceMesh] = []
         budget = [limits.MAX_TRIANGLES]          # shared by every build item
+        visits = [MAX_3MF_PLACEMENTS]            # so is the walk itself
         # what the build WOULD produce, counted object by object (memoised), before any of it is
         # built: a few components placing each other twice can ask for billions of triangles
         memo: dict = {}
@@ -404,7 +406,8 @@ def read_3mf(path: Path) -> SurfaceMesh:
             raise SurfaceError(limits.too_many_triangles())
         for item in root["build"]:
             m = _instance_3mf(model, root_part, item.get("path") or root_part, item["objectid"],
-                              item["transform"], depth=0, budget=budget)
+                              item["transform"], depth=0, budget=budget, visits=visits,
+                              placed=memo)
             if m is not None:
                 name = root["objects"].get(item["objectid"], {}).get("name") \
                     if not item.get("path") else ""
@@ -422,45 +425,72 @@ def read_3mf(path: Path) -> SurfaceMesh:
 
 def _3mf_root_part(zf: zipfile.ZipFile) -> str:
     try:
-        rels = zf.read("_rels/.rels")
-        for rel in ET.fromstring(_safe_xml(rels)):  # noqa: S314 - DTDs refused by _safe_xml
+        info = zf.getinfo("_rels/.rels")
+    except KeyError:
+        info = None
+    if info is not None:
+        with zf.open(info) as fh:
+            rels = fh.read(_3MF_RELS_MAX_BYTES + 1)
+        if len(rels) > _3MF_RELS_MAX_BYTES:
+            raise SurfaceError("the 3MF file's relationship part is far larger than any 3MF needs")
+        _refuse_declarations(rels, "_rels/.rels")
+        try:
+            tree = ET.fromstring(rels)  # noqa: S314 - DTDs and entities refused just above
+        except ET.ParseError as exc:
+            raise SurfaceError(f"the 3MF relationship part is not valid XML ({str(exc)[:80]})") \
+                from exc
+        for rel in tree:
             if rel.get("Type") == _3MF_REL and rel.get("Target"):
                 return rel.get("Target", "").lstrip("/")
-    except KeyError:
-        pass
     for name in zf.namelist():
         if name.lower().endswith("3dmodel.model"):
             return name
     raise SurfaceError("the 3MF file has no 3D model part")
 
 
-def _safe_xml(data: bytes) -> bytes:
-    head = data[:4096]
-    if b"<!DOCTYPE" in head or b"<!ENTITY" in head:
-        raise SurfaceError("the 3MF file declares XML entities, which a 3MF model never needs")
-    return data
+#: The relationship part lists a handful of targets; a few kB in any real file.
+_3MF_RELS_MAX_BYTES = 1024 * 1024
+#: Component placements one build may walk, empty ones included: triangles are paid for as they
+#: are placed, but an object of empty components placed many times over costs a walk all the same.
+MAX_3MF_PLACEMENTS = 200_000
 
 
-def _parse_3mf_model(zf: zipfile.ZipFile, part: str) -> dict:
+def _refuse_declarations(source, part: str) -> None:
+    """Every XML part of a 3MF is checked by the parser itself - not by a search of its first
+    bytes, which an encoding declaration or a long comment slips past."""
+    from meshpipeline.cad.ingest.xml_prolog import dtd_refusal
+
+    said = dtd_refusal(source, f"the 3MF part {part!r}")
+    if said:
+        raise SurfaceError(said)
+
+
+def _parse_3mf_model(zf: zipfile.ZipFile, part: str, tally: list[int] | None = None) -> dict:
     """Objects (meshes or component lists), the build items, and the unit, from one model part.
-    Streamed with iterparse, so a large model never sits in memory as text and as a tree at once."""
+    Streamed with iterparse, so a large model never sits in memory as text and as a tree at once:
+    every element is dropped from the tree once it has been read, whatever its tag. `tally`
+    counts the vertices and triangles read so far across the model's parts, which together may
+    hold no more than 2 x MAX_TRIANGLES."""
+    if tally is None:
+        tally = [0]
     try:
         info = zf.getinfo(part)
     except KeyError as exc:
         raise SurfaceError(f"the 3MF file refers to a missing part {part!r}") from exc
     with zf.open(info) as raw:
-        head = raw.read(4096)
-    _safe_xml(head)
+        _refuse_declarations(raw, part)
     objects: dict[str, dict] = {}
     build: list[dict] = []
     unit = ""
     cur: dict | None = None
     verts: list[tuple[float, float, float]] = []
     tris: list[tuple[int, int, int]] = []
+    open_els: list[Any] = []
     with zf.open(info) as fh:
         for event, el in ET.iterparse(limits.CappedReader(fh), events=("start", "end")):  # noqa: S314
             tag = el.tag.rsplit("}", 1)[-1]
             if event == "start":
+                open_els.append(el)
                 if tag == "model":
                     unit = el.get("unit") or ""
                 elif tag == "object":
@@ -470,8 +500,10 @@ def _parse_3mf_model(zf: zipfile.ZipFile, part: str) -> dict:
                 continue
             if tag == "vertex":
                 verts.append((float(el.get("x", 0)), float(el.get("y", 0)), float(el.get("z", 0))))
+                tally[0] += 1
             elif tag == "triangle":
                 tris.append((int(el.get("v1", 0)), int(el.get("v2", 0)), int(el.get("v3", 0))))
+                tally[0] += 1
                 if len(tris) > limits.MAX_TRIANGLES:
                     raise SurfaceError(limits.too_many_triangles())
             elif tag == "mesh" and cur is not None:
@@ -488,8 +520,14 @@ def _parse_3mf_model(zf: zipfile.ZipFile, part: str) -> dict:
                 build.append({"objectid": el.get("objectid"),
                               "transform": _3mf_matrix(el.get("transform")),
                               "path": _prod_path(el)})
-            if tag in ("vertex", "triangle", "component", "item", "object"):
-                el.clear()
+            if tally[0] > 2 * limits.MAX_TRIANGLES:
+                raise SurfaceError(limits.too_many_triangles())
+            # drop the element from the tree, children and all: an element of a tag read nowhere
+            # here, repeated a billion times, must not pile up under its parent either
+            open_els.pop()
+            el.clear()
+            if open_els:
+                del open_els[-1][:]
     return {"objects": objects, "build": build, "unit": unit}
 
 
@@ -534,14 +572,25 @@ def _count_3mf(model, part: str, objectid: str, memo: dict, depth: int) -> int:
 
 
 def _instance_3mf(model, root_part: str, part: str, objectid: str, xf: np.ndarray, *,
-                  depth: int, budget: list[int] | None = None) -> SurfaceMesh | None:
+                  depth: int, budget: list[int] | None = None, visits: list[int] | None = None,
+                  placed: dict | None = None) -> SurfaceMesh | None:
     """One object placed by `xf`. `budget` is the triangles the whole build may still add: a
     component can place another twice, and that one the next twice - a few bytes of XML asking
-    for billions of triangles - so every placement is paid for BEFORE it is built."""
+    for billions of triangles - so every placement is paid for BEFORE it is built. `visits` is
+    the placements the walk may still make, empty ones included, and `placed` the triangle
+    counts _count_3mf found: an object that places none is not walked at all."""
     if budget is None:
         budget = [limits.MAX_TRIANGLES]
+    if visits is None:
+        visits = [MAX_3MF_PLACEMENTS]
     if depth > 32:
         raise SurfaceError("the 3MF file nests its components more than 32 deep")
+    if placed is not None and placed.get((part, str(objectid))) == 0:
+        return None
+    visits[0] -= 1
+    if visits[0] < 0:
+        raise SurfaceError(f"the 3MF build places more than {MAX_3MF_PLACEMENTS:,} components; "
+                           "export it with the repeated parts merged")
     obj = model(part)["objects"].get(str(objectid))
     if obj is None:
         raise SurfaceError(f"the 3MF build refers to a missing object {objectid!r}")
@@ -558,7 +607,8 @@ def _instance_3mf(model, root_part: str, part: str, objectid: str, xf: np.ndarra
     parts = []
     for comp in obj["components"]:
         sub = _instance_3mf(model, root_part, comp["path"] or part, comp["objectid"],
-                            xf @ comp["transform"], depth=depth + 1, budget=budget)
+                            xf @ comp["transform"], depth=depth + 1, budget=budget,
+                            visits=visits, placed=placed)
         if sub is not None:
             parts.append(sub)
     if not parts:

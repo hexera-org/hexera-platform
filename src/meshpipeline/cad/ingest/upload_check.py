@@ -101,10 +101,9 @@ def _format_refusal(path: Path, key: str) -> str:
     if key == "ecxml" and path.stat().st_size <= _ECXML_CHECK_MAX_BYTES:
         return _ecxml_refusal(path)
     if key == "dae":
-        from meshpipeline.cad.ingest.collada import HEAD_BYTES, prolog_refusal
+        from meshpipeline.cad.ingest.collada import file_refusal
 
-        with path.open("rb") as fh:
-            said = prolog_refusal(fh.read(HEAD_BYTES))
+        said = file_refusal(path)
         return f"This COLLADA file cannot be read: {said}." if said else ""
     return ""
 

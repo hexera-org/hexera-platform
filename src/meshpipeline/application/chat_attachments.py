@@ -248,8 +248,44 @@ def read_pdf(data: bytes, *, seconds: float = PDF_SECONDS) -> Read:
     return Read(kind=KIND_TEXT, mime="application/pdf", data=data, text=text, pages=pages, cut=cut)
 
 
-_DOCX_PARA = re.compile(rb"<w:p[ >].*?</w:p>|<w:p/>", re.DOTALL)
-_DOCX_RUN = re.compile(rb"<w:t(?: [^>]*)?>(.*?)</w:t>|<w:tab/>|<w:br/>", re.DOTALL)
+#: The few Word tags the text is read from, matched one at a time and walked in order: each match
+#: costs a bounded amount, so the walk is linear in the XML whatever it holds. (Matching whole
+#: paragraphs with a lazy ".*?" costs the square of the XML when their closing tags are missing.)
+_DOCX_TAG = re.compile(rb"<w:tab/>|<w:br/>|<w:p/>|<w:p[ >]|</w:p>|<w:t(?: [^<>]{0,4096})?>|</w:t>")
+
+
+def _docx_paragraphs(xml: bytes) -> list[str]:
+    paras: list[str] = []
+    bits: list[str] | None = None        # the open paragraph's text, None outside one
+    text_at = -1                         # where the open text run's characters start
+    for m in _DOCX_TAG.finditer(xml):
+        tag = m.group(0)
+        if tag == b"</w:t>":
+            if bits is not None and text_at >= 0:
+                bits.append(html.unescape(xml[text_at:m.start()].decode("utf-8", "replace")))
+            text_at = -1
+        elif text_at >= 0:
+            continue                     # inside a text run nothing is a tag
+        elif tag == b"<w:p/>":
+            continue
+        elif tag.startswith(b"<w:p"):
+            if bits is None:
+                bits = []
+        elif tag == b"</w:p>":
+            if bits is not None:
+                line = "".join(bits).strip()
+                if line:
+                    paras.append(line)
+            bits = None
+        elif bits is None:
+            continue
+        elif tag == b"<w:tab/>":
+            bits.append("\t")
+        elif tag == b"<w:br/>":
+            bits.append("\n")
+        else:                            # <w:t> or <w:t xml:space="preserve">
+            text_at = m.end()
+    return paras
 
 
 def read_docx(data: bytes) -> Read:
@@ -260,22 +296,15 @@ def read_docx(data: bytes) -> Read:
             info = z.getinfo(DOCX_BODY)
             if info.file_size > DOCX_XML_MAX_BYTES:
                 raise Refused(TOO_BIG_FILE, 413)
-            xml = z.read(DOCX_BODY)
+            with z.open(info) as fh:     # read no further than the cap, whatever the size claims
+                xml = fh.read(DOCX_XML_MAX_BYTES + 1)
+            if len(xml) > DOCX_XML_MAX_BYTES:
+                raise Refused(TOO_BIG_FILE, 413)
     except Refused:
         raise
     except (zipfile.BadZipFile, KeyError, OSError, ValueError, RuntimeError) as exc:
         raise Refused(BAD_DOCX, 422) from exc
-    paras = []
-    for p in _DOCX_PARA.findall(xml):
-        bits = []
-        for m in _DOCX_RUN.finditer(p):
-            tag = m.group(0)
-            bits.append("\t" if tag == b"<w:tab/>" else "\n" if tag == b"<w:br/>" else
-                        html.unescape(m.group(1).decode("utf-8", "replace")))
-        line = "".join(bits).strip()
-        if line:
-            paras.append(line)
-    text = "\n".join(paras)
+    text = "\n".join(_docx_paragraphs(xml))
     if not text.strip():
         raise Refused(EMPTY, 422)
     cut = len(text) > MAX_CHARS
@@ -284,6 +313,31 @@ def read_docx(data: bytes) -> Read:
 
 _HEADERS = re.compile(r"\A(?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n(?:[ \t][^\n]*\n)*){2,}\r?\n", re.DOTALL)
 _EMAIL_KEYS = re.compile(r"^(?:from|to|subject|date|cc|message-id|mime-version|received|return-path):", re.I | re.M)
+
+
+#: A tag, never spanning another "<": each match attempt stops at the next "<", so stripping is linear.
+_TAG = re.compile(r"<[^<>]*>")
+_BLOCK_OPEN = re.compile(r"<(script|style)", re.I)
+_BLOCK_CLOSE = {k: re.compile(rf"</{k}[^<>]*>?", re.I) for k in ("script", "style")}
+
+
+def _html_text(markup: str) -> str:
+    """The words of an HTML mail body: scripts and styles dropped, tags blanked. Linear in the
+    markup - a body of unclosed <script> or "<" with no ">" costs no more than any other."""
+    kept: list[str] = []
+    at = 0
+    while True:
+        opened = _BLOCK_OPEN.search(markup, at)
+        if opened is None:
+            kept.append(markup[at:])
+            break
+        kept.append(markup[at:opened.start()])
+        closed = _BLOCK_CLOSE[opened.group(1).lower()].search(markup, opened.end())
+        if closed is None:
+            break                         # never closed: the rest is the script's
+        at = closed.end()
+        kept.append(" ")
+    return html.unescape(_TAG.sub(" ", "".join(kept)))
 
 
 def email_text(text: str) -> str | None:
@@ -298,7 +352,7 @@ def email_text(text: str) -> str | None:
     body = msg.get_body(preferencelist=("plain", "html"))
     words = body.get_content() if body is not None else ""
     if body is not None and body.get_content_type() == "text/html":
-        words = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style).*?</\1>", " ", words)))
+        words = _html_text(str(words))
     lines = [f"{k}: {msg[k]}" for k in ("From", "Subject", "Date") if msg[k]]
     return "\n".join([*lines, "", str(words).strip()])
 
