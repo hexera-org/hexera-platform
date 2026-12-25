@@ -198,13 +198,9 @@ cad 143k) stays Python by ADR-001.
 - Ports that write a float with `%g`/`format(x, "g")` (not `repr`) have not been audited against CPython at powers of
   two and ties; the repr writers were fixed 2026-12-24 (`py_compat::shortest_e`).
 - `rust/py-compat/target/` is tracked build output; untrack and ignore it (and `rust/face-map-read/target/`) at the lift.
-- queue.rs (publish.rs) does not make Celery's result-backend SUBSCRIBE before a publish: with Redis unreachable Python
-  waits ~19 s (20 tries 1 s apart) and succeeds if Redis is back within it, where Rust fails after 0.6 s of new broker
-  connections (same OperationalError text).
-- redis_client: redis-rs words AUTH/SELECT/TLS setup failures itself (Python gives the server's text); redis-py's
-  connect-time health PING reconnects recursively and, with no password, raises RecursionError at once; Conn has no
-  is_closed(), so publish.rs cannot reconnect a server-closed idle producer connection inside the first try as redis-py
-  does.
+- queue.rs's result backend is one per process (Celery's is per thread): after a Redis restart Python lets each thread's
+  first publish write once to the dead socket, Rust once overall; during a stall publishes queue instead of stalling in
+  parallel. TLS alerts not mapped keep rustls' words.
 - card_press approve/change on a plan card with `commands: null` is still Python's whole (card_press.rs `foresee`);
   card_commands.rs can carry it.
 - Fold kept_change.rs's copies onto `card_view::{front, user_notes_of}` and cancel_followup's `card_row`, `put_up`,

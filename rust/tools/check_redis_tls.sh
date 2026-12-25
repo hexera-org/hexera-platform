@@ -40,16 +40,16 @@
 #                                                                                                    + + + +  API
 #   pw-wrong         a wrong REDIS_PASSWORD                                                          - - - +
 #   pw-missing       no REDIS_PASSWORD on the requirepass server                                     - - - +
-#   tls-env          REDIS_TLS, REDIS_TLS_CA_CERT_FILE, `redis://` turned `rediss://`: redis-py's asyncio
-#                    client raises AttributeError on the VerifyMode keyword argument (RedisSSLContext)  + - + +
-#   tls-env-url-reqs the same with `?ssl_cert_reqs=required` in REDIS_URL (the URL's str wins, so asyncio
-#                    connects; kombu takes the URL's ssl keys whole, so no CA file and no trust)     + + - +  API
+#   tls-env          REDIS_TLS, REDIS_TLS_CA_CERT_FILE, `redis://` turned `rediss://` (the asyncio client
+#                    given `ssl_cert_reqs` as its str, async_ssl_options, main #698)                  + + + +  API
+#   tls-env-url-reqs the same with `?ssl_cert_reqs=required` in REDIS_URL (the URL's key wins
+#                    for redis-py; kombu takes the URL's ssl keys whole, so no CA file and no trust) + + - +  API
 #   tls-env-host     the wrong-host server, REDIS_TLS_CHECK_HOSTNAME=true                            - - - +
-#   tls-env-nohost   the wrong-host server, REDIS_TLS_CHECK_HOSTNAME=false                           + - + +
+#   tls-env-nohost   the wrong-host server, REDIS_TLS_CHECK_HOSTNAME=false                           + + + +  API
 #   tls-env-other-ca a server whose certificate another CA signed                                    - - - +
 #   tls-env-roots    the same, that other CA trusted through SSL_CERT_FILE: the CA file is added to the
-#                    platform's roots (create_default_context, then load_verify_locations)           + - + +
-#   tls-env-pw       a TLS server with requirepass, REDIS_TLS + CA + REDIS_PASSWORD                  + - + +
+#                    platform's roots (create_default_context, then load_verify_locations)           + + + +  API
+#   tls-env-pw       a TLS server with requirepass, REDIS_TLS + CA + REDIS_PASSWORD                  + + + +  API
 #   tls-env-pw-url   the same, REDIS_URL `?ssl_cert_reqs=required&ssl_ca_certs=<ca>`                 + + + +  API
 #   tls-env-ca-gone  REDIS_TLS_CA_CERT_FILE names no file                                            - - - +
 #   tls-env-bad-reqs REDIS_URL `?ssl_cert_reqs=bogus` with REDIS_TLS (redis-py and Celery raise)     - - - -
@@ -161,7 +161,7 @@ phase() {
   wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
   local rc=0
   (set -a; . "$env"; set +a
-   MODE="$mode" EXPECT=ok PY_PORT="$PY_PORT" RS_PORT="$RS_PORT" CA="$TLS/ca.crt" Q_PORT="$qport" Q_DB="$qdb" \
+   MODE="$mode" EXPECT=ok PY_PORT="$PY_PORT" RS_PORT="$RS_PORT" CA="${certs:-$TLS/ca.crt}" Q_PORT="$qport" Q_DB="$qdb" \
    Q_PASS="$qpass" Q_CERT="$qcert" Q_PLAIN="${Q_PLAIN:-}" "$ROOT/.venv/bin/python" -I - <<'EOF'
 import asyncio, json, os, re, sys, urllib.error, urllib.request
 sys.modules["dotenv"] = None  # hermetic: settings/env.py never reads the developer's .env here
@@ -171,7 +171,7 @@ import websockets
 e = os.environ
 PY, RS, MODE, EXPECT = int(e["PY_PORT"]), int(e["RS_PORT"]), e["MODE"], e["EXPECT"]
 J1, U = "0a10b000-0000-4000-8000-000000000001", {"X-User-Id": "recorder-user"}
-# the checker's own view of the phase's Redis: TLS verified against the made-up CA (the host not checked), or plain
+# the checker's own view of the phase's Redis: TLS verified against the phase's CA (the host not checked), or plain
 TLS = {} if e["Q_PLAIN"] else dict(ssl=True, ssl_ca_certs=e["CA"], ssl_check_hostname=False,
                                    ssl_certfile=e["Q_CERT"] + ".crt" if e["Q_CERT"] else None,
                                    ssl_keyfile=e["Q_CERT"] + ".key" if e["Q_CERT"] else None)
@@ -247,7 +247,7 @@ phase "rediss://:$PASSWORD_Q@127.0.0.1:$CERT_PORT/2?$R&ssl_ca_certs=$CA&ssl_cert
 phase "rediss://:$PASSWORD_Q@127.0.0.1:$CERT_PORT/2?$R&ssl_ca_certs=$CA" "" no-client-cert refused $CERT_PORT 2 "$PASSWORD" "$TLS/client" || bad=1
 
 # Pen test B-08's settings
-OK4="sync=ok async=ok broker=ok backend=ok" NOASYNC="sync=ok async=refused broker=ok backend=ok"
+OK4="sync=ok async=ok broker=ok backend=ok"
 NONE3="sync=refused async=refused broker=refused backend=ok" NONE4="sync=refused async=refused broker=refused backend=refused"
 P="redis://127.0.0.1:$PW_PORT" T="redis://127.0.0.1:$TLS_PORT" TP="redis://127.0.0.1:$TLSPW_PORT"
 Q_PLAIN=1
@@ -258,13 +258,13 @@ PHASE_ENV=("REDIS_PASSWORD=wrong"); phase "$P/1" "" pw-wrong "$NONE3" $PW_PORT 1
 PHASE_ENV=(); phase "$P/1" "" pw-missing "$NONE3" $PW_PORT 1 "$PW2" || bad=1
 Q_PLAIN=
 TLSE=("REDIS_TLS=true" "REDIS_TLS_CA_CERT_FILE=$CA")
-PHASE_ENV=("${TLSE[@]}"); phase "$T/0" "" tls-env "$NOASYNC" $TLS_PORT 0 || bad=1
+PHASE_ENV=("${TLSE[@]}"); phase "$T/0" "" tls-env "$OK4" $TLS_PORT 0 || bad=1
 PHASE_ENV=("${TLSE[@]}"); phase "$T/6?$R" "" tls-env-url-reqs "sync=ok async=ok broker=refused backend=ok" $TLS_PORT 6 || bad=1
 PHASE_ENV=("${TLSE[@]}" "REDIS_TLS_CHECK_HOSTNAME=true"); phase "redis://127.0.0.1:$WRONG_PORT/0" "" tls-env-host "$NONE3" $WRONG_PORT 0 || bad=1
-PHASE_ENV=("${TLSE[@]}" "REDIS_TLS_CHECK_HOSTNAME=false"); phase "redis://127.0.0.1:$WRONG_PORT/0" "" tls-env-nohost "$NOASYNC" $WRONG_PORT 0 || bad=1
+PHASE_ENV=("${TLSE[@]}" "REDIS_TLS_CHECK_HOSTNAME=false"); phase "redis://127.0.0.1:$WRONG_PORT/0" "" tls-env-nohost "$OK4" $WRONG_PORT 0 || bad=1
 PHASE_ENV=("${TLSE[@]}"); phase "redis://127.0.0.1:$OTHER_PORT/0" "" tls-env-other-ca "$NONE3" $OTHER_PORT 0 || bad=1
-PHASE_ENV=("${TLSE[@]}"); phase "redis://127.0.0.1:$OTHER_PORT/0" "$TLS/ca2.crt" tls-env-roots "$NOASYNC" $OTHER_PORT 0 || bad=1
-PHASE_ENV=("${TLSE[@]}" "REDIS_PASSWORD=$PW2"); phase "$TP/3" "" tls-env-pw "$NOASYNC" $TLSPW_PORT 3 "$PW2" || bad=1
+PHASE_ENV=("${TLSE[@]}"); phase "redis://127.0.0.1:$OTHER_PORT/0" "$TLS/ca2.crt" tls-env-roots "$OK4" $OTHER_PORT 0 || bad=1
+PHASE_ENV=("${TLSE[@]}" "REDIS_PASSWORD=$PW2"); phase "$TP/3" "" tls-env-pw "$OK4" $TLSPW_PORT 3 "$PW2" || bad=1
 PHASE_ENV=("${TLSE[@]}" "REDIS_PASSWORD=$PW2"); phase "$TP/3?$R&ssl_ca_certs=$CA" "" tls-env-pw-url "$OK4" $TLSPW_PORT 3 "$PW2" || bad=1
 PHASE_ENV=("REDIS_TLS=true" "REDIS_TLS_CA_CERT_FILE=$TLS/no-such-ca.crt"); phase "$T/0" "" tls-env-ca-gone "$NONE3" $TLS_PORT 0 || bad=1
 PHASE_ENV=("${TLSE[@]}"); phase "$T/0?ssl_cert_reqs=bogus" "" tls-env-bad-reqs "$NONE4" $TLS_PORT 0 || bad=1

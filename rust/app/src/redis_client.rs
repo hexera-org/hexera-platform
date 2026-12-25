@@ -8,6 +8,22 @@
 //!   `parse_url`, `Connection._init_params`, `redis.Channel._connparams`) with celery_app's transport options
 //!   (10 s connect, 30 s socket, TCP keepalive 60/15/4, a PING before using a connection idle 25 s, a command that
 //!   times out sent again once on a new connection, as `retry_on_timeout=True` does).
+//! - `Profile::Backend` is Celery's Redis result backend (`parse_backend`: kombu's pieces of the URL, `localhost` where
+//!   it names no host, `redis_backend_use_ssl` overridden key by key by a `rediss` URL's own `ssl_*`; 10 s connect,
+//!   Celery's 120 s socket timeout, the kernel's keepalive, a 25 s health check, `retry_on_timeout`), which
+//!   queue/backend.rs drives as Celery's result consumer does before every publish.
+//!
+//! Every connection is set up as redis-py 5.2.1 sets it up (`py_conn`): AUTH (again with the password alone after
+//! `wrong number of arguments for 'auth'`), the health PING where it is due (Celery's profiles: a new connection
+//! without a password; against a server that closes the socket at that PING, redis-py's recursion, raised as
+//! `RecursionError` past `py_conn::MAX_CONNECTS` sockets), CLIENT SETINFO LIB-NAME redis-py and LIB-VER 5.2.1 (the
+//! asyncio client pipelines them with SELECT), SELECT; then the socket goes to redis-rs, which sends nothing of its own
+//! (`disable-client-setinfo`). A failure there, and a failed connect or TLS handshake, carries redis-py's class and
+//! words (`py_error`: `Error 111 connecting to host:port. Connection refused.`, `invalid username-password pair ...`,
+//! `Invalid Database`, `Error 1 connecting to host:port. [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed:
+//! self-signed certificate (_ssl.c:1010).` and the rest of OpenSSL's reasons webpki's refusals map to). A connection
+//! taken again whose server closed it is connected again as the same connection object (`Conn::prepare`, its health
+//! clock carried over), and `Conn::check_health` is redis-py's `check_health` with its `Retry`.
 //!
 //! A URL either reads exactly as Python reads it, or it is refused here: `unsupported()` names why, and
 //! `python_when_unsupported` then hands every request to the Python API, so nothing Rust answers runs on settings
@@ -29,9 +45,9 @@
 //! `REDIS_TLS_CA_CERT_FILE` when set) go where Python sends them: redis-py's `from_url` kwargs, each overridden by the
 //! URL's own query key; kombu's `broker_use_ssl`, which a URL with any `ssl_*` key replaces whole; Celery's
 //! `redis_backend_use_ssl`, whose CERT_REQUIRED satisfies the result backend's `ssl_cert_reqs` rule unless the URL's
-//! own `ssl_cert_reqs` stands. redis-py 5.2.1's asyncio client then fails every connect before dialling
-//! (`RedisSSLContext` never sets `cert_reqs` from a VerifyMode: AttributeError, raised as ConnectionError) unless the
-//! URL names `ssl_cert_reqs` itself: `Tls::asyncio_refuses`. The CA file is added to the platform's roots, as
+//! own `ssl_cert_reqs` stands. The asyncio client is given `ssl_cert_reqs` as its string (`async_ssl_options()`, main
+//! #698: redis-py 5.2.1's asyncio `RedisSSLContext` sets `cert_reqs` only from a str), so it connects as the blocking
+//! client does. The CA file is added to the platform's roots, as
 //! `ssl.create_default_context()` then `load_verify_locations` add it. A setting `bool_env` refuses, a value that is
 //! not UTF-8 or a URL `connection_url` raises on is refused here. `REDIS_TLS` without a CA file is
 //! runtime/startup.py's ConfigurationError: the Python API never listens, so the front door (original.rs) does not
@@ -44,9 +60,10 @@
 //! NOAUTH, drops it too). Sites whose Python makes a new client at every call (`fence.revoke`, `talk_order`) take
 //! `get_unpooled_connection`, a connection of their own. Left different, by structure: a socket the server closed is
 //! seen through the connection's task (a scheduling delay after the FIN, where the blocking client's `can_read` reads
-//! the socket itself; the asyncio pool has the same window); timeouts bound a whole reply or handshake, where the
-//! blocking client's `settimeout` bounds each read; the broker pings at checkout, not before each command; rustls'
-//! certificate checks are webpki's (a self-signed CA:TRUE server certificate, a v1 certificate or a CN-only name are
+//! the socket itself; the asyncio pool has the same window); a command's timeout bounds its whole reply, where the
+//! blocking client's `settimeout` bounds each read (the set-up's reads are bounded one by one); the pooled broker
+//! connection (control.rs) checks its health at checkout, not before each command (queue/publish.rs checks before
+//! each); rustls' certificate checks are webpki's (a self-signed CA:TRUE server certificate, a v1 certificate or a CN-only name are
 //! refused where OpenSSL accepts them; an intermediate-only `ssl_ca_certs` is accepted where OpenSSL refuses it; no
 //! DHE or CBC suites). TLS is rustls with the platform's roots plus `ssl_ca_certs`, checking the
 //! chain unless `ssl_cert_reqs=none` and the host name only with `ssl_check_hostname=true` (redis-py's default is not
@@ -55,7 +72,7 @@
 use std::collections::HashMap;
 use std::io;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
@@ -94,6 +111,10 @@ pub enum Profile {
     },
     /// Celery's broker (kombu's Redis transport with celery_app's transport options).
     Broker,
+    /// Celery's Redis result backend (`RedisBackend.connparams`: celery_app's `redis_socket_connect_timeout` 10 s,
+    /// Celery's `redis_socket_timeout` 120 s, `redis_socket_keepalive` with the kernel's own probes,
+    /// `redis_retry_on_timeout`, `redis_backend_health_check_interval` 25 s).
+    Backend,
 }
 
 /// `sync_client()`: no timeouts.
@@ -108,6 +129,8 @@ pub const ASYNC: Profile = Profile::Async {
 };
 /// Celery's broker connection.
 pub const BROKER: Profile = Profile::Broker;
+/// Celery's result backend connection.
+pub const BACKEND: Profile = Profile::Backend;
 
 /// `sync_client(socket_connect_timeout=connect_s, socket_timeout=socket_s)`.
 pub const fn sync_timeouts(connect_s: u64, socket_s: u64) -> Profile {
@@ -129,12 +152,47 @@ pub const fn async_timeouts(connect_s: u64, socket_s: u64) -> Profile {
 const BROKER_CONNECT: Duration = Duration::from_secs(10);
 const BROKER_SOCKET: Duration = Duration::from_secs(30);
 const BROKER_HEALTH: Duration = Duration::from_secs(25);
+/// Celery's `redis_socket_timeout` default, which celery_app keeps for the result backend.
+const BACKEND_SOCKET: Duration = Duration::from_secs(120);
 /// celery_app's `_keepalive_options()`: TCP_KEEPIDLE 60, TCP_KEEPINTVL 15, TCP_KEEPCNT 4.
 const KEEPALIVE: (u64, u64, u32) = (60, 15, 4);
+
+/// TCP keepalive as a profile's connection sets it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keepalive {
+    Off,
+    /// SO_KEEPALIVE with the kernel's probe timings (`socket_keepalive=True`, no options).
+    Kernel,
+    /// SO_KEEPALIVE with celery_app's `_keepalive_options()`.
+    Celery,
+}
 
 impl Profile {
     fn kombu(self) -> bool {
         matches!(self, Profile::Broker)
+    }
+
+    /// Celery's (the broker's or the result backend's): `retry_on_timeout` and a 25 s health check.
+    fn celery(self) -> bool {
+        matches!(self, Profile::Broker | Profile::Backend)
+    }
+
+    /// redis-py's `health_check_interval` (0 for redis_client's own clients).
+    fn health(self) -> Option<Duration> {
+        self.celery().then_some(BROKER_HEALTH)
+    }
+
+    /// `Retry(NoBackoff(), n)`'s n: 1 with `retry_on_timeout`, else 0.
+    fn retries(self) -> u32 {
+        u32::from(self.celery())
+    }
+
+    fn keepalive(self) -> Keepalive {
+        match self {
+            Profile::Broker => Keepalive::Celery,
+            Profile::Backend => Keepalive::Kernel,
+            _ => Keepalive::Off,
+        }
     }
 
     /// `socket_connect_timeout`, which redis-py takes from `socket_timeout` when it is not given.
@@ -148,7 +206,7 @@ impl Profile {
                 connect_ms,
                 socket_ms,
             } => connect_ms.or(socket_ms).map(Duration::from_millis),
-            Profile::Broker => Some(BROKER_CONNECT),
+            Profile::Broker | Profile::Backend => Some(BROKER_CONNECT),
         }
     }
 
@@ -158,6 +216,7 @@ impl Profile {
                 socket_ms.map(Duration::from_millis)
             }
             Profile::Broker => Some(BROKER_SOCKET),
+            Profile::Backend => Some(BACKEND_SOCKET),
         }
     }
 
@@ -200,22 +259,6 @@ pub(crate) struct Tls {
     pub ca_certs: Option<String>,
     /// `ssl_certfile` and `ssl_keyfile`.
     pub client: Option<(String, String)>,
-    /// redis-py 5.2.1's asyncio `RedisSSLContext` sets `cert_reqs` only from None or a str: the `ssl_cert_reqs` keyword
-    /// argument `redis_ssl_options()` gives (`ssl.CERT_REQUIRED`, a VerifyMode) leaves it unset unless the URL's own
-    /// `ssl_cert_reqs` overrides it, and then every asyncio connect raises AttributeError (redis-py raises it as a
-    /// ConnectionError) before dialling. The blocking client and kombu take the VerifyMode as it is.
-    pub asyncio_refuses: bool,
-}
-
-impl Target {
-    fn info(&self) -> redis::RedisConnectionInfo {
-        redis::RedisConnectionInfo {
-            db: self.db,
-            username: self.username.clone(),
-            password: self.password.clone(),
-            protocol: redis::ProtocolVersion::RESP2,
-        }
-    }
 }
 
 /// The URL's pieces as Python 3.12's `urllib.parse.urlsplit` cuts them (the URL already known to be printable ASCII
@@ -665,7 +708,6 @@ pub(crate) fn parse_redis_py(url: &str, ssl: Option<&SslOptions>) -> Result<Targ
                 check_hostname,
                 ca_certs,
                 client,
-                asyncio_refuses: ssl.is_some() && !seen.iter().any(|n| n == "ssl_cert_reqs"),
             })
         }
         _ => None,
@@ -759,14 +801,12 @@ pub(crate) fn parse_kombu(url: &str, ssl: Option<&SslOptions>) -> Result<Target,
                 check_hostname: o.check_hostname,
                 ca_certs: o.ca_certs.clone(),
                 client,
-                asyncio_refuses: false,
             },
             _ => Tls {
                 reqs: if ssl_keys { reqs } else { CertReqs::None },
                 check_hostname: false,
                 ca_certs,
                 client,
-                asyncio_refuses: false,
             },
         })
     } else {
@@ -779,6 +819,71 @@ pub(crate) fn parse_kombu(url: &str, ssl: Option<&SslOptions>) -> Result<Target,
         some(user),
         some(password),
     )
+}
+
+/// Celery's Redis result backend as it reads the URL (`RedisBackend._params_from_url` over `connparams`): kombu's
+/// `url_to_parts` pieces (so kombu's reading's address, db and credentials, except that a URL with no host dials
+/// `localhost`, Celery's `redis_host` default, where kombu dials 127.0.0.1), and on a `rediss` URL `SSLConnection` with
+/// `redis_backend_use_ssl`'s keyword arguments, each overridden by the URL's own `ssl_*` key (unquoted once more).
+pub(crate) fn parse_backend(url: &str, ssl: Option<&SslOptions>) -> Result<Target, String> {
+    let kombu = parse_kombu(url, ssl)?;
+    let (scheme, rest) = scheme(url)?;
+    let s = split(&rest)?;
+    let hostname = netloc(s.netloc)?.2;
+    let addr = match (
+        &kombu.addr,
+        hostname.map(|h| unquote(&h)).filter(|h| !h.is_empty()),
+    ) {
+        (Addr::Tcp { port, .. }, None) => Addr::Tcp {
+            host: "localhost".to_owned(),
+            port: *port,
+        },
+        (addr, _) => addr.clone(),
+    };
+    let tls = if scheme == Scheme::Rediss {
+        let mut query: Vec<(String, String)> = Vec::new();
+        for (name, value) in parse_qsl(s.query) {
+            query.retain(|(n, _)| *n != name);
+            query.push((name, value));
+        }
+        let key = |name: &str| {
+            query
+                .iter()
+                .find(|(n, v)| n == name && !v.is_empty())
+                .map(|(_, v)| unquote(v))
+        };
+        let reqs = match key("ssl_cert_reqs").as_deref() {
+            Some("CERT_REQUIRED" | "required") => CertReqs::Required,
+            Some("CERT_OPTIONAL" | "optional") => CertReqs::Optional,
+            Some("CERT_NONE" | "none") => CertReqs::None,
+            Some(other) => return Err(format!("the backend's ssl_cert_reqs {other:?}")),
+            None => match ssl {
+                Some(o) => o.reqs,
+                None => return Err("a rediss URL with no ssl_cert_reqs".to_owned()),
+            },
+        };
+        let client = match (key("ssl_certfile"), key("ssl_keyfile")) {
+            (Some(c), Some(k)) => Some((c, k)),
+            (None, None) => None,
+            _ => return Err("ssl_certfile without ssl_keyfile, or the reverse".to_owned()),
+        };
+        let tls = Tls {
+            reqs,
+            check_hostname: ssl.is_some_and(|o| o.check_hostname),
+            ca_certs: key("ssl_ca_certs").or_else(|| ssl.and_then(|o| o.ca_certs.clone())),
+            client,
+        };
+        if tls.reqs == CertReqs::None && tls.check_hostname {
+            return Err(
+                "ssl_cert_reqs=none with the host name checked: ssl.SSLContext raises on every connect"
+                    .to_owned(),
+            );
+        }
+        Some(tls)
+    } else {
+        None
+    };
+    Ok(Target { addr, tls, ..kombu })
 }
 
 /// `redis_ssl_options()` (`ssl_options` of settings/redis_connection.py, rust/redis-connection-rs): the TLS keyword
@@ -873,24 +978,44 @@ fn settings() -> Result<&'static Settings, String> {
         .map_err(String::clone)
 }
 
-/// The URL read for one flavour, once per process.
-fn target(kombu: bool) -> Result<Arc<Target>, String> {
+/// Who reads the URL: redis-py's `from_url`, kombu's broker transport, or Celery's result backend.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    RedisPy,
+    Kombu,
+    Backend,
+}
+
+impl Profile {
+    fn reader(self) -> Reader {
+        match self {
+            Profile::Broker => Reader::Kombu,
+            Profile::Backend => Reader::Backend,
+            _ => Reader::RedisPy,
+        }
+    }
+}
+
+/// The URL read for one reader, once per process.
+fn target(reader: Reader) -> Result<Arc<Target>, String> {
     static REDIS_PY: OnceLock<Result<Arc<Target>, String>> = OnceLock::new();
     static KOMBU: OnceLock<Result<Arc<Target>, String>> = OnceLock::new();
-    let parse = |kombu: bool| {
+    static BACKEND: OnceLock<Result<Arc<Target>, String>> = OnceLock::new();
+    let parse = |reader: Reader| {
         let s = settings()?;
-        if kombu {
-            parse_kombu(&s.url, s.ssl.as_ref())
-        } else {
-            parse_redis_py(&s.url, s.ssl.as_ref())
+        match reader {
+            Reader::RedisPy => parse_redis_py(&s.url, s.ssl.as_ref()),
+            Reader::Kombu => parse_kombu(&s.url, s.ssl.as_ref()),
+            Reader::Backend => parse_backend(&s.url, s.ssl.as_ref()),
         }
         .map(Arc::new)
     };
-    if kombu {
-        KOMBU.get_or_init(|| parse(true)).clone()
-    } else {
-        REDIS_PY.get_or_init(|| parse(false)).clone()
-    }
+    let cell = match reader {
+        Reader::RedisPy => &REDIS_PY,
+        Reader::Kombu => &KOMBU,
+        Reader::Backend => &BACKEND,
+    };
+    cell.get_or_init(|| parse(reader)).clone()
 }
 
 /// Celery's Redis result backend (`RedisBackend.__init__`, on the same URL, `redis_backend_use_ssl` = the TLS keyword
@@ -957,11 +1082,17 @@ fn celery_env() -> Option<String> {
 pub fn unsupported() -> Option<&'static str> {
     static WHY: OnceLock<Option<String>> = OnceLock::new();
     WHY.get_or_init(|| {
-        let why = match (settings(), target(false), target(true)) {
+        let why = match (settings(), target(Reader::RedisPy), target(Reader::Kombu)) {
             (Err(e), _, _) => Some(format!("the Redis settings: {e}")),
             (_, Err(e), _) => Some(format!("redis-py's reading: {e}")),
             (_, _, Err(e)) => Some(format!("Celery's broker reading: {e}")),
-            (Ok(s), _, _) => celery_env().or_else(|| celery_backend(&s.url, s.ssl.as_ref()).err()),
+            (Ok(s), _, _) => celery_env()
+                .or_else(|| celery_backend(&s.url, s.ssl.as_ref()).err())
+                .or_else(|| {
+                    target(Reader::Backend)
+                        .err()
+                        .map(|e| format!("Celery's result backend reading: {e}"))
+                }),
         };
         if let Some(why) = &why {
             eprintln!(
@@ -991,10 +1122,25 @@ trait Io: AsyncRead + AsyncWrite + Send + Unpin {}
 impl<T: AsyncRead + AsyncWrite + Send + Unpin> Io for T {}
 
 /// The connection's stream, marked closed once a read sees the end (or any read or write fails): the connection's
-/// task reads all the time, so a server that closes a pooled connection is seen as redis-py's `can_read` sees it.
+/// task reads all the time, so a server that closes a pooled connection is seen as redis-py's `can_read` sees it. A
+/// write's failure keeps its errno (redis-py words a failed write apart from a failed read). The bytes the set-up read
+/// past its replies are read first.
 struct Watched {
     io: Box<dyn Io>,
+    pending: Vec<u8>,
     closed: Arc<AtomicBool>,
+    write_errno: Arc<AtomicI32>,
+}
+
+impl Watched {
+    fn new(sock: py_conn::Sock) -> Self {
+        Watched {
+            io: sock.io,
+            pending: sock.buf,
+            closed: Arc::new(AtomicBool::new(false)),
+            write_errno: Arc::new(AtomicI32::new(0)),
+        }
+    }
 }
 
 impl AsyncRead for Watched {
@@ -1003,6 +1149,12 @@ impl AsyncRead for Watched {
         cx: &mut Context<'_>,
         buf: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
+        if !self.pending.is_empty() {
+            let n = self.pending.len().min(buf.remaining());
+            buf.put_slice(&self.pending[..n]);
+            self.pending.drain(..n);
+            return Poll::Ready(Ok(()));
+        }
         let before = buf.filled().len();
         let room = buf.remaining() > 0;
         let got = Pin::new(&mut *self.io).poll_read(cx, buf);
@@ -1019,8 +1171,14 @@ impl AsyncRead for Watched {
 
 impl Watched {
     fn mark<T>(&self, got: Poll<io::Result<T>>) -> Poll<io::Result<T>> {
-        if matches!(got, Poll::Ready(Err(_))) {
+        if let Poll::Ready(Err(e)) = &got {
             self.closed.store(true, Ordering::Release);
+            let _ = self.write_errno.compare_exchange(
+                0,
+                e.raw_os_error().unwrap_or(-1),
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            );
         }
         got
     }
@@ -1064,37 +1222,119 @@ async fn within<T>(
 }
 
 /// One TCP connection, as `Connection._connect` makes it: each address `getaddrinfo` gives tried in turn
-/// (TCP_NODELAY, and keepalive for the broker, set before the connect), the last failure raised. `per_try` bounds each
-/// address's connect (the blocking client's `socket_connect_timeout`).
+/// (TCP_NODELAY, and keepalive where the profile sets it, before the connect), the last failure raised. `per_try`
+/// bounds each address's connect (the blocking client's `socket_connect_timeout`).
 async fn tcp(
     host: &str,
     port: u16,
     per_try: Option<Duration>,
-    keepalive: bool,
+    keepalive: Keepalive,
 ) -> io::Result<tokio::net::TcpStream> {
-    let mut last = None;
-    for addr in tokio::net::lookup_host((host, port)).await? {
-        let socket = if addr.is_ipv4() {
-            tokio::net::TcpSocket::new_v4()?
-        } else {
-            tokio::net::TcpSocket::new_v6()?
+    match tcp_tries(host, port, per_try, keepalive).await {
+        Ok(stream) => Ok(stream),
+        Err(Tries::Lookup(e)) => Err(e),
+        Err(Tries::Failed(mut tries)) => Err(tries.pop().map_or_else(
+            || io::Error::other("socket.getaddrinfo returned an empty list"),
+            |(_, e)| e,
+        )),
+    }
+}
+
+/// Why no address connected: the lookup failed, or each address's connect did (in order).
+enum Tries {
+    Lookup(io::Error),
+    Failed(Vec<(std::net::SocketAddr, io::Error)>),
+}
+
+async fn tcp_tries(
+    host: &str,
+    port: u16,
+    per_try: Option<Duration>,
+    keepalive: Keepalive,
+) -> Result<tokio::net::TcpStream, Tries> {
+    // (an address `getaddrinfo` returns as it is, without the resolver's thread)
+    let addrs: Vec<std::net::SocketAddr> = match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => vec![std::net::SocketAddr::new(ip, port)],
+        Err(_) => tokio::net::lookup_host((host, port))
+            .await
+            .map_err(Tries::Lookup)?
+            .collect(),
+    };
+    let mut failed = Vec::new();
+    for addr in addrs {
+        let socket = async {
+            let socket = if addr.is_ipv4() {
+                tokio::net::TcpSocket::new_v4()?
+            } else {
+                tokio::net::TcpSocket::new_v6()?
+            };
+            socket.set_nodelay(true)?;
+            match keepalive {
+                Keepalive::Off => {}
+                Keepalive::Kernel => socket.set_keepalive(true)?,
+                Keepalive::Celery => {
+                    let (idle, interval, count) = KEEPALIVE;
+                    socket2::SockRef::from(&socket).set_tcp_keepalive(
+                        &socket2::TcpKeepalive::new()
+                            .with_time(Duration::from_secs(idle))
+                            .with_interval(Duration::from_secs(interval))
+                            .with_retries(count),
+                    )?;
+                }
+            }
+            within(per_try, socket.connect(addr)).await
         };
-        socket.set_nodelay(true)?;
-        if keepalive {
-            let (idle, interval, count) = KEEPALIVE;
-            socket2::SockRef::from(&socket).set_tcp_keepalive(
-                &socket2::TcpKeepalive::new()
-                    .with_time(Duration::from_secs(idle))
-                    .with_interval(Duration::from_secs(interval))
-                    .with_retries(count),
-            )?;
-        }
-        match within(per_try, socket.connect(addr)).await {
+        match socket.await {
             Ok(stream) => return Ok(stream),
-            Err(e) => last = Some(e),
+            Err(e) => failed.push((addr, e)),
         }
     }
-    Err(last.unwrap_or_else(|| io::Error::other("socket.getaddrinfo returned an empty list")))
+    Err(Tries::Failed(failed))
+}
+
+/// The OSError asyncio's `create_connection` raises when no address connected (`sock_connect`'s
+/// `OSError(errno, f"Connect call failed {address}")`; several that differ joined as `Multiple exceptions: ...`).
+fn asyncio_connect_fault(tries: Tries) -> OpenFault {
+    let mut tries = match tries {
+        Tries::Lookup(e) => return OpenFault::Connect(e),
+        Tries::Failed(tries) => tries,
+    };
+    let call = |addr: &std::net::SocketAddr| match addr {
+        std::net::SocketAddr::V4(a) => format!("Connect call failed ('{}', {})", a.ip(), a.port()),
+        std::net::SocketAddr::V6(a) => format!(
+            "Connect call failed ('{}', {}, {}, {})",
+            a.ip(),
+            a.port(),
+            a.flowinfo(),
+            a.scope_id()
+        ),
+    };
+    let one = |addr: &std::net::SocketAddr, e: io::Error| match e.raw_os_error() {
+        Some(n) if n != 110 => OpenFault::Asyncio {
+            errno: Some(n),
+            text: call(addr),
+        },
+        _ => OpenFault::Connect(e),
+    };
+    let words: Vec<String> = tries
+        .iter()
+        .map(|(addr, e)| match e.raw_os_error() {
+            Some(n) => format!("[Errno {n}] {}", call(addr)),
+            None => e.to_string(),
+        })
+        .collect();
+    if words.iter().all(|w| Some(w) == words.first()) {
+        return match tries.drain(..).next() {
+            Some((addr, e)) => one(&addr, e),
+            None => OpenFault::Connect(io::Error::other(
+                "socket.getaddrinfo returned an empty list",
+            )),
+        };
+    }
+    OpenFault::Asyncio {
+        errno: None,
+        text: format!("Multiple exceptions: {}", words.join(", ")),
+    }
 }
 
 /// `ssl_cert_reqs=none`: no certificate is checked (the handshake's signatures still are, as OpenSSL checks them).
@@ -1193,23 +1433,130 @@ impl ServerCertVerifier for AnyName {
     }
 }
 
+/// The issuer and the subject of a DER certificate (`Certificate` -> `tbsCertificate` -> its fourth and sixth fields,
+/// after an explicit version), each as its encoded Name.
+fn issuer_and_subject(der: &[u8]) -> Option<(&[u8], &[u8])> {
+    /// One DER element: its tag, its contents and what follows it.
+    fn element(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+        let (&tag, rest) = b.split_first()?;
+        let (&first, rest) = rest.split_first()?;
+        let (len, rest) = if first < 0x80 {
+            (usize::from(first), rest)
+        } else {
+            let n = usize::from(first & 0x7f);
+            if n == 0 || n > 4 || rest.len() < n {
+                return None;
+            }
+            let len = rest[..n]
+                .iter()
+                .fold(0usize, |acc, &b| (acc << 8) | usize::from(b));
+            (len, &rest[n..])
+        };
+        (rest.len() >= len).then(|| (tag, &rest[..len], &rest[len..]))
+    }
+    let (_, cert, _) = element(der)?;
+    let (_, tbs, _) = element(cert)?;
+    let (tag, _, mut rest) = element(tbs)?;
+    if tag == 0xa0 {
+        rest = element(rest)?.2; // (the version: the serial follows)
+    }
+    let (_, _, rest) = element(rest)?; // signature algorithm
+    let (_, issuer, rest) = element(rest)?;
+    let (_, _, rest) = element(rest)?; // validity
+    let (_, subject, _) = element(rest)?;
+    Some((issuer, subject))
+}
+
+fn self_issued(der: &[u8]) -> bool {
+    issuer_and_subject(der).is_some_and(|(issuer, subject)| issuer == subject)
+}
+
+/// OpenSSL's reasons for a chain nobody trusts, where webpki says UnknownIssuer for each: a self-signed server
+/// certificate (`self-signed certificate`), a self-signed certificate among those sent (`self-signed certificate in
+/// certificate chain`), else `unable to get local issuer certificate`.
+#[derive(Debug)]
+struct OpenSslReasons(Arc<dyn ServerCertVerifier>);
+
+impl ServerCertVerifier for OpenSslReasons {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        let got =
+            self.0
+                .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now);
+        let why = if self_issued(end_entity) {
+            "self-signed certificate"
+        } else if intermediates.iter().any(|c| self_issued(c)) {
+            "self-signed certificate in certificate chain"
+        } else {
+            return got;
+        };
+        match got {
+            // (webpki refuses a self-signed CA:TRUE certificate sent as the server's as CaUsedAsEndEntity)
+            Err(rustls::Error::InvalidCertificate(
+                CertificateError::UnknownIssuer | CertificateError::Other(_),
+            )) => Err(rustls::Error::InvalidCertificate(CertificateError::Other(
+                rustls::OtherError(Arc::new(py_conn::Untrusted(why))),
+            ))),
+            got => got,
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.0.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.0.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.0.supported_verify_schemes()
+    }
+}
+
+/// A PEM file's refusal as `load_verify_locations` / `load_cert_chain` meet it: its OSError, else no certificate.
+fn pem_fault(e: rustls::pki_types::pem::Error) -> py_conn::TlsFault {
+    match e {
+        rustls::pki_types::pem::Error::Io(e) => py_conn::TlsFault::File(e),
+        _ => py_conn::TlsFault::NoCertificate,
+    }
+}
+
 /// `ssl.create_default_context()` as redis-py sets it up, built at each connect as the blocking client builds it: the
 /// platform's roots (`SSL_CERT_FILE`/`SSL_CERT_DIR` honoured; unreadable ones skipped, as OpenSSL skips them) plus
 /// `ssl_ca_certs`, and the client certificate when given.
-fn client_config(tls: &Tls) -> io::Result<rustls::ClientConfig> {
+fn client_config(tls: &Tls) -> Result<rustls::ClientConfig, py_conn::TlsFault> {
+    let other =
+        |e: &dyn std::fmt::Display| py_conn::TlsFault::File(io::Error::other(e.to_string()));
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut roots = RootCertStore::empty();
     roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
     if let Some(path) = &tls.ca_certs {
         let mut added = 0;
-        for cert in CertificateDer::pem_file_iter(path).map_err(io::Error::other)? {
+        for cert in CertificateDer::pem_file_iter(path).map_err(pem_fault)? {
             roots
-                .add(cert.map_err(io::Error::other)?)
-                .map_err(io::Error::other)?;
+                .add(cert.map_err(pem_fault)?)
+                .map_err(|_| py_conn::TlsFault::NoCertificate)?;
             added += 1;
         }
         if added == 0 {
-            return Err(io::Error::other(format!("no certificate found in {path}")));
+            return Err(py_conn::TlsFault::NoCertificate);
         }
     }
     let verifier: Arc<dyn ServerCertVerifier> = if tls.reqs == CertReqs::None {
@@ -1220,28 +1567,28 @@ fn client_config(tls: &Tls) -> io::Result<rustls::ClientConfig> {
             provider.clone(),
         )
         .build()
-        .map_err(io::Error::other)?;
+        .map_err(|e| other(&e))?;
         if tls.check_hostname {
-            webpki
+            Arc::new(OpenSslReasons(webpki))
         } else {
-            Arc::new(AnyName(webpki))
+            Arc::new(OpenSslReasons(Arc::new(AnyName(webpki))))
         }
     };
     let builder = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
-        .map_err(io::Error::other)?
+        .map_err(|e| other(&e))?
         .dangerous()
         .with_custom_certificate_verifier(verifier);
     match &tls.client {
         Some((certfile, keyfile)) => {
             let chain = CertificateDer::pem_file_iter(certfile)
-                .map_err(io::Error::other)?
+                .map_err(pem_fault)?
                 .collect::<Result<Vec<_>, _>>()
-                .map_err(io::Error::other)?;
-            let key = PrivateKeyDer::from_pem_file(keyfile).map_err(io::Error::other)?;
+                .map_err(pem_fault)?;
+            let key = PrivateKeyDer::from_pem_file(keyfile).map_err(pem_fault)?;
             builder
                 .with_client_auth_cert(chain, key)
-                .map_err(io::Error::other)
+                .map_err(|e| other(&e))
         }
         None => Ok(builder.with_no_client_auth()),
     }
@@ -1251,44 +1598,71 @@ async fn handshake(
     stream: tokio::net::TcpStream,
     host: &str,
     tls: &Tls,
-) -> io::Result<Box<dyn Io>> {
+    limit: Option<Duration>,
+) -> Result<Box<dyn Io>, py_conn::TlsFault> {
     let config = client_config(tls)?;
-    let name = ServerName::try_from(host.to_owned()).map_err(io::Error::other)?;
-    let stream = tokio_rustls::TlsConnector::from(Arc::new(config))
-        .connect(name, stream)
-        .await?;
+    let name = ServerName::try_from(host.to_owned())
+        .map_err(|e| py_conn::TlsFault::Handshake(io::Error::other(e.to_string())))?;
+    let connect = tokio_rustls::TlsConnector::from(Arc::new(config)).connect(name, stream);
+    let stream = within(limit, connect)
+        .await
+        .map_err(py_conn::TlsFault::Handshake)?;
     Ok(Box::new(stream))
 }
 
-/// The stream up to the Redis handshake, under the profile's timeouts.
-async fn open(target: &Target, profile: Profile) -> io::Result<Box<dyn Io>> {
+/// Why a stream was not opened: the connect's failure (asyncio's own OSError where it words it apart), or the TLS
+/// set-up's (the asyncio client's apart).
+enum OpenFault {
+    Connect(io::Error),
+    Asyncio { errno: Option<i32>, text: String },
+    Tls(py_conn::TlsFault),
+    AsyncioTls(py_conn::TlsFault),
+}
+
+/// The stream up to the Redis handshake, under the profile's timeouts, its failure worded as redis-py's `connect()`
+/// raises it.
+async fn open_py(target: &Target, profile: Profile) -> Result<Box<dyn Io>, py_conn::PyError> {
+    open(target, profile)
+        .await
+        .map_err(|e| py_conn::open_error(target, e))
+}
+
+async fn open(target: &Target, profile: Profile) -> Result<Box<dyn Io>, OpenFault> {
     let (connect, socket) = (profile.connect(), profile.socket());
     match &target.addr {
         Addr::Unix(path) => {
-            let stream = within(connect, tokio::net::UnixStream::connect(path)).await?;
+            let stream = within(connect, tokio::net::UnixStream::connect(path))
+                .await
+                .map_err(OpenFault::Connect)?;
             Ok(Box::new(stream))
         }
-        Addr::Tcp { .. }
-            if profile.asyncio() && target.tls.as_ref().is_some_and(|t| t.asyncio_refuses) =>
-        {
-            Err(io::Error::other(
-                "AttributeError: 'RedisSSLContext' object has no attribute 'cert_reqs'",
-            ))
-        }
         Addr::Tcp { host, port } if profile.asyncio() => {
-            within(connect, async {
-                let stream = tcp(host, *port, None, false).await?;
+            let opened = async {
+                let stream = tcp_tries(host, *port, None, Keepalive::Off)
+                    .await
+                    .map_err(asyncio_connect_fault)?;
                 match &target.tls {
-                    Some(tls) => handshake(stream, host, tls).await,
+                    Some(tls) => handshake(stream, host, tls, None)
+                        .await
+                        .map_err(OpenFault::AsyncioTls),
                     None => Ok(Box::new(stream) as Box<dyn Io>),
                 }
-            })
-            .await
+            };
+            match connect {
+                Some(limit) => tokio::time::timeout(limit, opened)
+                    .await
+                    .unwrap_or_else(|_| Err(OpenFault::Connect(timed_out()))),
+                None => opened.await,
+            }
         }
         Addr::Tcp { host, port } => {
-            let stream = tcp(host, *port, connect, profile.kombu()).await?;
+            let stream = tcp(host, *port, connect, profile.keepalive())
+                .await
+                .map_err(OpenFault::Connect)?;
             match &target.tls {
-                Some(tls) => within(socket, handshake(stream, host, tls)).await,
+                Some(tls) => handshake(stream, host, tls, socket)
+                    .await
+                    .map_err(OpenFault::Tls),
                 None => Ok(Box::new(stream)),
             }
         }
@@ -1301,8 +1675,9 @@ async fn open(target: &Target, profile: Profile) -> io::Result<Box<dyn Io>> {
 struct Live {
     conn: MultiplexedConnection,
     closed: Arc<AtomicBool>,
-    /// redis-py's `next_health_check` (the broker's): a reply moves it on.
-    next_health: Instant,
+    write_errno: Arc<AtomicI32>,
+    /// redis-py's `next_health_check` (Celery's connections): a reply moves it on.
+    next_health: Option<Instant>,
 }
 
 struct Pool {
@@ -1315,51 +1690,60 @@ fn io_error(e: io::Error) -> RedisError {
     RedisError::from(e)
 }
 
+/// A redis-py exception carried in a `RedisError`.
+fn py_redis_error(e: py_conn::PyError) -> RedisError {
+    io_error(io::Error::other(e))
+}
+
+/// The redis-py exception a connection's set-up (or a health check, or `Conn::prepare`) raised, as redis-py words it.
+pub fn py_error(e: &RedisError) -> Option<&py_conn::PyError> {
+    std::error::Error::source(e)
+        .and_then(|s| s.downcast_ref::<io::Error>())
+        .and_then(io::Error::get_ref)
+        .and_then(|i| i.downcast_ref::<py_conn::PyError>())
+}
+
+/// What redis-rs is told of a connection redis_client already set up: nothing to send.
+fn set_up_info() -> redis::RedisConnectionInfo {
+    redis::RedisConnectionInfo {
+        db: 0,
+        username: None,
+        password: None,
+        protocol: redis::ProtocolVersion::RESP2,
+    }
+}
+
 impl Pool {
-    /// A new connection: the stream (for the broker, tried once more after a timeout, as its `retry_on_timeout`
-    /// retries `_connect`), then AUTH/SELECT under the socket timeout.
+    /// A new connection object, connected as redis-py connects it (`py_conn`), then handed to redis-rs.
     async fn connect(&self) -> RedisResult<Live> {
-        let mut stream = open(&self.target, self.profile).await;
-        if self.profile.kombu() && matches!(&stream, Err(e) if e.kind() == io::ErrorKind::TimedOut)
-        {
-            stream = open(&self.target, self.profile).await;
-        }
-        let closed = Arc::new(AtomicBool::new(false));
-        let watched = Watched {
-            io: stream.map_err(io_error)?,
-            closed: closed.clone(),
-        };
-        let socket = self.profile.socket();
+        self.connect_with(None).await
+    }
+
+    /// The same connection object connecting again: its `next_health_check` carried over (redis-py PINGs inside the
+    /// set-up only when it is due).
+    async fn connect_with(&self, next_health: Option<Instant>) -> RedisResult<Live> {
+        let mut py = py_conn::PyConn::with_health(self.target.clone(), self.profile, next_health);
+        py.connect().await.map_err(py_redis_error)?;
+        let next_health = py.next_health();
+        let sock = py
+            .into_sock()
+            .ok_or_else(|| io_error(io::Error::from(io::ErrorKind::NotConnected)))?;
+        let watched = Watched::new(sock);
+        let (closed, write_errno) = (watched.closed.clone(), watched.write_errno.clone());
         let mut config = redis::AsyncConnectionConfig::new();
-        if let Some(limit) = socket {
+        if let Some(limit) = self.profile.socket() {
             config = config.set_response_timeout(limit);
         }
-        let info = self.target.info();
-        let setup = MultiplexedConnection::new_with_config(&info, watched, config);
-        let (conn, driver) = match socket {
-            Some(limit) => tokio::time::timeout(limit, setup)
-                .await
-                .map_err(|_| io_error(timed_out()))??,
-            None => setup.await?,
-        };
+        let (conn, driver) =
+            MultiplexedConnection::new_with_config(&set_up_info(), watched, config).await?;
         tokio::spawn(driver);
         Ok(Live {
             conn,
             closed,
-            next_health: Instant::now() + BROKER_HEALTH,
+            write_errno,
+            next_health,
         })
     }
-}
-
-async fn ping(live: &mut Live) -> RedisResult<()> {
-    let pong: String = redis::cmd("PING").query_async(&mut live.conn).await?;
-    if pong == "PONG" {
-        return Ok(());
-    }
-    Err(RedisError::from((
-        ErrorKind::ResponseError,
-        "Bad response from PING health check",
-    )))
 }
 
 /// Whether redis-py keeps the connection after this error: an error reply keeps it, unless redis-py raises it as a
@@ -1399,7 +1783,7 @@ pub struct Client {
 /// Python client does (`unsupported`), so the site fails as it fails when Redis cannot be reached.
 pub fn open_profile(profile: Profile) -> RedisResult<Client> {
     static POOLS: OnceLock<Mutex<HashMap<Profile, Arc<Pool>>>> = OnceLock::new();
-    let target = target(profile.kombu()).map_err(|e| {
+    let target = target(profile.reader()).map_err(|e| {
         RedisError::from((
             ErrorKind::InvalidClientConfig,
             "REDIS_URL is not read here as Python reads it",
@@ -1428,28 +1812,39 @@ impl Client {
         self.pool.target.db
     }
 
-    /// A connection from the pool (`ConnectionPool.get_connection`): the last one put back, replaced when its server
-    /// closed it meanwhile, else a new one; for the broker, a PING first when it sat idle past the health interval
-    /// (and a new connection pinged when that fails).
+    /// redis-py's `_host_error()` of this profile's connections: `host:port` as the Python client hands them to
+    /// redis-py (or the unix socket's path).
+    pub fn host_error(&self) -> String {
+        py_conn::host_error(&self.pool.target)
+    }
+
+    /// A redis-py connection object of this profile, not connected yet, kept and written on by its caller (Celery's
+    /// result backend in `queue/backend.rs`).
+    pub(crate) fn py_conn(&self) -> py_conn::PyConn {
+        py_conn::PyConn::new(self.pool.target.clone(), self.pool.profile)
+    }
+
+    /// A connection from the pool (`ConnectionPool.get_connection`): the last one put back, connected again when its
+    /// server closed it meanwhile, else a new one; for the broker, its health checked when it sat idle past the
+    /// interval (at checkout, where redis-py checks before each command).
     pub async fn get_multiplexed_async_connection(&self) -> RedisResult<Conn> {
         let popped = self.pool.idle.lock().ok().and_then(|mut idle| idle.pop());
-        let mut live = match popped {
-            Some(live) if !live.closed.load(Ordering::Acquire) => live,
-            _ => self.pool.connect().await?,
-        };
-        if self.pool.profile.kombu() && Instant::now() > live.next_health {
-            if ping(&mut live).await.is_err() {
-                live = self.pool.connect().await?;
-                ping(&mut live).await?;
-            }
-            live.next_health = Instant::now() + BROKER_HEALTH;
-        }
-        Ok(Conn {
-            live: Some(live),
+        let mut conn = Conn {
+            live: popped,
             pool: self.pool.clone(),
             reusable: true,
             pooled: true,
-        })
+            next_health: None,
+            write_errno: 0,
+        };
+        if conn.live.is_none() {
+            conn.live = Some(self.pool.connect().await?);
+        }
+        conn.prepare().await?;
+        if self.pool.profile.kombu() {
+            conn.check_health().await?;
+        }
+        Ok(conn)
     }
 
     /// A connection of its own, closed when dropped: for a site whose Python makes a new client (and so a new pool)
@@ -1460,27 +1855,20 @@ impl Client {
             pool: self.pool.clone(),
             reusable: false,
             pooled: false,
+            next_health: None,
+            write_errno: 0,
         })
     }
 
     /// A connection of its own for SUBSCRIBE (redis-py's `PubSub` takes one from the pool and never gives it back while
     /// subscribed).
     pub async fn get_async_pubsub(&self) -> RedisResult<redis::aio::PubSub> {
-        let stream = open(&self.pool.target, self.pool.profile)
-            .await
-            .map_err(io_error)?;
-        let watched = Watched {
-            io: stream,
-            closed: Arc::new(AtomicBool::new(false)),
-        };
-        let info = self.pool.target.info();
-        let setup = redis::aio::PubSub::new(&info, watched);
-        match self.pool.profile.socket() {
-            Some(limit) => tokio::time::timeout(limit, setup)
-                .await
-                .map_err(|_| io_error(timed_out()))?,
-            None => setup.await,
-        }
+        let mut py = self.py_conn();
+        py.connect().await.map_err(py_redis_error)?;
+        let sock = py
+            .into_sock()
+            .ok_or_else(|| io_error(io::Error::from(io::ErrorKind::NotConnected)))?;
+        redis::aio::PubSub::new(&set_up_info(), Watched::new(sock)).await
     }
 }
 
@@ -1491,34 +1879,163 @@ pub struct Conn {
     pool: Arc<Pool>,
     reusable: bool,
     pooled: bool,
+    /// `next_health_check` of a connection object whose socket was dropped (carried to its next connect).
+    next_health: Option<Instant>,
+    /// The errno of the write that failed on a socket since dropped.
+    write_errno: i32,
 }
 
 impl Conn {
+    /// After a command: a reply moves the health clock on; a failure redis-py disconnects on (a transport error, a
+    /// timeout, an error reply it raises as a ConnectionError) drops the socket, the next command connecting again.
     fn settle(&mut self, reusable: bool) {
         self.reusable = reusable;
-        if self.reusable
-            && let Some(live) = &mut self.live
-        {
-            live.next_health = Instant::now() + BROKER_HEALTH;
+        let health = self.pool.profile.health();
+        if !reusable {
+            if let Some(live) = self.live.take() {
+                self.next_health = live.next_health;
+                self.write_errno = live.write_errno.load(Ordering::Acquire);
+            }
+            return;
+        }
+        if let (Some(live), Some(every)) = (&mut self.live, health) {
+            live.next_health = Some(Instant::now() + every);
         }
     }
 
-    fn live(&mut self) -> RedisResult<&mut MultiplexedConnection> {
+    /// The socket, connected again first when dropped (`send_packed_command`: `if not self._sock: self.connect()`).
+    async fn live(&mut self) -> RedisResult<&mut MultiplexedConnection> {
+        if self.live.is_none() {
+            return self.reconnect().await;
+        }
         self.live
             .as_mut()
             .map(|l| &mut l.conn)
             .ok_or_else(|| io_error(io::Error::from(io::ErrorKind::BrokenPipe)))
     }
 
-    /// The broker's `retry_on_timeout`: a command that timed out is sent once more, on a new connection.
-    fn again<T>(&self, got: &RedisResult<T>) -> bool {
-        self.pool.profile.kombu() && matches!(got, Err(e) if e.is_timeout())
+    /// Whether the server closed this connection (or a read or write on it failed): what redis-py's `can_read()` sees
+    /// when the connection is next taken.
+    pub fn is_closed(&self) -> bool {
+        self.live
+            .as_ref()
+            .is_none_or(|l| l.closed.load(Ordering::Acquire))
     }
 
+    /// The errno of a failed write on this connection (`send_packed_command`'s `Error {errno} while writing to
+    /// socket`, where a failed read is `Error while reading from ...`); -1 for a write error with none.
+    pub fn write_errno(&self) -> Option<i32> {
+        let n = match &self.live {
+            Some(l) => l.write_errno.load(Ordering::Acquire),
+            None => self.write_errno,
+        };
+        (n != 0).then_some(n)
+    }
+
+    /// The broker's `retry_on_timeout`: a command that timed out is sent once more, on a new connection.
+    fn again<T>(&self, got: &RedisResult<T>) -> bool {
+        self.pool.profile.celery() && matches!(got, Err(e) if e.is_timeout())
+    }
+
+    /// The same connection object connecting again (`connect()` after `disconnect()`).
     async fn reconnect(&mut self) -> RedisResult<&mut MultiplexedConnection> {
-        self.live = None;
-        let fresh = self.pool.connect().await?;
+        let next_health = self.live.take().map_or(self.next_health, |l| l.next_health);
+        self.next_health = next_health;
+        self.write_errno = 0;
+        let fresh = self.pool.connect_with(next_health).await?;
         Ok(&mut self.live.insert(fresh).conn)
+    }
+
+    /// `ConnectionPool.get_connection`'s check of a kept connection: one whose server closed it (`can_read()` raising
+    /// `Connection closed by server.`) is connected again (the same connection object: a set-up PING only when its
+    /// health check is due); its failure raised as redis-py raises it.
+    pub async fn prepare(&mut self) -> RedisResult<()> {
+        if self.is_closed() {
+            self.reconnect().await?;
+        }
+        Ok(())
+    }
+
+    /// `check_health()` before a command (Celery's connections, `health_check_interval` 25 s): when no reply came for
+    /// the interval, a PING; when it fails with a connection error, the socket dropped and PING sent again, which
+    /// connects again first (`Retry(NoBackoff(), 1)`); the second failure raised. Errors read as redis-py raises them
+    /// (`py_error`), a transport error on the PING as redis-rs gives it.
+    pub async fn check_health(&mut self) -> RedisResult<()> {
+        let Some(every) = self.pool.profile.health() else {
+            return Ok(());
+        };
+        let due = self
+            .live
+            .as_ref()
+            .map_or(self.next_health, |l| l.next_health)
+            .is_none_or(|at| Instant::now() > at);
+        if !due {
+            return Ok(());
+        }
+        let mut failures = 0;
+        loop {
+            let got = match self.live.as_mut() {
+                Some(live) => health_ping(&mut live.conn).await,
+                None => match self.reconnect().await {
+                    Ok(conn) => health_ping(conn).await,
+                    Err(e) => Err(e),
+                },
+            };
+            match got {
+                Ok(()) => {
+                    if let Some(live) = &mut self.live {
+                        live.next_health = Some(Instant::now() + every);
+                    }
+                    return Ok(());
+                }
+                Err(e) if retried(&e) => {
+                    failures += 1;
+                    self.next_health = self.live.take().map_or(self.next_health, |l| l.next_health);
+                    if failures > self.pool.profile.retries() {
+                        self.reusable = false;
+                        return Err(e);
+                    }
+                }
+                Err(e) => {
+                    self.reusable = false;
+                    return Err(e);
+                }
+            }
+        }
+    }
+}
+
+/// Whether redis-py's `Retry` tries again after it: a ConnectionError or TimeoutError (a transport failure, not a reply
+/// redis-rs could not read, which redis-py raises as `InvalidResponse`).
+fn retried(e: &RedisError) -> bool {
+    match py_error(e) {
+        Some(py) => py.retried(),
+        None => {
+            e.is_io_error()
+                || e.is_timeout()
+                || e.is_connection_dropped()
+                || e.is_connection_refusal()
+        }
+    }
+}
+
+/// `_send_ping`'s PING: PONG, or the error redis-py raises (an error reply read as its parser reads it, anything else
+/// `Bad response from PING health check`).
+async fn health_ping(conn: &mut MultiplexedConnection) -> RedisResult<()> {
+    match conn.req_packed_command(&redis::cmd("PING")).await? {
+        Value::SimpleString(s) if s == "PONG" => Ok(()),
+        Value::BulkString(b) if b == b"PONG" => Ok(()),
+        Value::ServerError(e) => {
+            let line = match e.details() {
+                Some(d) => format!("{} {d}", e.code()),
+                None => e.code().to_owned(),
+            };
+            Err(py_redis_error(py_conn::parse_error(&line).0))
+        }
+        _ => Err(py_redis_error(py_conn::PyError::new(
+            py_conn::PyClass::Connection,
+            "Bad response from PING health check",
+        ))),
     }
 }
 
@@ -1526,7 +2043,7 @@ impl ConnectionLike for Conn {
     fn req_packed_command<'a>(&'a mut self, cmd: &'a Cmd) -> RedisFuture<'a, Value> {
         Box::pin(async move {
             self.reusable = false;
-            let mut got = self.live()?.req_packed_command(cmd).await;
+            let mut got = self.live().await?.req_packed_command(cmd).await;
             if self.again(&got) {
                 got = match self.reconnect().await {
                     Ok(conn) => conn.req_packed_command(cmd).await,
@@ -1549,7 +2066,11 @@ impl ConnectionLike for Conn {
     ) -> RedisFuture<'a, Vec<Value>> {
         Box::pin(async move {
             self.reusable = false;
-            let mut got = self.live()?.req_packed_commands(cmd, offset, count).await;
+            let mut got = self
+                .live()
+                .await?
+                .req_packed_commands(cmd, offset, count)
+                .await;
             if self.again(&got) {
                 got = match self.reconnect().await {
                     Ok(conn) => conn.req_packed_commands(cmd, offset, count).await,
@@ -1582,6 +2103,9 @@ impl Drop for Conn {
         }
     }
 }
+
+pub(crate) mod py_conn;
+pub use py_conn::{PyClass, PyError};
 
 #[cfg(test)]
 mod tests;

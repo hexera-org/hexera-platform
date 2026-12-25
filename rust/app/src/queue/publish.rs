@@ -1,14 +1,17 @@
 //! The publish of one message as Celery 5.4's `apply_async` publishes it on kombu 5.4.2's Redis transport with redis-py
 //! 5.2.1: `Producer.publish(retry=True, retry_policy=task_publish_retry_policy)`, that is kombu's `Connection.ensure`
 //! around `_publish` (the queue declared once per connection, then LPUSH). celery_app sets no policy, so Celery's
-//! default stands (`max_retries` 3, `interval_start` 0, `interval_step` 0.2, `interval_max` 1).
+//! default stands (`max_retries` 3, `interval_start` 0, `interval_step` 0.2, `interval_max` 1). Before it, inside the
+//! same acquired producer, Celery's result backend subscribes to the task's result (`backend.rs`), which can fail the
+//! send before the broker is touched.
 //!
 //! What `ensure` retries is the transport's `recoverable_connection_errors`, which kombu's Redis transport does not
 //! define: it falls back to `connection_errors + channel_errors`, which hold every redis-py error a publish meets (error
 //! replies such as READONLY, WRONGTYPE, OOM or LOADING included, timeouts, a closed or refused connection). The rule:
 //! - a try that fails drops the connection (`collect()`, its declarations forgotten) and makes a new one
-//!   (`_ensure_connection(max_retries=3)`: a new connection and the channel's PING, up to four times, waiting 0 s,
-//!   0.2 s and 0.4 s between them); when all four fail, the last connection error is raised;
+//!   (`_ensure_connection(max_retries=3)`: `_connection_factory`, a new transport whose first channel PINGs on a
+//!   connection of its own, up to four times, waiting 0 s, 0.2 s and 0.4 s between them); when all four fail, the last
+//!   connection error is raised;
 //! - the publish is then tried once more on the new connection, the queue declared again; when that try fails too it
 //!   is raised (the transport cannot tell a recoverable error from another, so `ensure` gives up after one new
 //!   connection, `max_retries` notwithstanding);
@@ -16,40 +19,33 @@
 //!   made first as `default_channel` makes it (`_ensure_connection(timeout=broker_connection_timeout)`: tried until
 //!   10 s have passed, waiting 2 s, 4 s, 6 s, ... between tries), its failure raised at once.
 //!
+//! The channel keeps two connections, as kombu's does: the one its `__init__` PINGs (its asynchronous pool's, never
+//! used again) and the one its commands go out on (its pool's), made at the first command. Before each command that
+//! one is taken as `ConnectionPool.get_connection` takes it (connected again inside the try when the server closed it
+//! while idle) and its health checked (a PING when it has not answered for 25 s, `redis_client::Conn::check_health`).
+//! Connections are set up as redis-py sets them up (`redis_client::py_conn`: AUTH, the health PING when due, CLIENT
+//! SETINFO, SELECT), so a refused AUTH or SELECT, a TLS failure, or a server that closes the socket at every set-up
+//! PING (`RecursionError: maximum recursion depth exceeded`, raised at once) read as Python raises them.
+//!
 //! What is raised is kombu's `OperationalError(str(exc))`, which the callers write as Python's
 //! `f"{type(exc).__name__}: {exc}"`: `OperationalError: ` and redis-py's text of the error (`str(exc)`).
 //! rust/tools/check_queue.sh compares the outcome, the commands and the waits with Celery's own `apply_async` against a
 //! scripted Redis.
 //!
 //! The producers are pooled as Celery pools them (up to `broker_pool_limit`, the last given back taken first), each with
-//! its own connection, made, kept and closed as kombu's channel keeps its socket, and its own declarations.
-//!
-//! Left different (rust/HANDOFF.md):
-//! - Celery's result backend is not touched. Python's `send_task` first SUBSCRIBEs to the task's result key
-//!   (`backend.on_task_call`), its connection made again up to 20 times, 1 s apart, when it fails; so with Redis
-//!   unreachable Python waits about 19 s before it fails (with the same `OperationalError` text), and a Redis back within
-//!   that window lets the publish succeed where this one fails after its own 0.6 s of new connections.
-//! - A kept connection the server closed while idle fails the first try here (then the new connection and the second
-//!   try, the queue declared again), where redis-py notices it (`can_read`) and connects again inside the first try:
-//!   the same outcome, other commands. redis_client exposes no closed flag of a connection of its own.
-//! - redis-py's PING when it connects (`health_check_interval`): when it fails with a connection error or the server
-//!   closes the socket, redis-py connects again inside itself, over and over, and with no password set the publish
-//!   raises `RecursionError: maximum recursion depth exceeded` at once; here the PING is not sent, and the failure is
-//!   an `OperationalError` after the retries.
-//! - Errors while redis-rs sets a connection up (AUTH, SELECT, TLS) carry redis-rs's or rustls's words (a refused AUTH
-//!   reads `Password authentication failed- AuthenticationFailed`, where redis-py gives the server's text).
+//! its own connections, made, kept and closed as kombu's channel keeps its sockets, and its own declarations.
 
 use std::collections::BTreeSet;
 use std::io;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use model_inference::settings::bool_env;
 use redis::aio::ConnectionLike as _;
 use redis::{RedisError, Value as Reply};
 
 use crate::python_api::optional_env;
-use crate::redis_client::{Addr, BROKER, Client, Conn};
+use crate::redis_client::py_conn::{parse_error, strerror};
+use crate::redis_client::{BROKER, Client, Conn, PyClass, PyError};
 
 /// `_ensure_connection(max_retries=3, interval_start=0, interval_step=0.2, interval_max=1)` after a failed try: the
 /// waits between its four connections (`fxrange(0, 1, 0.2)`; the fourth failure is raised).
@@ -57,20 +53,20 @@ const RECONNECT_WAITS_MS: [u64; 3] = [0, 200, 400];
 /// celery_app's `broker_connection_timeout` (BROKER_CONNECT_TIMEOUT_SECONDS), kombu's `connect_timeout`: how long a
 /// connection not made yet is tried for.
 const CONNECT_FOR: Duration = Duration::from_secs(10);
-/// The errnos only a connect returns (ECONNREFUSED, EHOSTUNREACH, ENETUNREACH, EADDRNOTAVAIL; ETIMEDOUT as well while
-/// connecting).
-const CONNECT_ERRNOS: [i32; 4] = [111, 113, 101, 99];
 /// kombu's Redis `priority_steps` (a priority's own key is `queue + "\x06\x16" + priority`, 0 the queue's own).
 const PRIORITY_STEPS: [u8; 4] = [0, 3, 6, 9];
 
-/// One of Celery's pooled producers (`amqp.producer_pool`), that is one kombu `Connection` with its state: its
-/// connection of its own (None until made, and again after a new connection failed) with when it last answered, the
-/// queues declared on it (`declared_entities`, kept once a declare succeeded) and the queues its transport holds a
-/// binding of (the virtual channel's `BrokerState`, kept before the binding is written, so a binding that failed to be
-/// written is not written again on that transport).
+/// One of Celery's pooled producers (`amqp.producer_pool`), that is one kombu `Connection` with its state: whether its
+/// transport and default channel stand (not until made, and not again after a new connection failed), the channel's
+/// two connections (the one its `__init__` PINGed, and the one its commands use, made at the first), the queues
+/// declared on it (`declared_entities`, kept once a declare succeeded) and the queues its transport holds a binding of
+/// (the virtual channel's `BrokerState`, kept before the binding is written, so a binding that failed to be written is
+/// not written again on that transport).
 #[derive(Default)]
 struct Producer {
-    conn: Option<(Conn, Instant)>,
+    channel: bool,
+    pinged: Option<Conn>,
+    conn: Option<Conn>,
     declared: BTreeSet<&'static str>,
     bound: BTreeSet<&'static str>,
 }
@@ -86,7 +82,7 @@ fn idle() -> MutexGuard<'static, Vec<Producer>> {
 
 /// What a step raised, as redis-py's `str(exc)`: `Kombu` for an error of the transport's `connection_errors +
 /// channel_errors` (`ensure` tries again after it; raised as `OperationalError`), `Other` for one it does not know
-/// (redis-py's `WatchError`), raised as it is (`Class: text`).
+/// (redis-py's `WatchError`, Python's `RecursionError`), raised as it is (`Class: text`).
 #[derive(Debug, PartialEq)]
 pub(super) enum Fault {
     Kombu(String),
@@ -103,9 +99,24 @@ impl Fault {
     }
 }
 
+impl From<PyError> for Fault {
+    /// A redis-py exception as `_reraise_as_library_errors` / `ensure` meet it.
+    fn from(e: PyError) -> Self {
+        match e.class {
+            PyClass::Recursion | PyClass::Value => Fault::Other(format!("{}: {}", e.name, e.text)),
+            _ => Fault::Kombu(e.text),
+        }
+    }
+}
+
+/// `send_task`'s `with producer_or_acquire() as P`: the result backend's `on_task_call` (`backend.rs`), then
 /// `producer.publish(..., retry=True, retry_policy=...)` of `payload` onto `queue`, on a producer of the pool (given
-/// back whatever the outcome, as `producer_or_acquire`'s `with` gives it back).
-pub(super) async fn publish(queue: &'static str, payload: &str) -> Result<(), Fault> {
+/// back whatever the outcome, as the `with` gives it back).
+pub(super) async fn publish(
+    queue: &'static str,
+    payload: &str,
+    task_id: &str,
+) -> Result<(), Fault> {
     // (a URL Rust does not read as Python does never reaches here: `python_when_unsupported` hands the request over)
     let client =
         crate::redis_client::open_profile(BROKER).map_err(|e| Fault::Other(e.to_string()))?;
@@ -114,6 +125,7 @@ pub(super) async fn publish(queue: &'static str, payload: &str) -> Result<(), Fa
         .acquire()
         .await
         .map_err(|e| Fault::Other(e.to_string()))?;
+    super::backend::on_task_call(task_id).await?;
     let taken = idle().pop();
     let mut producer = taken.unwrap_or_default();
     let got = producer.publish(&client, &prefix, queue, payload).await;
@@ -130,106 +142,161 @@ impl Producer {
         queue: &'static str,
         payload: &str,
     ) -> Result<(), Fault> {
-        let first = match self.conn.take() {
-            Some((conn, answered)) => match healthy(client, conn, answered).await {
-                Ok(conn) => self.try_on(conn, prefix, queue, payload, false).await,
-                Err(e) => Err(e),
-            },
-            None => {
-                // `default_channel`: a connection not made yet is made first, its failure raised as it is
-                let conn = connect_within(client).await?;
-                self.forget();
-                self.try_on(conn, prefix, queue, payload, false).await
-            }
-        };
-        match first {
+        if !self.channel {
+            // `default_channel`: a connection not made yet is made first, its failure raised as it is
+            let pinged = connect_within(client).await?;
+            self.made(pinged);
+        }
+        match self.try_publish(client, prefix, queue, payload).await {
             Err(Fault::Kombu(e)) => {
                 eprintln!("celery: the publish to {queue} failed ({e}) - connecting again")
             }
             done => return done,
         }
-        // `collect()` (the connection that failed is closed: `try_on` dropped it), then a new one
-        self.forget();
-        let conn = reconnect(client).await?;
-        self.try_on(conn, prefix, queue, payload, true).await
+        // `collect()` (the channel's connections closed), then a new connection
+        self.collect();
+        let pinged = reconnect(client).await?;
+        self.made(pinged);
+        self.try_publish(client, prefix, queue, payload).await
     }
 
-    /// `_publish` on `conn`, kept as this producer's connection unless a first try failed with an error `ensure`
-    /// recovers from (then it is dropped, which closes it: it is the producer's own). After the second try it is kept
-    /// whatever the outcome: `ensure` raises without `collect()`.
-    async fn try_on(
-        &mut self,
-        mut conn: Conn,
-        prefix: &str,
-        queue: &'static str,
-        payload: &str,
-        last: bool,
-    ) -> Result<(), Fault> {
-        let got = publish_on(
-            &mut conn,
-            &mut self.declared,
-            &mut self.bound,
-            prefix,
-            queue,
-            payload,
-        )
-        .await;
-        if last || !matches!(got, Err(Fault::Kombu(_))) {
-            self.conn = Some((conn, Instant::now()));
-        }
-        got
+    /// `_connection_factory` succeeded: a new transport, its channel's PINGed connection kept, nothing declared or
+    /// bound.
+    fn made(&mut self, pinged: Conn) {
+        self.collect();
+        self.channel = true;
+        self.pinged = Some(pinged);
     }
 
-    /// A new connection (`_connection_factory`; after `collect()`, on a new transport): nothing declared or bound.
-    fn forget(&mut self) {
+    /// `collect()`: the transport and its connections dropped (closed), its declarations forgotten.
+    fn collect(&mut self) {
+        self.channel = false;
+        self.pinged = None;
+        self.conn = None;
         self.declared.clear();
         self.bound.clear();
     }
-}
 
-/// redis-py's `health_check_interval` (celery_app's BROKER_HEALTH_CHECK_SECONDS).
-const HEALTH: Duration = Duration::from_secs(25);
-
-/// redis-py's `check_health` before a command on a connection that has not answered for `HEALTH`: a PING, and when it
-/// fails the connection made again and pinged (the declarations stand: kombu does not see it).
-async fn healthy(client: &Client, mut conn: Conn, answered: Instant) -> Result<Conn, Fault> {
-    if answered.elapsed() <= HEALTH || health_ping(&mut conn).await.is_ok() {
-        return Ok(conn);
-    }
-    let mut conn = client
-        .get_unpooled_connection()
+    /// `Producer._publish`: the queue declared when this connection has not declared it (`maybe_declare`), then the
+    /// message pushed (`basic_publish`, priority 0: the queue's own key).
+    async fn try_publish(
+        &mut self,
+        client: &Client,
+        prefix: &str,
+        queue: &'static str,
+        payload: &str,
+    ) -> Result<(), Fault> {
+        if !self.declared.contains(queue) {
+            self.declare(client, prefix, queue).await?;
+            self.declared.insert(queue);
+        }
+        self.single(
+            client,
+            redis::cmd("LPUSH")
+                .arg(format!("{prefix}{queue}"))
+                .arg(payload),
+        )
         .await
-        .map_err(|e| fault(&e, Phase::Connect))?;
-    health_ping(&mut conn).await?;
-    Ok(conn)
-}
+    }
 
-/// `_send_ping`: anything but PONG is a `ConnectionError`.
-async fn health_ping(conn: &mut Conn) -> Result<(), Fault> {
-    match conn.req_packed_command(&redis::cmd("PING")).await {
-        Ok(Reply::SimpleString(s)) if s == "PONG" => Ok(()),
-        Ok(Reply::ServerError(e)) => Err(Fault::Kombu(reply_text(e.code(), e.details()))),
-        Ok(_) => Err(Fault::Kombu("Bad response from PING health check".into())),
-        Err(e) => Err(fault(&e, Phase::Command)),
+    /// The channel pool's connection for the next command (`ConnectionPool.get_connection`: made at the first, connected
+    /// again when its server closed it), its health checked as `send_packed_command` checks it.
+    async fn ready(&mut self, client: &Client) -> Result<&mut Conn, Fault> {
+        let host = client.host_error();
+        let conn = match self.conn.take() {
+            Some(mut conn) => match conn.prepare().await {
+                Ok(()) => conn,
+                Err(e) => {
+                    let f = fault(&e, conn.write_errno(), &host);
+                    self.conn = Some(conn);
+                    return Err(f);
+                }
+            },
+            None => client
+                .get_unpooled_connection()
+                .await
+                .map_err(|e| fault(&e, None, &host))?,
+        };
+        let conn = self.conn.insert(conn);
+        conn.check_health()
+            .await
+            .map_err(|e| fault(&e, conn.write_errno(), &host))?;
+        Ok(conn)
+    }
+
+    /// One command: its error reply raised as redis-py raises it.
+    async fn single(&mut self, client: &Client, cmd: &redis::Cmd) -> Result<(), Fault> {
+        let host = client.host_error();
+        let conn = self.ready(client).await?;
+        match conn.req_packed_command(cmd).await {
+            Ok(Reply::ServerError(e)) => Err(Fault::Kombu(reply_text(e.code(), e.details()))),
+            Ok(_) => Ok(()),
+            Err(e) => Err(fault(&e, conn.write_errno(), &host)),
+        }
+    }
+
+    /// `Queue.declare` on the Redis channel: `queue_declare` (its message count, `_size`: LLEN of each priority's key in
+    /// one transaction), then `queue_bind` unless the transport holds the binding (it is held from then on, and written
+    /// in `_kombu.binding.<queue>`).
+    async fn declare(
+        &mut self,
+        client: &Client,
+        prefix: &str,
+        queue: &'static str,
+    ) -> Result<(), Fault> {
+        let host = client.host_error();
+        let keys = priority_keys(prefix, queue);
+        let mut pipe = redis::pipe();
+        pipe.cmd("MULTI");
+        for key in &keys {
+            pipe.cmd("LLEN").arg(key);
+        }
+        pipe.cmd("EXEC");
+        let conn = self.ready(client).await?;
+        let replies = conn
+            .req_packed_commands(&pipe, 0, keys.len() + 2)
+            .await
+            .map_err(|e| fault(&e, conn.write_errno(), &host))?;
+        transaction(&keys, &replies)?;
+        if !self.bound.insert(queue) {
+            return Ok(());
+        }
+        self.single(
+            client,
+            redis::cmd("SADD")
+                .arg(format!("{prefix}_kombu.binding.{queue}"))
+                .arg(format!("{queue}\x06\x16\x06\x16{queue}")),
+        )
+        .await
     }
 }
 
-/// kombu's `_connection_factory`: a new connection and the channel's PING (`Channel.__init__`).
+/// kombu's `_connection_factory`: a new transport whose first channel PINGs (`Channel.__init__`: `client.ping()` on a
+/// connection of its asynchronous pool, set up first).
 async fn connection(client: &Client) -> Result<Conn, Fault> {
+    let host = client.host_error();
     let mut conn = client
         .get_unpooled_connection()
         .await
-        .map_err(|e| fault(&e, Phase::Connect))?;
-    single(&mut conn, &redis::cmd("PING")).await?;
-    Ok(conn)
+        .map_err(|e| fault(&e, None, &host))?;
+    conn.check_health()
+        .await
+        .map_err(|e| fault(&e, conn.write_errno(), &host))?;
+    match conn.req_packed_command(&redis::cmd("PING")).await {
+        Ok(Reply::ServerError(e)) => Err(Fault::Kombu(reply_text(e.code(), e.details()))),
+        Ok(_) => Ok(conn),
+        Err(e) => Err(fault(&e, conn.write_errno(), &host)),
+    }
 }
 
-/// `_ensure_connection(max_retries=3, ...)` inside `ensure`: up to four connections.
+/// `_ensure_connection(max_retries=3, ...)` inside `ensure`: up to four connections (an error it does not catch, such
+/// as `RecursionError`, raised at once).
 async fn reconnect(client: &Client) -> Result<Conn, Fault> {
     let mut waits = RECONNECT_WAITS_MS.iter();
     loop {
         match connection(client).await {
             Ok(conn) => return Ok(conn),
+            Err(e @ Fault::Other(_)) => return Err(e),
             Err(e) => match waits.next() {
                 Some(&ms) => tokio::time::sleep(Duration::from_millis(ms)).await,
                 None => return Err(e),
@@ -246,71 +313,16 @@ fn connect_wait(n: u64) -> Duration {
 /// `default_channel`'s `_ensure_connection(timeout=connect_timeout)`: connections tried until `CONNECT_FOR` has passed
 /// (judged after each failure).
 async fn connect_within(client: &Client) -> Result<Conn, Fault> {
-    let end = Instant::now() + CONNECT_FOR;
+    let end = std::time::Instant::now() + CONNECT_FOR;
     for n in 0.. {
         match connection(client).await {
             Ok(conn) => return Ok(conn),
-            Err(e) if Instant::now() > end => return Err(e),
+            Err(e @ Fault::Other(_)) => return Err(e),
+            Err(e) if std::time::Instant::now() > end => return Err(e),
             Err(_) => tokio::time::sleep(connect_wait(n)).await,
         }
     }
     unreachable!("the tries end at the deadline")
-}
-
-/// `Producer._publish`: the queue declared when this connection has not declared it (`maybe_declare`), then the
-/// message pushed (`basic_publish`, priority 0: the queue's own key).
-async fn publish_on(
-    conn: &mut Conn,
-    declared: &mut BTreeSet<&'static str>,
-    bound: &mut BTreeSet<&'static str>,
-    prefix: &str,
-    queue: &'static str,
-    payload: &str,
-) -> Result<(), Fault> {
-    if !declared.contains(queue) {
-        declare(conn, bound, prefix, queue).await?;
-        declared.insert(queue);
-    }
-    single(
-        conn,
-        redis::cmd("LPUSH")
-            .arg(format!("{prefix}{queue}"))
-            .arg(payload),
-    )
-    .await
-}
-
-/// `Queue.declare` on the Redis channel: `queue_declare` (its message count, `_size`: LLEN of each priority's key in
-/// one transaction), then `queue_bind` unless the transport holds the binding (it is held from then on, and written
-/// in `_kombu.binding.<queue>`).
-async fn declare(
-    conn: &mut Conn,
-    bound: &mut BTreeSet<&'static str>,
-    prefix: &str,
-    queue: &'static str,
-) -> Result<(), Fault> {
-    let keys = priority_keys(prefix, queue);
-    let mut pipe = redis::pipe();
-    pipe.cmd("MULTI");
-    for key in &keys {
-        pipe.cmd("LLEN").arg(key);
-    }
-    pipe.cmd("EXEC");
-    let replies = conn
-        .req_packed_commands(&pipe, 0, keys.len() + 2)
-        .await
-        .map_err(|e| fault(&e, Phase::Command))?;
-    transaction(&keys, &replies)?;
-    if !bound.insert(queue) {
-        return Ok(());
-    }
-    single(
-        conn,
-        redis::cmd("SADD")
-            .arg(format!("{prefix}_kombu.binding.{queue}"))
-            .arg(format!("{queue}\x06\x16\x06\x16{queue}")),
-    )
-    .await
 }
 
 /// `_q_for_pri` of each priority step, under the global key prefix.
@@ -324,58 +336,25 @@ fn priority_keys(prefix: &str, queue: &str) -> Vec<String> {
         .collect()
 }
 
-/// One command: its error reply raised as redis-py raises it.
-async fn single(conn: &mut Conn, cmd: &redis::Cmd) -> Result<(), Fault> {
-    match conn.req_packed_command(cmd).await {
-        Ok(Reply::ServerError(e)) => Err(Fault::Kombu(reply_text(e.code(), e.details()))),
-        Ok(_) => Ok(()),
-        Err(e) => Err(fault(&e, Phase::Command)),
-    }
-}
-
 // ------------------------------------------------------------------------------------------------------ redis-py's errors
 
-/// redis-py's `BaseParser.EXCEPTION_CLASSES`: whether an error code is one of its keys (whose text is the reply past
-/// the code), and whether the class it reads a reply as is a `ConnectionError` (raised at once by the RESP2 parser,
-/// wherever it stands), not a `ResponseError`.
-fn known_code(code: &str) -> bool {
-    matches!(
-        code,
-        "ERR"
-            | "OOM"
-            | "WRONGPASS"
-            | "EXECABORT"
-            | "LOADING"
-            | "NOSCRIPT"
-            | "READONLY"
-            | "NOAUTH"
-            | "NOPERM"
-    )
-}
-
-fn connection_class(code: &str, text: &str) -> bool {
-    match code {
-        "LOADING" | "WRONGPASS" | "NOAUTH" => true,
-        "ERR" => matches!(
-            text,
-            "max number of clients reached"
-                | "invalid password"
-                | "AUTH <password> called without any password configured for the default user. Are you sure your \
-                   configuration is correct?"
-                | "Client sent AUTH, but no password is set"
-        ),
-        _ => false,
+/// The error line redis-rs split into `code` and `detail` (at its first space, as redis-py splits it).
+fn error_line(code: &str, detail: Option<&str>) -> String {
+    match detail {
+        Some(detail) => format!("{code} {detail}"),
+        None => code.to_owned(),
     }
 }
 
-/// `str(parse_error(line))` of an error reply read as `code` and `detail` (redis-rs splits the line at its first space,
-/// as redis-py does): the reply past its code when redis-py knows the code, else the whole reply.
+/// `str(parse_error(line))` of an error reply read as `code` and `detail`: the reply past its code when redis-py knows
+/// the code, else the whole reply.
 fn reply_text(code: &str, detail: Option<&str>) -> String {
-    match (known_code(code), detail) {
-        (true, detail) => detail.unwrap_or_default().to_owned(),
-        (false, Some(detail)) => format!("{code} {detail}"),
-        (false, None) => code.to_owned(),
-    }
+    parse_error(&error_line(code, detail)).0.text
+}
+
+/// Whether redis-py reads the reply as a `ConnectionError` (raised by its RESP2 parser the moment it is read).
+fn connection_class(code: &str, detail: Option<&str>) -> bool {
+    parse_error(&error_line(code, detail)).0.class == PyClass::Connection
 }
 
 /// redis-py's `Pipeline._execute_transaction` (raise_on_error) over the replies to MULTI, the LLENs and EXEC: an error
@@ -389,7 +368,7 @@ fn transaction(keys: &[String], replies: &[Reply]) -> Result<(), Fault> {
         match r {
             Reply::ServerError(e) => {
                 let text = reply_text(e.code(), e.details());
-                if connection_class(e.code(), &text) {
+                if connection_class(e.code(), e.details()) {
                     return Err(Fault::Kombu(text));
                 }
                 Ok(Some(text))
@@ -448,100 +427,44 @@ fn transaction(keys: &[String], replies: &[Reply]) -> Result<(), Fault> {
     }
 }
 
-/// Where a transport error happened: making a connection, or on one made.
-#[derive(Clone, Copy)]
-enum Phase {
-    Connect,
-    Command,
-}
-
-/// redis-py's `str(exc)` of an error redis_client returned.
-fn fault(e: &RedisError, phase: Phase) -> Fault {
+/// redis-py's `str(exc)` of an error a command on a set-up connection met (a set-up's own errors, and a health check's,
+/// are redis-py's already: `redis_client::py_error`).
+fn fault(e: &RedisError, write_errno: Option<i32>, host: &str) -> Fault {
+    if let Some(py) = crate::redis_client::py_error(e) {
+        return Fault::from(py.clone());
+    }
     let io = std::error::Error::source(e).and_then(|s| s.downcast_ref::<io::Error>());
-    if let Some(io) = io {
-        return Fault::Kombu(transport_text(io, phase, &host_error()));
+    if write_errno.is_some() || io.is_some() {
+        return Fault::Kombu(transport_text(io, write_errno, host));
     }
-    // an error reply met while connecting (AUTH, SELECT) or in redis_client's PING
-    let from_server = e.kind() == redis::ErrorKind::ExtensionError
-        || e.to_string()
-            .starts_with("An error was signalled by the server");
     match e.code() {
-        Some(code) if from_server => Fault::Kombu(reply_text(code, e.detail())),
-        _ => Fault::Kombu(e.to_string()),
+        Some(code) => Fault::Kombu(reply_text(code, e.detail())),
+        None => Fault::Kombu("Connection closed by server.".into()),
     }
 }
 
-/// redis-py's text of a socket error: `Connection.connect`'s (`Timeout connecting to server`, `format_error_message`),
-/// `read_response`'s (`Timeout reading from ...`, `Error while reading from ...`), `send_packed_command`'s (`Error N
-/// while writing to socket. ...`) and the parser's `Connection closed by server.`.
-fn transport_text(e: &io::Error, phase: Phase, host: &str) -> String {
-    let strerror = |n: i32| {
-        let text = io::Error::from_raw_os_error(n).to_string();
-        let tail = format!(" (os error {n})");
-        text.strip_suffix(&tail).map(str::to_owned).unwrap_or(text)
-    };
-    let timed_out = matches!(
-        e.kind(),
-        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock
-    );
-    let closed = matches!(
-        e.kind(),
-        io::ErrorKind::BrokenPipe
-            | io::ErrorKind::UnexpectedEof
-            | io::ErrorKind::ConnectionReset
-            | io::ErrorKind::ConnectionAborted
-    );
-    // (a connect's own errnos, and a command's that timed out: it is sent again on a new connection, which may fail to
-    // connect; past the connect, a connection's setup reads and writes as a command does)
-    let connecting =
-        |n: i32| CONNECT_ERRNOS.contains(&n) || (n == 110 && matches!(phase, Phase::Connect));
-    match (phase, e.raw_os_error()) {
-        (_, Some(n @ 32)) => format!("Error {n} while writing to socket. {}.", strerror(n)),
-        (_, Some(n)) if connecting(n) => {
-            format!("Error {n} connecting to {host}. {}.", strerror(n))
+/// redis-py's text of a socket error on a command: `send_packed_command`'s (`Error N while writing to socket. ...`),
+/// `read_response`'s (`Error while reading from ...`; the blocking `SocketBuffer`'s `Timeout reading from socket`) and
+/// the parser's `Connection closed by server.`.
+fn transport_text(e: Option<&io::Error>, write_errno: Option<i32>, host: &str) -> String {
+    // (ETIMEDOUT is Python's `TimeoutError`, which is `socket.timeout`)
+    match (write_errno, e.and_then(io::Error::raw_os_error)) {
+        (Some(110), _) => return "Timeout writing to socket".into(),
+        (_, Some(110)) => return "Timeout reading from socket".into(),
+        (Some(n), _) if n > 0 => {
+            return format!("Error {n} while writing to socket. {}.", strerror(n));
         }
-        (_, Some(n)) => format!("Error while reading from {host} : ({n}, '{}')", strerror(n)),
-        // (redis_client's own bounds and redis-rs's own errors: no errno)
-        (Phase::Connect, None) if timed_out => "Timeout connecting to server".into(),
-        (Phase::Command, None) if timed_out => format!("Timeout reading from {host}"),
-        (_, None) if closed => "Connection closed by server.".into(),
-        (Phase::Connect, None) => match lookup_failure(&e.to_string()) {
-            Some((n, text)) => format!("Error {n} connecting to {host}. {text}."),
-            None => e.to_string(),
-        },
-        (Phase::Command, None) => "Connection closed by server.".into(),
+        (_, Some(n @ 32)) => return format!("Error {n} while writing to socket. {}.", strerror(n)),
+        (_, Some(n)) => {
+            return format!("Error while reading from {host} : ({n}, '{}')", strerror(n));
+        }
+        _ => {}
     }
-}
-
-/// A host name that did not resolve (`socket.gaierror(code, gai_strerror(code))`), as the standard library words it.
-fn lookup_failure(text: &str) -> Option<(i32, &str)> {
-    let reason = text.strip_prefix("failed to lookup address information: ")?;
-    let code = match reason {
-        "Name or service not known" => -2,
-        "Temporary failure in name resolution" => -3,
-        "Non-recoverable failure in name resolution" => -4,
-        "No address associated with hostname" => -5,
-        _ => return None,
-    };
-    Some((code, reason))
-}
-
-/// redis-py's `_host_error()` of the broker's connection: `host:port` as kombu hands them to redis-py (the URL read as
-/// redis_client reads it for the broker).
-fn host_error() -> String {
-    let flag = |name: &str| bool_env(name, "false").unwrap_or(false);
-    let target = crate::redis_client::compose(
-        &optional_env("REDIS_URL", "redis://localhost:6379/0"),
-        py_compat::strip(&optional_env("REDIS_PASSWORD", "")),
-        flag("REDIS_TLS"),
-        &optional_env("REDIS_TLS_CA_CERT_FILE", ""),
-        flag("REDIS_TLS_CHECK_HOSTNAME"),
-    )
-    .and_then(|s| crate::redis_client::parse_kombu(&s.url, s.ssl.as_ref()));
-    match target.map(|t| t.addr) {
-        Ok(Addr::Tcp { host, port }) => format!("{host}:{port}"),
-        Ok(Addr::Unix(path)) => path,
-        Err(_) => String::new(),
+    match e.map(io::Error::kind) {
+        Some(io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock) => {
+            "Timeout reading from socket".into()
+        }
+        _ => "Connection closed by server.".into(),
     }
 }
 

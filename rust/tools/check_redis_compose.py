@@ -72,8 +72,17 @@ def sync_view(url, opts):
     return g.line("tcp", f"{c.host}:{c.port}", c.db, c.username, c.password, tls), extra
 
 
+def async_opts(opts):
+    """adapters/_shared/redis_client.async_ssl_options() over these options (main #698): `ssl_cert_reqs` as its str."""
+    opts = dict(opts)
+    if isinstance(opts.get("ssl_cert_reqs"), ssl.VerifyMode):
+        opts["ssl_cert_reqs"] = {ssl.CERT_NONE: "none", ssl.CERT_OPTIONAL: "optional",
+                                 ssl.CERT_REQUIRED: "required"}[opts["ssl_cert_reqs"]]
+    return opts
+
+
 def async_view(url, opts):
-    c = aioredis.ConnectionPool.from_url(url, **{**opts, **KW}).make_connection()
+    c = aioredis.ConnectionPool.from_url(url, **{**async_opts(opts), **KW}).make_connection()
     if isinstance(c, aioredis.UnixDomainSocketConnection):
         return g.line("unix", g.s(c.path), c.db, c.username, c.password, None)
     tls = None

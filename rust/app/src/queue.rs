@@ -7,8 +7,10 @@
 //! `json.dumps` writes them (its defaults: `", "`/`": "` between, every character past ASCII escaped),
 //! and the publish tried again as kombu's `Connection.ensure` tries it under Celery's `task_publish_retry_policy`
 //! (`publish.rs`: after any Redis error, error replies included, once more on a new connection), each try bounded by
-//! the broker's connect and socket timeouts. The process's own marks differ from Python's: `origin` (pid and
-//! host), `reply_to` (Celery's per-thread id) and `delivery_tag`.
+//! the broker's connect and socket timeouts; before it Celery's result backend SUBSCRIBEs to the task's result, retrying
+//! its connection for about 19 s (`backend.rs`), and after it the result is UNSUBSCRIBEd as the dropped `AsyncResult`
+//! does. The process's own marks differ from Python's: `origin` (pid and host), `reply_to` (Celery's per-thread id) and
+//! `delivery_tag`.
 //!
 //! The arguments are values as a stored document is read (`stored_json::loads_for_ports`): an int past 64 bits, NaN
 //! and the infinities, a text holding half of a surrogate pair and a dict of the document's own that reads like a
@@ -20,6 +22,7 @@ use serde_json::{Map, Value, json};
 
 use crate::stored_json;
 
+mod backend;
 mod publish;
 
 /// Celery's `argsrepr_maxsize` and `kwargsrepr_maxsize`.
@@ -159,15 +162,22 @@ pub async fn apply_async(send: Send<'_>) -> Result<String, String> {
     apply_async_with(send, &[]).await
 }
 
-/// `apply_async(headers=...)`: `message_with`, then the publish as kombu's `ensure` makes it (`publish::publish`). Err
-/// with what Python raises, as `f"{type(exc).__name__}: {exc}"` writes it (`OperationalError: ...`), or why the message
-/// could not be written.
+/// `apply_async(headers=...)`: `message_with`, then Celery's result backend's subscription and the publish as kombu's
+/// `ensure` makes it (`publish::publish`), then the task's `AsyncResult` dropped as the callers drop it
+/// (`backend::cancel_for`). Err with what Python raises, as `f"{type(exc).__name__}: {exc}"` writes it
+/// (`OperationalError: ...`), or why the message could not be written.
 pub async fn apply_async_with(send: Send<'_>, extra: &[(&str, Value)]) -> Result<String, String> {
     let (queue, id, payload) = message_with(&send, extra)?;
-    publish::publish(queue, &payload)
-        .await
-        .map_err(publish::Fault::raised)?;
-    Ok(id)
+    // (on a task of its own: Python's thread finishes the send whatever its caller does, so a client that goes away
+    // cannot leave a SUBSCRIBE or a publish half written)
+    let sent = tokio::spawn(async move {
+        publish::publish(queue, &payload, &id)
+            .await
+            .map_err(publish::Fault::raised)?;
+        backend::cancel_for(&id).await;
+        Ok(id)
+    });
+    sent.await.map_err(|e| e.to_string())?
 }
 
 // ------------------------------------------------------------------------------------------------------ saferepr

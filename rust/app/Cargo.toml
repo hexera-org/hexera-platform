@@ -16,7 +16,7 @@ tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal
 futures-util = { version = "0.3", default-features = false }
 intake-formats-rs = { path = "../intake-formats-rs", default-features = false }
 serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtrip"] }
-redis = { version = "0.32", features = ["tokio-comp", "aio"] }
+redis = { version = "0.32", features = ["tokio-comp", "aio", "disable-client-setinfo"] }
 redis-connection-rs = { path = "../redis-connection-rs", default-features = false }
 card-settle-rs = { path = "../card-settle-rs", default-features = false }
 dispute-key-rs = { path = "../dispute-key-rs", default-features = false }

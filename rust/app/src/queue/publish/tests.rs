@@ -105,7 +105,11 @@ fn error_replies_read_as_redis_py_reads_them() {
         };
         let got = reply_text(e.code(), e.details());
         assert_eq!(got, *text, "{line:?}");
-        assert_eq!(connection_class(e.code(), &got), *connection, "{line:?}");
+        assert_eq!(
+            connection_class(e.code(), e.details()),
+            *connection,
+            "{line:?}"
+        );
     }
 }
 
@@ -347,122 +351,70 @@ fn the_waits_are_kombus() {
     }
 }
 
-/// `format_error_message(host_error, OSError(n, os.strerror(n)))` and the read/write texts of redis-py's `Connection`.
+/// The read and write texts of redis-py's `Connection` for a command on a set-up connection (a connect's own are
+/// `redis_client::py_conn`'s).
 #[test]
 fn socket_errors_read_as_redis_py_words_them() {
     let host = "cache.example.com:6379";
     let raw = |n| io::Error::from_raw_os_error(n);
     let cases = [
         (
-            raw(111),
-            Phase::Connect,
-            "Error 111 connecting to cache.example.com:6379. Connection refused.",
-        ),
-        (
-            raw(113),
-            Phase::Connect,
-            "Error 113 connecting to cache.example.com:6379. No route to host.",
-        ),
-        (
-            raw(101),
-            Phase::Connect,
-            "Error 101 connecting to cache.example.com:6379. Network is unreachable.",
-        ),
-        (
-            raw(110),
-            Phase::Connect,
-            "Error 110 connecting to cache.example.com:6379. Connection timed out.",
-        ),
-        (
-            raw(99),
-            Phase::Connect,
-            "Error 99 connecting to cache.example.com:6379. Cannot assign requested address.",
-        ),
-        (
-            raw(111),
-            Phase::Command,
-            "Error 111 connecting to cache.example.com:6379. Connection refused.",
-        ),
-        (
-            raw(104),
-            Phase::Command,
+            Some(raw(104)),
+            None,
             "Error while reading from cache.example.com:6379 : (104, 'Connection reset by peer')",
         ),
         (
-            raw(32),
-            Phase::Command,
+            Some(raw(104)),
+            Some(104),
+            "Error 104 while writing to socket. Connection reset by peer.",
+        ),
+        (
+            Some(raw(32)),
+            None,
             "Error 32 while writing to socket. Broken pipe.",
         ),
         (
-            raw(32),
-            Phase::Connect,
+            Some(io::Error::from(io::ErrorKind::BrokenPipe)),
+            None,
+            "Connection closed by server.",
+        ),
+        (
+            Some(io::Error::from(io::ErrorKind::TimedOut)),
+            None,
+            "Timeout reading from socket",
+        ),
+        (
+            Some(io::Error::from(io::ErrorKind::UnexpectedEof)),
+            None,
+            "Connection closed by server.",
+        ),
+        (
+            None,
+            Some(32),
             "Error 32 while writing to socket. Broken pipe.",
-        ),
-        (
-            raw(104),
-            Phase::Connect,
-            "Error while reading from cache.example.com:6379 : (104, 'Connection reset by peer')",
-        ),
-        (
-            io::Error::from(io::ErrorKind::BrokenPipe),
-            Phase::Connect,
-            "Connection closed by server.",
-        ),
-        (
-            io::Error::other("failed to lookup address information: Name or service not known"),
-            Phase::Connect,
-            "Error -2 connecting to cache.example.com:6379. Name or service not known.",
-        ),
-        (
-            io::Error::other(
-                "failed to lookup address information: Temporary failure in name resolution",
-            ),
-            Phase::Connect,
-            "Error -3 connecting to cache.example.com:6379. Temporary failure in name resolution.",
-        ),
-        (
-            io::Error::from(io::ErrorKind::TimedOut),
-            Phase::Connect,
-            "Timeout connecting to server",
-        ),
-        (
-            io::Error::from(io::ErrorKind::TimedOut),
-            Phase::Command,
-            "Timeout reading from cache.example.com:6379",
-        ),
-        (
-            io::Error::from(io::ErrorKind::UnexpectedEof),
-            Phase::Command,
-            "Connection closed by server.",
         ),
     ];
-    for (e, phase, want) in cases {
-        assert_eq!(transport_text(&e, phase, host), want, "{e:?}");
+    for (e, write, want) in cases {
+        assert_eq!(transport_text(e.as_ref(), write, host), want, "{e:?}");
     }
 }
 
-/// (redis-rs words its own setup's refusals, AUTH's and SELECT's, in its own words: publish.rs's module doc)
+/// A set-up's refusal reaches the caller in redis-py's words, `RecursionError` as Python's own.
 #[test]
-fn a_server_error_as_redis_rs_returns_it_reads_as_its_reply() {
-    let auth = RedisError::from(
-        match reply("-WRONGPASS invalid username-password pair or user is disabled.") {
-            Reply::ServerError(e) => e,
-            _ => panic!("no error reply"),
-        },
-    );
+fn a_set_up_error_reads_as_redis_py_raised_it() {
+    let refused = crate::redis_client::py_conn::parse_error(
+        "WRONGPASS invalid username-password pair or user is disabled.",
+    )
+    .0;
+    let e = RedisError::from(io::Error::other(refused));
     assert_eq!(
-        fault(&auth, Phase::Connect),
+        fault(&e, None, "h:1"),
         Fault::Kombu("invalid username-password pair or user is disabled.".into())
     );
-    let loading = RedisError::from(
-        match reply("-LOADING Redis is loading the dataset in memory") {
-            Reply::ServerError(e) => e,
-            _ => panic!("no error reply"),
-        },
-    );
+    let deep = PyError::new(PyClass::Recursion, "maximum recursion depth exceeded");
     assert_eq!(
-        fault(&loading, Phase::Connect),
-        Fault::Kombu("Redis is loading the dataset in memory".into())
+        fault(&RedisError::from(io::Error::other(deep)), None, "h:1").raised(),
+        "RecursionError: maximum recursion depth exceeded"
     );
 }
 
@@ -494,7 +446,8 @@ fn the_priority_keys_are_kombus() {
 
 /// PUBLISH_COUNT publishes as rust/tools/check_queue.sh's Python makes them
 /// (`study_worker_turn.apply_async(kwargs={"study_id": "st_1", "build": i, "attempt": 1}, task_id=f"study-st_1-b{i}")`)
-/// against REDIS_URL (the check's scripted Redis), each outcome a JSON line in PUBLISH_OUT: `{"ok", "text", "s"}`.
+/// against REDIS_URL (the check's scripted Redis), each outcome a JSON line in PUBLISH_OUT: `{"ok", "text", "s"}`;
+/// PUBLISH_GAP seconds between them.
 #[tokio::test]
 #[ignore = "needs the scripted Redis rust/tools/check_queue.sh starts"]
 async fn publishes_for_check() {
@@ -503,13 +456,20 @@ async fn publishes_for_check() {
         .expect("PUBLISH_COUNT")
         .parse()
         .expect("a count");
+    let gap: f64 = std::env::var("PUBLISH_GAP")
+        .ok()
+        .and_then(|g| g.parse().ok())
+        .unwrap_or(0.0);
     let mut out = String::new();
     for i in 0..count {
+        if i > 0 && gap > 0.0 {
+            tokio::time::sleep(Duration::from_secs_f64(gap)).await;
+        }
         let mut kwargs = Map::new();
         kwargs.insert("study_id".into(), json!("st_1"));
         kwargs.insert("build".into(), json!(i));
         kwargs.insert("attempt".into(), json!(1));
-        let started = Instant::now();
+        let started = std::time::Instant::now();
         let got = crate::queue::apply_async(crate::queue::Send {
             task: "worker.tasks.study_worker_turn",
             args: vec![],

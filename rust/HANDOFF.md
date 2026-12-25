@@ -186,9 +186,13 @@ Open differences found by the socket work (2026-12-23), for the lift:
   (satisfies the backend's `ssl_cert_reqs` rule). The CA file is added to the platform roots, as `create_default_context`
   adds it. Read as redis-py 5.2.1's `parse_url` / kombu's reading. A refused URL or setting (bool_env error, a value that is
   not UTF-8, `connection_url` raising, Celery env overrides, a backend db or port Celery refuses) sends every request to
-  Python. Pools per profile; own rustls TLS. Known Python bug kept: under REDIS_TLS redis-py's asyncio clients fail every
-  connect (`RedisSSLContext` VerifyMode), so Python's `/readyz` is never ready and the front door does not start, unless
-  REDIS_URL carries `ssl_cert_reqs=...` (reported to the owner). REDIS_TLS without a CA file: startup.py's
+  Python. Pools per profile; own rustls TLS. Main #698 (2026-12-25): the asyncio client gets `ssl_cert_reqs` as its string
+  (`async_ssl_options`), so under REDIS_TLS it connects as the blocking client does; redis_client.rs follows. Every
+  connection is set up as redis-py sets it up (`redis_client/py_conn.rs`: AUTH, the health PING when due with its recursion
+  ending in `RecursionError`, CLIENT SETINFO redis-py 5.2.1, SELECT), and its errors keep Python's class, name and words
+  (`redis_client::py_error`, TLS in OpenSSL's words). queue.rs models Celery's result backend: SUBSCRIBE before each
+  publish, `_reconnect_pubsub` retried 20 times over about 19 s, UNSUBSCRIBE after (`queue/backend.rs`); check_queue.sh
+  compares 27 publish scenarios command by command. Left: Celery's backend is per thread, Rust's per process. REDIS_TLS without a CA file: startup.py's
   ConfigurationError stops Python and therefore the front door; no Rust check yet (lift item). Checks: check_redis_pool.sh,
   check_redis_tls.sh (10 + 16 phases, 3 startups), check_redis_compose.py with the parse and composition tables in
   redis_client/tests.rs (1218 combinations). Left: a server's close seen through the connection task, whole-reply timeouts,
