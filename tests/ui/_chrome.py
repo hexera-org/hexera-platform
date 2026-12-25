@@ -140,7 +140,10 @@ class Browser:
             remaining = deadline - time.time()
             if remaining <= 0:
                 raise BrowserError(f"{method} did not answer within {timeout}s")
-            frame = json.loads(self._ws.recv(timeout=remaining))
+            try:
+                frame = json.loads(self._ws.recv(timeout=remaining))
+            except TimeoutError:      # the socket's own name for the same silence: wait_for retries a BrowserError
+                raise BrowserError(f"{method} did not answer within {timeout}s") from None
             if frame.get("id") == msg["id"]:
                 if "error" in frame:
                     raise BrowserError(f"{method}: {frame['error']}")
