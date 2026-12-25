@@ -712,7 +712,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (388 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (390 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -870,6 +870,8 @@ Every supported setting (388 entries). `template` settings are the ones `.env.ex
 | `CRS_FORCE_FAIL` | internal | app |  |
 | `CRS_HEARTBEAT_S` | internal | app |  |
 | `CRS_PANEL_DIAGNOSTICS` | internal | app |  |
+| `CRS_PRODUCT_MESH_THREADS` | internal | app |  |
+| `CRS_PRODUCT_TIMEOUT_S` | internal | app |  |
 | `CRS_SEARCH_WALL_S` | internal | app |  |
 | `CRS_TARGET_MESHER` | internal | app |  |
 | `CRS_V4_EARLY_STOP` | internal | app |  |
