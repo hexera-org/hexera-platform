@@ -384,8 +384,35 @@ log "password secret ${DB_PASSWORD_SECRET}  (${SECRET_DISPOSITION} - name only; 
 # --reserved-ip-range is deliberately not passed: with private service access, servicenetworking
 # allocates out of whichever range the connection already carries. Naming one here would fail the
 # day a project's connection carries a different range than this script assumes.
+#
+# AUTH AND IN-TRANSIT ENCRYPTION (pen test B-08) follow the same REDIS_PASSWORD_SECRET / REDIS_TLS
+# the runtimes read. A NEW instance is created with whichever is stated. An EXISTING one is never
+# changed here: Memorystore can only turn in-transit encryption on when an instance is CREATED, and
+# turning AUTH on while clients connect without the string drops them at their next reconnect - both
+# are owner steps with a window (deploy/gcp/runbooks/redis-auth-tls.md). What this does instead is
+# refuse a deployment that would dial an existing instance in a mode it does not serve.
+_redis_tls=false
+case "$(printf '%s' "${REDIS_TLS:-false}" | tr '[:upper:]' '[:lower:]')" in true|1|yes|on) _redis_tls=true ;; esac
+REDIS_SECURITY_FLAGS=()
+[ "${_redis_tls}" = false ] || REDIS_SECURITY_FLAGS+=(--transit-encryption-mode=server-authentication)
+[ -z "${REDIS_PASSWORD_SECRET:-}" ] || REDIS_SECURITY_FLAGS+=(--enable-auth)
 if gc redis instances describe "${REDIS_INSTANCE}" --region "${GCP_REGION}" >/dev/null 2>&1; then
   REDIS_DISPOSITION=reused
+  IFS='|' read -r REDIS_AUTH_NOW REDIS_TRANSIT_NOW <<<"$(gc redis instances describe "${REDIS_INSTANCE}" \
+    --region "${GCP_REGION}" --format='value[separator="|"](authEnabled,transitEncryptionMode)')"
+  if [ "${_redis_tls}" = true ] && [ "${REDIS_TRANSIT_NOW}" != "SERVER_AUTHENTICATION" ]; then
+    die "REDIS_TLS is on but ${REDIS_INSTANCE} has transitEncryptionMode=${REDIS_TRANSIT_NOW:-DISABLED}, and
+   Memorystore cannot enable it on an existing instance. Every runtime would fail its TLS handshake.
+   Create a new instance with it (deploy/gcp/runbooks/redis-auth-tls.md) and point REDIS_INSTANCE at it."
+  fi
+  if [ -z "${REDIS_PASSWORD_SECRET:-}" ] && [ "${REDIS_AUTH_NOW}" = "True" ]; then
+    die "${REDIS_INSTANCE} has AUTH enabled but this deployment names no REDIS_PASSWORD_SECRET, so no
+   runtime would send the AUTH string. Set REDIS_PASSWORD_SECRET to the container holding it."
+  fi
+  if [ -n "${REDIS_PASSWORD_SECRET:-}" ] && [ "${REDIS_AUTH_NOW}" != "True" ]; then
+    warn "REDIS_PASSWORD_SECRET is set but ${REDIS_INSTANCE} has AUTH off. Clients send AUTH to a server
+       without a password and Redis 6+ refuses it, so enable AUTH first (runbook step A2)."
+  fi
   IFS='|' read -r REDIS_TIER_NOW REDIS_CONNECT_MODE <<<"$(gc redis instances describe "${REDIS_INSTANCE}" \
     --region "${GCP_REGION}" --format='value[separator="|"](tier,connectMode)')"
   log "redis           ${REDIS_INSTANCE}  ${REDIS_TIER_NOW}  (reused - untouched)"
@@ -404,6 +431,7 @@ else
     --size "${REDIS_SIZE_GB}" \
     --redis-version "$(printf '%s' "${REDIS_VERSION}" | tr '[:upper:]' '[:lower:]')" \
     --display-name "Hexera broker (${DEPLOYMENT_ID})" \
+    ${REDIS_SECURITY_FLAGS[@]+"${REDIS_SECURITY_FLAGS[@]}"} \
     --labels "app=hexera,deployment-id=${DEPLOYMENT_ID},managed-by=deploy"
   log "redis           ${REDIS_INSTANCE}  ${REDIS_TIER_FLAG}  (created)"
 fi
@@ -419,8 +447,8 @@ REDIS_URL="redis://${REDIS_HOST}:${REDIS_PORT}/${REDIS_DB_INDEX}"
 # 6) hand the resolved addresses to the stages that follow.
 #
 # These are ADDRESSES and NAMES, never credentials: POSTGRES_PASSWORD_SECRET is a Secret Manager
-# container name and REDIS_URL carries no AUTH string, because Memorystore AUTH is not enabled here
-# (it would be a second credential, and the broker is only reachable from inside the VPC).
+# container name and REDIS_URL carries no AUTH string: when AUTH is on, the string lives in Secret
+# Manager under REDIS_PASSWORD_SECRET and reaches each runtime as REDIS_PASSWORD (pen test B-08).
 # devtools/quality/check_deploy_secrets.py enforces that rule over this exact file.
 ENV_TARGET="${DEPLOY_ENV_FILE:-${DEPLOY_DIR}/generated.env}"
 python3 - "${ENV_TARGET}" \

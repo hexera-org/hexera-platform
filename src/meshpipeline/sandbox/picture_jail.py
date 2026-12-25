@@ -216,23 +216,24 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
         if proc.returncode == JAIL_FAILED:
             return Run(False, printed="", error="the picture jail could not be applied on this machine: nothing ran",
                        seconds=time.monotonic() - t0)
-        res_file = work / "result.json"
-        result = json.loads(res_file.read_text(encoding="utf-8")) if res_file.is_file() else {}
+        # The child could rearrange work/ and out/: read back only regular files reached without a link.
+        res_file = _plain_file(work, "result.json")
+        result = json.loads(res_file.read_text(encoding="utf-8")) if res_file is not None else {}
         if proc.returncode != 0 or not result:
             why = _signal_words(proc.returncode) or (se or b"").decode("utf-8", "replace")[-1500:]
             return Run(False, printed=printed, error=f"the code stopped: {why}".strip(), jailed=True,
                        seconds=time.monotonic() - t0)
         if mesh_to is not None:
-            made = out / "mesh.npz"
-            if not result.get("error") and made.is_file():
+            made = _plain_file(out, "mesh.npz")
+            if not result.get("error") and made is not None:
                 shutil.move(str(made), str(mesh_to))
                 return Run(True, [], printed, "", time.monotonic() - t0, True)
             return Run(False, [], printed, str(result.get("error") or "it made no mesh"), time.monotonic() - t0, True)
         pics = []
         for name in result.get("saved") or []:
-            p = out / Path(str(name)).name
-            if p.is_file() and p.stat().st_size <= limits.picture_bytes:
-                body = p.read_bytes()
+            pic = _plain_file(out, Path(str(name)).name)
+            if pic is not None and pic.stat().st_size <= limits.picture_bytes:
+                body = pic.read_bytes()
                 if body.startswith(PNG):
                     pics.append(body)
         return Run(not result.get("error") and bool(pics), pics[: limits.pictures], printed,
@@ -240,6 +241,14 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
                    time.monotonic() - t0, True)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def _plain_file(folder: Path, name: str) -> Path | None:
+    # A regular file `name` directly in `folder`, where neither is a symlink - else None.
+    p = folder / name
+    if folder.is_symlink() or p.is_symlink() or not p.is_file():
+        return None
+    return p
 
 
 def _signal_words(rc: int | None) -> str:

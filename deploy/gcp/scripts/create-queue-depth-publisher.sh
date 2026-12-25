@@ -152,6 +152,32 @@ export VPC_SUBNET="${VPC_SUBNET:-default}"
 rendered="$(render_manifest "${DEPLOY_DIR}/cloud-run/queue-depth-job.yaml")"
 gc run jobs replace "${rendered}" --region "${GCP_REGION}"
 
+# 3b) REDIS AUTH AND TLS (pen test B-08), layered onto the job the manifest just declared. Empty by
+#     default - then nothing below runs and the job is exactly the manifest. When stated, the AUTH
+#     string is a secret reference and the server CA a mounted file, as on the API, and the
+#     publisher reads the same three settings the application does (queue_depth_publisher.py
+#     _redis_client). The manifest is not templated with them because `replace` is declarative and
+#     the update below is idempotent; an execution that starts in the seconds between the two runs
+#     without them and fails once, which the next scheduled tick replaces.
+redis_runtime_wiring
+for secret_name in ${REDIS_RUNTIME_SECRET_NAMES[@]+"${REDIS_RUNTIME_SECRET_NAMES[@]}"}; do
+  if grant_secret_accessor "${secret_name}" "${QD_SA_EMAIL}"; then
+    log "secret/${secret_name} += roles/secretmanager.secretAccessor -> ${QD_SA_EMAIL}"
+  else
+    warn "could not set IAM on secret ${secret_name}; the smoke run below fails if it is missing:
+         gcloud secrets add-iam-policy-binding ${secret_name} --project ${GCP_PROJECT_ID} \\
+           --member serviceAccount:${QD_SA_EMAIL} --role roles/secretmanager.secretAccessor"
+  fi
+done
+if [ ${#REDIS_RUNTIME_SECRETS[@]} -gt 0 ]; then
+  _qd_update=(--update-secrets "$(IFS=','; printf '%s' "${REDIS_RUNTIME_SECRETS[*]}")")
+  [ ${#REDIS_RUNTIME_ENV[@]} -eq 0 ] \
+    || _qd_update+=(--update-env-vars "$(IFS=','; printf '%s' "${REDIS_RUNTIME_ENV[*]}")")
+  gc run jobs update "${QD_JOB}" --region "${GCP_REGION}" "${_qd_update[@]}" >/dev/null \
+    || die "could not give ${QD_JOB} the Redis AUTH/TLS settings; the publisher cannot reach the broker without them"
+  log "job/${QD_JOB} += Redis AUTH/TLS (${REDIS_RUNTIME_SECRET_NAMES[*]})"
+fi
+
 # 4) the right to execute it, scoped to this job rather than granted project-wide.
 gc run jobs add-iam-policy-binding "${QD_JOB}" --region "${GCP_REGION}" \
   --member "serviceAccount:${QD_SA_EMAIL}" --role roles/run.invoker >/dev/null

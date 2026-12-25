@@ -25,7 +25,22 @@ if "prometheus_fastapi_instrumentator" not in sys.modules:
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import meshpipeline.runtime.api_server as srv  # noqa: E402  (the real probe)
+# IMPORTING THE API ENTRY POINT COMPOSES THE PROCESS: api_server calls install_adapters() at import, binding the real
+# model router, Redis-backed admission and the Cloud Run mesh executor into process-wide ports - and this import runs at
+# COLLECTION, so it did that for every test in whichever shard held this file, before any of them ran (the shell tests
+# then fell through to a solid mesh: #677, #679). The probe is what is under test here, so it is imported with
+# composition switched off, and the app hooks the import sets (the startup validator, the probe) are put back.
+from meshpipeline.api import app as _app_module  # noqa: E402
+from meshpipeline.runtime import composition as _composition  # noqa: E402
+
+_install, _validator = _composition.install_adapters, _app_module._startup_validator
+_composition.install_adapters = lambda: None
+try:
+    import meshpipeline.runtime.api_server as srv  # noqa: E402  (the real probe)
+finally:
+    _composition.install_adapters = _install
+    _app_module.set_startup_validator(_validator)
+    _app_module.set_readiness_probe(None)
 from meshpipeline.api.app import app, set_readiness_probe  # noqa: E402  (the real route)
 from meshpipeline.contracts import object_storage  # noqa: E402
 

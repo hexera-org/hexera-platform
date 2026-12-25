@@ -80,6 +80,17 @@ def web_search(query: str, job_id: str = "") -> dict:
         logger.warning("Builder web_search tool failed: %s", exc)
         return {"error": f"web_search failed: {exc}"}
 
+def _kill_group(pid: int | None) -> None:
+    if pid is None:
+        return
+    import os as _os
+    import signal as _signal
+    try:
+        _os.killpg(pid, _signal.SIGKILL)
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
 def run_python(workspace: Path, code: str) -> dict:
     # Model-authored code. Defence in DEPTH:
     #   1. static scan rejects obvious network/subprocess/dynamic-import/env attempts;
@@ -95,13 +106,22 @@ def run_python(workspace: Path, code: str) -> dict:
                 "local numeric computation only - no network I/O, no subprocess, and "
                 "no reading process environment variables.")}
     from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
-    from meshpipeline.sandbox.sandbox_exec import jail_preexec, seccomp_supported
-    if polcfg.RUN_PYTHON_REQUIRE_SANDBOX and not seccomp_supported():
-        return {"error": ("run_python sandbox unavailable on this host (seccomp could "
-                          "not be initialised) and RUN_PYTHON_REQUIRE_SANDBOX is on - "
-                          "refusing to run un-jailed model code.")}
+    from meshpipeline.sandbox.sandbox_exec import jail_preexec, landlock_supported, seccomp_supported
+    # BOTH CONTROLS OR NOTHING (pen test F-01): the network block AND filesystem confinement.
+    _missing = [name for name, ok in (("seccomp", seccomp_supported()),
+                                      ("landlock", landlock_supported())) if not ok]
+    if _missing:
+        if polcfg.RUN_PYTHON_REQUIRE_SANDBOX:
+            logger.error("run_python refused: sandbox control(s) unavailable on this host: %s",
+                         ", ".join(_missing))
+            return {"error": (f"run_python sandbox unavailable on this host ({', '.join(_missing)} "
+                              "could not be initialised) and RUN_PYTHON_REQUIRE_SANDBOX is on - "
+                              "refusing to run un-jailed model code.")}
+        logger.warning("run_python: running with a DEGRADED jail (missing: %s) because "
+                       "RUN_PYTHON_REQUIRE_SANDBOX is off", ", ".join(_missing))
     import os as _os
     _ws_fd = None
+    _proc_pid = None
     # PROTECTED-FILE INTEGRITY: the jail confines the child to the workspace (rw), so the snippet
     # *could* open/rename/delete an application-authored context file (request.txt, the patch
     # contract, …). Landlock grants can't carve a read-only hole under a read-write root, so we
@@ -115,8 +135,9 @@ def run_python(workspace: Path, code: str) -> dict:
         except OSError:
             _snap[_rel] = None
     try:
-        f = workspace / ".builder_calc.py"
-        f.write_text(code, encoding="utf-8")
+        # The script goes to the jailed child on STDIN - never staged as a file. The workspace is
+        # writable by the child, so any file the unjailed parent wrote there could have been swapped
+        # for a symlink by an earlier run and the write would land outside the jail.
         # O_PATH dir fd → Landlock confines the child to THIS workspace (rw) + RO
         # system paths, so it can't read sibling job workspaces.
         try:
@@ -124,22 +145,39 @@ def run_python(workspace: Path, code: str) -> dict:
             _ws_fd = _os.open(str(workspace), _o_path | _os.O_CLOEXEC | _os.O_DIRECTORY)
         except OSError:
             _ws_fd = None
-        proc = subprocess.run(
-            ["python3", str(f)], cwd=str(workspace),
-            capture_output=True, text=True, timeout=15,
+        if _ws_fd is None and polcfg.RUN_PYTHON_REQUIRE_SANDBOX:
+            logger.error("run_python refused: the workspace could not be opened for Landlock")
+            return {"error": ("run_python could not confine itself to the job workspace and "
+                              "RUN_PYTHON_REQUIRE_SANDBOX is on - refusing to run un-jailed model code.")}
+        proc = subprocess.Popen(
+            ["python3", "-"], cwd=str(workspace),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             env=scrubbed_subprocess_env(),
+            # Own process group, so anything the snippet forked is killed in `finally` and cannot
+            # outlive the call to race later parent-side writes into the workspace.
+            start_new_session=True,
             preexec_fn=jail_preexec(require_seccomp=polcfg.RUN_PYTHON_REQUIRE_SANDBOX,
+                                    require_landlock=polcfg.RUN_PYTHON_REQUIRE_SANDBOX,
                                     workspace_fd=_ws_fd),
         )
+        _proc_pid = proc.pid
+        try:
+            _out, _err = proc.communicate(input=code, timeout=15)
+        except subprocess.TimeoutExpired:
+            _kill_group(_proc_pid)
+            proc.communicate()
+            raise
+        # Reap anything the snippet left running BEFORE the parent touches the workspace again.
+        _kill_group(_proc_pid)
         _reverted = _restore_protected(workspace, _snap)
         if _reverted:
             return {"error": ("run_python attempted to modify application-authored, approved context "
                               f"file(s) {sorted(_reverted)} - the change was REVERTED. Those files are "
                               "immutable; write derived content to a different filename."),
-                    "stdout": (proc.stdout or "")[-1000:]}
+                    "stdout": (_out or "")[-1000:]}
         return {
-            "stdout": (proc.stdout or "")[-4000:],
-            "stderr": (proc.stderr or "")[-1500:],
+            "stdout": (_out or "")[-4000:],
+            "stderr": (_err or "")[-1500:],
             "exit_code": proc.returncode,
             "guidance": "" if proc.returncode == 0 else "Python raised an error - fix the snippet and retry.",
         }
@@ -150,6 +188,7 @@ def run_python(workspace: Path, code: str) -> dict:
     finally:
         # ALWAYS restore protected context, even on timeout/crash - a mutation must never persist
         # into the next tool call. Idempotent: a no-op if the normal path already restored.
+        _kill_group(_proc_pid)
         _restore_protected(workspace, _snap)
         if _ws_fd is not None:
             try: _os.close(_ws_fd)

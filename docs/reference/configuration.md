@@ -217,7 +217,9 @@ The pool is per process, so the fleet's peak demand is a fan-out sum, not a sing
 | Key | Default | Notes |
 |---|---|---|
 | `REDIS_URL` | `redis://localhost:6379/0` | the stack overrides this to `redis:6379` |
-| `REDIS_PASSWORD` | *(blank)* | **Secret.** Set in production and use a credentialed URL |
+| `REDIS_PASSWORD` | *(blank)* | **Secret.** The AUTH password; hosted, injected from Secret Manager and never put in `REDIS_URL` |
+| `REDIS_TLS` | `false` | Dial `rediss://`, verified against `REDIS_TLS_CA_CERT_FILE` (Memorystore in-transit encryption, port 6378) |
+| `REDIS_TLS_CA_CERT_FILE` | *(blank)* | PEM of the instance's server CA; required when `REDIS_TLS` is true |
 
 ### Object storage
 
@@ -704,7 +706,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (384 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (387 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -758,7 +760,10 @@ Every supported setting (384 entries). `template` settings are the ones `.env.ex
 | `POSTGRES_PORT` | template | app |  |
 | `POSTGRES_USER` | template | app |  |
 | `REDIS_KEY_PREFIX` | template | app |  |
-| `REDIS_PASSWORD` | template | compose | yes |
+| `REDIS_PASSWORD` | template | app | yes |
+| `REDIS_TLS` | template | app |  |
+| `REDIS_TLS_CA_CERT_FILE` | template | app |  |
+| `REDIS_TLS_CHECK_HOSTNAME` | internal | app |  |
 | `REDIS_URL` | template | app |  |
 | `MINIO_ACCESS_KEY` | template | app |  |
 | `MINIO_BUCKET` | template | app |  |

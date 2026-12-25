@@ -127,8 +127,8 @@ info "Workload identity federation for ${GITHUB_REPOSITORY} -> ${GCP_PROJECT_ID}
 log "pool ${WIF_POOL} / provider ${WIF_PROVIDER} / deployer ${DEPLOYER_SA_EMAIL}"
 
 confirm "This grants ${GITHUB_REPOSITORY} the right to deploy to ${GCP_PROJECT_ID} as
-  ${DEPLOYER_SA_EMAIL} (run.admin, artifactregistry.writer, iam.serviceAccountUser,
-  compute.instanceAdmin). No other repository is accepted."
+  ${DEPLOYER_SA_EMAIL} (run.admin, artifactregistry.writer, compute.instanceAdmin, and actAs
+  on this deployment's runtime identities only). No other repository is accepted."
 
 # The federation APIs. sts.googleapis.com is the one that performs the token exchange and it is
 # NOT in enable-apis.sh's list - that list is what every deployment needs, and a deployment driven
@@ -329,7 +329,9 @@ fi
 DEPLOYER_ROLES=(
   roles/run.admin                        # the mesh, migrate and queue-depth jobs, and the API service
   roles/artifactregistry.writer          # release-publish pushes the images validation proved
-  roles/iam.serviceAccountUser           # actAs the runtime identities those workloads run as
+  # NOT roles/iam.serviceAccountUser. Project-wide it is actAs on EVERY account in the project -
+  # firebase-adminsdk and the admin console's included - so a compromised run could deploy a
+  # workload as any of them (pen test B-02). actAs is granted per runtime identity in step 4b.
   roles/compute.instanceAdmin.v1         # the worker MIG and the autoscaling policy that scales it
   roles/compute.networkAdmin             # the private-services range the data tier is addressed from
   # The EDGE (stage 18): the global address, the two serverless NEGs, the two backend services,
@@ -418,6 +420,11 @@ if [ "${PERSONAL_ENV_HOST:-0}" = "1" ]; then
   DEPLOYER_ROLES+=(
     "projects/${GCP_PROJECT_ID}/roles/${IDENTITY_ROLE_ID}"   # create the slug's runtime identities, nothing more
     roles/storage.hmacKeyAdmin                               # that slug's object-store key, minted once and adopted after
+    # PROJECT-WIDE actAs, on the host only. Each slug's identities are created BY the deploy, and
+    # the deployer cannot set an identity's own IAM policy (that is the escalation the custom role
+    # above exists to avoid) - so a per-identity grant could never be made for them. On the host
+    # this stays project-wide; everywhere else step 4b grants it per identity.
+    roles/iam.serviceAccountUser                             # actAs the identities the deploy just created
   )
 fi
 
@@ -451,6 +458,53 @@ for role in "${DEPLOYER_ROLES[@]}"; do
   log "project += ${role} -> ${DEPLOYER_SA_EMAIL}"
 done
 
+# 4b) actAs, PER RUNTIME IDENTITY (pen test B-02). Deploying a Cloud Run service or job, a
+#     scheduler job with an OAuth identity, or an instance template that runs as an account needs
+#     iam.serviceAccounts.actAs on THAT account - and on nothing else. So roles/iam.serviceAccountUser
+#     is bound on each identity this deployment runs workloads as, rather than on the project:
+#       <id>-api          the API service and the maintenance and meter sweeps
+#       <id>-console      the console
+#       <id>-admin        the admin console and the outreach job
+#       <id>-mesh         the mesh job
+#       <id>-migrate      the schema migration job
+#       <id>-queue-depth  the queue-depth publisher
+#       <id>-worker       the worker fleet (deploy/gcp/runbooks/worker-identity.md)
+#     Not the default compute account, not firebase-adminsdk, not the deployer itself. During a
+#     move of a fleet off the default compute account, add it to ACTAS_SERVICE_ACCOUNTS until the
+#     old template is retired (the rollback builds a template that runs as it).
+#
+#     ACTAS_SERVICE_ACCOUNTS (space-separated ids or emails) overrides the derived list. An identity
+#     that does not exist yet is reported with its command and skipped: the binding lives on the
+#     identity, so it can only be made once the identity exists.
+if [ "${PERSONAL_ENV_HOST:-0}" != "1" ]; then
+  ACTAS_SERVICE_ACCOUNTS="${ACTAS_SERVICE_ACCOUNTS:-}"
+  if [ -z "${ACTAS_SERVICE_ACCOUNTS}" ]; then
+    [ -n "${DEPLOYMENT_ID:-}" ] || die "DEPLOYMENT_ID is unset, so the runtime identities the deployer may act as cannot
+   be derived. Name the deployment (DEPLOYMENT_ID=prod) or list them (ACTAS_SERVICE_ACCOUNTS='prod-api prod-mesh ...')."
+    for _suffix in api console admin mesh migrate queue-depth worker; do
+      ACTAS_SERVICE_ACCOUNTS="${ACTAS_SERVICE_ACCOUNTS} ${DEPLOYMENT_ID}-${_suffix}"
+    done
+  fi
+  info "actAs for ${DEPLOYER_SA_EMAIL}, per runtime identity"
+  for _sa in ${ACTAS_SERVICE_ACCOUNTS}; do
+    case "${_sa}" in
+      *@*) _sa_email="${_sa}" ;;
+      *)   _sa_email="${_sa}@${GCP_PROJECT_ID}.iam.gserviceaccount.com" ;;
+    esac
+    if ! gc iam service-accounts describe "${_sa_email}" >/dev/null 2>&1; then
+      warn "${_sa_email} does not exist - no actAs granted on it. Once it is created:
+         gcloud iam service-accounts add-iam-policy-binding ${_sa_email} --project ${GCP_PROJECT_ID} \\
+           --member serviceAccount:${DEPLOYER_SA_EMAIL} --role roles/iam.serviceAccountUser"
+      continue
+    fi
+    gc iam service-accounts add-iam-policy-binding "${_sa_email}" \
+      --member "serviceAccount:${DEPLOYER_SA_EMAIL}" \
+      --role roles/iam.serviceAccountUser --condition=None >/dev/null \
+      || die "could not grant actAs on ${_sa_email} to ${DEPLOYER_SA_EMAIL} - this needs iam.serviceAccounts.setIamPolicy (an owner's act)"
+    log "serviceAccount/${_sa_email%%@*} += roles/iam.serviceAccountUser -> ${DEPLOYER_SA_EMAIL}"
+  done
+fi
+
 # What the deployer holds BEYOND those four. Reported, never removed: revoking a binding an
 # operator added deliberately is not this script's decision, and a silent revocation during a
 # reconcile is how a deploy breaks at 2am. hexera-dev's deployer was made by hand, so this is the
@@ -483,6 +537,15 @@ if [ -n "${EXTRA_ROLES}" ]; then
     warn "roles/secretmanager.admin is among them, and it DEFEATS ${SECRET_ROLE_ID}:
          gcloud projects remove-iam-policy-binding ${GCP_PROJECT_ID} \\
            --member serviceAccount:${DEPLOYER_SA_EMAIL} --role roles/secretmanager.admin"
+  fi
+  # The same for project-wide actAs: while it stays bound, step 4b's per-identity grants narrow
+  # nothing, and the deployer can still run a workload as any account in the project.
+  if printf '%s\n' "${EXTRA_ROLES}" | grep -qx roles/iam.serviceAccountUser; then
+    warn "roles/iam.serviceAccountUser is bound PROJECT-WIDE, which is actAs on every account here and
+       makes the per-identity grants above decorative. Once a release has passed on them
+       (deploy/gcp/runbooks/deployer-least-privilege.md):
+         gcloud projects remove-iam-policy-binding ${GCP_PROJECT_ID} \\
+           --member serviceAccount:${DEPLOYER_SA_EMAIL} --role roles/iam.serviceAccountUser --condition=None"
   fi
 fi
 

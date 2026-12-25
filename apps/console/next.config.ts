@@ -3,10 +3,19 @@ import { fileURLToPath } from "node:url";
 
 import type { NextConfig } from "next";
 
+import { STATIC_SECURITY_HEADERS } from "./src/lib/security/csp";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@hexera/api-client"],
+  // Pen test C-04: do not announce the framework on every response.
+  poweredByHeader: false,
+  // Pen test C-01/C-02/C-03: HSTS, nosniff, no framing, referrer and permissions policy on every response, static
+  // files included. The page's full CSP is per request (it carries a nonce) and comes from src/proxy.ts.
+  headers() {
+    return Promise.resolve([{ headers: [...STATIC_SECURITY_HEADERS], source: "/:path*" }]);
+  },
   // The console has two surfaces: /runs for the work and /settings/billing for the money. These
   // retired routes all showed a slice of one or the other; query strings ride along, so a saved
   // /usage?cursor= link still lands on the same ledger page. 307, not 308 - the map may move again.

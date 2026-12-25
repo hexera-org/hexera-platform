@@ -151,10 +151,50 @@ def _restore_protected(workspace: Path, snap: dict) -> set:
                 if _pp.exists() or _pp.is_symlink():
                     _pp.unlink()
             else:
-                if _pp.is_symlink():           # a symlink planted over the path - remove, rewrite real bytes
-                    _pp.unlink()
-                _pp.parent.mkdir(parents=True, exist_ok=True)
-                _pp.write_bytes(_orig)
+                _write_inside(workspace, _rel, _orig)
         except OSError:
             pass
     return reverted
+
+
+def _plain_file_inside(root: Path, rel: str) -> Path | None:
+    # `rel` under `root` as a regular file reached WITHOUT any symlink (on the file or a parent), else
+    # None. For the unjailed parent reading what a jailed child could have rearranged.
+    cur = root
+    for part in Path(rel).parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return None
+    return cur if cur.is_file() else None
+
+
+def _open_inside(workspace: Path, rel: str):
+    # Open `rel` under `workspace` for writing without following any symlink the jailed child planted -
+    # on the file itself OR on a parent directory (e.g. `system` -> /elsewhere). A planted link is
+    # removed and replaced by a real directory/file, so the unjailed parent never writes outside.
+    import os as _os
+    cur = workspace
+    for part in Path(rel).parent.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            cur.unlink()
+        if not cur.is_dir():
+            cur.mkdir()
+    target = cur / Path(rel).name
+    if target.is_symlink():
+        target.unlink()
+    fd = _os.open(str(target), _os.O_WRONLY | _os.O_CREAT | _os.O_TRUNC | _os.O_NOFOLLOW, 0o644)
+    return _os.fdopen(fd, "wb")
+
+
+def _write_inside(workspace: Path, rel: str, data: bytes) -> None:
+    with _open_inside(workspace, rel) as fh:
+        fh.write(data)
+
+
+def _copy_inside(source: Path, workspace: Path, rel: str) -> None:
+    import os as _os
+    import shutil as _shutil
+    src_fd = _os.open(str(source), _os.O_RDONLY | _os.O_NOFOLLOW)
+    with _os.fdopen(src_fd, "rb") as src, _open_inside(workspace, rel) as dst:
+        _shutil.copyfileobj(src, dst, 1024 * 1024)

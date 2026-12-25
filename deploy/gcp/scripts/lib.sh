@@ -295,3 +295,43 @@ render_manifest() {
   envsubst < "${src}" > "${out}"
   printf '%s\n' "${out}"
 }
+
+# redis_runtime_wiring - Redis AUTH and in-transit encryption for a runtime (pen test B-08).
+#
+# Fills three arrays from the deployment env, all EMPTY by default, so a deployment that has not
+# turned either on is wired exactly as before:
+#   REDIS_RUNTIME_SECRETS       Cloud Run --set-secrets entries: REDIS_PASSWORD as an environment
+#                               reference, the server CA as a file mounted at REDIS_TLS_CA_MOUNT
+#   REDIS_RUNTIME_SECRET_NAMES  the Secret Manager containers those name, for the accessor grant
+#   REDIS_RUNTIME_ENV           KEY=VALUE settings: REDIS_TLS and REDIS_TLS_CA_CERT_FILE
+#
+# The inputs are NAMES, never values: REDIS_PASSWORD_SECRET names the container holding the
+# Memorystore AUTH string, REDIS_TLS_CA_SECRET the one holding the instance's server CA PEM.
+# REDIS_URL stays host:port only (each stage refuses a credentialed one), so the password is never
+# in a spec, in instance metadata or in the worker env object.
+REDIS_TLS_CA_MOUNT="/etc/hexera/redis-ca/ca.pem"
+redis_runtime_wiring() {
+  REDIS_RUNTIME_SECRETS=()
+  REDIS_RUNTIME_SECRET_NAMES=()
+  REDIS_RUNTIME_ENV=()
+  if [ -n "${REDIS_PASSWORD_SECRET:-}" ]; then
+    REDIS_RUNTIME_SECRETS+=("REDIS_PASSWORD=${REDIS_PASSWORD_SECRET}:latest")
+    REDIS_RUNTIME_SECRET_NAMES+=("${REDIS_PASSWORD_SECRET}")
+  fi
+  case "$(printf '%s' "${REDIS_TLS:-false}" | tr '[:upper:]' '[:lower:]')" in
+    true|1|yes|on)
+      [ -n "${REDIS_TLS_CA_SECRET:-}" ] || die "REDIS_TLS is on but REDIS_TLS_CA_SECRET is unset. A TLS client that
+   cannot verify the server is refused at startup; name the Secret Manager container holding the
+   instance's server CA (deploy/gcp/runbooks/redis-auth-tls.md)."
+      case "${REDIS_URL:-}" in
+        redis://*|rediss://*) ;;
+        *) die "REDIS_TLS is on but REDIS_URL '${REDIS_URL:-}' is not a redis:// or rediss:// address" ;;
+      esac
+      REDIS_RUNTIME_SECRETS+=("${REDIS_TLS_CA_MOUNT}=${REDIS_TLS_CA_SECRET}:latest")
+      REDIS_RUNTIME_SECRET_NAMES+=("${REDIS_TLS_CA_SECRET}")
+      REDIS_RUNTIME_ENV+=("REDIS_TLS=true" "REDIS_TLS_CA_CERT_FILE=${REDIS_TLS_CA_MOUNT}")
+      ;;
+    false|0|no|off|"") ;;
+    *) die "REDIS_TLS must be true or false, got '${REDIS_TLS}'" ;;
+  esac
+}
