@@ -23,6 +23,10 @@
 # (envelope as kombu writes it, its random ids blanked, the body decoded), the conversation's line of turns, and how
 # many times the request was counted (the rate-limit counts' change, the minute aside: a count given back on a hand-over
 # must be the one taken, with no X-Forwarded-For, so by the connection's address).
+# A share of the parts (MARKED, default 0.25) names faces or openings whose values a stored document holds and serde
+# cannot (ints past 64 bits, dicts that read like one of the store's markers) or saferepr cuts (names past its 1024
+# characters): the turn nobody typed after a route set carries them in its named faces and its flow (queue.rs writes
+# them as Celery does). Tallied: the talk messages Rust queued holding each.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -115,6 +119,34 @@ KEYS = ["t-5d1c2e", "t-9a07bf", "t-c3e441", "t-0f0f0f", "k1", "k2"]
 UNIT_MM, UNIT_BAD = "0a61e000-0000-4000-8000-0000000000b1", "0a61e000-0000-4000-8000-000000000002"
 print(f"drawing from {len(SESSIONS)} sessions, {len(CONVERSATIONS)} conversations, {len(SLOTS)} slots, "
       f"{len(UNASKED)} unasked slots, {len(TURNS)} turn records")
+
+
+#: openings and named faces holding what a stored document holds and serde cannot, or what saferepr cuts (MARKED)
+MARKED_PATCHES = [
+    [{"name": "inlet", "type": "inlet", "q": 10 ** 22, "m": {"$int": "5"}},
+     {"name": "outlet", "type": "outlet", "area": -98765432109876543210}, {"$utf16": [104]}, {"$object": {"a": 1}}],
+    [{"name": 12345678901234567890123, "type": "fixed"}, {"name": {"$int": "7"}, "type": {"$num": "NaN"}},
+     {"name": "Top", "role": "load", "at": [2 ** 64, 1.5]}],
+    [{"name": "Bolt holes " * 120, "type": "fixed"}, {"name": "Top", "role": "load"}],
+    [{"name": "x" * 1500, "type": "inlet"}, {"name": "\U0001f600" * 1100, "type": "outlet"}],
+    [{"name": "W\u00e4rme \U0001f600", "type": {"$int": "1"}, "big": 2 ** 70}, {"$int": "9"},
+     {"name": "Base", "type": "fixed", "deep": {"a": {"b": {"c": 10 ** 30}}}}]]
+
+
+def marked_talk(talks):
+    """What the talk messages queued hold: an int past 64 bits, a dict that reads like a marker (their body), a
+    kwargsrepr saferepr cut."""
+    out = []
+    for text, body in talks:
+        big = []
+        json.loads(body, parse_int=lambda d: big.append(abs(int(d)) >= 2 ** 63) or int(d))
+        if any(big):
+            out.append("an int past 64 bits")
+        if re.search(r'"\$(int|utf16|object|num|codepoints)"', body):
+            out.append("a dict like a marker")
+        if ", ..." in json.loads(text)["headers"]["kwargsrepr"]:
+            out.append("kwargsrepr cut")
+    return out
 
 
 def moved(v, now, then=THEN):
@@ -255,7 +287,12 @@ async def side(db, port, sid, canon, path):
         return got, None, None, None, None, None, changed
     row = await db.fetchrow("SELECT messages::text AS m, dimensionality AS d FROM chat_sessions WHERE id = $1",
                             uuid.UUID(canon))
-    objs = {blank(k): blank((v or b"").decode("utf-8", "replace")) for k, v in records_of(canon).items()}
+    # records whose names differ only in a fresh turn key blank to one name: all of them are kept, in sorted order (one
+    # left out by the collision would hide a write, and which one wins would follow the random keys' order)
+    grouped = {}
+    for k, v in records_of(canon).items():
+        grouped.setdefault(blank(k), []).append(blank((v or b"").decode("utf-8", "replace")))
+    objs = {k: " | ".join(sorted(vs)) for k, vs in grouped.items()}
     return got, row["m"], card_kept(canon), objs, row["d"], (talks(canon), other_queues()), changed
 
 
@@ -279,6 +316,8 @@ def ask(port, sid, path="history/{sid}"):
 async def seed(db, sid):
     now = time.time()
     s = r.choice(SESSIONS)
+    if r.random() < float(os.environ.get("MARKED", "0.25")):
+        s = {**s, "intake_patches": r.choice(MARKED_PATCHES)}
     talk = r.choice(CONVERSATIONS) if r.random() < 0.8 else []
     own = s.get("messages") if isinstance(s.get("messages"), list) else []
     msgs = own + [m for m in talk if r.random() < 0.85]
@@ -454,7 +493,7 @@ async def main():
         now = next((v for name, v in py[3].items() if name.endswith("/engineer/route_set.json")), "")
         if '"state": "asked"' in note.decode("utf-8", "replace") and '"state": "done"' in now:
             t[f"{who}: a route applied"] = t.get(f"{who}: a route applied", 0) + 1
-            if py[5] and py[5][0]:
+            if py[5] and py[5][0][0]:  # (talks queued, turns line), other queues: a talk was queued
                 t[f"{who}: a route applied, the turn nobody typed asked"] = \
                     t.get(f"{who}: a route applied, the turn nobody typed asked", 0) + 1
 
@@ -502,6 +541,9 @@ async def main():
             k = f"{who} answered {py[0][0]}"
             tally[k] = tally.get(k, 0) + 1
             route_tally(tally, who, py, note)
+            if py[0][0] == 200 and who == "Rust" and rs[5]:
+                for name in set(marked_talk(rs[5][0][0])):
+                    tally[f"talk: {name}"] = tally.get(f"talk: {name}", 0) + 1
             if py[0][0] == 200 and who == "Rust":
                 body = json.loads(py[0][2])
                 for name, on in (("kept a reply", py[1] != before), ("card", body.get("card")),
@@ -534,6 +576,9 @@ async def main():
             k2 = f"poll: {who} answered {py[0][0]} {body.get('status', '')}"
             ptally[k2] = ptally.get(k2, 0) + 1
             route_tally(ptally, "poll: " + who, py, note)
+            if who == "Rust" and py[0][0] == 200 and rs[5]:
+                for name in set(marked_talk(rs[5][0][0])):
+                    ptally[f"poll: talk: {name}"] = ptally.get(f"poll: talk: {name}", 0) + 1
             if who == "Rust" and body.get("followup") is not None:
                 ptally["poll: a follow-up"] = ptally.get("poll: a follow-up", 0) + 1
             if py != rs:

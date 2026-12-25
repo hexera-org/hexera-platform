@@ -189,8 +189,9 @@ cad 143k) stays Python by ADR-001.
 - Ports that write a float with `%g`/`format(x, "g")` (not `repr`) have not been audited against CPython at powers of
   two and ties; the repr writers were fixed 2026-12-24 (`py_compat::shortest_e`).
 - `rust/py-compat/target/` is tracked build output; untrack and ignore it (and `rust/face-map-read/target/`) at the lift.
-- opus_turn.rs `enqueue_talk`: drop its saferepr copy and the serde re-parse; publish `queue::message`'s envelope as is
-  (with talk kwargs holding half of a surrogate pair the re-parse fails).
+- queue.rs's publish retries only io/timeout/dropped/refused errors (3 tries). kombu 5.4 over Redis retries any connection
+  or channel error, a ResponseError such as READONLY or LOADING included, once after a reconnect; the comment at
+  queue.rs:163 is wrong for kombu with Redis.
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and
   generated inputs placed in its inputs.jsonl, which auto mode refused an agent; queue.rs is proven by check_queue.sh and
   unit tests against Celery's own output instead.

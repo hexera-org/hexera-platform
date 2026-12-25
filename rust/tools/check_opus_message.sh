@@ -42,6 +42,14 @@
 # with or without words, still queued or thinking, some kept in the conversation already, junk keys beside them), whose
 # ended replies are kept before the message (_keep_unasked_before). Tallied: rounds answered with a run going, a run
 # let go, a run that ended, and unasked replies kept.
+# A share of the sessions (MARKED, default 0.25) names faces or openings whose values a stored document holds and serde
+# cannot (ints past 64 bits, dicts that read like one of the store's markers) or saferepr cuts (names past its 1024
+# characters): Opus's talk task carries them in its named faces and its flow (queue.rs writes them as Celery does). A
+# share of the messages (HALVES, default 0.05) holds half of a surrogate pair, and a share of the rounds with faces
+# (PART_NAMES, default 0.3) names the parts the faces are on (the parts' own names in the face chips' labels: plain, past
+# 64 bits, like a marker, holding half of a surrogate pair). A share of the rounds at the plan step (FLOWS, default 0.05)
+# is a flow through the part with no plan's record yet (its record settled first: Python's).
+# Tallied: the talk messages Rust queued holding each.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -158,7 +166,21 @@ def gate():
     return {"approval": approval, **({"selection": {"engine": "gmsh"}} if r.random() < 0.3 else {})}
 
 
+#: openings and named faces holding what a stored document holds and serde cannot, or what saferepr cuts (MARKED)
+MARKED_PATCHES = [
+    [{"name": "inlet", "type": "inlet", "q": 10 ** 22, "m": {"$int": "5"}},
+     {"name": "outlet", "type": "outlet", "area": -98765432109876543210}, {"$utf16": [104]}, {"$object": {"a": 1}}],
+    [{"name": 12345678901234567890123, "type": "fixed"}, {"name": {"$int": "7"}, "type": {"$num": "NaN"}},
+     {"name": "Top", "role": "load", "at": [2 ** 64, 1.5]}],
+    [{"name": "Bolt holes " * 120, "type": "fixed"}, {"name": "Top", "role": "load"}],
+    [{"name": "x" * 1500, "type": "inlet"}, {"name": "\U0001f600" * 1100, "type": "outlet"}],
+    [{"name": "W\u00e4rme \U0001f600", "type": {"$int": "1"}, "big": 2 ** 70}, {"$int": "9"},
+     {"name": "Base", "type": "fixed", "deep": {"a": {"b": {"c": 10 ** 30}}}}]]
+
+
 def patches():
+    if r.random() < float(e.get("MARKED", "0.25")):
+        return r.choice(MARKED_PATCHES)
     return r.choice([None, [], [{"name": "Bolt holes", "type": "fixed"}, {"name": "Top", "role": "load"}],
                      [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"}],
                      [{"name": " Base ", "type": "fixed"}, {"name": "Base", "type": "load"}, "loose"]])
@@ -418,14 +440,21 @@ CONTEXTS = [{"build": 3, "step": "mesh"}, {"build": 3, "step": "mesh"},
             {"study": "\u2028line\u0085next ", "version": "v\u00a02"}]
 
 
+#: words holding half of a surrogate pair (HALVES), which json.loads reads and only an ASCII body can carry
+HALF_WORDS = ["a\udc80b", LONE, "\ud800 " * 600, "Bolt \udcff holes, 2 mm"]
+
+
 def body_of(sid, faces=None):
     words = r.choice(WORDS + ["x" * 1500, ("long words " * 120).strip(), "a\u0000b", "quote ' and \\ backslash"])
+    half = r.random() < float(e.get("HALVES", "0.05"))
+    if half:
+        words = r.choice(HALF_WORDS)
     b = {"session_id": sid, "content": words}
     if faces is not None:
         b["faces"] = faces
         if r.random() < 0.3:
             b["content"] = r.choice(["", " "])
-        return json.dumps(b, ensure_ascii=r.random() < 0.5).encode()
+        return json.dumps(b, ensure_ascii=half or r.random() < 0.5).encode()
     pick = r.random()
     if pick < 0.08:
         b["context"] = {}
@@ -437,7 +466,7 @@ def body_of(sid, faces=None):
         b["context"] = r.choice(CONTEXTS)
     elif pick < 0.45:
         b["context"] = None
-    raw = json.dumps(b, ensure_ascii=r.random() < 0.5)
+    raw = json.dumps(b, ensure_ascii=half or r.random() < 0.5)
     if b.get("context") and r.random() < 0.1:  # the key twice: json.loads keeps the last value
         raw = '{"context": {"step": "first"}, ' + raw[1:]
     return raw.encode()
@@ -465,6 +494,36 @@ def bookkeeping(objs):
 
 
 KEY = re.compile(r"[0-9a-f]{32}")
+#: the parts' own names (PART_NAMES): plain, an int past 64 bits, a dict like a marker, half of a surrogate pair
+PART_NAMES = ["Bolt M8", "Mounting rail", "Geh\u00e4use \u2713", 10 ** 22, {"$int": "5"}, "Body1",
+              "Rail \udc80 left", "\ud83d Mount plate", "Bracket " * 20]
+
+
+def halves(v):
+    """Whether a value holds half of a surrogate pair."""
+    if isinstance(v, str):
+        return any(0xD800 <= ord(c) < 0xE000 for c in v)
+    if isinstance(v, dict):
+        return any(halves(k) or halves(x) for k, x in v.items())
+    return isinstance(v, list) and any(halves(x) for x in v)
+
+
+def marked_talk(talks):
+    """What the talk messages queued hold: an int past 64 bits, a dict that reads like a marker, half of a surrogate
+    pair (their body), a kwargsrepr saferepr cut."""
+    out = []
+    for text, body in talks:
+        big = []
+        json.loads(body, parse_int=lambda d: big.append(abs(int(d)) >= 2 ** 63) or int(d))
+        if any(big):
+            out.append("an int past 64 bits")
+        if re.search(r'"\$(int|utf16|object|num|codepoints)"', body):
+            out.append("a dict like a marker")
+        if halves(json.loads(body)):
+            out.append("half of a surrogate pair")
+        if ", ..." in json.loads(text)["headers"]["kwargsrepr"]:
+            out.append("kwargsrepr cut")
+    return out
 
 
 def counts():
@@ -516,6 +575,7 @@ def queued():
     return out
 
 
+TIMING = ("started_at", "ended_at", "latency_s", "ttft_s", "queue_wait_s")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -528,6 +588,11 @@ def other_queues():
                 or Q.type(k) != b"list":
             continue
         msgs = []
+        if k == "inference:calls":
+            # the model-call telemetry list: its times are the run's own, as check_intake_turn.sh blanks them
+            out[k] = json.dumps([{f: v for f, v in json.loads(x).items() if f not in TIMING}
+                                 for x in Q.lrange(k, 0, -1)], sort_keys=True)
+            continue
         for raw in Q.lrange(k, 0, -1):
             try:
                 m = json.loads(raw)
@@ -636,7 +701,19 @@ async def main():
         row["unit"] = r.choice([None, None, UNIT_MM, UNIT_MM, UNIT_BAD]) if early and row["geometry_source_id"] == \
             list(SOURCES)[0] else None
         ran = with_run(row)
+        flowing = plan_step and r.random() < float(e.get("FLOWS", "0.05"))
+        if flowing:
+            # (FLOWS) a flow through the part from before the plan's record (no record): the talk task's flow would be
+            # the session's openings (engineer_chat.flow_of -> older_flow), now and then the MARKED ones; the card
+            # settles the record first (card_part.settle_record, a write), so these rounds are Python's
+            row["purpose"] = "internal_cfd"
+            if r.random() < 0.6:
+                row["intake_patches"] = r.choice(MARKED_PATCHES)
         objs, fm_what = store_seed(sid, plan_step, early, row["purpose"]), None
+        if flowing:
+            objs.pop("geometry_check/opus_stage.json", None)
+            objs.pop("geometry_check/scout.json", None)
+        part_table = None
         if r.random() < float(e.get("FACES", "0.2")):
             # faces picked on the model, and the session's face map as the product keeps it
             try:
@@ -644,12 +721,18 @@ async def main():
             except (KeyError, ValueError):
                 check = None
             check, fobjs, names, fm_what = seed_map(r, check if isinstance(check, dict) else None)
+            if any("_Face_" in n for n in names) and r.random() < float(e.get("PART_NAMES", "0.3")):
+                # the parts' own names (face_pick.part_names: the face chips' labels say them)
+                part_table = {"table": [{"id": f"Part_{k}", "name": r.choice(PART_NAMES)} for k in range(1, 4)]}
+                check["facts"]["part_words"] = part_table
+                fm_what += ", parts named"
             objs["geometry_check/scout.json"] = dumps(check)
             objs.update({f"geometry_check/{k}": v for k, v in fobjs.items() if v is not None})
             body = body_of(sid, picked(r, names))
         else:
             body = body_of(sid)
         owed = objs.pop("\0owed")
+        half_round = halves(json.loads(body)) or halves(part_table)
         if owed and r.random() < 0.3:  # one of them kept in the conversation already
             row["messages"] = row["messages"] + [{"role": "assistant", "content": "kept before", "reply_key": owed[0],
                                                   "by": "mesh_engineer"}]
@@ -698,7 +781,11 @@ async def main():
             by[f"{k} with unasked replies kept"] = by.get(f"{k} with unasked replies kept", 0) + 1
         if fm_what:
             by[f"{k} with faces ({fm_what})"] = by.get(f"{k} with faces ({fm_what})", 0) + 1
+        if flowing:
+            by[f"{k} with a flow through the part"] = by.get(f"{k} with a flow through the part", 0) + 1
         if not by_rust:
+            if half_round:
+                by[f"{k} with half of a surrogate pair"] = by.get(f"{k} with half of a surrogate pair", 0) + 1
             if pa[0] != ra[0]:
                 bad += 1
                 print("DIFF status", rnd, sid, body[:200], "\n  python", pa[:2], pa[2][:300], "\n  rust  ", ra[:2],
@@ -715,6 +802,8 @@ async def main():
                              ("behind", any('"behind": true' in v for v in pl[1].values()))):
                 if on:
                     tally[name] = tally.get(name, 0) + 1
+            for name in set(marked_talk(rl[3])):
+                tally[f"talk: {name}"] = tally.get(f"talk: {name}", 0) + 1
         if (pa, pp, pl) != (ra, rp, rl):
             bad += 1
             if bad < 12:

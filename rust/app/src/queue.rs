@@ -77,7 +77,9 @@ fn base64(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
-/// The message `apply_async` writes, as the Redis transport stores it. Returns (queue, task id, JSON).
+/// The message `apply_async` writes, as the Redis transport stores it. Returns (queue, task id, JSON). (The app sends
+/// through `apply_async`; the tests read the message itself.)
+#[cfg(test)]
 pub fn message(send: &Send) -> Result<(&'static str, String, String), String> {
     message_with(send, &[])
 }

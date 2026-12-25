@@ -138,7 +138,10 @@ queue.rs takes values in the store's marker form (`$int`, `$num`, `$utf16`/`$cod
 Celery 5.4 / kombu 5.4 write the Python value, in `saferepr` (counted in code points) and in the body; any other marker is
 refused before anything is written. Callers decide with it before counting. Its `saferepr` returns a Value: a `$utf16`
 when the repr holds half of a surrogate pair, which `stored_json::dumps` escapes as kombu does. Do not re-parse a queue.rs
-envelope with serde_json (opus_turn.rs `enqueue_talk` does, with its own old saferepr copy: fold it onto `queue::message`).
+envelope with serde_json. opus_turn.rs `enqueue_talk` sends the engineer_talk task through `queue::apply_async`
+(2026-12-24); `fit` foresees the talk task's kwargs (`talk_foreseen`: built by `talk_kwargs` as `ask_with` builds them,
+then `talk_send`/`queue::writes_exactly`) and hands a message whose kwargs queue.rs would refuse to Python before
+counting. `queue::message` is test-only; the app publishes through `apply_async`.
 
 `turn-rs` holds Python's values: `py_str`, `py_int` (complete), `number` (`float()`), `equal` (`==`), `at` / `at_or` / `text_at` /
 `either` (`v.get(key)` and its `or` forms, with Python's errors), `items` / `mappings` (`for x in v or ()`), `general` (`:g`), `commas`

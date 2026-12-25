@@ -405,14 +405,45 @@ async fn fit(
         return Ok(None);
     }
     let on_record = purpose != "cfd" && vocabulary_rs::port::truthy(&f["analysis"]);
-    if engineer_ask_rs::port::named_of_data(json!(purpose), on_record, f["intake_patches"].clone())
-        .is_err()
-        || (through && engineer_ask_rs::port::older_flow(f["intake_patches"].clone()).is_err())
-    {
+    let Ok(named) = engineer_ask_rs::port::named_of_data(
+        json!(purpose),
+        on_record,
+        f["intake_patches"].clone(),
+    ) else {
+        return Ok(None);
+    };
+    let flow = match through {
+        true => match engineer_ask_rs::port::older_flow(f["intake_patches"].clone()) {
+            Ok(flow) => flow,
+            Err(_) => return Ok(None),
+        },
+        false => json!({}),
+    };
+    // (`GeometrySourceRef.from_row` raising in `ask` is a 500 after the message was kept: Python's)
+    let source = source_payload(session.source_id).await?;
+    if !source_ok(&source) {
         return Ok(None);
     }
-    // (`GeometrySourceRef.from_row` raising in `ask` is a 500 after the message was kept: Python's)
-    if !source_ok(&source_payload(session.source_id).await?) {
+    // the talk task `ask_with` sends, built and written as Celery writes it (`enqueue_talk`), or the message is
+    // Python's: with the typed words, and with every word said so far (`engineer_reply` asks with those when Opus's first
+    // plan never came)
+    let mut words = vec![content.to_owned()];
+    if let Ok(Value::String(said)) =
+        engineer_ask_rs::port::users_words(session.fields["messages"].clone())
+    {
+        words.push(said);
+    }
+    let running = run.as_ref().filter(|r| r.live).map(|r| r.id.as_str());
+    let asked = Asked {
+        owner_id: &p.owner_id,
+        faces,
+        source: &source,
+        purpose: &purpose,
+        named: &named,
+        flow: &flow,
+        running,
+    };
+    if !words.iter().all(|w| talk_foreseen(sid_text, w, &asked)) {
         return Ok(None);
     }
     Ok(Some(Fit {
@@ -1062,8 +1093,6 @@ async fn not_queued(sid: &str, key: &str) {
 
 /// `talk_order._default_client`: `sync_client(socket_timeout=5, socket_connect_timeout=5)`.
 const LINE_TIMEOUT_S: u64 = 5;
-/// Celery's `task_publish_retry_policy` (its defaults): the publish tried again 3 times, waiting 0, 0.2 and 0.4 s.
-const PUBLISH_WAITS_MS: [u64; 3] = [0, 200, 400];
 
 /// A Redis connection with Python's timeouts for it.
 async fn redis_with(connect_s: u64, socket_s: u64) -> R<crate::redis_client::Conn> {
@@ -1103,182 +1132,77 @@ async fn join_line(prefix: &str, sid: &str, key: &str) {
 }
 
 /// `composition._enqueue_engineer_talk`: the message's place in its conversation's line (`talk_order.join`), then
-/// `engineer_talk.apply_async(kwargs=kwargs, task_id=talk_task_id(...))` written as kombu's Redis transport writes it
-/// (`json.dumps` of the envelope, the body `json.dumps` of `[args, kwargs, embed]` in base64, `kwargsrepr` celery's
-/// `saferepr`), the publish tried again as Celery's retry policy tries it.
+/// `engineer_talk.apply_async(kwargs=kwargs, task_id=talk_task_id(...))` through queue.rs (`queue::apply_async`: the
+/// message as Celery 5.4 and kombu 5.4 write it, `kwargsrepr` and the body included, the publish tried again as Celery's
+/// retry policy tries it). `kwargs`: values as a stored document is read (a port's through `stored_json::from_port`). A
+/// value queue.rs does not write as Celery does (`queue::writes_exactly`) is refused before anything is written: `fit`
+/// hands such a typed message to Python before counting (`talk_foreseen`), and the turns nobody typed never carry one
+/// (their text is a Rust str, the faces none, the upload's payload plain, the named faces and an older flow read from
+/// the session's columns as `stored_json::loads_for_ports` reads them).
 async fn enqueue_talk(sid: &str, key: &str, kwargs: Value) -> R<()> {
+    let send = talk_send(sid, key, kwargs)?;
     let prefix = optional_env("REDIS_KEY_PREFIX", "");
     join_line(&prefix, sid, key).await;
-    let Value::Object(kw) = kwargs else {
+    crate::queue::apply_async(send).await.map(drop)
+}
+
+/// The talk task's `apply_async` call for message `key`: its keyword arguments, `talk_order.talk_task_id`, and no time
+/// limit (the task sets none). Err for arguments queue.rs does not write as Celery does.
+fn talk_send(sid: &str, key: &str, kwargs: Value) -> R<crate::queue::Send<'static>> {
+    let Value::Object(kwargs) = kwargs else {
         return Err("talk_kwargs: no dict".into());
     };
-    let send = crate::queue::Send {
+    if !kwargs.values().all(crate::queue::writes_exactly) {
+        return Err(
+            "the talk task's arguments hold a value queue.rs does not write as Celery does".into(),
+        );
+    }
+    Ok(crate::queue::Send {
         task: "worker.tasks.engineer_talk",
         args: vec![],
-        kwargs: kw.clone(),
+        kwargs,
         task_id: Some(format!("engineer-talk-{sid}-{key}")),
         soft_time_limit: None,
         time_limit: None,
         countdown: None,
+    })
+}
+
+/// What a turn's talk task is asked with besides its words (`ask_with`'s `talk_kwargs` arguments).
+struct Asked<'a> {
+    owner_id: &'a str,
+    faces: &'a Value,
+    source: &'a Value,
+    purpose: &'a str,
+    named: &'a Value,
+    flow: &'a Value,
+    running: Option<&'a str>,
+}
+
+/// Whether the talk task `ask_with` sends for `words` is sent as Python sends it: its arguments built as `ask_with`
+/// builds them (`talk_kwargs`, whose port refuses what it cannot carry) and written by queue.rs as Celery writes them
+/// (`talk_send`: `queue::writes_exactly`). Read in `fit`, before counting. (The turn's key is made later: any key of
+/// its form writes alike.)
+fn talk_foreseen(sid: &str, words: &str, asked: &Asked) -> bool {
+    let images = match engineer_state_rs::port::image_rows(json!([])) {
+        Ok(images) => images,
+        Err(_) => return false,
     };
-    let (queue, _, envelope) = crate::queue::message(&send)?;
-    let mut envelope: Value = serde_json::from_str(&envelope).map_err(|e| e.to_string())?;
-    let kwargs = Value::Object(kw);
-    let body =
-        json!([[], kwargs, {"callbacks": null, "errbacks": null, "chain": null, "chord": null}]);
-    envelope["body"] = json!(base64_text(stored_json::dumps(&body).as_bytes()));
-    envelope["headers"]["kwargsrepr"] = json!(saferepr(&kwargs, 1024));
-    let payload = stored_json::dumps(&envelope);
-    // (kombu's `ensure` asks again only after a connection error: a reply refusing the command fails at once)
-    let recoverable = |e: &redis::RedisError| {
-        e.is_io_error() || e.is_timeout() || e.is_connection_dropped() || e.is_connection_refusal()
-    };
-    let publish = || async {
-        let client = crate::redis_client::open_profile(crate::redis_client::BROKER)
-            .map_err(|e| (false, e.to_string()))?;
-        let failed = |e: redis::RedisError| (recoverable(&e), e.to_string());
-        let mut conn = client
-            .get_multiplexed_async_connection()
-            .await
-            .map_err(failed)?;
-        let _: i64 = redis::cmd("SADD")
-            .arg(format!("{prefix}_kombu.binding.{queue}"))
-            .arg(format!("{queue}\x06\x16\x06\x16{queue}"))
-            .query_async(&mut conn)
-            .await
-            .map_err(failed)?;
-        let _: i64 = redis::cmd("LPUSH")
-            .arg(format!("{prefix}{queue}"))
-            .arg(&payload)
-            .query_async(&mut conn)
-            .await
-            .map_err(failed)?;
-        Ok::<(), (bool, String)>(())
-    };
-    let mut got = publish().await;
-    for wait in PUBLISH_WAITS_MS {
-        match &got {
-            Err((true, _)) => {}
-            _ => break,
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
-        got = publish().await;
-    }
-    got.map_err(|(_, e)| e)
-}
-
-fn base64_text(bytes: &[u8]) -> String {
-    use base64::Engine;
-    base64::engine::general_purpose::STANDARD.encode(bytes)
-}
-
-/// One of celery's `reprstream` tokens.
-enum Tok<'a> {
-    /// a literal: its text, whether a cut-off repr drops it, and the depth it changes
-    Lit(&'static str, bool, i32),
-    Key(&'a str),
-    Val(&'a Value),
-    /// `_dirty`: the end of a container's items
-    Dirty,
-}
-
-/// `celery.utils.text.truncate`.
-fn truncate(s: &str, maxlen: Option<i64>) -> String {
-    match maxlen {
-        Some(n) if n != 0 && i64::try_from(s.chars().count()).unwrap_or(i64::MAX) >= n => {
-            let head: String = s.chars().take(usize::try_from(n).unwrap_or(0)).collect();
-            let kept = head.rsplit_once(' ').map_or(head.as_str(), |(a, _)| a);
-            format!("{kept}...")
-        }
-        _ => s.to_owned(),
-    }
-}
-
-/// `_format_chars`: a str quoted as celery's saferepr quotes it (only `'` escaped).
-fn quoted(s: &str, maxlen: Option<i64>) -> String {
-    format!("'{}'", truncate(s, maxlen).replace('\'', "\\'"))
-}
-
-/// `celery.utils.saferepr.saferepr(o, maxlen)` (maxlevels 3) of a JSON value: the streaming repr celery writes as a
-/// task's `kwargsrepr`.
-fn saferepr(o: &Value, maxlen: i64) -> String {
-    const MAXLEVELS: i32 = 3;
-    let mut maxlen = Some(maxlen);
-    // the stream, next token last
-    let mut stream: Vec<Tok> = vec![Tok::Val(o)];
-    let mut level = 0;
-    let mut out = String::new();
-    while let Some(tok) = stream.pop() {
-        // `reprstream`: a container is opened into its tokens (or `{...}` past the levels); the rest are yielded
-        let text = match tok {
-            Tok::Dirty => continue,
-            Tok::Lit(text, truncates, direction) => {
-                level += direction;
-                (Some((text, truncates)), None)
-            }
-            Tok::Key(k) => (None, Some(quoted(k, maxlen))),
-            Tok::Val(v) => match v {
-                Value::String(s) => (None, Some(quoted(s, maxlen))),
-                Value::Array(items) => {
-                    if level >= MAXLEVELS {
-                        (None, Some(truncate("[...]", maxlen)))
-                    } else {
-                        stream.push(Tok::Lit("]", false, -1));
-                        stream.push(Tok::Dirty);
-                        for (i, x) in items.iter().enumerate().rev() {
-                            if i + 1 < items.len() {
-                                stream.push(Tok::Lit(", ", true, 0));
-                            }
-                            stream.push(Tok::Val(x));
-                        }
-                        stream.push(Tok::Lit("[", false, 1));
-                        continue;
-                    }
-                }
-                Value::Object(m) => {
-                    if level >= MAXLEVELS {
-                        (None, Some(truncate("{...}", maxlen)))
-                    } else {
-                        stream.push(Tok::Lit("}", false, -1));
-                        stream.push(Tok::Dirty);
-                        let n = m.len();
-                        for (i, (k, x)) in m.iter().enumerate().rev() {
-                            if i + 1 < n {
-                                stream.push(Tok::Lit(", ", true, 0));
-                            }
-                            stream.push(Tok::Val(x));
-                            stream.push(Tok::Lit(": ", true, 0));
-                            stream.push(Tok::Key(k));
-                        }
-                        stream.push(Tok::Lit("{", false, 1));
-                        continue;
-                    }
-                }
-                // numbers, bools and None: `str(val)` / `repr(val)`, then `truncate`
-                other => (None, Some(truncate(&py_compat::repr(other), maxlen))),
-            },
-        };
-        // `_saferepr`: past the length, ", ..." and the closing literals still in the stream
-        if maxlen.is_some_and(|n| n <= 0) {
-            out.push_str(", ...");
-            for rest in stream.iter().rev() {
-                if let Tok::Lit(text, false, _) = rest {
-                    out.push_str(text);
-                }
-            }
-            break;
-        }
-        let val = match text {
-            (Some((lit, _)), _) => lit.to_owned(),
-            (None, Some(s)) => s,
-            (None, None) => String::new(),
-        };
-        out.push_str(&val);
-        if let Some(n) = maxlen.as_mut() {
-            *n -= i64::try_from(val.chars().count()).unwrap_or(i64::MAX);
-        }
-    }
-    out
+    let kwargs = engineer_ask_rs::port::talk_kwargs(
+        json!(sid),
+        json!(asked.owner_id),
+        json!(uuid::Uuid::nil().simple().to_string()),
+        json!(words),
+        asked.faces.clone(),
+        Some(asked.source.clone()),
+        json!(asked.purpose),
+        asked.named.clone(),
+        asked.flow.clone(),
+        images,
+        asked.running.is_some(),
+        json!(asked.running.unwrap_or_default()),
+    );
+    kwargs.is_ok_and(|kw| talk_send(sid, "-", stored_json::from_port(kw)).is_ok())
 }
 
 // ------------------------------------------------------------------------------------------------ the answer
@@ -1363,37 +1287,165 @@ async fn answered(
 mod tests {
     use super::*;
 
-    #[test]
-    fn saferepr_writes_what_celery_writes() {
-        let kw = json!({"session_id": "s", "owner_id": "o", "key": "k", "text": "x".repeat(50),
-            "faces": [{"id": "Face_1", "label": "a"}], "source": {"source_id": "a", "size_bytes": 5},
-            "flow": {"flow_topology": "internal", "intake_patches": [{"name": "in", "type": "inlet", "x": {"y": [1]}}]},
-            "images": [], "u": "é✓"});
-        assert_eq!(
-            saferepr(&kw, 1024),
+    const SID: &str = "0a5e0000-0000-4000-8000-000000000001";
+    const KEY: &str = "5f0c3a2e9b8d4c1aa0b1c2d3e4f50617";
+    const EMBED: &str = r#"{"callbacks": null, "errbacks": null, "chain": null, "chord": null}"#;
+
+    /// A text as kombu's `json.dumps` writes it.
+    fn repr(text: String) -> String {
+        stored_json::dumps(&json!(text))
+    }
+
+    /// The upload's payload as `GeometrySourceRef.to_payload` gives it, its size given (as `json.dumps` writes it, and
+    /// as celery's `saferepr` writes it).
+    fn source(size: &str) -> (String, String) {
+        let sha = "a".repeat(64);
+        (
             format!(
-                "{{'session_id': 's', 'owner_id': 'o', 'key': 'k', 'text': '{}', 'faces': [{{'id': 'Face_1', \
-                 'label': 'a'}}], 'source': {{'source_id': 'a', 'size_bytes': 5}}, 'flow': {{'flow_topology': \
-                 'internal', 'intake_patches': [{{...}}]}}, 'images': [], 'u': 'é✓'}}",
-                "x".repeat(50)
-            )
-        );
-        let long = json!({"session_id": "s", "text": "y".repeat(2000), "images": [], "n": null, "b": true, "f": 1.5});
-        let got = saferepr(&long, 1024);
-        assert!(got.ends_with("...', ...}"), "{got}");
-        assert_eq!(saferepr(&json!({"a": "it's"}), 1024), r"{'a': 'it\'s'}");
+                r#"{{"source_id": "0a90e000-0000-4000-8000-000000000001", "owner_id": "recorder-user", "object_key": "sources/x/Bracket.step", "sha256": "{sha}", "size_bytes": {size}, "original_filename": "Bracket.step", "suffix_hint": ".step"}}"#
+            ),
+            format!(
+                "{{'source_id': '0a90e000-0000-4000-8000-000000000001', 'owner_id': 'recorder-user', 'object_key': \
+                 'sources/x/Bracket.step', 'sha256': '{sha}', 'size_bytes': {size}, 'original_filename': \
+                 'Bracket.step', 'suffix_hint': '.step'}}"
+            ),
+        )
+    }
+
+    /// The message `enqueue_talk` publishes for talk kwargs stored as `doc` (read as the app reads a stored document):
+    /// its route and id, and `kwargsrepr` (`shown`: as kombu's `json.dumps` writes it in the envelope) and the body as
+    /// Celery 5.4 and kombu 5.4 write them (each expectation made by `celery.utils.saferepr.saferepr(json.loads(doc),
+    /// 1024)` and `kombu.utils.json.dumps` in the repo venv).
+    fn check(doc: &str, shown: &str) {
+        let kwargs = stored_json::loads_for_ports(doc.as_bytes()).expect("a stored document");
+        let send = talk_send(SID, KEY, kwargs).expect("written as Celery writes it");
+        let (queue, id, payload) = crate::queue::message(&send).expect("a message");
+        assert_eq!(queue, "engineer_talk");
+        assert_eq!(id, format!("engineer-talk-{SID}-{KEY}"));
+        let want = format!(r#""kwargsrepr": {shown}"#);
+        assert!(payload.contains(&want), "{payload}\n  wants {want}");
+        for header in [
+            r#""argsrepr": "()""#,
+            r#""timelimit": [null, null]"#,
+            r#""eta": null"#,
+        ] {
+            assert!(payload.contains(header), "{payload}\n  wants {header}");
+        }
+        let at = payload.find("\"body\": \"").expect("a body") + 9;
+        let body = &payload[at..at + payload[at..].find('"').expect("its end")];
+        use base64::Engine as _;
+        let body = base64::engine::general_purpose::STANDARD
+            .decode(body)
+            .expect("base64");
+        // (`json.dumps(json.loads(doc))` is `doc` for each of these)
         assert_eq!(
-            saferepr(&json!({"n": null, "b": false, "f": 1e16}), 1024),
-            "{'n': None, 'b': False, 'f': 1e+16}"
+            String::from_utf8(body).expect("ascii"),
+            format!("[[], {doc}, {EMBED}]")
         );
     }
 
     #[test]
-    fn truncate_cuts_at_the_last_space() {
-        assert_eq!(truncate("ab cd ef", Some(5)), "ab...");
-        assert_eq!(truncate("abcdef", Some(3)), "abc...");
-        assert_eq!(truncate("abc", Some(3)), "abc...");
-        assert_eq!(truncate("abc", Some(4)), "abc");
-        assert_eq!(truncate("abc", None), "abc");
+    fn the_talk_message_is_what_celery_writes() {
+        let (src, src_repr) = source("2048");
+        let head = format!(
+            r#"{{"session_id": "{SID}", "owner_id": "recorder-user", "key": "{KEY}", "text": "#
+        );
+        let head_repr = format!(
+            "{{'session_id': '{SID}', 'owner_id': 'recorder-user', 'key': '{KEY}', 'text': "
+        );
+        // a flow through the part holding an int past 64 bits and dicts that read like markers
+        check(
+            &format!(
+                r#"{head}"the flow goes through the elbow", "faces": [], "source": {src}, "purpose": "cfd", "flow": {{"flow_topology": "internal", "intake_patches": [{{"name": "inlet", "type": "inlet", "q": 12345678901234567890123, "m": {{"$int": "5"}}}}, {{"$utf16": [104]}}, {{"$object": {{"a": 1}}}}]}}, "images": []}}"#
+            ),
+            &repr(format!(
+                "{head_repr}'the flow goes through the elbow', 'faces': [], 'source': {src_repr}, 'purpose': 'cfd', \
+                 'flow': {{'flow_topology': 'internal', 'intake_patches': [{{...}}, {{...}}, {{...}}]}}, 'images': []}}"
+            )),
+        );
+        // words saferepr cuts at the last space before the limit, a face picked, a named face, a run going
+        let words = "long words ".repeat(120);
+        check(
+            &format!(
+                r#"{head}"{}", "faces": [{{"id": "Face_1", "label": "Face 1 \u00b7 flat 2 \u00d7 3 mm", "sig": {{"area_m2": 6e-06, "centroid_m": [0.001, 0.0015, 0.0], "normal": [0.0, 0.0, 1.0]}}}}], "source": {src}, "named": [{{"name": "Bolt holes", "role": "fixed"}}], "images": [], "running": true, "job_id": "0a10b000-0000-4000-8000-000000000004"}}"#,
+                words.trim_end()
+            ),
+            &repr(format!(
+                "{head_repr}'{}long...', ...}}",
+                "long words ".repeat(80)
+            )),
+        );
+        // half of a surrogate pair in the words, a face's label and a named face; an int past 64 bits and dicts that
+        // read like markers where saferepr shows them; NaN and an infinity
+        let (big, big_repr) = source("10000000000000000000000");
+        check(
+            &format!(
+                r#"{head}"a\udc80b \ud83d mm", "faces": [{{"id": "Face_1", "label": "Bolt \udcff face 3 \u00b7 flat", "sig": {{"area_m2": 6e-06, "centroid_m": [0.001, 0.0015, 0.0], "normal": [0.0, 0.0, 1.0]}}, "n": 98765432109876543210987, "m": {{"$int": "7"}}}}], "source": {big}, "named": [{{"name": "x\ud800", "role": ""}}], "extra": {{"$num": "NaN"}}, "nan": NaN, "inf": -Infinity, "images": []}}"#
+            ),
+            &format!(
+                r#"{}'a\udc80b \ud83d mm', 'faces': [{{'id': 'Face_1', 'label': 'Bolt \udcff face 3 \u00b7 flat', 'sig': {{...}}, 'n': 98765432109876543210987, 'm': {{...}}}}], 'source': {big_repr}, 'named': [{{'name': 'x\ud800', 'role': ''}}], 'extra': {{'$num': 'NaN'}}, 'nan': nan, 'inf': -inf, 'images': []}}""#,
+                repr(head_repr.clone()).trim_end_matches('"')
+            ),
+        );
+        // a long text holding halves, cut in code points (a character past the BMP counts once, a half once)
+        let (pair, half) = (r"\ud83d\ude00", r" \udc80");
+        check(
+            &format!(
+                r#"{head}"{}{}", "faces": [], "source": null, "images": []}}"#,
+                pair.repeat(500),
+                half.repeat(400)
+            ),
+            &format!(
+                r#"{}'{}{}...', ...}}""#,
+                repr(head_repr).trim_end_matches('"'),
+                pair.repeat(500),
+                half.repeat(194)
+            ),
+        );
+    }
+
+    #[test]
+    fn values_queue_rs_does_not_write_are_refused() {
+        // (a port's -0.0, `{"$num": "-0"}`: Celery writes the float, queue.rs refuses the marker)
+        let odd =
+            json!({"session_id": SID, "faces": [{"sig": {"normal": [{"$num": "-0"}, 0.0, 1.0]}}]});
+        assert!(talk_send(SID, KEY, odd.clone()).is_err());
+        assert!(talk_send(SID, KEY, json!([1])).is_err());
+        let source =
+            json!({"source_id": "0a90e000-0000-4000-8000-000000000001", "size_bytes": 2048});
+        let asked = |faces: &Value, flow: &Value, running: Option<&'static str>| -> bool {
+            let a = Asked {
+                owner_id: "recorder-user",
+                faces,
+                source: &source,
+                purpose: "cfd",
+                named: &json!([]),
+                flow,
+                running,
+            };
+            talk_foreseen(SID, "the flow goes through the elbow", &a)
+        };
+        assert!(!asked(&odd["faces"], &json!({}), None));
+        // a port's text holding half of a surrogate pair, an int past 64 bits, a dict that reads like a marker
+        let fine = json!([{"id": "Face_1", "label": {"$codepoints": [97, 0xDC80]}, "n": {"$int": "123456789012345678901234"},
+            "m": {"$object": {"$int": "5"}}}]);
+        let flow = json!({"flow_topology": "internal", "intake_patches": [{"q": {"$int": "12345678901234567890123"}}]});
+        assert!(asked(
+            &fine,
+            &flow,
+            Some("0a10b000-0000-4000-8000-000000000004")
+        ));
+        // words the talk task's port cannot carry (a code point it stands half of a surrogate pair in for)
+        let a = Asked {
+            owner_id: "recorder-user",
+            faces: &json!([]),
+            source: &source,
+            purpose: "fea",
+            named: &json!([]),
+            flow: &json!({}),
+            running: None,
+        };
+        assert!(talk_foreseen(SID, "plain words", &a));
+        assert!(!talk_foreseen(SID, "a \u{10F800} b", &a));
     }
 }
