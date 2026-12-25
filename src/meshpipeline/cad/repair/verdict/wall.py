@@ -86,6 +86,32 @@ def set_file_reserve(seconds: float | None) -> None:
         _reserve_s = 0.0 if seconds is None or not seconds > 0 else float(seconds)
 
 
+#: Is the verdict being assembled right now the DELIVERED OUTPUT's - the handoff - rather than the input's? Only
+#: `product_member.product_timeout_s` reads it, to give the handoff pass its own budget. Per PROCESS, like
+#: `_member_scale` and `assemble._EVIDENCE_ORDER`: the panel's member threads do not inherit context variables, and a
+#: process works on one file, and one phase of it, at a time.
+_delivering = False
+
+
+@contextlib.contextmanager
+def delivering_pass() -> Iterator[None]:
+    """Mark the enclosed verdict as the delivered output's, so the target member uses the handoff budget. Nested use
+    restores the outer state, and an exception never leaves the flag set."""
+    global _delivering
+    with _lock:
+        outer, _delivering = _delivering, True
+    try:
+        yield
+    finally:
+        with _lock:
+            _delivering = outer
+
+
+def delivering() -> bool:
+    """Is a handoff verdict being assembled (`delivering_pass`)?"""
+    return _delivering
+
+
 def full_limit_room_s() -> float | None:
     """Seconds a FULL-LIMIT re-run of a member the clipped clock stopped may use (lane F): what is left of the FILE
     wall less the delivery's reserve, past the current phase's end (the re-run is the file's own measurement, the
