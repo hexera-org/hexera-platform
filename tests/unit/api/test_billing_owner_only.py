@@ -76,13 +76,15 @@ async def test_an_api_key_is_refused(world):
 
 
 @pytest.mark.asyncio
-async def test_a_member_who_is_not_the_owner_is_refused(world):
+async def test_a_member_who_is_not_the_owner_may_only_buy_credits(world):
     world["role"] = "member"
-    for call in _calls(_who()):
+    checkout, credits, plan, portal = _calls(_who())
+    assert (await credits())["url"]
+    for call in (checkout, plan, portal):
         with pytest.raises(HTTPException) as exc:
             await call()
         assert exc.value.status_code == 403
-    assert world["called"] == []
+    assert world["called"] == ["start_credit_checkout"]
 
 
 @pytest.mark.asyncio
