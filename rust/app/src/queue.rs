@@ -5,8 +5,9 @@
 //! the same envelope and headers in Celery's order (`amqp.as_task_v2`), `argsrepr`/`kwargsrepr` as
 //! `celery.utils.saferepr.saferepr(.., 1024)` writes them, the body and the envelope as kombu's
 //! `json.dumps` writes them (its defaults: `", "`/`": "` between, every character past ASCII escaped),
-//! and the publish tried again as Celery's `task_publish_retry_policy` tries it, each try bounded by the
-//! broker's connect and socket timeouts. The process's own marks differ from Python's: `origin` (pid and
+//! and the publish tried again as kombu's `Connection.ensure` tries it under Celery's `task_publish_retry_policy`
+//! (`publish.rs`: after any Redis error, error replies included, once more on a new connection), each try bounded by
+//! the broker's connect and socket timeouts. The process's own marks differ from Python's: `origin` (pid and
 //! host), `reply_to` (Celery's per-thread id) and `delivery_tag`.
 //!
 //! The arguments are values as a stored document is read (`stored_json::loads_for_ports`): an int past 64 bits, NaN
@@ -14,17 +15,13 @@
 //! marker are written as Celery writes the Python value each stands for (`writes_exactly`); a value holding any other
 //! marker is refused before anything is written.
 
-use std::time::Duration as StdDuration;
-
 use chrono::{Duration, Timelike, Utc};
 use serde_json::{Map, Value, json};
 
-use crate::python_api::optional_env;
 use crate::stored_json;
 
-/// Celery's default `task_publish_retry_policy` (`max_retries` 3, `interval_start` 0, `interval_step` 0.2): the
-/// waits before each try again.
-const PUBLISH_WAITS_MS: [u64; 3] = [0, 200, 400];
+mod publish;
+
 /// Celery's `argsrepr_maxsize` and `kwargsrepr_maxsize`.
 const REPR_MAXSIZE: i64 = 1024;
 
@@ -162,50 +159,15 @@ pub async fn apply_async(send: Send<'_>) -> Result<String, String> {
     apply_async_with(send, &[]).await
 }
 
-/// `apply_async(headers=...)`: `message_with`, then the publish, tried again as Celery's retry policy tries it (only
-/// after a connection that failed, dropped or timed out: a reply refusing the command fails at once).
+/// `apply_async(headers=...)`: `message_with`, then the publish as kombu's `ensure` makes it (`publish::publish`). Err
+/// with what Python raises, as `f"{type(exc).__name__}: {exc}"` writes it (`OperationalError: ...`), or why the message
+/// could not be written.
 pub async fn apply_async_with(send: Send<'_>, extra: &[(&str, Value)]) -> Result<String, String> {
     let (queue, id, payload) = message_with(&send, extra)?;
-    let mut got = publish(queue, &payload).await;
-    for wait in PUBLISH_WAITS_MS {
-        match &got {
-            Err((true, e)) => eprintln!("celery: the publish failed ({e}) - retrying"),
-            _ => break,
-        }
-        tokio::time::sleep(StdDuration::from_millis(wait)).await;
-        got = publish(queue, &payload).await;
-    }
-    got.map(|()| id).map_err(|(_, e)| e)
-}
-
-/// One publish to the Redis transport: the queue's binding kept, the message pushed onto it. Err with whether kombu
-/// tries it again.
-async fn publish(queue: &str, payload: &str) -> Result<(), (bool, String)> {
-    let prefix = optional_env("REDIS_KEY_PREFIX", "");
-    let recoverable = |e: &redis::RedisError| {
-        e.is_io_error() || e.is_timeout() || e.is_connection_dropped() || e.is_connection_refusal()
-    };
-    let failed = |e: redis::RedisError| (recoverable(&e), e.to_string());
-    // the broker's pooled connection, with celery_app's socket bounds (`redis_client::BROKER`)
-    let client = crate::redis_client::open_profile(crate::redis_client::BROKER)
-        .map_err(|e| (false, e.to_string()))?;
-    let mut conn = client
-        .get_multiplexed_async_connection()
+    publish::publish(queue, &payload)
         .await
-        .map_err(failed)?;
-    let _: i64 = redis::cmd("SADD")
-        .arg(format!("{prefix}_kombu.binding.{queue}"))
-        .arg(format!("{queue}\x06\x16\x06\x16{queue}"))
-        .query_async(&mut conn)
-        .await
-        .map_err(failed)?;
-    let _: i64 = redis::cmd("LPUSH")
-        .arg(format!("{prefix}{queue}"))
-        .arg(payload)
-        .query_async(&mut conn)
-        .await
-        .map_err(failed)?;
-    Ok(())
+        .map_err(publish::Fault::raised)?;
+    Ok(id)
 }
 
 // ------------------------------------------------------------------------------------------------------ saferepr

@@ -129,6 +129,13 @@ step at a time through `rust/capped.sh`).
 
 ## Shared Rust helpers (use these; do not copy them)
 
+queue.rs publishes through queue/publish.rs: kombu 5.4's Connection.ensure over Redis (any redis-py error, error
+replies included, is retried once after collect() and up to four new connections 0/0.2/0.4 s apart; the second failure is
+raised; a connection not made yet is tried for 10 s at 2/4/6 s), Celery's producer pool (LIFO, 10, each producer owning
+its connection, declarations and BrokerState bindings), the declare transaction parsed as redis-py does, and Err =
+"OperationalError: <redis-py str(exc)>" as callers store f"{type(exc).__name__}: {exc}". check_queue.sh compares it with
+Celery's own apply_async against a scripted Redis (12 scenarios). The leftovers are listed in publish.rs's module doc.
+
 A float's `repr` is `py_compat::repr_float` (crates that cannot take py-compat use `registry_rs::port::repr_float`, the
 one shared copy, same rule); both take Python's shortest round-trip digits as `py_compat::shortest_e` does: the nearest
 spelling at `{:e}`'s length (`{:.n$e}`, ties to even) when it reads back, else `{:e}` itself (at a power of two only

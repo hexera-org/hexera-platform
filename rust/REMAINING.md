@@ -195,9 +195,13 @@ cad 143k) stays Python by ADR-001.
 - Ports that write a float with `%g`/`format(x, "g")` (not `repr`) have not been audited against CPython at powers of
   two and ties; the repr writers were fixed 2026-12-24 (`py_compat::shortest_e`).
 - `rust/py-compat/target/` is tracked build output; untrack and ignore it (and `rust/face-map-read/target/`) at the lift.
-- queue.rs's publish retries only io/timeout/dropped/refused errors (3 tries). kombu 5.4 over Redis retries any connection
-  or channel error, a ResponseError such as READONLY or LOADING included, once after a reconnect; the comment at
-  queue.rs:163 is wrong for kombu with Redis.
+- queue.rs (publish.rs) does not make Celery's result-backend SUBSCRIBE before a publish: with Redis unreachable Python
+  waits ~19 s (20 tries 1 s apart) and succeeds if Redis is back within it, where Rust fails after 0.6 s of new broker
+  connections (same OperationalError text).
+- redis_client: redis-rs words AUTH/SELECT/TLS setup failures itself (Python gives the server's text); redis-py's
+  connect-time health PING reconnects recursively and, with no password, raises RecursionError at once; Conn has no
+  is_closed(), so publish.rs cannot reconnect a server-closed idle producer connection inside the first try as redis-py
+  does.
 - check_geometry_service.sh does not compare the service's `stage_of`, `draw` and `user_openings` with the in-process
   call; they are covered end to end by check_card_view.sh and check_confirm.sh.
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and
