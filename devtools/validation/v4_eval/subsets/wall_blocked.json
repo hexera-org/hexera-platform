@@ -1,0 +1,2604 @@
+{
+ "derived_from": {
+  "doc": "measured 2026-12-22: 33 of 72 broken files ended on the search wall, 43 had the product pass time out",
+  "run": "acc-budget5-202612220328 (commit 2d3d5732a, $5 budget, 600 s target wall)"
+ },
+ "description": "THE SEARCH-WALL FILES of blockers_109 under the owner's meshes-with-Hexera rule (2026-12-22): every broken file whose search ended on the file wall in the production-budget run at commit 2d3d5732a. Ops were still being applied and overlaps partly resolved when the clock stopped them, so this is the population a bigger file wall has to convert; the files whose product_fea pass timed out are a different question (the target wall) and are probed on the full set instead. Its clean control is clean_control_10. A gain here is a hypothesis until blockers_109 repeats it.",
+ "files": [
+  {
+   "family": "plc_intersection",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0055_00555903_19170ca5f7030848f6985b79_step_001.step",
+   "sha256": "80c009cb74568efaef2c8f36e58a6a2b087c47beb06f7ebf45b6a737e9f9c868",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.002315627279698645,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.19710185246849,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "00612282/00612282_58c5f88703a00a0f86ffa3f9_step_083.step",
+   "sha256": "d45c510969028dd65a8211a468dc2518efdd6998a64b6dc1caa53b9334d91b84",
+   "source": "abc_pass",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0004385693553514993,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0004691032012820096,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.001706219289146928,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.15627942326741626,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0051_00516238_a001174e1863a81de4ee0f48_step_000.step",
+   "sha256": "4edc147fba727364aadb94dff9c81430edc2d10ff2e57ca5fcf3d2bc199ec7e3",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.015647663839225917,
+      "name": "gmsh_alt",
+      "status": "pass"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.28530315484062446,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "overlapping_facets",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0052_00527796_945276583aeb7d4221f130f8_step_006.step",
+   "sha256": "695d74ca7fa66509d84905c33bbb6747a1fd1c36ebe1252dfea990fb66e3b96b",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0024602356129433066,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.008962574684086568,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": "netgen_timeout",
+      "min_sicn": null,
+      "name": "netgen_occ",
+      "status": "timeout"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "overlapping_facets",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0059_00599513_67e4a5106b69d7e77716f579_step_012.step",
+   "sha256": "85ab4da1c72c768b7cf2075a20848d6f63b81a3d75b8d6d0e1b6b2497b1e30ee",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.004815436802278786,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0018629111965356912,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.025761147674447493,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0051_00510567_589a00b4d2bc860f82f79a88_step_004.step",
+   "sha256": "3e7c2a1197c3ea8dd86412fc29ec99bdca15740fd8898aae1bc87d8595710051",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 4.648738667062473e-05,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.25480654313968215,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0060_00609763_39a057597f72d79c2801cfa6_step_000.step",
+   "sha256": "b30914ae595a85941a1b34b48bdb373c32035de829a75399afa6616b441297a3",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "crashed"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.032422477161135915,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "brep_invalid",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0056_00566256_f7a9c09734b048d4f4637d6a_step_009.step",
+   "sha256": "e8ed99fcd877e9f6c7a8f127d770eb324813699e470dc5c5ba0849c5f9fa0f2b",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "brep_invalid",
+     "self_intersection",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "timeout",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "timeout"
+     },
+     {
+      "error_kind": "netgen_meshing_failed",
+      "min_sicn": null,
+      "name": "netgen_occ",
+      "status": "fail"
+     }
+    ],
+    "soft": [
+     "small_edge",
+     "small_face"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0055_00557558_58aeccc0d60cfd0fd56386d5_step_002.step",
+   "sha256": "6d1c4eab6f1839a2b9ad5156aacc13d34f1cfca8e7faaba17be2c52ffd436b59",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0016996942328779603,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.326507853653601,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "hxt_3d_failed",
+   "first_failing_layer": "panel",
+   "group": "nist-ftc-10",
+   "kind": null,
+   "kind_status": null,
+   "name": "NIST-FTC-CTC-PMI-CAD-models/FTC Definitions/nist_ftc_10_asme1_rb.stp",
+   "sha256": "7ab61ea7d6412b2df3b9b75123544d15810fe6792bf5adf7c820e6fe9e136424",
+   "source": "nist",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.002796394484111248,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0005412029571526348,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.31911438798709346,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "open_shell",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0051_00510565_589a00b4d2bc860f82f79a88_step_002.step",
+   "sha256": "5e9f31e673fdfafd9e3f3328685312e9b46d630b461014ca084f379cb1598586",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "open_shell",
+     "open_shell",
+     "self_intersection",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "periodic_surface",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "periodic_surface",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "periodic_surface",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.21451264584306778,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0056_00569762_58b4bbec8115250f775a5752_step_009.step",
+   "sha256": "4be89ef716e4372f7daa8dc1e8ffbc4204a95841dc3ebec4bc76ad0fe0879088",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "crashed"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "no_volume",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.22567325066497868,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0053_00536914_31b33d2db5ef5bd00c1c2c55_step_004.step",
+   "sha256": "6109dea12cc5eeef03145e06468178a73eb0112e87a30d9699f3bf263a003953",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 6.17210387562491e-05,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.07181060318211063,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "edge_through_face",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0053_00538785_58a65b38deaa381032ddddec_step_009.step",
+   "sha256": "af9fc48e75819be88892f9b13257e87cbb4d25e66c1bd73331d83ee9563b27c7",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0038065053292949463,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.24928106188362895,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0053_00539618_58a6d600ebf14d0f8e1e94e1_step_008.step",
+   "sha256": "fa37bbd5673be13ffc1bbc09bd6c7d67f2a06bd18fdc6ec214d04045a36d517c",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.00031098969030126885,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.4654552433139558,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0055_00556546_4c38c761bbc6e5ea418a4223_step_000.step",
+   "sha256": "f3878a48db8c99b92aed694f06c6b78e317374583b731a786c84ba79d966d372",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "crashed"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 6.100082174685725e-06,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.2851516093600099,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "brep_invalid",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0053_00536143_58a5896bdeaa381032dc1afc_step_006.step",
+   "sha256": "68ef8f5e662d6a2d6e20db61781d92a6f52a28c217881d69d50f2432e2b05000",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "brep_invalid",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "periodic_surface",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.11754514134831204,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_face"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "overlapping_facets",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0055_00552754_78fab44c55201efeb3082719_step_000.step",
+   "sha256": "b13ba9c6a96e0b685b78822699bcee3b7bde63ac98d24f8f3b427271740ea309",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0015058402620859886,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "no_volume",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.013020352310798237,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "timeout_crash",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0052_00526588_ae911af3880ea83f28728e58_step_000.step",
+   "sha256": "0522f1987786e2dc4753f128ac41e2a93978ee1f9ce9bb47ebea503ec3a3f3eb",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "crashed"
+     },
+     {
+      "error_kind": "timeout",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "timeout"
+     },
+     {
+      "error_kind": "timeout",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "timeout"
+     },
+     {
+      "error_kind": "netgen_timeout",
+      "min_sicn": null,
+      "name": "netgen_occ",
+      "status": "timeout"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "open_shell",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0055_00558985_58af4fd6f1160b0f8d7beca0_step_001.step",
+   "sha256": "1e6f8d8e11c7e686077f81b25cbe6cbac97eb6109bb1f9bdc8f09e40fad28da3",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "open_loop",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "open_loop",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "open_loop",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": "step_unreadable",
+      "min_sicn": null,
+      "name": "netgen_occ",
+      "status": "fail"
+     }
+    ],
+    "soft": [
+     "small_edge",
+     "small_face",
+     "large_tolerance"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "brep_invalid",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0053_00538816_58a65e00deaa381032dde14e_step_015.step",
+   "sha256": "bff959ced3a0ad6483bc0063ed32c392d0387390b9707788a88baaeb7cb3af7b",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "brep_invalid",
+     "self_intersection",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.001970642369403503,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.009761147693809803,
+      "name": "netgen_occ",
+      "status": "fail"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "open_shell",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0051_00512819_0d20478fa07db557be91ad16_step_000.step",
+   "sha256": "a2807f9a2fef334a65bb5727266ed0c875c0340549fb53c12a853c6bd4055c06",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "open_shell"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": null,
+      "min_sicn": 0.013146985619790639,
+      "name": "gmsh_prod",
+      "status": "pass"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.008396896225921076,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.08348168854221896,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "self_intersection",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0051_00510314_5899e652a878da0f8226347a_step_000.step",
+   "sha256": "7918be4052b367b965e0f3a319def64a7ed795edc1cf9a25b098d14f3cb6e529",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "self_intersection",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "crashed"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.3351874418381208,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "overlapping_facets",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0053_00535069_bb0bc8e7914fdea894ad2ec6_step_012.step",
+   "sha256": "722c122c9b800e234fb9804ffd1d4c2c49c95f9d13c937b4af6c8053240ddf50",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.003911452446770141,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.001405070623707243,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.04366716850544278,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0052_00520702_589e0c6497e5700f6ce179d1_step_000.step",
+   "sha256": "9d0d49a626e9047c2a5c7639abe5138932a83682570557ca697866e25ee0e5c2",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 9.531914402859271e-05,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.1855802151379518,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0061_00610091_0eac20cb919cf7202186d939_step_000.step",
+   "sha256": "1b6481c3ecd037b018fe6a6fcda8a84319248ee452eeff386a426b8a84cfb757",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "inverted_elements",
+      "min_sicn": -5.1235816057436616e-15,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0006287128303110099,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0026547367519760287,
+      "name": "netgen_occ",
+      "status": "fail"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "self_intersection",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0061_00610541_78c1575a5d7590cb833fd693_step_000.step",
+   "sha256": "3f2c637226465af13f36b3e2f04f8c105d9e7598d03f098142b2d78c38930a01",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "self_intersection"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "periodic_surface",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "timeout",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "timeout"
+     },
+     {
+      "error_kind": "timeout",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "timeout"
+     },
+     {
+      "error_kind": "step_unreadable",
+      "min_sicn": null,
+      "name": "netgen_occ",
+      "status": "fail"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "open_shell",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0060_00608912_78e6b79236c0354d748969e2_step_000.step",
+   "sha256": "733142fc27a90b34f1ab32fbf76a1f964377c9426fdd3ba6c2ecb781fa10ff81",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "open_shell",
+     "open_shell",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "periodic_surface",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.0007914493580070771,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.22607521974395864,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "low_quality",
+   "first_failing_layer": "panel",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0057_00578194_02db97dfc9db7d283d359af0_step_000.step",
+   "sha256": "7e626274654e48fb67e897e0fb8cf15aaceb62f7653d2c0a148bf52f19deaf74",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": true,
+    "hard": [],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 4.084007378780513e-05,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.00022253552389800055,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.00032930258143336056,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.3784345872159079,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": true
+   }
+  },
+  {
+   "family": "self_intersection",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0055_00557863_383d8ed7f079f44b9dfecc72_step_000.step",
+   "sha256": "9ceb64b12b9cc72a641cb6a9f99f77632224b147688ecf0e9111614ec6354f10",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "self_intersection",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 8.302456857035248e-05,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": "netgen_meshing_failed",
+      "min_sicn": null,
+      "name": "netgen_occ",
+      "status": "fail"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "brep_invalid",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0052_00521254_589e42d6c517b70fc5543cc9_step_000.step",
+   "sha256": "e533d000aa34aa262d2f6a7f00dee5eddb84906138f635d95bf7e56538aa8aed",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "brep_invalid",
+     "self_intersection",
+     "self_intersection",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "edge_through_face",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "crashed"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.2406934621936744,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [
+     "small_edge"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "body_overlap",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0055_00556932_58ae6c5e9420f7103b1ccecd_step_029.step",
+   "sha256": "4ef8e443ffa2620c2e237637545a426bfeba01b51e100a52c4adbba1bd30fd02",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap",
+     "body_overlap"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "overlapping_facets",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "fail"
+     },
+     {
+      "error_kind": "low_quality",
+      "min_sicn": 0.007402771966545473,
+      "name": "gmsh_alt",
+      "status": "fail"
+     },
+     {
+      "error_kind": null,
+      "min_sicn": 0.28466152685592483,
+      "name": "netgen_occ",
+      "status": "pass"
+     }
+    ],
+    "soft": [],
+    "tier": "full",
+    "valid": false
+   }
+  },
+  {
+   "family": "brep_invalid",
+   "first_failing_layer": "valid",
+   "group": null,
+   "kind": null,
+   "kind_status": null,
+   "name": "abc/0057_00570021_58b4c0978115250f775aa494_step_002.step",
+   "sha256": "782680a42964a4c7829083deb8ff34c5d94d0be0ac0c1021f2b5ac7c9d8fab12",
+   "source": "abc_fail",
+   "verdict_summary": {
+    "clean": false,
+    "counts_for_scoreboard": true,
+    "faithful": null,
+    "hard": [
+     "brep_invalid",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "open_shell",
+     "self_intersection"
+    ],
+    "out_of_scope": false,
+    "panel": [
+     {
+      "error_kind": "other",
+      "min_sicn": null,
+      "name": "gmsh_prod",
+      "status": "fail"
+     },
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_default",
+      "status": "crashed"
+     },
+     {
+      "error_kind": "gmsh_crash",
+      "min_sicn": null,
+      "name": "gmsh_alt",
+      "status": "crashed"
+     },
+     {
+      "error_kind": "step_unreadable",
+      "min_sicn": null,
+      "name": "netgen_occ",
+      "status": "fail"
+     }
+    ],
+    "soft": [
+     "small_edge",
+     "large_tolerance"
+    ],
+    "tier": "full",
+    "valid": false
+   }
+  }
+ ],
+ "notes": {
+  "0522f1987786e2dc4753f128ac41e2a93978ee1f9ce9bb47ebea503ec3a3f3eb": {
+   "bucket": "wall_blocked",
+   "faces": 847,
+   "out_target": "timeout/timeout",
+   "overrun_s": 116.88,
+   "prior_wall_s": {
+    "v5": 10148.1
+   },
+   "solids": 1
+  },
+  "1b6481c3ecd037b018fe6a6fcda8a84319248ee452eeff386a426b8a84cfb757": {
+   "bucket": "wall_blocked",
+   "faces": 2247,
+   "out_target": "timeout/timeout",
+   "overrun_s": 417.28,
+   "prior_wall_s": {
+    "v5": 13171.4
+   },
+   "solids": 158
+  },
+  "1e6f8d8e11c7e686077f81b25cbe6cbac97eb6109bb1f9bdc8f09e40fad28da3": {
+   "bucket": "wall_blocked",
+   "faces": 1705,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 27.74,
+   "prior_wall_s": {
+    "v5": 9339.2
+   },
+   "solids": 62
+  },
+  "3e7c2a1197c3ea8dd86412fc29ec99bdca15740fd8898aae1bc87d8595710051": {
+   "bucket": "wall_blocked",
+   "faces": 629,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 28.2,
+   "prior_wall_s": {
+    "v5": 6387.9
+   },
+   "solids": 8
+  },
+  "3f2c637226465af13f36b3e2f04f8c105d9e7598d03f098142b2d78c38930a01": {
+   "bucket": "wall_blocked",
+   "faces": 470,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 135.94,
+   "prior_wall_s": {
+    "v5": 3150.6
+   },
+   "solids": 1
+  },
+  "4be89ef716e4372f7daa8dc1e8ffbc4204a95841dc3ebec4bc76ad0fe0879088": {
+   "bucket": "wall_blocked",
+   "faces": 80,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 291.25,
+   "prior_wall_s": {
+    "v5": 4231.6
+   },
+   "solids": 2
+  },
+  "4edc147fba727364aadb94dff9c81430edc2d10ff2e57ca5fcf3d2bc199ec7e3": {
+   "bucket": "wall_blocked",
+   "faces": 280,
+   "out_target": "timeout/timeout",
+   "overrun_s": 179.65,
+   "prior_wall_s": {
+    "v5": 4479.4
+   },
+   "solids": 5
+  },
+  "4ef8e443ffa2620c2e237637545a426bfeba01b51e100a52c4adbba1bd30fd02": {
+   "bucket": "wall_blocked",
+   "faces": 84,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 66.99,
+   "prior_wall_s": {
+    "v5": 4252.5
+   },
+   "solids": 11
+  },
+  "5e9f31e673fdfafd9e3f3328685312e9b46d630b461014ca084f379cb1598586": {
+   "bucket": "wall_blocked",
+   "faces": 421,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 30.48,
+   "prior_wall_s": {
+    "v5": 3841.2
+   },
+   "solids": 11
+  },
+  "6109dea12cc5eeef03145e06468178a73eb0112e87a30d9699f3bf263a003953": {
+   "bucket": "wall_blocked",
+   "faces": 747,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 160.09,
+   "prior_wall_s": {
+    "v5": 7223.4
+   },
+   "solids": 13
+  },
+  "68ef8f5e662d6a2d6e20db61781d92a6f52a28c217881d69d50f2432e2b05000": {
+   "bucket": "wall_blocked",
+   "faces": 1767,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 8.53,
+   "prior_wall_s": {
+    "v5": 8333.2
+   },
+   "solids": 58
+  },
+  "695d74ca7fa66509d84905c33bbb6747a1fd1c36ebe1252dfea990fb66e3b96b": {
+   "bucket": "wall_blocked",
+   "faces": 90,
+   "out_target": "timeout/timeout",
+   "overrun_s": 290.31,
+   "prior_wall_s": {
+    "v5": 4839.2
+   },
+   "solids": 1
+  },
+  "6d1c4eab6f1839a2b9ad5156aacc13d34f1cfca8e7faaba17be2c52ffd436b59": {
+   "bucket": "wall_blocked",
+   "faces": 446,
+   "out_target": "pass",
+   "overrun_s": 40.34,
+   "prior_wall_s": {
+    "v5": 2884.4
+   },
+   "solids": 12
+  },
+  "722c122c9b800e234fb9804ffd1d4c2c49c95f9d13c937b4af6c8053240ddf50": {
+   "bucket": "wall_blocked",
+   "faces": 843,
+   "out_target": "timeout/timeout",
+   "overrun_s": 629.67,
+   "prior_wall_s": {
+    "v5": 10132.2
+   },
+   "solids": 5
+  },
+  "733142fc27a90b34f1ab32fbf76a1f964377c9426fdd3ba6c2ecb781fa10ff81": {
+   "bucket": "wall_blocked",
+   "faces": 601,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 191.97,
+   "prior_wall_s": {
+    "v5": 6718.2
+   },
+   "solids": 24
+  },
+  "782680a42964a4c7829083deb8ff34c5d94d0be0ac0c1021f2b5ac7c9d8fab12": {
+   "bucket": "wall_blocked",
+   "faces": 1636,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 666.0,
+   "prior_wall_s": {
+    "v5": 5639.9
+   },
+   "solids": 1
+  },
+  "7918be4052b367b965e0f3a319def64a7ed795edc1cf9a25b098d14f3cb6e529": {
+   "bucket": "wall_blocked",
+   "faces": 2452,
+   "out_target": "timeout/timeout",
+   "overrun_s": 1082.27,
+   "prior_wall_s": {
+    "v5": 11288.6
+   },
+   "solids": 134
+  },
+  "7ab61ea7d6412b2df3b9b75123544d15810fe6792bf5adf7c820e6fe9e136424": {
+   "bucket": "wall_blocked",
+   "faces": 214,
+   "out_target": "timeout/timeout",
+   "overrun_s": 123.57,
+   "prior_wall_s": {
+    "v5": 3109.1
+   },
+   "solids": 1
+  },
+  "7e626274654e48fb67e897e0fb8cf15aaceb62f7653d2c0a148bf52f19deaf74": {
+   "bucket": "wall_blocked",
+   "faces": 2639,
+   "out_target": "timeout/timeout",
+   "overrun_s": 70.81,
+   "prior_wall_s": {
+    "v5": 14327.7
+   },
+   "solids": 41
+  },
+  "80c009cb74568efaef2c8f36e58a6a2b087c47beb06f7ebf45b6a737e9f9c868": {
+   "bucket": "wall_blocked",
+   "faces": 418,
+   "out_target": "timeout/timeout",
+   "overrun_s": 139.07,
+   "prior_wall_s": {
+    "v5": 4550.0
+   },
+   "solids": 23
+  },
+  "85ab4da1c72c768b7cf2075a20848d6f63b81a3d75b8d6d0e1b6b2497b1e30ee": {
+   "bucket": "wall_blocked",
+   "faces": 268,
+   "out_target": "timeout/timeout",
+   "overrun_s": 339.49,
+   "prior_wall_s": {
+    "v5": 4330.4
+   },
+   "solids": 1
+  },
+  "9ceb64b12b9cc72a641cb6a9f99f77632224b147688ecf0e9111614ec6354f10": {
+   "bucket": "wall_blocked",
+   "faces": 1514,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 395.67,
+   "prior_wall_s": {
+    "v5": 9250.3
+   },
+   "solids": 9
+  },
+  "9d0d49a626e9047c2a5c7639abe5138932a83682570557ca697866e25ee0e5c2": {
+   "bucket": "wall_blocked",
+   "faces": 1064,
+   "out_target": "timeout/timeout",
+   "overrun_s": 204.02,
+   "prior_wall_s": {
+    "v5": 9788.8
+   },
+   "solids": 36
+  },
+  "a2807f9a2fef334a65bb5727266ed0c875c0340549fb53c12a853c6bd4055c06": {
+   "bucket": "wall_blocked",
+   "faces": 157,
+   "out_target": "fail/product_mesh_failed",
+   "overrun_s": 274.72,
+   "prior_wall_s": {
+    "v5": 4283.2
+   },
+   "solids": 3
+  },
+  "af9fc48e75819be88892f9b13257e87cbb4d25e66c1bd73331d83ee9563b27c7": {
+   "bucket": "wall_blocked",
+   "faces": 211,
+   "out_target": "timeout/timeout",
+   "overrun_s": 259.0,
+   "prior_wall_s": {
+    "v5": 5178.8
+   },
+   "solids": 23
+  },
+  "b13ba9c6a96e0b685b78822699bcee3b7bde63ac98d24f8f3b427271740ea309": {
+   "bucket": "wall_blocked",
+   "faces": 156,
+   "out_target": "timeout/timeout",
+   "overrun_s": 290.78,
+   "prior_wall_s": {
+    "v5": 3361.8
+   },
+   "solids": 1
+  },
+  "b30914ae595a85941a1b34b48bdb373c32035de829a75399afa6616b441297a3": {
+   "bucket": "wall_blocked",
+   "faces": 713,
+   "out_target": "timeout/timeout",
+   "overrun_s": 51.27,
+   "prior_wall_s": {
+    "v5": 7747.8
+   },
+   "solids": 11
+  },
+  "bff959ced3a0ad6483bc0063ed32c392d0387390b9707788a88baaeb7cb3af7b": {
+   "bucket": "wall_blocked",
+   "faces": 584,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 179.6,
+   "prior_wall_s": {
+    "v5": 7249.2
+   },
+   "solids": 5
+  },
+  "d45c510969028dd65a8211a468dc2518efdd6998a64b6dc1caa53b9334d91b84": {
+   "bucket": "wall_blocked",
+   "faces": 818,
+   "out_target": "pass",
+   "overrun_s": 387.54,
+   "prior_wall_s": {
+    "v5": 5726.2
+   },
+   "solids": 2
+  },
+  "e533d000aa34aa262d2f6a7f00dee5eddb84906138f635d95bf7e56538aa8aed": {
+   "bucket": "wall_blocked",
+   "faces": 2244,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 990.33,
+   "prior_wall_s": {
+    "v5": 11903.8
+   },
+   "solids": 27
+  },
+  "e8ed99fcd877e9f6c7a8f127d770eb324813699e470dc5c5ba0849c5f9fa0f2b": {
+   "bucket": "wall_blocked",
+   "faces": 1359,
+   "out_target": "fail/brep_invalid",
+   "overrun_s": 254.62,
+   "prior_wall_s": {
+    "v5": 6569.2
+   },
+   "solids": 3
+  },
+  "f3878a48db8c99b92aed694f06c6b78e317374583b731a786c84ba79d966d372": {
+   "bucket": "wall_blocked",
+   "faces": 1187,
+   "out_target": "timeout/timeout",
+   "overrun_s": 769.13,
+   "prior_wall_s": {
+    "v5": 10032.5
+   },
+   "solids": 20
+  },
+  "fa37bbd5673be13ffc1bbc09bd6c7d67f2a06bd18fdc6ec214d04045a36d517c": {
+   "bucket": "wall_blocked",
+   "faces": 458,
+   "out_target": "timeout/timeout",
+   "overrun_s": 470.24,
+   "prior_wall_s": {
+    "v5": 4855.0
+   },
+   "solids": 5
+  }
+ },
+ "split": "dev",
+ "subset": "wall_blocked",
+ "subset_of": "blockers_109"
+}

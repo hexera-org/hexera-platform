@@ -6,6 +6,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from meshpipeline.settings import cad_repair as _rcfg
+
 #: A REPORTING threshold, no longer a cap: `fill_loop` used to refuse a loop whose bounding-box diagonal exceeded this
 #: fraction of the part's diagonal; the owner decision of 2026-11-24 removed that gate (ops/faces.py fills any loop,
 #: the det sweep proposes any loop). It is still read by verdict/faithful_kernel.py, which REPORTS `fill_too_large` in
@@ -95,12 +97,13 @@ DELIVER_RESERVE_MIN_S = 600.0
 #: part's budget scale. It replaces the gmsh members' 900 s x scale for this one member: on that eval the product pass
 #: on a broken input burned 870-2196 s (the whole 900 x scale) before the search could start, while the passes that
 #: did succeed took 10-918 s (clean controls 10-46 s). A pass that does not finish inside it is "did not mesh with
-#: Hexera yet" - a conclusive answer, never an inconclusive one. Tune here, never in code.
-PRODUCT_TIMEOUT_S = 600.0
+#: Hexera yet" - a conclusive answer, never an inconclusive one. Tune here (or, for one wave, through
+#: `settings.cad_repair.CRS_PRODUCT_TIMEOUT_S`), never in code.
+PRODUCT_TIMEOUT_S = float(_rcfg.CRS_PRODUCT_TIMEOUT_S)
 #: the product pass's mesher threads (the plan's `mesh.threads`). Production gives the FEA mesher every core the job
 #: has; inside CRS the pass shares the machine with the panel members, the search's candidates and, on an eval VM,
 #: other files, and an every-core HXT fill there measured slower than its budget on parts of 7-90 faces.
-PRODUCT_MESH_THREADS = 8
+PRODUCT_MESH_THREADS = int(_rcfg.CRS_PRODUCT_MESH_THREADS)
 
 
 def deliver_reserve_s(input_verdict_s: float | None, scale: float = 1.0) -> float:

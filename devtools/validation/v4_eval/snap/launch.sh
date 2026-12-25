@@ -29,7 +29,7 @@ set -u -o pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(git -C "$HERE" rev-parse --show-toplevel)
 COMMIT_ARG=${1:?usage: launch.sh <commit> <profile> [--dry-run]}; PROFILE=; DRY=0
 for x in "${@:2}"; do case $x in --dry-run) DRY=1;; *) PROFILE=$x;; esac; done
-KEYS="LABEL VM_PREFIX VM_OWNER PRIOR_ROWS PRIOR_WALLS ALLOW_ARM_SUBSET POST REGIONS TARGET_MIN TOTAL_USD MAX_RUN IMAGE IMAGE_COMMIT OPS ARM_GROUPS FILE_TIMEOUT_S SEARCH_WALL_S VCPU_PER_SHARD WORKERS PANEL_THREADS KERNEL_POOL_WORKERS LOAD_FACTOR MEM_RESERVE_MB"
+KEYS="LABEL VM_PREFIX VM_OWNER PRIOR_ROWS PRIOR_WALLS ALLOW_ARM_SUBSET POST REGIONS TARGET_MIN TOTAL_USD MAX_RUN IMAGE IMAGE_COMMIT OPS ARM_GROUPS FILE_TIMEOUT_S SEARCH_WALL_S CRS_PRODUCT_TIMEOUT_S CRS_PRODUCT_MESH_THREADS FILE_USD_CAP VCPU_PER_SHARD WORKERS PANEL_THREADS KERNEL_POOL_WORKERS LOAD_FACTOR MEM_RESERVE_MB"
 for k in $KEYS; do eval "OVR_$k=\${$k:-}"; done
 [ -n "$PROFILE" ] || { echo "usage: launch.sh <commit> <profile> [--dry-run]; profiles: $(ls "$HERE/profiles")" >&2; exit 2; }
 if [ -f "$PROFILE" ]; then source "$PROFILE"; else source "$HERE/profiles/$PROFILE.env"; fi
@@ -74,10 +74,16 @@ mkdir -p "$RUN/code" && tar xf "$RUN/code.tar" -C "$RUN/code" devtools src || di
 # IMPORT PRE-FLIGHT, before any VM: byte-compile the engine and the eval code of THIS commit. A SyntaxError (the
 # ws_kernel docstring that broke 36261625..b53614732) fails here in a second instead of on every unit twenty
 # minutes into a wave. A full import needs OCP and the image; the compile catches what the image cannot fix.
-python3 -I -m compileall -q "$RUN/code/src/meshpipeline/cad/repair_v4" "$RUN/code/devtools/validation/v4_eval" \
-  $( [ -d "$RUN/code/src/meshpipeline/cad/repair_v5" ] && echo "$RUN/code/src/meshpipeline/cad/repair_v5" ) \
+# The engine package is cad/repair at #628 and later, cad/repair_v4 before it: compile whichever this commit has,
+# and REFUSE when neither is there (a silently skipped pre-flight proves nothing).
+ENGINE_DIRS=""
+for d in repair repair_v4 repair_v5; do
+  [ -d "$RUN/code/src/meshpipeline/cad/$d" ] && ENGINE_DIRS="$ENGINE_DIRS $RUN/code/src/meshpipeline/cad/$d"
+done
+[ -n "$ENGINE_DIRS" ] || die "commit $COMMIT has no cad/repair, cad/repair_v4 or cad/repair_v5 package to compile"
+python3 -I -m compileall -q $ENGINE_DIRS "$RUN/code/devtools/validation/v4_eval" \
   > "$RUN/compile.log" 2>&1 || die "commit $COMMIT does NOT compile (see $RUN/compile.log): $(grep -m1 -E 'Error' "$RUN/compile.log")"
-log "pre-flight: repair_v4 and v4_eval compile at $COMMIT"
+log "pre-flight: engine ($ENGINE_DIRS) and v4_eval compile at $COMMIT"
 
 # ---------------------------------------------------------------- 2. the op budget is the COMMIT's own
 DEFAULT_OPS=$(cd "$RUN/code" && PYTHONPATH="$RUN/code/src" python3 -c "
@@ -242,6 +248,10 @@ CACHE=$( [ "${VERDICT_CACHE:-shared}" = fresh ] && echo gs://$BUCKET/eval/snap-$
 SYNC=$SYNC
 FILE_TIMEOUT_S=${FILE_TIMEOUT_S:-}
 SEARCH_WALL_S=${SEARCH_WALL_S:-}
+# the target member's own wall (settings.cad_repair.CRS_PRODUCT_TIMEOUT_S); blank = the commit's own 600 s
+PRODUCT_TIMEOUT_S=${CRS_PRODUCT_TIMEOUT_S:-}
+# the target member's mesher threads (settings.cad_repair.CRS_PRODUCT_MESH_THREADS); blank = the commit's own 8
+PRODUCT_MESH_THREADS=${CRS_PRODUCT_MESH_THREADS:-}
 # D22: concurrent candidate evaluation per file (run_arm --workers) and lane A's panel threads; the product should be
 # <= VCPU_PER_SHARD, or it is oversubscription
 WORKERS=${WORKERS:-1}
