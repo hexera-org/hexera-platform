@@ -31,6 +31,10 @@ export type SendOutcome =
 //: Arbitrary but fixed, so it cannot collide with another lock taken on the same id.
 const SEND_LOCK_NAMESPACE = 0x0e5e;
 
+type ClaimedSend =
+  | { skipped: string }
+  | { result: Awaited<ReturnType<typeof sendEmail>>; messageId: number };
+
 interface StepWithTemplate extends SequenceStep {
   template: Template;
 }
@@ -229,14 +233,14 @@ export async function sendStep(item: DueItem, options: SendStepOptions = {}): Pr
     // scoped advisory lock on the enrollment serialises them across processes, and the ledger is
     // re-read under it; the loser skips. The lock is released with the transaction, which commits
     // only once the message row is written.
-    const claimed = await transaction(async (client) => {
+    const claimed = await transaction<ClaimedSend>(async (client) => {
       const lock = await get<{ locked: boolean }>(
         `SELECT pg_try_advisory_xact_lock(CAST(? AS integer), CAST(? AS integer)) AS locked`,
         [SEND_LOCK_NAMESPACE, enrollment.id],
         client,
       );
       if (!lock?.locked) {
-        return { skipped: `step ${nextStepNumber} is being sent by another dispatch` } as const;
+        return { skipped: `step ${nextStepNumber} is being sent by another dispatch` };
       }
       const raced = await get<{ id: number }>(
         `SELECT id FROM messages
@@ -246,7 +250,7 @@ export async function sendStep(item: DueItem, options: SendStepOptions = {}): Pr
         client,
       );
       if (raced) {
-        return { skipped: `step ${nextStepNumber} was already sent (message ${raced.id})` } as const;
+        return { skipped: `step ${nextStepNumber} was already sent (message ${raced.id})` };
       }
 
       const result = await sendEmail(parts, { threadId: enrollment.thread_id });
