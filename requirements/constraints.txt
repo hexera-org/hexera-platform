@@ -103,7 +103,7 @@ meshio==5.3.5
 minio==7.2.11
 more-itertools==8.10.0
 numpy==1.26.4
-oauthlib==3.2.0
+oauthlib==4.0.1
 openai==1.109.1
 opentelemetry-api==1.45.2
 opentelemetry-exporter-otlp-proto-common==1.45.2
