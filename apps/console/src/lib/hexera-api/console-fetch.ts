@@ -1,3 +1,4 @@
+import { verifiedOwnerIdFromSession } from "@/lib/auth/session";
 import { proxyProductApiRequest } from "@/lib/product-api/proxy";
 
 //: How long a dashboard page waits for the product API before rendering the degraded row. A
@@ -37,7 +38,15 @@ export function splitPath(path: string): { segments: string[]; search: string } 
   return { segments: pathname.split("/").filter(Boolean), search };
 }
 
-export async function consoleFetch<T>(path: string, ownerId: string): Promise<T | null> {
+type ConsoleSession = Parameters<typeof verifiedOwnerIdFromSession>[0];
+
+/** Read a product API path as the session's owner. Takes the SESSION, not an owner id, so the
+ * verified-address check cannot be skipped by a caller: an unverified session reads nothing. */
+export async function consoleFetch<T>(path: string, session: ConsoleSession): Promise<T | null> {
+  const ownerId = verifiedOwnerIdFromSession(session);
+  if (!ownerId) {
+    return null;
+  }
   const { segments, search } = splitPath(path);
   const url = `http://console.internal/api/v1/${segments.join("/")}${search ? `?${search}` : ""}`;
   return readJson<T>(

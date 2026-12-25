@@ -10,7 +10,7 @@ import time
 from starlette.datastructures import MutableHeaders
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.contracts.rate_limit import incr_window
+from meshpipeline.contracts.rate_limit import incr_window, store_configured
 from meshpipeline.settings import plans
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,40 @@ def client_address(scope) -> str:
             break
     client = scope.get("client")
     return client[0] if client else "unknown"
+
+
+#: The sign-in route. Every request to it is made by the console's SERVER on behalf of somebody at a
+#: browser, so its socket and X-Forwarded-For name the console, the same for everyone. It is limited
+#: per END-USER address instead (forwarded_client_address), at its own lower rate, and it fails
+#: closed: a sign-in is the one request a limiter outage must not leave unthrottled.
+_AUTH_PATHS = ("/auth/session",)
+
+#: The header the console uses to forward its caller's address. Believed only from a caller that
+#: presents the service key (MESH_API_KEY): anyone else could write any address into it.
+FORWARDED_CLIENT_HEADER = b"x-hexera-client-ip"
+
+
+def _is_auth_path(path: str) -> bool:
+    return path in _AUTH_PATHS
+
+
+def forwarded_client_address(scope) -> str | None:
+    """The end-user address the console forwarded, or None when the request is not from a caller
+    that holds the service key. Never trusted without that key: it would let anybody choose the
+    bucket their sign-in attempts are counted in, or spend somebody else's."""
+    import meshpipeline.settings.policy as polcfg
+
+    if not polcfg.MESH_API_KEY:
+        return None
+    headers = dict(scope.get("headers", []))
+    presented = headers.get(b"x-api-key", b"")
+    if not presented or not hmac.compare_digest(presented, polcfg.MESH_API_KEY.encode("utf-8", "surrogateescape")):
+        return None
+    value = headers.get(FORWARDED_CLIENT_HEADER, b"").decode("latin-1").strip()
+    # one address, no list: the console sends the single entry it chose, and anything else is bad
+    if not value or "," in value or len(value) > 64:
+        return None
+    return value
 
 
 def caller_identity(scope) -> tuple[str, bool]:
@@ -118,38 +152,40 @@ class RateLimitMiddleware:
         # that plan IS known (api/security.py).
         limit = plans.limits_for(None).rate_limit_per_minute
         ceilings = (int(rtcfg.RATE_LIMIT_GLOBAL_PER_MINUTE), int(rtcfg.RATE_LIMIT_ADDRESS_CEILING_PER_MINUTE))
-        # each limit is its own switch: the per-caller rate at 0 leaves the safety ceilings running
-        if scope["type"] != "http" or (limit <= 0 and all(c <= 0 for c in ceilings)):
+        if scope["type"] != "http":
             return await self.app(scope, receive, send)
         path = scope.get("path", "")
         if _is_exempt(path):
             return await self.app(scope, receive, send)
+        auth = _is_auth_path(path)
+        own_rate = int(rtcfg.RATE_LIMIT_AUTH_PER_MINUTE) if auth else limit
+        # each limit is its own switch: the per-caller rate at 0 leaves the safety ceilings running
+        if own_rate <= 0 and all(c <= 0 for c in ceilings):
+            return await self.app(scope, receive, send)
 
-        ident, proven = caller_identity(scope)
-        # THE SAFETY CEILINGS, each its own bucket, each 0 = off:
-        #   global   - every caller together: what the service as a whole is ever asked to absorb
-        #   address  - one address, for callers that have not proven who they are: a flood of made-up
-        #              keys or user ids from one address cannot spread itself over fresh buckets.
-        #              A caller with a valid signature is exempt - the console signs for every user
-        #              from one address, and it must never throttle all of them as one.
-        global_ceiling, address_ceiling = ceilings
-        if ident.startswith("addr:"):
-            # an anonymous caller IS its address: one bucket, held to the lower of the two
-            on = [c for c in (limit, address_ceiling) if c > 0]
-            buckets = [(ident, min(on) if on else 0)]
-        else:
-            buckets = [(ident, limit)]
-            if not proven:
-                buckets.insert(0, (f"addr:{client_address(scope)}", address_ceiling))
-        buckets.insert(0, ("global", global_ceiling))
         window = int(time.time() // 60)
+        global_ceiling, address_ceiling = ceilings
+        if auth:
+            buckets = self._auth_buckets(scope, global_ceiling, address_ceiling)
+        else:
+            buckets = self._buckets(scope, limit, global_ceiling, address_ceiling)
         over = False
+        # NARROWEST FIRST, and stop at the first bucket that is over. A caller refused by its own
+        # bucket then never spends the shared ones: checked the other way round, a single caller
+        # hammering past its own limit kept incrementing the global ceiling with requests it was
+        # refused anyway, and could exhaust it for everybody.
         for bucket, ceiling in buckets:
             if ceiling <= 0:
                 continue
             try:
                 n = await incr_window(bucket, window, self._WINDOW_TTL_SECONDS)
             except Exception as exc:
+                if auth and store_configured():
+                    # FAIL CLOSED for sign-in: an unthrottled sign-in route is the thing this limit
+                    # exists to prevent. Everything else fails open, as before - an outage of the
+                    # limiter's store must not take the whole API down with it.
+                    logger.warning("rate limiter unavailable - refusing sign-in: %s", exc)
+                    return await self._refuse(send, 503, b'{"detail":"Sign-in is temporarily unavailable, retry shortly"}')
                 logger.warning("rate limiter unavailable - failing open: %s", exc)
                 return await self.app(scope, receive, send)
             if n > ceiling:
@@ -157,14 +193,56 @@ class RateLimitMiddleware:
                 break
 
         if over:
-            retry = 60 - int(time.time() % 60)
-            await send({"type": "http.response.start", "status": 429,
-                        "headers": [(b"content-type", b"application/json"),
-                                    (b"retry-after", str(retry).encode())]})
-            await send({"type": "http.response.body",
-                        "body": b'{"detail":"Rate limit exceeded, retry shortly"}'})
-            return
+            return await self._refuse(send, 429, b'{"detail":"Rate limit exceeded, retry shortly"}')
         return await self.app(scope, receive, send)
+
+    @staticmethod
+    def _buckets(scope, limit: int, global_ceiling: int, address_ceiling: int) -> list[tuple[str, int]]:
+        """The buckets an ordinary request is counted in, narrowest first.
+
+        THE SAFETY CEILINGS, each its own bucket, each 0 = off:
+          global   - every caller together: what the service as a whole is ever asked to absorb
+          address  - one address, for callers that have not proven who they are: a flood of made-up
+                     keys or user ids from one address cannot spread itself over fresh buckets.
+                     A caller with a valid signature is exempt - the console signs for every user
+                     from one address, and it must never throttle all of them as one."""
+        ident, proven = caller_identity(scope)
+        if ident.startswith("addr:"):
+            # an anonymous caller IS its address: one bucket, held to the lower of the two
+            on = [c for c in (limit, address_ceiling) if c > 0]
+            buckets = [(ident, min(on) if on else 0)]
+        else:
+            buckets = [(ident, limit)]
+            if not proven:
+                buckets.append((f"addr:{client_address(scope)}", address_ceiling))
+        buckets.append(("global", global_ceiling))
+        return buckets
+
+    @staticmethod
+    def _auth_buckets(scope, global_ceiling: int, address_ceiling: int) -> list[tuple[str, int]]:
+        """The buckets a sign-in is counted in: the END USER's address, at the sign-in rate.
+
+        From the console (it holds the service key) that is the address it forwards for its caller,
+        so every person signing in has their own bucket and no one of them can lock the rest out.
+        The console's own address is NOT ceilinged here for the same reason - it is everyone's.
+        From anybody else it is their own address, and the address ceiling applies as usual."""
+        auth_limit = int(rtcfg.RATE_LIMIT_AUTH_PER_MINUTE)
+        forwarded = forwarded_client_address(scope)
+        if forwarded is not None:
+            buckets = [(f"auth:{forwarded}", auth_limit)]
+        else:
+            addr = client_address(scope)
+            buckets = [(f"auth:{addr}", auth_limit), (f"addr:{addr}", address_ceiling)]
+        buckets.append(("global", global_ceiling))
+        return buckets
+
+    @staticmethod
+    async def _refuse(send, status: int, body: bytes):
+        retry = 60 - int(time.time() % 60)
+        await send({"type": "http.response.start", "status": status,
+                    "headers": [(b"content-type", b"application/json"),
+                                (b"retry-after", str(retry).encode())]})
+        await send({"type": "http.response.body", "body": body})
 
 
 class SecurityHeadersMiddleware:

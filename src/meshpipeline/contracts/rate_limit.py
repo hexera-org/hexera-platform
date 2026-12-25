@@ -23,6 +23,12 @@ def set_rate_limit_store(store: RateLimitStore | None) -> None:
     _store = store
 
 
+def store_configured() -> bool:
+    """Whether runtime composition bound a store. A process with none (a unit test, a bare local
+    run) has no limiter at all, which is different from a limiter whose store is failing."""
+    return _store is not None
+
+
 async def incr_window(identity: str, window: int, ttl_seconds: int) -> int:
     if _store is None:
         raise RateLimitError(

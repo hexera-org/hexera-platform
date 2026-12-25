@@ -29,7 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // read side by side; the credits fail soft to their own row. The recent projects are read by the sidebar's own
   // list on the client (static/js/projects/elements.js), so a waking API never holds the page.
   const [credits, jar] = await Promise.all([
-    consoleFetch<CreditBalance>("credits", ownerId),
+    consoleFetch<CreditBalance>("credits", session),
     cookies(),
   ]);
 
