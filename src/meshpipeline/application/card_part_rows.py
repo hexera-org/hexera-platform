@@ -14,6 +14,8 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 UNIT, FILE, FLOW, REFERENCE, OPENING = "part.unit", "part.file", "part.flow", "part.reference", "part.opening"
+#: the far field's ground row (default_rows), and what the card says when its mesher cannot lay that ground
+GROUND = "ground"
 UNITS = (("mm", "Millimetres"), ("cm", "Centimetres"), ("m", "Metres"), ("in", "Inches"))
 FILES = (("body-surface", "Hollow wall"), ("fluid-domain", "Fluid volume"),
          ("solid-body", "Solid body"), ("solid-assembly", "Assembly"))
@@ -27,6 +29,7 @@ UNIT_ALONE = "Save the unit first: the lengths are read again in it."
 SET_OPENINGS = "Set {due} here or on the part. Proceed opens then."
 PLAN_OF_OTHER = "The plan on this card is for {had}, and the part is set for {now}. Ask Opus for the plan in the chat."
 SET_UNIT = "Choose the file's unit. Proceed opens then."
+SET_GROUND = "{why}. Proceed opens then."
 
 
 def _positive(v: Any) -> float | None:
@@ -165,7 +168,8 @@ def live_rows(session: Any, form: dict[str, Any] | None, part: dict[str, Any] | 
 
 def lacks(form: dict[str, Any] | None, part: dict[str, Any] | None) -> tuple[str, str]:
     """(what the card still needs of the part before Proceed, the row it is set on): a plan for the analysis the part is
-    set for now, and an inlet and an outlet on a flow through it. ("", "") when nothing."""
+    set for now, an inlet and an outlet on a flow through it, and on a flow around it a mesher that can stand the part
+    on the ground the card has on (run_of refuses the press otherwise). ("", "") when nothing."""
     from meshpipeline.application import plan_record as PLAN
     from meshpipeline.engineer.ws_tools.stage_inputs import openings_due
     to = str((part or {}).get("analysis") or "")
@@ -174,11 +178,33 @@ def lacks(form: dict[str, Any] | None, part: dict[str, Any] | None) -> tuple[str
         had = PLAN.OF_FLOW.get(str(goal.get("flow") or ""), PLAN.CFD) if goal["analysis"] == "cfd" else PLAN.FEA
         if had != to and not (had == PLAN.CFD and to != PLAN.FEA):
             return PLAN_OF_OTHER.format(had=PLAN.WHAT[had], now=PLAN.WHAT[to]), ""
+    stage = (part or {}).get("stage") or {}
+    if to == PLAN.EXTERNAL:
+        why = _ground_lacks(form, stage)
+        return (SET_GROUND.format(why=why), GROUND) if why else ("", "")
     if to != PLAN.INTERNAL:
         return "", ""
-    stage = (part or {}).get("stage") or {}
     due = openings_due({**stage, "flow": "internal"})
     return (SET_OPENINGS.format(due=due), OPENING if stage.get("openings") else "") if due else ("", "")
+
+
+def _ground_lacks(form: dict[str, Any] | None, stage: dict[str, Any]) -> str:
+    """THE CARD SAYS PROCEED IS READY ONLY WHEN PROCEED CAN START IT (prod, 24 Dec: the part check guessed the part
+    stands on the ground, Opus planned cfMesh, the card said can_approve and every press answered 409): why the ground
+    on the card and its mesher cannot go together, read as run_of reads them (_no_ground); "" when they can or the card
+    has no plan form. Never raises: the press still refuses on its own."""
+    if not form or not form.get("settings"):
+        return ""
+    try:
+        from meshpipeline.application.card_form import with_live
+        from meshpipeline.application.card_run import _no_ground
+        shown = with_live(form, default_rows(form, stage))
+        row: dict[str, Any] = next((r for r in shown.get("settings") or [] if r.get("key") == GROUND and not r.get("where")),
+                                   {})
+        return _no_ground(shown) if row.get("value") else ""
+    except Exception:  # noqa: BLE001 - the press reads it again and refuses with the same words
+        logger.warning("card part: the ground and the mesher were not read together", exc_info=True)
+        return ""
 
 
 def is_part(op: Any) -> bool:

@@ -16,6 +16,19 @@ export function ownerIdFromSession(session: ProviderSession | null): string | nu
   return session?.subject?.trim() || null;
 }
 
+/**
+ * The owner id a server-side read may act as: the same as `ownerIdFromSession`, but ONLY for a
+ * session whose address is verified. `(dashboard)/layout.tsx` redirects an unverified session,
+ * but a layout is not a guard for the pages beneath it (they render alongside it, and a client
+ * navigation does not re-render it), so every server-side product read checks this itself.
+ */
+export function verifiedOwnerIdFromSession(session: ProviderSession | null): string | null {
+  if (session?.emailVerified !== true) {
+    return null;
+  }
+  return ownerIdFromSession(session);
+}
+
 //: What the proxy answers an authenticated but unverified caller. Deliberately says which wall it
 //: hit: the caller has already proven who they are, so naming the reason discloses nothing they
 //: cannot already see on /verify-email, and "forbidden" with no cause reads as a broken console.

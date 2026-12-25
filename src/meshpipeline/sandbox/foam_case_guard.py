@@ -13,6 +13,10 @@ from pathlib import Path
 _DATA_SUFFIXES = frozenset({".stl", ".obj", ".eMesh", ".fms", ".ftr", ".nas", ".vtk", ".vtp", ".vtu",
                             ".png", ".jpg"})
 _DATA_DIRS = frozenset({"polyMesh", "extendedFeatureEdgeMesh"})
+# Foreign geometry formats read by their own (non-dictionary) readers. surfaceFeatureExtract writes
+# Wavefront `.obj` previews into extendedFeatureEdgeMesh/, and their `#` comment lines are not
+# OpenFOAM directives, so these are never header-scanned even inside a data dir.
+_FOREIGN_SUFFIXES = frozenset({".stl", ".obj", ".nas", ".vtk", ".vtp", ".vtu", ".png", ".jpg"})
 
 # active-directive lexical patterns (applied AFTER comment stripping; string contents are kept, so a
 # directive-looking string fails closed rather than slipping through).
@@ -123,6 +127,8 @@ def _scan_one(f: Path, ws: Path) -> str | None:
     # still a dictionary: scan its (bounded) inflated text. Compressed geometry stays data.
     compressed = rel.suffix == ".gz"
     inner = rel.with_suffix("") if compressed else rel
+    if inner.suffix in _FOREIGN_SUFFIXES:
+        return None                      # foreign geometry format, never dictionary-parsed
     if _is_data_file(inner):
         if any(part in _DATA_DIRS for part in inner.parts):
             return _scan_mesh_header(f, rel, compressed)

@@ -179,6 +179,23 @@ def test_a_mesher_that_lays_no_ground_starts_nothing_and_says_the_way_on(mesher)
     assert _card(mesher, grounded=False) == []
 
 
+@pytest.mark.parametrize("mesher", ROUND)
+def test_the_card_holds_proceed_while_its_mesher_cannot_lay_the_ground_it_has_on(mesher):
+    """Prod, 24 Dec: the part check guessed the part stands on the ground, Opus planned cfMesh, the card said Proceed
+    was ready and every press answered 409. What the card lacks is what the press refuses, in the same words."""
+    form = {"settings": [{"key": "mesher", "value": mesher}]}
+    part = {"analysis": PLAN.OF_FLOW["external"], "stage": {**STAGE, "grounded": True}}
+    due, row = CARD.lacks(form, part)
+    if get_spec(mesher).supports_ground_plane:
+        assert (due, row) == ("", "")
+        return
+    with pytest.raises(ValueError) as refused:
+        CARD.run_of(form, part)
+    assert (due, row) == (f"{refused.value}. Proceed opens then.", CARD.GROUND)
+    # (the way on the card says: the ground set to No opens Proceed)
+    assert CARD.lacks({"settings": [*form["settings"], {"key": "ground", "value": False}]}, part) == ("", "")
+
+
 def _by_opus(mesher: str, up: str, on: bool = True) -> dict:
     """The card's form with the ground as Opus's own command set it, from the user's words."""
     from meshpipeline.application import card_form as CF

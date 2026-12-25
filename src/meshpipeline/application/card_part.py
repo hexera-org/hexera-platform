@@ -22,10 +22,12 @@ from meshpipeline.application.card_part_rows import (  # noqa: F401 - moved ther
     FILES,
     FLOW,
     FLOWS,
+    GROUND,
     OPENING,
     PLAN_OF_OTHER,
     REFERENCE,
     ROLES,
+    SET_GROUND,
     SET_OPENINGS,
     SET_UNIT,
     UNIT,
@@ -214,6 +216,6 @@ def run_of(form: dict[str, Any] | None, part: dict[str, Any]) -> dict[str, Any]:
     return run_of_at(form, part, time.time())
 
 
-__all__ = ["FLOW", "OPENING", "PLAN_OF_OTHER", "REPLAN_KIND", "REPLAN_TEXT", "SET_OPENINGS", "SET_UNIT", "UNIT", "around_of",
+__all__ = ["FLOW", "GROUND", "OPENING", "PLAN_OF_OTHER", "REPLAN_KIND", "REPLAN_TEXT", "SET_GROUND", "SET_OPENINGS", "SET_UNIT", "UNIT", "around_of",
            "UNIT_ALONE", "default_rows", "flow_direction", "is_part", "lacks", "live_rows", "openings_of", "part_of", "part_rows",
            "part_size", "patches_of", "run_of", "set_on_record", "settle_record", "stage_edits", "stage_of"]

@@ -322,6 +322,12 @@ are worth stating because they are easy to assume wrongly:
 - **The socket itself is not HTTP traffic.** The limiter returns immediately for any connection
   that is not an HTTP request, so a long-lived stream is never charged per message and cannot be
   throttled mid-session. Session length is bounded by `WS_MAX_SESSION_SECONDS` instead.
+- **Sign-in is limited per end user, not per console.** `POST /auth/session` is always called by
+  the console's server, so it is counted at `RATE_LIMIT_AUTH_PER_MINUTE` against the address the
+  console forwards for its caller (`x-hexera-client-ip`, believed only alongside the service key).
+  It fails closed: when the limiter's store errors, sign-in answers 503 rather than going
+  unthrottled. Other routes fail open. Buckets are checked narrowest first, so a request refused by
+  its own bucket never spends the shared ceilings.
 
 Exempt from the limit: `/health`, `/readyz`, `/metrics`, and the `/static` and `/ui` asset trees.
 Matching is by path segment, so `/ui/app.js` is exempt and `/uifoo` is not.
@@ -706,7 +712,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (393 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (394 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -928,6 +934,7 @@ Every supported setting (393 entries). `template` settings are the ones `.env.ex
 | `WORKSPACE_BASE` | template | app |  |
 | `EVENT_LOG_TTL_SECONDS` | template | app |  |
 | `RATE_LIMIT_ADDRESS_CEILING_PER_MINUTE` | template | app |  |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | template | app |  |
 | `RATE_LIMIT_GLOBAL_PER_MINUTE` | template | app |  |
 | `RATE_LIMIT_PER_MINUTE` | template | app |  |
 | `RATE_LIMIT_TRUSTED_PROXY_HOPS` | template | app |  |

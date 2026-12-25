@@ -442,3 +442,24 @@ async def test_a_sign_in_with_no_name_claim_leaves_the_stored_name_alone(fakes):
     await account_service.resolve_or_provision(None, _token(name="Original Name"))
     await account_service.resolve_or_provision(None, _token(name=""))
     assert fakes.users[0].name == "Original Name"
+
+
+async def test_a_token_whose_address_changed_is_not_resolved_by_the_new_address(fakes):
+    # The uid is linked to one address; a later token for the same uid names another address that
+    # belongs to a different account. Resolving by the new address would act as that account.
+    victim = await fakes.create_user(None, email="victim@example.com", name="", firebase_uid="uid-v")
+    org = await fakes.create_org(None, name="victim", slug="victim")
+    await fakes.create_membership(None, user_id=victim.id, organization_id=org.id,
+                                  role=MembershipRole.owner)
+    await account_service.resolve_or_provision(None, _token(uid="uid-a", email="a@example.com"))
+
+    for verified in (False, True):
+        with pytest.raises(account_service.LinkRefused):
+            await account_service.resolve_or_provision(
+                None, _token(uid="uid-a", email="victim@example.com", verified=verified))
+
+
+async def test_the_same_address_in_another_case_still_signs_in(fakes):
+    await account_service.resolve_or_provision(None, _token(email="person@example.com"))
+    await account_service.resolve_or_provision(None, _token(email="Person@Example.com"))
+    assert len(fakes.users) == 1
