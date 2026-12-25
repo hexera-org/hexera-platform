@@ -178,6 +178,8 @@ Keep them cheap:
 - Aim for under a second a test. Over 10 seconds needs a reason in the change description.
 - Build a mesh, a CAD part or a repository scan once per module (`scope="module"`, `functools.lru_cache`), on the
   smallest part that shows the behaviour. Never `sleep` to wait for something you can poll or fake.
+- CI runs four test files at once on a runner. A wall-clock bound needs seconds of slack; better, assert the call count
+  or the outcome.
 
 When CI gets slow, **delete or speed up the slowest tests**. Do not add a shard, raise a timeout, add a lane, or skip a
 test to get green. The shard counts and time limits are held by

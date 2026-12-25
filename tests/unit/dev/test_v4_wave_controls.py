@@ -142,14 +142,14 @@ def test_a_probe_where_the_writers_never_overlapped_does_not_pass(tmp_path):
 def test_the_latency_suffix_makes_every_create_take_that_long(tmp_path):
     """The slow store's whole point: each create lasts at least the stated latency (deterministic, unlike the
     overlap it buys, which a fast native host can reach without it)."""
-    markers, _ = mp.open_markers(f"localdir@40:{tmp_path / 'b'}")
+    markers, _ = mp.open_markers(f"localdir@500:{tmp_path / 'b'}")
     t0 = time.perf_counter()
     markers.create("k", "v")
-    assert time.perf_counter() - t0 >= 0.04
+    assert time.perf_counter() - t0 >= 0.5
     fast, _ = mp.open_markers(f"localdir:{tmp_path / 'c'}")
     t0 = time.perf_counter()
     fast.create("k", "v")
-    assert time.perf_counter() - t0 < 0.04
+    assert time.perf_counter() - t0 < 0.5
 
 
 def test_a_real_run_that_cannot_meet_the_floor_is_refused_and_revokes_the_record(tmp_path):

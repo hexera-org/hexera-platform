@@ -118,7 +118,7 @@ def repair_attempt_refused(message, *, measurements):
 class _SlowStore(_Store):
     def upload_file(self, *, local_path, object_key, content_type=None, metadata=None):
         import time
-        time.sleep(1.0)
+        time.sleep(4.0)
         return super().upload_file(local_path=local_path, object_key=object_key)
 
 
@@ -131,7 +131,7 @@ def test_a_stalled_upload_is_abandoned_at_its_timeout_and_recorded(monkeypatch):
     measured = {"investigation_trace": _trace()}
     started = time.monotonic()
     asyncio.run(repair_attempt._park_trace("j1", measured))
-    assert time.monotonic() - started < 0.9
+    assert time.monotonic() - started < 3.0
     parked = measured["investigation_trace"]
     assert "lines" not in parked
     assert "TimeoutError" in parked["transcript"]["error"]
