@@ -82,3 +82,16 @@ def test_binary_polymesh_payload_after_header_is_ignored(tmp_path):
     _write(tmp_path, "constant/polyMesh/points",
            b'FoamFile { format binary; class vectorField; }\n3\n(\x00#calc"\x01\x02)\n')
     assert scan_case_dicts(tmp_path) is None
+
+
+def test_feature_edge_obj_preview_is_geometry_not_a_dictionary(tmp_path):
+    # surfaceFeatureExtract writes a Wavefront preview whose comment lines start with '#'
+    _write(tmp_path, "constant/extendedFeatureEdgeMesh/body_edgeMesh.obj",
+           "# Wavefront OBJ file written 2026-12-25\no body_edgeMesh\n\n# points : 2\nv 0 0 0\nv 1 0 0\nl 1 2\n")
+    assert scan_case_dicts(tmp_path) is None
+
+
+def test_feature_edge_emesh_header_directive_still_refused(tmp_path):
+    _write(tmp_path, "constant/extendedFeatureEdgeMesh/body.eMesh",
+           'FoamFile { version 2.0; }\n#include "/etc/x"\n')
+    assert scan_case_dicts(tmp_path) is not None
