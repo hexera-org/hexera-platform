@@ -209,7 +209,7 @@ def test_a_netgen_build_runs_its_plan_on_the_mesh_machine_and_is_measured(tmp_pa
 
     def _run_case(case, *, job_id, pass_no, engine):
         ran.update(case=case, engine=engine, pass_no=pass_no, payload=ME.read_native_payload(case),
-                   files=sorted(p.name for p in case.iterdir()))
+                   files=sorted(p.name for p in case.iterdir()), control=(case / "system" / "controlDict").exists())
         (case / "constant" / "polyMesh").mkdir(parents=True)
         (case / "constant" / "polyMesh" / "owner").write_text("x")
         return {"rc": 0, "log_tail": ""}
@@ -227,6 +227,8 @@ def test_a_netgen_build_runs_its_plan_on_the_mesh_machine_and_is_measured(tmp_pa
     got = route.build(run, "B1", [{"id": "C1", "op": "flow", "direction": "+x"}])
     assert got.ok and got.elements == 1234 and ran["engine"] == "netgen" and ran["pass_no"] > 1000
     assert ran["module"] == PC.MODULE and ran["verb"] == "measure"
+    # gmshToFoam reads the case's control file (22 Dec: with none, no rung of Netgen gave a mesh), so it is there and travels
+    assert ran["control"] and "system" in ran["payload"]
     # the staged fluid travels, the user's words and the run's own outputs never do
     assert {"fluid_boundary.stl", "netgen_staging.json", "_internal_stls"} <= set(ran["files"])
     assert not {"request.txt", "mesh_requirements.json", "mesh_quality.json"} & set(ran["files"])
@@ -350,47 +352,38 @@ def test_before_the_plan_step_opus_is_offered_vmtk_and_netgen_and_never_a_row_it
 
 
 @pytest.mark.parametrize("engine", ["vmtk", "netgen", "snappy", "cfmesh"])
-def test_before_the_plan_step_opus_settles_a_mesher_through_a_part_and_the_run_reads_it(engine, tmp_path):
+def test_before_the_plan_step_opus_settles_a_mesher_through_a_part_and_the_run_reads_it(engine, tmp_path, monkeypatch):
     from meshpipeline.engineer.session import EngineerSession
     s = EngineerSession(tmp_path / "chat", purpose="cfd", routes={"bodyfit": _InsideChat()}, engineer=None,
                         checker=None)
     got = s._t_set_engine({"engine": engine, "as_asked": True}, {})
     assert "refused" not in got and s.s["engine"] == engine and s.s["engine_as_asked"] is True
     s.save()
-    # the run reads the chat's record (cfd_engineer.asked_in_record) and takes that mesher's job through a part
-    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
-    ws = tmp_path / "ws"
-    (ws / ENGINEER_DIR).mkdir(parents=True)
-    (ws / ENGINEER_DIR / "session.json").write_text((tmp_path / "chat" / "session.json").read_text())
-    assert CE.asked_in_record(ws, INT) == engine
+    # the run reads the chat's record as it starts (cfd_engineer.card_engine) and takes that mesher's job through a part
+    from meshpipeline.application import card_form as CF
+    from meshpipeline.engineer import record as REC
+    monkeypatch.setattr(CF, "_log", lambda sid: [])
+    monkeypatch.setattr(REC, "read_session",
+                        lambda sid, into, **_k: json.loads((tmp_path / "chat" / "session.json").read_text()))
+    assert CE.card_engine("sid", INT) == engine
     job = CE.job_for({**INT, "engine": engine})
     assert job.route_name == engine and (isinstance(job, PC.PassageCfdJob) == (engine in PASSAGE_ROUTES))
 
 
 @pytest.mark.parametrize("engine", ["vmtk", "netgen"])
-def test_the_run_builds_a_passage_mesher_settled_in_the_chat_on_its_own_job_staged_for_it(engine, tmp_path,
-                                                                                         monkeypatch):
-    import meshpipeline.agents.builder.attempt as AT
+def test_the_run_builds_a_passage_mesher_on_the_card_on_its_own_job(engine, tmp_path, monkeypatch):
     import meshpipeline.engines.cfd_engineer as mod
-    import meshpipeline.pipeline.engine_select as ES
-    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
-    (tmp_path / ENGINEER_DIR).mkdir()
-    (tmp_path / ENGINEER_DIR / "session.json").write_text(json.dumps({"engine": engine, "engine_as_asked": True}))
+    got = CE.start_engine("internal_cfd", None, "bodyfit", "suggested_confirmed", card=engine)
+    assert got[0] == engine and "the mesher on your card" in got[1]
     seen: dict = {}
 
     async def _drive_with(ws, state, *, kind, **_k):
         seen["kind"] = kind
         return "done"
 
-    async def _say(job_id, name, why, *, op_id):
-        seen["said"] = why
-
     monkeypatch.setattr(mod, "drive_with", _drive_with)
-    monkeypatch.setattr(ES, "say_chosen", _say)
-    monkeypatch.setattr(AT, "_stage_declared", lambda ws, geometry, state, e: seen.setdefault("staged", e))
-    got = asyncio.run(CE.drive(tmp_path, {**INT, "engine": "bodyfit"}, job_id="j", publish=object(), run=None))
-    assert got == "done" and isinstance(seen["kind"], PC.PassageCfdJob) and seen["kind"].route_name == engine
-    assert seen["staged"] == engine and "you asked for this mesher" in seen["said"]
+    assert asyncio.run(CE.drive(tmp_path, {**INT, "engine": got[0]}, job_id="j", publish=object(), run=None)) == "done"
+    assert isinstance(seen["kind"], PC.PassageCfdJob) and seen["kind"].route_name == engine
 
 
 def test_the_run_s_own_inside_route_builds_only_itself(tmp_path):

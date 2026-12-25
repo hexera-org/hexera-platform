@@ -105,7 +105,7 @@ def _settings() -> str:
 
 
 SYSTEM = (
-    "You read what an engineer gave us about the CAD part they uploaded for meshing and simulation: chat messages, a "
+    "You read what an engineer gave about the CAD part they uploaded for meshing and simulation: chat messages, a "
     "pasted email, a brief, or the text of a document they attached. Pick out every point that matters for how this "
     "part should be meshed or analysed, or that the engineer clearly cares about. You decide what stands out - there "
     "are no fixed categories.\n"
@@ -142,7 +142,7 @@ SYSTEM = (
     "A named face, hole, edge, bend or weld you cannot find in the FACTS is never \"not_possible\": give the row its "
     "setting if one fits, status \"next_best\", about.ids [], and ask the user to click it in `question`.\n"
     "Words sent with faces picked are about those faces: they are found - never ask about them. \"Finer\" or "
-    "\"coarser\" with no number is a complete ask (we choose the size): `question` never asks for a size, a count or "
+    "\"coarser\" with no number is a complete ask (the size is chosen for them): `question` never asks for a size, a count or "
     "any number.\n"
     "Words sent with faces picked that say what a part should be (solid, shell, hex or left out - \"this\", \"this "
     "one\", \"this part\", \"this plate\") are about the bodies those faces are on: `picked_bodies` gives their "

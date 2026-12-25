@@ -72,7 +72,7 @@ def _quality(fields: Mapping | None, patch: str, local: np.ndarray) -> dict:
     """The viewer's quality per measure over the faces `local` (indices within the patch)."""
     from meshpipeline.engines.place_index import _decode
     f = dict(fields or {})
-    metrics = f.get("metrics") if isinstance(f.get("metrics"), Mapping) else {}
+    metrics = got_metrics if isinstance(got_metrics := f.get("metrics"), Mapping) else {}
     arrays = (f.get("patches") or {}).get(patch) if isinstance(f.get("patches"), Mapping) else None
     if not isinstance(arrays, Mapping):
         return {}
@@ -216,7 +216,7 @@ def _layers_asked(manifest: Mapping | None, workspace: Path) -> tuple[int, float
     """(layers asked, first layer planned in m, the wall's viscous length in m), from what the run recorded: the
     delivered quality's layers_requested, else the mesher's own dictionary or plan; None where nothing is recorded."""
     from meshpipeline.engines import layer_census as LC
-    q = (manifest or {}).get("quality") if isinstance((manifest or {}).get("quality"), Mapping) else {}
+    q = got_q if isinstance(got_q := (manifest or {}).get("quality"), Mapping) else {}
     try:
         n = int(q.get("layers_requested") or 0)
     except (TypeError, ValueError):
@@ -274,14 +274,14 @@ def attach(resp: dict | None, workspace: Any, manifest: Mapping | None = None) -
             qf = resp.get("quality_fields")
             if lay and isinstance(qf, dict):
                 # RESULT-9: only the wall patches the viewer draws face for face (the heatmap's own count)
-                drawn = qf.get("patches") if isinstance(qf.get("patches"), Mapping) else {}
+                drawn = got_drawn if isinstance(got_drawn := qf.get("patches"), Mapping) else {}
                 lay["patches"] = {p: v for p, v in lay["patches"].items()
                                   if isinstance(drawn.get(p), Mapping) and drawn[p].get("count") == v["count"]}
                 if lay["patches"]:
                     # the run box's own figure, in the run box's own words (contracts/narration.layer_cover_words:
                     # snappy's figure is the layer cells built of those asked, not a share of the walls)
                     from meshpipeline.contracts.narration import layer_cover_words
-                    q = (manifest or {}).get("quality") if isinstance((manifest or {}).get("quality"), Mapping) else {}
+                    q = got_q if isinstance(got_q := (manifest or {}).get("quality"), Mapping) else {}
                     cov = q.get("layer_coverage_pct")
                     if isinstance(cov, (int, float)) and not isinstance(cov, bool):
                         lay["coverage_pct"] = float(cov)
@@ -310,7 +310,7 @@ def openings_missed(workspace: Any, manifest: Mapping | None, units: str = "m") 
         from meshpipeline.engines.workspace_facts import port_declaration
         ws = Path(workspace)
         told = dict(openings_not_meshed(ws))
-        q = (manifest or {}).get("quality") if isinstance((manifest or {}).get("quality"), Mapping) else {}
+        q = got_q if isinstance(got_q := (manifest or {}).get("quality"), Mapping) else {}
         for n in q.get("openings_not_meshed") or ():
             told.setdefault(str(n), "")
         if not told:

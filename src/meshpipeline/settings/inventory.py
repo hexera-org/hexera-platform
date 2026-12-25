@@ -203,7 +203,7 @@ ROUTE_MATRIX: list[tuple[str, str, str, str, str, str, str, str, str, str]] = [
     # AILOOP-11: the shell AI fix loop's eyes (engines/shell_ai_decide), its own role so it can be
     # pointed at another model without moving the visual reviewer. Shares terra's domain, so the same budget.
     ("shell_fixer", "SHELL_FIXER",      "openai",    "gpt-5.6-terra",
-     "300.0",  "2", "5.0",  "60.0",  "256", "30.0"),
+     "1800.0", "2", "5.0",  "60.0",  "256", "30.0"),
 ]
 
 #: suffix -> (kind, help). The per-route default comes from ROUTE_MATRIX; everything else about
@@ -382,8 +382,11 @@ INVENTORY: list[Group] = [
         EnvVar("DATABASE_URL", "", secret=True, help="a managed-Postgres connection string (e.g. Neon). When set it is THE database and the POSTGRES_* parts above are unused"),
     ]),
     Group("Redis (broker + pub/sub)", vars=[
-        EnvVar("REDIS_PASSWORD", "", secret=True, consumer="compose", help="set in production and use a credentialed REDIS_URL"),
-        EnvVar("REDIS_URL", "redis://localhost:6379/0"),
+        EnvVar("REDIS_PASSWORD", "", secret=True, help="the Redis AUTH password (Memorystore's AUTH string). Compose also sets it as the local server's requirepass. Hosted: injected from Secret Manager (REDIS_PASSWORD_SECRET names the container), never written into REDIS_URL. Empty = no AUTH"),
+        EnvVar("REDIS_URL", "redis://localhost:6379/0", help="host, port and database only - never credentials; the password is REDIS_PASSWORD"),
+        EnvVar("REDIS_TLS", "false", kind="bool", help="dial Redis over TLS (rediss://), verifying the server against REDIS_TLS_CA_CERT_FILE. For a Memorystore instance created with in-transit encryption, whose port is 6378"),
+        EnvVar("REDIS_TLS_CA_CERT_FILE", "", kind="path", help="PEM file holding the Redis instance's server CA certificate(s); required when REDIS_TLS is true"),
+        EnvVar("REDIS_TLS_CHECK_HOSTNAME", "false", kind="bool", exposure="internal", help="also match the server certificate's name against the host dialled. Off by default: Memorystore is dialled by private IP and the instance-unique CA already identifies it"),
         EnvVar("REDIS_KEY_PREFIX", "", help="prefix for EVERY Redis key this deployment writes - the Celery broker and results, and also the dead letter queue, inference feed, job event logs, websocket tickets, rate limits, delivery guards and capacity leases, all of which are literal key names shared across deployments otherwise. EMPTY means this deployment owns the instance, which is what shared dev, production and the compose stack are. A personal environment sets it to `dev-<slug>:` because it shares one Memorystore instance with every other one"),
     ]),
     Group("MinIO / S3", vars=[
@@ -713,6 +716,7 @@ INVENTORY: list[Group] = [
         EnvVar("RATE_LIMIT_GLOBAL_PER_MINUTE", "12000", kind="int", help="safety ceiling for every caller together; 0 disables"),
         EnvVar("RATE_LIMIT_ADDRESS_CEILING_PER_MINUTE", "2400", kind="int", help="safety ceiling per client address for callers that have not proven who they are (unverified keys, anonymous); signed users are exempt; 0 disables"),
         EnvVar("RATE_LIMIT_TRUSTED_PROXY_HOPS", "1", kind="int", help="which X-Forwarded-For entry, counted from the right, is the caller's address: 1 = Cloud Run directly, 2 = a load balancer in front of it"),
+        EnvVar("RATE_LIMIT_AUTH_PER_MINUTE", "20", kind="int", help="sign-in attempts per end-user address per minute (the address the console forwards for its caller); fails closed when the limiter store is down; 0 disables"),
         EnvVar("WS_MAX_SESSION_SECONDS", "3000", kind="int", help="close a live socket on our terms before the platform's 60-minute cap; the browser reconnects with its cursor"),
         EnvVar("EVENT_LOG_TTL_SECONDS", "86400", kind="int", help="how long a job's replayable event log outlives its sockets"),
     ]),
@@ -748,15 +752,18 @@ INVENTORY: list[Group] = [
                help="the most a whole flow run is held to, every engine included (TIME-tmp1): the "
                     "run's bound is set from its plan's cells and machine, never past this; each attempt gets a share"),
         EnvVar("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600", kind="int",
-               help="the most a hex core attempt on a WRAPPED surface may plan to take, on top of its 60% share of "
-                    "the job (LAD-cfd-30); the engineer (Opus) lifts it with its own minutes (set_time_allowance) "
-                    "when the user says to wait - no word list reads the user's text"),
+               help="the planned minutes of a hex core attempt on a WRAPPED surface the record gives at most, on top of "
+                    "its 60% share of the job (LAD-cfd-30): information only, nothing is stopped or sized by it"),
         EnvVar("MESH_SCRIPT_SCAN_ENABLED", "true", kind="bool"),
         EnvVar("RUN_PYTHON_REQUIRE_SANDBOX", "true", kind="bool", help="refuse to run generated Python outside the seccomp/Landlock jail"),
         EnvVar("CELL_HARD_LIMIT", "8000000", kind="int", help="the cells the STANDARD mesh machine is sized for: a flow plan past it runs on a bigger machine (RUN-9); still the cap for the flow engines not yet on RUN-18"),
         EnvVar("CELL_BUILD_WITHOUT_ASKING", "20000000", kind="int",
                help="snappyHexMesh / cfMesh: the cells a flow mesh is built to without asking (RUN-18) - the part's "
                     "own need up to this; past it the mesh is built to it and the run says the part's need plainly"),
+    ]),
+
+    Group("Opus's pictures", note="Opus draws its own pictures for the chat (engineer/ws_tools/pictures.py, brief item 6): it writes Python over this part's own data, run in the picture jail (sandbox/picture_jail.py: Landlock, seccomp, limits; no network, no secrets, no other session's files). Read by the chat's worker. FAIL CLOSED: even when on, the tools are offered only where the jail's self-test passes at the worker's start (the log says why when it does not).", vars=[
+        EnvVar("OPUS_PICTURES", "off", help="off | on: offer Opus draw_picture / post_picture in the chat (only where the picture jail's self-test passes on this machine)"),
     ]),
 
     Group("Shell AI fix", note="The AI tidy of a finished shell mesh (engines/shell_ai_loop.py, AILOOP-11): areas with triangles, knots, size jumps or holes without rings are looked at by the shell_fixer model route, redone one at a time and kept only when they measure and look better. Off by default. When on, shell and surface runs are made on the worker (the mesh job holds no model key).", vars=[

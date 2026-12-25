@@ -88,3 +88,36 @@ def write_row_of_hexes(polymesh: Path, *, shear_last_y: float = 0.0,
             for name, ptype, start, n in patches]
     _foam(polymesh / "boundary", "polyBoundaryMesh", "boundary", len(patches), body)
     return {"n_wall": n_wall}
+
+
+def write_volume_polymesh(d: Path, v, types: dict) -> Path:
+    """A volume (render/stage_views.Volume, mm) as an ascii OpenFOAM polyMesh in metres, boundary faces grouped by
+    patch (`types`: patch -> its type), its folder."""
+    import numpy as np
+    d = Path(d)
+    d.mkdir(parents=True, exist_ok=True)
+    ni = v.n_internal
+    order = np.argsort(v.patch_of, kind="stable")
+    faces = list(range(ni)) + [ni + int(i) for i in order]
+    names = v.patch_names
+
+    def foam(name, cls, n, rows):
+        (d / name).write_text("FoamFile\n{\n    version     2.0;\n    format      ascii;\n"
+                              f"    class       {cls};\n    object      {name};\n}}\n\n{n}\n(\n" + rows + "\n)\n")
+    foam("points", "vectorField", len(v.points),
+         "\n".join(f"({x:.9g} {y:.9g} {z:.9g})" for x, y, z in v.points / 1000.0))
+    rows = []
+    for f in faces:
+        ids = v.face_flat[v.face_off[f]:v.face_off[f + 1]]
+        rows.append(f"{len(ids)}(" + " ".join(map(str, ids)) + ")")
+    foam("faces", "faceList", len(faces), "\n".join(rows))
+    foam("owner", "labelList", len(faces), "\n".join(str(int(v.owner[f])) for f in faces))
+    foam("neighbour", "labelList", ni, "\n".join(map(str, v.neighbour.tolist())))
+    blocks, start = [], ni
+    for i, name in enumerate(names):
+        k = int(np.count_nonzero(v.patch_of == i))
+        blocks.append(f"    {name}\n    {{\n        type            {types.get(name, 'patch')};\n"
+                      f"        nFaces          {k};\n        startFace       {start};\n    }}")
+        start += k
+    foam("boundary", "polyBoundaryMesh", len(names), "\n".join(blocks))
+    return d

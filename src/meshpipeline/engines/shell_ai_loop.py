@@ -228,6 +228,7 @@ def guarded_apply(tb, mesh, cad, name: str, args: dict, limit_s: float):
             proc.join(timeout=5)
         if proc.is_alive():
             import signal
+            assert proc.pid is not None  # (alive: it was started)
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except OSError:
@@ -729,8 +730,8 @@ def _with_halves(mesh: ShellMesh, f: F.Findings, region: F.Region, halves: list)
         four, sides = F._region_edge(mesh, els)
         new.append(F.Region(label=f"{region.label}{'ab'[k] if k < 2 else k}", elements=tuple(els),
                             core=tuple(e for e in region.core if e in set(els)) or tuple(els),
-                            score=round(float(f.badness[els].sum()), 6), centre=tuple(map(float, centre)),
-                            normal=tuple(map(float, n)), u_dir=tuple(map(float, u)), half_u_mm=float(hu),
+                            score=round(float(f.badness[els].sum()), 6), centre=F.vec3(centre),
+                            normal=F.vec3(n), u_dir=F.vec3(u), half_u_mm=float(hu),
                             half_v_mm=float(hv), measures=dict(region.measures),
                             facts=[f"One half of area {region.label}, split by the model.", *region.facts[1:]],
                             holes=list(region.holes), four_sided=four, sides=sides,

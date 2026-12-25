@@ -4,7 +4,8 @@ from __future__ import annotations
 import pytest
 from tests.cad_fixtures import corrupt_step_unit, write_iges, write_step
 
-from meshpipeline.cad.unit_evidence import OCC_OUTPUT_UNIT, read_declared_unit
+from meshpipeline.cad.unit_evidence import read_declared_unit
+from meshpipeline.contracts.coordinate_state import OCC_OUTPUT_UNIT
 from meshpipeline.contracts.geometry_units import LengthUnit
 
 

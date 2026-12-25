@@ -103,17 +103,21 @@ def test_the_compare_key_limit_is_the_viewers_limit_for_the_same_build(live, lim
       const PAYLOAD = await (await window.fetch('/api/v1/simulation/__JOB__/surface')).json();
       const { compareWindow } = await import('/static/js/workspace/compare/window.js');
       const { loadVtk } = await import('/static/js/viewer/scene/vtk_load.js');
+      // (Compare shows the part's finished builds: two of them, as the frame hands them to the picker)
+      const P = await import('/static/js/workspace/builds/picker.js');
+      P.setPart('s1'); P.setBuilds([1, 2].map((number) => ({ number, status: 'passed', facts: {} })), []);
       const host = document.createElement('div');
       host.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:600px;z-index:99';
       document.body.appendChild(host);
-      const win = compareWindow({ gridSurface: async () => PAYLOAD, listBuilds: async () => ({builds: []}),
+      const win = compareWindow({ gridSurface: async () => PAYLOAD,
         currentPart: () => ({sid: 's1'}), openWindow: () => {}, loadVtk });
       win.mount(host, {sid: 's1'});
       await win.show({builds: [1, 2], colour_by: 'scaled_jacobian'}, {sid: 's1'});
       return true;
     })()""".replace("__JOB__", JOB), timeout=90)
-    live.wait_for("document.querySelector('.ws-cmp-key .t-lim')", timeout=60, what="the compare key")
-    compare = live.evaluate("document.querySelector('.ws-cmp-key .t-lim').textContent")
+    # (v3: a shape measure's shared key is the long bar, its limit words .ws-cmpk-t.lim)
+    live.wait_for("document.querySelector('.ws-cmp-key .ws-cmpk-t.lim')", timeout=60, what="the compare key")
+    compare = live.evaluate("document.querySelector('.ws-cmp-key .ws-cmpk-t.lim').textContent")
     assert float(viewer) == limit and viewer == f"{limit:.2f}", viewer
     # the same limit, and the same house form on both ("limit 0.10"): the viewer's card writes it with 07's rule too
     assert compare.startswith("limit ") and float(compare[6:]) == limit and compare == f"limit {limit:.2f}", (compare, viewer)

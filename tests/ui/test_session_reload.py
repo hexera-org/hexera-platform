@@ -7,6 +7,8 @@ import json
 import pytest
 from conftest import assert_clean
 
+from meshpipeline.agents.intake.approval import PROCEED_ASK
+
 pytestmark = pytest.mark.ui
 
 # a shell part (a kept route: no Opus path owns a shell, so `opus` is false and its older intake's buttons are drawn)
@@ -41,7 +43,7 @@ def test_a_reload_draws_the_conversation_and_its_open_step(live):
     assert_clean(live, "a reloaded conversation")
 
 
-PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
+PLAN_LINE = PROCEED_ASK
 # the older plan card is a kept route's (a shell: render/stage.js brief; Opus's own plan carries mesh_plan.engineer)
 CARD = {"purpose": "structural", "mesh_as": "shell", "purpose_label": "Structural (FEA)", "engine_label": "Gmsh",
         "checks": [{"label": "Boundary names are unique", "status": "pass"}], "plan_line": PLAN_LINE,

@@ -18,6 +18,9 @@ from _chrome import INSTALL_HINT, Browser, find_chrome, usable_chrome
 REPO = Path(__file__).parents[2]
 #: the page's one copy (the console's static tree), and the test-only files served beside it
 STATIC = REPO / "apps" / "console" / "public" / "static"
+#: the tree the in-process app actually SERVES: STATIC, unless STATIC_DIR names another copy of it (release validation
+#: serves the app image's own copy). A test that drops a file in for the browser to load writes it here.
+SERVED_STATIC = Path(os.environ.get("STATIC_DIR") or STATIC)
 FIXTURE_STATIC = Path(__file__).parent / "fixtures" / "static"
 #: the shell's own entry scripts, which a ?mock=1 page loads through the fixture's mock_boot.js instead
 _ENTRY = re.compile(r'<script type="module" src="/static/js/(?:main|shell/refit|core/press)\.js"></script>\n?')
@@ -58,7 +61,8 @@ class FixtureOverlay:
 
     async def _shell(self) -> str:
         if self.app is not None:
-            return (STATIC / "index.html").read_text(encoding="utf-8")
+            # the tree the in-process app serves (STATIC_DIR - release validation points it at the app image's copy)
+            return (SERVED_STATIC / "index.html").read_text(encoding="utf-8")
         import httpx
         async with httpx.AsyncClient() as c:
             r = await c.get(f"{self.upstream}/ui")
@@ -128,8 +132,11 @@ def base_url():
     os.environ.setdefault("WORKSPACE_BASE", str(_runtime / "workspaces"))
     from meshpipeline.api.app import app
 
-    server, thread, port = _serve(FixtureOverlay(app))
-    yield f"http://127.0.0.1:{port}"
+    # UI_SERVE_HOST: where a browser in another network namespace reaches this server (release validation's
+    # published-port browser fallback); loopback otherwise, as in CI
+    host = os.environ.get("UI_SERVE_HOST") or "127.0.0.1"
+    server, thread, port = _serve(FixtureOverlay(app), host=host)
+    yield f"http://{host}:{port}"
     server.should_exit = True
     thread.join(timeout=15)
     shutil.rmtree(_runtime, ignore_errors=True)

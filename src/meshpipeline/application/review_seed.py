@@ -34,8 +34,6 @@ import meshpipeline.settings.runtime as rtcfg
 
 logger = logging.getLogger(__name__)
 
-#: The rule this module is (docs/RULES.md).
-RULE = "VER-17"
 #: The seed's artifact row: an internal row of the class the console never offers for download.
 SEED_LOGICAL_KEY = "review_seed"
 #: Where the seed records which attempt it is and where that attempt was.
@@ -214,5 +212,5 @@ def restore(job_id: str, *, store, jlog=None) -> Path | None:
         shutil.rmtree(staging, ignore_errors=True)
 
 
-__all__ = ["NAMED_FILE_MAX_BYTES", "OTHER_FILE_MAX_BYTES", "RULE", "SEED_LOGICAL_KEY", "SEED_RECORD",
+__all__ = ["NAMED_FILE_MAX_BYTES", "OTHER_FILE_MAX_BYTES", "SEED_LOGICAL_KEY", "SEED_RECORD",
            "TOTAL_MAX_BYTES", "members", "pack", "restore"]

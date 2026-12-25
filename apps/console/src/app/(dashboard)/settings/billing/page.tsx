@@ -69,9 +69,12 @@ export default async function BillingPage({
     range?: string | string[];
   }>;
 }) {
-  const ownerId = ownerIdFromSession(await auth());
-  if (!ownerId) {
+  const session = await auth();
+  if (!session || !ownerIdFromSession(session)) {
     redirect(SIGN_IN_GATE);
+  }
+  if (!session.emailVerified) {
+    redirect("/verify-email");
   }
   const params = await searchParams;
   const banner = checkoutBanner(
@@ -85,15 +88,15 @@ export default async function BillingPage({
   // Six independent soft reads, so one failing panel does not blank the others; the run names
   // only dress the ledger, so without them each run is "an earlier run" (still linked).
   const [subscription, catalogue, credits, ledger, activity, runs] = await Promise.all([
-    consoleFetch<Subscription>("billing", ownerId),
-    consoleFetch<Catalogue>("billing/plans", ownerId),
-    consoleFetch<{ balance: number; unit: string }>("credits", ownerId),
+    consoleFetch<Subscription>("billing", session),
+    consoleFetch<Catalogue>("billing/plans", session),
+    consoleFetch<{ balance: number; unit: string }>("credits", session),
     consoleFetch<LedgerPage>(
       `credits/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
-      ownerId,
+      session,
     ),
-    consoleFetch<LedgerPage>(`credits/history?limit=${ACTIVITY_LIMIT}`, ownerId),
-    consoleFetch<{ items: RunRef[] }>(`simulation?limit=${NAMED_RUNS}`, ownerId),
+    consoleFetch<LedgerPage>(`credits/history?limit=${ACTIVITY_LIMIT}`, session),
+    consoleFetch<{ items: RunRef[] }>(`simulation?limit=${NAMED_RUNS}`, session),
   ]);
   const known = new Map<string, RunRef>((runs?.items ?? []).map((run) => [run.id, run]));
   const paying = isPaying(subscription);

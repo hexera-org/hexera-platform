@@ -18,16 +18,12 @@ logger = logging.getLogger(__name__)
 
 
 def router_engineer(job_id: str = "", user_id: str = "") -> ModelPort:
-    """The engineer's own route when the installed router has one, else the planner's (tools and pictures).
+    """The engineer's route: the planner's model call (tools and pictures).
     `effort`: this round's thinking depth ("" = the route's own)."""
     from meshpipeline.contracts import model_inference as llm
 
     async def call(messages: list[dict[str, Any]], tools: list[dict[str, Any]], effort: str = "") -> ModelRoundResult:
-        own = getattr(llm, "call_mesh_engineer", None)
-        if own is not None:
-            return await own(messages, tools, job_id=job_id, user_id=user_id)
-        return await llm.call_planner_model(messages, tools=tools, job_id=job_id, user_id=user_id,
-                                            **({"effort": effort} if effort else {}))
+        return await llm.call_planner_model(messages, tools=tools, job_id=job_id, user_id=user_id, effort=effort)
 
     return call
 
@@ -95,14 +91,11 @@ def timed_checker(port: ModelPort, *, effort: str = "", job_id: str = "", log_to
 
 
 def router_checker(job_id: str = "", user_id: str = "") -> ModelPort:
-    """The checker's own route when the router has one, else the visual reviewer's - a different call from the
+    """The checker's route: the visual reviewer's model call - a different call from the
     engineer's, so the mesh is never graded by the model that built it."""
     from meshpipeline.contracts import model_inference as llm
 
     async def call(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ModelRoundResult:
-        own = getattr(llm, "call_mesh_checker", None)
-        if own is not None:
-            return await own(messages, tools, job_id=job_id, user_id=user_id)
         return await llm.call_reviewer_with_tools(messages, tools, job_id=job_id, user_id=user_id)
 
     return call

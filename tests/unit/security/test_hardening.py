@@ -49,7 +49,7 @@ def _client(monkeypatch, limit, fake):
         return {"ok": True}
 
     app.add_middleware(hardening.RateLimitMiddleware)
-    app.middleware("http")(hardening.security_headers_middleware)
+    app.add_middleware(hardening.SecurityHeadersMiddleware)
     client = TestClient(app)
     rate_limit.set_rate_limit_store(fake)     # runtime composition's job, done here by hand
     return client
@@ -251,3 +251,75 @@ def test_a_signature_with_bytes_no_hex_digest_has_is_refused_never_an_error(monk
     client = _client(monkeypatch, limit=5, fake=_FakeRateLimitStore())
     r = client.get("/api/v1/thing", headers=[("X-User-Id", "u1"), ("X-User-Sig", "café".encode("latin-1"))])
     assert r.status_code == 200          # counted at its address, like any unproven caller
+
+
+# --- sign-in: limited per end user, fails closed, and narrowest bucket first --------------------
+
+CONSOLE = "34.0.0.10"
+
+
+def _auth_client(monkeypatch, *, auth_limit, fake, service_key="svc-key"):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import meshpipeline.settings.policy as polcfg
+    from meshpipeline.api.middleware import hardening
+
+    monkeypatch.setattr(polcfg, "MESH_API_KEY", service_key)
+    monkeypatch.setattr(rtcfg, "RATE_LIMIT_AUTH_PER_MINUTE", auth_limit)
+    monkeypatch.setattr(rtcfg, "RATE_LIMIT_PER_MINUTE", 1000)
+    app = FastAPI()
+
+    @app.post("/auth/session")
+    async def session():
+        return {"ok": True}
+
+    app.add_middleware(hardening.RateLimitMiddleware)
+    client = TestClient(app)
+    rate_limit.set_rate_limit_store(fake)
+    return client
+
+
+def _sign_in(client, *, key="svc-key", user_ip=None, xff=CONSOLE):
+    headers = {"X-Forwarded-For": xff}
+    if key:
+        headers["X-Api-Key"] = key
+    if user_ip:
+        headers["X-Hexera-Client-Ip"] = user_ip
+    return client.post("/auth/session", headers=headers).status_code
+
+
+def test_sign_ins_through_the_console_are_counted_per_end_user(monkeypatch):
+    _limits(monkeypatch, address=3)
+    client = _auth_client(monkeypatch, auth_limit=2, fake=_FakeRateLimitStore())
+    assert [_sign_in(client, user_ip="198.51.100.20") for _ in range(3)] == [200, 200, 429]
+    # another person signing in through the same console is unaffected, however many there are -
+    # the console's own address is not ceilinged on this route
+    for i in range(6):
+        assert _sign_in(client, user_ip=f"198.51.100.{30 + i}") == 200
+
+
+def test_a_forwarded_address_without_the_service_key_is_not_believed(monkeypatch):
+    _limits(monkeypatch)
+    client = _auth_client(monkeypatch, auth_limit=2, fake=_FakeRateLimitStore())
+    codes = [_sign_in(client, key="wrong", user_ip=f"198.51.100.{i}", xff="203.0.113.50")
+             for i in range(4)]
+    assert codes == [200, 200, 429, 429]
+
+
+def test_sign_in_fails_closed_when_the_limiter_store_errors(monkeypatch):
+    _limits(monkeypatch)
+    client = _auth_client(monkeypatch, auth_limit=5, fake=_FakeRateLimitStore(broken=True))
+    assert _sign_in(client, user_ip="198.51.100.20") == 503
+
+
+def test_a_refused_caller_does_not_spend_the_global_ceiling(monkeypatch):
+    _limits(monkeypatch, global_=5)
+    fake = _FakeRateLimitStore()
+    client = _client(monkeypatch, limit=2, fake=fake)
+    noisy = {"X-Forwarded-For": "198.51.100.40"}
+    for _ in range(20):
+        _get(client, **noisy)
+    global_spent = sum(n for k, n in fake.counts.items() if k.startswith("global:"))
+    assert global_spent == 2, "requests refused by their own bucket were charged to everyone"
+    assert _get(client, **{"X-Forwarded-For": "198.51.100.41"}) == 200

@@ -1,5 +1,6 @@
-// Responsibility: Draw 2-6 builds side by side in ONE WebGL context: one vtk.js render window, one renderer per
-// cell with its own viewport, one shared camera while "Lock cameras" is on, and the faces coloured per cell.
+// Responsibility: Draw builds side by side in ONE WebGL context: one vtk.js render window, one renderer per build with
+// its own viewport, one shared camera while "Lock cameras" is on, and the faces coloured per build. Builds come and go
+// (add, remove) while the others, and every camera, stay as they are.
 // Boundaries: draws meshes and nothing else. The cells' boxes, captions and the key are the window's (window.js);
 // this module only reads where each cell box sits, so the CSS grid decides the layout and the viewports follow it.
 
@@ -33,25 +34,33 @@ function slotter() {
 }
 
 /**
- * mountScene(glHost, cellEls, builds) - builds: [{ patches (decoded) }], one per cell, in cell order.
- * Returns { setColours(i, rgbPerFace | null), setLocked(bool), fit(), render(), layout(), camera(i), dispose() }.
+ * mountScene(glHost): an empty scene over the grid. A build is named by its number `n` everywhere but in the accessors
+ * the tests read (camera(i), partBox(i): the i-th cell drawn, in the order place() was given).
  */
-export function mountScene(glHost, cellEls, builds) {
+export function mountScene(glHost) {
   const V = window.vtk;
   const grw = V.Rendering.Misc.vtkGenericRenderWindow.newInstance({ background: [0, 0, 0] });
   grw.setContainer(glHost);
   const rw = grw.getRenderWindow();
   const apiRW = grw.getApiSpecificRenderWindow ? grw.getApiSpecificRenderWindow() : grw.getOpenGLRenderWindow();
   bindMouse(grw);
-  const shared = grw.getRenderer().getActiveCamera();
+  // the window's own renderer draws nothing and hears nothing; the builds' renderers are drawn over it
+  const base = grw.getRenderer();
+  base.setBackground(0, 0, 0, 0);
+  base.setInteractive(false);
+  const shared = V.Rendering.Core.vtkCamera.newInstance();
   const parts = partColours();
+  const byN = new Map();          // build number -> {n, el, ren, actors}
+  const cams = new Map();         // build number -> its own camera, once the cameras were let apart
+  const boxes = new Map();        // build number -> its own box, kept while it is scrolled away
+  let cells = [], all = [], locked = true, placed = "";
 
-  const cells = builds.map((b, i) => {
-    const ren = i === 0 ? grw.getRenderer() : V.Rendering.Core.vtkRenderer.newInstance();
-    if (i > 0) rw.addRenderer(ren);
+  function build(n, patches) {
+    const ren = V.Rendering.Core.vtkRenderer.newInstance();
+    rw.addRenderer(ren);
     ren.setBackground(0, 0, 0, 0);
-    ren.setActiveCamera(shared);
-    // the same rig in every cell (the window's own renderer starts with a headlight of its own)
+    ren.setActiveCamera(camOf(n));
+    // the same rig in every cell
     if (ren.removeAllLights) ren.removeAllLights();
     if (ren.setAutomaticLightCreation) ren.setAutomaticLightCreation(false);
     LIGHT_RIG.forEach(([x, y, z, k]) => {
@@ -61,9 +70,9 @@ export function mountScene(glHost, cellEls, builds) {
       ren.addLight(l);
     });
     const slot = slotter();
-    const wall = b.patches.find((p) => /^wall/i.test(p.name));
+    const wall = patches.find((p) => /^wall/i.test(p.name));
     if (wall) slot(wall.name);
-    const actors = b.patches.map((p) => {
+    const actors = patches.map((p) => {
       const pd = V.Common.DataModel.vtkPolyData.newInstance();
       pd.getPoints().setData(p.pts, 3);
       pd.getPolys().setData(p.polys);
@@ -81,39 +90,122 @@ export function mountScene(glHost, cellEls, builds) {
       ren.addActor(actor);
       return { actor, pd, mapper, n: p.nCells };
     });
-    return { ren, actors };
-  });
+    return { n, el: null, ren, actors };
+  }
+  /* the camera of build n: the one they share, or its own (a build that comes while they are apart starts from the
+     shared one, and keeps its own while it is away) */
+  function camOf(n) {
+    if (locked) return shared;
+    if (!cams.has(n)) { const cam = V.Rendering.Core.vtkCamera.newInstance(); copyCam(shared, cam); cams.set(n, cam); }
+    return cams.get(n);
+  }
 
-  let locked = true;
-  // until the user takes the camera, a size change re-frames the part (as viewer/scene/canvas.js does)
-  let touched = false;
-  const take = () => { touched = true; };
-  glHost.addEventListener("pointerdown", take, true);
-  glHost.addEventListener("wheel", take, { capture: true, passive: true });
+  // until the user takes the camera, a size change re-frames the part (as viewer/scene/canvas.js does). Taking it is a
+  // drag or a wheel - never a plain click: the click that selects a tile opens the panel and narrows every tile, and
+  // the parts must be framed again in their new tiles (v3 review, 21 Dec: the wing ran off the tiles' left edge)
+  let touched = false, press = null;
+  glHost.addEventListener("pointerdown", (e) => { press = { x: e.clientX, y: e.clientY }; }, true);
+  glHost.addEventListener("pointermove", (e) => {
+    if (press && e.buttons && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) touched = true;
+  }, true);
+  const lift = () => { press = null; };
+  glHost.addEventListener("pointerup", lift, true);
+  glHost.addEventListener("pointercancel", lift, true);
+  glHost.addEventListener("wheel", () => { touched = true; }, { capture: true, passive: true });
 
-  function layout() {
+  let changed = false, disposed = false;
+  /* the canvas outside every cell's viewport is drawn by no renderer, so a frame from before a layout change (the panel
+     opening narrows every tile) would stay there between the tiles: wipe the whole surface before the cells draw again */
+  function clearAll() {
+    const gl = apiRW.get3DContext && apiRW.get3DContext();
+    if (!gl) return;
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  }
+
+  function render() {
+    if (disposed || !changed) return;
+    changed = false;
+    clearAll();
+    rw.render();
+  }
+
+  /* each build's viewport where its tile now stands, the part framed again until the user has moved it (no drawing) */
+  function put() {
     const h = glHost.getBoundingClientRect();
     if (!(h.width > 0 && h.height > 0)) return;
     grw.resize();
-    cells.forEach((c, i) => {
-      const el = cellEls[i];
-      if (!el) return;
-      const r = (el.querySelector(".ws-cmp-view") || el).getBoundingClientRect();
+    changed = true;
+    cells.forEach((c) => {
+      const r = (c.el.querySelector(".ws-cmp-view") || c.el).getBoundingClientRect();
+      // (not held inside the canvas: a tile half scrolled away is cut off, never squeezed)
       const x0 = (r.left - h.left) / h.width, x1 = (r.right - h.left) / h.width;
       const y0 = 1 - (r.bottom - h.top) / h.height, y1 = 1 - (r.top - h.top) / h.height;
-      c.ren.setViewport(Math.max(0, x0), Math.max(0, y0), Math.min(1, x1), Math.min(1, y1));
+      c.ren.setViewport(x0, y0, x1, y1);
     });
-    if (!touched && ready) fit(); else rw.render();
+    if (!touched) aim(); else clip();
   }
-  let ready = false;
+
+  /* a build's memory on the graphics card, given back: vtk.js drops a removed mesh's nodes and leaves its buffers on the
+     card for as long as the canvas lives, so each one is released here by its own call */
+  function free(c) {
+    c.actors.forEach((a) => {
+      const node = apiRW.getViewNodeFor(a.mapper);
+      ((node && node.get("primitives").primitives) || []).forEach((p) => {
+        const { colorBO } = p.getCABO().get("colorBO");
+        if (colorBO) colorBO.releaseGraphicsResources();
+        p.releaseGraphicsResources();
+      });
+    });
+  }
+
+  /** The builds drawn from the next render() on, in the grid's order: [{n, el, patches}]. One already here is only
+   *  moved; one gone is let go, its memory with it. `chosen`: every build compared, the ones scrolled away too: the part
+   *  is framed for them all, so scrolling never moves the camera. */
+  function place(list, chosen = list.map((x) => x.n)) {
+    // (nothing come, gone or moved: the picture stands as it is)
+    const at = (x) => { const r = x.el.getBoundingClientRect(); return `${x.n}:${r.left},${r.top},${r.width},${r.height}`; };
+    const sig = `${chosen}|${list.map(at)}`;
+    if (sig === placed) return;
+    placed = sig;
+    const want = new Set(list.map((x) => x.n));
+    for (const [n, c] of byN) {
+      if (want.has(n)) continue;
+      byN.delete(n);
+      free(c);
+      rw.removeRenderer(c.ren);
+    }
+    all = chosen;
+    cells = list.map((x) => {
+      const c = byN.get(x.n) || build(x.n, x.patches);
+      byN.set(x.n, c);
+      c.el = x.el;
+      return c;
+    });
+    changed = true;
+    put();
+  }
+  const clip = () => cells.forEach((c) => c.ren.resetCameraClippingRange());
 
   function bounds() {
     const b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
-    cells.forEach((c) => c.actors.forEach((a) => {
+    all.forEach((n) => {
+      const x = boxes.get(n) || (byN.has(n) ? boxOf(byN.get(n)) : null);
+      if (x) for (let k = 0; k < 6; k += 2) { b[k] = Math.min(b[k], x[k]); b[k + 1] = Math.max(b[k + 1], x[k + 1]); }
+    });
+    return b[0] <= b[1] ? b : null;
+  }
+  /* a build's own box, read once */
+  function boxOf(c) {
+    if (boxes.has(c.n)) return boxes.get(c.n);
+    const b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+    c.actors.forEach((a) => {
       const x = a.pd.getBounds();
       for (let k = 0; k < 6; k += 2) { b[k] = Math.min(b[k], x[k]); b[k + 1] = Math.max(b[k + 1], x[k + 1]); }
-    }));
-    return b[0] <= b[1] ? b : null;
+    });
+    boxes.set(c.n, b);
+    return b;
   }
   // the aspect of cell i's viewport on the drawing surface
   function aspectOf(i) {
@@ -121,16 +213,17 @@ export function mountScene(glHost, cellEls, builds) {
     const w = size[0] * (vp[2] - vp[0]), h = size[1] * (vp[3] - vp[1]);
     return w > 0 && h > 0 ? w / h : 1;
   }
-  function fit() {
+  function aim() {
     const b = bounds();
-    const cams = locked ? [[shared, 0]] : cells.map((c, i) => [c.ren.getActiveCamera(), i]);
-    cams.forEach(([cam, i]) => {
+    if (!cells.length) return;
+    // (one camera for all: framed in the narrowest tile, so the part is whole in every one)
+    const narrow = cells.reduce((m, _, i) => (aspectOf(i) < aspectOf(m) ? i : m), 0);
+    (locked ? [[shared, narrow]] : cells.map((c, i) => [c.ren.getActiveCamera(), i])).forEach(([cam, i]) => {
       cam.setFocalPoint(0, 0, 0); cam.setPosition(...VIEW_DIR); cam.setViewUp(0, 0, 1);
       // the whole part in the cell, with a margin, whatever the cell's shape (viewer/scene/fit.js)
       if (!b || !fitBounds(cam, b, aspectOf(i), 0.9)) cells[i].ren.resetCamera();
     });
-    cells.forEach((c) => c.ren.resetCameraClippingRange());
-    rw.render();
+    clip();
   }
 
   function copyCam(from, to) {
@@ -143,19 +236,20 @@ export function mountScene(glHost, cellEls, builds) {
     if (on === locked) return;
     locked = !!on;
     if (locked) {
-      copyCam(cells[0].ren.getActiveCamera(), shared);
-      cells.forEach((c) => c.ren.setActiveCamera(shared));
-    } else {
-      cells.forEach((c) => { const cam = V.Rendering.Core.vtkCamera.newInstance(); copyCam(shared, cam); c.ren.setActiveCamera(cam); });
+      if (cells.length) copyCam(cells[0].ren.getActiveCamera(), shared);
+      cams.clear();
     }
-    cells.forEach((c) => c.ren.resetCameraClippingRange());
-    rw.render();
+    cells.forEach((c) => c.ren.setActiveCamera(camOf(c.n)));
+    clip();
+    changed = true;
+    render();
   }
 
-  /** rgb: one Uint8 triple per drawn face of cell i, in patch order; null = the parts' own colours. */
-  function setColours(i, rgb) {
-    const c = cells[i];
+  /** rgb: one Uint8 triple per drawn face of build n, in patch order; null = the parts' own colours. */
+  function setColours(n, rgb) {
+    const c = byN.get(n);
     if (!c) return;
+    changed = true;
     let off = 0;
     c.actors.forEach((a) => {
       const pr = a.actor.getProperty();
@@ -175,25 +269,37 @@ export function mountScene(glHost, cellEls, builds) {
     });
   }
 
-  const ro = new ResizeObserver(() => layout());
-  ro.observe(glHost);
-  let disposed = false;
   // every interaction re-renders all cells: with one camera they all move together
   const inter = grw.getInteractor();
-  if (inter && inter.onAnimation) inter.onAnimation(() => { if (locked) cells.forEach((c) => c.ren.resetCameraClippingRange()); });
+  if (inter && inter.onAnimation) inter.onAnimation(() => { if (locked) clip(); });
 
-  layout(); ready = true; fit();
   return {
-    setColours, setLocked, fit, layout,
-    render: () => { if (!disposed) rw.render(); },
+    place, has: (n) => byN.has(n), setColours, setLocked, render,
+    layout: () => { put(); render(); },
     locked: () => locked,
     camera: (i) => { const cam = cells[i] && cells[i].ren.getActiveCamera(); return cam ? { position: cam.getPosition(), focal: cam.getFocalPoint(), up: cam.getViewUp() } : null; },
     lights: () => cells.map((c) => c.ren.getLights().map((l) => (l.getLightType ? l.getLightType() : ""))),
     sameCamera: () => cells.every((c) => c.ren.getActiveCamera() === cells[0].ren.getActiveCamera()),
     contexts: () => glHost.querySelectorAll("canvas").length,
-    renderers: () => rw.getRenderers().length,
+    /** Where cell i's part box lands on the page (vtk's own projection of its eight corners): {left, right, top, bottom}
+     *  in CSS px - for the tests that prove each part is framed in its tile. */
+    partBox: (i) => {
+      const c = cells[i];
+      if (!c) return null;
+      const b = boxOf(c), h = glHost.getBoundingClientRect(), asp = aspectOf(i);
+      const xs = [], ys = [];
+      for (let k = 0; k < 8; k++) {
+        const nd = c.ren.worldToNormalizedDisplay(b[k & 1 ? 1 : 0], b[k & 2 ? 3 : 2], b[k & 4 ? 5 : 4], asp);
+        xs.push(h.left + nd[0] * h.width); ys.push(h.top + (1 - nd[1]) * h.height);
+      }
+      return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    },
+    touched: () => touched,
+    /** The builds drawn. */
+    renderers: () => rw.getRenderers().length - 1,
+    drawn: () => cells.map((c) => c.n),
     dispose() {
-      if (disposed) return; disposed = true; ro.disconnect();
+      if (disposed) return; disposed = true;
       try { grw.delete(); } catch (e) { /* already gone */ }
       glHost.innerHTML = "";
     },

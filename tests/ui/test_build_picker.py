@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from conftest import assert_clean
 from test_ws_measures_kit import js, mesh_payload, open_stage
-from test_ws_pipeline_view import BUILD, FIELDS, _pipeline_css
+from test_ws_pipeline_v3 import GRAPH
 from test_ws_plot_chart import PRELUDE
 
 pytestmark = pytest.mark.ui
@@ -139,45 +139,51 @@ def test_a_group_is_done_only_when_every_mesh_passed(live):
     live.evaluate("window.__w9.destroy(); document.getElementById('w9-pick').remove(); true")
 
 
-def test_ticks_are_one_shared_state_and_every_finished_mesh_is_ticked(live):
+def test_ticks_are_one_choice_kept_per_part_and_every_finished_mesh_is_ticked_till_then(live):
     got = live.evaluate(f"""(async () => {{
       localStorage.clear();
       const P = await import('/static/js/workspace/builds/picker.js');
       const {{ renderBuilds }} = await import('/static/js/workspace/builds/list.js');
-      P.setPart('s-pick'); P.setBuilds({js(ROWS)}, []);
-      const first = P.ticked(), shown = P.tickedFinished();
-      // the Builds list and a dropdown, side by side; a tick in the dropdown is the list's tick too
-      const a = document.createElement('div'), b = document.createElement('div');
-      document.body.append(a, b);
-      const draw = () => renderBuilds(a, {{builds: P.rows(), shown: 1}});
-      draw(); P.subscribe((w) => {{ if (w === 'ticks') draw(); }});
-      const dd = P.mountPicker(b, {{shown: () => 1}});
-      b.querySelector('.bp-btn').click();
-      const label = b.querySelector('.bp-btn').textContent;
-      document.querySelector('.bp-pop:not([hidden]) .bp-row.bp-build[data-key="b:1"] .bp-tick').click();
-      const after = P.ticked();
-      const inList = a.querySelector('.bp-row.bp-build[data-key="b:1"] .bp-tick').getAttribute('aria-checked');
-      // the family opens to its slots; the replaced try sits under its slot
+      const rows = {js(ROWS)};
+      P.setPart('s-pick'); P.setBuilds(rows, []);
+      const said = []; const off = P.subscribe((w) => said.push(w));
+      const out = {{first: P.ticked()}};
+      // a mesh that finishes arrives ticked; one still building is never ticked
+      P.setBuilds(rows.map((r) => r.number === 10 ? {{...r, status: 'passed'}} : r), []);
+      out.finished = P.ticked();
+      P.setTicks([1], false); out.after = P.ticked();
+      // once somebody has chosen, the next one to finish waits to be ticked
+      P.setBuilds([...rows.map((r) => r.number === 10 ? {{...r, status: 'passed'}} : r), {js(_row(11, status="passed"))}], []);
+      out.chosen = P.ticked();
+      // kept for the part, forgotten by none
+      P.setPart('s-other'); P.setPart('s-pick'); P.setBuilds(rows, []); out.kept = P.ticked();
+      // everything ticked again is nobody's choice; a replaced try stands for its slot's mesh
+      P.setTicks([1], true); out.all = [P.ticked().length, localStorage.getItem('hexera.picks.s-pick')];
+      P.setTicked([]); out.none = P.ticked();
+      out.events = said.filter((w) => w === 'ticks').length; off();
+      // the Builds list has no boxes: the tree's are the only selector
+      const a = document.createElement('div'); document.body.append(a);
+      renderBuilds(a, {{builds: P.rows(), shown: 1}});
       a.querySelector('.bp-fold[data-fold="s:fam"]').click();
-      const meshes = [...a.querySelectorAll('.bp-row.bp-mesh')].map((r) => [r.querySelector('.bp-name').textContent,
+      out.meshes = [...a.querySelectorAll('.bp-row.bp-mesh')].map((r) => [r.querySelector('.bp-name').textContent,
         r.querySelector('.bp-status').textContent]);
       a.querySelector('.bp-tries-fold').click();
-      const tries = [...a.querySelectorAll('.bp-try .bp-name')].map((x) => x.textContent);
-      const famTick = a.querySelector('.bp-row.bp-build[data-key="s:fam"] .bp-tick').getAttribute('aria-checked');
-      const builds = [...a.querySelectorAll('.bp-row.bp-build')].map((r) => [...r.children].map((c) => c.textContent.trim()).filter(Boolean).join(' | '));
-      dd.destroy(); a.remove(); b.remove();
-      return {{first, shown, after, inList, meshes, tries, famTick, label, builds}};
+      out.tries = [...a.querySelectorAll('.bp-try .bp-name')].map((x) => x.textContent);
+      out.boxes = a.querySelectorAll('[role=checkbox], .bp-tick').length;
+      out.builds = [...a.querySelectorAll('.bp-row.bp-build')].map((r) => [...r.children].map((c) => c.textContent.trim()).filter(Boolean).join(' | '));
+      a.remove(); localStorage.clear();
+      return out;
     }})()""")
-    assert got["first"] == [2, 4, 6, 7, 8, 9], "the newest six finished meshes, the replaced try never"
-    assert got["shown"] == [2, 4, 6, 7, 8, 9]
-    assert got["label"] == "Build 1 \u25be"
-    assert got["after"] == [1, 2, 4, 6, 7, 8, 9] and got["inList"] == "true"
+    assert got["first"] == [1, 2, 4, 6, 7, 8, 9], "every finished mesh, the replaced try never"
+    assert got["finished"] == [1, 2, 4, 6, 7, 8, 9, 10]
+    assert got["after"] == got["chosen"] == [2, 4, 6, 7, 8, 9, 10] and got["kept"] == [2, 4, 6, 7, 8, 9], got
+    assert got["all"] == [7, None] and got["none"] == [] and got["events"] == 3, got
+    assert got["boxes"] == 0
     assert got["meshes"] == [["Coarse", "Done"], ["Medium", "Rebuilding"], ["Fine", "Done"]]
     assert got["tries"] == ["try 1 (replaced): same smoothing as coarse and fine"]
-    assert got["famTick"] == "mixed"
     assert got["builds"] == ["Build 1 | Single mesh | Done | 845k", "Build 2 | Family \u25be | 2 of 3 done",
                              "Build 3 | Mesh study \u25b8 | Done", "Build 4 | Single mesh | Building"]
-    assert_clean(live, "the build picker's ticks")
+    assert_clean(live, "the ticks")
 
 
 SETUP = """(async () => {
@@ -190,11 +196,8 @@ SETUP = """(async () => {
   window.__got = [];
   P.setPart('s-pipe-pick'); P.setBuilds(D.rows, []);
   const api = {
-    fields: async () => ({ fields: D.fields }),
     listBuilds: async () => ({ builds: P.rows() }),
-    getBuild: async (sid, n) => { window.__got.push(n); return { ...D.build, number: n, status: n === 10 || n === 11 ? 'building' : 'passed' }; },
-    buildOutputs: async () => ({ outputs: [] }),
-    listStudies: async () => ({ studies: [] }),
+    buildGraph: async (sid, n) => { window.__got.push(n); return { ...D.graph, build: n, status: n === 10 || n === 11 ? 'building' : 'passed' }; },
   };
   const view = createPipelineView({ api, picker: P, setContext: () => {}, getContext: () => ({}),
                                     currentPart: () => ({ sid: 's-pipe-pick', build: null }) });
@@ -204,37 +207,36 @@ SETUP = """(async () => {
 })()"""
 
 
-def test_the_pipeline_picker_opens_on_the_newest_and_follows_a_build_that_starts(live):
+def _pipeline_css(live):
+    for sheet in ("ws_tree", "ws_pipeline"):
+        live.evaluate("""new Promise((ok) => {
+          const l = document.createElement('link');      // loaded here, not only asked for by the page
+          l.rel = 'stylesheet'; l.href = '/static/css/__SHEET__.css';
+          l.onload = () => ok(true); l.onerror = () => ok(false);
+          document.head.appendChild(l);
+        })""".replace("__SHEET__", sheet))
+
+
+def test_the_pipeline_opens_on_the_newest_and_follows_a_build_that_starts(live):
     _pipeline_css(live)
     live.evaluate("document.documentElement.style.setProperty('color-scheme', 'dark'); true")
     live.evaluate(SETUP.replace("__PRELUDE__", PRELUDE).replace("__D__", json.dumps(
-        {"rows": ROWS, "fields": FIELDS, "build": BUILD})))
+        {"rows": ROWS, "graph": GRAPH})))
+    name = "document.querySelector('.wpl-head .wpl-sub').textContent"
     live.wait_for("window.__view.state.build === 10", what="the newest build in the Pipeline")
-    assert live.evaluate("document.querySelector('.wpl-head .bp-btn').textContent") == "Build 4 \u25be"
-    # a name picked shows that mesh here
-    live.evaluate("""(() => { document.querySelector('.wpl-head .bp-btn').click();
-      document.querySelector('.bp-pop:not([hidden]) .bp-fold[data-fold="s:fam"]').click();
-      [...document.querySelectorAll('.bp-pop:not([hidden]) .bp-mesh .bp-name')].find((b) => b.textContent === 'Fine').click();
-      return true; })()""")
-    live.wait_for("window.__view.state.build === 4", what="Build 2 · Fine in the Pipeline")
-    assert live.evaluate("document.querySelector('.wpl-head .bp-btn').textContent") == "Build 2 \u00b7 Fine \u25be"
-    # a new build starts: the Pipeline jumps to it
+    assert live.evaluate(name) == "Build 4"
+    # a mesh picked in the tree is shown here, by the same name every picker gives it
+    live.evaluate("""(() => { document.querySelector('.wpl-tree [data-fold="s:fam"]').click();
+      document.querySelector('.wpl-tree .wpl-mesh[data-mesh="4"]').click(); return true; })()""")
+    live.wait_for("window.__view.state.build === 4", what="Build 2 \u00b7 Fine in the Pipeline")
+    assert live.evaluate(name) == "Build 2 \u00b7 Fine"
+    # a new build starts: the Pipeline jumps to it, and the tree has its row
     live.evaluate(f"window.__P.setBuilds(window.__P.rows().concat([{js(_row(11, status='building'))}]), []); true")
     live.wait_for("window.__view.state.build === 11", what="the Pipeline on the build just started")
-    assert live.evaluate("document.querySelector('.wpl-head .bp-btn').textContent") == "Build 5 \u25be"
-    # the picture: the list open on Build 5, the family open with its rebuild
-    # (the family stays open as the user left it)
-    live.evaluate("document.querySelector('.wpl-head .bp-btn').click(); true")
-    live.wait_for("!!document.querySelector('.bp-pop:not([hidden]) .bp-mesh')", what="the picker open")
-    SHOTS.mkdir(parents=True, exist_ok=True)
-    box = live.evaluate("""(() => { const h = document.querySelector('.wpl-head').getBoundingClientRect(),
-      p = document.querySelector('.bp-pop:not([hidden])').getBoundingClientRect();
-      return [h.left, h.top, p.right - h.left + 16, p.bottom - h.top + 16]; })()""")
-    data = live._send("Page.captureScreenshot", {"format": "png", "clip": {"x": box[0], "y": box[1], "width": box[2],
-                                                                            "height": box[3], "scale": 1}})["data"]
-    (SHOTS / "pipeline_picker_open.png").write_bytes(base64.b64decode(data))
+    assert live.evaluate(name) == "Build 5"
+    live.wait_for("!!document.querySelector('.wpl-tree .wpl-mesh[data-mesh=\"11\"][aria-current=true]')", what="its row in the tree")
     live.evaluate("window.__view.unmount(); true")
-    assert_clean(live, "the Pipeline's build picker")
+    assert_clean(live, "the Pipeline's tree of builds")
 
 
 def _compare(live, rows):
@@ -259,38 +261,37 @@ def _compare(live, rows):
 
 def _cells(live):
     return live.evaluate("""(() => ({ cells: [...document.querySelectorAll('.ws-cmp-cell b')].map((b) => b.textContent),
-      note: document.querySelector('.ws-cmp-note').hidden ? '' : document.querySelector('.ws-cmp-note').textContent,
       empty: document.querySelector('.ws-cmp-empty').hidden ? '' : document.querySelector('.ws-cmp-empty').textContent }))()""")
 
 
 def test_compare_shows_one_finished_build_alone_then_adds_the_next(live):
     _compare(live, [_row(1, cells=845_000), _row(2, status="building")])
     got = _cells(live)
-    assert got == {"cells": ["Build 1"], "note": "the next one appears here when it finishes", "empty": ""}, got
+    assert got == {"cells": ["Build 1"], "empty": ""}, got
     live.evaluate(f"window.__P.setBuilds([{js(_row(1, cells=845_000))}, {js(_row(2, cells=900_000))}], []); true")
     live.wait_for("document.querySelectorAll('.ws-cmp-cell:not(.is-loading)').length === 2", what="the second build added")
-    assert _cells(live) == {"cells": ["Build 1", "Build 2"], "note": "", "empty": ""}
+    assert _cells(live) == {"cells": ["Build 1", "Build 2"], "empty": ""}
     assert_clean(live, "compare adding a build as it finishes")
 
 
-def test_compare_shows_every_finished_ticked_mesh_and_follows_the_ticks(live):
+def test_compare_shows_every_finished_ticked_mesh_and_follows_the_tree(live):
     _compare(live, ROWS)
-    live.wait_for("document.querySelectorAll('.ws-cmp-cell:not(.is-loading)').length === 6", what="six meshes")
+    live.wait_for("document.querySelectorAll('.ws-cmp-cell:not(.is-loading)').length === 7", what="seven meshes")
     got = _cells(live)
-    assert got["cells"] == ["Build 2 \u00b7 Coarse", "Build 2 \u00b7 Fine", "Build 3 \u00b7 Mesh 1",
+    assert got["cells"] == ["Build 1", "Build 2 \u00b7 Coarse", "Build 2 \u00b7 Fine", "Build 3 \u00b7 Mesh 1",
                             "Build 3 \u00b7 Mesh 2", "Build 3 \u00b7 Mesh 3", "Build 3 \u00b7 Mesh 4"], got
-    # the study unticked in Compare's own dropdown: its meshes go
-    live.evaluate("""(() => { document.querySelector('.ws-cmp-pick .bp-btn').click();
-      document.querySelector('.bp-pop:not([hidden]) .bp-row.bp-build[data-key="s:st"] .bp-tick').click(); return true; })()""")
-    live.wait_for("document.querySelectorAll('.ws-cmp-cell').length === 2 && "
-                  "!document.querySelector('.ws-cmp-cell.is-loading')", what="the study's meshes gone")
-    assert _cells(live)["cells"] == ["Build 2 \u00b7 Coarse", "Build 2 \u00b7 Fine"]
-    live.evaluate("""(() => { document.querySelector('.bp-pop:not([hidden]) .bp-row.bp-build[data-key="b:1"] .bp-tick').click();
-      document.querySelector('.bp-pop:not([hidden]) .bp-fold[data-fold="s:fam"]').click(); return true; })()""")
-    live.wait_for("document.querySelectorAll('.ws-cmp-cell').length === 3 && "
-                  "!document.querySelector('.ws-cmp-cell.is-loading')", what="Build 1 added")
+    # the study's row lets all its meshes go; its chevron only folds
+    live.evaluate("document.querySelector('.ws-cmp .wpl-folder[data-fold=\"s:st\"]').click(); true")
+    live.wait_for("document.querySelectorAll('.ws-cmp-cell').length === 3", what="the study's meshes gone")
+    live.evaluate("document.querySelector('.ws-cmp .wpl-folder[data-fold=\"s:fam\"] .wpl-chev').click(); true")
+    rows = live.evaluate("""[...document.querySelectorAll('.ws-cmp .wpl-tree ul ul .wpl-row')].map((r) => [r.querySelector('.wpl-tn').textContent,
+      r.getAttribute('aria-checked'), r.getAttribute('aria-disabled'), r.title])""")
+    assert rows == [["Coarse", "true", None, "Passed"], ["Medium", "false", "true", "Still building, no mesh yet"], ["Fine", "true", None, "Passed"]], rows
+    live.evaluate("document.querySelector('.ws-cmp .wpl-mesh[data-mesh=\"5\"]').click(); true")       # its box is off: nothing happens
+    live.evaluate("document.querySelector('.ws-cmp .wpl-mesh[data-mesh=\"2\"]').click(); true")
+    live.wait_for("document.querySelectorAll('.ws-cmp-cell').length === 2", what="Coarse let go")
+    assert live.evaluate("document.querySelector('.ws-cmp .wpl-folder[data-fold=\"s:fam\"]').getAttribute('aria-checked')") == "mixed"
     live.settle(0.5)
-    assert live.evaluate("!!document.querySelector('.bp-pop:not([hidden]) .bp-mesh')"), "the dropdown stays open"
     _save(live, "compare_ticked", "#ws07-win", pad=0)
     assert_clean(live, "compare following the ticks")
 

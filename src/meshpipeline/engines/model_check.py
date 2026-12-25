@@ -105,7 +105,8 @@ def read_bdf(path: Path | str) -> dict:
             if not line or line.startswith("$") or line.startswith("ENDDATA"):
                 continue
             if line.startswith("*"):
-                cur += [line[8:24].strip()]
+                if cur is not None:              # (a continuation with no card before it: nothing to continue)
+                    cur += [line[8:24].strip()]
                 continue
             if line.startswith(" " * 8) and cur is not None:
                 cur += [line[k:k + 8].strip() for k in range(8, len(line), 8)]
@@ -119,7 +120,8 @@ def read_bdf(path: Path | str) -> dict:
                 cur = [name] + [line[k:k + 8].strip() for k in range(8, len(line), 8)]
             cards.append(cur)
     count: dict[str, int] = {}
-    grids, pids, cids, mids, sets = set(), set(), {0}, set(), {"SPC": set(), "LOAD": set(), "METHOD": set()}
+    grids, pids, cids, mids = set(), set(), {0}, set()
+    sets: dict[str, set[int]] = {"SPC": set(), "LOAD": set(), "METHOD": set()}
     grav = set()
     for c in cards:
         count[c[0]] = count.get(c[0], 0) + 1

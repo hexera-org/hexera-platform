@@ -399,7 +399,7 @@ def test_refinements_that_would_not_fit_are_left_out_before_any_rules_zone_is_co
     assert any("left out" in w for w in plan["words"])
 
 
-def test_an_assemblys_joints_are_suggested_for_the_user_to_confirm_never_applied():
+def test_an_assemblys_joints_are_suggested_never_applied():
     """AI-fea-7 on #281's pair facts: the AI sees where the parts meet and the user's own choice; a
     suggestion on a shown pair is kept and said, one on any other pair is dropped, and no zone moves."""
     rec = {**RECORD, "assembly_plan": {"connection": "bonded", "parts": [{"id": "Part_1", "name": "Flange"},
@@ -415,7 +415,10 @@ def test_an_assemblys_joints_are_suggested_for_the_user_to_confirm_never_applied
     d, _ = A.validate(json.dumps(raw), b)
     assert d["joints"] == [{"pair": "Interface_1", "suggest": "contact", "reason": "a bolted joint can open"}]
     ai = A.section(d, [], status="used")
-    assert any("Interface_1: contact" in w and "Please confirm" in w for w in A.words(ai))
-    assert any(e["rule"] == "AI-fea-7" and e["value"] == "contact" for e in A.decisions(ai))
+    said = [w for w in A.words(ai) if "Interface_1: contact" in w]
+    # wave 13 decision 8: said as a suggestion, never "Please confirm." - nothing reads a confirmation of it
+    assert said and all(w.endswith("; not applied.") and "confirm" not in w.lower() for w in said), said
+    joint = [e for e in A.decisions(ai) if e["rule"] == "AI-fea-7"]
+    assert [e["value"] for e in joint] == ["contact"] and "confirm" not in joint[0]["words"].lower()
     zs, applied = A.apply_zones(ZONES, d, rec, diag_m=DIAG)
     assert zs == ZONES and applied == []

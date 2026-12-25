@@ -40,6 +40,11 @@ MAX_REGIONS = 12
 #: the rings counted round a hole at most
 MAX_RINGS = 3
 
+def vec3(v) -> tuple[float, float, float]:
+    """A 3-vector as a tuple of three plain floats."""
+    return float(v[0]), float(v[1]), float(v[2])
+
+
 # ------------------------------------------------------------------------------------------------ objects
 @dataclass
 class Hole:
@@ -273,8 +278,8 @@ def row_bends(mesh: ShellMesh, conn: list[list[int]], node_el: list[list[int]], 
             d2 = X[opp[0]] - X[v]
             d1 = d1 - (d1 @ n) * n
             d2 = d2 - (d2 @ n) * n
-            c = float(d1 @ d2) / max(float(np.linalg.norm(d1) * np.linalg.norm(d2)), 1e-300)
-            worst = max(worst, 180.0 - math.degrees(math.acos(max(-1.0, min(1.0, c)))))
+            cos_t = float(d1 @ d2) / max(float(np.linalg.norm(d1) * np.linalg.norm(d2)), 1e-300)
+            worst = max(worst, 180.0 - math.degrees(math.acos(max(-1.0, min(1.0, cos_t)))))
         if worst > BEND_DEG:
             out[int(v)] = worst
     return out
@@ -334,7 +339,7 @@ def find_holes(mesh: ShellMesh, conn: list[list[int]], node_el: list[list[int]],
             near_el |= {f for e in list(near_el) for w in conn[e] for f in node_el[w]}
             near_nodes = {w for e in near_el for w in conn[e]}
             fill = _fill(P)
-            holes.append(Hole(label="", nodes=list(lp), centre=tuple(float(x) for x in P.mean(axis=0)),
+            holes.append(Hole(label="", nodes=list(lp), centre=vec3(P.mean(axis=0)),
                               across_mm=across, rings=rings, state=state,
                               trias_near=sum(1 for e in near_el if e >= nq),
                               knots_near=int(sum(1 for w in near_nodes if irregular[w])),
@@ -821,8 +826,8 @@ def find(mesh: ShellMesh, *, cad=None, max_regions: int = MAX_REGIONS, labels: l
             facts.append("Its edge is not four-sided (or has a hole inside).")
         regions.append(Region(
             label=f"R{i + 1}", elements=tuple(els), core=tuple(core), score=round(float(bad[core].sum()), 6),
-            centre=tuple(float(x) for x in centre), normal=tuple(float(x) for x in n),
-            u_dir=tuple(float(x) for x in u), half_u_mm=float(hu), half_v_mm=float(hv),
+            centre=vec3(centre), normal=vec3(n),
+            u_dir=vec3(u), half_u_mm=float(hu), half_v_mm=float(hv),
             measures=meas, facts=facts, holes=near_holes, four_sided=four, sides=sides,
             signature=signature(X, conn, els), patch=p0, kind=kind, faces=list(r["faces"])))
     clusters = raw
@@ -848,7 +853,7 @@ def find(mesh: ShellMesh, *, cad=None, max_regions: int = MAX_REGIONS, labels: l
                     left.discard(w)
                     todo.append(w)
         grp.sort()
-        bend_list.append(Bend(centre=tuple(float(x) for x in X[grp].mean(axis=0)), nodes=grp,
+        bend_list.append(Bend(centre=vec3(X[grp].mean(axis=0)), nodes=grp,
                               worst_deg=float(max(bends[v] for v in grp))))
 
     # knots: groups of adjacent irregular nodes (two or more)
@@ -858,11 +863,11 @@ def find(mesh: ShellMesh, *, cad=None, max_regions: int = MAX_REGIONS, labels: l
             kn.setdefault(a, set()).add(b)
             kn.setdefault(b, set()).add(a)
     seen: set[int] = set()
-    knots = 0
+    n_knots = 0
     for v in sorted(kn):
         if v in seen:
             continue
-        knots += 1
+        n_knots += 1
         todo = [v]
         seen.add(v)
         while todo:
@@ -877,7 +882,7 @@ def find(mesh: ShellMesh, *, cad=None, max_regions: int = MAX_REGIONS, labels: l
         "tria_pct": round(100.0 * (ne - nq) / ne, 2) if ne else 0.0,
         "irregular_inside_nodes": int(irregular.sum()),
         "irregular_per_100_inside_nodes": round(100.0 * float(irregular.sum()) / n_int, 2) if n_int else 0.0,
-        "knots": knots,
+        "knots": n_knots,
         "holes": sum(1 for h in holes if h.kind == "hole"),
         "holes_full_rings": sum(1 for h in holes if h.kind == "hole" and h.state == "full"),
         "holes_without_rings": [h.label for h in holes if h.kind == "hole" and h.state != "full"],

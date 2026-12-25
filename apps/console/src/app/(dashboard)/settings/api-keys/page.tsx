@@ -16,9 +16,12 @@ export default async function ApiKeysPage({
 }: {
   searchParams?: Promise<{ cursor?: string | string[] }>;
 }) {
-  const ownerId = ownerIdFromSession(await auth());
-  if (!ownerId) {
+  const session = await auth();
+  if (!session || !ownerIdFromSession(session)) {
     redirect(SIGN_IN_GATE);
+  }
+  if (!session.emailVerified) {
+    redirect("/verify-email");
   }
   const params = await searchParams;
   const cursor = Array.isArray(params?.cursor) ? params.cursor[0] : params?.cursor;
@@ -26,7 +29,7 @@ export default async function ApiKeysPage({
   // so this page asks for a window rather than an account's entire history of them.
   const keys = await consoleFetch<KeyPage>(
     `api-keys${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
-    ownerId,
+    session,
   );
 
   return (

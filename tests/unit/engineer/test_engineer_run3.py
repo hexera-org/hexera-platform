@@ -23,7 +23,7 @@ LINES = [{"id": "A1", "says": "Whole-part median about 3.13 mm (was 1.57 mm)", "
 
 def _session(tmp_path):
     s = S.EngineerSession(tmp_path / "run", purpose="fea", routes={}, engineer=None, checker=None)
-    s.t = {"mode": "turn", "words": "", "phase": "working", "messages": [], "number_refusals": 0, "lines": LINES,
+    s.t = {"mode": "turn", "words": "", "phase": "working", "messages": [], "lines": LINES,
            "builds": [], "best": None, "best_scores": None}
     return s
 
@@ -80,12 +80,12 @@ def test_a_mesh_number_past_what_the_user_was_given_is_sent_back(tmp_path):
     s.s["turns"] = [{"delivered": "b2"}, {"delivered": "b3"}, {"delivered": "b5"}, {"delivered": "b8"}]
     s.s["builds"]["b8"] = {"numbers": {"size_mm": {"min": 0.5, "max": 3.0}}}
     s.s["delivered"] = "b8"
-    refused, _m = s._claims("It looks like mesh 8, the 39,843-element mesh.", "b8")
-    assert "no mesh 8" in refused["refused"]
-    assert s._claims("It looks like mesh 4.", "b8") == (None, "It looks like mesh 4.")
-    s.t["number_refusals"] = S.NUMBER_REFUSALS
-    # out of refusals none of it goes out, never rewritten (end_to_end R9): the caller asks Opus again from the facts
-    assert s._claims("It looks like b8.", "b8") == (None, "")
+    untrue, wording = s._claim_faults("It looks like mesh 8, the 39,843-element mesh.", "b8")
+    assert "no mesh 8" in untrue["mesh 8"] and not wording
+    assert s._claim_faults("It looks like mesh 4.", "b8") == ({}, {})
+    # (an internal id is how it is said, not what: asked to be put right, never a reason to drop the message)
+    untrue, wording = s._claim_faults("It looks like b8.", "b8")
+    assert not untrue and "build ids (b8)" in wording["id b8"]
 
 
 def test_a_big_median_move_is_handed_to_the_report(tmp_path):

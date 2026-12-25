@@ -175,7 +175,7 @@ def stored_thermal(session_id: str) -> tuple[bool, str]:
 
 def purpose_from(messages: list[dict] | None, *, opus: bool = False) -> str:
     """Everything the user has said so far, for the model: the answer to the opening question,
-    and the unit answer when there was one. An analysis Opus read in their words (its reopen_part_check) is the last
+    and the unit answer when there was one. An analysis Opus set on their message is the last
     line, in plain words: the naming reads the route from these words alone, its last line first. `opus`: the part is
     Opus's - the last line is the route Opus set, read with no word pattern (purpose_map.set_analysis_line)."""
     from meshpipeline.application.purpose_map import set_analysis_line

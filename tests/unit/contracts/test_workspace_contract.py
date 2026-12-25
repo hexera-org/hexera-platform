@@ -34,10 +34,16 @@ SHAPES = {
     "push_card_compare.json": W.PushCard,
     "push_card_round.json": W.PushCard,
     "push_card_replaced.json": W.PushCard,
+    "push_card_picture.json": W.PushCard,
     "push_study.json": W.PushStudy,
     "push_worker.json": W.PushWorker,
     "history_message.json": W.HistoryAdditions,
     "viewer_additions.json": W.ViewerAdditions,
+    # THE CARD AS A FORM (brief item 5): a single mesh's and a family's live card, for the later card UI
+    "live_card_form.json": W.LiveCard,
+    "live_card_family.json": W.LiveCard,
+    # (everything else a plan holds, in closed lines: application/card_details)
+    "live_card_lines.json": W.LiveCard,
 }
 
 

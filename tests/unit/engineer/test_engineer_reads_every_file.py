@@ -328,7 +328,7 @@ def test_the_part_read_when_the_check_finishes_answers_the_first_question(upload
     assert EP.LOOKING not in said, "nothing to wait for: the part was read already"
 
 
-def _ask_now(tmp_path, monkeypatch, name="talk", text="how many faces has it?", said=None, during=None):
+def _ask_now(tmp_path, monkeypatch, name="talk", text="how many faces has it?", said=None, during=None, **kw):
     """One talk turn of session s1 on the part as far as it has been read: (the reply, what Opus was given, seconds)."""
     import time
 
@@ -347,7 +347,8 @@ def _ask_now(tmp_path, monkeypatch, name="talk", text="how many faces has it?", 
     here.mkdir(exist_ok=True)
     t0 = time.monotonic()
     got, *_r = asyncio.run(EC._talk(here, session_id="s1", owner_id="u1", text=text, faces=[],
-                                    source={"source_id": "s1", "original_filename": "bracket.igs", "size_bytes": 20480}))
+                                    source={"source_id": "s1", "original_filename": "bracket.igs", "size_bytes": 20480},
+                                    **kw))
     return got, given[0], time.monotonic() - t0
 
 
@@ -557,6 +558,21 @@ def test_the_same_file_again_takes_over_the_reading_of_this_owner_only(upload_re
     monkeypatch.setattr(EP, "_stored_check", lambda sid: {"facts": other})
     assert EP.queue_preread("s4", "u1", source)
     assert [q["session_id"] for q in upload_read.queued] == ["s4"]
+
+
+@pytest.mark.parametrize("was", [{"read_as": "skin"}, {"reader": "older code"}, {"reader": None}],
+                         ids=["a step down", "read by other code", "read before this was kept"])
+def test_a_failed_or_older_reading_of_the_same_file_is_read_afresh(upload_read, was):
+    """21 Dec, dev-areen: an assembly's failed reading came back on every upload of it after the fault was fixed."""
+    EP = upload_read.EP
+    source = {"source_id": "s1", "sha256": "a" * 64}
+    assert EP.queue_preread("s1", "u1", source)
+    assert EP.preread(**upload_read.queued.pop()) == {"state": "done"}
+    mark = EP._marker(upload_read.store, "s1")
+    assert mark["reader"] == EP._reader() and mark["read_as"] in ("cad", "surface")
+    EP._put_marker(upload_read.store, "s1", {**mark, **was})
+    assert EP.queue_preread("s2", "u1", source)
+    assert [q["session_id"] for q in upload_read.queued] == ["s2"]
 
 
 def test_a_later_message_opens_the_part_only_when_something_needs_it(files, tmp_path, monkeypatch):
@@ -813,3 +829,74 @@ def test_the_local_mend_aims_at_the_floor_the_engineer_works_to(monkeypatch):
     GFEA._own_pass(fake, {"id": "O1", "op": "optimise", "method": "mend"}, result)
     assert asked == [([1], [{"id": "floor", "figure": "scaled_jacobian", "op": ">=", "target": float(SHAPE_FLOOR)}])]
     assert result["applied"][0]["done"] and "changed 3" in result["applied"][0]["note"]
+
+
+def test_a_turn_with_no_typed_words_is_told_to_opus_never_kept_as_the_users_words(upload_read, tmp_path, monkeypatch):
+    """Wave 12 decision 1: a turn with no typed words (the plan step's first turn, a picture alone) reaches Opus as a
+    fact of the turn - "[Nobody typed this turn.]" - never as "The user says: ..." and never in the record's said list,
+    which the quote and numbers checks read."""
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.engineer import prompts as PR
+
+    EP = upload_read.EP
+    assert EP.queue_preread("s1", "u1", {"source_id": "s1"})
+    assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
+    got, given, _s = _ask_now(tmp_path, monkeypatch, name="empty", text="  ")
+    assert got == ANSWER
+    told = json.dumps("[Nobody typed this turn.] " + EC.FIRST_ASK)[1:-1]
+    assert told in given, "the first turn's ask is told as a fact of the turn"
+    assert json.dumps(PR.TURN_LEAD + EC.FIRST_ASK)[1:-1] not in given
+    record = json.loads((tmp_path / "empty" / "session.json").read_text())
+    assert not any(EC.FIRST_ASK in w for w in record["said"]), record["said"]
+    assert [c for c in record["chat"] if c["role"] == "told" and c["text"] == EC.FIRST_ASK]
+    assert not [c for c in record["chat"] if c["role"] == "user" and EC.FIRST_ASK in str(c.get("text"))]
+
+
+def test_what_a_turn_with_no_words_is_says_what_was_sent():
+    from meshpipeline.application import engineer_chat as EC
+    assert EC.unworded(None, None) == EC.FIRST_ASK and EC.unworded([], []) == EC.FIRST_ASK
+    assert EC.unworded([{"name": "a.png"}], None) == \
+        "[The user sent 1 picture with no words. Look at what they sent and answer it.]"
+    assert "2 pictures and faces they picked" in EC.unworded([{}, {}], [{"label": "f1"}])
+
+
+def test_the_apps_text_with_typed_words_is_told_as_a_fact_never_joined_to_them(upload_read, tmp_path, monkeypatch):
+    """Wave 12 decision 1 (leftover 1): with words typed, what the app did for the message (ask's `told`) and the
+    faces they named are code's text - Opus is told them in the same turn, after the user's words and marked as nobody's
+    typing; the record's said list (the quote and numbers checks') and the user's chat row hold the typed words only."""
+    from meshpipeline.api.v1.chat import REOPENED_NOTE
+    from meshpipeline.engineer import prompts as PR
+
+    EP = upload_read.EP
+    assert EP.queue_preread("s1", "u1", {"source_id": "s1"})
+    assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
+    named = [{"name": "fixed_end", "role": "support"}]
+    got, given, _s = _ask_now(tmp_path, monkeypatch, name="told", text="make it finer", told=REOPENED_NOTE,
+                              named=named)
+    assert got == ANSWER
+    assert json.dumps(PR.TURN_LEAD + "make it finer\n")[1:-1] in given, "the typed words are the user's"
+    assert REOPENED_NOTE in given and "fixed_end" in given, "Opus is told the app's text in the same turn"
+    assert json.dumps("[The app tells this with their message; they did not type it.] " + REOPENED_NOTE)[1:-1] in given
+    record = json.loads((tmp_path / "told" / "session.json").read_text())
+    assert record["said"] == ["make it finer"], record["said"]
+    assert [c["text"] for c in record["chat"] if c["role"] == "user"] == ["make it finer"]
+    assert [c for c in record["chat"] if c["role"] == "told" and REOPENED_NOTE in c["text"]]
+
+
+def test_a_turn_nobody_typed_while_a_run_goes_is_told_never_kept_as_the_users_words(upload_read, tmp_path,
+                                                                                     monkeypatch):
+    """Wave 12 decision 1 (leftover 2): a turn the app or a card's press sent while a run is going is told to Opus as
+    a fact of the turn, never kept in the record's said list or as a user chat row."""
+    from meshpipeline.engineer import prompts as PR
+
+    EP = upload_read.EP
+    assert EP.queue_preread("s1", "u1", {"source_id": "s1"})
+    assert EP.preread(**upload_read.queued[0]) == {"state": "done"}
+    pressed = "[They pressed Proceed on a change card]"
+    got, given, _s = _ask_now(tmp_path, monkeypatch, name="running", text=pressed, nobody_typed=True, running=True)
+    assert got == ANSWER
+    assert json.dumps("[Nobody typed this turn.] " + pressed)[1:-1] in given
+    assert json.dumps(PR.TURN_LEAD + pressed)[1:-1] not in given
+    record = json.loads((tmp_path / "running" / "session.json").read_text())
+    assert not any(pressed in w for w in record["said"]), record["said"]
+    assert not [c for c in record["chat"] if c["role"] == "user" and pressed in str(c.get("text"))]

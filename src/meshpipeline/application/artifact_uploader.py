@@ -13,7 +13,7 @@ import os
 import tarfile
 import tempfile
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Container, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
@@ -95,6 +95,8 @@ class ArtifactDeliveryReport:
     #: row, and the reconciler - which adopts an object a ready row owns and deletes one nobody
     #: owns - is told about each of them.
     stored: list[OrphanObject] = field(default_factory=list)
+    #: {declared file: why} the workspace did not have: the download went out without them (verify_workspace_contract)
+    short: dict[str, str] = field(default_factory=dict)
 
     def required_all_delivered(self) -> bool:
         _done = {d["type"] for d in self.delivered}
@@ -188,17 +190,23 @@ def resolve_engine(workspace: Path, declared_engine: str):
         manifest = json.loads(manifest_path.read_text())
     except Exception as exc:  # noqa: BLE001
         raise BundleContractError(f"{declared_engine}: mesh_manifest.json is unreadable") from exc
+    marker = spec.deliverable.marker
     mode = str(manifest.get("mesh_mode", "") or "")
     if mode and mode != spec.name:
-        # Disagreement is an integrity failure, not a tie to break: one of the two is describing
-        # a different run, and shipping either answer would mislabel the user's download.
-        raise BundleContractError(
-            f"manifest engine {mode!r} disagrees with the execution's engine {spec.name!r}")
+        # the workspace's own record says which mesher this mesh is: its download is built and named by that, and the
+        # disagreement is ours to find in the log - never the user's mesh thrown away (22 Dec)
+        logger.error("artifact_uploader: the run was dispatched as %r and its mesh says %r - delivered as the mesh "
+                     "says", spec.name, mode)
+        try:
+            own = get_spec(mode)
+        except (UnknownEngineError, KeyError):
+            own = None
+        if own is not None and own.implemented and own.deliverable:
+            spec, marker = own, own.deliverable.marker
 
     from meshpipeline.engines.bucket_files import present
-    if not ((workspace / spec.deliverable.marker).exists() or present(workspace, spec.deliverable.marker)):
-        raise BundleContractError(
-            f"{spec.name}: declared marker {spec.deliverable.marker} is absent")
+    if not ((workspace / marker).exists() or present(workspace, marker)):
+        raise BundleContractError(f"{spec.name}: declared marker {marker} is absent")
     return spec
 
 
@@ -230,15 +238,28 @@ def _member_ok(workspace: Path, member) -> str:
     return ""
 
 
-def verify_workspace_contract(workspace: Path, spec) -> None:
-    problems = [why for m in spec.deliverable.members if m.required
-                and (why := _member_ok(workspace, m))]
-    if problems:
-        raise BundleContractError(
-            f"{spec.name}: deliverable contract not satisfied - " + "; ".join(problems))
+def is_the_mesh(spec, member) -> bool:
+    """Whether this member of the engine's file list is the mesh itself (it is, or holds, the declared marker)."""
+    marker, rel = Path(spec.deliverable.marker), Path(member.path)
+    return marker == rel or rel in marker.parents
 
 
-def verify_archive(path: Path, spec) -> None:
+def verify_workspace_contract(workspace: Path, spec) -> dict[str, str]:
+    """THE ENGINE'S FILE LIST AGAINST THE WORKSPACE: {member: why} of every declared file that cannot be sent. A MESH
+    THAT WAS BUILT AND PASSED ITS CHECKS IS NEVER THROWN AWAY FOR A FILE BESIDE IT (22 Dec, job a74716fc: a good mesh
+    was refused for a missing bodyfit_spec.json): what is there is delivered, and what is not is named in the log, to
+    the user and to Opus. Only the mesh itself (is_the_mesh) missing is a failure."""
+    short = {m.path: why for m in spec.deliverable.members if m.required and (why := _member_ok(workspace, m))}
+    lost = [short[m.path] for m in spec.deliverable.members if m.path in short and is_the_mesh(spec, m)]
+    if lost:
+        raise BundleContractError(f"{spec.name}: deliverable contract not satisfied - " + "; ".join(lost))
+    if short:
+        logger.error("artifact_uploader: %s: delivered without %d declared file(s) - %s", spec.name, len(short),
+                     "; ".join(short.values()))
+    return short
+
+
+def verify_archive(path: Path, spec, short: Container[str] = ()) -> None:
     if not path.exists() or path.stat().st_size == 0:
         raise BundleContractError(f"{spec.name}: archive is empty")
     with tarfile.open(path) as tf:
@@ -246,12 +267,12 @@ def verify_archive(path: Path, spec) -> None:
         for ti in tf.getmembers():
             if ti.issym() or ti.islnk():
                 raise BundleContractError(f"{spec.name}: archive contains a link: {ti.name}")
-    verify_names(names, spec)
+    verify_names(names, spec, short)
 
 
-def verify_names(names: list[str], spec) -> None:
+def verify_names(names: list[str], spec, short: Container[str] = ()) -> None:
     """The bundle's member names against the engine's declaration: inside its prefix, none escaping
-    it, every required member and the marker there. (A streamed bundle - RUN-7 - is checked here
+    it, the marker there and every required member but those the workspace did not have (`short`). (A streamed bundle - RUN-7 - is checked here
     before it is sent: its entries are only ever regular files and directories.)"""
     d = spec.deliverable
     for name in names:
@@ -261,7 +282,7 @@ def verify_names(names: list[str], spec) -> None:
             raise BundleContractError(
                 f"{spec.name}: archive member outside the declared prefix: {name}")
     present = set(names)
-    missing = [m.path for m in d.members if m.required
+    missing = [m.path for m in d.members if m.required and m.path not in short
                and f"{d.prefix}/{m.path}" not in present]
     if missing:
         raise BundleContractError(
@@ -386,7 +407,7 @@ def upload_planned(store, p: _Planned, *, scratch_dir: Path):
 
 
 def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
-                engine: str) -> list[_Planned]:
+                engine: str, short: dict[str, str] | None = None) -> list[_Planned]:
     plan: list[_Planned] = []
     from meshpipeline.engines.cfd_exports import ENGINES as _FLOW_ENGINES
 
@@ -428,7 +449,9 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
     # deliverable this is - never by a literal here.
     from meshpipeline.application.artifact_policy import is_required_class
     spec = resolve_engine(workspace, engine)
-    verify_workspace_contract(workspace, spec)
+    _short = verify_workspace_contract(workspace, spec)
+    if short is not None:
+        short.update(_short)
     _recipe = spec.deliverable
 
     # The VIEWER payload, rendered here because this process owns the engine workspace. The API
@@ -486,7 +509,7 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
     # viewer is served, so the copy in the bundle and the one the result screen downloads are the same.
     # A report that cannot be written never costs the user their mesh: the bundle ships without it.
     _bundle: _Planned | None = None
-    _members = [m.path for m in _recipe.members]
+    _members = [m.path for m in _recipe.members if m.path not in _short]
     if engine in _FLOW_ENGINES:
         # the bundle carries a solver file only when it belongs to the mesh delivered (cfd_exports.offered)
         from meshpipeline.engines.cfd_exports import FILES as _FLOW_FILES
@@ -510,7 +533,7 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
         _links = [name for name, _p, _k in _entries if _p is not None and _p.is_symlink()]
         if _links:
             raise BundleContractError(f"{spec.name}: archive contains a link: {_links[0]}")
-        verify_names([name for name, _p, _k in _entries], spec)
+        verify_names([name for name, _p, _k in _entries], spec, _short)
         _bundle = _Planned(ArtifactType.mesh_bundle, ArtifactType.mesh_bundle.value,
                            f"jobs/{job_id}/{_recipe.bundle}", "application/gzip",
                            workspace / _recipe.bundle,
@@ -535,7 +558,7 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
                     _cp = workspace / _rel
                     if _cp.exists():          # optional members ship when present
                         _ctar.add(_cp, arcname=f"{_recipe.prefix}/{_rel}", filter=_norm)
-        verify_archive(_tmp, spec)
+        verify_archive(_tmp, spec, _short)
         scratch.append(_tmp)
         _bundle = _Planned(ArtifactType.mesh_bundle, ArtifactType.mesh_bundle.value,
                            f"jobs/{job_id}/{_recipe.bundle}",
@@ -591,7 +614,7 @@ async def upload_job_artifacts(db, job_id: uuid.UUID, workspace: Path, *,
     report = ArtifactDeliveryReport()
 
     try:
-        plan = _build_plan(job_id, workspace, scratch, engine)
+        plan = _build_plan(job_id, workspace, scratch, engine, report.short)
         report.planned = [p.artifact_type.value for p in plan]
         report.required = [p.artifact_type.value for p in plan if p.required]
 
@@ -726,6 +749,7 @@ class RunDelivery(NamedTuple):
     succeeded: bool
     failed_reason: FailedReason | None       #: set only when the run must be downgraded
     error: Exception | None
+    short: tuple[str, ...] = ()              #: the declared files the download went out without
 
 
 async def deliver_succeeded_run(session_factory, *, job_id: str, owner_id: str, workspace: str,
@@ -790,9 +814,11 @@ async def deliver_succeeded_run(session_factory, *, job_id: str, owner_id: str, 
                 # Delivery succeeds at most once per run, so the announcement is ONE operation
                 # however many upload attempts preceded it.
                 publish(job_id).note(
-                    f"Packaged your mesh - {len(delivered)} file(s) ready to download",
+                    f"Packaged your mesh - {len(delivered)} file(s) ready to download"
+                    + (f". Not in the download, because it was not written: {', '.join(sorted(report.short))}"
+                       if report.short else ""),
                     op_id="delivered")
-                return RunDelivery(delivered, True, None, None)
+                return RunDelivery(delivered, True, None, None, tuple(sorted(report.short)))
             except StaleWorkerFenced:
                 # NOT A DELIVERY FAILURE, and nothing to retry or downgrade: this worker no longer
                 # owns the job (its owner cancelled it, or a newer generation took it over). The

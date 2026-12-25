@@ -57,17 +57,24 @@ Example
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
+import os
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from meshpipeline.engines.gmsh.local_window import _Rest
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +130,8 @@ class Region:
 @dataclass
 class ToolResult:
     ok: bool
-    mesh: object
+    #: the mesh after the tool: a SolidMesh, or a mesh-like stand-in with the same fields (duck-typed)
+    mesh: Any
     status: str = "not_done"
     touched: list[int] = field(default_factory=list)
     frozen_ok: bool = True
@@ -132,6 +140,57 @@ class ToolResult:
     limits_before: dict = field(default_factory=dict)
     limits_after: dict = field(default_factory=dict)
     measured: dict = field(default_factory=dict)
+    #: the mesh the tool started from, when it was a cut of a larger one (engines/gmsh/local_window)
+    base: Any = None
+
+
+# --------------------------------------------------------------------------------- a cut of a larger mesh
+class PastTheRim(BaseException):
+    """A tool on a cut of a larger mesh came to where the cut ends: the cut must be wider. Not an Exception, so no
+    "that try did not work" on the way takes it for a refusal of the change."""
+
+
+@dataclass
+class Rim:
+    """Where a cut of a larger mesh ends, and what the elements outside it count (engines/gmsh/local_window)."""
+
+    #: the element tags next to the cut, sorted: no tool may take one
+    tags: np.ndarray
+    #: the nodes elements outside hold too
+    nodes: np.ndarray
+    #: the elements outside past each limit, and their worst shape (_limits' own form)
+    outside: dict
+    #: the larger mesh's elements outside the cut, to walk on in (local_window._Rest)
+    rest: _Rest | None = None
+    #: the last mesh whose neighbours were read, they, and its node and element tags (_across)
+    known: tuple[Any, np.ndarray, np.ndarray, np.ndarray] | None = None
+
+
+_RIM: ContextVar[Rim | None] = ContextVar("region_rim", default=None)
+
+
+@contextmanager
+def inside(rim: Rim | None):
+    """The tools run on a cut with this rim (None: on a whole mesh)."""
+    was = _RIM.set(rim)
+    try:
+        yield
+    finally:
+        _RIM.reset(was)
+
+
+def _edge_within_rim(mesh, a: np.ndarray, b: np.ndarray) -> None:
+    """PastTheRim when an edge of the part (its nodes' rows) runs on outside the cut: its length is read whole."""
+    rim = _RIM.get()
+    if rim is not None and np.isin(np.asarray(mesh.node_ids, np.int64)[np.r_[a, b]], rim.nodes).any():
+        raise PastTheRim
+
+
+def _within_rim(mesh, rows) -> None:
+    """PastTheRim when the elements `rows` hold one next to the cut."""
+    rim = _RIM.get()
+    if rim is not None and np.isin(np.asarray(mesh.element_tags, np.int64)[rows], rim.tags).any():
+        raise PastTheRim
 
 
 def _ensure_gmsh() -> bool:
@@ -147,22 +206,31 @@ def _ensure_gmsh() -> bool:
 
 class Cad:
     """The staged solid read by gmsh (OpenCASCADE), in its own gmsh model: the same face and curve tags as the mesh
-    the route made from it."""
+    the route made from it. `load`: reads the part into a gmsh model of its own, in millimetres, as the mesh's build
+    did - bonding an assembly numbers its faces anew, so its file read plainly puts a node on another face (89 of the
+    111 faces of a bolted joint, 22 Dec)."""
 
-    def __init__(self, step: str | Path, scale: float = 1.0):
+    def __init__(self, step: str | Path, scale: float = 1.0, load: Callable[[], object] | None = None):
         import gmsh
         self._mine = _ensure_gmsh()
         self._g = gmsh
         prev = gmsh.model.getCurrent() if gmsh.model.list() else None
         self.model = f"fea_region_cad_{id(self)}"
+        #: the model's own unit over the metres every point comes and goes in
+        self._per_m = 1.0 if load is None else 1e3
         gmsh.model.add(self.model)
-        gmsh.option.setNumber("Geometry.OCCScaling", float(scale))
+        gmsh.option.setNumber("Geometry.OCCScaling", 1.0 if load is not None else float(scale))
         try:
+            if load is not None:
+                gmsh.model.remove()
+                load()
+                self.model = gmsh.model.getCurrent()
             try:
-                gmsh.model.occ.importShapes(str(step))
+                if load is None:
+                    gmsh.model.occ.importShapes(str(step))
+                    gmsh.model.occ.synchronize()
             finally:
                 gmsh.option.setNumber("Geometry.OCCScaling", 1.0)
-            gmsh.model.occ.synchronize()
         except Exception:
             # a CAD gmsh cannot read leaves no model behind (and no gmsh this read started)
             self.close()
@@ -205,8 +273,8 @@ class Cad:
             return P.copy()
         prev = self._at()
         try:
-            q, _uv = self._g.model.getClosestPoint(2, int(face), P.ravel().tolist())
-            return np.asarray(q, float).reshape(-1, 3)
+            q, _uv = self._g.model.getClosestPoint(2, int(face), (P * self._per_m).ravel().tolist())
+            return np.asarray(q, float).reshape(-1, 3) / self._per_m
         finally:
             self._back(prev)
 
@@ -216,8 +284,8 @@ class Cad:
             return P.copy()
         prev = self._at()
         try:
-            q, _t = self._g.model.getClosestPoint(1, int(curve), P.ravel().tolist())
-            return np.asarray(q, float).reshape(-1, 3)
+            q, _t = self._g.model.getClosestPoint(1, int(curve), (P * self._per_m).ravel().tolist())
+            return np.asarray(q, float).reshape(-1, 3) / self._per_m
         finally:
             self._back(prev)
 
@@ -294,12 +362,15 @@ class _Ix:
             raise ValueError("the region tools work on tetrahedral meshes; this mesh holds hexahedra, prisms or "
                              "pyramids")
         ids = np.asarray(mesh.node_ids, np.int64)
+        self.of = mesh.elements                  # which mesh this is (_across)
+        self.ids, self.el_tags = ids, np.asarray(getattr(mesh, "element_tags", ()), np.int64)
         self.row = np.full(int(ids.max()) + 1, -1, np.int64)
         self.row[ids] = np.arange(len(ids))
         el = self.row[np.asarray(mesh.elements, np.int64)]
         self.C = el[:, :4]
         self.M = el[:, 4:10] if el.shape[1] == 10 else None
         self.X = np.asarray(mesh.xyz, float)
+        self.vol = np.asarray(getattr(mesh, "element_volume", np.zeros(len(el))), np.int64)
         tris, tags = [], []
         for t, rows in sorted((mesh.faces or {}).items()):
             r = np.asarray(rows, np.int64)
@@ -309,6 +380,12 @@ class _Ix:
                 tags.append(np.full(len(r), int(t), np.int64))
         self.T = np.concatenate(tris) if tris else np.zeros((0, 3), np.int64)
         self.tag = np.concatenate(tags) if tags else np.zeros(0, np.int64)
+
+
+def _in_its_body(ix: _Ix, was: np.ndarray, sel: np.ndarray) -> np.ndarray:
+    """`sel`, an area grown from `was`, held to the bodies `was` lies in: grown over a bonded face it would take in
+    elements of the next body, whose shared triangles then belong to neither side."""
+    return sel & np.isin(ix.vol, np.unique(ix.vol[was])) if len(ix.vol) == len(sel) else sel
 
 
 def _key3(F: np.ndarray, n: int) -> np.ndarray:
@@ -371,7 +448,7 @@ def grow(mesh, region, layers: int = 1) -> Region:
     for _ in range(int(layers)):
         on = np.zeros(len(ix.X), bool)
         on[ix.C[sel].ravel()] = True
-        sel |= on[ix.C].any(axis=1)
+        sel = _in_its_body(ix, sel, sel | on[ix.C].any(axis=1))
     return Region(frozenset(np.flatnonzero(sel).tolist()))
 
 
@@ -408,7 +485,7 @@ def with_room(mesh, region, size_m: float) -> Region:
     for _ in range(MAX_GROW):
         on = np.zeros(len(ix.X), bool)
         on[ix.C[sel].ravel()] = True
-        ring = np.flatnonzero(on[ix.C].any(axis=1) & ~sel)
+        ring = np.flatnonzero(_in_its_body(ix, sel, on[ix.C].any(axis=1)) & ~sel)
         if not len(ring):
             break
         h_k = _edge_len(ix.X, ix.C[ring]).mean(axis=1)            # each kept element's own size
@@ -465,7 +542,10 @@ def _clean(ix: _Ix, sel: np.ndarray) -> np.ndarray:
             return sel
         on = np.zeros(n, bool)
         on[list(bad_nodes)] = True
-        sel = sel | on[ix.C].any(axis=1)
+        more = _in_its_body(ix, sel, sel | on[ix.C].any(axis=1))
+        if np.array_equal(more, sel):
+            return sel
+        sel = more
     return sel
 
 
@@ -530,8 +610,9 @@ class _Patch:
                 self.ecurve[e] = c
         for v, es in feat.items():
             cs = {self.ecurve.get(e) for e in es}
-            if len(es) == 2 and len(cs) == 1 and None not in cs:
-                self.curve[v] = cs.pop()
+            only = next(iter(cs)) if len(cs) == 1 else None
+            if len(es) == 2 and only is not None:
+                self.curve[v] = only
             else:
                 self.lock[v] = True
 
@@ -569,6 +650,12 @@ class _Patch:
         cc = -(vx * wx + vy * wy + vz * wz) / max(lv * lw, 1e-300)
         return math.degrees(math.acos(max(-1.0, min(1.0, max(ca, cb, cc)))))
 
+    def _mids(self, keys: list[tuple[int, int]]) -> tuple[np.ndarray, np.ndarray]:
+        """(each edge's middle, its length)."""
+        X, e = np.array(self.P), np.array(keys, np.int64)
+        A, B = X[e[:, 0]], X[e[:, 1]]
+        return 0.5 * (A + B), np.linalg.norm(A - B, axis=1)
+
     def _add(self, p) -> int:
         self.P.append(np.asarray(p, float))
         self.lock.append(False)
@@ -578,9 +665,10 @@ class _Patch:
     def split(self) -> int:
         E = self._edges()
         keys = list(E)
-        mids = np.array([0.5 * (self.P[a] + self.P[b]) for a, b in keys]) if keys else np.zeros((0, 3))
-        L = np.array([np.linalg.norm(self.P[a] - self.P[b]) for a, b in keys]) if keys else np.zeros(0)
-        h = self._h(mids) if keys else np.zeros(0)
+        if not keys:
+            return 0
+        mids, L = self._mids(keys)
+        h = self._h(mids)
         order = np.argsort(-(L / np.maximum(h, 1e-300)))
         busy: set[int] = set()
         done = 0
@@ -591,11 +679,12 @@ class _Patch:
             if len(ts) != 2 or any(t in busy for t in ts) or (a, b) in self._kept_pairs:
                 continue
             feat = self._feature((a, b), ts)
-            if feat and self.ecurve.get((a, b)) is None:
+            c_ab = self.ecurve.get((a, b))
+            if feat and c_ab is None:
                 continue
             m = self._add(mids[i])
-            if feat:
-                self.curve[m] = self.ecurve[(a, b)]
+            if feat and c_ab is not None:          # (always set for a feature edge: see just above)
+                self.curve[m] = c_ab
                 self.P[m] = self._put(m, self.P[m], None)
             else:
                 self.P[m] = self._put(m, self.P[m], self.tag[ts[0]])
@@ -627,8 +716,7 @@ class _Patch:
             keys = list(E)
             if not keys:
                 break
-            mids = np.array([0.5 * (self.P[a] + self.P[b]) for a, b in keys])
-            L = np.array([np.linalg.norm(self.P[a] - self.P[b]) for a, b in keys])
+            mids, L = self._mids(keys)
             h = self._h(mids)
             can: dict[tuple[int, int], int] = {}
             for i, e in enumerate(keys):
@@ -654,7 +742,9 @@ class _Patch:
                     ts = E[e]
                     m = self._add(mids[can[e]])
                     if self._feature(e, ts):
-                        self.curve[m] = self.ecurve[e]
+                        c_e = self.ecurve[e]
+                        assert c_e is not None, "a feature edge in `can` always has its curve"
+                        self.curve[m] = c_e
                         self.P[m] = self._put(m, self.P[m], None)
                         self.ecurve[(min(e[0], m), max(e[0], m))] = self.ecurve[e]
                         self.ecurve[(min(e[1], m), max(e[1], m))] = self.ecurve[e]
@@ -667,17 +757,23 @@ class _Patch:
                 n = sum(m is not None for m in ms)
                 if not n:
                     continue
+                new: list[list[int]]
                 if n == 3:
                     p, q, r = tri
-                    new = [[p, ms[0], ms[2]], [ms[0], q, ms[1]], [ms[2], ms[1], r], [ms[0], ms[1], ms[2]]]
+                    s0, s1, s2 = ms
+                    assert s0 is not None and s1 is not None and s2 is not None
+                    new = [[p, s0, s2], [s0, q, s1], [s2, s1, r], [s0, s1, s2]]
                 elif n == 1:
                     k = [j for j in range(3) if ms[j] is not None][0]
                     p, q, r = tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]
-                    new = [[p, ms[k], r], [ms[k], q, r]]
+                    mk = ms[k]
+                    assert mk is not None
+                    new = [[p, mk, r], [mk, q, r]]
                 else:
                     k = [j for j in range(3) if ms[j] is None][0]          # the edge left whole: r -> p
                     p, q, r = tri[(k + 1) % 3], tri[(k + 2) % 3], tri[k]
                     m0, m1 = ms[(k + 1) % 3], ms[(k + 2) % 3]              # on p -> q and on q -> r
+                    assert m0 is not None and m1 is not None
                     new = [[m0, q, m1]]
                     if np.linalg.norm(self.P[p] - self.P[m1]) <= np.linalg.norm(self.P[m0] - self.P[r]):
                         new += [[p, m0, m1], [p, m1, r]]
@@ -701,8 +797,7 @@ class _Patch:
         keys = list(E)
         if not keys:
             return 0
-        mids = np.array([0.5 * (self.P[a] + self.P[b]) for a, b in keys])
-        L = np.array([np.linalg.norm(self.P[a] - self.P[b]) for a, b in keys])
+        mids, L = self._mids(keys)
         h = self._h(mids)
         order = np.argsort(L / np.maximum(h, 1e-300))
         busy: set[int] = set()
@@ -759,88 +854,105 @@ class _Patch:
 
     def flip(self) -> int:
         E = self._edges()
+        X = np.array(self.P)
+        # every edge measured at once: a flip turns two triangles no other flip of the pass may touch, so what was
+        # measured at its start holds for each
+        cand = [(e, ts) for e, ts in E.items() if len(ts) == 2 and self.tag[ts[0]] == self.tag[ts[1]]
+                and e not in self._kept_pairs]
+        if not cand:
+            return 0
+        ab = np.array([e for e, _ts in cand], np.int64)
+        T1, T2 = (np.array([self.T[ts[i]] for _e, ts in cand], np.int64) for i in (0, 1))
+        row = np.arange(len(cand))
+        i0, j0 = (np.argmax((T != ab[:, :1]) & (T != ab[:, 1:]), axis=1) for T in (T1, T2))
+        c, d = T1[row, i0], T2[row, j0]
+        # as the first triangle runs: (p, q, c), its edge p -> q; the second runs (q, p, d)
+        p, q = T1[row, (i0 + 1) % 3], T1[row, (i0 + 2) % 3]
+        old1, old2, new1, new2 = (X[np.column_stack(t)] for t in ((p, q, c), (q, p, d), (p, d, c), (q, c, d)))
+        better = (np.minimum(_min_angles(new1), _min_angles(new2))
+                  > np.minimum(_min_angles(old1), _min_angles(old2)) + 0.5)
+        m0 = _unit(_unit(_normals(old1)) + _unit(_normals(old2)))
+        for t in (new1, new2):
+            better &= np.einsum("ij,ij->i", _unit(_normals(t)), m0) >= 0.7
         made: set[tuple[int, int]] = set()     # edges this pass made (E is the pass's start)
         busy: set[int] = set()
         done = 0
-        for (a, b), ts in E.items():
-            if len(ts) != 2 or ts[0] in busy or ts[1] in busy or self._feature((a, b), ts):
+        for k in np.flatnonzero(better).tolist():
+            ts = cand[k][1]
+            c_, d_, p_, q_ = int(c[k]), int(d[k]), int(p[k]), int(q[k])
+            cd = (min(c_, d_), max(c_, d_))
+            if ts[0] in busy or ts[1] in busy or cd in E or cd in made or cd in self._fpairs:
                 continue
-            if (a, b) in self._kept_pairs:
-                continue                       # a kept element's edge stays
-            t1, t2 = self.T[ts[0]], self.T[ts[1]]
-            c = [v for v in t1 if v not in (a, b)][0]
-            d = [v for v in t2 if v not in (a, b)][0]
-            cd = (min(c, d), max(c, d))
-            if cd in E or cd in made or cd in self._fpairs:
-                continue
-            # as the first triangle runs: (p, q, c), its edge p -> q; the second runs (q, p, d)
-            i0 = t1.index(c)
-            p, q = t1[(i0 + 1) % 3], t1[(i0 + 2) % 3]
-            P = self.P
-            old_min = min(self._min_angle(P[p], P[q], P[c]), self._min_angle(P[q], P[p], P[d]))
-            n1, n2 = (p, d, c), (q, c, d)
-            new_min = min(self._min_angle(*[P[v] for v in n1]), self._min_angle(*[P[v] for v in n2]))
-            if new_min <= old_min + 0.5:
-                continue
-            m0 = self._normal(P[p], P[q], P[c]) + self._normal(P[q], P[p], P[d])
-            m0 = m0 / max(float(np.linalg.norm(m0)), 1e-300)
-            if (float(np.dot(self._normal(*[P[v] for v in n1]), m0)) < 0.7
-                    or float(np.dot(self._normal(*[P[v] for v in n2]), m0)) < 0.7):
-                continue
-            self.T[ts[0]], self.T[ts[1]] = list(n1), list(n2)
+            self.T[ts[0]], self.T[ts[1]] = [p_, d_, c_], [q_, c_, d_]
             made.add(cd)
             busy |= set(ts)
             done += 1
         return done
 
     def smooth(self) -> int:
-        NT = self._node_tris()
-        E = self._edges()
-        nb: dict[int, set[int]] = {}
-        fnb: dict[int, list[int]] = {}
-        for (a, b), ts in E.items():
-            nb.setdefault(a, set()).add(b)
-            nb.setdefault(b, set()).add(a)
-            if len(ts) == 2 and self._feature((a, b), ts):
-                fnb.setdefault(a, []).append(b)
-                fnb.setdefault(b, []).append(a)
+        """Each free node to the middle of the triangles round it, on the CAD, where no triangle there turns or gets a
+        sharper corner. Nodes that share no triangle are moved together, so each still sees its neighbours where they
+        are (22 Dec: one node at a time, each its own call to the CAD, was two thirds of the re-mesher's time)."""
+        X = np.array(self.P)
+        rows = np.flatnonzero(self.alive)
+        T = np.array([self.T[i] for i in rows], np.int64).reshape(-1, 3)
+        tag = np.array([self.tag[i] for i in rows], np.int64)
+        tri = np.repeat(np.arange(len(T)), 3)
+        o = np.argsort(T.ravel(), kind="stable")
+        tri_at, first = tri[o], np.searchsorted(T.ravel()[o], np.arange(len(X) + 1))
+        # a node on a CAD curve moves between its two neighbours on it
+        beside: dict[int, list[int]] = {}
+        for (a, b), ts in self._edges().items():
+            if len(ts) == 2 and self.tag[ts[0]] != self.tag[ts[1]]:
+                beside.setdefault(a, []).append(b)
+                beside.setdefault(b, []).append(a)
+        free = [v for v in np.unique(T).tolist() if not self.lock[v]
+                and (v not in self.curve or len(beside.get(v, ())) == 2)]
         moved = 0
-        for v, ts in NT.items():
-            if self.lock[v]:
-                continue
-            P = self.P
-            if v in self.curve:
-                f = fnb.get(v, [])
-                if len(f) != 2:
-                    continue
-                goal = 0.5 * (P[f[0]] + P[f[1]])
-            else:
-                gx = gy = gz = asum = sx = sy = sz = 0.0
-                for t in ts:
-                    p0, p1, p2 = P[self.T[t][0]], P[self.T[t][1]], P[self.T[t][2]]
-                    nx, ny, nz, ln = _tri_normal(p0, p1, p2)       # ln: twice the triangle's area
-                    gx += ln * (float(p0[0]) + float(p1[0]) + float(p2[0])) / 3.0
-                    gy += ln * (float(p0[1]) + float(p1[1]) + float(p2[1])) / 3.0
-                    gz += ln * (float(p0[2]) + float(p1[2]) + float(p2[2])) / 3.0
-                    asum += ln
-                    sx, sy, sz = sx + nx / ln, sy + ny / ln, sz + nz / ln
-                goal = np.array((gx, gy, gz)) / max(asum, 1e-300)
-                n = np.array((sx, sy, sz)) / max(math.sqrt(sx * sx + sy * sy + sz * sz), 1e-300)
-                goal = goal - float(np.dot(goal - P[v], n)) * n
-            here = P[v].copy()
-            before = min(self._min_angle(*[P[x] for x in self.T[t]]) for t in ts)
-            normals = [self._normal(*[P[x] for x in self.T[t]]) for t in ts]
+        for vs in _apart(lambda v: tri_at[first[v]:first[v + 1]], T, np.asarray(free, np.int64)):
+            count = first[vs + 1] - first[vs]
+            starts = np.r_[0, np.cumsum(count)[:-1]]
+            ts = np.concatenate([tri_at[first[v]:first[v + 1]] for v in vs])
+            own = np.repeat(np.arange(len(vs)), count)
+            at = np.argmax(T[ts] == vs[own][:, None], axis=1)
+            Q, k = X[T[ts]], np.arange(len(ts))
+            here, nrm = X[vs], _normals(Q)
+            area = np.maximum(np.linalg.norm(nrm, axis=1), 1e-300)          # (twice each triangle's)
+            n0 = nrm / area[:, None]
+            goal = np.add.reduceat(area[:, None] * Q.mean(axis=1), starts, axis=0) / np.add.reduceat(area, starts)[:, None]
+            up = _unit(np.add.reduceat(n0, starts, axis=0))
+            goal -= np.einsum("ij,ij->i", goal - here, up)[:, None] * up     # along the surface
+            curve = np.array([self.curve.get(v, -1) for v in vs.tolist()], np.int64)
+            for i in np.flatnonzero(curve >= 0).tolist():
+                a, b = beside[int(vs[i])]
+                goal[i] = 0.5 * (X[a] + X[b])
+            face = tag[ts[starts]]
+            before = np.minimum.reduceat(_min_angles(Q), starts)
+            todo = np.ones(len(vs), bool)
             for step in (1.0, 0.5):
-                cand = self._put(v, here + step * (goal - here), self.tag[ts[0]])
-                P[v] = cand
-                ok = all(float(np.dot(self._normal(*[P[x] for x in self.T[t]]), n0)) > 0.5
-                         for t, n0 in zip(ts, normals, strict=True))
-                after = min(self._min_angle(*[P[x] for x in self.T[t]]) for t in ts)
-                if ok and after >= before - 1e-9:
-                    moved += 1
+                spot = here + step * (goal - here)
+                self._land(spot, todo, face, curve)
+                Q[k, at] = spot[own]
+                turned = np.einsum("ij,ij->i", _unit(_normals(Q)), n0) <= 0.5
+                ok = todo & ~np.logical_or.reduceat(turned, starts) & (
+                    np.minimum.reduceat(_min_angles(Q), starts) >= before - 1e-9)
+                X[vs[ok]] = spot[ok]
+                todo &= ~ok
+                if not todo.any():
                     break
-                P[v] = here
+            moved += int((~todo).sum())
+        self.P = list(X)
         return moved
+
+    def _land(self, spot: np.ndarray, which: np.ndarray, face: np.ndarray, curve: np.ndarray) -> None:
+        """The places `spot` put on the CAD, each on its curve or its face (in place)."""
+        if self.cad is None:
+            return
+        for of, put in ((np.where(curve >= 0, curve, -1), self.cad.project_curve),
+                        (np.where(curve >= 0, -1, face), self.cad.project)):
+            for t in np.unique(of[which & (of >= 0)]).tolist():
+                its = which & (of == t)
+                spot[its] = put(int(t), spot[its])
 
     def run(self, rounds: int = SURFACE_ROUNDS) -> None:
         from meshpipeline.settings.env import optional_env
@@ -867,6 +979,25 @@ class _Patch:
         keep = [i for i, a in enumerate(self.alive) if a]
         return (np.array(self.P), np.array([self.T[i] for i in keep], np.int64).reshape(-1, 3),
                 np.array([self.tag[i] for i in keep], np.int64))
+
+
+def _normals(Q: np.ndarray) -> np.ndarray:
+    """Of triangles (n, 3, 3): their normals, as long as twice their areas."""
+    return np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0])
+
+
+def _unit(v: np.ndarray) -> np.ndarray:
+    return v / np.maximum(np.linalg.norm(v, axis=1), 1e-300)[:, None]
+
+
+def _min_angles(Q: np.ndarray) -> np.ndarray:
+    """_Patch._min_angle of triangles (n, 3, 3)."""
+    u, v, w = Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 1], Q[:, 0] - Q[:, 2]
+    lu, lv, lw = (np.linalg.norm(x, axis=1) for x in (u, v, w))
+    most = np.full(len(Q), -1.0)
+    for a, b, la, lb in ((u, w, lu, lw), (u, v, lu, lv), (v, w, lv, lw)):
+        most = np.maximum(most, -np.einsum("ij,ij->i", a, b) / np.maximum(la * lb, 1e-300))
+    return np.degrees(np.arccos(np.clip(most, -1.0, 1.0)))
 
 
 def _tri_normal(a, b, c) -> tuple[float, float, float, float]:
@@ -921,8 +1052,41 @@ def _sheet_ok(T: np.ndarray) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ the fill (a child)
+#: the fills made so far in the change being made, by what was filled
+_FILLED: ContextVar[dict | None] = ContextVar("region_filled", default=None)
+
+
+@contextmanager
+def remembering():
+    """Every fill made inside is made once. A tool that comes to the edge of its cut starts again on a wider one with
+    the very same cavities to fill (22 Dec: 116 fills for one wall, 60 of them for the second or third time)."""
+    if _FILLED.get() is not None:
+        yield
+        return
+    was = _FILLED.set({})
+    try:
+        yield
+    finally:
+        _FILLED.reset(was)
+
+
 def _fill(points: np.ndarray, tris: np.ndarray, samples: np.ndarray, sizes: np.ndarray, *, optimise: bool,
           timeout_s: float) -> tuple[np.ndarray, np.ndarray] | str:
+    """_fill_made, once for the same cavity and sizes."""
+    known = _FILLED.get()
+    if known is None:
+        return _fill_made(points, tris, samples, sizes, optimise=optimise, timeout_s=timeout_s)
+    h = hashlib.blake2b(b"1" if optimise else b"0")
+    for a in (points, tris, samples, sizes):
+        h.update(np.ascontiguousarray(a).tobytes())
+    key = h.digest()
+    if key not in known:
+        known[key] = _fill_made(points, tris, samples, sizes, optimise=optimise, timeout_s=timeout_s)
+    return known[key]
+
+
+def _fill_made(points: np.ndarray, tris: np.ndarray, samples: np.ndarray, sizes: np.ndarray, *, optimise: bool,
+               timeout_s: float) -> tuple[np.ndarray, np.ndarray] | str:
     """The cavity bounded by `tris` (rows of `points`, one closed surface) filled with tetrahedra by gmsh in a child
     process: (the new inside points, the tets as rows of [points, new points]) or the reason it was not."""
     with tempfile.TemporaryDirectory(prefix="fea_region_") as d:
@@ -1030,16 +1194,29 @@ def _past_rows(mesh, rows: np.ndarray, order: int) -> np.ndarray:
     return rows[bad]
 
 
+def _past_each(X: np.ndarray, order: int) -> np.ndarray:
+    """Per element, how many of the route's limits it is past; an inside-out one counts past them all."""
+    from meshpipeline.engines.fea_quality import element_measures, limits_for
+    lims = limits_for(order)
+    out = np.zeros(len(X), np.int64)
+    for s in range(0, len(X), 50_000):
+        m = element_measures(X[s:s + 50_000])
+        for k, _l, op, v, _s in lims:
+            a = m[FIELD_OF[k]]
+            out[s:s + 50_000] += (a < v) if op == ">=" else (a > v)
+        out[s:s + 50_000] += (len(lims) + 1) * (m["min_detj"] <= 0)
+    return out
+
+
 def _smooth_new(X: np.ndarray, C: np.ndarray, first_inner: int) -> np.ndarray:
     """VER-mark26: the new elements' own inside points (rows from `first_inner` on) moved, a few rounds, each move
-    raising the worst element round its point (engines/gmsh/fea_mark_quality.smooth); the cut-out's boundary never
+    raising the worst element round its point (_shift_nodes); the cut-out's boundary never
     moves. Kept only when no more of the new elements are past a limit or inside out; X as it was otherwise."""
     n_inner = len(X) - int(first_inner)
     if n_inner <= 0 or n_inner > SMOOTH_MAX_NODES or not len(C):
         return X
     try:
-        from meshpipeline.engines.gmsh.fea_mark_quality import smooth
-        Y, moved = smooth(X, C, np.arange(int(first_inner), len(X)), sweeps=SMOOTH_SWEEPS)
+        Y, moved = _shift_nodes(X, C, np.arange(int(first_inner), len(X)), sweeps=SMOOTH_SWEEPS)
         if not moved:
             return X
         a, b = _limits(X[C], 1), _limits(Y[C], 1)
@@ -1056,6 +1233,10 @@ SMOOTH_SWEEPS = 4
 SMOOTH_MAX_NODES = 20_000
 
 
+#: the most threads one whole-mesh measure uses (numpy's own copies fill the memory bandwidth past this)
+MEASURE_THREADS = 8
+
+
 def _limits(mesh_or_X, order: int) -> dict:
     """Elements past each of the route's limits (engines/fea_quality.limits_for), and the inverted ones."""
     from meshpipeline.engines.fea_quality import element_measures, limits_for
@@ -1067,14 +1248,65 @@ def _limits(mesh_or_X, order: int) -> dict:
     inv = 0
     worst = math.inf
     field_of = FIELD_OF
-    for s in range(0, len(X), 50_000):
-        m = element_measures(X[s:s + 50_000])
+    from concurrent.futures import ThreadPoolExecutor
+    cuts = range(0, len(X), 50_000)
+    with ThreadPoolExecutor(max(1, min(len(cuts), len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity")
+                                       else os.cpu_count() or 1, MEASURE_THREADS))) as pool:
+        measured = list(pool.map(lambda s: element_measures(X[s:s + 50_000]), cuts))
+    for m in measured:
         inv += int(np.count_nonzero(m["min_detj"] <= 0))
         worst = min(worst, float(m["scaled_jacobian_curved"].min()))   # the hold's own figure (_sj)
         for k, (op, v) in lim.items():
             a = m[field_of[k]]
             by[k] += int(np.count_nonzero(a < v if op == ">=" else a > v))
     return {"past": int(sum(by.values())), "by_check": by, "inverted": inv, "worst_shape": worst}
+
+
+def past_bits(m: dict[str, np.ndarray], order: int) -> np.ndarray:
+    """Per element of element_measures' own figures, which limits it is past: bit k for the k-th limit, the next bit
+    for an inside-out element."""
+    from meshpipeline.engines.fea_quality import limits_for
+    lims = limits_for(order)
+    out = (np.asarray(m["min_detj"]) <= 0).astype(np.uint16) << len(lims)
+    for j, (k, _l, op, v, _s) in enumerate(lims):
+        a = np.asarray(m[FIELD_OF[k]])
+        out |= ((a < v) if op == ">=" else (a > v)).astype(np.uint16) << j
+    return out
+
+
+def limits_of_bits(bits: np.ndarray, held_shape: np.ndarray) -> dict:
+    """_limits, from what past_bits and the held shape (scaled_jacobian_curved) say of the elements."""
+    from meshpipeline.engines.fea_quality import limits_for
+    lims = limits_for(2)
+    by = {row[0]: int(np.count_nonzero(bits & (1 << j))) for j, row in enumerate(lims)}
+    return {"past": sum(by.values()), "by_check": by, "inverted": int(np.count_nonzero(bits & (1 << len(lims)))),
+            "worst_shape": float(held_shape.min()) if len(held_shape) else math.inf}
+
+
+#: the meshes last measured whole -> their limits: every try of a local change starts from the same mesh
+_MEASURED: list[tuple[Any, Any, int, dict]] = []
+
+
+def known_limits(mesh, order: int, limits: dict) -> None:
+    """The mesh's limits as measured elsewhere, so they are not measured again."""
+    _MEASURED.insert(0, (mesh, mesh.xyz, order, limits))
+    del _MEASURED[2:]
+
+
+def _mesh_limits(mesh, ix: _Ix, order: int) -> dict:
+    for m, xyz, o, got in _MEASURED:
+        if m is mesh and xyz is mesh.xyz and o == order:
+            return got
+    got = _limits(_el_X(ix.X, ix.C, ix.M), order)
+    rim = _RIM.get()
+    if rim is not None:                   # (a cut: the whole mesh's figures, the elements outside it counted before)
+        out = rim.outside
+        got = {"past": got["past"] + out["past"], "inverted": got["inverted"] + out["inverted"],
+               "by_check": {k: v + out["by_check"].get(k, 0) for k, v in got["by_check"].items()},
+               "worst_shape": min(got["worst_shape"], out["worst_shape"])}
+    _MEASURED.insert(0, (mesh, mesh.xyz, order, got))
+    del _MEASURED[2:]
+    return got
 
 
 def _el_X(X: np.ndarray, C: np.ndarray, M: np.ndarray | None) -> np.ndarray:
@@ -1121,47 +1353,120 @@ def _neighbours(C: np.ndarray, n: int) -> np.ndarray:
     return nb.reshape(-1, 4)
 
 
-def _walk(X: np.ndarray, C: np.ndarray, nb: np.ndarray, t0: int, s: np.ndarray, d: np.ndarray,
-          max_steps: int = 20_000, count: bool = False, stop: float = math.inf):
-    """The distance along the ray s + x d (starting inside tet t0's face on the surface) to where it leaves the part.
-    count=True: (distance, element layers, the outward normal of the face it leaves by, elements met) - each element
-    passed counted by the share of its own depth along the ray that the ray runs inside it (one crossed face to face
-    counts 1, one clipped at a corner a fraction), so a wall one element layer thick reads 1 however many tets that
-    layer is cut into (VER-mark29: the same count as clipping the line against every element by hand). `stop`: the
-    count ends there (a line of known length), the normal then None."""
-    t, came, x0, layers, met = t0, -1, 0.0, 0.0, 0
+#: across this face the mesh goes on, outside the cut
+CUT_AWAY = -2
+
+
+#: the neighbours of the last meshes asked about, by the mesh
+_NEAR: list[tuple] = []
+
+
+def _joined(ix: _Ix) -> np.ndarray:
+    """_neighbours of a mesh, read once."""
+    for of, nb in tuple(_NEAR):
+        if of is ix.of:
+            return nb
+    nb = _neighbours(ix.C, len(ix.X))
+    _NEAR[:] = [(ix.of, nb), *_NEAR[:1]]
+    return nb
+
+
+def _across(ix: _Ix) -> np.ndarray:
+    """_neighbours; on a cut, a face it goes through reads CUT_AWAY, never the part's surface."""
+    rim = _RIM.get()
+    if rim is None:
+        return _joined(ix)
+    if rim.known is None or rim.known[0] is not ix.of:
+        nb = _joined(ix).copy()
+        fk = _key3(ix.C[:, TET_FACES].reshape(-1, 3), len(ix.X)).reshape(-1, 4)
+        nb[(nb < 0) & ~np.isin(fk, _key3(ix.T, len(ix.X)))] = CUT_AWAY
+        rim.known = (ix.of, nb, ix.ids, ix.el_tags)
+    return rim.known[1]
+
+
+class _Cells:
+    """A mesh to walk through, element by element. On a cut the walk goes on in the larger mesh where the cut ends, and
+    comes back where it enters the cut again (22 Dec: one line running the long way through a part made the cut five
+    times wider, until it was the whole mesh of 2 million, and every step after that cost the whole mesh)."""
+
+    def __init__(self, X: np.ndarray, C: np.ndarray, nb: np.ndarray):
+        self.X, self.C, self.nb = X, C, nb
+        rim = _RIM.get()
+        self.rim = rim if rim is not None and rim.known is not None and rim.known[1] is nb else None
+        self._row: dict[int, int] | None = None
+
+    def corners(self, t: int) -> np.ndarray:
+        return self.X[self.C[t]]
+
+    def across(self, t: int, k: int) -> tuple | None:
+        """(the mesh, the element behind face `k` of `t`, the face of it that is); None on the part's surface."""
+        nxt = int(self.nb[t, k])
+        if nxt == CUT_AWAY:
+            if self.rim is None or self.rim.rest is None or self.rim.known is None:
+                raise PastTheRim
+            return self.rim.rest.enter(self, self.rim.known[2][self.C[t][list(TET_FACES[k])]])
+        return None if nxt < 0 else (self, nxt, int(np.flatnonzero(self.nb[nxt] == t)[0]))
+
+    def row_of(self, tag: int) -> int:
+        if self._row is None:
+            assert self.rim is not None and self.rim.known is not None, "rows are read only on a cut"
+            self._row = {int(v): i for i, v in enumerate(self.rim.known[3].tolist())}
+        return self._row[int(tag)]
+
+
+def _leave(P: np.ndarray, s: tuple, d: tuple, skip: int) -> tuple[float, int, tuple | None]:
+    """(how far along the line s + x d it leaves the tetrahedron P, the face it leaves by, that face's outward normal);
+    never by the face `skip` it came in through. (Plain floats: a line through a part is hundreds of these.)"""
+    best, k_out, n_out = math.inf, -1, None
+    Q = P.tolist()
+    for k, (i, j, m) in enumerate(TET_FACES):
+        if k == skip:
+            continue
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz), (ox, oy, oz) = Q[i], Q[j], Q[m], Q[k]
+        ux, uy, uz, vx, vy, vz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        if nx * (ox - ax) + ny * (oy - ay) + nz * (oz - az) > 0:
+            nx, ny, nz = -nx, -ny, -nz                   # outward: away from the corner opposite
+        den = nx * d[0] + ny * d[1] + nz * d[2]
+        if den <= 1e-300:
+            continue
+        x = (nx * (ax - s[0]) + ny * (ay - s[1]) + nz * (az - s[2])) / den
+        if x > 1e-12 and x < best:
+            best, k_out, n_out = x, k, (nx, ny, nz)
+    return best, k_out, n_out
+
+
+def _walk(cells, t0: int, s: np.ndarray, d: np.ndarray, max_steps: int = 20_000, stop: float = math.inf,
+          path: list | None = None):
+    """Along the line s + x d (starting inside tet t0's face on the surface) to where it leaves the part: (the distance,
+    the element layers, the outward normal of the face it leaves by, the elements met) - each element passed counted by
+    the share of its own depth along the line that the line runs inside it (one crossed face to face counts 1, one
+    clipped at a corner a fraction), so a wall one element layer thick reads 1 however many tets that layer is cut into
+    (VER-mark29: the same count as clipping the line against every element by hand). `stop`: the count ends there (a
+    line of known length), the normal then None. None when the line cannot be followed. `path` gets the elements met
+    (-1 for one outside a cut)."""
+    t, skip, x0, layers, met = t0, -1, 0.0, 0.0, 0
+    home = cells
+    s_, d_ = tuple(float(v) for v in s), tuple(float(v) for v in d)
     for _ in range(max_steps):
-        P = X[C[t]]
-        best, k_out, n_out = math.inf, -1, None
-        for k in range(4):
-            if nb[t, k] == came and came >= 0:
-                continue
-            f = [P[j] for j in TET_FACES[k]]
-            nrm = np.cross(f[1] - f[0], f[2] - f[0])
-            if float(np.dot(nrm, P[k] - f[0])) > 0:
-                nrm = -nrm                           # outward: away from the corner opposite
-            den = float(np.dot(nrm, d))
-            if den <= 1e-300:
-                continue
-            x = float(np.dot(nrm, f[0] - s)) / den
-            if x > 1e-12 and x < best:
-                best, k_out, n_out = x, k, nrm
+        P = cells.corners(t)
+        best, k_out, n_out = _leave(P, s_, d_, skip)
         if k_out < 0:
             return None
-        if count:
-            proj = P @ d
-            depth = max(float(proj.max() - proj.min()), 1e-300)
-            met += 1
-            if best >= stop:
-                return stop, layers + (stop - x0) / depth, None, met
-            layers += (best - x0) / depth
-            x0 = best
-        nxt = int(nb[t, k_out])
-        if nxt < 0:
-            if count:
-                return best, layers, n_out / max(float(np.linalg.norm(n_out)), 1e-300), met
-            return best
-        came, t = t, nxt
+        proj = P @ d
+        depth = max(float(proj.max() - proj.min()), 1e-300)
+        met += 1
+        if path is not None:
+            path.append(t if cells is home else -1)
+        if best >= stop:
+            return stop, layers + (stop - x0) / depth, None, met
+        layers += (best - x0) / depth
+        x0 = best
+        got = cells.across(t, k_out)
+        if got is None:
+            n = np.asarray(n_out)
+            return best, layers, n / max(float(np.linalg.norm(n)), 1e-300), met
+        cells, t, skip = got
     return None
 
 
@@ -1176,20 +1481,24 @@ WALL_OPPOSED = 0.5
 
 
 def through_layers(X: np.ndarray, C: np.ndarray, starts, o: np.ndarray, d: np.ndarray,
-                   nb: np.ndarray | None = None, length: np.ndarray | None = None, met: list | None = None
-                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                   nb: np.ndarray | None = None, length: np.ndarray | None = None, met: list | None = None,
+                   paths: list | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """VER-mark29, the one through-wall measure (the tool, the AI finder and the AI loop): per line from origin o[i]
     (on a wall face of tet starts[i]) along the unit inward direction d[i] to where it leaves the part (or for
     length[i] when given): (the wall's thickness, the element layers crossed - see _walk, across a wall or not). NaN
-    where a line could not be walked. Any length unit (X's). `met`, a list, gets the elements met on each line."""
+    where a line could not be walked. Any length unit (X's). `met`, a list, gets how many elements each line met, `paths`
+    which."""
     X = np.asarray(X, float)
     C = np.asarray(C)[:, :4]
-    nb = _neighbours(C, len(X)) if nb is None else nb
+    cells = _Cells(X, C, _neighbours(C, len(X)) if nb is None else nb)
     m = len(o)
     th, ly, across = np.full(m, np.nan), np.full(m, np.nan), np.zeros(m, bool)
     for i in range(m):
         stop = math.inf if length is None else float(length[i])
-        r = _walk(X, C, nb, int(starts[i]), np.asarray(o[i], float), np.asarray(d[i], float), count=True, stop=stop)
+        path: list | None = None if paths is None else []
+        r = _walk(cells, int(starts[i]), np.asarray(o[i], float), np.asarray(d[i], float), stop=stop, path=path)
+        if paths is not None:
+            paths.append(path)
         if met is not None:
             met.append(0 if r is None else r[3])
         if r is not None:
@@ -1198,11 +1507,11 @@ def through_layers(X: np.ndarray, C: np.ndarray, starts, o: np.ndarray, d: np.nd
     return th, ly, across
 
 
-def wall_layers(mesh, region) -> dict | None:
+def wall_layers(mesh, region, under: float | None = None) -> dict | None:
     """VER-mark29: the wall across an area, measured on lines from its surface triangles inward (at most WALL_RAYS),
     only those across a wall: {"wall_m": thickness at the thin end (WALL_PCT), "layers": element layers at the thin
     end (WALL_PCT), "lowest": the fewest on one line, "median": the median, "lines": how many}; None when no line
-    crosses a wall there."""
+    crosses a wall there. `under`: "short", the rows of the elements on the lines with fewer layers than that, too."""
     ix = _Ix(mesh)
     rows = _rows(region)
     on = np.zeros(len(ix.X), bool)
@@ -1225,12 +1534,19 @@ def wall_layers(mesh, region) -> dict | None:
     if len(pick) > WALL_RAYS:
         pick = pick[np.linspace(0, len(pick) - 1, WALL_RAYS).astype(int)]
     s = (A[pick] + B[pick] + Cc[pick]) / 3.0
-    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, n[pick])
+    paths: list | None = None if under is None else []
+    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, n[pick], nb=_across(ix), paths=paths)
     ok = across & np.isfinite(th) & np.isfinite(ly)
     if not ok.any():
         return None
-    return {"wall_m": float(np.percentile(th[ok], WALL_PCT)), "layers": float(np.percentile(ly[ok], WALL_PCT)),
-            "lowest": float(ly[ok].min()), "median": float(np.median(ly[ok])), "lines": int(ok.sum())}
+    out: dict[str, Any] = {"wall_m": float(np.percentile(th[ok], WALL_PCT)), "layers": float(np.percentile(ly[ok], WALL_PCT)),
+           "lowest": float(ly[ok].min()), "median": float(np.median(ly[ok])), "lines": int(ok.sum())}
+    if paths is not None:
+        out["short"] = np.array(sorted({t for i in np.flatnonzero(ok & (ly < under)).tolist() for t in paths[i]}),
+                                np.int64)
+        if len(out["short"]) and out["short"][0] < 0:
+            raise PastTheRim
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ the rebuild
@@ -1308,7 +1624,7 @@ def _sizing(ix: _Ix, sel: np.ndarray, target: float | None, core_pts: np.ndarray
     tc = cKDTree(core_pts) if core_pts is not None and len(core_pts) else None
     # a point inside the core is within about half an old edge of one of its nodes: that far counts as inside
     inside_reach = 0.0
-    if tc is not None and len(core_pts) > 1:
+    if tc is not None and core_pts is not None and len(core_pts) > 1:
         dd = tc.query(core_pts, k=2)[0][:, 1]
         inside_reach = 0.6 * float(np.median(dd))
     rn = np.flatnonzero(on_r)
@@ -1353,7 +1669,7 @@ def _sizing(ix: _Ix, sel: np.ndarray, target: float | None, core_pts: np.ndarray
         if tb is not None:
             db, ib = tb.query(P)
             h = np.minimum(h, hb[ib] + g * db)  # graded from the kept elements round it
-        if tp is not None:
+        if tp is not None and hp is not None:
             dp, ip = tp.query(P)
             h = np.minimum(h, hp[ip] + g * dp)  # the faces not marked keep their own size, graded from them
         return np.maximum(h, 1e-9)
@@ -1381,7 +1697,7 @@ def region_asks(mesh, rows: np.ndarray, target_m: float) -> float:
     return float(len(r)) * (h / float(target_m)) ** 3
 
 
-def region_fits(mesh, rows: np.ndarray, target_m: float) -> tuple[float, float, int]:
+def region_fits(mesh, rows: np.ndarray, target_m: float) -> tuple[float, int, float]:
     """(what the size asks, the room the build leaves, the finest size that fits in it - inf when none does)."""
     asks, room = region_asks(mesh, rows, target_m), region_cap(mesh, rows)
     fits = float(target_m) * (asks / room) ** (1.0 / 3.0) * (1.0 + 1e-9) if room > 0 else math.inf
@@ -1411,6 +1727,7 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     sel = np.zeros(len(ix.C), bool)
     sel[rows] = True
     sel = _clean(ix, sel)
+    _within_rim(mesh, sel)
     if sel.all():
         return "the region is the whole part; a whole-part change is a new mesh, not a local one"
     kept = ~sel
@@ -1425,7 +1742,22 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     is_surf = np.isin(cav_k, tk)
     iface = cav[~is_surf]
     patch_rows = np.flatnonzero(np.isin(tk, cav_k))
-    patch_T, patch_tag = ix.T[patch_rows], ix.tag[patch_rows]
+    patch_T, patch_tag = ix.T[patch_rows].copy(), ix.tag[patch_rows]
+    # a face two bodies share is turned for one of them: every triangle here is turned as the area's elements see it
+    # (and back when the surface is written), or the sheet reads as folded
+    seen = cav.copy()
+    inward = np.isin(np.flatnonzero(cnt[inv] == 1) % 4, (1, 3))            # TET_FACES runs these two inwards
+    seen[inward] = seen[inward][:, [0, 2, 1]]
+    seen = seen[is_surf][np.argsort(cav_k[is_surf])]
+    seen = seen[np.searchsorted(np.sort(cav_k[is_surf]), _key3(patch_T, n))] if len(patch_T) else patch_T
+    first = np.argmax(seen == patch_T[:, :1], axis=1) if len(patch_T) else np.zeros(0, np.int64)
+    turned = np.zeros(int(ix.tag.max()) + 1 if len(ix.tag) else 1, bool)
+    if len(patch_T):
+        away = seen[np.arange(len(seen)), (first + 1) % 3] != patch_T[:, 1]
+        votes = np.bincount(patch_tag, weights=np.where(away, 1.0, -1.0), minlength=len(turned))
+        turned = votes > 0
+        flip_rows = turned[patch_tag]
+        patch_T[flip_rows] = patch_T[flip_rows][:, [0, 2, 1]]
     kc = ix.C[kept]
     target_core = None
     if core_rows is not None and len(core_rows):
@@ -1458,7 +1790,7 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
         pa = _Patch(ix.X[used], loc[patch_T], patch_tag, on_k[used], cad, s_size, kp)
         pa.run()
         PP, PT, Ptag = pa.result()
-        if mild and typed and target_core is not None:
+        if mild and typed and target_core is not None and target_m is not None:
             # VER-mark30: the typed size first; the step under it only when the surface stays short of the size,
             # and then whichever lands nearer the size typed (the run's check says the size reached either way)
             reach = float(np.median(_edge_len(ix.X, ix.C[core_rows])))
@@ -1500,11 +1832,11 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     samp = np.concatenate([ix.X[on_r], PP])
     hs = size(samp)
     expect = max(1.0, float(sel.sum()) * (np.median(_edge_len(ix.X, ix.C[sel])) / max(float(np.median(hs)), 1e-12)) ** 3)
-    got = _fill(X_all[bn], lb[closed], samp, hs, optimise=optimise,
-                timeout_s=FILL_BASE_S + FILL_PER_ELEMENT_S * expect)
-    if isinstance(got, str):
-        return got
-    inner, tets = got
+    filled = _fill(X_all[bn], lb[closed], samp, hs, optimise=optimise,
+                   timeout_s=FILL_BASE_S + FILL_PER_ELEMENT_S * expect)
+    if isinstance(filled, str):
+        return filled
+    inner, tets = filled
     # tets as mesh rows
     trow = np.concatenate([bn, len(X_all) + np.arange(len(inner))])
     newC = trow[tets]
@@ -1531,7 +1863,10 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     nn = len(X_all)                             # every corner row now (the inner nodes too): edge keys stay unique
     if ix.M is not None:
         km = {}
-        kC, kM = ix.C[kept], ix.M[kept]
+        by_it = np.zeros(n, bool)
+        by_it[bn[bn < n]] = True
+        near = kept & (by_it[ix.C].sum(axis=1) >= 2)
+        kC, kM = ix.C[near], ix.M[near]
         for j, (a, b) in enumerate(EDGES):
             for key, m in zip(_key2(kC[:, a], kC[:, b], nn).tolist(), kM[:, j].tolist(), strict=True):
                 km[key] = m
@@ -1628,7 +1963,8 @@ def _rebuild(mesh, cad, rows: np.ndarray, *, target_m: float | None, mode: str, 
     for t in sorted(set(ix.tag.tolist()) | set(Ptag.tolist())):
         parts = [np.asarray(mesh.node_ids, np.int64)[ix.T[keep_tri & (ix.tag == t)]]]
         if len(PT_rows):
-            parts.append(nid[PT_rows[Ptag == t]])
+            its = PT_rows[Ptag == t]
+            parts.append(nid[its[:, [0, 2, 1]] if t < len(turned) and turned[t] else its])
         faces_new[int(t)] = np.concatenate(parts).reshape(-1, 3)
     new = SolidMesh(node_ids=nid[keep_rows], xyz=X_all[keep_rows], elements=np.concatenate([old_el, new_el]),
                     element_volume=np.concatenate([vt[kept], np.full(len(new_el), vol_tag, np.int64)]),
@@ -1652,6 +1988,17 @@ def _gap(cad, X: np.ndarray, T: np.ndarray, tags: np.ndarray) -> float | None:
     return out
 
 
+def _misjoined(ix: _Ix, mesh) -> set[tuple[int, int, int]]:
+    """The faces, by their node tags, that do not join as they should: on more than two elements, on one and not on the
+    surface, or on the surface and on no element."""
+    n = len(ix.X)
+    F, ids = ix.C[:, TET_FACES].reshape(-1, 3), np.asarray(mesh.node_ids, np.int64)
+    tk = _key3(ix.T, n)
+    u, at, c = np.unique(_key3(F, n), return_index=True, return_counts=True)
+    bad = np.concatenate([F[at[(c > 2) | ((c == 1) & ~np.isin(u, tk))]], ix.T[~np.isin(tk, u)]])
+    return {tuple(r) for r in np.sort(ids[bad], axis=1).tolist()}
+
+
 def _checks(mesh, new, facts: dict, cad, core_rows: np.ndarray | None, target_m: float | None) -> dict:
     """The hard checks on a rebuilt mesh, and what was measured."""
     ix0, ix1 = _Ix(mesh), _Ix(new)
@@ -1666,9 +2013,8 @@ def _checks(mesh, new, facts: dict, cad, core_rows: np.ndarray | None, target_m:
     out["frozen_ok"] = bool(same_ids and (r1 >= 0).all()
                             and np.array_equal(np.asarray(mesh.xyz)[r0], np.asarray(new.xyz)[r1]))
     # limits over the whole mesh: before, and after = before less the elements taken out plus the new ones
-    X0 = _el_X(ix0.X, ix0.C, ix0.M)
-    lb = _limits(X0, order)
-    l_out = _limits(X0[sel], order)
+    lb = _mesh_limits(mesh, ix0, order)
+    l_out = _limits(_el_X(ix0.X, ix0.C[sel], ix0.M[sel] if ix0.M is not None else None), order)
     X1n = _el_X(ix1.X, ix1.C[nk:], ix1.M[nk:] if ix1.M is not None else None)
     l_in = _limits(X1n, order)
     la = {"past": lb["past"] - l_out["past"] + l_in["past"],
@@ -1678,12 +2024,14 @@ def _checks(mesh, new, facts: dict, cad, core_rows: np.ndarray | None, target_m:
     out["limits_before"] = {k: lb[k] for k in ("past", "by_check", "inverted")}
     out["limits_after"] = la
     out["worst_shape"] = [l_out["worst_shape"], l_in["worst_shape"]]
-    # conforming: every face of the whole new mesh on one or two elements, the ones on one exactly the surface
+    # conforming: every face of the whole new mesh on one or two elements, the ones on one all on the surface
     n1 = len(ix1.X)
-    fk = _key3(ix1.C[:, TET_FACES].reshape(-1, 3), n1)
-    u, c = np.unique(fk, return_counts=True)
-    sk = np.unique(_key3(ix1.T, n1))
-    out["conforming"] = bool((c <= 2).all() and np.array_equal(np.sort(u[c == 1]), sk))
+    # (a triangle between two bonded bodies is on an element of each, and is on the surface too: read as a fault, it
+    # refused every re-lay on an assembly, 22 Dec)
+    # (only a fault this change made counts: one triangle between two parts that only touch refused every re-lay
+    # anywhere on an assembly of 2.5 million elements, 22 Dec)
+    made = _misjoined(ix1, new)
+    out["conforming"] = not made or made <= _misjoined(ix0, mesh)
     if ix1.M is not None:
         # one midside node per edge, shared by every element on it
         ek = np.concatenate([_key2(ix1.C[:, a], ix1.C[:, b], n1) for a, b in EDGES])
@@ -1738,44 +2086,48 @@ def _mm(v: float | None) -> str:
     return "?" if v is None else f"{v * 1e3:.3g}"
 
 
+def _rebuilt(mesh, cad, asked: np.ndarray, **kw) -> tuple[tuple | str, str]:
+    """_rebuild on the area `asked` with its edge evened out, and, where the fill does not meet the kept mesh face to
+    face, with it moved out a layer or two: (its answer, what to say of it)."""
+    got = _rebuild(mesh, cad, _evened_rows(mesh, asked, 0), **kw)
+    if isinstance(got, str) and any(w in got for w in SEAM_RETRY_ON):
+        for k in range(1, SEAM_RETRY + 1):
+            rows = _evened_rows(mesh, asked, k)
+            if len(rows) > len(asked) + _seam_room(asked):
+                break                                     # past that it is no longer a change at this spot
+            again = _rebuild(mesh, cad, rows, **kw)
+            if not isinstance(again, str):
+                return again, (f"; the first fill did not meet the kept mesh face to face, so the area's edge was "
+                               f"moved out {k} layer(s) and filled again")
+    return got, ""
+
+
 def _run(mesh, cad, rows: np.ndarray, *, target_m, mode, core_rows, surface, optimise, what: str,
          asked_words: str, need_better: bool = False, typed: bool = False,
-         law: Callable | None = None) -> ToolResult:
-    lim_note = ""
-    got = _rebuild(mesh, cad, rows, target_m=target_m, mode=mode, core_rows=core_rows, surface=surface,
-                   optimise=optimise, typed=typed, law=law)
-    seam_note = ""
-    if isinstance(got, str) and any(w in got for w in SEAM_RETRY_ON):
-        for k in range(SEAM_RETRY):
-            rows2 = _evened_rows(mesh, rows, k)
-            if len(rows2) > (1.0 + EDGE_OUT_MAX) * len(rows):
-                break                                     # past that it is no longer a change at this spot
-            got2 = _rebuild(mesh, cad, rows2, target_m=target_m, mode=mode, core_rows=core_rows, surface=surface,
-                            optimise=optimise, typed=typed, law=law)
-            if not isinstance(got2, str):
-                got, rows = got2, rows2
-                seam_note = (f"; the first fill did not meet the kept mesh face to face, so the area's edge was "
-                             f"evened out{f' and moved out {k} layer(s)' if k else ''} and filled again")
-                break
+         law: Callable | None = None, made: tuple | None = None) -> ToolResult:
+    """The area rebuilt, mended where it broke a limit, and every hard check. `made`: the rebuild itself, when the caller
+    has it already (_rebuilt's own answer)."""
+    lim_note, asked = "", rows
+    got, seam_note = made or _rebuilt(mesh, cad, rows, target_m=target_m, mode=mode, core_rows=core_rows,
+                                      surface=surface, optimise=optimise, typed=typed, law=law)
     if isinstance(got, str):
         return ToolResult(False, mesh, note=f"{what} was not made: {got}; the mesh is as it was")
     new, facts = got
     ch = _checks(mesh, new, facts, cad, core_rows, target_m)
     mended = ""
     excess = ch["limits_after"]["past"] - ch["limits_before"]["past"]
-    if 0 < excess <= MEND_PAST_MAX and ch["frozen_ok"] and ch["conforming"]:
+    if excess > 0 and ch["frozen_ok"] and ch["conforming"]:
         fixed = _mend_past(mesh, cad, new, facts, ch, core_rows, target_m)
         if fixed is not None:
             new, ch, tries = fixed
-            mended = (f"; {excess} new element(s) past a limit mended by refilling a small ball round each "
+            mended = (f"; {excess} new element(s) past a limit mended where they are "
                       f"({tries} tr{'y' if tries == 1 else 'ies'})")
-        else:
-            moved_out = _grow_past(mesh, cad, rows, new, facts, ch, target_m=target_m, mode=mode,
-                                   core_rows=core_rows, surface=surface, optimise=optimise, typed=typed, law=law)
-            if moved_out is not None:
-                new, facts, ch, k = moved_out
-                mended = (f"; {excess} new element(s) past a limit where the area met the kept mesh: the area's edge "
-                          f"moved out round them ({k} tr{'y' if k == 1 else 'ies'})")
+        if ch["limits_after"]["past"] > ch["limits_before"]["past"]:
+            at_seam = _seam_past(mesh, cad, new, facts, ch, core_rows, target_m, _seam_room(asked))
+            if at_seam is not None:
+                new, facts, ch, k = at_seam
+                mended = (f"; {excess} new element(s) past a limit mended with the kept elements round them "
+                          f"({k} spot{'' if k == 1 else 's'})")
     lb, la = ch["limits_before"], ch["limits_after"]
     measured = {"size_mm": [None if v is None else v * 1e3 for v in ch["size_m"]],
                 "worst_shape": ch["worst_shape"], "jump": ch["jump"], "jump_max": ch["jump_max"],
@@ -1859,7 +2211,7 @@ def _run(mesh, cad, rows: np.ndarray, *, target_m, mode, core_rows, surface, opt
                     f"{jb:.2f}x; the route's rule is {growth_now():g}x a layer)")
         if status == "done":
             status = "partly"
-    grown = ch["elements"][0] - len(rows)
+    grown = ch["elements"][0] - len(asked)
     if grown > 0:
         asked_words += f" (the area grown by {grown} element(s) so it cuts out cleanly)"
     note = (f"{what}: {asked_words} - {ch['elements'][0]} elements replaced by {ch['elements'][1]}, every other "
@@ -1938,127 +2290,189 @@ def more_even(measured: dict) -> str:
 
 #: fill failures where the cavity's own shape is at fault (gmsh split a seam triangle to recover it, or lost it)
 SEAM_RETRY_ON = ("face to face", "lost a node", "moved a node", "the fill failed")
-#: VER-mark28 tries: the area's edge evened out, then also moved out 1 layer
+#: VER-mark28 tries: the area's edge moved out 1 layer, then 2. (It is evened out before the first fill: made on the
+#: edge as it came, the first fill failed in every one of the walls thickened on two real parts, 22 Dec, and each was
+#: made twice over.)
 SEAM_RETRY = 2
 
 
 def _evened_rows(mesh, rows: np.ndarray, layers: int) -> np.ndarray:
-    """VER-mark28: a fill whose new elements do not meet the kept ones face to face (gmsh split a seam triangle while
-    recovering the cavity's surface) is made again on a cavity with an even edge: the area grown by `layers`, then
-    every kept element held in a notch of it (two or more of its faces on the area) taken in too, until none is.
-    Sorted element rows."""
+    """VER-mark28: the area with an even edge, for a fill that meets the kept mesh face to face (gmsh splits a seam
+    triangle while recovering a cavity's surface with notches in it): the area grown by `layers`, then every kept
+    element held in a notch of it (two or more of its faces on the area) taken in too, until none is. Sorted element
+    rows. """
     reg = Region(frozenset(int(r) for r in np.asarray(rows).tolist()))
     if layers:
         reg = grow(mesh, reg, layers)
     ix = _Ix(mesh)
     sel = np.zeros(len(ix.C), bool)
     sel[np.fromiter(reg.elements, np.int64)] = True
-    nb = _neighbours(ix.C, len(ix.X))
+    nb = _joined(ix)
     for _ in range(6):
         inside = np.where(nb >= 0, sel[np.maximum(nb, 0)], False).sum(axis=1)
         notch = ~sel & (inside >= 2)
         if not notch.any():
             break
-        sel |= notch
+        sel = _in_its_body(ix, sel, sel | notch)
     return np.flatnonzero(sel)
 
 
-#: a refill ending this many elements (or fewer) past a limit more than before is mended locally before it is refused
-MEND_PAST_MAX = 3
-#: the sizes (shares of the elements' own size there) the small balls round those elements are refilled at, in turn
-MEND_PAST_SIZES = (0.85, 1.15, 0.7)
+def _moved_round(m, cad, bad, nk: int, limits: dict | None) -> ToolResult | None:
+    """The bad elements `bad` bettered by moving the nodes round them (their joins kept), among the elements from row
+    `nk` on alone: every other element stays as it was, bit for bit. The cheapest mend there is, so tried first.
+    `limits`: the mesh's counts past a limit, known already."""
+    clus = [e for e in grow(m, Region(frozenset(int(b) for b in bad)), 2).elements if e >= nk]
+    got = _move_nodes(m, cad, {"region": Region(frozenset(clus)), "limits": limits})
+    return got if got.ok else None
 
 
 def _mend_past(mesh0, cad, new, facts: dict, ch: dict, core_rows, target_m):
-    """VER-mark26: the few new elements past a limit mended where they are - a small ball round each (two element
-    layers, new elements only) refilled at a slightly different size, up to len(MEND_PAST_SIZES) tries, each kept only
-    when fewer limits are broken. (the mended mesh, its checks against `mesh0`, tries) when the whole change then breaks
-    no more limits than the mesh did before; None otherwise (the caller refuses as before). Never raises."""
+    """VER-mark26: the few new elements past a limit mended where they are, cheapest first: the nodes round them moved,
+    then what is still past one refilled with two element layers round it, its inside alone and then its surface too
+    (a sliver under a surface triangle at the seam), at the sizes the elements there have. (22 Dec: refilled at set
+    shares of their middle size instead, one size over a place that grades, each of six refills on a 4 M mesh left more
+    elements past a limit than it mended.) Each step is kept only when fewer limits are broken; a round that does not
+    at least halve what is over ends it. (the mended mesh, its checks against `mesh0`, tries); None when nothing was
+    bettered. Never raises."""
     try:
         nk, order = int(facts["n_old_el"]), int(facts["order"])
         allowed = ch["limits_before"]["past"]
-        m, cur_ch, tries = new, ch, 0
-        for f in MEND_PAST_SIZES:
-            bad = _past_rows(m, np.arange(nk, len(m.elements)), order)
-            if not len(bad):
-                break
-            tries += 1
-            clus: set[int] = set()
-            for b in bad.tolist():
-                clus |= {e for e in grow(m, Region(frozenset([int(b)])), 2).elements if e >= nk}
-            rows = np.array(sorted(clus), np.int64)
-            ix = _Ix(m)
-            h = float(np.median(_edge_len(ix.X, ix.C[rows])))
-            best = None
-            # the inside refilled; and when a bad element leans on the part's surface (a sliver under a surface
-            # triangle at the seam with the kept mesh), that surface patch re-meshed too
-            for surface in (False, True):
-                got = _rebuild(m, cad, rows, target_m=h * f, mode="finer" if f < 1 else "coarser", core_rows=rows,
-                               surface=surface, optimise=True)
-                if isinstance(got, str) or (~got[1]["kept"][:nk]).any():
-                    continue                                   # it would reach a kept element: not this way
-                m2, g2 = got
+        m, cur, tries = new, ch, 0
+        while (over := cur["limits_after"]["past"] - allowed) > 0:
+            for how in ("moved", "inside", "surface"):
+                bad = _past_rows(m, np.arange(nk, len(m.elements)), order)
+                if not len(bad) or cur["limits_after"]["past"] <= allowed:
+                    break
+                tries += 1
+                if how == "moved":
+                    got = _moved_round(m, cad, bad, nk, cur["limits_after"])
+                    if got is None:
+                        continue
+                    m2, gap = got.mesh, None if got.on_cad_gap_mm is None else got.on_cad_gap_mm * 1e-3
+                else:
+                    clus = np.array(sorted(e for e in grow(m, Region(frozenset(bad.tolist())), 2).elements if e >= nk),
+                                    np.int64)
+                    rb = _rebuild(m, cad, clus, target_m=None, mode="same", core_rows=clus, surface=how == "surface",
+                                  optimise=True)
+                    if isinstance(rb, str) or (~rb[1]["kept"][:nk]).any():
+                        continue                               # it would reach a kept element: not this way
+                    m2, g2 = rb
+                    gap = _gap(cad, g2["X"], g2["PT_rows"], g2["Ptag"]) if how == "surface" else None
                 f2 = dict(facts, X=_Ix(m2).X, PT_rows=np.zeros((0, 3), np.int64), Ptag=np.zeros(0, np.int64))
                 ch2 = _checks(mesh0, m2, f2, cad, core_rows, target_m)
-                gaps = [cur_ch["gap_m"], _gap(cad, g2["X"], g2["PT_rows"], g2["Ptag"]) if surface else None]
-                gaps = [x for x in gaps if x is not None]
-                ch2["gap_m"] = max(gaps) if gaps else None
-                ch2["gap_was_m"] = cur_ch["gap_was_m"]
-                a1, a2 = cur_ch["limits_after"], ch2["limits_after"]
-                if (ch2["frozen_ok"] and ch2["conforming"] and a2["inverted"] <= a1["inverted"]
-                        and a2["past"] < a1["past"] and (best is None or a2["past"] < best[1]["limits_after"]["past"])):
-                    best = (m2, ch2)
-            if best is not None:
-                m, cur_ch = best
-            if cur_ch["limits_after"]["past"] <= allowed:
+                ch2["gap_m"] = max((x for x in (cur["gap_m"], gap) if x is not None), default=None)
+                ch2["gap_was_m"] = cur["gap_was_m"]
+                a1, a2 = cur["limits_after"], ch2["limits_after"]
+                if ch2["frozen_ok"] and ch2["conforming"] and a2["inverted"] <= a1["inverted"] and a2["past"] < a1["past"]:
+                    m, cur = m2, ch2
+            if 2 * (cur["limits_after"]["past"] - allowed) > over:
                 break
-        if m is new or cur_ch["limits_after"]["past"] > allowed:
-            return None
-        return m, cur_ch, tries
+        return (m, cur, tries) if m is not new else None
     except Exception:  # noqa: BLE001 - not mended: refused as before
         return None
 
 
-def _grow_past(mesh, cad, rows, new, facts: dict, ch: dict, *, target_m, mode, core_rows, surface, optimise,
-               typed: bool = False, law: Callable | None = None):
-    """VER-mark26: new elements past a limit that the small-ball refill could not mend sit where the area meets the
-    kept mesh (a sliver under a seam edge): the change made again with the area's edge moved out round them - a ball
-    of 2, 4, then 6 times their size, in the mesh as it was - each try kept only when the whole change then breaks no
-    more limits than the mesh did before. (new mesh, facts, checks, tries) or None. Never raises."""
-    try:
-        order = int(facts["order"])
-        allowed = ch["limits_before"]["past"]
-        base = {int(r) for r in np.asarray(rows).tolist()}
-        add: set[int] = set()
-        for k in range(1, MEND_PAST_GROW + 1):
-            nk = int(facts["n_old_el"])
-            bad = _past_rows(new, np.arange(nk, len(new.elements)), order)
-            if not len(bad):
-                return None
-            ixn = _Ix(new)
-            h = float(np.median(_edge_len(ixn.X, ixn.C[bad])))
-            for c in ixn.X[ixn.C[bad]].mean(axis=1):
-                add |= set(region_from_ball(mesh, c, 2.0 * k * h).elements)
-            if len(add - base) > EDGE_OUT_MAX * len(base):
-                return None                               # past that it is no longer a change at this spot
-            rows2 = np.array(sorted(base | add), np.int64)
-            got = _rebuild(mesh, cad, rows2, target_m=target_m, mode=mode, core_rows=core_rows, surface=surface,
-                           optimise=optimise, typed=typed, law=law)
-            if isinstance(got, str):
+def _facts_after(mesh0, m, kept: np.ndarray, order: int) -> dict:
+    """_rebuild's facts, read from the two meshes: `kept` says which elements of `mesh0` are still there, the first of
+    `m`; every other element of `m` is new."""
+    ix0, ix1, nk = _Ix(mesh0), _Ix(m), int(kept.sum())
+
+    def on(ix, C):
+        return np.isin(_key3(ix.T, len(ix.X)), _key3(C[:, TET_FACES].reshape(-1, 3), len(ix.X)))
+    now = on(ix1, ix1.C[nk:])
+    return {"sel": ~kept, "kept": kept, "order": order, "n_old_el": nk, "X": ix1.X,
+            "patch_rows": np.flatnonzero(on(ix0, ix0.C[~kept])), "PT_rows": ix1.T[now], "Ptag": ix1.tag[now]}
+
+
+def _refills(m, cad, clus: np.ndarray):
+    """The elements `clus` refilled at the sizes they have: the inside alone, then - only where they stand on the part's
+    surface, for elsewhere it is the same fill again - that patch of the surface re-meshed too. (the mesh, its facts)
+    of each that could be made and lies on the CAD as well as the route asks."""
+    ix = _Ix(m)
+    n = len(ix.X)
+    stands = np.isin(_key3(ix.T, n), _key3(ix.C[clus][:, TET_FACES].reshape(-1, 3), n)).any()
+    for surface in (False, True) if stands else (False,):
+        got = _rebuild(m, cad, clus, target_m=None, mode="same", core_rows=clus, surface=surface, optimise=True)
+        if isinstance(got, str):
+            continue
+        g = got[1]
+        if surface and cad is not None:
+            was = _gap(cad, ix.X, ix.T[g["patch_rows"]], ix.tag[g["patch_rows"]]) or 0.0
+            h = float(np.median(_edge_len(ix.X, ix.C[clus])))
+            if (_gap(cad, g["X"], g["PT_rows"], g["Ptag"]) or 0.0) > max(GAP_KEEP * was, GAP_SMALL * h):
                 continue
-            ch2 = _checks(mesh, got[0], got[1], cad, core_rows, target_m)
-            a2 = ch2["limits_after"]
-            if (ch2["frozen_ok"] and ch2["conforming"] and a2["inverted"] <= ch["limits_before"]["inverted"]
-                    and a2["past"] <= allowed):
-                return got[0], got[1], ch2, k
+        yield got
+
+
+def _mend_outward(cad, m, nk: int, room: int, judge: Callable) -> tuple:
+    """The bad spots among the elements from row `nk` on, worst first, each refilled with the elements round it - kept
+    ones too: a sliver that stands on a kept element can be mended no other way - on the mesh as made, never by making
+    the whole change again (22 Dec: one wall's change was made 10 times over, 11 s each, for a few slivers at its edge,
+    and none of the ten was the one kept; before, 11 Dec, a blade's band the same, 650 of 1,016 s). Two layers round
+    the spot, then one more while no refill betters it (MEND_PAST_GROW widths). `judge(mesh, its new rows)`: (a score,
+    higher is better, and the element to mend first), or None when nothing is bad. It ends there, when a spot cannot
+    be bettered, or when it would take out more than `room` kept elements. (the mesh, its first new row, which of the
+    `nk` elements are still there, the spots mended)"""
+    still, done = np.ones(nk, bool), 0
+    now = judge(m, np.arange(nk, len(m.elements)))
+    while now is not None:
+        best = None
+        for layers in range(2, 2 + MEND_PAST_GROW):
+            clus = np.array(sorted(grow(m, Region(frozenset([now[1]])), layers).elements), np.int64)
+            if int((~still).sum()) + int((clus < nk).sum()) > room:
+                break                                     # past that it is no longer a change at this spot
+            for m2, g in _refills(m, cad, clus):
+                kept = np.asarray(g["kept"], bool)[:nk]
+                left = int(kept.sum())
+                then = judge(m2, np.arange(left, len(m2.elements)))
+                if then is None or (then[0] > now[0] and (best is None or then[0] > best[3][0])):
+                    best = (m2, left, kept, then)
+                    if then is None:
+                        break
+            if best is not None:
+                break
+        if best is None:
+            break
+        still[np.flatnonzero(still)[~best[2]]] = False
+        m, nk, now, done = best[0], best[1], best[3], done + 1
+    return m, nk, still, done
+
+
+def _seam_room(asked: np.ndarray) -> int:
+    """How many kept elements a change of the area `asked` may take in besides."""
+    return int(EDGE_OUT_MAX * len(asked))
+
+
+def _seam_past(mesh0, cad, new, facts: dict, ch: dict, core_rows, target_m, room: int):
+    """VER-mark26: new elements past a limit that could not be mended among the new ones alone sit where the area meets
+    the kept mesh: refilled there with the kept ones round them (_mend_outward). (new mesh, facts, checks, spots) when
+    the whole change then breaks no more limits than the mesh did before; None otherwise. Never raises."""
+    try:
+        nk, order = int(facts["n_old_el"]), int(facts["order"])
+        over = ch["limits_after"]["past"] - ch["limits_before"]["past"]
+        allowed = len(_past_rows(new, np.arange(nk, len(new.elements)), order)) - over
+
+        def past(m, rows):
+            bad = _past_rows(m, rows, order)
+            return None if len(bad) <= allowed else (-len(bad), int(bad[0]))
+        m, _nk, still, done = _mend_outward(cad, new, nk, room, past)
+        if not done:
+            return None
+        kept = np.asarray(facts["kept"], bool).copy()
+        kept[np.flatnonzero(kept)[~still]] = False
+        f2 = _facts_after(mesh0, m, kept, order)
+        ch2 = _checks(mesh0, m, f2, cad, core_rows, target_m)
+        lb, la = ch2["limits_before"], ch2["limits_after"]
+        if ch2["frozen_ok"] and ch2["conforming"] and la["inverted"] <= lb["inverted"] and la["past"] <= lb["past"]:
+            return m, f2, ch2, done
         return None
     except Exception:  # noqa: BLE001 - not mended: refused as before
         return None
 
 
-#: the tries of moving the area's edge out round elements past a limit at the seam with the kept mesh
+#: how many widths a spot at the seam with the kept mesh is refilled at, before it is said that it cannot be mended
 MEND_PAST_GROW = 3
-#: moving the edge out adds at most this share of the area asked (it stays a change at that spot)
+#: a change takes in at most this share of the area asked besides it (it stays a change at that spot)
 EDGE_OUT_MAX = 1.0
 
 
@@ -2095,16 +2509,9 @@ def _remesh_size(mesh, cad, args) -> ToolResult:
     typed = bool(args.get("typed")) and bool(args.get("size_mm"))
 
     def at(t: float, said: str) -> ToolResult:
-        def run(rr: np.ndarray) -> ToolResult:
-            r = _run(mesh, cad, rr, target_m=t, mode=mode, core_rows=core, surface=True, optimise=True,
-                     what="re-mesh to a size", asked_words=said, typed=typed)
-            return _mend(mesh, cad, r, hold) if r.ok else r
-        r = run(rows)
-        if r.ok and _new_worst(r) < hold - SHAPE_SLACK:
-            r = _seam_mend(cad, r, hold)                  # VER-mark34: mended there first
-        if r.ok and _new_worst(r) < hold - SHAPE_SLACK:
-            r = _edge_out(mesh, rows, r, hold, run) or r
-        return r
+        r = _run(mesh, cad, rows, target_m=t, mode=mode, core_rows=core, surface=True, optimise=True,
+                 what="re-mesh to a size", asked_words=said, typed=typed, made=args.get("made") if t == target else None)
+        return _mended(mesh, cad, r, hold, rows)
 
     res = at(target, words)
     if not res.ok or _new_worst(res) >= hold - SHAPE_SLACK:
@@ -2119,24 +2526,32 @@ def _remesh_size(mesh, cad, args) -> ToolResult:
                      f"worst before, {kept_w:.3g} (1 is perfect)")
         return res
     whose = "the mesh's worst shape"
-    # VER-mark28: the smallest step first - when even it does not hold the shape no larger one will (a size further
-    # from the mesh's own only strays further), so the refusal comes after two tries, not after every size
-    nearest = at(h0 + (target - h0) * STEP_BACK[-1], words)
-    if not (nearest.ok and _new_worst(nearest) >= hold - SHAPE_SLACK):
-        steps: tuple = ()
-    else:
-        steps = STEP_BACK
-    for f in steps:
-        t = h0 + (target - h0) * f
-        r = nearest if f == STEP_BACK[-1] else at(t, words)
-        if r.ok and _new_worst(r) >= hold - SHAPE_SLACK:
-            r.status = "partly"
-            r.note += (f"; stopped at {_mm(t)} mm, the {'coarsest' if mode == 'coarser' else 'finest'} size that "
-                       f"keeps {whose} at {kept_w:.3g} or better ({_mm(target)} mm would leave a worst element of "
-                       f"{w_asked:.3g})")
-            return r
+    # THE NEXT SIZE COMES FROM WHAT WAS MEASURED (22 Dec; it was set shares of the way back). First the smallest change
+    # that is a change to this tool (REACHED): when even that does not hold the shape no larger one will. Then the size
+    # where the worst shape would just hold, read between a size that holds it and one that does not, each try moving
+    # one of the two ends, until they are one size to the tool
+    good, one = None, math.log(1.0 + REACHED)
+    lo, hi, w_lo, w_hi = math.log(h0), math.log(target), kept_w, w_asked
+    x = lo + math.copysign(one, hi - lo)
+    while abs(hi - lo) > one * (1.0 if good is None else 2.0):
+        r = at(math.exp(x), words)
+        w = _new_worst(r)
+        if r.ok and w >= kept_w:
+            good, lo, w_lo = r, x, w
+        elif good is None:
+            break
+        else:
+            hi, w_hi = x, w
+        share = (w_lo - kept_w) / (w_lo - w_hi) if w_lo > w_hi else 0.5
+        x = lo + math.copysign(min(max(share * abs(hi - lo), one), max(abs(hi - lo) - one, one)), hi - lo)
+    if good is not None:
+        good.status = "partly"
+        good.note += (f"; stopped at {_mm(math.exp(lo))} mm, the {'coarsest' if mode == 'coarser' else 'finest'} size "
+                      f"found that keeps {whose} at {kept_w:.3g} or better ({_mm(target)} mm would leave a worst "
+                      f"element of {w_asked:.3g})")
+        return good
     return ToolResult(False, mesh, note=f"re-mesh to a size: refused, nothing changed - {words}, but every size "
-                                        f"from {_mm(target)} mm back towards {_mm(h0)} mm leaves a worse worst "
+                                        f"tried from {_mm(target)} mm back towards {_mm(h0)} mm leaves a worse worst "
                                         f"element than {whose}, {kept_w:.3g} ({w_asked:.3g} at the size asked)",
                       limits_before=res.limits_before, limits_after=res.limits_before, measured=res.measured)
 
@@ -2149,8 +2564,6 @@ SHAPE_SLACK = 0.005
 #: build may have. The engineer passes its own limit as the tool's "most_elements" (a family level: its planned count
 #: and its share of the ratio's tolerance; else the study's ceiling); with none, the policy's count built without asking.
 _MOST: ContextVar[int | None] = ContextVar("region_most_elements", default=None)
-#: the shares of the asked change tried, in turn, when the size asked would leave a worse worst element
-STEP_BACK = (0.75, 0.5, 0.25)
 #: the rounds of local mending (the worst new element's cluster refilled) before a size is stepped back
 MEND_ROUNDS = 3
 
@@ -2168,7 +2581,8 @@ def _hold_at(mesh, rows: np.ndarray, mode: str = "finer") -> float:
     too (it used to keep the area's own worst, so a coarser size on a thin wall - where larger elements are naturally
     flatter - was refused after minutes of tries although the mesh's worst and its limits held; the user's size wins
     over our own minimums, and the note says how the area's worst moved). `mode` is kept for the callers."""
-    whole = float(_sj(mesh, np.arange(len(mesh.elements))).min())
+    ix = _Ix(mesh)
+    whole = float(_mesh_limits(mesh, ix, 2 if ix.M is not None else 1)["worst_shape"])
     return whole + SHAPE_SLACK   # SHAPE_SLACK is taken off again where it is compared
 
 
@@ -2177,12 +2591,23 @@ def _new_worst(res: ToolResult) -> float:
     return float(w) if w is not None else -1.0
 
 
+def _mended(mesh0, cad, res: ToolResult, hold: float, rows: np.ndarray) -> ToolResult:
+    """`res`, a change of the area `rows`, with every new element under the shape to keep mended where it is: among the
+    new elements first, then with the kept ones round it."""
+    if res.ok:
+        res = _mend(mesh0, cad, res, hold)
+    if res.ok and _new_worst(res) < hold - SHAPE_SLACK:
+        res = _seam_mend(cad, res, hold, _seam_room(rows))
+    return res
+
+
 def _mend(mesh0, cad, res: ToolResult, hold: float) -> ToolResult:
-    """The new elements' worst spots refilled with their surface as it is (connections may change), up to MEND_ROUNDS
-    times, while the worst new element is under `hold` - only among the new elements: every element kept from `mesh0`
+    """The new elements' worst spots mended - the nodes round them moved, then refilled (connections may change), up to
+    MEND_ROUNDS times, while the worst new element is under `hold` - only among the new elements: every element kept from `mesh0`
     stays as it was (checked). `res` as it was when nothing better is made."""
     try:
         m = res.mesh
+        counts: dict | None = res.limits_after
         nk = len(m.elements) - len(res.touched)
         done = 0
         for _ in range(MEND_ROUNDS):
@@ -2190,22 +2615,28 @@ def _mend(mesh0, cad, res: ToolResult, hold: float) -> ToolResult:
             sj = _sj(m, new)
             if not len(sj) or float(sj.min()) >= hold - SHAPE_SLACK:
                 break
+            low = new[sj < hold - SHAPE_SLACK]
+            moved = _moved_round(m, cad, low, nk, counts)
+            if moved is not None:
+                s2 = _sj(moved.mesh, new)
+                if float(s2.min()) > float(sj.min()) + 1e-6:
+                    m, sj, done, counts = moved.mesh, s2, done + 1, moved.limits_after
+                    if float(sj.min()) >= hold - SHAPE_SLACK:
+                        break
             seed = int(new[int(np.argmin(sj))])
             clus = np.array(sorted(e for e in grow(m, Region(frozenset([seed])), 2).elements if e >= nk), np.int64)
-            # its inside refilled; and when it stands on the part's surface, that surface patch re-meshed too
             better = None
-            for surface in (False, True):
-                got = _rebuild(m, cad, clus, target_m=None, mode="same", core_rows=clus, surface=surface,
-                               optimise=True)
-                if isinstance(got, str) or (~got[1]["kept"][:nk]).any():
+            for m2, g in _refills(m, cad, clus):
+                if (~g["kept"][:nk]).any():
                     continue                                 # it would reach a kept element: not this way
-                m2 = got[0]
                 w2 = float(_sj(m2, np.arange(nk, len(m2.elements))).min())
                 if w2 > float(sj.min()) + 1e-6 and (better is None or w2 > better[1]):
                     better = (m2, w2)
+                    if w2 >= hold - SHAPE_SLACK:
+                        break
             if better is None:
                 break
-            m, done = better[0], done + 1
+            m, done, counts = better[0], done + 1, None
         if not done:
             return res
         # the kept elements as they were, bit for bit
@@ -2235,7 +2666,7 @@ def _mend(mesh0, cad, res: ToolResult, hold: float) -> ToolResult:
         note = res.note
         if was_new is not None:
             note = re.sub(r"(worst shape there \S+ -> )\S+", lambda mt: f"{mt.group(1)}{ws[1]:.3g}", note, count=1)
-            note += f"; {done} bad spot(s) among the new elements refilled (their worst was {was_new:.3g})"
+            note += f"; {done} bad spot(s) among the new elements mended (their worst was {was_new:.3g})"
         return ToolResult(True, m, status=res.status, touched=list(range(nk, len(m.elements))), frozen_ok=True,
                           on_cad_gap_mm=res.on_cad_gap_mm, note=note, limits_before=lb, limits_after=la,
                           measured=measured)
@@ -2243,27 +2674,17 @@ def _mend(mesh0, cad, res: ToolResult, hold: float) -> ToolResult:
         return res
 
 
-#: VER-mark34, A FEW BAD ELEMENTS WHERE A CHANGE MEETS THE KEPT MESH ARE MENDED THERE, NEVER BY MAKING THE WHOLE CHANGE
-#: AGAIN (11 Dec). A band along a blade's 124 mm edge left 3 new elements under the shape to keep at its seam; moving
-#: the area's edge out round them made the whole band two more times - 650 of the tool's 1,016 seconds. Now each such
-#: spot is refilled on the mesh just made together with the kept elements round it (two layers), up to SEAM_ROUNDS
-#: spots and SEAM_KEPT_MAX kept elements in all; only when that leaves one under the shape is the edge moved out.
-SEAM_ROUNDS = 6
-SEAM_KEPT_MAX = 800
-
-
-def _seam_mend(cad, res: ToolResult, hold: float) -> ToolResult:
-    """VER-mark34: the new elements under `hold` that sit where the area meets the kept mesh, each refilled with the
-    elements round it - kept ones too - on the mesh as made. The kept elements it takes out join the change (said);
-    every other element stays as it was (checked). `res` as it was when nothing better is made. Never raises."""
+def _seam_mend(cad, res: ToolResult, hold: float, room: int) -> ToolResult:
+    """VER-mark34: the new elements under `hold` that _mend could not better among the new elements alone, each refilled
+    with the elements round it - kept ones too, `room` of them at most (_mend_outward). The kept elements it takes out
+    join the change (said); every other element stays as it was (checked). `res` as it was when nothing better is
+    made. Never raises."""
     try:
         m = res.mesh
-        nk0 = nk = len(m.elements) - len(res.touched)
+        nk0 = len(m.elements) - len(res.touched)
         el0 = np.asarray(m.elements)[:nk0].copy()
-        still = np.ones(nk0, bool)                      # the elements kept from the mesh as it came, still there
         order = 2 if _Ix(m).M is not None else 1
         zero = {"past": 0, "inverted": 0, "by_check": {}}
-        l_gone, done, was = dict(zero), 0, None
 
         def plus(a: dict, b: dict, sign: int = 1) -> dict:
             by = dict(a.get("by_check", {}))
@@ -2277,37 +2698,18 @@ def _seam_mend(cad, res: ToolResult, hold: float) -> ToolResult:
             rows = np.asarray(rows, np.int64)
             return _limits(_el_X(i.X, i.C[rows], i.M[rows] if i.M is not None else None), order)
 
-        l_new0 = lim(m, np.arange(nk, len(m.elements)))
-        for _ in range(SEAM_ROUNDS):
-            new = np.arange(nk, len(m.elements))
-            sj = _sj(m, new)
-            if not len(sj) or float(sj.min()) >= hold - SHAPE_SLACK:
-                break
-            was = float(sj.min()) if was is None else was
-            seed = int(new[int(np.argmin(sj))])
-            clus = np.array(sorted(grow(m, Region(frozenset([seed])), 2).elements), np.int64)
-            n_kept = int((clus < nk).sum())
-            if not n_kept or int((~still).sum()) + n_kept > SEAM_KEPT_MAX:
-                break                       # not at the seam (the refills inside are _mend's), or no longer a few
-            better = None
-            for surface in (False, True):
-                got = _rebuild(m, cad, clus, target_m=None, mode="same", core_rows=clus, surface=surface,
-                               optimise=True)
-                if isinstance(got, str):
-                    continue
-                m2, kept = got[0], np.asarray(got[1]["kept"], bool)
-                nk2 = int(kept[:nk].sum())
-                w2 = float(_sj(m2, np.arange(nk2, len(m2.elements))).min())
-                if w2 > float(sj.min()) + 1e-6 and (better is None or w2 > better[1]):
-                    better = (m2, w2, nk2, kept[:nk].copy())
-            if better is None:
-                break
-            gone = np.flatnonzero(~better[3])
-            l_gone = plus(l_gone, lim(m, gone))
-            still[np.flatnonzero(still)[gone]] = False
-            m, nk, done = better[0], better[2], done + 1
-        if not done:
+        def worst(mm, rows) -> tuple | None:
+            sj = _sj(mm, rows)
+            low = len(sj) and float(sj.min()) < hold - SHAPE_SLACK
+            return (float(sj.min()), int(rows[int(np.argmin(sj))])) if low else None
+
+        first = worst(m, np.arange(nk0, len(m.elements)))
+        m, nk, still, done = _mend_outward(cad, m, nk0, room, worst)
+        if not done or first is None:          # (first None: as before, nothing to say was bettered)
             return res
+        was, l_new0, l_gone = first[0], lim(res.mesh, np.arange(nk0, len(res.mesh.elements))), dict(zero)
+        if not still.all():
+            l_gone = lim(res.mesh, np.flatnonzero(~still))
         # every element kept is one of the mesh's own, its nodes where they were
         e1 = np.asarray(m.elements)[:nk]
         i0, i1 = _Ix(res.mesh), _Ix(m)
@@ -2334,37 +2736,6 @@ def _seam_mend(cad, res: ToolResult, hold: float) -> ToolResult:
                           measured=measured)
     except Exception:  # noqa: BLE001 - not mended: the result as it was
         return res
-
-
-def _edge_out(mesh, rows: np.ndarray, res: ToolResult, hold: float, run: Callable) -> ToolResult | None:
-    """VER-mark26: the worst new elements are under the shape to keep and the refills inside the area could not mend
-    them - they sit where the area meets the kept mesh (a sliver under a seam edge): the change made again with the
-    area's edge moved out round them, a ball of 2, 4, then 6 times their size in the mesh as it was. The first result
-    that keeps the shape (and passed every hard check in `run`), else None. Never raises."""
-    try:
-        base = {int(r) for r in np.asarray(rows).tolist()}
-        add: set[int] = set()
-        for k in range(1, MEND_PAST_GROW + 1):
-            m = res.mesh
-            nk = len(m.elements) - len(res.touched)
-            new = np.arange(nk, len(m.elements))
-            low = new[_sj(m, new) < hold - SHAPE_SLACK]
-            if not len(low):
-                return None
-            ix = _Ix(m)
-            h = float(np.median(_edge_len(ix.X, ix.C[low])))
-            for c in ix.X[ix.C[low]].mean(axis=1):
-                add |= set(region_from_ball(mesh, c, 2.0 * k * h).elements)
-            if len(add - base) > EDGE_OUT_MAX * len(base):
-                return None                               # past that it is no longer a change at this spot
-            r2 = run(np.array(sorted(base | add), np.int64))
-            if r2.ok and _new_worst(r2) >= hold - SHAPE_SLACK:
-                r2.note += (f"; the area's edge moved out round {len(low)} badly shaped element(s) where it met the "
-                            f"kept mesh")
-                return r2
-        return None
-    except Exception:  # noqa: BLE001 - as it was
-        return None
 
 
 def _limited_by(mesh, cad, rows: np.ndarray) -> str:
@@ -2405,15 +2776,42 @@ SHIFT_STEPS = (1.0, 0.5, 0.25, 0.1)
 SHIFT_MAX_NODES = 20_000
 
 
+def _apart(tets_of: Callable, C: np.ndarray, movable: np.ndarray) -> list[np.ndarray]:
+    """The movable nodes in groups, no two nodes of a group on one element: a group's nodes can all be moved at once
+    and each move still changes only its own elements."""
+    group: dict[int, int] = {}
+    is_m = set(movable.tolist())
+    for v in movable.tolist():
+        taken = {group.get(w) for w in np.unique(C[tets_of(v)]).tolist() if w in is_m}
+        g = 0
+        while g in taken:
+            g += 1
+        group[v] = g
+    out: dict[int, list[int]] = {}
+    for v, g in group.items():
+        out.setdefault(g, []).append(v)
+    return [np.asarray(out[g], np.int64) for g in sorted(out)]
+
+
+def _corner_shape(P: np.ndarray) -> np.ndarray:
+    """element_measures' scaled_jacobian of straight tetrahedra (n, 4, 3), alone: the only figure a node move reads."""
+    L0, L1, L2 = P[:, 1] - P[:, 0], P[:, 2] - P[:, 1], P[:, 0] - P[:, 2]
+    L3, L4, L5 = P[:, 3] - P[:, 0], P[:, 3] - P[:, 1], P[:, 3] - P[:, 2]
+    n0, n1, n2, n3, n4, n5 = (np.sqrt(np.einsum("ij,ij->i", v, v)) for v in (L0, L1, L2, L3, L4, L5))
+    jac = np.einsum("ij,ij->i", L3, np.cross(L2, L0))
+    most = np.maximum(np.maximum(n0 * n2 * n3, n0 * n1 * n4), np.maximum(n1 * n2 * n5, n3 * n4 * n5))
+    sj = np.where(most > 0, jac * math.sqrt(2.0) / np.maximum(most, 1e-300), 0.0)
+    return np.where(jac > 0, sj, np.minimum(sj, 0.0) - 1.0)
+
+
 def _shift_nodes(X: np.ndarray, C: np.ndarray, movable: np.ndarray, sweeps: int = SHIFT_SWEEPS,
-                 slide: dict | None = None, sizes: bool = False) -> tuple[np.ndarray, int]:
-    """(X with the `movable` nodes moved, the moves kept): each node, worst first, moved towards the middle of its
-    neighbours or the place that makes its elements regular, a move kept only when the worst shape (scaled Jacobian)
-    of the elements round it rises - so no element round a moved node ends worse than the worst it had. `slide`:
-    node -> (its surface normal, a function putting points on its CAD face) - such a node moves along its face only
-    and lands on the CAD. `sizes`: a move is kept instead when the elements round the node are more alike in size
-    (their largest over smallest mean edge falls) and their worst shape does not drop."""
-    from meshpipeline.engines.fea_quality import element_measures
+                 slide: dict | None = None, sizes: bool = False, land: Callable | None = None) -> tuple[np.ndarray, int]:
+    """(X with the `movable` nodes moved, the moves kept): each node moved towards the middle of its neighbours or the
+    place that makes its elements regular, a move kept only when the worst shape (scaled Jacobian) of the elements
+    round it rises - so no element round a moved node ends worse than the worst it had. Nodes that share no element
+    are moved together. `slide`: node -> (its surface normal, its CAD face) - such a node moves along its face only
+    and lands on the CAD (`land(face, points)`). `sizes`: a move is kept instead when the elements round the node are
+    more alike in size (their largest over smallest mean edge falls) and their worst shape does not drop."""
     from meshpipeline.engines.gmsh.fea_mark_quality import _ideal
     slide = slide or {}
     X = np.array(X, float)
@@ -2421,64 +2819,131 @@ def _shift_nodes(X: np.ndarray, C: np.ndarray, movable: np.ndarray, sweeps: int 
     if not len(movable):
         return X, 0
     tets, first = _node_tets(C, len(X))
-    inc = {int(v): tets[first[v]:first[v + 1]] for v in movable.tolist()}
+    movable = movable[first[movable + 1] > first[movable]]
 
-    def worst(ts: np.ndarray) -> float:
-        return float(element_measures(X[C[ts]])["scaled_jacobian"].min())
+    def tets_of(v: int) -> np.ndarray:
+        return tets[first[v]:first[v + 1]]
 
-    def score(ts: np.ndarray) -> tuple[float, float]:
-        w = worst(ts)
+    def score(P: np.ndarray, starts: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        w = np.minimum.reduceat(_corner_shape(P), starts)
         if not sizes:
-            return w, 0.0
-        h = np.mean([np.linalg.norm(X[C[ts, a]] - X[C[ts, b]], axis=1) for a, b in EDGES], axis=0)
-        return w, float(h.max() / max(float(h.min()), 1e-300))
+            return w, np.zeros(len(w))
+        h = np.mean([np.linalg.norm(P[:, a] - P[:, b], axis=1) for a, b in EDGES], axis=0)
+        return w, np.maximum.reduceat(h, starts) / np.maximum(np.minimum.reduceat(h, starts), 1e-300)
 
-    def gain(new: tuple[float, float], old: tuple[float, float]) -> bool:
+    def gain(new, old) -> np.ndarray:
         if not sizes:
             return new[0] > old[0] + 1e-6
         # sizes more alike, the shapes round the node never under SHAPE_LOW (nor worse, when already under it)
-        return new[1] < old[1] * (1.0 - 1e-3) and new[0] >= min(old[0], SHAPE_LOW) - 1e-9
+        return (new[1] < old[1] * (1.0 - 1e-3)) & (new[0] >= np.minimum(old[0], SHAPE_LOW) - 1e-9)
+
+    plan = []
+    for vs in _apart(tets_of, C, movable):
+        count = first[vs + 1] - first[vs]
+        starts = np.r_[0, np.cumsum(count)[:-1]]
+        ts = np.concatenate([tets_of(int(v)) for v in vs])
+        own = np.repeat(np.arange(len(vs)), count)
+        # each node's neighbours, once each
+        pair = np.unique(np.column_stack([np.repeat(own, 4), C[ts].ravel()]), axis=0)
+        pair = pair[pair[:, 1] != vs[pair[:, 0]]]
+        plan.append((vs, ts, own, starts, count, np.argmax(C[ts] == vs[own][:, None], axis=1), pair))
 
     kept = 0
+    fresh = np.ones(len(X), bool)               # nodes whose surroundings changed since they were last tried
     for _ in range(int(sweeps)):
-        moved = 0
-        order = sorted(movable.tolist(), key=lambda v: worst(inc[int(v)]))
-        for v in order:
-            ts = inc[int(v)]
-            if not len(ts):
+        moved, changed = 0, np.zeros(len(X), bool)
+        for vs, ts, own, starts, count, at_k, pair in plan:
+            if not fresh[vs].any():
                 continue
-            cur = score(ts)
-            ks = np.argmax(C[ts] == v, axis=1)
-            nb = np.unique(C[ts])
-            nb = nb[nb != v]
-            here = X[v].copy()
-            best, at = cur, None
-            on = slide.get(int(v))
-            goals = (X[nb].mean(axis=0),) if sizes else (X[nb].mean(axis=0), _ideal(X[C[ts]], ks).mean(axis=0))
+            P = X[C[ts]]
+            rows = np.arange(len(ts))
+            here = X[vs].copy()
+            cur = score(P, starts)
+            best, spot, better = (cur[0].copy(), cur[1].copy()), here.copy(), np.zeros(len(vs), bool)
+            mean = np.zeros_like(here)
+            np.add.at(mean, pair[:, 0], X[pair[:, 1]])
+            mean /= np.bincount(pair[:, 0], minlength=len(vs))[:, None]
+            goals = [mean]
+            if not sizes:
+                goals.append(np.add.reduceat(_ideal(P, at_k), starts, axis=0) / count[:, None])
+            on = np.array([k for k, v in enumerate(vs.tolist()) if v in slide], np.int64)
+            nrm = np.array([slide[int(vs[k])][0] for k in on]) if len(on) else None
+
+            def tried(pts, P=P, rows=rows, at_k=at_k, own=own, starts=starts):
+                P[rows, at_k] = pts[own]
+                return score(P, starts)
+
             for g in goals:
                 d = g - here
-                if on is not None:
-                    d = d - float(d @ on[0]) * on[0]             # along the face only
+                if nrm is not None:                   # (set exactly when `on` holds a node)
+                    d[on] -= np.einsum("ij,ij->i", d[on], nrm)[:, None] * nrm      # along the face only
                 for s in SHIFT_STEPS:
-                    X[v] = here + s * d
-                    q = score(ts)
-                    if gain(q, best):
-                        best, at = q, X[v].copy()
-                X[v] = here
-            if at is not None and on is not None:
-                X[v] = np.asarray(on[1](at), float).reshape(3)    # on the CAD, and still better there
-                at = X[v].copy() if gain(score(ts), cur) else None
-                X[v] = here
-            if at is not None:
-                X[v] = at
-                moved += 1
+                    pts = here + s * d
+                    q = tried(pts)
+                    up = gain(q, best)
+                    spot[up], better[up] = pts[up], True
+                    best[0][up], best[1][up] = q[0][up], q[1][up]
+            if len(on) and better[on].any() and land is not None:
+                face = np.array([slide[int(vs[k])][1] for k in on])
+                go = better[on]
+                for f in np.unique(face[go]).tolist():
+                    w = on[go & (face == f)]
+                    spot[w] = land(int(f), spot[w])                 # on the CAD, and still better there
+                better[on] &= gain(tried(spot), cur)[on]
+            if better.any():
+                X[vs[better]] = spot[better]
+                moved += int(better.sum())
+                changed[pair[better[pair[:, 0]], 1]] = True
+                changed[vs[better]] = True
         kept += moved
+        fresh = changed
         if not moved:
             break
     return X, kept
 
 
-def _relocate(mesh, cad, rows: np.ndarray, *, what: str, asked_words: str, sizes: bool = False) -> ToolResult:
+def _moves_that_hold(ix: _Ix, cad, rows: np.ndarray, Y: np.ndarray, order: int) -> tuple[np.ndarray, np.ndarray]:
+    """(the coordinates with the moved corners' midside nodes set, the corners moved): a move that leaves an element
+    past more of the route's limits than it was, or inside out, is put back, and only that one - one bad spot does not
+    cost the area its other moves."""
+    n = len(ix.X)
+    surf_e: dict[int, int] = {}
+    if ix.M is not None and cad is not None:
+        near = np.zeros(n, bool)
+        near[ix.C[rows].ravel()] = True
+        on = near[ix.T].any(axis=1)
+        for (a, b) in ((0, 1), (1, 2), (2, 0)):
+            surf_e.update(zip(_key2(ix.T[on, a], ix.T[on, b], n).tolist(), ix.tag[on].tolist(), strict=True))
+    C, M = ix.C[rows], None if ix.M is None else ix.M[rows]
+    was = _past_each(_el_X(ix.X, C, M), order)
+    Y = Y.copy()
+    while True:
+        went = np.flatnonzero(np.any(Y[:n] != ix.X, axis=1) & np.isin(np.arange(n), C))
+        Z = Y.copy()
+        if M is not None and len(went):
+            hit = np.isin(C, went)
+            by_face: dict[int, list[np.ndarray]] = {}
+            for j, (a, b) in enumerate(EDGES):
+                r = np.flatnonzero(hit[:, a] | hit[:, b])
+                Z[M[r, j]] = 0.5 * (Y[C[r, a]] + Y[C[r, b]])
+                if surf_e:
+                    f = np.array([surf_e.get(k, -1) for k in _key2(C[r, a], C[r, b], n).tolist()], np.int64)
+                    for t in np.unique(f[f >= 0]).tolist():
+                        by_face.setdefault(t, []).append(M[r[f == t], j])
+            for t, ms in by_face.items():
+                m = np.unique(np.concatenate(ms))
+                Z[m] = cad.project(t, Z[m])
+        if not len(went):
+            return Z, went
+        worse = _past_each(_el_X(Z, C, M), order) > was
+        back = np.intersect1d(C[worse].ravel(), went)
+        if not len(back):
+            return Z, went
+        Y[back] = ix.X[back]
+
+
+def _relocate(mesh, cad, rows: np.ndarray, *, what: str, asked_words: str, sizes: bool = False,
+              limits: dict | None = None) -> ToolResult:
     """VER-any9: the area's elements kept as they are joined, their nodes moved for better shapes. Only nodes whose
     every element is in `rows` move, so every other element stays exactly as it was; a node inside one CAD face slides
     along it and lands on the CAD (one on a CAD edge or corner stays). A midside node on an edge of a moved node goes
@@ -2488,6 +2953,7 @@ def _relocate(mesh, cad, rows: np.ndarray, *, what: str, asked_words: str, sizes
     its nodes were inside, the worst elements stood on the bore)."""
     from meshpipeline.engines.gmsh.abaqus_deck import SolidMesh
     rows = np.asarray(rows, np.int64)
+    _within_rim(mesh, rows)
     ix = _Ix(mesh)
     order = 2 if ix.M is not None else 1
     sel = np.zeros(len(ix.C), bool)
@@ -2522,27 +2988,15 @@ def _relocate(mesh, cad, rows: np.ndarray, *, what: str, asked_words: str, sizes
         for v in on_surf.tolist():
             nv = acc[v] / max(float(np.linalg.norm(acc[v])), 1e-300)
             f = int(face_of[v])
-            slide[int(v)] = (nv, lambda p, f=f: cad.project(f, p))
-    Y, moved = _shift_nodes(ix.X, ix.C, movable, slide=slide, sizes=sizes)
+            slide[int(v)] = (nv, f)
+    Y, moved = _shift_nodes(ix.X, ix.C, movable, slide=slide, sizes=sizes,
+                            land=None if cad is None else cad.project)
     if not moved:
         return ToolResult(False, mesh, note=f"{what}: no node move made a better shape; the mesh is as it was")
-    went = np.flatnonzero(np.any(Y != ix.X, axis=1))
-    if ix.M is not None:
-        n = len(ix.X)
-        surf_e: dict[int, int] = {}
-        for (a, b) in ((0, 1), (1, 2), (2, 0)):
-            for key, t in zip(_key2(ix.T[:, a], ix.T[:, b], n).tolist(), ix.tag.tolist(), strict=True):
-                surf_e[int(key)] = int(t)
-        hit = np.isin(ix.C, went)
-        for j, (a, b) in enumerate(EDGES):
-            r = np.flatnonzero(hit[:, a] | hit[:, b])
-            Y[ix.M[r, j]] = 0.5 * (Y[ix.C[r, a]] + Y[ix.C[r, b]])
-            if cad is not None and len(r):
-                keys = _key2(ix.C[r, a], ix.C[r, b], n)
-                for i, key in zip(r.tolist(), keys.tolist(), strict=True):
-                    t = surf_e.get(int(key))
-                    if t is not None:
-                        Y[ix.M[i, j]] = cad.project(t, Y[ix.M[i, j]])[0]
+    Y, went = _moves_that_hold(ix, cad, rows, Y, order)
+    if not len(went):
+        return ToolResult(False, mesh, note=f"{what}: refused, nothing changed - every node move would put more "
+                                             "elements past the route's limits")
     # the surface there no further off the CAD than the route keeps (its triangles' corners and middles)
     gap0 = gap1 = None
     if cad is not None:
@@ -2562,7 +3016,7 @@ def _relocate(mesh, cad, rows: np.ndarray, *, what: str, asked_words: str, sizes
                     element_volume=np.asarray(mesh.element_volume, np.int64)[perm], faces=mesh.faces,
                     element_tags=et[perm] if len(et) else et, by_tag=getattr(mesh, "by_tag", True))
     nk = len(keep)
-    lb = _limits(_el_X(ix.X, ix.C, ix.M), order)
+    lb = limits or _mesh_limits(mesh, ix, order)
     l_out = _limits(_el_X(ix.X, ix.C[rows], ix.M[rows] if ix.M is not None else None), order)
     l_in = _limits(_el_X(Y, ix.C[rows], ix.M[rows] if ix.M is not None else None), order)
     la = {"past": lb["past"] - l_out["past"] + l_in["past"],
@@ -2617,7 +3071,52 @@ def _move_nodes(mesh, cad, args) -> ToolResult:
     sizes = bool(args.get("sizes"))
     return _relocate(mesh, cad, _rows(args["region"]), what="smoother sizes" if sizes else "better shapes",
                      asked_words="the nodes moved for sizes more alike" if sizes else
-                     "the nodes moved for better shapes", sizes=sizes)
+                     "the nodes moved for better shapes", sizes=sizes, limits=args.get("limits"))
+
+
+def _relay_past(cad, moved: ToolResult) -> ToolResult:
+    """After the node moves, the elements still past a limit: only the few layers round them are made anew, on the
+    surface too, and the new nodes moved in turn; kept when fewer are past one and the worst is no worse. (A move
+    cannot mend an element whose corners all stand on the part's edges.) `moved` as it was when that wins nothing."""
+    order = 2 if np.asarray(moved.mesh.elements).shape[1] == 10 else 1
+    best, made = moved, 0
+    for _ in range(RELAY_ROUNDS):
+        rows = np.asarray(best.touched, np.int64)
+        bad = _past_rows(best.mesh, rows, order)
+        if not len(bad):
+            break
+        r = _rows(grow(best.mesh, Region(frozenset(bad.tolist())), 2))
+        res = _run(best.mesh, cad, r, target_m=None, mode="same", core_rows=r, surface=True, optimise=True,
+                   what="the elements past a limit", asked_words="made anew at the same size")
+        if not res.ok:
+            break
+        tags = np.asarray(best.mesh.element_tags, np.int64)[rows]
+        mesh, new, limits = res.mesh, np.asarray(res.touched, np.int64), res.limits_after
+        fresh = np.asarray(mesh.element_tags, np.int64)[new]
+        after = _move_nodes(mesh, cad, {"region": grow(mesh, Region(frozenset(new.tolist())), 1)})
+        if after.ok:
+            mesh, limits = after.mesh, after.limits_after
+        its = np.flatnonzero(np.isin(np.asarray(mesh.element_tags, np.int64), np.concatenate([tags, fresh])))
+        if (len(_past_rows(mesh, its, order)) >= len(bad)
+                or _sj(mesh, its).min() < _sj(best.mesh, rows).min() - 1e-6):
+            break
+        n = len(r)
+        made += n
+        best = ToolResult(True, mesh, status=moved.status, touched=its.tolist(), on_cad_gap_mm=moved.on_cad_gap_mm,
+                          limits_before=moved.limits_before, limits_after=limits, measured=dict(moved.measured))
+    if best is moved:
+        return moved
+    was, now = moved.limits_before.get("past"), best.limits_after.get("past")
+    best.measured["worst_shape"] = [(moved.measured.get("worst_shape") or [None])[0],
+                                    float(_sj(best.mesh, np.asarray(best.touched, np.int64)).min())]
+    best.note = (moved.note + f"; then the {made:,} elements round the ones still past a limit were made anew at the "
+                 f"same size: elements past a limit {was} -> {now}, worst shape there "
+                 f"{best.measured['worst_shape'][1]:.3g}")
+    return best
+
+
+#: the most times the elements still past a limit are made anew, each round on the ones the last left
+RELAY_ROUNDS = 3
 
 
 def _improve_quality(mesh, cad, args) -> ToolResult:
@@ -2628,11 +3127,12 @@ def _improve_quality(mesh, cad, args) -> ToolResult:
     # each re-lay's 5th percentile 0.38-0.39 against 0.47 kept; the moves 0.31 -> 0.37, under 0.4: 38 -> 7)
     moved = _move_nodes(mesh, cad, {"region": reg})
     if moved.ok:
+        moved = _relay_past(cad, moved)
         why = _limited_by(moved.mesh, cad, np.asarray(moved.touched, np.int64))
         if why:
             moved.note += f"; what limits it: {why}"
         return moved
-    tries, best = [moved.note], None
+    tries, best, last = [moved.note], None, None
     # the inside alone first (its surface as it is), then the surface too, then the area grown layer by layer -
     # the best kept; grown further while the worst element leans on the kept mesh round the area
     plan = [(False, 0), (True, 0), (True, 1), (True, 2)]
@@ -2645,6 +3145,10 @@ def _improve_quality(mesh, cad, args) -> ToolResult:
                    what="better shapes", asked_words="the same size, better shapes", need_better=True)
         if res.ok and (best is None or _new_worst(res) > _new_worst(best)):
             best = res
+        got = _new_worst(res)
+        if more and best is None and last is not None and abs(got - last) <= 1e-6:
+            break                               # a wider area leaves the same worst element: a wider one yet will too
+        last = got
         if not res.ok:
             tries.append(res.note)
         if i == len(plan) and more < 4 and "kept mesh" in _limited_by(mesh, cad, r):
@@ -2712,7 +3216,10 @@ def _n_through_wall(mesh, cad, args) -> ToolResult:
     # VER-mark29: element layers counted on lines across the wall, read at its thin end (WALL_PCT) - the same measure
     # the AI finder flags on - not the median wall over the median edge
     area = args.get("core") or args["region"]
-    p = n_through_size(mesh, area, n) or (n_through_size(mesh, args["region"], n) if args.get("core") else None)
+    p = n_through_size(mesh, area, n)
+    if not p and args.get("core"):
+        area = args["region"]                 # no wall at the core itself: the one across the room round it
+        p = n_through_size(mesh, area, n)
     if not p:
         return ToolResult(False, mesh, note="no wall was found at the region, so no size could be set from it")
     w, h_now, size = p["wall"], p["h_now_m"], p["size_m"]
@@ -2724,23 +3231,45 @@ def _n_through_wall(mesh, cad, args) -> ToolResult:
         return ToolResult(False, mesh, status="done", note=f"{said}; {n} asked, nothing changed",
                           measured={"wall_mm": t * 1e3, "size_mm": [h_now * 1e3, h_now * 1e3],
                                     "layers": [w["layers"], w["layers"]]})
+    # THE SIZE IS SET WHERE THE COUNT IS READ (22 Dec): on every element of the lines across the wall that have too few,
+    # out to the wall's other side. Set on the area marked alone it graded back to the old size part way through the
+    # wall (a duct's: 5.4 of 7 there, 6.0 and 6.7 at two smaller sizes); set on all the room round it, as a second
+    # try did, it made three times the elements the wall needed
+    short = wall_layers(mesh, area, under=n - 0.25)
+    assert short is not None, "the same lines were measured across this wall just above"
+    set_at = Region(frozenset(core.tolist()) | frozenset(short["short"].tolist()))
     # VER-mark29: a small area's inside fills coarser than the size set (the plate: 1.5 mm set, 2 mm inside, 2.9 of 4
-    # through), so the count is read on the new mesh and, short of the ask, the size is set again smaller by what fell
-    # short (its room grown to match); the try with the most layers that the tool made is the one given back
-    best = best_after = None
-    sizes = []
-    for k in range(N_THROUGH_TRIES):
+    # through), so the count is read on the area's first fill - before anything on it is mended or checked, for a fill
+    # that falls short is not the one kept (22 Dec) - and short of the ask the size is set smaller by what fell short
+    # (by no less than a change that counts, REACHED: 0.384 and 0.353 mm gave a heat sink the same 6.4 of 7), for as
+    # long as each fill counts more than the last
+    sizes, best, args = [], None, {**args, "core": set_at}
+    asked = frozenset(_rows(args["region"]).tolist())
+    while True:
         sizes.append(size)
-        res = _remesh_size(mesh, cad, {**args, "size_mm": size * 1e3})
-        after = _wall_after(mesh, core, res) if res.ok and res.touched else None
-        if best is None or (after is not None and (best_after is None or after["layers"] > best_after["layers"])):
-            best, best_after = res, after
-        if after is None or after["layers"] >= n - 0.25 or k == N_THROUGH_TRIES - 1:
+        region = Region(asked | with_room(mesh, set_at, size).elements)
+        made = _rebuilt(mesh, cad, _rows(region), target_m=size, mode="finer", core_rows=_rows(set_at), surface=True,
+                        optimise=True)
+        new = None if isinstance(made[0], str) else made[0]
+        after = None if new is None else _wall_after(mesh, core, ToolResult(
+            True, new[0], touched=list(range(int(new[1]["n_old_el"]), len(new[0].elements)))))
+        layers = 0.0 if after is None else after["layers"]
+        more = best is None or layers > best[0]
+        if more:
+            best = (layers, size, region, made)
+        if after is None or not more or layers >= n - 0.25:
             break
-        size *= max(after["layers"] / n, 0.5)
-        args = {**args, "region": Region(frozenset(set(_rows(args["region"]).tolist())
-                                                   | with_room(mesh, area, size).elements))}
-    res, after = best, best_after
+        size *= max(min(layers / n, 1.0 / (1.0 + REACHED)), 0.5)
+    assert best is not None, "the first fill always sets best"
+    _l, size, region, made = best
+    res = _remesh_size(mesh, cad, {**args, "region": region, "size_mm": size * 1e3, "made": made})
+    after = _wall_after(mesh, core, res) if res.ok and res.touched else None
+    if after is not None and after["layers"] <= w["layers"]:
+        # (22 Dec: a size stepped back for its worst shape left 5.4 layers where there were 5.6, and was kept)
+        res = ToolResult(False, mesh, limits_before=res.limits_before, limits_after=res.limits_before,
+                         measured=res.measured, note=f"refused, nothing changed - what could be made there has "
+                                                     f"{after['layers']:.1f} through it, no more than it had ({res.note})")
+        after = None
     res.measured["wall_mm"] = t * 1e3
     res.measured["layers"] = [w["layers"], None if after is None else after["layers"]]
     res.note = (f"{n} elements through the wall asked: {said}; set "
@@ -2748,10 +3277,6 @@ def _n_through_wall(mesh, cad, args) -> ToolResult:
                 + (f", now {after['layers']:.1f} through it (fewest {after['lowest']:.1f})" if after else "")
                 + ": " + res.note)
     return res
-
-
-#: VER-mark29: n_through_wall sets its size at most this many times to reach the count asked
-N_THROUGH_TRIES = 2
 
 
 def n_through_size(mesh, area, n: int) -> dict | None:
@@ -2846,11 +3371,13 @@ def edge_of(mesh, region, faces: Iterable[int] | None = None, *, whole: bool = F
     if whole:
         from meshpipeline.engines.cfd_edge_band import follow
         took = follow(ix.X, np.c_[a, b], np.flatnonzero(keep & inside), EDGE_TURN)
+        _edge_within_rim(mesh, a[took], b[took])
         A, B, L = ix.X[a[took]], ix.X[b[took]], seg_len[took]
         mid = ix.X[ix.C[rows]].mean(axis=1)
         reach = float(np.percentile(cKDTree(_edge_points(A, B)).query(mid)[0], EDGE_REACH_PCT))
         return {"faces": (int(t1[keep][0]), int(t2[keep][0])), "a": A, "b": B, "reach_m": reach,
                 "length_m": float(L.sum()), "whole_m": float(L.sum()), "stretch": False}
+    _edge_within_rim(mesh, a[keep], b[keep])
     A, B, L = ix.X[a[keep]], ix.X[b[keep]], seg_len[keep]
     mid = ix.X[ix.C[rows]].mean(axis=1)
     reach = float(np.percentile(cKDTree(_edge_points(A, B)).query(mid)[0], EDGE_REACH_PCT))
@@ -2895,7 +3422,7 @@ def _wall_lines(ix: _Ix, rows: np.ndarray, cap: int) -> tuple[np.ndarray, np.nda
     if len(pick) > cap:
         pick = pick[np.linspace(0, len(pick) - 1, cap).astype(int)]
     s = (A[pick] + B[pick] + Cc[pick]) / 3.0
-    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, nrm[pick])
+    th, ly, across = through_layers(ix.X, ix.C, tet[pick], s, nrm[pick], nb=_across(ix))
     ok = across & np.isfinite(th) & np.isfinite(ly)
     return (s[ok], th[ok], ly[ok]) if ok.any() else none
 
@@ -3003,17 +3530,10 @@ def _edge_band(mesh, cad, args) -> ToolResult:
 
     def attempt(f: float) -> ToolResult:
         """The bands made with every size at `f` times the plan's; ok only when the worst shape is held."""
-        def run(rr: np.ndarray) -> ToolResult:
-            r = _run(mesh, cad, rr, target_m=f * p["target_m"], mode="finer", core_rows=core, surface=True,
-                     optimise=True, what="bands along an edge", asked_words=asked, typed=typed,
-                     law=p["law_at"](f) if p.get("law_at") else p["law"])
-            return _mend(mesh, cad, r, hold) if r.ok else r
-
-        r = run(rows)
-        if r.ok and _new_worst(r) < hold - SHAPE_SLACK:
-            r = _seam_mend(cad, r, hold)                  # VER-mark34: mended there first
-        if r.ok and _new_worst(r) < hold - SHAPE_SLACK:
-            r = _edge_out(mesh, rows, r, hold, run) or r
+        r = _run(mesh, cad, rows, target_m=f * p["target_m"], mode="finer", core_rows=core, surface=True,
+                 optimise=True, what="bands along an edge", asked_words=asked, typed=typed,
+                 law=p["law_at"](f) if p.get("law_at") else p["law"])
+        r = _mended(mesh, cad, r, hold, rows)
         if r.ok and _new_worst(r) < hold - SHAPE_SLACK and typed:
             # the user's typed size beats our minimums (#1130, 16 Dec): built as typed, the worse worst element said
             r.note += (f"; built at the size you typed - its worst element is {_new_worst(r):.3g}, worse than the "
@@ -3095,6 +3615,59 @@ REGION_TOOLS: dict[str, dict] = {
 }
 
 
+def bodies_of(vol, rows: np.ndarray) -> list[tuple[int, np.ndarray]]:
+    """The bonded bodies an area reaches into (`vol`: every element's body), each with its rows, most elements first;
+    one body, or none known: []."""
+    vol = np.asarray(vol, np.int64)
+    if not len(vol) or not len(rows):
+        return []
+    bodies, count = np.unique(vol[rows], return_counts=True)
+    return [(int(b), rows[vol[rows] == b]) for b in bodies[np.argsort(-count)]] if len(bodies) > 1 else []
+
+
+def together(mesh, results: list[tuple[int, ToolResult]], touched: list[int]) -> ToolResult:
+    """The answer on an area of several bodies, from the answer on each."""
+    each = [g for _b, g in results]
+    won = [g for g in each if g.ok]
+    lead = (won or each)[0]
+    return ToolResult(bool(won), mesh, status="not_done" if not won else
+                      "done" if len(won) == len(each) and all(g.status == "done" for g in won) else "partly",
+                      touched=touched, frozen_ok=all(g.frozen_ok for g in each),
+                      note="; ".join(f"body {b}: {g.note}" for b, g in results),
+                      on_cad_gap_mm=max((g.on_cad_gap_mm for g in won if g.on_cad_gap_mm is not None), default=None),
+                      limits_before=each[0].limits_before, limits_after=(won or each)[-1].limits_after,
+                      measured=lead.measured)
+
+
+def _body_by_body(mesh, cad, run: Callable, args: dict) -> ToolResult:
+    """The tool on an area that reaches into several bonded bodies, one body after the other, most elements first: the
+    triangles two bodies share belong to both, so each body is worked up to them and they stay as they are. A body the
+    tool cannot better keeps its elements; the others keep what was won."""
+    rows = _rows(args.get("region"))
+    vol = getattr(mesh, "element_volume", ())
+    bodies = bodies_of(vol, rows)
+    if not bodies or len(mesh.element_tags) != len(vol):
+        return run(mesh, cad, args)
+    tags = np.asarray(mesh.element_tags, np.int64)
+    core = set(_rows(args.get("core")).tolist())
+    now, results, touched = mesh, [], set()
+    for b, mine in bodies:
+        cur = np.asarray(now.element_tags, np.int64)
+        a = {**args, "region": Region(frozenset(np.flatnonzero(np.isin(cur, tags[mine])).tolist()))}
+        if core:
+            its = [r for r in mine.tolist() if r in core]
+            if not its:
+                continue
+            a["core"] = Region(frozenset(np.flatnonzero(np.isin(cur, tags[its])).tolist()))
+        got = run(now, cad, a)
+        results.append((b, got))
+        if got.ok:
+            now = got.mesh
+            t = np.asarray(now.element_tags, np.int64)
+            touched |= set(t[np.asarray(got.touched, np.int64)].tolist())
+    return together(now, results, np.flatnonzero(np.isin(np.asarray(now.element_tags), sorted(touched))).tolist())
+
+
 def apply_tool(mesh, cad, name: str, args: dict) -> ToolResult:
     """Run one region tool. Never raises; never changes `mesh`."""
     try:
@@ -3106,7 +3679,8 @@ def apply_tool(mesh, cad, name: str, args: dict) -> ToolResult:
         _GROWTH.set(float(args.pop("growth")) if args.get("growth") else GROWTH)
         if "region" in spec["args"] and name != "improve_quality" and not len(_rows(args.get("region"))):
             return ToolResult(False, mesh, note="the region is empty")
-        return spec["run"](mesh, cad, args)
+        with remembering():
+            return _body_by_body(mesh, cad, spec["run"], args)
     except Exception as exc:  # noqa: BLE001 - one bad spot never ends a run: the mesh as it was, said
         return ToolResult(False, mesh, note=f"{name} could not run ({type(exc).__name__}: {str(exc)[:200]}); the "
                                             "mesh is as it was")
@@ -3246,7 +3820,7 @@ def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> Non
             rows = r[is_quad == quad][:, :nc]
             if not len(rows):
                 continue
-            if quadratic:
+            if keys is not None and mids is not None:          # (both set exactly when quadratic)
                 ms = np.stack([mids[np.searchsorted(keys, _key2(rows[:, i], rows[:, (i + 1) % nc], big))]
                                for i in range(nc)], axis=1)
                 conn, etype = np.concatenate([rows, ms], axis=1), (16 if quad else 9)

@@ -59,6 +59,8 @@ _V1_NO_LIMIT = 1 << 60
 #: set when a child was killed from outside (SIGKILL: the memory killer, most likely): from then on this process makes
 #: its pieces here - a second attempt never forks again
 _POOL_OFF = {"off": False}
+#: how many workers run at once where this process is one of them (1: it is none)
+_BESIDE = [1]
 
 
 class _Shape:
@@ -249,6 +251,19 @@ def workers(n_items: int, min_items: int = MIN_ITEMS, worker_mb: float = WORKER_
     return max(1, min(want, by_memory, n_items))
 
 
+def threads() -> int:
+    """The cores this process may run one piece of its own work on: those the workers are planned on (HEXERA_SHELL_WORKERS,
+    else MAX_WORKERS and the CPUs a container sees), shared with the workers beside it. Threads hold one memory, so it
+    sets no limit here."""
+    env = optional_env("HEXERA_SHELL_WORKERS", "").strip()
+    if env:
+        want = int(env) if env.isdigit() else 1
+    else:
+        lim = limits()
+        want = min(MAX_WORKERS if lim["known"] else UNKNOWN_LIMIT_WORKERS, lim["cpus"])
+    return max(1, want // _BESIDE[0])
+
+
 def _pack(value: Any, shapes: list) -> Any:
     from OCP.TopoDS import TopoDS_Shape
 
@@ -323,9 +338,31 @@ def _handed_back(v: Any, path: str) -> Any:
     return _unpack(packed, _read_shapes(path))
 
 
-def _here(fn: Callable, items: list, idx: list[int], out: list, tmp: str) -> None:
+#: the file an extraction's processes touch when they have moved (cad/midsurface._Quiet reads it): named to a new process
+#: in its arguments, inherited by every process forked from it
+BEAT: list[str | None] = [None]
+
+
+def beat() -> None:
+    """Something moved: a piece of work made, a stage reached. Nothing where nobody watches."""
+    path = BEAT[0]
+    if path:
+        try:
+            with open(path, "a"):
+                os.utime(path)
+        except OSError:
+            pass
+
+
+def _here(fn: Callable, items: list, idx: list[int], out: list, tmp: str, failed: list | None = None) -> None:
     for i in idx:
-        out[i] = _handed_back(fn(items[i]), os.path.join(tmp, f"here_{i}.brep"))
+        try:
+            out[i] = _handed_back(fn(items[i]), os.path.join(tmp, f"here_{i}.brep"))
+            beat()
+        except Exception as exc:
+            if failed is None:
+                raise
+            failed.append((items[i], exc))
 
 
 _FAILED = object()
@@ -351,6 +388,7 @@ def _child(fn: Callable, items: list, nxt, base: str) -> None:
         with open(f"{base}_{i}.part", "wb") as fh:
             pickle.dump((ok, packed), fh, protocol=pickle.HIGHEST_PROTOCOL)
         os.replace(f"{base}_{i}.part", f"{base}_{i}.pkl")
+        beat()
 
 
 def _stop(p) -> None:
@@ -365,14 +403,16 @@ def _stop(p) -> None:
 
 
 def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = None, what: str = "pieces",
-             min_items: int = MIN_ITEMS, worker_mb: float = WORKER_MB, deadline: float | None = None) -> list:
+             min_items: int = MIN_ITEMS, worker_mb: float = WORKER_MB, deadline: float | None = None,
+             failed: list | None = None) -> list:
     """[fn(x) for x in items], the items shared among forked children (see the module). `n_workers`: the children
     (default `workers`); 1 makes everything here, as before (each piece's shapes as they were made), and so do
     fewer pieces than `min_items` (on every machine alike). Pieces made here for the machine's sake (one core, little
     memory free, a child that failed) are handed back through the same files as a child's, so the answer never
     depends on the cores or the memory free. `deadline` (time.monotonic()): the pieces still unmade then are given as
     LATE - the pieces made by then are kept - and the workers are stopped; with a deadline the pieces are made in at
-    least one child (so it can be stopped) wherever the system can fork."""
+    least one child (so it can be stopped) wherever the system can fork. `failed`: a piece that cannot be made is put
+    there as (item, why) and the rest are still made; without it the first one's error is raised."""
     import multiprocessing as mp
     import time
 
@@ -384,11 +424,20 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
     pinned = n_workers is not None and int(n_workers) <= 1
     few = n_workers is None and len(items) < max(2, min_items)
     if (pinned or few) and deadline is None:
-        return [fn(x) for x in items]
+        plain: list = [_FAILED] * len(items)
+        for i, x in enumerate(items):
+            try:
+                plain[i] = fn(x)
+                beat()
+            except Exception as exc:
+                if failed is None:
+                    raise
+                failed.append((x, exc))
+        return plain
     if w <= 1 and not (deadline is not None and forkable and items):
         here: list = [None] * len(items)
         with tempfile.TemporaryDirectory(prefix="shell_here_") as tmp:
-            _here(fn, items, list(range(len(items))), here, tmp)
+            _here(fn, items, list(range(len(items))), here, tmp, failed)
         return here
     ctx = mp.get_context("fork")
     out: list = [_FAILED] * len(items)
@@ -402,6 +451,7 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
             def run(base=base) -> None:
                 try:
                     os.setpgid(0, 0)
+                    _BESIDE[0] *= w
                     _child(fn, items, nxt, base)
                 finally:
                     os._exit(0)
@@ -444,7 +494,7 @@ def fork_map(fn: Callable[[Any], Any], items: list, *, n_workers: int | None = N
             out[i] = LATE
     elif redo:
         with tempfile.TemporaryDirectory(prefix="shell_here_") as tmp:
-            _here(fn, items, redo, out, tmp)
+            _here(fn, items, redo, out, tmp, failed)
     if late:
         logger.warning("shell: %d of the %s were not made by their deadline", sum(1 for v in out if v is LATE), what)
     return out

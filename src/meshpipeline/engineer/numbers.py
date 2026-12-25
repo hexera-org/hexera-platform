@@ -122,12 +122,51 @@ def values(obj: Any) -> Iterable[float]:
             yield v
 
 
+def named(obj: Any, name: str = "") -> Iterable[tuple[str, float]]:
+    """Every number in a record piece with where it stands in it ("wall_layers > first_layer_mm > built")."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from named(v, f"{name} > {k}" if name else str(k))
+    elif isinstance(obj, list | tuple):
+        for v in obj:
+            yield from named(v, name)
+    else:
+        for v in values(obj):
+            yield name, v
+
+
+def nearest(number: str, record: Any, most: int = 2) -> str:
+    """The record's own numbers nearest one that is not in it, each with where it stands: what a refusal says it has."""
+    got = numbers_in(number)
+    if not got or got[0][1] <= 0:
+        return ""
+    want = got[0][1]
+    rows = sorted({(round(abs(float(np.log(abs(v) / want))), 6), f"{abs(v):.6g} ({name})") for name, v in named(record) if v})
+    return ", ".join(text for _off, text in rows[:most])
+
+
 def derived(pairs: Iterable[tuple[float, float]]) -> list[float]:
     """Numbers worked out from a before/after pair: the ratio both ways and the change in percent."""
     out: list[float] = []
     for a, b in pairs:
         if a and b and a > 0 and b > 0:
             out += [a / b, b / a, 100.0 * a / b, 100.0 * b / a, 100.0 * abs(1 - a / b), 100.0 * abs(1 - b / a)]
+    return out
+
+
+def worked(rows: Any, allowed: Iterable[float]) -> list[float]:
+    """The numbers Opus worked out itself, each with its arithmetic ([{"number": 8.93, "how": "1.2*(1.2^5-1)/(1.2-1)"}]),
+    that are true: the arithmetic gives the number, and every number in it is one of the allowed."""
+    from meshpipeline.engineer.formula import FormulaError, evaluate
+    allowed, out = list(allowed), []
+    for r in rows if isinstance(rows, list) else []:
+        try:
+            said, how = str(r["number"]), str(r["how"])
+            got = float(evaluate(how.replace(",", ""), [[0.0, 0.0, 0.0]])[0])
+        except (KeyError, TypeError, ValueError, ArithmeticError, FormulaError):
+            continue
+        if not unknown(how.replace(",", ""), allowed) and not unknown(said, [abs(got)]):
+            out.append(got)
     return out
 
 

@@ -154,8 +154,14 @@ def port_declaration(workspace) -> list[dict]:
 
 
 def contract_patches(workspace) -> list[dict]:
+    """[{"name", "type"}] of the patches this run is to have, from its declaration (the openings Opus moved the run to
+    are written there: engines/openings_set). The text a builder was briefed with is read only where there is none."""
+    out: list[dict] = [{"name": str(p["name"]).strip(), "type": str(p["type"]).strip().lower()}
+                       for p in port_declaration(workspace)
+                       if isinstance(p, dict) and str(p.get("name") or "").strip() and str(p.get("type") or "").strip()]
     cf = Path(workspace) / "patches_contract.txt"
-    out: list[dict] = []
+    if out:
+        return out
     if not cf.exists():
         return out
     for line in cf.read_text(errors="replace").splitlines():
@@ -181,8 +187,10 @@ def contract_body_walls(workspace) -> list[str]:
 def contract_wall_patch(workspace) -> str | None:
     """The BODY's wall: the first declared wall that is not the ground plane. The ground is a
     face of the far-field box, so naming the body's surface after it would stage the car as the
-    floor - whichever order the user listed the two walls in."""
+    floor - whichever order the user listed the two walls in, and also when the ground is the only wall
+    named: None then, and the mesher's own name for the body stands."""
     from meshpipeline.engines.ground_plane import is_ground
     walls = [p["name"] for p in contract_patches(workspace) if p["type"] == "wall"]
     body = [w for w in walls if not is_ground(w, "wall")]
-    return (body or walls or [None])[0]
+    # (inside a part there is no ground: a wall called so is the passage's wall)
+    return next(iter(body or (walls if read_flow_topology(workspace) == "internal" else [])), None)

@@ -79,7 +79,6 @@ PROPOSE_FAMILY = _tool(
                                                               "with extend_family"},
      "base_as": {"type": "string", "enum": list(VS.ROLES),
                  "description": "which member the commands (or the base build) are (default medium)"},
-     "shell": {"type": "boolean", "description": "true for a shell mesh: the ratio then counts in 2D"},
      "name": {"type": "string", "description": "the part's name for the set, e.g. 'Wing'"},
      "as_set_said": {"type": "string", "description": "ONLY when the user asked for untouched, build-once meshes: "
                      "their own words from this message. Left out, every level is looked at and fixed"}},
@@ -163,11 +162,11 @@ def _refused(text: str) -> dict:
     return {"error": text}
 
 
-def _card_up(session_id: str, kind: str, ref: str, card: dict) -> None:
-    """This is what the part's one live card says now."""
+def _card_up(session_id: str, kind: str, ref: str, card: dict, form: dict | None = None) -> None:
+    """This is what the part's one live card says now (`form`: the same as a form - application/card_form)."""
     from meshpipeline.application import card_rule as CR
     R.emit_card(session_id, card)
-    CR.put_up(session_id, kind, ref, card["title"], rows=card.get("rows") or [])
+    CR.put_up(session_id, kind, ref, card["title"], rows=card.get("rows") or [], form=form)
 
 
 _WAITS = "Nothing has started: only the Proceed button on the card starts it. Say so in one short line."
@@ -201,15 +200,14 @@ async def propose_family(session: Any, args: dict) -> dict:
                                       ratio=float(args.get("ratio") or 0), commands=commands,
                                       keep=args.get("keep") or [], count=int(args.get("count") or 3),
                                       base_as=str(args.get("base_as") or "medium"), name=args.get("name"),
-                                      cells=args.get("cells"), shell=bool(args.get("shell")),
-                                      mode="as_set" if untouched else "fix")
+                                      cells=args.get("cells"), mode="as_set" if untouched else "fix")
     except (VS.VersionError, ValueError, TypeError) as e:
         return _refused(str(e))
     from meshpipeline.application import study_lead as LEAD
     from meshpipeline.engineer.ws_tools import lead_promises as LP
     LEAD.adopt(str(session.session_id), got["study"], "family",
                **({"as_set_said": untouched} if untouched else {}))       # (its rounds wake this chat)
-    _card_up(str(session.session_id), "family", got["study"], got["card"])
+    _card_up(str(session.session_id), "family", got["study"], got["card"], form=got.get("form"))
     LP.must_say(session, got["budget_words"], spare=got["spare"])
     return {"on_the_card": "the mesh family", "study": got["study"], "rows": got["card"]["rows"],
             "warnings": got["warnings"], "say": LEAD.say_words(got["mode"], got["budget_words"]), "next": _WAITS,
@@ -220,7 +218,7 @@ async def propose_family(session: Any, args: dict) -> dict:
 async def extend_family(session: Any, args: dict) -> dict:
     from meshpipeline.application import study_lead as LEAD
     sid = str(session.session_id)
-    study = str(args.get("study") or "") or await asyncio.to_thread(LEAD.latest_family, sid)
+    study: str | None = str(args.get("study") or "") or await asyncio.to_thread(LEAD.latest_family, sid)
     if not study:
         return _refused("this part has no mesh family to add to: propose_family makes one")
     try:

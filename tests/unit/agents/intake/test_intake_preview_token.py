@@ -151,7 +151,7 @@ def test_submit_without_a_token_persists_nothing():
     state = kept_part.turn_state(_MSGS, analysis="internal_cfd")
     out = _run(state, [_resp([_tc("submit_requirements", json.dumps(_SUBMIT_2D))]),
                        _resp(content="I need to preview first.")])
-    assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
+    assert not out.get("request_txt")
 
 
 def test_submit_with_a_matching_seeded_token_is_authorized_and_shows_canonical_summary():
@@ -201,4 +201,3 @@ def test_submit_and_confirm_are_refused_in_a_recommendation_turn():
                                                                   "preview_token": _token}))]),
                        _resp(content="gmsh and cfmesh are compatible. Which would you like?")])
     assert not out.get("request_txt"), "a recommendation turn must not persist requirements"
-    assert out.get("dispatch_confirmed") is False

@@ -262,9 +262,6 @@ TAPER_LONG = 3.0
 TAPER_GAP = 4.0
 TAPER_BAND_RATIO = 1.25
 TAPER_MAX_BANDS = 6
-#: PLAN-fea-37: every face's rays are drawn from a stream of its own, seeded by the face's triangle count and
-#: area - two copies of one body read the same walls (three like blades were planned 30% apart in elements)
-SAME_FACE_SAME_RAYS = True
 
 
 def _numpy_hits(s: Surface, origins: np.ndarray, dirs: np.ndarray, reach: float) -> tuple[np.ndarray, np.ndarray]:
@@ -417,7 +414,6 @@ def wall_thickness(s: Surface, *, rays: int = THICKNESS_RAYS, seed: int = 0, pai
     (wall_reach). A face's wall is the thinnest reading AGREEING_RAYS of its rays agree on.
     {"per_label": {label: (wall, median, point of the wall)}, "min": (value, label, point), "rays"}.
     `pairs`: the surface's edge pairs when the caller has them (PLAN-fea-42 reads a face's edges from them)."""
-    rng = np.random.default_rng(seed)
     total = float(s.areas.sum()) or 1.0
     eps = 1e-6 * s.diag
     origins, dirs, labels, points = [], [], [], []
@@ -427,8 +423,9 @@ def wall_thickness(s: Surface, *, rays: int = THICKNESS_RAYS, seed: int = 0, pai
             continue
         area = float(s.areas[idx].sum())
         n = max(MIN_FACE_RAYS, int(round(rays * area / total)))
-        if SAME_FACE_SAME_RAYS:
-            rng = np.random.default_rng([int(seed), int(len(idx)), int(round(area / max(total, 1e-300) * 1e6))])
+        # PLAN-fea-37: every face's rays are drawn from a stream of its own, seeded by the face's triangle count and
+        # area - two copies of one body read the same walls (three like blades were planned 30% apart in elements)
+        rng = np.random.default_rng([int(seed), int(len(idx)), int(round(area / max(total, 1e-300) * 1e6))])
         pick = idx[rng.choice(len(idx), size=n, p=s.areas[idx] / area)]
         r1, r2 = rng.random(n), rng.random(n)
         root = np.sqrt(r1)

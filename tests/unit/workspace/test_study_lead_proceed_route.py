@@ -82,6 +82,18 @@ class Repo:
     async def release_job(self, db, sid):
         self.row.job_id = None
 
+    async def set_purpose(self, db, sid, value):
+        self.row.purpose = value
+
+    async def set_dimensionality(self, db, sid, value):
+        self.row.dimensionality = value
+
+    async def set_input_kind(self, db, sid, value):
+        self.row.input_kind = value
+
+    async def set_intake_patches(self, db, sid, value):
+        self.row.intake_patches = value
+
 
 @asynccontextmanager
 async def _db():
@@ -138,6 +150,13 @@ def route(fake_ledger, fake_session, monkeypatch):
     monkeypatch.setattr(chat_card, "get_db", _db)
     monkeypatch.setattr(chat, "_keep_unasked_before", _nothing)
     monkeypatch.setattr(ap, "confirm_pending_approval", _confirm)
+    from tests._geometry_support import source_ref
+
+    from meshpipeline.application import geometry_materializer as GM
+
+    async def uploaded(db, session, owner_id):
+        return source_ref(owner_id="alice", filename="bracket.step")
+    monkeypatch.setattr(GM, "source_ref_for_session", uploaded)         # (the database's row of the upload)
     monkeypatch.setattr(chat, "build_brief", lambda *a, **k: {"card": "the engineer's plan"})
     monkeypatch.setattr(PM, "view", lambda *a, **k: {})
     from meshpipeline.application import shell_check

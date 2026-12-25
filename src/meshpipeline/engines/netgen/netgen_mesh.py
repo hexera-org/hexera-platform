@@ -86,6 +86,16 @@ def welded(tris: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, np.ndarray
     return T[keep], labels[keep], {"merged_corners": int(len(pairs)), "dropped": int((~keep).sum())}
 
 
+def unclosed(ws: Path) -> int:
+    """How many edges of the staged surface do not join exactly two triangles, corners welded as the mesh takes them."""
+    solids = read_solids(ws / "fluid_boundary.stl")
+    tris = np.concatenate(list(solids.values()))
+    T, _labels, _weld = welded(tris, np.zeros(len(tris), dtype=np.int64))
+    _u, idx = np.unique(T.reshape(-1, 3), axis=0, return_inverse=True)
+    F = np.sort(idx.reshape(-1, 3)[:, [[0, 1], [1, 2], [2, 0]]].reshape(-1, 2), axis=1)
+    return int((np.unique(F, axis=0, return_counts=True)[1] != 2).sum())
+
+
 def write_plain_stl(path: Path, tris: np.ndarray) -> None:
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("solid fluid\n")

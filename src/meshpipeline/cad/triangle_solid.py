@@ -53,8 +53,10 @@ MAX_SOLID_TRIANGLES = 250_000
 MEND_SHARE = 0.02
 #: ... and when there are no more than this many of them
 MAX_MEND_HOLES = 64
-#: corners closer than this share of the diagonal are one corner
+#: corners on an open rim closer than this share of the diagonal are one corner (escalated by tens while it closes
+#: more rims, up to WELD_MAX_SHARE: research.md G2, "weld at 1e-6 L, then raise to 1e-4 L")
 WELD_SHARE = 1e-7
+WELD_MAX_SHARE = 1e-4
 
 
 # ------------------------------------------------------------------------------------------------ reading ----
@@ -69,16 +71,85 @@ def read_triangles(path: Path) -> np.ndarray:
 
 
 def weld(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Corners welded (closer than WELD_SHARE of the diagonal) and degenerate triangles dropped: (xyz, faces)."""
+    """Corners welded and degenerate triangles dropped: (xyz, faces). See weld_measured."""
+    xyz, f, _info = weld_measured(tris)
+    return xyz, f
+
+
+def weld_measured(tris: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict]:
+    """Corners welded and degenerate triangles dropped: (xyz, faces, {"cracks_closed": open edges closed by joining
+    rims, "reach": the farthest share of the diagonal a join reached}).
+
+    MEASURED, NEVER BLIND (21 Dec, real files): a weld that rounds every corner to a grid of WELD_SHARE of the diagonal
+    merged the corners of real small triangles in a part that closed exactly (160 open edges made, the part wrapped),
+    and could not close a crack wider than its grid. So: corners at exactly the same spot are one corner (nothing
+    moves); a closed surface stops there. Where edges stay open, only corners ON an open rim are joined to each other,
+    at a distance that escalates from WELD_SHARE of the diagonal by tens up to WELD_MAX_SHARE, never as far as half
+    the shortest edge at either corner (a real small feature is never collapsed); each step (four at most) is kept only when it closes
+    open edges and adds no edge shared by more than two triangles."""
     pts = np.asarray(tris, dtype=float).reshape(-1, 3)
     if not len(pts):
-        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)
+        return np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64), {"cracks_closed": 0, "reach": 0.0}
+    info = {"cracks_closed": 0, "reach": 0.0}
+    xyz, inverse = np.unique(pts, axis=0, return_inverse=True)
+    f = _no_degenerate(np.asarray(inverse, dtype=np.int64).reshape(-1, 3))
+    open_edges, over = edge_use(f)
+    if not open_edges:
+        return xyz, f, info
     span = float(np.linalg.norm(pts.max(axis=0) - pts.min(axis=0))) or 1.0
-    _u, first, inverse = np.unique(np.round(pts / (WELD_SHARE * span)).astype(np.int64), axis=0,
-                                   return_index=True, return_inverse=True)
-    f = np.asarray(inverse, dtype=np.int64).reshape(-1, 3)
-    f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
-    return pts[first], f
+    share = WELD_SHARE
+    while share <= WELD_MAX_SHARE * (1 + 1e-9):
+        got = _join_rims(xyz, f, share * span)
+        if got is not None:
+            g_open, g_over = edge_use(got)
+            if g_open < open_edges and g_over <= over:
+                info["cracks_closed"] += open_edges - g_open
+                info["reach"] = share
+                f, open_edges = got, g_open
+                if not open_edges:
+                    break
+        share *= 10.0
+    used = np.unique(f)
+    remap = np.full(len(xyz), -1, dtype=np.int64)
+    remap[used] = np.arange(len(used))
+    return xyz[used], remap[f], info
+
+
+def _no_degenerate(f: np.ndarray) -> np.ndarray:
+    return f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+
+
+def _join_rims(xyz: np.ndarray, f: np.ndarray, tol: float) -> np.ndarray | None:
+    """The faces with corners on open rims joined to other rim corners within `tol` (and within half the shortest
+    edge at both corners); None when no pair qualifies."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+
+    keys, counts = np.unique(_edge_keys(f), axis=0, return_counts=True)
+    rim = np.unique(keys[counts == 1])
+    if len(rim) < 2:
+        return None
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    ln = np.linalg.norm(xyz[e[:, 0]] - xyz[e[:, 1]], axis=1)
+    shortest = np.full(len(xyz), np.inf)
+    np.minimum.at(shortest, e[:, 0], ln)
+    np.minimum.at(shortest, e[:, 1], ln)
+    pairs = cKDTree(xyz[rim]).query_pairs(tol, output_type="ndarray")
+    if not len(pairs):
+        return None
+    a, b = rim[pairs[:, 0]], rim[pairs[:, 1]]
+    d = np.linalg.norm(xyz[a] - xyz[b], axis=1)
+    ok = d < 0.5 * np.minimum(shortest[a], shortest[b])
+    if not ok.any():
+        return None
+    n = len(xyz)
+    _k, label = connected_components(coo_matrix((np.ones(int(ok.sum())), (a[ok], b[ok])), shape=(n, n)),
+                                     directed=False)
+    # each joined group takes its lowest corner
+    first = np.full(int(label.max()) + 1, n, dtype=np.int64)
+    np.minimum.at(first, label, np.arange(n))
+    return _no_degenerate(first[label][f])
 
 
 def _edge_keys(f: np.ndarray) -> np.ndarray:
@@ -515,13 +586,24 @@ def _stage(ws: Path, rec: dict[str, Any]) -> None:
     from meshpipeline.cad.stl_io import write_stl_binary
 
     surf = ws / SURFACE_FILE
-    xyz, f = weld(read_triangles(surf))
+    xyz, f, welded = weld_measured(read_triangles(surf))
     if len(f) < 4:
         raise ValueError("the surface holds too few triangles to enclose anything")
     diag = float(np.linalg.norm(xyz.max(axis=0) - xyz.min(axis=0)))
     open_edges, over = edge_use(f)
-    rec.update(triangles=int(len(f)), as_uploaded={"open_edges": open_edges, "overused_edges": over})
+    rec.update(triangles=int(len(f)), as_uploaded={"open_edges": open_edges + welded["cracks_closed"],
+                                                   "overused_edges": over})
     words = rec["words"]
+    if welded["cracks_closed"]:
+        # the surface every reader after this reads (the engineer's gmsh too) is the welded one, said once
+        rec["welded"] = {"cracks_closed": welded["cracks_closed"],
+                         "reach_mm": round(welded["reach"] * diag * 1000.0, 6)}
+        words.append(f"Your triangle file had {welded['cracks_closed']} open edge(s) where corners missed each other "
+                     f"by at most {rec['welded']['reach_mm']:g} mm; they were joined so the surface closes.")
+    if welded["cracks_closed"] and not (open_edges or over):
+        if not (ws / UPLOADED_STL).exists():
+            surf.replace(ws / UPLOADED_STL)
+        write_stl_binary(surf, xyz[f])
     if open_edges or over:
         mended = mend_holes(xyz, f, diag=diag) if not over else None
         if mended is not None and edge_use(mended[1]) == (0, 0):

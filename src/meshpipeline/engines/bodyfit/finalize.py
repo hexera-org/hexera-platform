@@ -178,6 +178,7 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     # (engines/layer_census.py), so its manifest reports coverage the way snappy's does
     # (the native step counts them where the mesh was built; counted against another target - a
     # payload without the request - they are counted again here, against the user's)
+    from meshpipeline.engines.layer_census import SPREAD
     try:
         _again = (q.get("layer_coverage_source") in ("census", "unmeasured")
                   and q.get("layers_requested") != requested_layers_for(ws)[0])
@@ -189,8 +190,9 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
                        "layer_first_planned_m", "layer_area_at_plan_pct", "layer_coverage_at_plan_pct",
                        "layer_first_cell_m", "layer_first_vs_plan", "layer_area_first_at_plan_pct",
                        "layer_area_under_jump_pct", "layer_next_over_first", "layer_census_detail",
-                       "layer_figures", "layer_area_full_at_plan_pct", "layer_first_layer_m",
-                       "layer_first_layer_p10_m", "layer_first_layer_p90_m", "layer_first_layer_area_pct"):
+                       "layer_figures", "layer_area_full_at_plan_pct",
+                       "layer_first_layer_area_pct",
+                       *(n + k for n in ("layer_first_layer", "layer_stack") for _s, k in SPREAD)):
                 q.pop(_k, None)
             q.update(census_quality(ws, intake_patches))
     except Exception:
@@ -288,23 +290,8 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             body_bbox = (_bi["bbox_min"], _bi["bbox_max"])
     except Exception:
         logger.exception("Executor: body bbox read failed (non-fatal)")
-    patch_types = {p.get("name"): p.get("type")
-                   for p in (intake_patches or []) if p.get("name")}
-    if not patch_types and internal_flow:
-        # internal flow: derive roles from the (deterministic) patch NAMES, not an external-aero
-        # index fallback - that mislabels inlet→wall and calls the wall 'farfield' (there is no
-        # farfield inside a cavity), corrupting the reviewer's + contract's view of the boundary.
-        def _role(n: str) -> str:
-            ln = n.lower()
-            if "inlet" in ln:
-                return "inlet"
-            if "outlet" in ln:
-                return "outlet"
-            return "wall"
-        patch_types = {n: _role(n) for n in patch_entities.keys()}
-    elif not patch_types:
-        patch_types = {n: ("wall" if i == 0 else "farfield")
-                       for i, n in enumerate(patch_entities.keys())}
+    from meshpipeline.engines.boundary_types import roles_of
+    patch_types = roles_of(ws, engine, patch_entities, intake_patches, internal=internal_flow)
     # SURFACE-CAPTURE ANCHOR - the OBJECTIVE 'surface capture' number (a vision reviewer
     # cannot read snap quality from a render; it confabulates 'good' from face counts or
     # 'staircased' from a blur). The ENGINE DECLARES which surfaces to compare - its snapped

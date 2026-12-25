@@ -10,7 +10,7 @@ import os
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import meshpipeline.agents.reviewer.settings as rcfg
 from meshpipeline.agents.reviewer.context import build_review_prompt
@@ -872,7 +872,8 @@ def is_blank_picture(image_b64: str) -> bool:
         from PIL import Image
         im = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
         im.load()
-        lo, hi = im.convert("L").getextrema()
+        # a single-band ("L") image's extrema are one (min, max) pair, never the per-band tuple of tuples
+        lo, hi = cast("tuple[float, float]", im.convert("L").getextrema())
         return int(hi) - int(lo) <= BLANK_SPREAD
     except Exception:  # noqa: BLE001 - not an image we can read: kept
         return False
@@ -885,7 +886,7 @@ def compact_picture(image_b64: str) -> str:
     import io
     try:
         from PIL import Image
-        im = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
+        im: Image.Image = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
         im.load()
         im = im.convert("RGB")
         out = ""
@@ -918,7 +919,7 @@ def compact_user_picture(image_b64: str) -> str:
         return image_b64
     try:
         from PIL import Image
-        im = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
+        im: Image.Image = Image.open(io.BytesIO(base64.b64decode(image_b64, validate=True)))
         im.load()
         im = im.convert("RGBA")
         out = ""
@@ -930,6 +931,14 @@ def compact_user_picture(image_b64: str) -> str:
             out = base64.b64encode(buf.getvalue()).decode()
             if len(out) <= PAGE_PICTURE_MAX_B64:
                 break
+        if out and len(out) >= len(image_b64):
+            # a small or flat picture (a few colours, large plain areas) is smaller LOSSLESS than lossy: still a WebP
+            # with its alpha, as the page expects, rather than the original's format
+            small = im.copy()
+            small.thumbnail((PAGE_PICTURE_PX, PAGE_PICTURE_PX))
+            buf = io.BytesIO()
+            small.save(buf, "WEBP", lossless=True, method=4)
+            out = base64.b64encode(buf.getvalue()).decode()
         return out if out and len(out) < len(image_b64) else image_b64
     except Exception:  # noqa: BLE001 - not an image we can read: sent as it came
         return image_b64

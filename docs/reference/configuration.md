@@ -217,7 +217,9 @@ The pool is per process, so the fleet's peak demand is a fan-out sum, not a sing
 | Key | Default | Notes |
 |---|---|---|
 | `REDIS_URL` | `redis://localhost:6379/0` | the stack overrides this to `redis:6379` |
-| `REDIS_PASSWORD` | *(blank)* | **Secret.** Set in production and use a credentialed URL |
+| `REDIS_PASSWORD` | *(blank)* | **Secret.** The AUTH password; hosted, injected from Secret Manager and never put in `REDIS_URL` |
+| `REDIS_TLS` | `false` | Dial `rediss://`, verified against `REDIS_TLS_CA_CERT_FILE` (Memorystore in-transit encryption, port 6378) |
+| `REDIS_TLS_CA_CERT_FILE` | *(blank)* | PEM of the instance's server CA; required when `REDIS_TLS` is true |
 
 ### Object storage
 
@@ -320,6 +322,12 @@ are worth stating because they are easy to assume wrongly:
 - **The socket itself is not HTTP traffic.** The limiter returns immediately for any connection
   that is not an HTTP request, so a long-lived stream is never charged per message and cannot be
   throttled mid-session. Session length is bounded by `WS_MAX_SESSION_SECONDS` instead.
+- **Sign-in is limited per end user, not per console.** `POST /auth/session` is always called by
+  the console's server, so it is counted at `RATE_LIMIT_AUTH_PER_MINUTE` against the address the
+  console forwards for its caller (`x-hexera-client-ip`, believed only alongside the service key).
+  It fails closed: when the limiter's store errors, sign-in answers 503 rather than going
+  unthrottled. Other routes fail open. Buckets are checked narrowest first, so a request refused by
+  its own bucket never spends the shared ceilings.
 
 Exempt from the limit: `/health`, `/readyz`, `/metrics`, and the `/static` and `/ui` asset trees.
 Matching is by path segment, so `/ui/app.js` is exempt and `/uifoo` is not.
@@ -704,7 +712,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (373 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (388 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -758,7 +766,10 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `POSTGRES_PORT` | template | app |  |
 | `POSTGRES_USER` | template | app |  |
 | `REDIS_KEY_PREFIX` | template | app |  |
-| `REDIS_PASSWORD` | template | compose | yes |
+| `REDIS_PASSWORD` | template | app | yes |
+| `REDIS_TLS` | template | app |  |
+| `REDIS_TLS_CA_CERT_FILE` | template | app |  |
+| `REDIS_TLS_CHECK_HOSTNAME` | internal | app |  |
 | `REDIS_URL` | template | app |  |
 | `MINIO_ACCESS_KEY` | template | app |  |
 | `MINIO_BUCKET` | template | app |  |
@@ -850,7 +861,16 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `CAD_REPAIR_V4_K_PROPOSE` | internal | app |  |
 | `CAD_REPAIR_V4_RECIPES` | internal | app |  |
 | `CAD_REPAIR_V4_RECIPES_URI` | internal | app |  |
+| `CRS_AGENT` | internal | app |  |
+| `CRS_EVENT_LOG` | internal | app |  |
+| `CRS_EVENT_STDOUT` | internal | app |  |
+| `CRS_FALLBACK` | internal | app |  |
+| `CRS_FILE_USD_CAP` | internal | app |  |
+| `CRS_FILE_WALL_S` | internal | app |  |
+| `CRS_FORCE_FAIL` | internal | app |  |
+| `CRS_HEARTBEAT_S` | internal | app |  |
 | `CRS_PANEL_DIAGNOSTICS` | internal | app |  |
+| `CRS_SEARCH_WALL_S` | internal | app |  |
 | `CRS_TARGET_MESHER` | internal | app |  |
 | `CRS_V4_EARLY_STOP` | internal | app |  |
 | `CRS_V4_PANEL_THREADS` | internal | app |  |
@@ -868,6 +888,7 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `CRS_V5_SEARCH_WALL_S` | internal | app |  |
 | `CRS_V5_SHARD` | internal | app |  |
 | `CRS_V5_VM` | internal | app |  |
+| `CRS_VERDICT_CACHE_URI` | internal | app |  |
 | `HEXERA_TEST_KERNEL_FNS` | internal | app |  |
 | `PYTEST_CURRENT_TEST` | external | app |  |
 | `CELERY_WORKER_CONCURRENCY` | template | compose |  |
@@ -907,6 +928,7 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `WORKSPACE_BASE` | template | app |  |
 | `EVENT_LOG_TTL_SECONDS` | template | app |  |
 | `RATE_LIMIT_ADDRESS_CEILING_PER_MINUTE` | template | app |  |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | template | app |  |
 | `RATE_LIMIT_GLOBAL_PER_MINUTE` | template | app |  |
 | `RATE_LIMIT_PER_MINUTE` | template | app |  |
 | `RATE_LIMIT_TRUSTED_PROXY_HOPS` | template | app |  |
@@ -931,6 +953,7 @@ Every supported setting (373 entries). `template` settings are the ones `.env.ex
 | `MESH_SCRIPT_SCAN_ENABLED` | template | app |  |
 | `RUN_PYTHON_REQUIRE_SANDBOX` | template | app |  |
 | `SOLVABILITY_GATE_ENABLED` | template | app |  |
+| `OPUS_PICTURES` | template | app |  |
 | `SHELL_AI_FIX` | template | app |  |
 | `SHELL_AI_FIX_MAX_CALLS` | template | app |  |
 | `SHELL_AI_FIX_MAX_SECONDS` | template | app |  |

@@ -53,7 +53,7 @@ def test_opus_reads_and_says_no_mark_and_the_chat_answer_carries_none():
     from meshpipeline.api.v1 import chat
     from meshpipeline.application import engineer_chat as EC
     talk = inspect.getsource(EC._talk)
-    assert "words = without_lead(text).strip() or FIRST_ASK" in talk
+    assert "words = without_lead(text).strip()" in talk and 'ctx["pressed"], words = words or unworded(' in talk
     assert "reply = without_lead(" in talk and "on_reply(without_lead(text)" in talk
     assert "out.reply = without_lead(out.reply)" in inspect.getsource(chat.chat_message)
 
@@ -136,7 +136,9 @@ async def test_the_press_on_a_change_card_carries_the_run_it_changes(monkeypatch
                         AsyncMock(return_value=SimpleNamespace(ok=True, job_id="new-job", message="Started.")))
     ask = CP._Ask(session_id=SID, owner_id="alice", organization_id="", plan="", session_repo=None,
                   db_factory=None, send_change=None)
-    got = await CP._start_plan(ask, session, {"kind": "plan", "data": data})
+    got = await CP._start_plan(ask, session, {"kind": "plan", "data": data, "form": None, "part": {
+        "analysis": "external_cfd", "unit": "mm", "scale_to_m": 0.001, "stage": {"flow": "external",
+                                                                                "size_mm": [10, 20, 30]}}})
     assert got["job_id"] == "new-job" and got.get("change_of") == want
 
 

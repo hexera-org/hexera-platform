@@ -169,7 +169,7 @@ def region(case: Path, mark: Mapping, m: dict, cc: np.ndarray, size: np.ndarray)
 
 
 def _stats(fig: dict, sel: np.ndarray) -> dict:
-    out = {"cells": int(sel.sum())}
+    out: dict[str, Any] = {"cells": int(sel.sum())}
     for k in REPORTED:
         v = np.asarray(fig.get(k))[sel] if fig.get(k) is not None else np.zeros(0)
         v = v[np.isfinite(v)]
@@ -441,16 +441,17 @@ def smooth(sm: dict, at: np.ndarray, free: np.ndarray, metric: str) -> np.ndarra
         while todo:
             # a batch of points changing no cell in common: each cell's change is one point's doing
             taken = np.zeros(int(sm["n_cells"]), bool)
-            batch, rest = [], []
+            picked: list = []
+            rest: list = []
             for p in todo:
                 cs = aff[int(p)]
                 if taken[cs].any():
                     rest.append(p)
                 else:
                     taken[cs] = True
-                    batch.append(p)
+                    picked.append(p)
             todo = rest
-            batch = np.asarray(batch, np.int64)
+            batch = np.asarray(picked, np.int64)
             _v, cc = CM.volumes_and_centres({**sm, "points": P})
             target = np.array([cc[cells_of[first[p]: first[p + 1]]].mean(axis=0) for p in batch])
             before = np.array([bad[aff_at[int(p)]].max() for p in batch])
@@ -568,7 +569,8 @@ def _layers(case: Path, sel: np.ndarray, m: dict, cc: np.ndarray, ask: Mapping, 
         return {"kept": False, "why": "the wall there already has that many layers or more; layers are not removed "
                                       "from the built mesh"}
     k_done = min(k, MAX_SPLITS)
-    before = {"first_layer_m": _first_layer(case, m, cc, sel, walls), "layers": None, "cells": int(sel.sum())}
+    before: dict[str, Any] = {"first_layer_m": _first_layer(case, m, cc, sel, walls), "layers": None,
+                              "cells": int(sel.sum())}
     ok0, failed0 = _checks(case, bashrc)
     tmp = _scratch(case)
     try:
@@ -592,7 +594,7 @@ def _layers(case: Path, sel: np.ndarray, m: dict, cc: np.ndarray, ask: Mapping, 
             return {"kept": False, "why": "the extra layers there failed a check the mesh passed", "before": before}
         # the walls as the split mesh numbers its faces (the split moves every patch's first face)
         walls2 = [b for b in _boundary(tmp) if b["type"] == "wall"]
-        after = {"first_layer_m": _first_layer(tmp, cur_m, cc_cur, cur_sel, walls2),
+        after: dict[str, Any] = {"first_layer_m": _first_layer(tmp, cur_m, cc_cur, cur_sel, walls2),
                  "layers": None, "cells": int(cur_sel.sum())}
         if (ask.get("first_mm") or ask.get("first_factor")) and not (
                 before.get("first_layer_m") and after.get("first_layer_m")

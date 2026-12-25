@@ -133,6 +133,7 @@ class StagedInternal:
     wall: str
     seed: np.ndarray
     facts: dict = field(default_factory=dict)
+    is_lid: np.ndarray | None = None  # which faces are lids
 
 
 # ------------------------------------------------------------------------------ entry points ----
@@ -478,15 +479,16 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
                               "inputs": {"pieces": int(pieces.max()) + 1, "kept": int(len(chosen))},
                               "words": "the fluid's side of the surface was read off the map: the pieces that line the passage."})
     if conflict:
-        where = _leak_words(mesh, lidded, imap)
+        where, at, gap = _way_out(mesh, lidded, imap)
+        shut = [] if at else _lid_triangles(mesh, lidded)
         if where.startswith(":"):
-            raise InternalSurfaceError(
+            raise _placed(InternalSurfaceError(
                 "the fluid cannot be closed off from this surface" + where + ". The openings on the "
-                "picture are not the problem.")
-        raise InternalSurfaceError(
+                "picture are not the problem."), at, gap, shut)
+        raise _placed(InternalSurfaceError(
             "the openings confirmed on the picture do not close the fluid in: the passage reaches the "
             f"outside of the part some other way{where}. Add the missing opening on the picture (or mark it "
-            "as not an opening so it is sealed).")
+            "as not an opening so it is sealed)."), at, gap, shut)
     lids = {id(o): _lid_for(mesh, o) for o in lidded}
     V, F, L, is_lid, lid_report, sealed = _assemble(mesh, pieces, chosen, lidded, caps, wall, lids)
     F = _orient(V, F)
@@ -629,7 +631,7 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
                           "words": "; ".join(left_as_wall.values())})
     facts["decisions"] = decisions
     return StagedInternal(verts=V, faces=F, labels=L.tolist(), ports=matched, wall=wall, seed=seed,
-                          facts=facts)
+                          facts=facts, is_lid=is_lid)
 
 
 def _close_leaks(mesh, closing, up_to: float, V, F, L, is_lid, wall: str, openings: list[_Opening], *,
@@ -780,11 +782,29 @@ def _map_deepest(imap, matched: dict, fluid_body: bool):
     return passages[0].deepest
 
 
-def _leak_words(mesh, lidded: list[_Opening], imap) -> str:
-    """Where the passage reaches the outside, about, for the refusal: the mouth of the map's largest
-    passage that no lid closes, else nothing (the words stay as they were)."""
+def _lid_triangles(mesh, lidded: list[_Opening]) -> list[tuple[_Opening, np.ndarray]]:
+    """Every lid as triangles of its own, with the opening it closes."""
+    out = []
+    for o in lidded:
+        extra, lt, _info = _lid_for(mesh, o)
+        loop = o.loop if o.inner is None else np.r_[o.loop, o.inner.loop]
+        P = np.vstack([mesh.verts[loop], extra]) if len(extra) else mesh.verts[loop]
+        out.append((o, P[np.asarray(lt, dtype=np.int64)]))
+    return out
+
+
+def _placed(exc: InternalSurfaceError, at: list[float] | None, gap: float | None, lids: list) -> InternalSurfaceError:
+    """The refusal carrying where the fluid gets out (mm) and, when that is not known, the lids it was tried with, for
+    whoever settles it (cad/openings_test)."""
+    exc.at_mm, exc.gap_mm, exc.lids = at, gap, lids  # type: ignore[attr-defined]
+    return exc
+
+
+def _way_out(mesh, lidded: list[_Opening], imap) -> tuple[str, list[float] | None, float | None]:
+    """Where the passage reaches the outside, about, for the refusal, its place and its width (mm): the mouth of the
+    map's largest passage that no lid closes, else nothing (the words stay as they were)."""
     if imap is None:
-        return ""
+        return "", None, None
     lidded_keys = {o.key() for o in lidded}
     for p in imap.passages():
         for mid in p.mouths:
@@ -793,7 +813,8 @@ def _leak_words(mesh, lidded: list[_Opening], imap) -> str:
                                normal=np.asarray(m.normal, dtype=float), area=float(m.area))
             if frozenset(np.asarray(m.vidx).tolist()) not in lidded_keys and not _same_opening(seen_as, lidded):
                 c = m.centroid * 1000.0
-                return f" (an opening near ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}) mm, {m.diameter * 1000:.3g} mm across, is not closed)"
+                return (f" (an opening near ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}) mm, {m.diameter * 1000:.3g} mm "
+                        "across, is not closed)", [round(float(v), 3) for v in c], round(m.diameter * 1000.0, 3))
     # NO MOUTH LEFT OPEN: the surface passes through itself - shells that overlap inside the part's
     # material, never joined into one solid - so its inside and outside meet on faces in the metal
     inside = imap.faces_inside_material(mesh)
@@ -801,8 +822,9 @@ def _leak_words(mesh, lidded: list[_Opening], imap) -> str:
         c = (mesh.centre[inside] * mesh.area[inside, None]).sum(axis=0) / float(mesh.area[inside].sum()) * 1000.0
         return (f": the surface passes through itself - {int(inside.sum())} of its faces lie inside the part's own "
                 f"material, about ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}) mm - so the shells that overlap there need "
-                "joining into one closed solid (a CAD repair) before the fluid can be closed off")
-    return ""
+                "joining into one closed solid (a CAD repair) before the fluid can be closed off",
+                [round(float(v), 3) for v in c], None)
+    return "", None, None
 
 
 def write_staged(staged: StagedInternal, out_dir: Path) -> dict:

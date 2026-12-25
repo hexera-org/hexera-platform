@@ -43,7 +43,7 @@ def _sides(v) -> tuple[float, float, float] | None:
         s = tuple(abs(float(x)) for x in v)
     except (TypeError, ValueError):
         return None
-    return s if len(s) == 3 and max(s) > 0 else None  # type: ignore[return-value]
+    return s if len(s) == 3 and max(s) > 0 else None
 
 
 def mm_words(sides) -> str:
@@ -106,19 +106,23 @@ def judge(confirmed_mm, measured_mm, *, inside: bool = False) -> SizeVerdict:
     if c is None or m is None:
         return SizeVerdict("unmeasured", tuple(c or ()), tuple(m or ()))
     ratio = max(m) / max(c)
-    out = {"confirmed_mm": c, "measured_mm": tuple(round(v, 6) for v in m), "ratio": ratio}
+    measured = tuple(round(v, 6) for v in m)
+
+    def verdict(status: str, factor: float | None = None) -> SizeVerdict:
+        return SizeVerdict(status, confirmed_mm=c, measured_mm=measured, ratio=ratio, factor=factor)
+
     if MATCH_BAND[0] <= ratio <= MATCH_BAND[1]:
-        return SizeVerdict("match", **out)
+        return verdict("match")
     f = plain_factor(ratio)
     if inside and ratio < 1.0:
         if f is not None and 1.0 / f >= INSIDE_MIN_FACTOR:
-            return SizeVerdict("unit_factor", factor=f, **out)
-        return SizeVerdict("match", **out)
+            return verdict("unit_factor", factor=f)
+        return verdict("match")
     if f is not None:
-        return SizeVerdict("unit_factor", factor=f, **out)
+        return verdict("unit_factor", factor=f)
     if STOP_BAND[0] <= ratio <= STOP_BAND[1]:
-        return SizeVerdict("near", **out)
-    return SizeVerdict("mismatch", **out)
+        return verdict("near")
+    return verdict("mismatch")
 
 
 __all__ = ["FACTOR_TOL", "INSIDE_MIN_FACTOR", "MATCH_BAND", "PLAIN_FACTORS", "RULE", "STOP_BAND", "SizeVerdict",

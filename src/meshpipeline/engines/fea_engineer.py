@@ -9,7 +9,8 @@ import json
 import logging
 import math
 import shutil
-from collections.abc import Mapping
+import time
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -43,19 +44,41 @@ def _notes(state: Mapping | None) -> list[Mapping]:
 #: THE BUILD TURN A CARD'S PROCEED STARTED, with no words typed since the plan: told to Opus as what the user did
 #: (engineer/session.turn `pressed`), never as their words
 PRESSED_TOLD = "The user pressed Proceed on the plan card: build the plan you told them."
+#: A PART OPUS'S RUN COULD NOT READ (its size, or neither its solid nor its surface): said as a plain fact - no guessed
+#: cause or remedy (lead decision 4, wave 13)
+UNREADABLE = "Hexera could not read this file's geometry, so no mesh was made."
+#: THE CHANGE RUN OF MESSAGES SENT DURING THE RUN IT CHANGES (drive_with `followup`): told as the turn's first fact,
+#: the run's own facts after it (never replaced by it)
+FOLLOWUP_TOLD = "The change run for the messages sent during the last run: build them now."
+#: THE BUILD TURN OF A RUN WITH NO CHAT RECORD: the kind's first words are told to Opus as the run's job (a fact of a
+#: turn nobody typed), never as the user's words (wave 12 decision 1)
+NO_CHAT_TOLD = "This run has no conversation on record; nobody typed anything for it. The run's job: {job}"
 
 
-def build_turn_input(words: str, facts: str, *, chatted: bool, first_words: str) -> tuple[str, str]:
+def build_turn_input(words: str, facts: str, *, chatted: bool, first_words: str,
+                     back: str = "") -> tuple[str, str]:
     """(the user's words, what they did) for a build turn (engineer/session.turn `pressed`). THE CARD'S PROCEED IS A
     PRESS, NOT WORDS (lead decision 1, wave 8): with no words typed since the plan, on a part that was talked about,
     Opus is told the press as a fact of the turn - never kept as the user's words (the quote check's list) or as a
-    user message in the record's chat. The run's `facts` ride on the words, or on the press when there are none. A run
-    nobody talked to (no chat) starts from the kind's first words, as before. Pure."""
+    user message in the record's chat. The run's `facts` (and `back`: a check's refusal handed back to Opus,
+    pipeline/opus_run.handback_words) are code's text, so they are always told in the fact slot - never on the user's
+    words (wave 12 decision 1). A run nobody talked to (no chat record) is told the kind's first words as its job, the
+    same way. Pure."""
     if words:
-        return words + facts, ""
+        return words, (back + facts).strip()
+    if back:
+        return "", back + facts
     if chatted:
         return "", PRESSED_TOLD + facts
-    return first_words + facts, ""
+    return "", NO_CHAT_TOLD.format(job=first_words) + facts
+
+
+def followup_told(facts: str, *, back: str = "") -> str:
+    """What the change run of messages sent during the run it changes is told (drive_with `followup`): FOLLOWUP_TOLD,
+    then the run's own facts and any handed-back refusal - kept after it, never replaced by it (lead decision 3, wave
+    13). Pure."""
+    rest = (back + facts).strip()
+    return FOLLOWUP_TOLD + ("\n" + rest if rest else "")
 
 
 def turn_input(state: Mapping | None, already_said: list[str]) -> tuple[str, list[dict[str, Any]]]:
@@ -296,7 +319,7 @@ def panel_numbers(build: Mapping) -> dict:
 
 
 def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str, floor_check: Mapping | None = None,
-                   panel: Mapping | None = None, named: list[Mapping] | None = None) -> dict:
+                   panel: Mapping | None = None, named: Sequence[Mapping] | None = None) -> dict:
     """The delivered engineer mesh (millimetres) as the gmsh route's files in the workspace, in metres: mesh.msh on
     the CAD's face tags, the decks (mesh.inp, .bdf, .cdb), quality.json with the figures the gates and the result read,
     and gmsh_spec.json. `named`: the faces the user named with a role (named_roles) - each group of that name carries
@@ -529,7 +552,7 @@ def _unv_names(groups: dict[str, dict]) -> dict:
     return {"code_aster_names": cut, "note": note}
 
 
-def _group_roles(groups: Mapping[str, Any], named: list[Mapping] | None) -> dict[str, str]:
+def _group_roles(groups: Mapping[str, Any], named: Sequence[Mapping] | None) -> dict[str, str]:
     """{group: role} of the delivered face groups: the role the user gave that name, else "free" (a group of Opus's own)."""
     roles = {deck_name(n.get("name")): str(n.get("role") or "free") for n in named or [] if isinstance(n, Mapping)}
     return {name: roles.get(name, "free") for name, g in groups.items() if g.get("faces")}
@@ -565,7 +588,7 @@ def named_roles(state: Mapping | None) -> list[dict[str, str]]:
     return out
 
 
-def named_said(named: list[Mapping]) -> str:
+def named_said(named: Sequence[Mapping]) -> str:
     """The line that tells Opus the user's named faces ("" for none): it places them and keeps each as a group."""
     if not named:
         return ""
@@ -586,7 +609,7 @@ def named_said(named: list[Mapping]) -> str:
 GROUP_PLACES = ("faces", "parts", "edges", "holes")
 
 
-def with_named_check(check: Any, named: list[Mapping]) -> Any:
+def with_named_check(check: Any, named: Sequence[Mapping]) -> Any:
     """The build's final check with the named groups' rows added (named_misses on its commands and what it made): the
     check itself when nothing was named. One wrapper for every run that names faces - a single run, a study or family
     worker (application/study_workers)."""
@@ -599,7 +622,7 @@ def with_named_check(check: Any, named: list[Mapping]) -> Any:
     return checked
 
 
-def named_misses(named: list[Mapping], controls: list[Mapping], applied: list[Mapping] | None = None) -> list[dict]:
+def named_misses(named: Sequence[Mapping], controls: list[Mapping], applied: list[Mapping] | None = None) -> list[dict]:
     """The final check's rows for a build that lacks a group the user named: one per name with no set_group on a place
     (faces, parts, edges, holes) under it - and, when the build says which groups it made (its applied rows), none of
     them made. [] when every one is there."""
@@ -643,7 +666,7 @@ def build_growth(controls: list[dict]) -> float:
     (engineer/gmsh_sizes.DEFAULT_GROWTH) - as engineer/gmsh_sizes reads it."""
     from meshpipeline.engineer.gmsh_sizes import DEFAULT_GROWTH
 
-    rates = [c.get("rate") for c in controls if c.get("op") == "growth"]
+    rates: list[Any] = [c.get("rate") for c in controls if c.get("op") == "growth"]   # (JSON: float() checked below)
     try:
         return float(rates[-1]) if rates else DEFAULT_GROWTH
     except (TypeError, ValueError):
@@ -828,8 +851,8 @@ class EngineerJob:
     #: the faces the user named with a role (named_roles; drive_with sets them for the run)
     named: list[dict[str, str]] = []
     no_part = ("The part's solid did not reach the mesher, so no mesh was made. Please upload the file again.")
-    unreadable = ("gmsh could not read this part, so no mesh was made. Re-exporting it from your CAD tool as STEP "
-                  "usually fixes this.")
+    #: a plain fact, with no guessed cause or remedy (lead decision 4, wave 13)
+    unreadable = UNREADABLE
     #: AN OPEN TRIANGLE FILE IS OPUS'S TO TELL AND SETTLE (end_to_end R2, wave 10 decision 5; as InternalCfdJob's fluid
     #: not found): a triangle file that could be neither closed nor wrapped (cad/triangle_solid) is read as its surface,
     #: the reason is a turn fact, and every build says it - never a stop in fixed words before Opus is asked
@@ -1043,13 +1066,23 @@ def _build_box(publish: ExecutionEventPublisher, here: Path, kind: Any, session:
         except Exception:  # noqa: BLE001 - a line not said is a line not said
             logger.info("engineer: the run box's meshing line was not said", exc_info=True)
         seen: dict[str, Any] = {}
-        with mesh_progress.relayed(publish, here / "builds" / bid, n, unit=unit):
+        # THE BUILD'S OWN STEPS AND TIMES, kept with it (UI brief item 4, the pipeline canvas): what the mesher reported,
+        # each with its wall-clock start and end, and the build's own start and end on the same clock
+        timeline = mesh_progress.Timeline()
+        started = time.time()
+        with mesh_progress.relayed(publish, here / "builds" / bid, n, unit=unit, timeline=timeline):
             try:
                 yield seen
             finally:
                 # (the mesher's last steps go out before the mesh is said built)
                 await asyncio.to_thread(mesh_progress.settle)
         res = seen.get("result")
+        if res is not None:
+            try:
+                res.started_at, res.ended_at = round(started, 3), round(time.time(), 3)
+                res.steps = timeline.close()
+            except Exception:  # noqa: BLE001 - a result that takes no times keeps none
+                logger.info("engineer: the build's times were not kept", exc_info=True)
         cells = int(getattr(res, "elements", 0) or 0) if res is not None and getattr(res, "ok", False) else None
         try:
             meshed = getattr(publish, "ameshed", None)
@@ -1182,8 +1215,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     # A CHECK AFTER THE BUILD REFUSED OPUS'S LAST MESH (pipeline/graph.node_engineer_refused): Opus reads what it
     # measured and decides - fix and deliver, deliver its best and say why, or ask the user
     from meshpipeline.pipeline.opus_run import handback_words
-    if back := handback_words(state):
-        words = f"{words}\n{back}" if words else back
+    back = handback_words(state)
     facts = ""
     if named and session.s.get("named_told") != named:
         facts += named_said(named)
@@ -1198,7 +1230,15 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     if renamed:
         facts += ("\n[The part was read again for the run; these face / edge numbers changed and your commands "
                   "were renamed to match: " + ", ".join(f"{a} -> {b}" for a, b in renamed.items()) + "]")
-    words, pressed = build_turn_input(words, facts, chatted=bool(session.s.get("chat")), first_words=kind.first_words)
+    if sid:
+        # PROCEED BUILDS THE SAVED CARD (Areen, 21 Dec): a Save no talk turn has taken into the record yet is taken now,
+        # before the first build, and told in this turn's facts (application/card_form)
+        from meshpipeline.application import card_form as CF
+        taken = await asyncio.to_thread(lambda: CF.take(session, sid, renamed=renamed, for_next_turn=False))
+        if taken:
+            facts += "\n[" + " ".join(taken) + "]"
+    words, pressed = build_turn_input(words, facts, chatted=bool(session.s.get("chat")), first_words=kind.first_words,
+                                      back=back)
     quoted = [w for w in words.splitlines() if w]
     first = [True]
 
@@ -1276,18 +1316,23 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             session.followup_from = ("delivered" if delivered else
                                      "earlier" if session.s.get("delivered") else "scratch")
             picks = picks + [p for n in followup for p in n.get("picks") or [] if isinstance(p, dict)]
-            # (their messages are the turn's input, `notes`; the start itself is told, never kept as words of theirs)
-            words, pressed = "", "The change run for the messages sent during the last run: build them now."
+            # (their messages are the turn's input, `notes`; the start itself is told, never kept as words of theirs -
+            # and the run's facts stay told after it: lead decision 3, wave 13)
+            words, pressed = "", followup_told(facts, back=back)
     try:
         out = await session.turn(words, picks=picks, notes=followup or None, pressed=pressed)
     except Exception as exc:  # noqa: BLE001
         logger.warning("%s engineer: the turn failed", kind.purpose, exc_info=True)
         # NODE-2 (no dead end): a valid build this turn already made is delivered, with what happened said; only a
         # turn that built nothing stops, and then its plan and commands are kept for the next message to build from
-        out = salvage_turn(session)
-        if out is None:
+        salvaged = salvage_turn(session)
+        if salvaged is None:
             return await _stop(FAULT_BEFORE_BUILD, f"the engineer stopped: {type(exc).__name__}")
+        out = salvaged
     keep_for_ledger(workspace, session, out, flow=kind.purpose == "cfd")
+    # THE RUN'S TRACE, complete (the last build's review, the delivery): the pipeline canvas's record of this run
+    from meshpipeline.engineer.build_trace import keep as keep_trace
+    await asyncio.to_thread(keep_trace, session, done=True)
     # (a part the shell route already handed here as a solid, NODE-2, is never handed back: no ping-pong - the session
     # refuses it; a hand-off that still comes is said plainly, R1, never "no mesh could be built")
     if out.handoff and kind.hands_off and (stopped := shell_stopped(s)):
@@ -1500,5 +1545,5 @@ def tell_change(ws: Path, state: Mapping | None, turn: Mapping, build: Mapping) 
 
 
 __all__ = ["ENGINEER_DIR", "ROLE_WORDS", "WORDS_FILE", "carry_over", "deck_name", "drive", "engineer_results",
-           "final_check", "is_engineer_workspace", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
+           "final_check", "followup_told", "is_engineer_workspace", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
            "panel_numbers", "tell_change", "turn_input", "unreviewed_said", "write_delivery", "build_growth"]

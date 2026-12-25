@@ -73,7 +73,7 @@ export function plainOr(text, ownWords) {
 }
 
 /** What a run that skipped repair says, in the lane, the report and the job's repair section. */
-export const SKIPPED_LINE = "Repair skipped at your request; meshing your file as uploaded.";
+export const SKIPPED_LINE = "Repair not used; meshing your file as uploaded.";
 
 /* ---------- the live lane ---------- */
 

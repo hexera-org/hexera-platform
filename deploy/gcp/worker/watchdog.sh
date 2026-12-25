@@ -14,8 +14,9 @@
 # holds still hands itself back first.
 #
 # WHAT IT PUBLISHES. Every pass writes guest attributes under `hexera/` - the image reference each
-# container was started from, docker's health verdict for each, the time of the pass, and how often
-# it has restarted something. create-worker-fleet.sh reads them to prove that a rolled VM is running
+# container was started from, docker's health verdict for each, how many tasks each has in hand (its
+# healthcheck says so), the time of the pass, and how often it has restarted something. The tasks in
+# hand are how a deploy knows a busy worker from one that does not work, and leaves the busy one alone. create-worker-fleet.sh reads them to prove that a rolled VM is running
 # the new digest and is healthy, rather than trusting that a VM made from the new template must be.
 # They need `enable-guest-attributes=TRUE` in the template's metadata; without it the writes are
 # refused and nothing else changes.
@@ -57,7 +58,7 @@ ga_put() {  # <key> <value>
 }
 
 pass() {
-  local entry name label budget state running health image
+  local entry name label budget state running health image held
   for entry in "${CONTAINERS[@]}"; do
     name="${entry%%:*}"; label="${entry#*:}"; budget="${label#*:}"; label="${label%%:*}"
     state="$(docker inspect -f '{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' \
@@ -80,6 +81,10 @@ pass() {
     fi
     ga_put "${label}-image" "${image}"
     ga_put "${label}-health" "${health}"
+    # the last healthcheck's own words; a container that did not say is `unknown`, never 0
+    held="$(docker inspect -f '{{with .State.Health}}{{range .Log}}{{println .Output}}{{end}}{{end}}' "${name}" 2>/dev/null \
+      | sed -n '/^the consumer /h; ${g;p;}' | sed -n 's/.*; holding \([0-9][0-9]*\)$/\1/p')"
+    ga_put "${label}-held" "${held:-unknown}"
   done
   ga_put heartbeat "$(date +%s)"
 }

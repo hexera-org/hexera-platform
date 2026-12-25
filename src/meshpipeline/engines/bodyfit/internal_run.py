@@ -349,8 +349,10 @@ def stage_space(ws: Path, sub: Path, spec: dict, space: dict, weight: float) -> 
     """One space's case in `sub`: its solid (bodyfit_fluid.brep) or its wrapped wall (fluid_boundary.stl), the fluid
     record with its caps alone, the plan's size file and its plan (space_spec). Returns the plan."""
     from meshpipeline.engines.bodyfit import plan as P
-    shutil.rmtree(sub, ignore_errors=True)
-    sub.mkdir(parents=True)
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    if not (SF.driven(spec) and spec.get(SF.RESUME) and (sub / SF.KEPT).is_file()):      # (else its wall is kept)
+        shutil.rmtree(sub, ignore_errors=True)
+    sub.mkdir(parents=True, exist_ok=True)
     names = set(space.get("openings") or [])
     try:
         fl = json.loads((ws / "bodyfit_fluid.json").read_text())
@@ -368,6 +370,20 @@ def stage_space(ws: Path, sub: Path, spec: dict, space: dict, weight: float) -> 
     if spec.get("size_file") and (ws / spec["size_file"]).exists():
         shutil.copyfile(ws / spec["size_file"], sub / spec["size_file"])
     return P.write_spec(sub, space_spec(spec, space, weight))
+
+
+#: a space already meshed on a build that stopped at a spot in another one
+SPACE_DONE = "space_done.json"
+
+
+def _space_on_hand(sub: Path, spec: dict) -> dict | None:
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    if not (SF.driven(spec) and spec.get(SF.RESUME)) or not (sub / "constant" / "polyMesh" / "owner").is_file():
+        return None
+    try:
+        return json.loads((sub / SPACE_DONE).read_text())
+    except (OSError, ValueError):
+        return None
 
 
 def space_not_meshed_words(openings: list[str], why: str) -> str:
@@ -397,11 +413,16 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
     log_lines: list[str] = [f"[bodyfit] {len(spaces)} separate spaces, each meshed on its own and put side by side"]
     subs: list[Path] = []
     failed = ""
+    from meshpipeline.engines.bodyfit import spot_fill as SF
     for k, (sp, w) in enumerate(zip(spaces, weights, strict=True), start=1):
         sub = ws / SPACES_DIR / f"s{k}"
-        sub_spec = stage_space(ws, sub, spec, sp, w)
-        # INT-tmp48: each space's routes run to their end while they progress - no share of a clock per space
-        out = _run_one(sub, sub_spec, bashrc=bashrc, finish=False)
+        out = _space_on_hand(sub, spec)
+        if out is None:
+            sub_spec = stage_space(ws, sub, spec, sp, w)
+            # INT-tmp48: each space's routes run to their end while they progress - no share of a clock per space
+            out = _run_one(sub, sub_spec, bashrc=bashrc, finish=False)
+            if SF.driven(spec) and (out.get("bodyfit") or {}).get("built"):
+                (sub / SPACE_DONE).write_text(json.dumps({"bodyfit": out["bodyfit"]}, default=str))
         rec = out.get("bodyfit") or {}
         pick = rec.get("pick") or {}
         names = [str(n) for n in sp.get("openings") or []]
@@ -412,6 +433,12 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
                     if (rec.get("surface") or {}).get("pieces_dropped") else {})}
         record["spaces"].append(entry)
         record["routes"] += [{**r, "space": k} for r in rec.get("routes") or [] if isinstance(r, dict)]
+        if rec.get("spot"):
+            # (the engineer fixes this one; the spaces made before it are on hand for the build that goes on)
+            record["spot"] = {**rec["spot"], "space": k, "openings": names}
+            record["layer_shapes"], record["kept"] = rec.get("layer_shapes") or [], rec.get("kept") or []
+            failed = f"space {k} ({', '.join(names)}) stopped at the {rec['spot']['kind']}: {rec['spot']['why']}"
+            break
         if out.get("returncode") not in (0, None) or not (sub / "constant" / "polyMesh" / "owner").exists():
             # INT-tmp17: a space that gives no mesh is told and left out; the spaces meshed are delivered (each holds
             # its own inlet and outlet); only when none meshes does the run end on it
@@ -423,7 +450,7 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
         log_lines.append(f"[bodyfit] space {k} ({', '.join(names)}): route {entry['route']}, "
                          f"{entry['cells']} cells")
         subs.append(sub)
-    if not subs:
+    if not subs and not failed:
         failed = "; ".join(f"space {e['space']} ({', '.join(e['openings'])}) gave no mesh: {e['why']}"
                            for e in record.get("spaces_not_meshed") or []) or "no space gave a mesh"
     rc = 1
@@ -483,7 +510,10 @@ def run_spaces(ws: Path, spec: dict, spaces: list[dict], *, bashrc: str) -> dict
             shutil.rmtree(sub / "constant", ignore_errors=True)
     else:
         log_lines.append(f"[bodyfit] {failed}")
-        record["surface"] = {"ok": False, "why": failed}
+        if not record.get("spot"):
+            record["surface"] = {"ok": False, "why": failed}
+        else:
+            record["no_mesh_why"] = failed
     timing["total_s"] = round(time.monotonic() - t0, 1)
     record["timing"] = timing
     (ws / R.REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
@@ -593,6 +623,7 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
     INT-tmp48: the ladder is planned once from counts (ladder_order); each route runs to its end while it progresses
     and gives way only on a stall or a crawl - that route alone fails and the next planned one runs."""
 
+    from meshpipeline.engines.bodyfit import hexcore as HX
     from meshpipeline.engines.bodyfit import plan as P
     from meshpipeline.engines.bodyfit import runner as R
     from meshpipeline.sandbox.safe_exec import describe_native_result
@@ -611,15 +642,20 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
     record["ladder"] = {"rule": LC.RULE_SLICES, "stop_rule": LC.RULE_WATCH, "order": list(ladder_order(spec)),
                         "planned_s": LC.planned_seconds(float(spec.get("estimated_cells") or 0.0),
                                                         IP.first_mesh_rate(threads))}
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    driven, on_hand = SF.driven(spec), SF.kept_wall(ws, spec)
     try:
-        rc_s, surf = _stage(ws, "isurface", threads=threads)
+        rc_s, surf = (0, on_hand) if on_hand is not None else _stage(ws, "isurface", threads=threads)
     except subprocess.TimeoutExpired as exc:
         rc_s, surf = 1, {"ok": False, "why": "the fluid surface " + R._stopped_words(exc),
                          **{k: v for k, v in R.stopped_entry("isurface", exc, 0.0).items()
                             if k in ("stopped", "used_gib", "watch", "words")}}
     record["surface"] = surf
     timing["surface_s"] = surf.get("seconds")
-    if rc_s == 0 and gate_changed_wall(surf):
+    if rc_s == 0 and on_hand is None and (again := R.same_mesh(ws, spec, record, surf)):
+        return again
+    if rc_s == 0 and on_hand is None and not driven and gate_changed_wall(surf):
+        # (Opus drives: a wall no filler can fill stops the fill itself, with its place - not a trial fill before each)
         # CFDREQ-61: a wall the gate pass made finer that no 3D filler can fill goes back to the plan's sizes (147264:
         # HXT, Delaunay and the frontal filler all stopped on the finer wall, the planned one filled)
         rc_s, surf = _undo_gate_if_unfillable(ws, spec, surf, record, threads=threads)
@@ -643,7 +679,17 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
             shutil.rmtree(ws / "constant" / "polyMesh", ignore_errors=True)
         return r
     probe: dict = {}
-    if rc_s == 0:
+    spot_built: dict | None = None
+    if rc_s == 0 and driven:
+        # the engineer drives (spot_fill): the plan's one way, once, and a stop with its place where a step fails
+        spot_built = SF.run(ws, spec, record, route_fn=_route, bashrc=bashrc, threads=threads, log_lines=log_lines,
+                            prepare=lambda: cubes_inside(ws, spec, record, bashrc=bashrc, threads=threads))
+        if spot_built is not None:
+            built = {"route": spot_built["route"], "why": "the plan's own way, with the engineer's fixes"}
+            record["pick"] = {**built, "rule": RULE_ROUTES}
+            shutil.rmtree(ws / HX.CORE_DIR, ignore_errors=True)
+            (ws / HX.JOIN_FILE).unlink(missing_ok=True)
+    elif rc_s == 0:
         # INT-tmp22: the cubes inside the wide passages, behind their switch (one core per run, every iP fill uses it)
         cubes_inside(ws, spec, record, bashrc=bashrc, threads=threads)
         if layers > 0 and str(spec.get("layer_route") or "") == "A":
@@ -686,7 +732,7 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
         cubes_settle(ws, spec, record, picked, pr, bashrc=bashrc, threads=threads)
     else:
         log_lines.append(f"[bodyfit] fluid surface: {surf.get('why') or 'failed'}")
-    if built is None:
+    if built is None and not record.get("spot"):
         # INT-tmp48: every planned route ran (or gave way on a stall, said on its row): the hex core steps aside
         record["ladder"]["stepped_aside"] = True
         log_lines.append("[bodyfit] no planned route built a sound mesh: hex core steps aside")
@@ -697,11 +743,11 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
     rc = 1
     if built is not None and not finish:
         rc = 0
-        chosen = {"iA": a, "iB": b, "iP": pr, "iP1": pr}.get(built["route"])
+        chosen = spot_built or {"iA": a, "iB": b, "iP": pr, "iP1": pr}.get(built["route"])
         record["built"] = {"route": built["route"], "cells": ((chosen or {}).get("quality") or {}).get("cells")}
     elif built is not None:
         rc = 0
-        chosen = {"iA": a, "iB": b, "iP": pr, "iP1": pr}.get(built["route"])
+        chosen = spot_built or {"iA": a, "iB": b, "iP": pr, "iP1": pr}.get(built["route"])
         q = dict((chosen or {}).get("quality") or {})
         t = time.monotonic()
         try:

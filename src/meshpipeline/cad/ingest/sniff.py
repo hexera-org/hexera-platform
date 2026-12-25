@@ -71,7 +71,10 @@ def _zip_kind(path: Path | None) -> str | None:
             if len(zf.infolist()) > MAX_ZIP_ENTRIES:
                 return None
             names = [n.lower() for n in zf.namelist()]
-    except (zipfile.BadZipFile, OSError, ValueError):
+    except Exception:  # noqa: BLE001 - FAIL CLOSED (pen test F-03)
+        # ANY failure to read the directory means "not a zip we recognise", never an exception
+        # out of here: zipfile raises NotImplementedError for an unknown "version needed to
+        # extract", and an exception escaping the sniff let checked_upload keep the file unchecked.
         return None
     if any(n.endswith("3dmodel.model") for n in names) or "[content_types].xml" in names \
             and any(n.startswith("3d/") for n in names):

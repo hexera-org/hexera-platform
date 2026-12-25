@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
-from meshpipeline.engines.fea_engineer import EngineerJob, drive_with
+from meshpipeline.engines.fea_engineer import UNREADABLE, EngineerJob, drive_with
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,10 @@ def route_name(engine: str, state: Mapping | None) -> str | None:
     return name
 
 
+#: the run box's engine row on a run whose card has another mesher than the hex core: why this one
+CARD_LINE = "the mesher on your card; Opus builds it, looks at it and fixes it"
+
+
 def typed_line(engine: str) -> str:
     """The run box's engine row when the user asked for the engine: what it builds, and that it was their choice."""
     return f"Mesh engine: {engine_builds(engine)} - you asked for this mesher; Opus builds it, looks at it and fixes it"
@@ -119,9 +123,12 @@ def not_routed_line(engine: str, state: Mapping | None) -> str:
 
 
 def start_engine(purpose: str, geometry_source: Any, asked: str, engine_source: str, *,
-                 dimensionality: str = "") -> tuple[str, str] | None:
-    """The engine a CFD run on the engineer starts on, with the line the run box says: the hex core, picked for the
-    user - unless the user named another engine themself (engine_source user_direct or dispute). A typed engine wins:
+                 dimensionality: str = "", card: str = "") -> tuple[str, str] | None:
+    """The engine a CFD run on the engineer starts on, with the line the run box says: THE MESHER ON THE CARD the user
+    pressed Proceed on (`card`: card_engine), whoever set it - it is the run's engine from its first step, so the
+    staging, the checks and the files delivered are that mesher's (22 Dec, job a74716fc: Snappy on the card built a
+    good mesh that was then stored by the hex core's file list, and nothing was delivered). With no card (an older
+    dispatch): the hex core, unless the user named another engine themself (engine_source user_direct or dispute):
     the engineer builds with it, round a body or through a part, said as their choice. A typed gmsh is said plainly
     as gmsh's own build, not Opus's (GMSH_TYPED_LINE). A typed engine that cannot mesh this flow (a passage mesher
     round a body, a thermal model's mesher) starts on the hex core, said plainly with why (not_routed_line): no run
@@ -131,6 +138,9 @@ def start_engine(purpose: str, geometry_source: Any, asked: str, engine_source: 
     state = {"purpose": str(purpose or ""), "dimensionality": str(dimensionality or "")}
     if not applies(state):
         return None
+    if card and route_name(card, state) is not None and card != asked:
+        logger.info("cfd engineer: %s is on the card - it builds this run (dispatched as %r)", card, asked)
+        return card, ENGINE_LINE if card == ROUTE_ENGINE else f"Mesh engine: {engine_builds(card)} - {CARD_LINE}"
     if engine_source in ("user_direct", "dispute") and str(asked or "") not in ("", ROUTE_ENGINE):
         if str(asked) == "gmsh":
             return "gmsh", GMSH_TYPED_LINE
@@ -162,6 +172,27 @@ def staged_cad(ws: Path) -> Path | None:
     return f if rec.get("file") and f.is_file() else None
 
 
+def lay_out_cad(ws: Path, state: Mapping | None) -> Path | None:
+    """THE CAD BODY BESIDE THE CASE, WHICHEVER MESHER BUILDS: only the hex core's own staging copies it there, and a run
+    starts on the mesher on the card - so a Snappy run was read from its triangle copy (22 Dec: other faces than the
+    user saw on the card, and silent minutes while gmsh tried to split them). None for a triangle file, or where it
+    cannot be laid out: the surface is read, as before. Never raises."""
+    try:
+        got = staged_cad(ws)
+        if got is not None:
+            return got
+        from meshpipeline.cad.staging import staged_surface
+        from meshpipeline.engines.bodyfit.staging import stage_cad
+        from meshpipeline.pipeline.geometry_state import materialized
+        geometry = materialized(state or {})
+        if geometry is None:
+            return None
+        return stage_cad(geometry.path, ws, staged_surface(geometry, Path(ws) / "input.stl").consumed)
+    except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the staged surface is read instead
+        logger.warning("cfd engineer: the CAD was not laid out beside the case - its surface is read", exc_info=True)
+        return None
+
+
 def staged_body(ws: Path) -> Path | None:
     """What the engineer reads of the staged part: its CAD body, else - a triangle file (STL, OBJ, GLB, 3DM, staged as
     one metre surface) - that surface. None with neither."""
@@ -183,16 +214,48 @@ def staged_to_metres(ws: Path) -> float:
     return k if k > 0 else 1.0
 
 
+#: checkMesh's own bars for the checks that are SAID, never gated (its skewness bar 4, its severe non-orthogonality 70
+#: degrees): a mesh whose only failed checks are these is valid - its fatal faults are engines/checkmesh_validity's
+SAID_SKEWNESS, SAID_NON_ORTHO = 4.0, 70.0
+#: checkMesh's failed-check lines that are said, never gated (the words it uses for skewness, non-orthogonality and
+#: aspect ratio; its fatal classes are read separately into the quality record's `fatal`)
+SAID_WORDS = ("skew", "non-orthogonal", "aspect ratio")
+
+
 def final_check(rec: Mapping, facts: Mapping) -> list[dict]:
     """The CFD gating bar on a built case, inside the engineer's loop: no fatal checkMesh fault (the platform's own
-    gating criterion, engines/openfoam_criteria.FATAL_TOPOLOGY). Non-orthogonality and skewness are said, not gated."""
+    gating criterion, engines/openfoam_criteria.FATAL_TOPOLOGY). Non-orthogonality and skewness are said, not gated:
+    checkMesh's "Failed n mesh checks" (mesh_ok false) gates only when something other than them failed (the nine-body assembly, mesh
+    hunt 21 Dec: a valid snappyHexMesh build, no fatal fault, 3-5 boundary faces at skewness 7 past checkMesh's 4, was
+    called "checkMesh faults: 1" and could never pass)."""
     q = dict(facts.get("quality") or {})
     misses: list[dict] = []
     if int(q.get("inverted") or 0):
         misses.append({"what": "checkMesh faults", "measured": int(q["inverted"]), "floor": 0, "op": "=="})
-    elif q.get("mesh_ok") is False:
+    elif q.get("mesh_ok") is False and not _only_said(q):
         misses.append({"what": "checkMesh faults", "measured": 1, "floor": 0, "op": "=="})
+    from meshpipeline.pipeline.engine_fallback import SOLVER_HARD_NON_ORTHO
+    worst = q.get("max_non_ortho")
+    if isinstance(worst, (int, float)) and worst > SOLVER_HARD_NON_ORTHO:
+        # the platform verdict's own solver-safe row (engines/verdict_limits.gating_rows, LAD-cfd-11): gated there,
+        # so gated here - the engineer's bar is the platform's, no looser and no stricter
+        misses.append({"what": "non-orthogonality the solver can run", "measured": float(worst),
+                       "floor": SOLVER_HARD_NON_ORTHO, "op": "<="})
     return misses
+
+
+def _only_said(q: Mapping) -> bool:
+    """Whether a mesh checkMesh failed, with no fatal fault, failed only on what is said (skewness, non-orthogonality,
+    aspect ratio): its failed-check lines when the record has them, else its measured skewness or non-orthogonality
+    past checkMesh's own bar. Unknown is gated."""
+    lines = [str(x).lower() for x in q.get("checkmesh_failed") or []]
+    if lines:
+        return all(any(w in ln for w in SAID_WORDS) for ln in lines)
+    try:
+        return (float(q.get("max_skewness") or 0.0) > SAID_SKEWNESS
+                or float(q.get("max_non_ortho") or 0.0) > SAID_NON_ORTHO)
+    except (TypeError, ValueError):
+        return False
 
 
 def deliver_case(ws: Path, case: Path, *, build: Mapping, report: str, floor: Mapping, delivered: str) -> None:
@@ -244,8 +307,9 @@ def count_target_of(ws: str | Path) -> float | None:
     mark = (q.get(MARK_KEY) or {}) if isinstance(q, dict) else {}
     for c in reversed(list(mark.get("controls") or [])):
         if isinstance(c, Mapping) and c.get("op") == "count_target":
+            elements: Any = c.get("elements")   # (JSON: float() checked)
             try:
-                n = float(c.get("elements"))
+                n = float(elements)
             except (TypeError, ValueError):
                 return None
             return n if n > 0 else None
@@ -264,8 +328,7 @@ class CfdJob(EngineerJob):
     failure_marker = BUILD_FAILED
     hands_off = False
     no_part = "The body did not reach the mesher, so no mesh was made. Please upload the file again."
-    unreadable = ("The body's CAD could not be read, so no mesh was made. Re-exporting it from your CAD tool as STEP "
-                  "usually fixes this.")
+    unreadable = UNREADABLE       # (a plain fact, no guessed remedy: lead decision 4, wave 13)
 
     def staged(self, ws: Path) -> Path | None:
         return staged_body(ws)
@@ -280,7 +343,7 @@ class CfdJob(EngineerJob):
     def __init__(self, route_name: str = ROUTE_ENGINE) -> None:
         self.route_name = str(route_name or ROUTE_ENGINE)
 
-    def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
+    def route(self, cad: Path, k: float, *, ws: Path | str, state: Any, job_id: str) -> Any:
         from meshpipeline.engineer.routes.foam_cfd import ROUTES
         if self.route_name in ROUTES:
             return ROUTES[self.route_name](cad, k, base=ws, state=state, job_id=job_id)
@@ -324,13 +387,14 @@ class InternalCfdJob(CfdJob):
         if stop:
             return ("[The fluid inside the part could NOT be found when this run started, so no build can run until it "
                     "is settled (every build says the same reason): " + json.dumps(stop, default=str)
-                    + ". Tell the user plainly what was found, where, and what can be done about it; do not promise a "
-                    "mesh.]")
+                    + ". Settle it first: look_openings, test_openings, then fix_openings with what you see. What is not "
+                    "an opening's to fix (a gap in the CAD), tell the user plainly: what, where and what can be done; "
+                    "do not promise a mesh.]")
         facts = staged_facts(ws)
         return ("[The fluid inside the part was found for this run (plan every build from it): "
                 + json.dumps(facts, default=str) + "]") if facts else ""
 
-    def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
+    def route(self, cad: Path, k: float, *, ws: Path | str, state: Any, job_id: str) -> Any:
         from meshpipeline.engineer.routes.foam_cfd import INSIDE_ROUTES
         if self.route_name in INSIDE_ROUTES:
             return INSIDE_ROUTES[self.route_name](cad, k, base=ws, state=state, job_id=job_id)
@@ -353,9 +417,9 @@ def job_for(state: Mapping | None) -> CfdJob:
 
 
 def _stage_for(workspace, state: Mapping | None, engine: str) -> None:
-    """The engine's own staging of the declared openings (agents/builder/attempt._stage_declared, the step a typed
-    start runs before the run) for a passage mesher settled with Opus in the chat. A failure is recorded there with
-    its reason, and the job tells Opus (engineer/routes/passage_cfd.PassageCfdJob.turn_facts). Never raises."""
+    """The engine's own staging of the declared openings (agents/builder/attempt._stage_declared, the step the run's
+    start took) again, for a passage mesher whose openings were set anew (engines/openings_set). A failure is recorded
+    there with its reason, and the job tells Opus (engineer/routes/passage_cfd.PassageCfdJob.turn_facts). Never raises."""
     try:
         from meshpipeline.agents.builder.attempt import _stage_declared
         from meshpipeline.pipeline.geometry_state import materialized
@@ -364,45 +428,38 @@ def _stage_for(workspace, state: Mapping | None, engine: str) -> None:
         logger.exception("cfd engineer: the %s staging did not run", engine)
 
 
-def asked_in_record(workspace, state: Mapping | None) -> str:
-    """THE ENGINE OPUS SETTLED WITH THE USER IN THE CHAT (set_engine, as they asked): the conversation's record restored
-    into the run's engineer folder (as engines/fea_engineer.drive_with would) and its engine read - the engineer's
-    route name when the user asked for an engine the engineer builds here, else ''. Never raises."""
-    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
-    s = state or {}
-    sid = str(s.get("session_id") or "")
-    here = Path(workspace) / ENGINEER_DIR
-    try:
-        if sid and not (here / "session.json").exists():
-            from meshpipeline.engineer import record as REC
-            REC.restore(sid, here)
-        rec = json.loads((here / "session.json").read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001 - no record: the run's own engine stands
+def card_engine(session_id: str, state: Mapping | None) -> str:
+    """THE MESHER ON THE CARD THAT WAS PROCEEDED WITH, whoever set it: the user in words or on the card, or Opus. Read
+    once, as the run starts (application/pipeline_run -> start_engine), from the conversation's record with the card's
+    Saves over it: the registry's engine name, '' with no record or for a mesher that cannot mesh this flow. A store
+    that cannot be read is tried again, then raised: a run is never started on a guess of its mesher."""
+    import tempfile
+    import time
+
+    from meshpipeline.application.card_form import mesher_now
+    from meshpipeline.engineer import record as REC
+    sid = str(session_id or "")
+    if not sid or not applies(state):
         return ""
-    name = route_name(str(rec.get("engine") or ""), s) if rec.get("engine_as_asked") else None
-    return name if name and name != ROUTE_ENGINE else ""
+    for wait in (1, 4, None):
+        try:
+            with tempfile.TemporaryDirectory(prefix="card_") as tmp:
+                rec = REC.read_session(sid, Path(tmp))
+            break
+        except Exception:
+            if wait is None:
+                raise
+            logger.warning("cfd engineer: the card's record could not be read - tried again", exc_info=True)
+            time.sleep(wait)
+    name = route_name(mesher_now(sid, rec), state) if rec else None
+    return next((e for e, r in ROUTE_OF.items() if r == name), "") if name else ""
 
 
 async def drive(workspace, state, *, job_id: str, publish, run, source_path: str = ""):
-    """engines/bodyfit/driver.drive's contract, the engineer meshing every 3D CFD run: the air round a body (CAD or a
-    triangle file) or the fluid through a part - on the hex core, or on the engine the user asked for (typed at
-    intake, or settled with Opus in the chat), said in the run box with why."""
+    """engines/bodyfit/driver.drive's contract, the engineer meshing every CFD run: the air round a body (CAD or a
+    triangle file) or the fluid through a part - on the run's engine, which is the mesher on the card (start_engine)."""
     import asyncio
     kind = job_for(state)
-    if kind.route_name == ROUTE_ENGINE:
-        asked = await asyncio.to_thread(asked_in_record, workspace, state)
-        if asked:
-            engine = next((e for e, r in ROUTE_OF.items() if r == asked), asked)
-            # the job kind of that engine on this run, as a typed start takes it (a passage mesher's own job through
-            # a part, wave 3 decision 5) - with the fluid opened at the openings for it, as a typed start's attempt
-            # does before the run (the run started on the hex core, whose staging is not that mesher's)
-            kind = job_for({**dict(state or {}), "engine": engine})
-            if engine in ONLY_THROUGH_A_PART:
-                await asyncio.to_thread(_stage_for, workspace, state, engine)
-            logger.info("cfd engineer: the user asked Opus for %s - it builds this run - job_id=%s", asked, job_id)
-            if job_id and publish is not None:
-                from meshpipeline.pipeline.engine_select import say_chosen
-                said = typed_line(engine).split(" - ", 1)
-                await say_chosen(str(job_id), said[0].removeprefix("Mesh engine: "), said[1], op_id="pinned")
+    await asyncio.to_thread(lay_out_cad, Path(workspace), state)
     return await drive_with(workspace, state, job_id=job_id, publish=publish, run=run, source_path=source_path,
                             kind=kind)

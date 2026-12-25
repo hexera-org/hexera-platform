@@ -94,18 +94,12 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             try:
                 _lc = R.parse_layer_coverage(_log.read_text(errors="replace"))
                 _per = _lc.get("per_patch", {}) or {}
-                # coverage on the WALL patches (exclude the box faces that carry no layers) - the
-                # box faces by the roles the user DECLARED for them, since the box is written under
-                # the declared names; the literal names cover a run that declared nothing
-                from meshpipeline.engines.ground_plane import ground_patch_name
-                _declared = [p for p in (intake_patches or []) if isinstance(p, dict)]
-                _not_walls = ({str(p.get("name")) for p in _declared
-                               if str(p.get("type") or "") != "wall"}
-                              if _declared else {"farfield", "symmetry"})
-                _gp = ground_patch_name(_declared) if not internal_flow else None
-                if _gp:
-                    _not_walls.add(_gp)
-                _walls = {n: v for n, v in _per.items() if n not in _not_walls}
+                # coverage on the part's walls: the box's faces and the ground carry no layers
+                from meshpipeline.engines.boundary_types import roles_of
+                from meshpipeline.engines.ground_plane import is_ground
+                _roles = roles_of(ws, engine, _per, intake_patches, internal=internal_flow)
+                _walls = {n: v for n, v in _per.items() if _roles.get(n, "wall") == "wall"
+                          and (internal_flow or not is_ground(n, "wall"))}
                 # PROVENANCE travels with the number: 'overall' is the AREAL cells-added
                 # headline; 'per_patch_min' is a THICKNESS-percent fallback measuring a
                 # different thing. Downstream policy (layer-coverage caveat eligibility)
@@ -247,23 +241,8 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             body_bbox = (_bi["bbox_min"], _bi["bbox_max"])
     except Exception:
         logger.exception("Executor: body bbox read failed (non-fatal)")
-    patch_types = {p.get("name"): p.get("type")
-                   for p in (intake_patches or []) if p.get("name")}
-    if not patch_types and internal_flow:
-        # internal flow: derive roles from the (deterministic) patch NAMES, not an external-aero
-        # index fallback - that mislabels inlet→wall and calls the wall 'farfield' (there is no
-        # farfield inside a cavity), corrupting the reviewer's + contract's view of the boundary.
-        def _role(n: str) -> str:
-            ln = n.lower()
-            if "inlet" in ln:
-                return "inlet"
-            if "outlet" in ln:
-                return "outlet"
-            return "wall"
-        patch_types = {n: _role(n) for n in patch_entities.keys()}
-    elif not patch_types:
-        patch_types = {n: ("wall" if i == 0 else "farfield")
-                       for i, n in enumerate(patch_entities.keys())}
+    from meshpipeline.engines.boundary_types import roles_of
+    patch_types = roles_of(ws, engine, patch_entities, intake_patches, internal=internal_flow)
     # SURFACE-CAPTURE ANCHOR - the OBJECTIVE 'surface capture' number (a vision reviewer
     # cannot read snap quality from a render; it confabulates 'good' from face counts or
     # 'staircased' from a blur). The ENGINE DECLARES which surfaces to compare - its snapped

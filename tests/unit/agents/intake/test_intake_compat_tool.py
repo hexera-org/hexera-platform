@@ -127,7 +127,6 @@ def test_a_tool_call_the_agent_does_not_offer_writes_no_structured_state():
                           '{"engine":"snappy","purpose":"structural","input_kind":"body-surface"}')]),
         _resp(content="snappy cannot produce a structural mesh. Revise the engine, purpose, or input kind?"),
     ])
-    assert out.get("dispatch_confirmed") is False
     for f in ("mesh_engine", "purpose", "input_kind", "dimensionality", "intake_patches", "request_txt"):
         assert not out.get(f), f"a compatibility check must not write {f!r}: {out.get(f)!r}"
 

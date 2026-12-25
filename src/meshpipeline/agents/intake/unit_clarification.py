@@ -108,7 +108,7 @@ _UNIT_UNKNOWN = re.compile(r"\b(?:not\s+sure|unsure|no\s+clue|not\s+known|unknow
 #: the way an FEA part's unit is settled. Asked again in the chat instead, the user who did not
 #: know had no way on: the check waited for the unit, and the unit waited for the check.
 ON_STAGE = ("The file does not say its unit, so one is proposed from the part's size: it is shown "
-            "beside the part with its length, where the unit can be changed if it is wrong.")
+            "with the part's length. If it is wrong, name the right one in the chat.")
 
 
 def leaves_unit_to_us(message: str) -> bool:

@@ -187,10 +187,27 @@ test("refuses a resize above the cap and below zero", async () => {
   await assert.rejects(() => resizeFleet(clients, TARGET, -1, LIMITS), /whole number/i);
 });
 
+test("never shrinks the group, which could remove a machine that is running a job", async () => {
+  let asked = 0;
+  const clients = {
+    instanceGroupManagers: {
+      get: async () => [{ targetSize: 3 }] as never,
+      resize: async () => {
+        asked += 1;
+        return [{ name: "op" }] as never;
+      },
+    },
+  } as never;
+  await assert.rejects(() => resizeFleet(clients, TARGET, 2, LIMITS), /running a job/);
+  await assert.rejects(() => resizeFleet(clients, TARGET, 0, LIMITS), /running a job/);
+  assert.equal(asked, 0);
+});
+
 test("resizes the group to the requested size", async () => {
   let sent: { instanceGroupManager?: string; size?: number } = {};
   const clients = {
     instanceGroupManagers: {
+      get: async () => [{ targetSize: 2 }] as never,
       resize: async (request: never) => {
         sent = request;
         return [{ name: "operation-2" }] as never;

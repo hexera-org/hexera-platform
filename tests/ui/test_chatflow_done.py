@@ -18,9 +18,40 @@ import json
 import pytest
 from _shots import SHOTS, screenshot, set_viewport
 from conftest import assert_clean
-from test_chatflow_part_panel import _check
 from test_geometry_stage_health import _clean, _skin
 from test_geometry_stage_thickness import _thickness
+
+
+def _spot(i: int, kind: str, shape: str, at, face: str, **size) -> dict:
+    return {"id": f"H{i}", "type": kind, "shape": shape, "at_mm": at, "faces": [face], **size}
+
+
+SPOTS = [_spot(1, "fillet", "fillet", [20.0, 0.0, 100.0], "Face_1", radius_mm=1.5),
+         _spot(2, "fillet", "fillet", [60.0, 0.0, 100.0], "Face_1", radius_mm=4.0),
+         _spot(3, "fillet", "fillet", [100.0, 0.0, 100.0], "Face_3", radius_mm=2.0),
+         _spot(4, "hole", "hole", [140.0, 50.0, 100.0], "Face_2", radius_mm=3.0),
+         _spot(5, "hole", "hole", [170.0, 50.0, 100.0], "Face_2", radius_mm=3.0),
+         _spot(6, "sharp_corner", "inside corner", [200.0, 100.0, 0.0], "Face_4", angle_deg=90.0, capped=True)]
+
+
+def _check(*, bodies: int = 1, measured: bool = True, progress: dict | None = None) -> dict:
+    counts: dict[str, int] = {}
+    for h in SPOTS:
+        counts[h["type"]] = counts.get(h["type"], 0) + 1
+    measure = {"measured": True, "basis": "cad", "thickness_min_mm": 1.2, "thickness_face": "Face_1",
+               "hot_spots": SPOTS, "counts": {**counts, "notch": 0}, "more": 0, "summary": "6 hot spots",
+               "notes": [], "contacts": 3, "refine_words": "refined automatically"}
+    return {"status": "ready", "named": True, "skin": True, "route": "fea", "pictures": [],
+            "progress": progress or {"state": "done", "live": False, "current": "Checked in 12 s"},
+            "proposal": {"part": "bracket", "input_kind": "solid-body", "size_mm": [200.0, 100.0, 100.0], "unit": "mm",
+                         "unit_basis": "file", "notes": [], "openings": [], "faces": [], "holes": []},
+            "fea": {"question": "Is this your part and are the units right?", "bodies": bodies, "pieces": bodies,
+                    "clean": False, "clean_summary": "238 gaps in the CAD", "single_part_only": "", "can_proceed": True,
+                    "clean_short": "238 gaps in the CAD",
+                    "clean_details": ["238 gaps between faces, the widest 0.02 mm - we'll still try"],
+                    "file_notes": ["2 curves carried as their triangles."],
+                    "warnings": [], "measure": measure if measured else None, "plan": None}}
+
 
 pytestmark = pytest.mark.ui
 
@@ -163,7 +194,7 @@ PANEL = r"""(() => {
 
 CARD_SLOT = r"""(() => { const el = document.getElementById('live-card'); if (!el || !el.checkVisibility()) return null;
   return {mode: el.dataset.mode, state: el.dataset.state || '', title: (el.querySelector('.lc-title') || {}).textContent || '',
-          buttons: [...el.querySelectorAll('button')].filter((b) => b.checkVisibility() && !b.classList.contains('lc-head'))
+          buttons: [...el.querySelectorAll('button')].filter((b) => b.checkVisibility() && !b.classList.contains('lc-head') && !b.classList.contains('lc-name'))
             .map((b) => [b.textContent.trim(), b.disabled]),
           text: el.innerText.replace(/\s+/g, ' ').trim(), inChat: !!el.closest('#cc')}; })()"""
 
@@ -236,9 +267,7 @@ def test_the_done_bar_one_upload_two_quick_messages_one_mark_streamed_replies_th
     assert live.evaluate("document.querySelectorAll('.tk').length") == 0
     p1 = live.evaluate(PANEL)
     print(f"panel after upload: {json.dumps({k: v for k, v in (p1 or {}).items() if k != 'text'})}", flush=True)
-    check(bool(p1 and p1.get("glass")), "after the upload the part panel is not the glass panel (v-glass): the part is "
-          f"drawn alone, its panel hidden, until the user's words say FEA - got {p1}")
-    check(bool(p1 and p1.get("status")), f"after the upload the part panel shows no reading status - got {p1}")
+    check(bool(p1 and not p1.get("glass")), f"a panel stands beside the part (Areen, 22 Dec: none) - got {p1}")
     _shot(live, "done_1_upload.png")
 
     # ---- 2. TWO QUICK MESSAGES: both bubbles at once, in order, on the right; ONE mark, under the first
@@ -259,11 +288,7 @@ def test_the_done_bar_one_upload_two_quick_messages_one_mark_streamed_replies_th
     live.wait_for(f"!!document.querySelector('#gstage-{SID}.fea-stage .fea-panel')", timeout=12, what="the FEA stage")
     _shot(live, "done_2_two_sent.png")
     p2 = live.evaluate(PANEL)
-    assert p2["glass"] and "blur(26px)" in p2["blur"], p2
-    assert p2["status"] == "Measuring the walls and hot spots…", p2
-    assert p2["groups"] == [] and "Thinnest wall" not in p2["rows"], p2
-    check("openings" not in p2["text"], "the FEA panel's hold line while the part is read talks about openings an FEA "
-          f"part does not have (viewer/geometry_stage.HOLD_WORDS): {p2['text']}")
+    assert not p2["glass"], p2
 
     # ---- 3. THE FIRST TURN: thinking, a step, then the reply streams; the mark goes as the text starts
     _push(live, {"key": "k1", "status": "thinking"})
@@ -335,14 +360,9 @@ def test_the_done_bar_one_upload_two_quick_messages_one_mark_streamed_replies_th
     live.settle(1.0)
     card = live.evaluate(CARD_SLOT)
     assert card and card["mode"] == "card" and card["title"] == "Static stress mesh" and not card["inChat"], card
-    assert card["buttons"] == [["Proceed", False]], card                      # Proceed only, and it can be pressed
-    p6 = live.evaluate(PANEL)
-    assert p6["glass"] and p6["title"] == "bracket" and p6["chip"] == "FEA", p6
-    assert p6["rows"] == {"Size": "200 × 100 × 100 mm", "Check": "⚠ 238 gaps in the CAD",
-                          "Thinnest wall": "1.2 mm on face 1"}, p6["rows"]
-    assert p6["groups"] == [["Fillets", 3, "r 1.5 – 4 mm"], ["Holes", 2, "r 3 mm"], ["Sharp inside corners", 1, "90°"]]
-    assert p6["status"] == "" and "Notches" not in p6["text"], p6
-    check("Still measuring" not in p6["text"], f"the panel still says the stage's hold line once the part is read: {p6['text']}")
+    # Proceed can be pressed; the card's Save is there, quiet - nothing was changed on it (Save, then Proceed)
+    assert card["buttons"] == [["", False], ["Save", True], ["Proceed", False]], card
+    assert not live.evaluate(PANEL)["glass"]
     _shot(live, "done_6_plan_card.png")
 
     # ---- THE FINAL CHAT: exactly this, and nothing else

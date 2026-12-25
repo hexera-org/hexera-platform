@@ -819,7 +819,7 @@ def first_pick_line(fr: FinalResult) -> str:
     """CHAT-N7: the run started on its measured first pick, not the engine the plan named - said once, in the run's
     own words (pipeline/engine_select.engine_first_pick). '' when it did not. Pure."""
     ladder = fr.engine_ladder if isinstance(fr.engine_ladder, Mapping) else {}
-    moved = ladder.get("first_pick") if isinstance(ladder.get("first_pick"), Mapping) else {}
+    moved = _moved if isinstance(_moved := ladder.get("first_pick"), Mapping) else {}
     return str(moved.get("words") or "").strip()
 
 
@@ -1270,7 +1270,7 @@ def _render_outcome(fr: FinalResult) -> str:
             asks = asks_of(record) if said_outcome == "asks_not_met" else None
             if asks:
                 # WORD-tmp1: the headline's own words, the count from the one tally
-                from meshpipeline.engines.mesh_requirements import asks_missed_words
+                from meshpipeline.contracts.narration import asks_missed_words
                 verdict = f"delivered, but {asks_missed_words(asks['missed'], asks['total'], asks.get('unchecked', 0))}"
             elif measured is not None and measured.get("outcome") == "concerns" and GATE_CONCERN not in all_kinds:
                 # VER-new3: a limit missed is never "passed": the verdict says how many were not met (a check that
@@ -1710,10 +1710,11 @@ def measured_verdict_caveat(outcome: RunOutcome) -> dict | None:
     # the API's review_asks read this, so the result screen, the run box and the chat say the same count
     tally = _asks_of_manifest(outcome.manifest)
     unmet = outcome.opus_unmet if isinstance(outcome.opus_unmet, Mapping) else {}
-    opus_asks = unmet.get("asks") if isinstance(unmet.get("asks"), Mapping) else {}
-    if not tally["total"] and int(opus_asks.get("total") or 0):
-        # ON OPUS'S DELIVERY the asks are its checklist's lines the user asked for, as its own checker judged them on
-        # the delivered mesh (wave 7 end_to_end R1): an ask it found not met makes the outcome "asks_not_met"
+    opus_asks = _opus_asks if isinstance(_opus_asks := unmet.get("asks"), Mapping) else {}
+    if int(opus_asks.get("total") or 0):
+        # ON OPUS'S DELIVERY the asks are the ones its own message counts (engineer/session._not_met: its checklist's lines
+        # the user asked for, and what its checker found otherwise than asked), whatever another tally of the run says: the
+        # card, the message and the record have one count (22 Dec). One not met makes the outcome "asks_not_met"
         tally = {"total": int(opus_asks["total"]), "missed": int(opus_asks.get("missed") or 0)}
     if tally["total"]:
         out["asks"] = tally
@@ -2359,7 +2360,7 @@ def measured_concerns_closing(fr: FinalResult) -> str:
     missed it says that first, in the headline's words - never only "the limits we aim for" over the user's own."""
     asks = asks_of(fr.to_dict())
     if asks and asks["missed"]:
-        from meshpipeline.engines.mesh_requirements import asks_missed_words
+        from meshpipeline.contracts.narration import asks_missed_words
         w = asks_missed_words(asks["missed"], asks["total"], asks.get("unchecked", 0))
         return f"{_valid_words(fr)}, but {w}: each is listed above. Weigh them before you rely on the results. {GO_AGAIN}"
     return (f"{_valid_words(fr)}. The figures above are past the mesh's limits: weigh them before you rely on the "
@@ -2654,6 +2655,9 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
         if measured.get(OPUS_UNMET):
             # wave 7 end_to_end R1: Opus's own checker left a line open and Opus delivered anyway - concerns
             return "delivered_with_concerns"
+        if REVIEW_INCONCLUSIVE in kinds:
+            # wave 13 decision 5: a review that did not finish is never "passed", even when the measured limits held
+            return "review_inconclusive"
         # WRAP-told: a mesh built on a wrapped surface is never a plain pass - it passes with its wrap note
         return ("passed_with_notes" if measured.get("outcome") == "concerns" or WRAPPED_SURFACE in kinds
                 else "passed")
@@ -2664,7 +2668,7 @@ def review_outcome_of(fr: Mapping | None) -> str | None:
             return "delivered_with_concerns"
         if verdict == ReviewVerdict.passed.value:
             return "passed_with_notes" if WRAPPED_SURFACE in kinds else "passed"
-        repair = fr.get("repair") if isinstance(fr.get("repair"), Mapping) else {}
+        repair = _repair if isinstance(_repair := fr.get("repair"), Mapping) else {}
         if repair.get("choice") == "standalone":
             return None                 # a repaired CAD file, no mesh: no mesh review applies
         # A DELIVERED MESH WITH NO VERDICT AND NO MEASURED DECISION (console R2, server half): nobody's review is on

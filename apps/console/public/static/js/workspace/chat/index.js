@@ -16,6 +16,7 @@ import { plotFacts, renderViewCard } from "./view_card.js";
 import { aboutHtml, answeredHtml, drawSteps } from "./step_lines.js";
 import { mountControls } from "./controls.js";
 import { createLiveCard, drawRecord, recordOf } from "./live_card.js";
+import { renderPicture } from "./picture.js";
 
 css("ws_chat.css");
 
@@ -27,17 +28,26 @@ const factCard = {
 };
 registerCard("build", factCard);
 registerCard("step", factCard);
+/* A PICTURE OPUS DREW AND POSTED (engineer/ws_tools/pictures): the image in the reply, as in any chat (picture.js) */
+registerCard("picture", { render: (el, card) => renderPicture(el, card) });
 
 /* ------------------------------------------------------------------ the one slot above the chat box */
 /* ONE THING AT A TIME right above the chat box (live_card.js): the part being read, the one thing missing, or the plan
-   that waits for the user. Its Proceed is the only thing that starts anything: the press goes with the card's id and
-   revision (shell/composer.pressCard), and the server says whether that is still the card; a press or a repair pick
-   that did not take says why on the card itself. */
+   that waits for the user, as a form. Its edits stay on the page until its Save (shell/composer.saveCardEdits: the same
+   card's next revision, nothing in the chat); its Proceed is the only thing that starts anything: the press goes with
+   the card's id and revision (shell/composer.pressCard), and the server says whether that is still the card; a Save or
+   a press that did not take says why on the card itself, a value that can't work on its own row. */
 const PROCEED = "Proceed";
 const live = createLiveCard(() => document.getElementById("input-bar"), {
   press: async () => { let why = ""; await chat.press({}, (line) => { why = line; }); return why; },
-  repair: (card, choice) => chat.repair(choice),
+  save: (edits) => chat.save(edits),
+  part: { away: chat.part.away, show: () => { openWindow("viewer"); chat.part.show(); } },
 });
+/* a mesh or the part taking the Viewer: the card offers the part while it is away */
+{
+  const wb = document.getElementById("workbench");
+  if (wb) new MutationObserver(() => live.look()).observe(wb, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+}
 /* a press stored as the word "Proceed" after its card (an older conversation): the record says it, so it is not shown */
 function hideProceed(list) {
   for (const el of list.querySelectorAll(":scope > .im.user:not(.lc-said)")) {
@@ -62,7 +72,22 @@ const LINKS = {
   },
   version: (card) => ({ text: "Open in Versions", open: () => openWindow("versions", { version: card.ref }) }),
 };
-const record = { render: (el, card) => drawRecord(el, card, { link: (c) => (c.ref != null && LINKS[c.kind] ? LINKS[c.kind](c) : null) }) };
+/* THE STARTED CARD WHOSE RUN IS OVER, changed for the next run: "Change" on its record, the newest plan's (the server says
+   when: LiveCard.can_change). The same plan then waits again above the chat box, with its part on screen. */
+let _changes = null;
+const CHANGE = { text: "Change", open: () => { openWindow("viewer"); chat.change(); } };
+function offerChange(card) {
+  const was = _changes;
+  _changes = null;
+  if (card && card.can_change) {
+    const plans = () => [...document.querySelectorAll('#cc > .lc-record[data-card-state="approved"][data-card-kind="plan"]')];
+    if (!plans().length) keepRecord(card);
+    _changes = plans().pop() || null;
+  }
+  for (const el of new Set([was, _changes])) if (el && el.lcDraw) el.lcDraw();
+}
+const record = { render: (el, card) => drawRecord(el, card, { link: (c, at) => (at === _changes ? CHANGE
+  : c.ref != null && LINKS[c.kind] ? LINKS[c.kind](c) : null) }) };
 for (const kind of ["plan", "family", "version", "change"]) registerCard(kind, record);      // (a study's: studies/install.js)
 
 /* the record of what was approved, where the conversation is now: once, however often it is said */
@@ -87,6 +112,7 @@ function slot(msg) {
     if (was && was.id === card.id) keepRecord(card);
     live.show({ ...msg, card: null });
   } else live.show(msg);
+  offerChange(card);
 }
 onPush("live_card", slot);
 chat.onTurnState((state) => live.turn(state));

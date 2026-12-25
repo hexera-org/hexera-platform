@@ -147,9 +147,10 @@ def test_the_heatmap_colours_the_mesh_and_explains_a_face(live, tmp_path):
     assert "70°" in after["legendText"] and "1 face over the limit" in after["legendText"]
     assert "Click a face" in after["hint"] and after["onCells"] == 1
     # the colour is the surface's own: nothing is drawn on top of the mesh. The card's controls are "Only bad
-    # cells" and the one problem area the sheared cells make (the measure's own word turns the colour off)
+    # cells" and the one problem area the sheared cells make (the measure's own word turns the colour off), under the
+    # heading that is the measure picker (v3)
     assert after["extras"] == 0, after
-    assert after["buttons"] == ["v-only", "v-area"], after
+    assert after["buttons"] == ["rp-pick", "v-only", "v-area"], after
     assert len(after["areas"]) == 1, after
     area = after["areas"][0]
     assert area["worst"] == pytest.approx(OVER_DEG, abs=0.1), area
@@ -160,7 +161,7 @@ def test_the_heatmap_colours_the_mesh_and_explains_a_face(live, tmp_path):
     assert after["edges"]["color"] == pytest.approx(HEAT_EDGE), after
 
     # a probe on the outlet (cell 2) reads the sheared angle and says it is over the bar; the
-    # inlet (cell 0) reads zero. The reason names the cell's shape.
+    # inlet (cell 0) reads zero. No cause is guessed from the cell's shape (wave 13 decision 9).
     probe = live.evaluate(f"""(() => {{
       const h = window._vdbg['{JOB}:heat'];
       const out = h.probe('outlet', 0);
@@ -172,7 +173,7 @@ def test_the_heatmap_colours_the_mesh_and_explains_a_face(live, tmp_path):
     assert probe["out"]["over"] == ["non_ortho"] and probe["out"]["cellFaces"] == 6
     # plain words only: no cell-shape jargon ("6-face hex") and no boundary name or face number
     assert "over the 70.0° limit" in probe["text"] and "hex" not in probe["text"] and "· face" not in probe["text"]
-    assert "likely:" in probe["text"]
+    assert "likely" not in probe["text"]
     assert probe["inl"]["values"]["non_ortho"] == pytest.approx(0.0, abs=1e-5)
     assert probe["inl"]["over"] == []
 
@@ -238,7 +239,7 @@ def test_a_mesh_that_passes_reads_calm_with_nothing_drawn_on_it(live, tmp_path):
               empty: box ? box.textContent : null,
               buttons: [...lg.querySelectorAll('button:not(.hb)')].map(b => b.className)};
     })()""")
-    assert "None over the limit" in state["text"] and state["buttons"] == [], state
+    assert "None over the limit" in state["text"] and state["buttons"] == ["rp-pick"], state
     # no problem areas: the one quiet line, no list and no "Only bad cells" switch
     assert state["areas"] == [] and state["empty"] is None, state
     assert state["extras"] == 0, state
@@ -294,7 +295,7 @@ def _face(i: int, j: int) -> int:
     return j * PLATE_NX + i
 
 
-def test_problem_areas_gather_the_bad_faces_and_take_the_camera_there(live):
+def test_problem_areas_gather_the_bad_faces_and_a_click_chooses_one_without_moving_the_camera(live):
     _open(live, _plate_payload(), "plate-job")
     # the faces over and near the bar are gathered into places, worst first, under the scale
     st = live.evaluate("""(() => {
@@ -320,25 +321,26 @@ def test_problem_areas_gather_the_bad_faces_and_take_the_camera_there(live):
     assert "70.0°" in st["text"] and "60.0°" not in st["text"], st
     assert st["items"] == [["0", "false"]] and st["only"] == "false", st
 
-    # a click on the second area glides the camera there - centred on it, close enough that its
-    # cells read as cells - and marks it as the one chosen; nothing is drawn on the mesh
-    moving = live.evaluate("""(() => {
-      const h = window._vdbg['plate-job:heat']; h.goArea(1);
-      return h.flying();
-    })()""")
-    assert moving is True
-    live.wait_for("!window._vdbg['plate-job:heat'].flying()", timeout=10, what="the glide to land")
-    moved = live.evaluate("""(() => { const h = window._vdbg['plate-job:heat'];
-      return {focal: h.focal(), px: h.cellPx(1), sel: h.selected(), extras: h.extras(),
+    # a click on an area CHOOSES it and never moves the camera (v3, Areen: never auto-reframe): its own faces are
+    # outlined and the rest sink a little; the row is marked as the one chosen
+    cam0 = live.evaluate("window._vdbg['plate-job:heat'].camera()")
+    live.evaluate("window._vdbg['plate-job:heat'].goArea(0)")
+    live.settle(1.3)                                          # longer than the glide there used to be
+    chose = live.evaluate("""(() => { const h = window._vdbg['plate-job:heat'];
+      return {flying: h.flying(), cam: h.camera(), sel: h.selected(), selection: h.selection(), extras: h.extras(),
               pressed: [...document.querySelectorAll('#viewer-plate-job button.v-area')]
                 .map(b => b.getAttribute('aria-pressed'))}; })()""")
-    assert moved["focal"] == pytest.approx(areas[1]["centre"], abs=1e-6), moved
-    assert 12 <= moved["px"] <= 20.5, moved
-    assert moved["sel"] == 1 and moved["pressed"] == ["false"] and moved["extras"] == 0, moved
-    # the API the demo recorder drives: goArea resolves when the camera has landed
-    landed = live.evaluate("window._vdbg['plate-job:heat'].goArea(0)", timeout=15)
-    back = live.evaluate("window._vdbg['plate-job:heat'].focal()")
-    assert landed is True and back == pytest.approx(areas[0]["centre"], abs=1e-6), back
+    assert chose["flying"] is False and chose["cam"] == cam0, chose
+    assert chose["sel"] == 0 and chose["pressed"] == ["true"], chose
+    # the area's 12 faces (2 over, 10 near) outlined: the outline is the one thing drawn over the mesh while chosen
+    assert chose["selection"]["key"] == "area:non_ortho:0" and chose["selection"]["outlined"] == 12, chose
+    assert chose["extras"] == 1, chose
+    # the same area again lets it go: nothing drawn, the camera still where it was
+    live.evaluate("window._vdbg['plate-job:heat'].goArea(0)")
+    live.settle(0.3)
+    gone = live.evaluate("""(() => { const h = window._vdbg['plate-job:heat'];
+      return {selection: h.selection(), sel: h.selected(), extras: h.extras(), cam: h.camera()}; })()""")
+    assert gone == {"selection": None, "sel": -1, "extras": 0, "cam": cam0}, gone
 
     # "Only bad cells" greys every face below 80% of the bar and leaves the bad ones coloured;
     # pressed again, the colours come back
@@ -359,6 +361,26 @@ def test_problem_areas_gather_the_bad_faces_and_take_the_camera_there(live):
     assert grey["back"] == grey["before"]["good"] != NEUTRAL, grey
     assert grey["state"] is False and grey["pressed"] == "false", grey
     assert_clean(live, "the problem areas")
+
+
+def test_a_problem_area_says_where_it_is_from_the_recorded_boundary_type_never_its_name(live):
+    # wave 12 decision 8 (re-audit 11 console R1): a wall Opus names "floor" (a car's road) was told as "the outer
+    # boundary" by a word list over the name. The row and the probe read the patch's recorded type instead.
+    payload = _plate_payload()
+    payload["patches"][0]["name"] = "floor"
+    payload["quality_fields"]["patches"] = {"floor": payload["quality_fields"]["patches"]["plate"]}
+    _open(live, payload, "floor-job")
+    st = live.evaluate("""(async () => {
+      const h = window._vdbg['floor-job:heat']; h.set('non_ortho');
+      const rows = [...document.querySelectorAll('#v-shape-floor-job button.v-area .ar-p')].map((e) => e.textContent);
+      const { placeWords } = await import('/static/js/viewer/viewer.js');
+      const P = [{name: 'inlet', type: 'wall'}, {name: 'x', type: 'patch'}, {name: 'mid', type: 'symmetryPlane'},
+                 {name: 'side', type: 'patch', encloses_domain: true}];
+      return {rows, words: ['inlet', 'x', 'mid', 'side', 'farfield'].map((n) => placeWords(n, P))};
+    })()""")
+    assert st["rows"] and all(r.startswith("The part") for r in st["rows"]), st
+    assert st["words"] == ["the part", "an open boundary", "the symmetry plane", "the outer boundary", "the part"], st
+    assert_clean(live, "a problem area on a wall named floor")
 
 
 def test_colour_by_is_reached_and_worked_from_the_keyboard(live, tmp_path):

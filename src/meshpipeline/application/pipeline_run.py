@@ -10,7 +10,7 @@ import os
 import uuid
 from collections.abc import Mapping, MutableMapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.agents.intake.settings as icfg
@@ -19,6 +19,7 @@ import meshpipeline.settings.policy as polcfg
 import meshpipeline.settings.providers as provcfg
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.application.worker_handoff import WorkerDraining
+from meshpipeline.contracts.execution_guard import JobGivenUp
 
 logger = logging.getLogger(__name__)
 
@@ -890,7 +891,8 @@ async def _run_async(req: JobRequest) -> dict:
             make_pipeline_state,
             pin_selected_engine,
         )
-        initial_state: PipelineState = make_pipeline_state(
+        # (make_pipeline_state builds every field PipelineState declares, as a plain dict)
+        initial_state = cast(PipelineState, make_pipeline_state(
             job_id=job_id,
             domain=req.domain,
             user_id=owner_id,
@@ -926,7 +928,7 @@ async def _run_async(req: JobRequest) -> dict:
                                       "temperature": provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                                       "max_tokens": provcfg.SEARCH_SUMMARIZER_MAX_TOKENS},
             },
-        )
+        ))
 
         # THE USER'S ENGINE IS THE RUN'S ENGINE. Pinned into the state before the graph exists, so
         # node_engine_select honours it rather than deriving a candidate from the purpose. Placed
@@ -970,11 +972,19 @@ async def _run_async(req: JobRequest) -> dict:
         # another engine themself - then Opus builds with theirs where it has a route for it (said as their choice);
         # one that cannot mesh this flow starts on the hex core, said with why (cfd_engineer.not_routed_line); a typed
         # gmsh is gmsh's own plan, said as not Opus's (GMSH_TYPED_LINE); a 2D case keeps its own route (None)
+        # THE MESHER ON THE CARD comes first (cfd_engineer.card_engine): it is the run's engine from here on, so the
+        # part is staged, the mesh checked and its files delivered as that mesher's. A second look at a delivered mesh
+        # keeps the mesher that mesh came from (seed_dispute_run, below)
         from meshpipeline.engines import cfd_engineer as _CE
-        _start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
-                                  dimensionality=str(getattr(req, "dimensionality", "") or ""))
-        if _start is not None:
-            _asked_engine, _engine_why = _start
+        _dim = str(getattr(req, "dimensionality", "") or "")
+        _card = "" if req.user_dispute else await asyncio.to_thread(
+            _CE.card_engine, str(session_id or ""), {"purpose": str(purpose or ""), "dimensionality": _dim})
+        # Named _engine_start, not _start: the budget decision below owns that name (its reader greps this
+        # source for "if _start.exhausted:"), and one name for two types is what mypy flagged here.
+        _engine_start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
+                                        dimensionality=_dim, card=_card)
+        if _engine_start is not None:
+            _asked_engine, _engine_why = _engine_start
         _pinned_engine = await pin_selected_engine(initial_state, _asked_engine, jlog=jlog,
                                                    publish=_announce_engine)
 
@@ -1288,7 +1298,12 @@ async def _run_async(req: JobRequest) -> dict:
                 # WATCHED FOR A DRAIN. A worker whose VM is being deleted (autoscaler scale-in, a
                 # fleet roll, an operator) stops the graph and raises WorkerDraining, which the
                 # handler at the bottom of this function turns into a hand-back - not a failure.
+                #
+                # WATCHED FOR A CANCEL TOO: the question the wait on a remote mesh asks (is the job still
+                # ours?) is asked for the whole run - a cancelled job makes no model call, no build and
+                # no program run more, and what runs is stopped.
                 from meshpipeline.application.execution_fence import execution_ownership
+                from meshpipeline.application.native_submission import abandonment_watch_for
 
                 # ONCE THE EXECUTOR HAS PASSED THE MESH, nothing after it fails the job: a crash in
                 # the reviewer, a checkpoint write, anything - the run is finished from the last
@@ -1299,8 +1314,9 @@ async def _run_async(req: JobRequest) -> dict:
 
                 # THE MESHING RUN HOLDS ITS BIG-MACHINE VMS (RUN-4) for as long as it runs: one taken
                 # for a run stays up for the next remesh, never deleted for waiting on the builder
-                from meshpipeline.contracts.mesh_execution import hold_job_machines
+                from meshpipeline.contracts.mesh_execution import abandonment_watch, hold_job_machines
                 with execution_ownership(ownership, session_factory=AsyncSessionLocal), \
+                        abandonment_watch(None if ownership is None else abandonment_watch_for(ownership)), \
                         hold_job_machines(job_id):
                     return await run_unless_draining(
                         _run_to_end(graph, await _graph_input(graph), graph_config, jlog=jlog))
@@ -1697,6 +1713,11 @@ async def _run_async(req: JobRequest) -> dict:
                     await _worker_engine.dispose()
                     return {"job_id": job_id, "status": "fenced", "skipped": "not_owner"}
                 _uploaded_artifacts = _delivery.delivered
+                if _delivery.short:
+                    from meshpipeline.application import engineer_chat as _EC
+                    await asyncio.to_thread(_EC.tell_next, str(session_id or ""), (
+                        "[The mesh this run delivered is stored and downloads, without "
+                        + ", ".join(_delivery.short) + ": the mesher did not write it.]"))
                 # A run whose mesh could not be delivered did not succeed - the downgrade is a status
                 # rule owned by final_result, not two lines of orchestration.
                 from meshpipeline.application.final_result import apply_delivery
@@ -1917,6 +1938,14 @@ async def _run_async(req: JobRequest) -> dict:
         from meshpipeline.application.worker_handoff import hand_back
         # (Raised only from the graph run, which starts after the claim: `ownership` is bound.)
         return await hand_back(AsyncSessionLocal, ownership, jlog=jlog)
+
+    except JobGivenUp as _gone:
+        # THE JOB IS NO LONGER THIS WORKER'S (its owner cancelled it, or another worker has it) and the graph was
+        # stopped for it. Not a failure, and nothing is recorded: the cancel wrote the job's one ending, record and
+        # announcement (application/job_cancel); a job handed on gets its ending from the worker that has it now.
+        jlog.warning("the run was stopped at %s: %s - no terminal side effects. job_id=%s", _gone.where, _gone.why,
+                     job_id)
+        return {"job_id": job_id, "status": "fenced", "skipped": "not_owner"}
 
     except Exception as exc:
         # A run that died still owes the user a truthful terminal record. Classification, the

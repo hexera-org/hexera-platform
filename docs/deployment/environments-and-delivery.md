@@ -461,7 +461,7 @@ Roles, verified live in both projects:
 ```
 roles/run.admin                        the jobs and the API service
 roles/artifactregistry.writer          push the validated images
-roles/iam.serviceAccountUser           actAs the runtime identities
+roles/iam.serviceAccountUser           actAs - PER RUNTIME IDENTITY, not on the project (see below)
 roles/compute.instanceAdmin(.v1)       the worker MIG and its autoscaler
 roles/compute.networkAdmin             the private-services range
 roles/servicenetworking.networksAdmin  the peering carrying it
@@ -471,6 +471,15 @@ roles/redis.admin                      the Memorystore broker
 roles/storage.admin                    exchange and artifact buckets
 projects/<id>/roles/hexeraDeploySecrets   custom — see below
 ```
+
+**actAs is granted on each runtime identity, not project-wide** (pen test B-02, 2026-12-24).
+Project-wide `roles/iam.serviceAccountUser` let the deployer run a workload as *every* account in
+the project, `firebase-adminsdk` and the admin console included. Now it is bound on
+`<id>-api`, `<id>-console`, `<id>-admin`, `<id>-mesh`, `<id>-migrate`, `<id>-queue-depth` and
+`<id>-worker` only (`create-workload-identity.sh` step 4b; `preflight.sh` checks each one). The
+personal-environment host (hexera-dev) keeps the project-wide grant, because the deploy creates each
+slug's identities itself and cannot set their policies. The owner commands for hexera-prod are in
+[`deploy/gcp/runbooks/deployer-least-privilege.md`](../../deploy/gcp/runbooks/deployer-least-privilege.md).
 
 This list **grew from four on 2026-09-03**, deliberately. The original four expressed "a CI
 identity should not create infrastructure"; the consequence was a provisioner that could not

@@ -103,6 +103,22 @@ def _fetch(store: Any, key: str, dest: Path) -> bool:
 
 #: the most slots one conversation ever holds (a backstop for a store that answers wrongly, never reached)
 MAX_SLOTS = 100_000
+#: A MESSAGE NOBODY TYPED (lead decision, wave 13: words nobody typed are never the user's words): a turn sent while a
+#: run goes that is the app's text - a send-back card's press (api/v1/simulation._to_opus), a turn the app asks itself
+#: (engineer_chat.ask with a kind) - is kept like any message, so the run sees the request, but its note carries
+#: TOLD: True and its chat row is a "told" one. Every reader gives it to Opus as a fact of the turn, never as the user's
+#: words: never in s["said"] (the quote and numbers checks' list), never quoted back to them as theirs.
+TOLD = "told"
+
+
+def typed(note: Any) -> bool:
+    """Whether a message sent during a run is the user's own typing (not one marked TOLD)."""
+    return isinstance(note, dict) and not note.get(TOLD)
+
+
+def typed_words(note: Any) -> str:
+    """The user's own words of a message sent during a run: "" for one nobody typed (TOLD)."""
+    return str(note.get("words") or "") if typed(note) else ""
 
 
 def _slot_key(session_id: str, n: int) -> str:
@@ -288,8 +304,8 @@ def read_midrun(session_id: str, folder: Path, skip: Any = (), *, store: Any = N
 
 def _take_midrun(folder: Path, session_id: str, store: Any) -> list[tuple[int, str]]:
     """The messages in the slots taken into the record, each once (by its id): its chat entries in time order, the
-    user's words, the note itself (for the next turn to take up) and its pictures. Returns (slot, id) of every slot
-    read - all of them now in the record."""
+    user's words (never a message nobody typed: TOLD), the note itself (for the next turn to take up) and its
+    pictures. Returns (slot, id) of every slot read - all of them now in the record."""
     path = Path(folder) / "session.json"
     if not path.exists():
         return []
@@ -308,9 +324,12 @@ def _take_midrun(folder: Path, session_id: str, store: Any) -> list[tuple[int, s
         if note.get("id") in done:
             continue
         s.setdefault("chat", []).extend(note.get("chat") or [])
-        s.setdefault("said", []).append(str(note.get("words") or ""))
-        s.setdefault("midrun", []).append({k: note.get(k) for k in ("id", "time", "words", "picks", "pictures",
-                                                                     "answer", "about")})
+        if typed(note):
+            # (only the user's own typing: a message nobody typed is the app's text, never their words - TOLD)
+            s.setdefault("said", []).append(str(note.get("words") or ""))
+        s.setdefault("midrun", []).append({**{k: note.get(k) for k in ("id", "time", "words", "picks", "pictures",
+                                                                        "answer", "about")},
+                                           **({TOLD: True} if not typed(note) else {})})
         _pictures_in(store, str(session_id), note, Path(folder))
         done.add(note.get("id"))
     s["chat"] = sorted(s.get("chat") or [], key=lambda e: float(e.get("time") or 0))
@@ -441,6 +460,16 @@ def save(folder: Path, session_id: str, *, store: Any = None) -> bool:
     except Exception:  # noqa: BLE001 - the turn stands; the next one starts from what this worker has
         logger.warning("engineer record: not saved for session %s", session_id, exc_info=True)
         return False
+
+
+def read_session(session_id: str, into: Path, *, store: Any = None) -> dict[str, Any]:
+    """The conversation's record as stored (session.json), unpacked under `into`; {} when it has none. A store that
+    cannot be read raises: "no record" is never answered for "not read" (engines/cfd_engineer.card_engine)."""
+    from meshpipeline.artifact_keys import engineer_record_key
+    if not session_id or not _fetch(_store(store), engineer_record_key(str(session_id)), Path(into)):
+        return {}
+    path = Path(into) / "session.json"
+    return dict(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else {}
 
 
 def restore(session_id: str, dest: Path, *, store: Any = None) -> bool:

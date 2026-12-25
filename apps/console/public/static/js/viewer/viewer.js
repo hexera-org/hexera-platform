@@ -12,26 +12,34 @@
  * happened to live here.
  */
 import { esc, fmtBytes } from "../core/format.js";
-import { getSurface } from "../api/endpoints.js";
+import { getSection, getSurface } from "../api/endpoints.js";
 import { attachWorkspace } from "./ws_viewer.js";
 // a limit as every screen writes it ("limit 0.10", "limit 70°"): 07's shared rule
 import { fmtValue } from "../workspace/measures/ramp.js";
-import { headers } from "../api/client.js";
+// the build's measures, for the picker on the card's heading (render/quality_metrics via GET .../builds/{n}/quality)
+import { buildQuality } from "../api/workspace.js";
+// THE ONE SHAPE RAMP, shared with Compare (approved 21 Dec: amber up to the limit, red only past it)
+import { rampPoints, colourOn } from "../workspace/compare/shape_ramp.js";
+import { headers, loadMesh, whyNot } from "../api/client.js";
 import { acceptMesh } from "./dispute.js";
 import { bindMeshPick } from "./mesh_pick.js";
 import { crinkle, polysOf, readSection } from "./section_volume.js";
 
-/** Where a boundary is, in plain words, from its name - never the name itself. */
-function placeWords(patch) {
-  const n = String(patch || "").toLowerCase();
-  if (/inlet|intake|inflow/.test(n)) return "the inlet";
-  if (/outlet|exhaust|outflow/.test(n)) return "the outlet";
-  if (/symm/.test(n)) return "the symmetry plane";
-  if (/far.?field|free.?stream|tunnel|domain|ground|floor|^sides?$|^top$|^bottom$/.test(n)) return "the outer boundary";
+/** Where a boundary is, in plain words, from what the delivered surface RECORDS of it - its boundary type and
+ *  whether it wraps the domain (each engine's polymesh_surface, snapgrid/viewer) - never from words in its name and
+ *  never the name itself (a road Opus names "floor" is a wall, not the outer boundary). A symmetry type is the
+ *  symmetry plane, a patch that wraps the domain the outer boundary, any other non-wall boundary ("patch": an inlet,
+ *  an outlet, a far field) an open boundary; a wall, or anything not recorded, is "the part". */
+export function placeWords(patch, patches = []) {
+  const rec = (Array.isArray(patches) ? patches : []).find((p) => p && p.name === patch) || {};
+  const type = String(rec.type || "");
+  if (type === "symmetryPlane" || type === "symmetry") return "the symmetry plane";
+  if (rec.encloses_domain === true) return "the outer boundary";
+  if (type === "patch") return "an open boundary";
   return "the part";
 }
-// a boundary named in plain words, as a line starts: "The part", "The inlet" - never "wall" or "walls_3"
-const placeLine = (patch) => { const w = placeWords(patch); return w.charAt(0).toUpperCase() + w.slice(1); };
+// a boundary named in plain words, as a line starts: "The part", "The symmetry plane" - never "wall" or "walls_3"
+const placeLine = (patch, patches) => { const w = placeWords(patch, patches); return w.charAt(0).toUpperCase() + w.slice(1); };
 import { VIEWER_FALLBACK } from "./config.js";
 // which conversation this run came from: the scope the way up is remembered against
 import { get as getState } from "../core/state.js";
@@ -68,7 +76,7 @@ const _SEL=[0.886,0.173,0.173],_SEL_EDGE=[0.50,0.07,0.08];   /* the site's mesh 
 const HEAT_HINT='Click a face to see its numbers · Drag still rotates';
 const MEASURE_HINT='Click two points on the part · Drag still rotates';
 // the page's own controls laid over the canvas: a click on one is never a click on the part
-const ON_CANVAS_UI='.v-pin,.v-legend,.v-probe,.v-heatctl,.vt,.v-ov,.v-picked,.v-mlabel';
+const ON_CANVAS_UI='.rp-menu,.v-pin,.v-legend,.v-probe,.v-heatctl,.vt,.v-ov,.v-picked,.v-mlabel';
 
 /* the reviewer's full reasoning, whole and folded away - it used to be cut at 600 characters */
 function reasonDetails(text){
@@ -92,6 +100,7 @@ function viewerToolsHtml(job,upAxis){
     ${optRow('Axes',segHtml('axes',[['on','On'],['off','Off']],'on','Axes'))}`;
   const section=`${optRow('Cut across',segHtml('cut-axis',[['x','X'],['y','Y'],['z','Z']],'x','Cut across'))}
     ${optRow('Where',`<input type="range" class="vo-range" id="v-cut-at-${job}" min="0" max="100" value="50" aria-label="Where the cut is">`)}
+    <p class="vo-note" id="v-cut-note-${job}" role="status" hidden></p>
     <div class="vo-foot"><button type="button" class="vo-pill" id="v-cut-on-${job}" aria-pressed="false">Section off</button>
       <button type="button" class="vo-pill" id="v-cut-flip-${job}">Flip</button></div>`;
   const parts=`<label class="vo-search">${ICONS.search}<input type="search" id="v-parts-q-${job}" placeholder="Find a part" aria-label="Find a part" autocomplete="off"></label>
@@ -135,6 +144,9 @@ const _checks={};
 /** The camera of the open view of `job`, or null. */
 export function viewCamera(job){const v=_views[job];return v?v.camera():null;}
 
+/** A file made on request did not come: the hint line says which, and why. */
+function notDownloaded(job,what,err){console.warn(what,err);
+  const line=document.getElementById('v-hint-'+job);if(line)line.textContent=`${what} could not be downloaded. ${whyNot(err)}`.trim();}
 export async function openViewer(job,anchorEl,opts){
   opts=opts||{};
   if(document.getElementById('viewer-'+job)){document.getElementById('viewer-'+job).scrollIntoView({behavior:'smooth'});return;}
@@ -203,20 +215,16 @@ export async function openViewer(job,anchorEl,opts){
     const k=_checks[job];if(!a||!k)return;
     e.preventDefault();e.stopImmediatePropagation();
     if(a.dataset.busy)return;a.dataset.busy='1';
-    try{const r=await fetch(`/api/v1/simulation/${job}/signoff.html?check=${encodeURIComponent(k)}`,{headers:headers()});
-      if(!r.ok)throw new Error('signoff '+r.status);
-      const url=URL.createObjectURL(await r.blob()),d=document.createElement('a');
+    try{const page=await loadMesh(`/api/v1/simulation/${job}/signoff.html?check=${encodeURIComponent(k)}`,'blob');
+      const url=URL.createObjectURL(page),d=document.createElement('a');
       d.href=url;d.download=`signoff_${String(job).slice(0,8)}_${k}.html`;document.body.appendChild(d);d.click();d.remove();
       setTimeout(()=>URL.revokeObjectURL(url),10000);}
-    catch(err){a.title="The report with this solver's table isn't available; choose Hexera limits under Check against to download it.";
-      console.warn('signoff report',err);}
+    catch(err){notDownloaded(job,"The report with this solver's table",err);}
     finally{delete a.dataset.busy;}},true);
   bindFreshDownloads(box);
   bindDownloadMenu(box);
-  bindResultPanel(box,job,{fetchReport:async j=>{
-    const r=await fetch(`/api/v1/simulation/${j}/report.html`,{headers:headers()});
-    if(!r.ok)throw new Error('report '+r.status);
-    return r.blob();}});
+  bindResultPanel(box,job,{fetchReport:j=>loadMesh(`/api/v1/simulation/${j}/report.html`,'blob')
+    .catch(err=>{notDownloaded(j,'The mesh report',err);throw err;})});
   // once the mesh is read: its key numbers, and for an FEA mesh its notes and its hot spots by kind
   const fillResult=(surf)=>{
     const keys=document.getElementById('v-keys-'+job);
@@ -367,11 +375,14 @@ export async function openViewer(job,anchorEl,opts){
       // to the SUCCESS path and are rendered by initViewer, which is where the copy that works
       // has always been.
       if(!box.isConnected)return;
-      const l=document.getElementById('v-load-'+job);
-      if(l)l.innerHTML='<div>The 3D view could not load</div>';
+      console.warn('the 3D view did not load',e);
+      const l=document.getElementById('v-load-'+job),gone=e.status===404&&!opts.loadSurface;
+      if(l){const wait=l.innerHTML;
+        l.innerHTML=`<div>The 3D view could not load</div>${whyNot(e)&&!gone?`<div>${esc(whyNot(e))}</div>`:''}<button type="button" class="vo-pill">Try again</button>`;
+        l.querySelector('button').onclick=()=>{l.innerHTML=wait;start();};}
       // PLAIN WORDS, never a status code; and with no view there is nothing to mark or pick on
       const vst=document.getElementById('v-status-'+job);
-      if(vst)vst.textContent=String(e.message).includes('404')
+      if(vst)vst.textContent=gone
         ? 'The 3D view could not load. This run may belong to another account.'
         : 'The 3D view could not load. The downloads have the full mesh.';}};
   const io=new IntersectionObserver(es=>{
@@ -1122,13 +1133,11 @@ function initViewer(job,surf,uiCfg){
     a.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 2h5l3 3v9H4z"/></svg><b>ParaView</b><span>.vtk</span>';
     a.onclick=async e=>{e.preventDefault();if(a.dataset.busy)return;a.dataset.busy='1';
       const lbl=a.querySelector('span'),was=lbl.textContent;lbl.textContent='building…';
-      try{const r=await fetch(`/api/v1/simulation/${job}/surface.vtk`,{headers:headers()});
-        if(!r.ok)throw new Error('export '+r.status);
-        const blob=await r.blob(),url=URL.createObjectURL(blob);
+      try{const blob=await loadMesh(`/api/v1/simulation/${job}/surface.vtk`,'blob'),url=URL.createObjectURL(blob);
         const dl=document.createElement('a');dl.href=url;dl.download=`mesh_quality_${String(job).slice(0,8)}.vtk`;
         document.body.appendChild(dl);dl.click();dl.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
         lbl.textContent=fmtBytes(blob.size);}
-      catch(err){lbl.textContent='export failed';console.warn('vtk export',err);}
+      catch(err){lbl.textContent='export failed';notDownloaded(job,'The ParaView file',err);}
       finally{delete a.dataset.busy;setTimeout(()=>{lbl.textContent=was;},4000);}};
     bar.insertBefore(a,bar.querySelector(':scope>.rp-report'));   // above the Mesh report (none: at the end)
     window._vdbg[job].vtk=()=>a;
@@ -1176,21 +1185,16 @@ function initViewer(job,surf,uiCfg){
     /* the ramp in the theme's inks: dim stone below, the wireframe stone through the calm range,
        warming to amber as it nears the bar, crimson at the bar and a deep crimson past it. The
        colour is the surface's own - nothing is drawn on top of the mesh. */
-    const STOPS=[[0,[110,109,101]],[0.5,[175,174,162]],[0.8,[236,180,92]],[1.0,[226,44,44]]];
-    const PAST=[140,14,18];
+    /* (the stops are compare/shape_ramp.js's, the one ramp the Viewer and Compare share: amber up to the limit, red
+       only past it) */
     function ramp(m){const md=M[m],lim=md.limit||1,lo=md.floor||0;
       // a metric whose bar sits far above everything the mesh has (aspect ratio: checkMesh's
       // 1000 against layers at 10 to 50) spans its colours over the mesh's own range instead,
       // and the bar is drawn as a tick only when it falls inside that range
       const open=md.scale_to>0&&lim>md.scale_to;
       const hi=open?md.scale_to:Math.max(lim*1.3,md.max||0);
-      const span=open?(hi-lo):(lim-lo);
-      const pts=STOPS.map(([f,c])=>[lo+f*span,c]).concat(open?[]:[[hi,PAST]]);
-      const color=(v,out,o)=>{
-        if(!(v>lo)){out[o]=pts[0][1][0];out[o+1]=pts[0][1][1];out[o+2]=pts[0][1][2];return;}
-        let i=1;while(i<pts.length-1&&v>pts[i][0])i++;
-        const [a,ca]=pts[i-1],[b,cb]=pts[i],t=Math.min(1,Math.max(0,(v-a)/((b-a)||1)));
-        out[o]=ca[0]+(cb[0]-ca[0])*t;out[o+1]=ca[1]+(cb[1]-ca[1])*t;out[o+2]=ca[2]+(cb[2]-ca[2])*t;};
+      const pts=rampPoints(lo,lim,hi,open);
+      const color=(v,out,o)=>colourOn(pts,v,out,o);
       const pc=v=>(100*(v-lo)/((hi-lo)||1)).toFixed(1)+'%';
       const css='linear-gradient(0deg,'+pts.map(([v,c])=>`rgb(${c}) ${pc(v)}`).join(',')+')';
       // the same stops as fractions of the bar, for the colour bar a snapshot draws
@@ -1222,11 +1226,28 @@ function initViewer(job,surf,uiCfg){
       const list=[[lo,at(lo)],...inner,[hi,at(hi)]];
       const stops=list.map(([v,c])=>[(v-lo)/span,c]);
       const limIn=!md.sizeOnly&&!rp.open&&isFinite(md.limit)&&md.limit>=lo-1e-9&&md.limit<=hi+1e-9;
-      const limFrac=(md.limit-lo)/span;
       const word=v=>md.sizeOnly?fmt(m,v):nat(flipNat(m,v));
-      return {lo,hi,stops,limIn,limFrac,limPct:(100*limFrac).toFixed(1)+'%',
-        css:'linear-gradient(0deg,'+stops.map(([f,c])=>`rgb(${c}) ${(100*f).toFixed(1)}%`).join(',')+')',
-        top:word(hi),foot:word(lo),lim:md.sizeOnly?'':fmtValue(flipNat(m,md.limit),u.trim())};}
+      /* THE BAR RUNS IN THE MEASURE'S OWN NUMBERS, lowest at the foot (v2 mock c / c3: element shape 0 at the foot,
+         1 at the top, red below the limit; aspect ratio 1 at the foot, red above it). A measure where lower is worse
+         is held turned over (best - v), so its bar is turned back here: the stops, the limit and the ends mirrored. */
+      const turn=!!md.low&&!md.sizeOnly;
+      const nStops=turn?stops.map(([f,c])=>[1-f,c]).reverse():stops;
+      const limFrac=turn?1-(md.limit-lo)/span:(md.limit-lo)/span;
+      const nLo=md.sizeOnly?lo:flipNat(m,turn?hi:lo),nHi=md.sizeOnly?hi:flipNat(m,turn?lo:hi);
+      return {lo,hi,nLo,nHi,stops:nStops,limIn,limFrac,limPct:(100*limFrac).toFixed(1)+'%',
+        css:'linear-gradient(0deg,'+nStops.map(([f,c])=>`rgb(${c}) ${(100*f).toFixed(1)}%`).join(',')+')',
+        top:word(turn?lo:hi),foot:word(turn?hi:lo),lim:md.sizeOnly?'':fmtValue(flipNat(m,md.limit),u.trim())};}
+    /* round numbers between the bar's ends (0.25, 0.5 ...; 2, 4 ...), as fractions of it: none within a few
+       percent of an end or the limit, so no two numbers sit on one another */
+    function roundTicks(ks){const a=ks.nLo,b=ks.nHi,span=b-a;if(!(span>0)||!isFinite(span))return [];
+      const raw=span/4,mag=Math.pow(10,Math.floor(Math.log10(raw)));
+      const step=[1,2,2.5,5,10].map(k=>k*mag).find(x=>x>=raw*0.999)||10*mag;
+      const dec=(String(+step.toPrecision(6)).split('.')[1]||'').length;
+      const out=[];
+      for(let v=Math.ceil(a/step-1e-9)*step;v<b-1e-9;v+=step){const f=(v-a)/span;
+        if(f<0.07||f>0.93||(ks.limIn&&Math.abs(f-ks.limFrac)<0.07))continue;
+        out.push([f,v.toFixed(dec)]);}
+      return out;}
     // a measure where lower is worse is past its limit UNDER it: the words follow the measure
     const pastWord=m=>M[m].low?'under':'over',insideWord=m=>M[m].low?'over':'under';
 
@@ -1285,17 +1306,24 @@ function initViewer(job,surf,uiCfg){
       if(!got||!(hi>lo))return;
       M.size={label:'size',unit:' mm',sizeOnly:true,limit:Infinity,floor:lo,scale_to:hi,max:hi};
       avail.push('size');})();
-    const roleOf=en=>(((surf.patches||[]).find(p=>p.name===en.patch)||{}).type||'')+' '+en.patch;
-    const isIn=en=>/inlet|inflow/i.test(roleOf(en)),isOut=en=>/outlet|outflow|exit/i.test(roleOf(en));
+    /* A BOUNDARY'S ROLE as the delivered surface RECORDS it (the manifest's patch_types, served as the patch's type;
+       `encloses_domain` for one that wraps the rest) - never read from its name: on Opus's part a name is Opus's or the
+       user's ("exit_duct", "intake"), and a name says nothing the record does not. */
+    const recOf=en=>(surf.patches||[]).find(p=>p.name===en.patch)||{};
+    const roleOf=en=>{const r=recOf(en);return String(r.role||r.type||'').toLowerCase();};
+    // the recorded roles an opening may carry (render/surface_extras _OPENINGS: an export's own words for the same two)
+    const IN_ROLES=['inlet','inflow','velocity_inlet','velocity-inlet','mass_flow_inlet','mass-flow-inlet'],
+          OUT_ROLES=['outlet','outflow','pressure_outlet','pressure-outlet'];
+    const isIn=en=>IN_ROLES.includes(roleOf(en)),isOut=en=>OUT_ROLES.includes(roleOf(en));
 
     /* WHERE IT IS, in words a person would use, read from the drawn parts' own box and the up axis
        the viewer is using - nothing is guessed past what the case says. Ahead and behind are said
-       only when the case names an inlet and an outlet: between them the walls of an internal flow
+       only when the case records an inlet and an outlet: between them the walls of an internal flow
        read "inlet end" / "outlet end", and a body standing in the stream reads "front" (toward the
        inlet) / "rear". "tip" is the far end of something only a small share of the part reaches - a
        wing tip, a fin top, a probe's point. "upper" / "lower" are thirds along the up axis. */
     function placeFrame(vis){
-      const box=en=>/farfield|freestream|symmetry/i.test(roleOf(en));
+      const box=en=>recOf(en).encloses_domain===true||['farfield','freestream','symmetry','symmetryplane'].includes(roleOf(en));
       let ref=vis.filter(en=>!isIn(en)&&!isOut(en)&&!box(en));if(!ref.length)ref=vis;
       const tot=ref.reduce((a,en)=>a+en.pts.length/3,0),step=Math.max(1,Math.floor(tot/20000)),P=[];
       ref.forEach(en=>{const n=en.pts.length/3;for(let i=0;i<n;i+=step)P.push([en.pts[i*3],en.pts[i*3+1],en.pts[i*3+2]]);});
@@ -1368,7 +1396,7 @@ function initViewer(job,surf,uiCfg){
       const order=Array.from({length:n},(_,q)=>q).sort((a,c)=>val[c]-val[a]);
       const taken=new Uint8Array(n),areas=[];
       const fresh=(seed,worst,inside)=>({seed,worst,over:0,near:0,red:0,hot:0,sum:[0,0,0],nrm:[0,0,0],nabs:0,
-                                         firm:!inside,sizes:[],by:{},m:[]});
+                                         firm:!inside,sizes:[],by:{},m:[],hp:[]});
       for(const s of order){if(taken[s])continue;if(areas.length>=MAX_AREAS)break;
         const sx=pos[s*3],sy=pos[s*3+1],sz=pos[s*3+2],g=cellOf(sx,sy,sz),a=fresh([sx,sy,sz],val[s],false);
         for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let l=-1;l<=1;l++){
@@ -1392,7 +1420,7 @@ function initViewer(job,surf,uiCfg){
         areas.forEach(x=>{const dd=(h.x-x.seed[0])**2+(h.y-x.seed[1])**2+(h.z-x.seed[2])**2;if(dd<=bd){bd=dd;a=x;}});
         if(!a){loose.push(h);return;}
         if(h.value>a.worst)a.worst=h.value;
-        a.hot++;});
+        a.hot++;a.hp.push([h.x,h.y,h.z]);});
       if(SP)areas.forEach(a=>{a.over=a.hot;});
       else areas.forEach(a=>{if(a.worst>lim&&!a.over)a.over=a.hot||1;});
       loose.sort((x,y)=>y.value-x.value);
@@ -1400,7 +1428,7 @@ function initViewer(job,surf,uiCfg){
       loose.forEach((h,i)=>{if(used[i]||areas.length>=MAX_AREAS)return;
         const a=fresh([h.x,h.y,h.z],h.value,true);
         loose.forEach((g,j)=>{if(used[j])return;
-          if((g.x-h.x)**2+(g.y-h.y)**2+(g.z-h.z)**2>R2)return;used[j]=1;a.over++;
+          if((g.x-h.x)**2+(g.y-h.y)**2+(g.z-h.z)**2>R2)return;used[j]=1;a.over++;a.hp.push([g.x,g.y,g.z]);
           a.sum[0]+=g.x;a.sum[1]+=g.y;a.sum[2]+=g.z;const pn=g.patch||'inside the mesh';a.by[pn]=(a.by[pn]||0)+1;});
         areas.push(a);});
       // worst first; between equals, the one with more cells over
@@ -1430,7 +1458,9 @@ function initViewer(job,surf,uiCfg){
         const port=parts.length&&entries.some(en=>en.patch===parts[0][0]&&(isIn(en)||isOut(en)));
         return {index:i,patch,hint:hintOf(c,F,a.firm&&flat>0.6?normal:null,port),
                 over:a.over,near:a.near,red:a.red,worst:a.worst,centre:at,radius:Math.max(r+bd,size),size,
-                normal,firm:a.firm};});
+                normal,firm:a.firm,
+                // its own drawn faces and its places inside the volume: what a click on its row outlines and rings
+                cells:a.m.map(q=>[ent[q],cid[q]]),pts:a.hp.slice(0,RINGS_MAX)};});
       return out;}
 
     /* THE GLIDE. The camera glides to an area over FLY_MS - focal point straight, distance
@@ -1560,15 +1590,26 @@ function initViewer(job,surf,uiCfg){
     // part is coloured by), its worst against its limit, its spread, the count past the limit and the worst areas;
     // `legend` is that card, in the panel. On the canvas only a slim colour key (`keyEl`), while a measure colours it.
     const SHAPE=M.scaled_jacobian?'scaled_jacobian':null;
+    /* the card's measure while none colours the mesh: the element shape; in the workspace (a build of a part) a mesh
+       without one shows its first measure with a limit, so the picker on the card's heading is always there */
+    const WS=_wsOpts[job]||{},CARD=SHAPE||(WS.sid&&WS.build!=null?avail.find(k=>M[k]&&!M[k].sizeOnly)||null:null);
     let keyEl=null;
     let areaSet={list:[],total:0,offScreen:false},areaSig='';
     function hideProbe(){if(probeEl){probeEl.remove();probeEl=null;}}
     function goArea(i){
-      if(!activeMetric&&SHAPE)setMetric(SHAPE);          // an area of the card, chosen: the part coloured by it
+      if(!activeMetric&&CARD)setMetric(CARD);          // an area of the card, chosen: the part coloured by it
       const a=areaSet.list[i];if(!activeMetric||!a)return Promise.resolve(false);
-      selArea=i;markArea();hideProbe();
-      const d=areaDist(a);
-      return flyTo(a.centre,areaDir(a,d),d);}
+      /* NEVER A REFRAME (Areen: the camera is the user's): the area's own faces are outlined and the rest sink a
+         little, its elements inside the volume ringed - the camera stays exactly where it is. The same row again, or
+         Esc, lets it go. */
+      const m=activeMetric,k=`area:${m}:${i}`;
+      if(sel&&sel.key===k){clearSel();return Promise.resolve(false);}
+      hideProbe();
+      select({key:k,metric:m,cells:a.cells,places:{worst:a.pts},
+              words:`${placeLine(a.patch)}${a.hint?' · '+a.hint:''} · ${pastWord(m)==='under'?'lowest':'highest'} ${three3(m,a.worst)}`},
+        on=>{if(!on&&selArea===i){selArea=-1;markArea();}});
+      selArea=i;markArea();
+      return Promise.resolve(true);}
     function markArea(){if(!legend)return;
       legend.querySelectorAll('.v-area').forEach(b=>{
         b.setAttribute('aria-pressed',String(Number(b.dataset.index)===selArea));});}
@@ -1587,7 +1628,7 @@ function initViewer(job,surf,uiCfg){
       const pastOnly=S.list.some(a=>a.over>0),rows=pastOnly?S.list.filter(a=>a.over>0):S.list,all=pastOnly?(S.past||0):S.total;
       // ONE AREA, ONE NAME (the mock: "Spline, mid-length"): rows that would read alike say where along the parts shown
       // they sit - "near one end", "a third along", "mid-length", "two thirds along", "near the far end"
-      const said=a=>placeLine(a.patch)+'|'+(a.hint||''),seen={};rows.forEach(a=>{seen[said(a)]=(seen[said(a)]||0)+1;});
+      const said=a=>placeLine(a.patch,surf.patches)+'|'+(a.hint||''),seen={};rows.forEach(a=>{seen[said(a)]=(seen[said(a)]||0)+1;});
       let along=()=> '';
       if(rows.some(a=>seen[said(a)]>1)){const bb=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];
         shown().forEach(en=>{const q=en.pd.getBounds();for(let k=0;k<6;k+=2){bb[k]=Math.min(bb[k],q[k]);bb[k+1]=Math.max(bb[k+1],q[k+1]);}});
@@ -1601,16 +1642,16 @@ function initViewer(job,surf,uiCfg){
         +rows.map((a,k)=>`<button class="v-area" type="button" data-index="${a.index}" aria-pressed="${a.index===selArea}" `
             +`title="${esc(['Go to area '+(a.index+1),count(a)].filter(Boolean).join(': '))}">`
           +`<span class="ar-i">${k+1}</span>`
-          +`<span class="ar-p">${esc(placeLine(a.patch))}${where(a)?`<span class="ar-w"> · ${esc(where(a))}</span>`:''}</span>`
+          +`<span class="ar-p">${esc(placeLine(a.patch,surf.patches))}${where(a)?`<span class="ar-w"> · ${esc(where(a))}</span>`:''}</span>`
           +`<span class="ar-v">${esc(three3(m,a.worst))}</span></button>`).join('')
         +(all>rows.length?`<p class="ar-more">The ${rows.length} worst of ${all.toLocaleString('en-US')} areas</p>`:'')
         +`</div>`;}
     function wireAreas(){if(!legend)return;
       legend.querySelectorAll('.v-area').forEach(b=>{b.onclick=()=>goArea(Number(b.dataset.index));});
       const ob=legend.querySelector('.v-only');
-      if(ob)ob.onclick=()=>{if(!activeMetric&&SHAPE)setMetric(SHAPE);setOnlyBad(!onlyBad);};}
+      if(ob)ob.onclick=()=>{if(!activeMetric&&CARD)setMetric(CARD);setOnlyBad(!onlyBad);};}
     // what is on screen changed (a part hidden, shown or isolated; the up axis): the areas follow
-    function refreshAreas(){const m=activeMetric||SHAPE;if(!m)return;
+    function refreshAreas(){const m=activeMetric||CARD;if(!m)return;
       const sig=m+'#'+shownSig();if(sig===areaSig)return;
       cancelFly();areaSet=buildAreas(m);areaSig=sig;selArea=-1;
       if(!areaSet.list.length&&onlyBad){onlyBad=false;paintFaces(m,curRp);}
@@ -1691,10 +1732,7 @@ function initViewer(job,surf,uiCfg){
     function clearSel(){const s=dropSel();if(!s)return false;
       if(activeMetric!==s.prev.metric){selecting=true;try{setMetric(s.prev.metric);}finally{selecting=false;}}
       else paintFaces(activeMetric,curRp);
-      const c=s.prev.cam,v=[c.p[0]-c.f[0],c.p[1]-c.f[1],c.p[2]-c.f[2]],d=Math.hypot(v[0],v[1],v[2])||1e-9;
-      // (the usual zoom-out stop again once the view is back - or the user took the camera on the way)
-      const tok=_selTok;
-      flyTo(c.f,unit(v),d).then(()=>{if(tok===_selTok&&!sel)_selDist=0;});
+      // (nothing moved the camera on the way in, so nothing moves it back)
       if(!pointing()&&!measuring)hintEl.textContent=activeMetric?HEAT_HINT:MOUSE_HINT;
       if(s.onState)s.onState(false);
       rw.render();return true;}
@@ -1754,7 +1792,10 @@ function initViewer(job,surf,uiCfg){
       const mask=new Map(),box=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity];
       const grow=p=>{for(let k=0;k<3;k++){box[2*k]=Math.min(box[2*k],p[k]);box[2*k+1]=Math.max(box[2*k+1],p[k]);}};
       let faces=0;
-      if(m&&test)shown().forEach(en=>{const v=en.q[m];if(!v)return;let mk=null;
+      if(Array.isArray(spec.cells))spec.cells.forEach(([ei,c])=>{const en=entries[ei];if(!en||!(c>=0&&c<en.nCells))return;
+        let mk=mask.get(en);if(!mk){mk=new Uint8Array(en.nCells);mask.set(en,mk);}
+        if(!mk[c]){mk[c]=1;faces++;grow(cellCenter(en,c));}});
+      else if(m&&test)shown().forEach(en=>{const v=en.q[m];if(!v)return;let mk=null;
         for(let i=0;i<v.length;i++)if(test(v[i])){if(!mk)mk=new Uint8Array(v.length);mk[i]=1;faces++;grow(cellCenter(en,i));}
         if(mk)mask.set(en,mk);});
       if(L)L.mask.forEach((mk,en)=>{mask.set(en,mk);for(let i=0;i<mk.length;i++)if(mk[i]){faces++;grow(cellCenter(en,i));}});
@@ -1816,21 +1857,8 @@ function initViewer(job,surf,uiCfg){
       if(!pointing()&&!measuring)hintEl.replaceChildren(...[spec.words||'',fewer,'Esc to go back'].filter(Boolean)
         .flatMap((t,i)=>{const e=document.createElement('span');e.className='v-hp';e.textContent=t;return i?[' · ',e]:[e];}));
       if(onState)onState(true);
-      // the glide: the chosen places framed, from the bearing the user has - inside the part of the canvas the
-      // measure's card does not cover, so the chosen elements are never under it
-      if(box[0]<=box[1]){const c=[(box[0]+box[1])/2,(box[2]+box[3])/2,(box[4]+box[5])/2];
-        const r=Math.max(0.5*Math.hypot(box[1]-box[0],box[3]-box[2],box[5]-box[4]),4*faceTyp(shown()));
-        const f=cam.getFocalPoint(),p=cam.getPosition(),v=offUp(unit([p[0]-f[0],p[1]-f[1],p[2]-f[2]]));
-        const W=host.clientWidth||800,H=host.clientHeight||600,F=freeRect(),t=tanHalf();
-        // the places' reach fits half the free box's shorter side, with a quarter to spare
-        const need=1.25*r*H/(t*Math.max(40,Math.min(F.w,F.h)));
-        // RESULT-6: as far out as that needs - never held closer by the zoom-out stop, so no chosen element is past an edge
-        _selTok++;_selDist=need*1.001;
-        const rg=capRange(),d=Math.max(rg[0],Math.min(rg[1],need));
-        // the camera turns about the places (the orbit stays on them) and the view slides so their middle lands in
-        // the free box's middle, not the canvas's: a lens shift, which the pan clamp never pulls back
-        const nx=(F.x+F.w/2)/(W/2)-1,ny=1-(F.y+F.h/2)/(H/2);
-        flyTo(c,v,d,[-nx,-ny]);}
+      /* NEVER A REFRAME (Areen, v3 brief): a row past its limit, a bar of the spread and a worst area all choose their
+         elements in place - outlined, ringed, the rest dimmed - and the camera stays exactly where the user has it */
       rw.render();
       return true;}
     /* the part of the canvas (host px) the measure's card leaves free: the larger clear strip beside, above or below
@@ -1886,7 +1914,10 @@ function initViewer(job,surf,uiCfg){
       const md=M[m],SPD=spreadOf(m);
       const n=SPD?SPD.past:(md.n_over||0),noun=String((SPD&&SPD.noun)||NOUN);
       legend=document.createElement('div');legend.className='rp-card';
-      legend.innerHTML=`<h3 class="rp-h">${m===SHAPE&&NOUN==='element'?'Element shape':esc(md.label.charAt(0).toUpperCase()+md.label.slice(1))}</h3>`
+      // THE PICKER (v2 mock c2): the heading names the measure and opens the list of every measure the build has
+      legend.innerHTML=`<h3 class="rp-h"><button type="button" class="rp-pick" aria-haspopup="menu" aria-expanded="false" `
+          +`title="Colour the mesh by another measure"><span class="rp-pick-l">${esc(nameOf(m))}</span>`
+          +`<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg></button></h3>`
         +(md.sizeOnly?'':`<div class="rc-big"><b>${esc(three3(m,md.max||0))}</b><span>${md.low?'worst':'max'} · limit ${esc(fmtValue(flip(m,md.limit),(M[m].unit||'').trim()))}</span></div>`)
         +histHtml(m)
         // the count in the mock's words ("18 elements under the limit"); the same number as the Notes row and the hint
@@ -1898,7 +1929,103 @@ function initViewer(job,surf,uiCfg){
           +`</div>`)
         +areasHtml(m);
       sh.replaceChildren(legend);sh.hidden=false;
+      legend.querySelector('.rp-pick').onclick=e=>{e.stopPropagation();pickerEl?closePicker():openPicker();};
       wireAreas();wireHist(m);}
+
+    /* THE MEASURE PICKER. Its list is the build's own (GET .../builds/{n}/quality: every measure with a value per
+       element, render/quality_metrics) - a pure-hex mesh lists no tetrahedron's measure, a flow mesh its own - and any
+       measure this page has a field of besides (the size it measures from the drawn faces). A viewer opened outside a
+       part's build lists what the payload carries. A measure the payload does not carry is asked for once, by key. */
+    let pickerEl=null,QL=null,qlAsk=null;
+    const nameOf=m=>{const q=QL&&QL.find(e=>e.key===m);if(q&&q.label)return q.label;
+      if(m===SHAPE&&NOUN==='element')return 'Element shape';const l=String((M[m]&&M[m].label)||m);return l.charAt(0).toUpperCase()+l.slice(1);};
+    function listOf(){if(qlAsk)return qlAsk;
+      qlAsk=(WS.sid&&WS.build!=null?buildQuality(WS.sid,WS.build).then(r=>Array.isArray(r&&r.metrics)?r.metrics:null,()=>null)
+            :Promise.resolve(null)).then(l=>{QL=l;return l;});
+      return qlAsk;}
+    // a number as the list says it: three figures, an angle to a tenth
+    const said=(v,u)=>{u=String(u||'').trim();if(!Number.isFinite(v))return '';
+      return (u==='°'?v.toFixed(1)+'°':String(Number(v.toPrecision(3)))+(u?' '+u:''));};
+    function rowsOf(list){
+      const fromPage=k=>{const md=M[k],u=(md.unit||'').trim();
+        return {key:k,label:nameOf(k),size:!!md.sizeOnly,
+          worst:md.sizeOnly?`${said(md.floor,'')} – ${said(md.max,u)}`:`worst ${said(flip(k,md.max||0),u)}`};};
+      const rows=(list||[]).filter(e=>e&&e.key).map(e=>{const r=e.range||{},u=e.unit||'';
+        const size=!e.better||e.limit==null;
+        const w=size?(Number.isFinite(r.min)&&Number.isFinite(r.max)?`${said(r.min,'')} – ${said(r.max,u)}`:'')
+          :e.better==='high'?(Number.isFinite(r.min)?`worst ${said(r.min,u)}`:''):(Number.isFinite(r.max)?`worst ${said(r.max,u)}`:'');
+        return {key:e.key,label:e.label||nameOf(e.key),size,worst:w};});
+      avail.forEach(k=>{if(!rows.some(r=>r.key===k))rows.push(fromPage(k));});
+      // the measures with a limit first, then the sizes (no good or bad), each in the build's own order
+      return rows.filter(r=>!r.size).concat(rows.filter(r=>r.size));}
+    async function openPicker(){
+      const btn=legend&&legend.querySelector('.rp-pick');if(!btn)return;
+      const list=await listOf();
+      if(!legend||!legend.contains(btn))return;
+      closePicker();
+      const rows=rowsOf(list),on=activeMetric;
+      pickerEl=document.createElement('div');pickerEl.className='rp-menu';pickerEl.setAttribute('role','menu');
+      pickerEl.setAttribute('aria-label','Colour the mesh by');
+      let sep=false;
+      pickerEl.innerHTML=`<p class="rm-h">Colour the mesh by</p>`+rows.map(r=>{
+          const line=r.size&&!sep&&rows.some(x=>!x.size)?(sep=true,'<hr class="rm-sep">'):'';
+          return line+`<button type="button" class="rm-row" role="menuitemradio" data-key="${esc(r.key)}" aria-checked="${r.key===on}">`
+            +`<span class="rm-l">${esc(r.label)}</span><span class="rm-v">${esc(r.worst)}</span></button>`;}).join('')
+        +(on?`<hr class="rm-sep"><button type="button" class="rm-row rm-part" role="menuitemradio" data-key="" aria-checked="false">`
+            +`<span class="rm-l">Part colours</span><span class="rm-v"></span></button>`:'');
+      shield(pickerEl);
+      host.appendChild(pickerEl);
+      // beside the panel, level with the heading: over the canvas, never over the card it names
+      const hr=host.getBoundingClientRect(),br=btn.getBoundingClientRect(),pr=(host.closest('.viewer').querySelector('.v-bar')||host).getBoundingClientRect();
+      const right=Math.max(8,hr.right-Math.min(pr.left,hr.right)+12);
+      pickerEl.style.right=right+'px';pickerEl.style.top=Math.max(8,br.top-hr.top)+'px';
+      btn.setAttribute('aria-expanded','true');
+      pickerEl.querySelectorAll('.rm-row').forEach(b=>{b.onclick=()=>choose(b.dataset.key||null);});
+      const first=pickerEl.querySelector('.rm-row[aria-checked="true"]')||pickerEl.querySelector('.rm-row');
+      if(first)first.focus({preventScroll:true});}
+    function closePicker(){if(!pickerEl)return;pickerEl.remove();pickerEl=null;
+      const b=legend&&legend.querySelector('.rp-pick');if(b)b.setAttribute('aria-expanded','false');}
+    document.addEventListener('pointerdown',function offPicker(e){
+      if(!document.body.contains(host)){document.removeEventListener('pointerdown',offPicker,true);return;}
+      if(pickerEl&&!pickerEl.contains(e.target)&&!(e.target.closest&&e.target.closest('.rp-pick')))closePicker();},true);
+    document.addEventListener('keydown',function escPicker(e){
+      if(!document.body.contains(host)){document.removeEventListener('keydown',escPicker);return;}
+      if(e.key==='Escape'&&pickerEl){closePicker();e.stopPropagation();}},true);
+    /** Colour by `k` (null: the parts' own colours). A measure the payload does not carry is fetched first. */
+    async function choose(k){closePicker();
+      if(!k){if(activeMetric)setMetric(activeMetric);return true;}
+      if(!M[k]&&!(await addMeasure(k)))return false;
+      if(activeMetric!==k)setMetric(k);
+      return true;}
+    /* ONE MORE MEASURE, from its per-element values (GET .../quality?metric=k): held the way the payload's own are -
+       turned over when lower is worse, so the one ramp reads it - and RED ON THE SIDE THE ROUTE SAYS (`past`: "below"
+       for the element shape's kin, "above" for aspect ratio and the largest angle). With no limit it is a size: the
+       colours span its own range, nothing is red. */
+    async function addMeasure(k){
+      if(!WS.sid||WS.build==null)return false;
+      let f=null;try{const r=await buildQuality(WS.sid,WS.build,k);f=r&&r.field;}catch(e){console.warn('quality '+k,e);
+        hintEl.textContent=`${nameOf(k)} could not be loaded. ${whyNot(e)}`.trim();}
+      if(!f||!f.patches||M[k])return !!M[k];
+      const rg=f.range||{},u=f.unit||'',lim=Number.isFinite(f.limit)?f.limit:null;
+      const side=f.past||(f.better==='high'?'below':f.better==='low'?'above':null);
+      if(lim==null||!side){if(!(Number.isFinite(rg.min)&&Number.isFinite(rg.max)&&rg.max>rg.min))return false;
+        M[k]={label:f.label||k,unit:u&&u!=='°'?' '+u:u,sizeOnly:true,limit:Infinity,floor:rg.min,scale_to:rg.max,max:rg.max};}
+      else{const low=side==='below',best=Number.isFinite(f.best)?f.best:low?rg.max:null;
+        if(low&&!Number.isFinite(best))return false;
+        const raw={label:f.label||k,unit:u,limit:lim,low,best,floor:Number.isFinite(f.floor)?f.floor:undefined,
+          min:rg.min,max:rg.max,n_over:f.n_over,spread:f.spread||undefined,from:f.from||undefined};
+        qf.metrics[k]=raw;
+        M[k]=low?{...raw,limit:best-lim,max:best-(Number.isFinite(rg.min)?rg.min:lim),floor:0,scale_to:0}
+                :{...raw,floor:Number.isFinite(raw.floor)?raw.floor:Number.isFinite(f.best)?f.best:0};}
+      let got=false;
+      entries.forEach(en=>{const p=f.patches[en.patch],b=p&&p[k+'_b64'];if(!b)return;const a=b64f32(b);
+        if(a.length!==en.nCells)return;
+        if(M[k].low)for(let i=0;i<a.length;i++)a[i]=M[k].best-a[i];
+        en.q[k]=a;got=true;});
+      if(!got){delete M[k];delete qf.metrics[k];return false;}
+      (f.hotspots||[]).forEach(h=>{if(h&&Number.isFinite(h.value))HOT.push({...h,metric:k,value:flip(k,h.value)});});
+      if(!avail.includes(k))avail.push(k);
+      return true;}
     function selectBar(m,i){const s=SPREAD(m);if(!s||!s.counts[i])return false;
       const nb=s.counts.length,a=flipNat(m,s.edges[i]),b=flipNat(m,s.edges[i+1]);
       const inBin=w=>(i===0||w>a)&&(i===nb-1||w<=b);
@@ -1924,7 +2051,7 @@ function initViewer(job,surf,uiCfg){
       if(sectionRepaint)sectionRepaint();
       if(keyEl){keyEl.remove();keyEl=null;}
       hideProbe();
-      const cm=m||SHAPE;
+      const cm=m||CARD;
       areaSet=cm?buildAreas(cm):{list:[],total:0,offScreen:false};
       areaSig=cm?cm+'#'+shownSig():'';
       // the edges darken while the faces carry the data, so every cell still reads, and are handed
@@ -1937,14 +2064,24 @@ function initViewer(job,surf,uiCfg){
       if(rp){const md=M[m];
         // the colour key: an instrument scale upright on the canvas, the limit a tick with its value; its ends are the
         // panel's spread's own (keySpec), its name and numbers the panel's card
-        keyEl=document.createElement('div');keyEl.className='v-legend v-key';
+        /* THE LONG THIN BAR (v2 mock c): upright at the right of the open canvas, the measure's own numbers beside it
+           at round ticks with its ends, the limit marked across it with its value, the name along it */
+        keyEl=document.createElement('div');keyEl.className='v-legend v-key kb';
         keyEl.setAttribute('aria-label',`Colour key: ${md.label}`);
+        // its two ends in the measure's own numbers (what the foot and the top stand for, said or not)
+        keyEl.dataset.lo=String(ks.nLo);keyEl.dataset.hi=String(ks.nHi);
+        const ideal=md.sizeOnly?null:md.low?md.best:(qf.metrics[m]&&Number.isFinite(qf.metrics[m].best)?qf.metrics[m].best:md.floor>0?md.floor:null);
+        const name=(m===SHAPE&&NOUN==='element'?'Element shape':md.label.charAt(0).toUpperCase()+md.label.slice(1));
+        const sub=[ideal!=null&&Number.isFinite(ideal)?`${Number(ideal.toPrecision(3))}${(md.unit||'').trim()==='°'?'°':''} is ideal`:'',
+                   md.sizeOnly&&(md.unit||'').trim()?(md.unit||'').trim():''].filter(Boolean).join(' · ');
         keyEl.innerHTML=`<span class="scale"><span class="ticks">`
             // (an end gives way to a limit sitting on it: the limit's words say that number)
-            +(ks.limIn&&ks.limFrac>0.9?'':`<span style="bottom:100%">${esc(ks.top)}</span>`)
+            +(ks.limIn&&ks.limFrac>0.93?'':`<span class="end" style="bottom:100%">${esc(ks.top)}</span>`)
+            +roundTicks(ks).map(([f,t])=>`<span class="t" style="bottom:${(100*f).toFixed(1)}%">${esc(t)}</span>`).join('')
             +(ks.limIn?`<span class="lim" style="bottom:${ks.limPct}">${esc(ks.lim)}</span>`:'')
-            +(ks.limIn&&ks.limFrac<0.1?'':`<span style="bottom:0">${esc(ks.foot)}</span>`)+`</span>`
-          +`<span class="bar" style="background:${ks.css}">${ks.limIn?`<i style="bottom:${ks.limPct}"></i>`:''}</span></span>`;
+            +(ks.limIn&&ks.limFrac<0.07?'':`<span class="end" style="bottom:0">${esc(ks.foot)}</span>`)+`</span>`
+          +`<span class="bar" style="background:${ks.css}">${ks.limIn?`<i style="bottom:${ks.limPct}"></i>`:''}</span>`
+          +`<span class="kb-name"><b>${esc(name)}</b>${sub?` · ${esc(sub)}`:''}</span></span>`;
         // a press or a scroll on the scale is not the start of an orbit or a zoom
         shield(keyEl);
         host.appendChild(keyEl);}
@@ -1967,18 +2104,10 @@ function initViewer(job,surf,uiCfg){
         `<a data-metric="${m}" role="button" tabindex="0" aria-pressed="false">${esc(M[m].label)}</a>`).join('');
       ctl.querySelectorAll('a').forEach(a=>{a.onclick=()=>setMetric(a.dataset.metric);});
       shield(ctl);host.appendChild(ctl);}
-    if(SHAPE){areaSet=buildAreas(SHAPE);areaSig=SHAPE+'#'+shownSig();drawCard(SHAPE);}
+    if(CARD){areaSet=buildAreas(CARD);areaSig=CARD+'#'+shownSig();drawCard(CARD);}
 
-    /* CLICK TO EXPLAIN. A click on a coloured face says what its number is, whether it clears
-       the gate's bar, what the cell behind it is, and the likely reason - then offers to mark
-       the spot, which is the existing dispute path: the reviewer re-inspects there and the mesh
-       is rebuilt. The reason is a reading of the cell's shape and place, and says "likely". */
-    function why(cf,role){
-      const at=/inlet|outlet|port/i.test(role||'')?'at an opening, ':'';
-      if(cf>6)return at+'cells are split where a finer size meets a coarser one, and the split cells sit at an angle';
-      if(cf===5)return at+'a thin wall-layer cell squeezed where the surface bends';
-      if(cf===6)return at+'a cell bent while it was fitted to the curved surface here';
-      return at+'an oddly shaped cell';}
+    /* CLICK TO EXPLAIN. A click on a coloured face says what its numbers are and whether each clears the gate's bar -
+       the measured readings only: no cause is guessed from the cell's shape (a face count says nothing of why). */
     function probeActs(){
       probeEl.innerHTML+=`<div class="acts"><button class="v-btn" data-a="close">Close</button></div>`;
       probeEl.querySelector('[data-a=close]').onclick=hideProbe;
@@ -1986,7 +2115,6 @@ function initViewer(job,surf,uiCfg){
       host.appendChild(probeEl);}
     function showProbe(en,cid){
       hideProbe();
-      const role=((surf.patches||[]).find(p=>p.name===en.patch)||{}).type||'';
       const cf=en.cellFaces?en.cellFaces[cid]:null;
       const have=avail.filter(m=>en.q[m]&&Number.isFinite(en.q[m][cid]));
       const over=have.filter(m=>en.q[m][cid]>M[m].limit);
@@ -1994,9 +2122,8 @@ function initViewer(job,surf,uiCfg){
                  values:Object.fromEntries(have.map(m=>[m,flip(m,en.q[m][cid])]))};
       const rows=have.map(m=>probeRow(m,en.q[m][cid])).join('');
       probeEl=document.createElement('div');probeEl.className='v-probe';
-      probeEl.innerHTML=`<div class="pk">On ${esc(placeWords(en.patch))}</div>`
-        +`<div class="pr-rows">${rows}</div>`
-        +(over.length&&cf!=null?`<div class="why">likely: ${esc(why(cf,role))}</div>`:'');
+      probeEl.innerHTML=`<div class="pk">On ${esc(placeWords(en.patch,surf.patches))}</div>`
+        +`<div class="pr-rows">${rows}</div>`;
       probeActs();}
     // one reading: what it is, its value, and where it sits against the gate's bar
     function probeRow(m,v){const md=M[m],bad=v>md.limit;
@@ -2020,6 +2147,14 @@ function initViewer(job,surf,uiCfg){
     heatTet=()=>{if(!activeMetric||!curRp)return null;const m=activeMetric,md=M[m],rp=curRp;
       return {key:m,color:(v,out,o)=>rp.color(md.low?md.best-v:v,out,o)};};
     window._vdbg[job+':heat']={metrics:avail,set:setMetric,active:()=>activeMetric,
+      // the measure picker on the card's heading: open() it, choose(key) as a click on its row does (null: part colours),
+      // menu(): its rows on screen [{key, label, worst, on}] or null when shut; cardMeasure(): the card's measure now
+      open:()=>openPicker(),choose:k=>choose(k),close:()=>closePicker(),cardMeasure:()=>activeMetric||CARD,
+      menu:()=>pickerEl?[...pickerEl.querySelectorAll('.rm-row')].map(b=>({key:b.dataset.key||null,
+        label:b.querySelector('.rm-l').textContent,worst:b.querySelector('.rm-v').textContent,
+        on:b.getAttribute('aria-checked')==='true'})):null,
+      // the camera now, to check a click never moved it
+      camera:()=>({f:cam.getFocalPoint().slice(),p:cam.getPosition().slice(),up:cam.getViewUp().slice()}),
       // the shape card's count and its areas past the limit, for the panel's head (null with no shape measure)
       shape:()=>{if(!SHAPE)return null;const SPD=spreadOf(SHAPE),S=buildAreas(SHAPE);
         return {n:SPD?SPD.past:(M[SHAPE].n_over||0),areas:S.past||0,
@@ -2097,21 +2232,34 @@ function initViewer(job,surf,uiCfg){
        on the kept side stays whole, and the faces where kept elements meet cut-away ones fill the plane with real
        element shapes (edges drawn), so the elements across a wall can be counted; "Colour by" colours them. The
        elements are read once, the first time Section is turned on; until they are here, and for a surface-only
-       mesh (a shell, a surface), the surface is clipped as before. */
+       mesh (a shell, a surface), the surface is clipped as before - and of a solid, which then looks hollow, the
+       overlay says why. */
     const cut={on:false,axis:'x',at:0.5,flip:false,lines:[]};
     const cutOn=document.getElementById('v-cut-on-'+job),cutAt=document.getElementById('v-cut-at-'+job);
+    const cutNote=document.getElementById('v-cut-note-'+job);
     const CUT_LINE=themeRgb('--part-cut',[0.886,0.878,0.831]);
     let cutQueued=false;
     const VOL=!!(surf.section&&surf.section.volume);
-    const vs={state:VOL?'idle':'none',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0};
+    const HOLLOW=!VOL&&!!surf.fea&&!surf.fea.shell&&surf.is_mesh===true;      // a solid's skin with nothing in it to show
+    const vs={state:VOL?'idle':'none',why:'',vol:null,buf:null,skin:null,inner:null,polysS:null,polysC:null,nSkin:0,nCut:0,ms:0};
     function loadVol(){if(vs.state!=='idle')return;vs.state='loading';
-      fetch(`/api/v1/simulation/${job}/section.bin`,{headers:headers()})
-        .then(r=>{if(!r.ok)throw new Error('section '+r.status);return r.arrayBuffer();})
-        .then(b=>{vs.vol=readSection(b);
+      getSection(job).then(b=>{vs.vol=readSection(b);
           // the elements' sizes come in the mesh's own unit: the colours and the legend are in mm
           const sz=vs.vol.values.size;if(sz&&units==='m')for(let i=0;i<sz.length;i++)sz[i]*=1000;
           vs.state='ready';applyCut();})
-        .catch(err=>{console.warn('section view: the elements could not be read',err);vs.state='none';applyCut();});}
+        .catch(err=>{console.warn('section view: the elements could not be read',err);
+          vs.state='failed';vs.why=whyNot(err);applyCut();});}
+    function sayCut(){
+      const words=!cut.on?'':vs.state==='loading'?'Loading the elements inside…'
+        :vs.state==='failed'?`The elements inside could not be loaded, so only the surface is cut. ${vs.why}`.trim()
+        :HOLLOW?'This mesh was stored without the elements inside, so only the surface is cut.':'';
+      cutNote.hidden=!words;
+      if(cutNote.dataset.said===words)return;
+      cutNote.dataset.said=words;cutNote.textContent=words;
+      if(vs.state!=='failed'||!words)return;
+      const b=document.createElement('button');b.type='button';b.className='vo-link';b.textContent='Try again';
+      b.onclick=()=>{vs.state='idle';applyCut();};
+      cutNote.append(' ',b);}
     function volActor(edges){const pd=vtk.Common.DataModel.vtkPolyData.newInstance();
       pd.getPoints().setData(vs.vol.pts,3);
       const mp=vtk.Rendering.Core.vtkMapper.newInstance();mp.setInputData(pd);
@@ -2176,6 +2324,7 @@ function initViewer(job,surf,uiCfg){
           ren.addActor(ac);cut.lines.push(ac);});}
       cutOn.setAttribute('aria-pressed',String(cut.on));
       cutOn.textContent=cut.on?'Section on':'Section off';
+      sayCut();
       rw.render();}
     // the slider moves many times a second: one cut per frame
     const queueCut=()=>{if(!cutQueued){cutQueued=true;requestAnimationFrame(applyCut);}};

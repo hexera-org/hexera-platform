@@ -447,17 +447,13 @@ def test_a_refusal_by_a_time_limit_says_so():
     assert CLOCK_REFUSED not in refused_words("this file is open surfaces")
 
 
-def test_the_wrapped_attempt_keeps_to_the_cap_unless_the_engineer_lifts_it():
+def test_the_wrapped_attempts_planned_minutes_are_the_records():
     six_hours = 6 * 3600.0
     capped = {"attempt_max_s": 3600}
     # a 6-hour job: the 60% share is 216 minutes, the cap holds it to 60
     assert WRP.attempt_minutes(six_hours, capped) == (60.0, 60.0)
     # a 90-minute job: its share (54) is under the cap, the share holds
     assert WRP.attempt_minutes(5400, capped) == (54.0, None)
-    # lifted by the engineer's own time allowance (hexcore set_time_allowance): exactly its minutes, no cap
-    lifted = {"attempt_max_s": 7200, "attempt_lifted": "the engineer's time allowance of 120 minutes"}
-    assert WRP.attempt_minutes(six_hours, lifted) == (120.0, None)
-    assert WRP.attempt_minutes(5400, lifted) == (120.0, None)
     # the setting is what the driver hands on
     import meshpipeline.settings.policy as polcfg
     assert polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S == 3600
@@ -483,15 +479,6 @@ def test_a_capped_wall_keeps_all_its_layers(tmp_path, monkeypatch):
                    deadline=time.monotonic() + 1.0, share_by=time.monotonic() + 1.0, threads=1, log_lines=[])
     assert best is not None and ran == [("P", 3)]
     assert "over_share" not in record["wrap"]["clock"] and "refused" not in record["wrap"]
-
-
-def test_a_lifted_attempt_says_its_minutes_and_who_set_them():
-    rec = {"wrap": {"reason": "stl", "wall_triangles": 1_000_000,
-                    "clock": {"attempt_lifted": "the engineer's time allowance of 120 minutes", "cap_min": None,
-                              "attempt_min": 120.0, "wrap_stage_predicted_min": 26.0, "predicted_min": 40.0}}}
-    words = WRP.delivered(rec)["words"]
-    assert "was given 120 minutes (the engineer's time allowance of 120 minutes) instead of the usual 60" in words
-    assert "about 66 minutes" in words and "you asked" not in words.lower()
 
 
 def test_a_round_past_the_cell_ceiling_never_replaces_a_sound_round(tmp_path, monkeypatch):

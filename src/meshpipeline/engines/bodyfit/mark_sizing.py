@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 
@@ -68,7 +69,7 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
     out: list[dict] = []
     for m in marks or ():
         pts = np.asarray(m.get("pts_m") or [], float).reshape(-1, 3) * 1000.0
-        rec = {"id": m.get("id"), "surfaces": [], "what": m.get("what")}
+        rec: dict[str, Any] = {"id": m.get("id"), "surfaces": [], "what": m.get("what")}
         if not len(pts):
             out.append(rec)
             continue
@@ -102,7 +103,7 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
                 # A SIZE ALONG AN EDGE: matched on the faces either side, held along the edge's own points only - a
                 # band that grows back to the faces' cells at the wall's rate (a coarser ask along an edge leaves it)
                 line = np.asarray(m["line_m"], float).reshape(-1, 3) * 1000.0
-                rec["pts_mm"] = line
+                rec["pts_mm"], rec["line_m"] = line, True
                 line_T = np.vstack([per[s] for s in hit])
                 near_line = _nearest(_tree(line), line, X[line_T].mean(axis=1)) <= max(2.0 * target, tol)
                 if near_line.any():
@@ -121,6 +122,10 @@ def match(marks: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray, h_mm:
                 u, cnt = np.unique(e, axis=0, return_counts=True)
                 rim.append(X[np.unique(u[cnt == 1])])
             rec["rim_mm"] = np.vstack(rim) if rim else np.zeros((0, 3))
+            if before < target < float(h_mm):
+                # coarser than the cells it had, finer than the wall's: the engine's own sharp-edge cells round it made
+                # it finer. They stand down there (curves_on_lines) and the size asked is held as any finer one
+                rec["kind"], rec["replaces_edge"] = "finer", True
         out.append(rec)
     return out
 
@@ -258,12 +263,14 @@ def compound(gmsh, spec: Mapping, per: Mapping[int, np.ndarray], h_mm: float, re
 
 
 def curves_on_lines(gmsh, matched: list[dict]) -> set[int]:
-    """The model's curves lying along an edge whose asked size is coarser than its own cells (a band with
-    replaces_edge): most of a curve's mesh nodes within half the asked size of the edge's points. The engine's
-    sharp-edge size on these stands down, so the band's size holds there."""
-    out: set[int] = set()
-    lines = [(np.asarray(m["pts_mm"], float), float(m["target_mm"])) for m in matched
-             if m.get("replaces_edge") and m.get("kind") == "finer" and len(m.get("pts_mm", ()))]
+    """The model's curves whose sharp-edge size stands down for a size asked there that is coarser than the cells it
+    had (replaces_edge), so the size asked holds: the curves round an asked face, and those lying along an asked edge
+    (most of a curve's mesh nodes within half the asked size of the edge's points)."""
+    asked = [m for m in matched if m.get("replaces_edge") and m.get("kind") == "finer"]
+    out = {abs(int(c)) for m in asked if not m.get("line_m") for s in m["surfaces"]
+           for _d, c in gmsh.model.getBoundary([(2, int(s))], combined=False, oriented=False)}
+    lines = [(np.asarray(m["pts_mm"], float), float(m["target_mm"])) for m in asked
+             if m.get("line_m") and len(m.get("pts_mm", ()))]
     if not lines:
         return out
     for _d, c in gmsh.model.getEntities(1):

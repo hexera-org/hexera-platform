@@ -371,7 +371,7 @@ def run(ws: Path | str, step: Path | str, *, mm_per_unit: float, source: str = "
     rec["seconds"] = round(time.time() - started, 1)
     (ws / SR.RECORD).write_text(json.dumps(rec, indent=1, sort_keys=True, default=_plain))
     _keep_outcome(ws, rec, told, built)
-    if rec.get("made") and solve and m is not None:
+    if rec.get("made") and solve and m is not None and built is not None and decks is not None:
         # the decks checked in CalculiX where it is installed: after the files, so a stop here loses nothing
         try:
             rec["checks"] = summary(MC.check(m, built, decks, out, run=True))

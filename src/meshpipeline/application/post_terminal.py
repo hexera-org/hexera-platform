@@ -2,14 +2,11 @@
 # Boundaries: every write is best-effort.
 from __future__ import annotations
 
-import logging
 import shutil
 from pathlib import Path
 
 import meshpipeline.settings.policy as polcfg
 import meshpipeline.settings.runtime as rtcfg
-
-logger = logging.getLogger(__name__)
 
 #: The state keys the conversation export is allowed to carry. An ALLOW-LIST, not a redaction pass:
 #: a key added to the pipeline state is not exported until it is named here deliberately.
@@ -19,7 +16,7 @@ EXPORT_FIELDS = frozenset({
     "openfoam_workspace", "executor_output", "executor_success",
     "executor_failed_gate", "mesh_manifest",
     "reviewer_result", "reviewer_verdict", "reviewer_feedback",
-    "reviewer_patch_checks", "reviewer_axis_findings",
+    "reviewer_axis_findings",
     "reviewer_rebuild_required", "reviewer_tool_calls",
     "classifier_result", "retry_count", "builder_mode",
     "outcome_message", "api_failure",

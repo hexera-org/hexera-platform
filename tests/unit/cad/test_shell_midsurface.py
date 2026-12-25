@@ -428,19 +428,38 @@ def test_the_general_join_in_its_own_process_gives_the_same_record(monkeypatch):
     assert json.dumps(forked, sort_keys=True) == json.dumps(here, sort_keys=True)
 
 
-def test_a_general_join_past_its_deadline_is_stopped_and_the_straight_join_stands(monkeypatch):
+def test_a_general_join_that_moves_is_waited_for(monkeypatch):
+    # SHELL-11: slower than JOIN_DEADLINE_S, but every pair of its faces ends: it is waited for, never cut short
+    import time as _time
+
+    real = ms._join_general
+
+    def slow(*a, **k):
+        _time.sleep(3.0)
+        return real(*a, **k)
+
+    monkeypatch.setattr(ms, "_join_general", slow)
+    monkeypatch.setattr(ms, "JOIN_DEADLINE_S", 0.5)
+    rec, _ = ms.extract(sf.tube_on_plate(), mm_per_unit=1.0)
+    assert rec["sewn"][0]["join"] == "general" and rec["sewn"][0]["open_edges"] == 0
+
+
+def test_a_general_join_whose_walls_never_end_gives_way_to_the_straight_join(monkeypatch):
     monkeypatch.setattr(ms, "CLOSE_STRIPS", False)   # the join itself under test, no SHELL-13 strips
     monkeypatch.setattr(ms, "CLOSE_GAPS", False)     # ... and no SHELL-22 strips
     import time as _time
 
-    def slow(*_a, **_k):
-        _time.sleep(30.0)
+    from meshpipeline.cad import shell_fuse as SF
 
-    monkeypatch.setattr(ms, "_join_general", slow)
+    monkeypatch.setattr(ms, "_join_general", lambda *a, **k: _time.sleep(600.0))
+    # (made again round the pair that never ends, and still again: only then is the join given up)
+    looked = []
+    monkeypatch.setattr(SF, "troubled_pairs", lambda groups, *a, **k: looked.append(1) or (
+        [], [((len(groups) - 1, 0), (len(groups) - 1, 1))]))
     monkeypatch.setattr(ms, "JOIN_DEADLINE_S", 0.5)
     t0 = _time.time()
     rec, _ = ms.extract(sf.tube_on_plate(), mm_per_unit=1.0)
-    assert _time.time() - t0 < 20.0
+    assert _time.time() - t0 < 60.0 and len(looked) >= 2
     assert rec["sewn"][0]["join"] == "straight" and rec["sewn"][0]["open_edges"] > 0
     assert any("SHELL-11" in n for n in rec["notes"])
 
@@ -699,9 +718,11 @@ def test_an_offset_mid_face_is_remade_as_a_bspline_where_it_lies():
     assert g is not None and isinstance(BRep_Tool.Surface_s(g), Geom_BSplineSurface)
     assert ms._area(g) == pytest.approx(ms._area(off), rel=1e-6)
     assert ms.remade_offset(ms._faces(sf.flat_plate())[0], 1e-4) is None
-    # a closed offset that the re-making cannot hold to the same area (a tube) stays an offset, and shells as before
+    # a closed one (a tube, 25 mm outside, 200 long) the conversion cannot hold to its area is redrawn all the way round,
+    # where it lay (the offset's own area, closed by a seam, is itself read 0.3% off)
     outer = max(ms._faces(sf.nurbs(sf.tube())), key=ms._area)
-    assert ms.remade_offset(ms._faces(ms.half_offset(outer, 1.0))[0], 1e-4) is None
+    g = ms.remade_offset(ms._faces(ms.half_offset(outer, 1.0))[0], 1e-4)
+    assert g is not None and ms._area(g) == pytest.approx(2 * np.pi * 24.0 * 200.0, rel=1e-4)
     rec, _ = ms.extract(sf.nurbs(sf.tube()), mm_per_unit=1.0)
     _all_checks(rec)
     assert [m["kind"] for m in _shell_mids(rec)] == ["offset"]
@@ -987,6 +1008,14 @@ def test_an_extraction_past_its_deadline_is_stopped_and_the_part_meshed_solid(mo
     assert _time.time() - t0 < 30.0
     status, why = real("tests.shell_fixtures:sleep_for", {"seconds": -1.0}, 60.0)
     assert status == "error" and why.startswith("ValueError")
+
+
+def test_an_extraction_that_moves_is_not_stopped():
+    # (its processes say they moved every 0.3 s for 4 s: a quiet limit of 2 s never comes, the plain one does)
+    entry, kw = "tests.shell_fixtures:sleep_and_beat", {"seconds": 4.0}
+    assert ms.run_bounded(entry, kw, 2.0, quiet=True) == ("ok", "done")
+    assert ms.run_bounded(entry, kw, 2.0) == ("timeout", None)
+    assert ms.run_bounded("tests.shell_fixtures:sleep_for", {"seconds": 60.0}, 2.0, quiet=True) == ("timeout", None)
 
 
 def test_a_stopped_extraction_takes_its_general_join_with_it(tmp_path):

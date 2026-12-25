@@ -313,7 +313,7 @@ def _route(user_message, approval, selection, *, owned: bool = False):
     async def _fake_intake(_state):
         calls["intake"] += 1
         return {"messages": [{"role": "assistant", "content": "let me re-check that"}],
-                "dispatch_confirmed": False, "intake_gate": {}}
+                "intake_gate": {}}
 
     @asynccontextmanager
     async def _db():

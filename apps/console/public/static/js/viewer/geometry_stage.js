@@ -18,6 +18,7 @@
  * itself and the chat's plan carries the one Proceed. The part stays beside the conversation for
  * the rest of the intake, and goes when the run starts (viewer/intake_view.js).
  */
+import { cardFlow, onCardFlow } from "../core/card_flow.js";
 import { amendGeometryCheck, getEdgeHealth, getGeometrySkin, getPlanSizes, getShellSurface, getThickness } from "../api/endpoints.js";
 import { esc } from "../core/format.js";
 import { get as getState } from "../core/state.js";
@@ -26,6 +27,7 @@ import { applyFlow, bindAxis, bindUnit, changedAnswers, chatOnly, CLOSED, extent
 import { bindFeaPanel, bindMeasure, effectiveMeshAs, feaHolds, feaPanelHtml, featureOf, followPartPanel, partPanelHtml, followAssembly, followClean, followMeasure,
   followMeshAs, followReading, readFeaForm, interfaceMarks, lightSpotRow, shellLegendHtml, shellMarks, showsShell, wallColour } from "../render/fea_form.js";
 import { bindThermalPanel, partDetails, thermalPanelHtml, watts } from "../render/thermal_form.js";
+import { openingTools, plainName, rimOf, roleName } from "./openings.js";
 import { circleThrough, clickIndex, firstHit, snapAt } from "./open_ends.js";
 import { KEPT_TOKEN, attachView, bindStage, hitOn, isClick, pickAt, ready as facePickReady } from "./face_pick.js";
 import { b64f32, b64u32, loadVtk } from "./scene/vtk_load.js";
@@ -108,6 +110,7 @@ function stageToolsHtml(sessionId, upAxis, { measure = false, xray = false } = {
   const upOpts = UP_AXES.map(([v, l]) => `<option value="${v}"${v === upAxis ? " selected" : ""}>${l}</option>`).join("");
   const view = `<div class="vo-list">
       <button type="button" class="vo-item" id="gs-fit-${sessionId}">Fit to screen<span class="vo-kbd">F</span></button>
+      <button type="button" class="vo-item" id="gs-far-${sessionId}" hidden>Whole far field</button>
       ${Object.entries(VIEW_PRESETS).map(([k, v]) => `<button type="button" class="vo-item" data-view="${k}">${v.label}</button>`).join("")}
     </div>
     ${optRow("Up", `<select class="vo-select" id="gs-up-${sessionId}" aria-label="Which axis points up">${upOpts}</select>`)}
@@ -134,7 +137,7 @@ function bindStageTools(box, sessionId, s) {
   const host = box.querySelector(".v-canvas");
   host.querySelectorAll(".vt,.v-ov").forEach(shield);
   const tb = bindToolbar(host, {
-    onOpen: (k) => { if (k === "measure" && s.measure) s.measure(true); },
+    onOpen: (k) => { if (k === "view" && s.opened) s.opened(); if (k === "measure" && s.measure) s.measure(true); },
     onClose: (k) => { if (k === "measure" && s.measure) s.measure(false); },
   });
   const ov = (k) => host.querySelector(`.v-ov[data-tool="${k}"]`);
@@ -247,8 +250,8 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
   // the panel is the information tab - what we found, no questions (INFO_TAB, INFO-ONLY): one layout, every time
-  const box = document.createElement("div"); box.className = "viewer gc-stage info-tab"; box.id = id;
-  box.innerHTML = `<div class="v-bar v-glass gc-panel">
+  const box = document.createElement("div"); box.className = "viewer gc-stage no-panel"; box.id = id;
+  box.innerHTML = `<div class="v-bar gc-panel" hidden>
       <div class="v-row v-titlerow"><b class="v-title">Geometry check</b></div>
       <div class="gc-lead">${leadHtml(p)}</div>
       <div class="gc-info" role="status"></div>
@@ -302,6 +305,12 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
      quiet line under the panel says it was kept. Once the run has started the server refuses it, and the line says
      the change was not used. */
   let saved = null, amendTimer = null;            // the answer the server holds (JSON), once sent
+  /* WHAT THE USER CHANGED ON THE PART (an opening added, removed, renamed, its role): sent once each, beside the answer,
+     so on Opus's part the server keeps them over the check's reading (engineer/ws_tools/stage_inputs.user_openings) */
+  const edits = [];
+  box.openingEdit = (op) => { edits.push(op); };
+  const answer = () => { const body = readForm(form, p); return opusPart && edits.length ? { ...body, opening_edits: edits.slice() } : body; };
+  const sent = (body) => { edits.splice(0, (body.opening_edits || []).length); };
   const amendLine = panel.querySelector(".gc-amend");
   function sayAmend(text, state) {
     amendLine.hidden = !text; amendLine.textContent = text || ""; amendLine.dataset.state = state || "";
@@ -311,19 +320,30 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
     clearTimeout(amendTimer);
     amendTimer = setTimeout(amend, opts.amendMs == null ? 700 : opts.amendMs);
   }
-  async function amend() {
+  /* ONE AT A TIME: a change made while another is on its way goes after it, so none is sent twice or overtaken */
+  let sending = null, more = false;
+  function amend() {
+    more = true;
+    if (!sending) sending = (async () => { while (more) { more = false; await amendOnce(); } })().finally(() => { sending = null; });
+    return sending;
+  }
+  async function amendOnce() {
     if (!box.isConnected || saved === null) return;
     const blank = [...form.querySelectorAll(".gc-table tbody tr:not([hidden]) .gc-dia")].find((i) => !(Number(i.value) > 0));
     if (blank) { sayAmend(`Opening ${blank.closest("tr").dataset.id} has no size across, so the change is not saved.`, "warn"); return; }
-    const body = readForm(form, p), text = JSON.stringify(body);
-    if (text === saved) return;
+    const body = answer(), text = JSON.stringify(readForm(form, p));
+    if (text === saved && !body.opening_edits) return;
     sayAmend("Saving your change…", "busy");
     try {
       await (opts.amend || amendGeometryCheck)(sessionId, body);
-      saved = text;
+      saved = text; sent(body);
       sayAmend("Change saved. The mesh will use it.", "ok");
     } catch (e) {
       const why = (e && e.message) || "";
+      const late = /dispatched|already started/i.test(why);
+      if (body.opening_edits && scene) scene.sayOpenings(late
+        ? "The run has already started, so this change is not in it." : "Not saved. It is sent again with your next change.");
+      if (late) sent(body);                    // never in this run: the next read of the check shows what the run has
       sayAmend(/dispatched|already started/i.test(why)
         ? "The run has already started, so this change was not used."
         : (why ? `Not saved: ${why}` : "Not saved: the change did not reach the server."), "warn");
@@ -386,16 +406,19 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
      Nothing here waits on a button: there is none. */
   // a part still being named waits for the names (or the chat's grace, composer NAMING_GRACE_MS) before it goes on
   if (!d.confirmed && (d.status !== "ready" || d.named === false) && d.status !== "failed") box.dataset.wait = "naming";
-  // answered already (a reload after the facts went on): nothing is sent again
+  // answered already (a reload after the facts went on): nothing is sent again, and a change from here on is
+  if (d.confirmed && opusPart) saved = JSON.stringify(readForm(form, p));
   go = d.confirmed ? null : autoGo(box, {
     ready: () => ((previewShown && !holdOver) || box.dataset.wait ? null : ""),
-    body: () => readForm(form, p),
+    body: answer,
     send: async (body) => {
       await confirm(body, "");
-      saved = JSON.stringify(body);
+      sent(body);
+      const { opening_edits: _sent, ...kept } = body;
+      saved = JSON.stringify(kept);
       markConfirmed(form);
       settleIntake(box);               // the part stays beside the conversation
-      if (JSON.stringify(readForm(form, p)) !== saved) queueAmend();   // words that landed while it was on its way
+      if (edits.length || JSON.stringify(readForm(form, p)) !== saved) queueAmend();   // words that landed while it was on its way
     },
     say,
     opus: () => opusPart,
@@ -405,6 +428,9 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
    *  proposal. Failed: the naming gave up, or never answered - the measuring step's labels stand (the chat's live
    *  line offers the naming again). Positions and sizes are the code's and do not move. */
   function update(d2) {
+    try { followCheck(d2); } finally { if (d2 && opusPart) chatOnly(form, true); }     // (its facts, said as they now are)
+  }
+  function followCheck(d2) {
     if (!d2) return;
     if (typeof d2.opus === "boolean" && d2.opus !== opusPart) { opusPart = d2.opus; chatOnly(form, opusPart); }
     if (scene && d2.preview !== "running") scene.loadHealth();    // VIEW-1: stored with the full reading
@@ -467,6 +493,8 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
       const rescaled = Math.abs(theirs - mine) > 1e-12;
       const words = rescaled ? Object.fromEntries(Object.entries(p2).filter(([k]) => !/_mm$|_m$|^faces$|^holes$/.test(k))) : p2;
       if (opusPart && !rescaled) {
+        // (a change of the user's still on its way: the openings stay as they made them, the next read has them)
+        if (edits.length) p2.openings = p.openings;
         // ON OPUS'S PART THE SERVER'S PROPOSAL IS THE ANSWER (the panel takes nothing): what Opus set since - an opening
         // named, added or taken away, a diameter, the flow, the far field (engineer/ws_tools stage_flow, stage_inputs) -
         // is drawn as served, never kept back by what the panel drew before
@@ -648,6 +676,7 @@ function initScene(sessionId, box, surf, p) {
   const partBounds = bs.slice();
   // what is framed: the part, and the flow arrow ahead of it on an external flow (frameBounds; set by refreshExternal)
   let frame = partBounds.slice();
+  let arrowNow = null, farNow = null, partOnly = false;           // the far-field box drawn now; whether the part alone was asked for
   const centre = [(bs[0] + bs[1]) / 2, (bs[2] + bs[3]) / 2, (bs[4] + bs[5]) / 2];
 
   // THE FRAMING FOLLOWS THE CANVAS. The workbench grid gives the canvas its size a tick after
@@ -674,10 +703,11 @@ function initScene(sessionId, box, surf, p) {
   canvas.fit = fit;             // re-frame on a size change until the user takes the camera
   if (upSel) upSel.onchange = () => { upAxis = upSel.value; saveUp("session", sessionId, upAxis); iso(); };
   const fitBtn = box.querySelector("#gs-fit-" + sessionId);
-  if (fitBtn) fitBtn.onclick = () => iso();
+  let onViewOpen = () => {};
+  if (fitBtn) fitBtn.onclick = () => { if (farNow) { partOnly = true; frame = frameBounds(partBounds, arrowNow); } iso(); };
   // THE TOOLBAR: View and Snapshot here, Measure wired below where the ruler is
   const tb = bindStageTools(box, sessionId, { ren, rw, apiRW, cam, sceneBg, upAxis: () => upAxis, fit, iso,
-    measure: (on) => { if (on !== measuring) setMeasure(on); } });
+    measure: (on) => { if (on !== measuring) setMeasure(on); }, opened: () => onViewOpen() });
 
   /* THE MARKS - small flat marks of a fixed size on screen (scene/marks.js), never balls sized to the
      part; marks that would overlap at this zoom are one mark with their count, which splits as the
@@ -721,18 +751,30 @@ function initScene(sessionId, box, surf, p) {
   function centreOf(o) {
     return o.centroid_m && o.centroid_m.length === 3 ? o.centroid_m : (o.centroid_mm || [0, 0, 0]).map((v) => v / 1000);
   }
+  // the menu on a sticker, the outline while adding, the one line under the toolbar (viewer/openings.js)
+  const ports = openingTools({ host, overlay, opening: (id) => openingNow(id), sticker: (id) => (pins.find((x) => x.id === Number(id)) || {}).el,
+    setRole: (id, role) => setOpening(id, { role }), rename: (id, name) => setOpening(id, { name }), remove: (id) => remove(id),
+    closed: () => { if (sel != null) select(sel); } });
   function addPin(o) {
     const c = centreOf(o), n = o.normal || [0, 0, 1];
     const el = document.createElement("div"); el.className = "gc-pin vm-chip"; el.textContent = pinText(o.id, o.name, o.role);
-    el.title = "opening " + o.id + " - click to select";
-    el.onclick = (ev) => { ev.stopPropagation(); select(o.id); };
+    el.tabIndex = 0; el.setAttribute("role", "button"); el.setAttribute("aria-haspopup", "dialog");
+    el.onclick = (ev) => { ev.stopPropagation(); press(o.id); };
+    el.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); press(o.id); } };
     const pn = { id: o.id, o: { id: o.id, c, n }, el };
     // a hole that is not an opening has no sticker (Areen, 11 Dec), and a body in a flow has none at all
     marks.add({ id: "o:" + o.id, el, at: () => pn.o.c, normal: () => pn.o.n,
-      hidden: () => (form.querySelector(".gc-flow") || {}).value === "external" || roleOf(o.id) === CLOSED });
+      hidden: () => !!cardFlow(sessionId) || (form.querySelector(".gc-flow") || {}).value === "external" || roleOf(o.id) === CLOSED });
     pins.push(pn);
   }
   function roleOf(id) { return (form.querySelector(`.gc-table tr[data-id="${Number(id)}"] .gc-role`) || {}).value || ""; }
+  /** A sticker pressed: its menu, or the menu away when it was open. */
+  function press(id) {
+    if (addMode) setAddMode(false);
+    if (ports.at() === id) { ports.close(); return; }
+    ports.open(id);
+    if (sel !== id) select(id);
+  }
   function removePin(id) {
     const k = pins.findIndex((pn) => pn.id === id); if (k < 0) return;
     marks.remove("o:" + id); pins.splice(k, 1);
@@ -875,14 +917,18 @@ function initScene(sessionId, box, surf, p) {
   const traceDots = [];
   const ADD_HINT = "then click the part where it is";
   const TRACE_HINT = "Couldn't find a hole here: click 2 more points around its edge";
-  function hint(text) { const th = form.querySelector(".gc-tools-hint"); if (th) th.textContent = text; }
+  function hint(text) {
+    const th = form.querySelector(".gc-tools-hint"); if (th) th.textContent = text;
+    if (addMode) ports.say(text);
+  }
   function setAddMode(on, said) {
     addMode = on;
-    endTrace();
+    endTrace(); aim(null); ports.close(); ports.say("");
+    if (addSw) addSw.set(on);
     if (on && measuring) setMeasure(false);
     const b = form.querySelector(".gc-add"); if (b) { b.classList.toggle("armed", on); b.textContent = on ? "Click the part…" : "Add an opening"; }
     host.style.cursor = on ? "crosshair" : "";
-    hint(on ? "click the spot on the part where the opening is (dragging still turns it)" : (said || ADD_HINT));
+    hint(on ? "Click a hole or its rim" : (said || ADD_HINT));
     if (on) setTimeout(clicksNow, 30);               // read the skin while the user aims, not on the click
   }
   // what a click is read against: the skin's triangles and the check's holes, read once
@@ -928,22 +974,55 @@ function initScene(sessionId, box, surf, p) {
       inner_diameter_mm: h.inner_diameter_mm, flow_area_mm2: h.flow_area_mm2,
       added: true, snapped: true, open_end: true });
   }
+  /** What the ray meets: {hole} the check measured, {face} a flat one, {hit} the bare part, or {} nothing. */
+  function meets(ray) {
+    const idx = clicksNow();
+    const fluid = (form.querySelector(".gc-kind") || {}).value === "fluid-domain";
+    const s = snapAt(fluid ? { ...idx, holes: [] } : idx, ray);
+    if (s.through) return { hole: s.through };
+    if (!s.hit) return {};
+    const face = faceAt(s.hit.point, s.hit.normal);
+    return face ? { face } : s.near ? { hole: s.near } : { hit: s.hit };
+  }
   /** What a click does, along the ray through the clicked pixel (see above): the opening it
    *  added, or null - nothing met, or the stage now asking for the hole's edge. */
   function addAt(ray) {
-    const idx = clicksNow();
-    if (trace) return traceAt(snapAt({ ...idx, holes: [] }, ray).hit, ray.origin);
-    const fluid = (form.querySelector(".gc-kind") || {}).value === "fluid-domain";
-    const s = snapAt(fluid ? { ...idx, holes: [] } : idx, ray);
-    if (s.through) return done(addHole(s.through), "Snapped to the hole there.");
-    if (!s.hit) return null;
-    const face = faceAt(s.hit.point, s.hit.normal);
-    if (face) return done(place(fromFace(face)), "");
-    if (s.near) return done(addHole(s.near), "Snapped to the hole there.");
+    if (trace) return traceAt(snapAt({ ...clicksNow(), holes: [] }, ray).hit, ray.origin);
+    const m = meets(ray);
+    if (m.hole) return done(addHole(m.hole), "Snapped to the hole there.");
+    if (m.face) return done(place(fromFace(m.face)), "");
+    if (!m.hit) return null;
     trace = [];
-    return traceAt(s.hit, ray.origin);
+    return traceAt(m.hit, ray.origin);
   }
-  function done(o, said) { setAddMode(false, said); return o; }
+  function done(o, said) { setAddMode(false, said); ports.open(Number(o.id)); return o; }
+  /* THE HOLE A CLICK WOULD TAKE is outlined under the pointer while an opening is added, by the click's own rule */
+  let aimed = null, aimActor = null, aimWait = 0;
+  function aim(o) {
+    if (o === aimed) return;
+    aimed = o;
+    if (aimActor) { ren.removeActor(aimActor); aimActor = null; }
+    const pts = o ? rimOf(o, diag) : [];
+    if (pts.length > 2) {
+      const pd = vtk.Common.DataModel.vtkPolyData.newInstance();
+      pd.getPoints().setData(Float32Array.from(pts.flat()), 3);
+      pd.getLines().setData(Uint32Array.from([pts.length + 1, ...pts.keys(), 0]));
+      const mp = vtk.Rendering.Core.vtkMapper.newInstance(); mp.setInputData(pd);
+      aimActor = vtk.Rendering.Core.vtkActor.newInstance(); aimActor.setMapper(mp); aimActor.setPickable(false);
+      const pr = aimActor.getProperty(); pr.setColor(...SEL); pr.setLineWidth(4); pr.setLighting(false);
+      ren.addActor(aimActor);
+    }
+    if (addMode) host.style.cursor = o ? "pointer" : "crosshair";
+    rw.render();
+  }
+  function aimAt(clientX, clientY) {
+    const m = addMode && !trace ? meets(rayAt(clientX, clientY)) : {};
+    aim(m.hole || m.face || null);
+  }
+  host.addEventListener("pointermove", (e) => {
+    if (!addMode || aimWait || e.buttons) return;             // (a drag turns the part)
+    aimWait = requestAnimationFrame(() => { aimWait = 0; if (addMode) aimAt(e.clientX, e.clientY); });
+  }, true);
   /** TRACING A HOLE the check did not find: each click is a point on its rim; at the third, the
    *  circle through them is the opening - its centre, its diameter, and the three points' plane
    *  turned to face the viewer, who clicked from outside the part. */
@@ -976,6 +1055,7 @@ function initScene(sessionId, box, surf, p) {
     if (e.key !== "Escape") return;
     if (addMode) setAddMode(false);
     if (measuring) setMeasure(false);
+    ports.close();
   }
   document.addEventListener("keydown", onKey);
   function nextId() { return Math.max(0, ...(p.openings || []).map((o) => Number(o.id) || 0)) + 1; }
@@ -1017,6 +1097,7 @@ function initScene(sessionId, box, surf, p) {
   function place(o) {
     const back = closedAt(o);
     if (back) return revive(back);
+    if (plainName(o.name)) o.name = roleName(o.role, namesBut(o.id));
     p.openings = [...(p.openings || []), o];
     const tbody = form.querySelector(".gc-table tbody");
     if (tbody) { tbody.insertAdjacentHTML("beforeend", rowHtml(o, p)); }
@@ -1029,16 +1110,19 @@ function initScene(sessionId, box, surf, p) {
       if (note) note.outerHTML = table; else form.querySelector(".gc-int").insertAdjacentHTML("afterbegin", table);
     }
     addPin(o); rebind(); select(o.id); rw.render();
-    edited();
+    edited({ id: Number(o.id), name: o.name, role: o.role, add: o });
     return o;
   }
   /** A hidden opening (not an opening) at the place of a new one: the same hole - their centres closer than half
-   *  the larger of the two - or null. */
+   *  the larger of the two, and one no more than twice as wide as the other (a bore's mouth shares its centre with
+   *  the flat face round it) - or null. */
   function closedAt(o) {
     const c = centreOf(o), size = (q) => Math.max(q.diameter_mm || 0, q.width_mm || 0, q.height_mm || 0) / 1000;
     let best = null, bestD = Infinity;
     (p.openings || []).forEach((q) => {
       if (roleOf(q.id) !== CLOSED) return;
+      const wide = [size(o), size(q)].sort((a, b) => a - b);
+      if (wide[0] > 0 && wide[1] > 2 * wide[0]) return;
       const qc = centreOf(q), dd = Math.hypot(c[0] - qc[0], c[1] - qc[1], c[2] - qc[2]);
       const reach = Math.max(0.5 * Math.max(size(o), size(q)), 1e-3 * diag);
       if (dd <= reach && dd < bestD) { best = q; bestD = dd; }
@@ -1049,31 +1133,66 @@ function initScene(sessionId, box, surf, p) {
     const role = form.querySelector(`.gc-table tr[data-id="${Number(q.id)}"] .gc-role`);
     if (role) role.value = "outlet";
     q.role = "outlet";
+    // (its own name comes back with it, unless that says another role or was given away meanwhile)
+    const name = nameBox(q.id), taken = namesBut(q.id);
+    if (name && (taken.includes(name.value) || (plainName(name.value) && !/^outlet/i.test(name.value)))) {
+      q.name = name.value = roleName("outlet", taken);
+    }
     followOpenings(form); labelPins(); marks.bump();
     if (sel !== Number(q.id)) select(Number(q.id));
     rw.render();
-    edited();
+    edited({ id: Number(q.id), name: q.name || "", role: "outlet" });
     return q;
   }
   /** REMOVE: an opening the user added goes altogether; one the check found becomes "not an opening" - its line and
    *  its sticker go at once, and the confirm still sends it as such (a hole the fluid does not pass). */
   function remove(id) {
-    const tr = form.querySelector(`.gc-table tr[data-id="${id}"]`);
+    const tr = form.querySelector(`.gc-table tr[data-id="${id}"]`), was = openingNow(id);
+    const kept = (p.openings || []).find((o) => Number(o.id) === Number(id));
+    if (was) ports.say(`Removed ${was.name || "opening " + id}`, { undo: () => putBack(kept, was), ms: UNDO_MS });
     if (tr && !tr.dataset.added) {
       const role = tr.querySelector(".gc-role"); if (role) role.value = CLOSED;
       if (sel === Number(id)) select(Number(id));
+      if (kept) kept.role = CLOSED;
       followOpenings(form); marks.bump(); rw.render();
-      edited();
+      edited({ id: Number(id), role: CLOSED });
       return;
     }
     p.openings = (p.openings || []).filter((o) => Number(o.id) !== Number(id));
     tr?.remove();
     removePin(Number(id));
     followOpenings(form);
-    edited();
+    edited({ id: Number(id), role: CLOSED, gone: true });
+  }
+  const UNDO_MS = 12000;
+  /** UNDO OF A REMOVAL: the same opening, its number, name and role as they were. */
+  function putBack(o, was) {
+    if (!o) return;
+    if ((p.openings || []).some((q) => Number(q.id) === Number(o.id))) { setOpening(o.id, { role: was.role, name: was.name }); return; }
+    place({ ...o, name: was.name, role: was.role });
+  }
+  const nameBox = (id) => form.querySelector(`.gc-table tr[data-id="${Number(id)}"] .gc-name`);
+  const namesBut = (id) => rows().filter((tr) => Number(tr.dataset.id) !== Number(id) && !tr.hidden)
+    .map((tr) => (tr.querySelector(".gc-name") || {}).value || "");
+  /** An opening as it stands, for its sticker's menu: null when there is none, or it is not an opening. */
+  function openingNow(id) {
+    const name = nameBox(id), role = roleOf(id);
+    return name && role && role !== CLOSED ? { id: Number(id), name: name.value, role } : null;
+  }
+  /** Its role or its name set on the part. A name that only said the old role follows the new one. */
+  function setOpening(id, { role, name }) {
+    const box2 = nameBox(id), sel2 = form.querySelector(`.gc-table tr[data-id="${Number(id)}"] .gc-role`);
+    if (!box2 || !sel2) return;
+    if (role && name === undefined && role !== sel2.value && plainName(box2.value)) name = roleName(role, namesBut(id));
+    if (role) sel2.value = role;
+    if (name) box2.value = name;
+    const o = (p.openings || []).find((q) => Number(q.id) === Number(id));
+    if (o) Object.assign(o, role ? { role } : {}, name ? { name } : {});
+    followOpenings(form); labelPins(); marks.bump(); rw.render();
+    edited({ id: Number(id), ...(role ? { role } : {}), ...(name ? { name } : {}) });
   }
   // an opening added, removed or brought back is a change to the answer, as a typed one is (amend, after Proceed)
-  function edited() { form.dispatchEvent(new Event("change")); }
+  function edited(op) { if (box.openingEdit) box.openingEdit(op); form.dispatchEvent(new Event("change")); }
   host.addEventListener("pointerdown", (e) => { downXY = [e.clientX, e.clientY]; }, true);
   host.addEventListener("pointerup", (e) => {
     if (!(addMode || measuring) || !downXY) return;
@@ -1087,7 +1206,10 @@ function initScene(sessionId, box, surf, p) {
   bindStage(sessionId, box, () => skins.map((s) => s.pd));
   const detachPick = attachView({ ren, rw, skin: () => skins.map((s) => s.pd) });
   let toolAtDown = false;              // read at the press: the click that ends adding an opening is not a pick
-  host.addEventListener("pointerdown", () => { toolAtDown = addMode || measuring; }, true);
+  host.addEventListener("pointerdown", (e) => {
+    toolAtDown = addMode || measuring || ports.at() != null;
+    if (e.target && e.target.closest && !e.target.closest(".gc-port,.gc-pin")) ports.close();    // a press on the part closes the menu
+  }, true);
   host.addEventListener("pointerup", (e) => {
     if (toolAtDown || addMode || measuring || !facePickReady() || e.button > 0 || !isClick(downXY, [e.clientX, e.clientY])) return;
     if (e.target && e.target.closest && e.target.closest(".vm,.vm-group,.vt,.v-ov,.gs-legend")) return;
@@ -1232,14 +1354,15 @@ function initScene(sessionId, box, surf, p) {
     (p.openings || []).forEach((o) => { if (ids.has(Number(o.id)) && !pins.some((pn) => pn.id === Number(o.id))) addPin(o); });
     // the stickers say the names the rows hold now (a re-draw brings the model's names), and the rows that are not
     // openings go out of sight
-    labelPins(); followOpenings(form); marks.bump();
+    labelPins(); followOpenings(form); marks.bump(); ports.follow();
   }
+  // ADDING ONE is a switch on the toolbar, on a flow through the part only (refreshExternal shows and hides it)
+  const addSw = form.querySelector(".gc-flow") ? addSwitch(host, "opening", "Add opening", (on) => setAddMode(on)) : null;
   rebind();
 
   /* A BODY IN A FLOW: an arrow for the way the fluid travels and the far-field box the mesh
      will be built in, both drawn from the form and redrawn as the user changes it. */
   let decor = [];
-  let arrowNow = null;
   function clearDecor() { decor.forEach((a) => ren.removeActor(a)); decor = []; arrowNow = null; }
   function lineActor(pts, lines, color, width) {
     const pd = vtk.Common.DataModel.vtkPolyData.newInstance();
@@ -1258,20 +1381,28 @@ function initScene(sessionId, box, surf, p) {
   function refreshExternal() {
     clearDecor();
     const flowSel = form.querySelector(".gc-flow");
-    const external = !!flowSel && flowSel.value === "external";
+    const card = cardFlow(sessionId);              // the plan's own far field, once the card has one
+    const external = !!card || (!!flowSel && flowSel.value === "external");
+    farNow = null;
+    if (addSw) { addSw.hidden = external; if (external) { if (addMode) setAddMode(false); ports.close(); } }
     marks.bump();                       // an external case hides the stickers (their `hidden`)
     if (!external) { reframe(partBounds.slice()); rw.render(); return; }
     const ex = readExternal(form, p);
-    const axis = ex.flow_axis && ex.flow_axis !== "unknown" ? ex.flow_axis : "+x";
+    const axis = card ? card.axis : ex.flow_axis && ex.flow_axis !== "unknown" ? ex.flow_axis : "+x";
+    const grounded = card ? card.grounded : ex.grounded;
     const k = { x: 0, y: 1, z: 2 }[axis[1]], sign = axis[0] === "-" ? -1 : 1;
     const size = [partBounds[1] - partBounds[0], partBounds[3] - partBounds[2], partBounds[5] - partBounds[4]];
-    const L = (ex.reference_length_mm || 0) > 0 ? ex.reference_length_mm / 1000 : (size[k] || diag);
+    // (one body length is the length the user typed, else the part's along the flow: engines/far_field.ruler_of)
+    const typedL = (ex.reference_length_mm || 0) > 0 && (!card || ex.reference_length_typed) ? ex.reference_length_mm / 1000 : 0;
+    const L = card && !card.lengths ? 1e-3 : typedL || size[k] || diag;
     arrowNow = flowArrow(partBounds, axis);
     lineActor(arrowNow.pts, arrowNow.lines, SEL, 3);
-    reframe(frameBounds(partBounds, arrowNow));       // the arrow is framed with the part, never cut off
+    if (!card || partOnly) reframe(frameBounds(partBounds, arrowNow));       // the arrow is framed with the part, never cut off
     // THE FAR FIELD AS SET (the server's margins, or a kept route's typed ones), never a length picked here: with no
     // number for a side no box is drawn, and the panel says so (wave 5, console R1)
-    const e = drawnFarField(form);
+    // (above and below a body in free air the mesher keeps one distance: the one above when it is set)
+    const e = card ? { upstream: card.upstream, downstream: card.downstream, lateral: card.sides, vertical: card.top || card.bottom }
+      : drawnFarField(form);
     const none = form.querySelector(".gc-ext-none");
     if (none) none.hidden = !!e;
     if (!e) { rw.render(); return; }
@@ -1281,12 +1412,15 @@ function initScene(sessionId, box, surf, p) {
     const vert = k === 2 ? 1 : 2, side = [0, 1, 2].find((i) => i !== k && i !== vert);
     lo[side] -= e.lateral * L; hi[side] += e.lateral * L;
     hi[vert] += e.vertical * L;
-    if (!ex.grounded) lo[vert] -= e.vertical * L;
+    if (!grounded) lo[vert] -= e.vertical * L;
     const P = [[lo[0], lo[1], lo[2]], [hi[0], lo[1], lo[2]], [hi[0], hi[1], lo[2]], [lo[0], hi[1], lo[2]],
                [lo[0], lo[1], hi[2]], [hi[0], lo[1], hi[2]], [hi[0], hi[1], hi[2]], [lo[0], hi[1], hi[2]]];
     const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
-    lineActor(P.flat(), E.flatMap(([a, b]) => [2, a, b]), [0.686, 0.682, 0.635], 1);
-    if (ex.grounded) {
+    lineActor(P.flat(), E.flatMap(([a, b]) => [2, a, b]), [0.686, 0.682, 0.635], 1.5);
+    farNow = [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]];
+    // THE FAR FIELD IS SEEN: the plan's box is framed whole, until the user moves the camera or asks for the part
+    if (card && !partOnly) reframe(farNow);
+    if (grounded) {
       const g = lo[vert], Q = P.filter((q) => q[vert] === g);
       lineActor(Q.flat(), [2, 0, 2, 2, 1, 3], [0.686, 0.682, 0.635], 1);
     }
@@ -1295,6 +1429,10 @@ function initScene(sessionId, box, surf, p) {
   panel.addEventListener("change", (ev) => { if (ev.target.closest(".gc-flow,.gc-axis,.gc-ground,.gc-ext")) refreshExternal(); });
   panel.addEventListener("input", (ev) => { if (ev.target.closest(".gc-ref,.gc-extents")) refreshExternal(); });
   refreshExternal();
+  const deaf = onCardFlow(() => { if (box.isConnected) refreshExternal(); else deaf(); });
+  const farBtn = box.querySelector("#gs-far-" + sessionId), showsFar = () => { if (farBtn) farBtn.hidden = !farNow; };
+  onViewOpen = showsFar;
+  if (farBtn) farBtn.onclick = () => { if (!farNow) return; partOnly = false; canvas.touched = false; frame = farNow.slice(); iso(); };
 
   /* THE AXES - bottom right, the X, Y and Z of the part turning with it, so the user always
      knows which way the part's coordinates run. Drawn as a small overlay from the camera's
@@ -1593,12 +1731,14 @@ function initScene(sessionId, box, surf, p) {
     screenOf: (xyz) => { const r = host.getBoundingClientRect(), sz = apiRW.getSize(), a = sz[0] / Math.max(sz[1], 1);
       const v = ren.worldToNormalizedDisplay(xyz[0], xyz[1], xyz[2], a);
       return [r.left + v[0] * r.width, r.top + (1 - v[1]) * r.height]; },
+    openPort: press, port: () => ports.at(), said: () => ports.line(), aimAt, aimed: () => (aimed ? { d: aimed.diameter_mm, at: aimed.centroid_mm, drawn: !!aimActor } : null),
+    farField: () => farNow, framed: () => frame.slice(),
     zoomHealth: (k) => (health ? health.zoom(k) : false),
     healthColour: (k) => (health ? health.colour(k) : null),
   };
   return {
-    stop: () => { clearTimeout(sizesTimer); clearTimeout(healthTimer); clearTimeout(thickTimer); detachPick(); watch.disconnect(); marks.stop(); overlay.stop(); canvas.ro.disconnect(); clearDecor(); clearMeasure(); if (health) health.stop(); if (sizes) sizes.stop(); if (thick) thick.stop(); if (lit) lit.stop(); document.removeEventListener("keydown", onKey); delete window._vdbg["gstage:" + sessionId]; },
-    rebind, refresh: refreshExternal, setSpots, setShell, showShell, loadHealth, loadSizes,
+    stop: () => { clearTimeout(sizesTimer); clearTimeout(healthTimer); clearTimeout(thickTimer); detachPick(); watch.disconnect(); ports.stop(); marks.stop(); overlay.stop(); canvas.ro.disconnect(); clearDecor(); clearMeasure(); if (health) health.stop(); if (sizes) sizes.stop(); if (thick) thick.stop(); if (lit) lit.stop(); document.removeEventListener("keydown", onKey); delete window._vdbg["gstage:" + sessionId]; },
+    rebind, sayOpenings: (text) => ports.say(text, { ms: 8000 }), refresh: refreshExternal, setSpots, setShell, showShell, loadHealth, loadSizes,
     hasSizes: () => !!sizes, loadThickness, hasThickness: () => !!thick, lightFaces,
   };
 }
@@ -1623,10 +1763,10 @@ export async function openPartView(sessionId, d, opts) {
   const p = { ...(d.proposal || {}), openings: [], hot_spots: [] };
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
-  const box = document.createElement("div"); box.className = "viewer gc-stage part-view info-tab"; box.id = id;
+  const box = document.createElement("div"); box.className = "viewer gc-stage part-view no-panel"; box.id = id;
   // THE GLASS PANEL FROM THE UPLOAD ON (chat flow, 20 Dec): the part's name, its size once measured and the small
   // reading status - the one place the reading is said (never in the chat). The scene reads the panel and its form.
-  box.innerHTML = `<div class="v-bar v-glass gc-panel fea-panel">${partPanelHtml(p, d.progress)}</div>
+  box.innerHTML = `<div class="v-bar gc-panel fea-panel" hidden>${partPanelHtml(p, d.progress)}</div>
     <div class="v-canvas gc-canvas" id="gs-canvas-${sessionId}">
       <div class="v-loading" id="gs-load-${sessionId}"><div>Loading the part…</div></div>
       ${stageToolsHtml(sessionId, savedUp("session", sessionId) || (isUpAxis(p.up_axis) ? p.up_axis : "+z"), { measure: true })}
@@ -1708,12 +1848,12 @@ async function openFeaStage(sessionId, d, confirm, opts) {
   const p = { ...(d.proposal || {}), openings: [], hot_spots: marks() };
   const id = "gstage-" + sessionId;
   document.getElementById(id)?.remove();
-  const box = document.createElement("div"); box.className = "viewer gc-stage fea-stage info-tab";
+  const box = document.createElement("div"); box.className = "viewer gc-stage fea-stage no-panel";
   box.id = id;
   /* ONE PANEL (17 Dec), THE RESULT PANEL'S GLASS (chat flow, 20 Dec): one read-only card over the part's right - its
      key facts, its features and joins folded by kind, and a small status while the part is still being read. Nothing
      else sits on the part or beside it: what the user asks is the chat's. */
-  box.innerHTML = `<div class="v-bar v-glass gc-panel fea-panel">${feaPanelHtml(f, p, d.progress)}</div>
+  box.innerHTML = `<div class="v-bar gc-panel fea-panel" hidden>${feaPanelHtml(f, p, d.progress)}</div>
     <div class="v-canvas gc-canvas" id="gs-canvas-${sessionId}">
       <div class="v-loading" id="gs-load-${sessionId}"><div>Loading the part…</div></div>
       ${stageToolsHtml(sessionId, savedUp("session", sessionId) || (isUpAxis(p.up_axis) ? p.up_axis : "+z"), { measure: true })}

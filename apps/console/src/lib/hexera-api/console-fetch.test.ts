@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { readJson } from "./console-fetch";
+import { consoleFetch, readJson } from "./console-fetch";
 
 test("readJson returns the parsed body of an ok response", async () => {
   const response = new Response(JSON.stringify({ items: [1, 2] }), { status: 200 });
@@ -35,4 +35,24 @@ test("splitPath keeps a query string out of the path segments", async () => {
     segments: ["credits", "history"],
     search: "",
   });
+});
+
+test("consoleFetch reads nothing for a session whose address is not verified", async () => {
+  // A layout redirect is not a guard for the pages under it, so the read itself refuses: no
+  // request is built, and the caller gets the same null as any other failed read.
+  const realFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = (async () => {
+    called = true;
+    return new Response("{}", { status: 200 });
+  }) as typeof fetch;
+  try {
+    const session = { emailVerified: false, user: { email: "someone@example.com" } };
+    assert.equal(await consoleFetch("credits", session), null);
+    assert.equal(await consoleFetch("credits", { user: { email: "someone@example.com" } }), null);
+    assert.equal(await consoleFetch("credits", null), null);
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

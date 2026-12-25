@@ -29,7 +29,7 @@ export function install(reg, api) {
   const ready = dom ? sheetReady(link) : Promise.resolve();
   const win = checksWindow({
     getBuild: api.getBuild, fields: api.fields,
-    currentPart: reg.currentPart, openWindow: reg.openWindow,
+    currentPart: reg.currentPart, openWindow: reg.openWindow, openInViewer: reg.openInViewer,
   });
   // Integration, 18 Dec: a failed row read as plain text, its red tint missing, because the sheet had not arrived yet.
   // The box stays hidden (an inline style, which needs no sheet) until the sheet is in, and show() settles only once

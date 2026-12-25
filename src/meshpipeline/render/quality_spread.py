@@ -230,8 +230,9 @@ def link_rows(rows: list, metrics: Mapping | None, places: Mapping | None = None
                 n += 1
                 continue
             p = own.get(key)
-            if isinstance(p, Mapping) and p.get("worst") is not None:
-                r["places"] = {"worst": list(p.get("worst") or []), "unit": str(p.get("unit") or "mm")}
+            # (places come with the unit their producer measured them in; places with none are not guessed at)
+            if isinstance(p, Mapping) and p.get("worst") is not None and isinstance(p.get("unit"), str):
+                r["places"] = {"worst": list(p.get("worst") or []), "unit": str(p["unit"])}
                 if isinstance(p.get("past"), int):
                     r["past_count"] = int(p["past"])
                 n += 1
@@ -246,7 +247,7 @@ def link_rows(rows: list, metrics: Mapping | None, places: Mapping | None = None
             if "past_count" not in r:
                 # ONE NUMBER: the measure's stored spread counts it (the count the scale, the areas and the chat say),
                 # in the spread's own word; the row's own count, then the map's, only without one
-                sp = m.get("spread") if isinstance(m.get("spread"), Mapping) else {}
+                sp = spv if isinstance(spv := m.get("spread"), Mapping) else {}
                 if isinstance(sp.get("past"), int):
                     r["past_count"] = int(sp["past"])
                     r["past_noun"] = str(sp.get("noun") or "element")

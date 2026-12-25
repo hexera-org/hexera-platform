@@ -156,7 +156,28 @@ def test_a_build_runs_on_the_mesh_machine_when_the_run_has_one(tmp_path, monkeyp
 def test_the_cfd_final_check_gates_only_a_fatal_checkmesh_fault():
     assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": True, "max_non_ortho": 78.0}}) == []
     assert CE.final_check({}, {"quality": {"inverted": 2, "mesh_ok": False}})[0]["measured"] == 2
+    # a failed check nothing measured explains stays gated
     assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False}})[0]["what"] == "checkMesh faults"
+
+
+def test_skewness_and_non_orthogonality_are_said_not_gated():
+    """An assembly of nine bodies (mesh hunt, 21 Dec): snappy builds with no fatal fault and skewness 6.99 / 7.14 on 3-5 boundary faces failed
+    checkMesh's skew 4 (mesh_ok false); they are valid meshes, said, not gated. A fatal fault still gates."""
+    no_layers = {"inverted": 0, "max_non_ortho": 65.2568, "max_skewness": 6.99415, "mesh_ok": False}
+    strict = {"inverted": 0, "max_non_ortho": 68.4886, "max_skewness": 7.14367, "mesh_ok": False}
+    balanced = {"inverted": 1, "max_non_ortho": 76.7332, "max_skewness": 7.15173, "mesh_ok": False}
+    assert CE.final_check({}, {"quality": no_layers}) == [] and CE.final_check({}, {"quality": strict}) == []
+    assert CE.final_check({}, {"quality": balanced}) == [
+        {"what": "checkMesh faults", "measured": 1, "floor": 0, "op": "=="}]
+    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 72.0}}) == []
+    # checkMesh's own failed lines decide when the record has them: one that is not said is gated
+    said = ["Max skewness = 6.99, 3 highly skew faces detected which may impair the quality of the results"]
+    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "checkmesh_failed": said}}) == []
+    other = said + ["Number of regions: 2 The mesh has multiple regions which are not connected by any face."]
+    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_skewness": 7.0,
+                                           "checkmesh_failed": other}})[0]["measured"] == 1
+    # the platform verdict's solver-safe non-orthogonality (85 degrees) is gated here as there
+    assert CE.final_check({}, {"quality": {"inverted": 0, "mesh_ok": False, "max_non_ortho": 87.0}})[0]["floor"] == 85.0
 
 
 def test_the_delivered_case_is_laid_in_the_run_as_the_hex_cores_and_read_as_the_engineers(tmp_path):

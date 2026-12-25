@@ -570,14 +570,15 @@ def brep_volume(path: Path) -> float | None:
 
 def _brep_drawn(shape, deflection: float) -> Surface:
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.BRepTools import BRepTools
     from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
+
+    from meshpipeline.cad.occ_box import incremental_mesh
     BRepTools.Clean_s(shape)              # a triangulation stored in the file is never taken for this one
-    BRepMesh_IncrementalMesh(shape, float(deflection), False, BREP_ANGLE, True)
+    incremental_mesh(shape, float(deflection), BREP_ANGLE, parallel=True)
     pts, tris, off = [], [], 0
     ex = TopExp_Explorer(shape, TopAbs_FACE)
     while ex.More():
@@ -1578,9 +1579,9 @@ def measure(workspace, *, intake_patches, manifest: Mapping | None = None,
     # VER-new7's cross-check: a CAD surface is judged against only when it encloses the CAD solid's own volume - a
     # drawing whose chords cut the part (a thin blade's flat facets) would make every mesh on the CAD read as off it
     exact_v = None
-    if flow != "external" and staged_solid(ws) is not None:
+    if flow != "external" and (staged := staged_solid(ws)) is not None:
         try:
-            exact_v = brep_volume(staged_solid(ws))
+            exact_v = brep_volume(staged)
         except Exception:  # noqa: BLE001 - no exact volume: the surface stands as read
             logger.warning("fidelity: the CAD solid's volume could not be read", exc_info=True)
         drawn_v = enclosed_volume(cad) if exact_v else None

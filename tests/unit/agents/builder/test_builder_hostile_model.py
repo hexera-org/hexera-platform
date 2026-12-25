@@ -106,14 +106,20 @@ def test_run_python_reverts_protected_mutation_end_to_end(tmp_path, monkeypatch)
     monkeypatch.setattr(tools.research.polcfg, "RUN_PYTHON_REQUIRE_SANDBOX", False, raising=False)
 
     class _Proc:
-        stdout, stderr, returncode = "", "", 0
+        pid = None
+        returncode = 0
+        args = ["python3", "-"]
+        stdin = stdout = stderr = None
 
-    def _fake_run(cmd, *a, **k):
-        # simulate the jailed child overwriting an approved context file
-        (tmp_path / "request.txt").write_bytes(b"HOSTILE REWRITE")
-        return _Proc()
+        def __init__(self, *a, **k):
+            pass
 
-    monkeypatch.setattr(tools.research.subprocess, "run", _fake_run)
+        def wait(self, timeout=None):
+            # simulate the jailed child overwriting an approved context file
+            (tmp_path / "request.txt").write_bytes(b"HOSTILE REWRITE")
+            return 0
+
+    monkeypatch.setattr(tools.research.subprocess, "Popen", _Proc)
     out = tools.research.run_python(tmp_path, "print('hi')")
     assert "error" in out and "REVERTED" in out["error"]
     assert (tmp_path / "request.txt").read_bytes() == b"APPROVED BRIEF"

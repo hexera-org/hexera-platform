@@ -15,7 +15,8 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         idToken: { label: "ID token", type: "text" },
         organizationName: { label: "Organisation name", type: "text" },
       },
-      authorize: (credentials) => authorizeFirebaseSession(credentials),
+      authorize: (credentials, request) =>
+        authorizeFirebaseSession(credentials, process.env, request),
     }),
   ],
   session: {

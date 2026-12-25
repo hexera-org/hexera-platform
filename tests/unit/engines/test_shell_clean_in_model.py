@@ -181,6 +181,8 @@ def test_a_round_hole_of_a_curved_face_is_found_and_its_ring_drawn_on_the_face(g
     assert len(ws) == 1 and ws[0].curved, skipped
     drawn = ST.imprint(gm, ws, tag_of)
     assert drawn and drawn[0].annulus in tag_of
+    # (the points the ring was drawn through are gone: every point left ends a curve)
+    assert all(len(gm.model.getAdjacencies(0, p)[0]) for _d, p in gm.model.getEntities(0))
     # the annulus lies on the cylinder: its nodes, once meshed, are on the radius 60
     gm.option.setNumber("Mesh.MeshSizeMax", 2.0)
     ST.set_counts(gm, drawn)
@@ -483,6 +485,8 @@ def test_a_fresh_process_takes_on_the_settings_and_run_state_it_is_handed():
         SQQ.CANARY_IDLE_S = was_flag
 
 
+@pytest.mark.skip(reason="hangs about 1 run in 6: gmsh's quad mesher (Algorithm 11, topology methods 110) can spin forever "
+                         "in generate(), and this test runs it in-process with _forked unbounded - SHMESH-140, see #663")
 def test_a_try_out_of_time_goes_again_without_the_cavity_remeshing_before_a_face_is_given_up(gm, monkeypatch):
     # SHMESH-148: gmsh's 0 is ALL its topology methods; the next try is 110 (no cavity remeshing), no face lost
     faces, rings, held = _plate_with_rings(gm)
@@ -503,6 +507,8 @@ def test_a_try_out_of_time_goes_again_without_the_cavity_remeshing_before_a_face
     assert out["topology_optimisation"] == "no cavity remeshing"
 
 
+@pytest.mark.skip(reason="hangs about 1 run in 6: gmsh's quad mesher (Algorithm 11, topology methods 110) can spin forever "
+                         "in generate(), and this test runs it in-process with _forked unbounded - SHMESH-140, see #663")
 def test_a_big_part_starts_without_the_cavity_remeshing(gm, monkeypatch):
     faces, rings, held = _plate_with_rings(gm)
     real = SQQ._in_model_child

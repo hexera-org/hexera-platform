@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 import meshpipeline.settings.billing as billcfg
+import meshpipeline.settings.plans as plancfg
 from meshpipeline.application import billing_service, credit_service
 from meshpipeline.contracts.billing import BillingEvent
 
@@ -120,7 +121,8 @@ async def test_invoice_paid_grants_the_plans_allowance(orgs, grants):
     assert db.added  # the event was claimed
     # THE AMOUNT COMES FROM THE PLAN CATALOGUE, not from the invoice. What the customer PAID and
     # what the tier INCLUDES are different numbers, and reading the invoice would conflate them.
-    assert grants == [{"organization_id": org_id, "amount": 10_000,
+    assert grants == [{"organization_id": org_id,
+                       "amount": plancfg.limits_for("team").included_credits,
                        "reason": billing_service.ALLOWANCE_REASON}]
 
 
@@ -280,7 +282,7 @@ async def test_the_first_period_and_every_renewal_do_grant(orgs, grants, reason)
     await billing_service.handle_event(
         _DbDouble(),
         _event("invoice.paid", {"id": "in_1", "customer": "cus_1", "billing_reason": reason}))
-    assert [g["amount"] for g in grants] == [10_000]
+    assert [g["amount"] for g in grants] == [plancfg.limits_for("team").included_credits]
 
 
 @pytest.mark.parametrize("reason", ["subscription_update", "subscription_threshold"])
@@ -313,7 +315,8 @@ async def test_the_first_invoice_grants_from_its_own_snapshot_when_the_plan_has_
         _DbDouble(), _event("invoice.paid", {"id": "in_1", "customer": "cus_1",
                                              "billing_reason": "subscription_create",
                                              **snapshot}))
-    assert grants == [{"organization_id": org_id, "amount": 1_000,
+    assert grants == [{"organization_id": org_id,
+                       "amount": plancfg.limits_for("starter").included_credits,
                        "reason": billing_service.ALLOWANCE_REASON}]
 
 

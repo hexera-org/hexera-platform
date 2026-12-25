@@ -49,6 +49,24 @@ async def get_study(study_id: str, part: Part = Depends(part_session)) -> dict:
         raise HTTPException(status_code=404, detail=STUDY_NOT_FOUND) from exc
 
 
+@router.get("/parts/{sid}/studies/{study_id}/graph")
+async def study_graph(study_id: str, part: Part = Depends(part_session)) -> dict:
+    """ONE CANVAS FOR A FAMILY OR A STUDY (application/build_graph.family_of): every stage its meshes ran, each with
+    "N of M finished", its checks' pass counts over the meshes, and the run strip - each mesh's state."""
+    from meshpipeline.api.v1.workspace.builds import _builds, build_graph_of
+    from meshpipeline.application import build_graph as BG
+    from meshpipeline.application import study_service as SS
+    await _own_study(part, study_id)
+    try:
+        study = SS.dump(await asyncio.to_thread(SS.get_study, study_id))
+    except SS.StudyNotFound as exc:
+        raise HTTPException(status_code=404, detail=STUDY_NOT_FOUND) from exc
+    rows = [b for b in await _builds(part) if str(b.get("study_id") or "") == str(study_id)]
+    check = await asyncio.to_thread(BG.read_check, str(part.session_id))
+    graphs = await asyncio.gather(*(build_graph_of(part, b, check=check, checked=True, check_views=set(), links=False) for b in rows))
+    return BG.family_of(study, list(zip(rows, graphs, strict=True)))
+
+
 @router.post("/parts/{sid}/studies/{study_id}/stop")
 async def stop_study(study_id: str, part: Part = Depends(part_session),
                      _owner: str = Depends(owner_dep)) -> dict:

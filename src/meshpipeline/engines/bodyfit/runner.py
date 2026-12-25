@@ -22,6 +22,7 @@ from meshpipeline.engines.bodyfit import hexcore as HX
 from meshpipeline.engines.bodyfit import hexcore_block as HB
 from meshpipeline.engines.bodyfit import last_rung as LR
 from meshpipeline.engines.bodyfit import plan as P
+from meshpipeline.engines.bodyfit import spot_fill as SF
 from meshpipeline.engines.bodyfit.finalize import finalize  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.bodyfit.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
@@ -33,6 +34,8 @@ from meshpipeline.engines.bodyfit.solvability import check_solvability  # noqa: 
 from meshpipeline.engines.bodyfit.staging import stage_cad
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.mesher_stage import note as note_stage
+from meshpipeline.engines.signs_of_life import FILE as LIFE
+from meshpipeline.engines.signs_of_life import note_silence
 from meshpipeline.render.review_artifacts import build_review_msh  # noqa: F401
 from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
 
@@ -120,7 +123,7 @@ STAGE_KIND = {"surface": "cad_surface", "isurface": "cad_surface", "icore": "cad
 INNER_WATCHED = {"wrap": "_wrap"}
 #: INT-tmp48: the OpenFOAM tools by what they do (a tool with no measured healthy log gets the longest window,
 #: progress_watch "mesher"), and the step in plain words for the user's sentence
-FOAM_KIND = {"snappyHexMesh": ("layers", "wall layer growth")}
+FOAM_KIND = {"snappyHexMesh": ("cubes", "cutting of the cubes")}
 FOAM_PLAIN = {"gmshToFoam": "conversion of the mesh", "mergeMeshes": "joining of the meshes",
               "stitchMesh": "joining of the cubes and the tetrahedra", "blockMesh": "cube block",
               "subsetMesh": "cut of the cubes", "decomposePar": "split of the mesh across the cores",
@@ -137,6 +140,21 @@ def run_budget(spec: dict, timeout: float) -> float:
     return min(job, cap) if job > 0 else cap
 
 
+def _fix_window(ws: Path) -> float | None:
+    """The stall window of a wall step that only meshes some faces of a kept wall again: silent for as long as the whole
+    wall took (never under the shortest window), it is stuck on one. None = the step's own window."""
+    from meshpipeline.engines import progress_watch as PW
+    from meshpipeline.engines.bodyfit import wall_spot as WSP
+    try:
+        spec = P.read_spec(ws)
+    except (OSError, ValueError):
+        return None
+    whole = float(spec.get(WSP.WHOLE_S) or 0.0)
+    if not (spec.get(WSP.RESUMED) and whole > 0):
+        return None
+    return min(max(PW.FLOOR_S, whole), PW.STAGE_KINDS[STAGE_KIND["surface"]].window_s)
+
+
 def _surface_or_heal(ws: Path, *, threads: int, wall_by: float | None = None) -> tuple[int, dict]:
     """WALL-tmp1: the CAD wall stage; stopped (its progress watch: stalled or crawling - INT-tmp48 took its clock off,
     WALL_SHARE is no longer a limit; or the memory guard) or stopped on the file as drawn, once more the second way.
@@ -147,7 +165,7 @@ def _surface_or_heal(ws: Path, *, threads: int, wall_by: float | None = None) ->
         # a way that dies writes no record: the one before it is never read as its own
         (Path(ws) / "bodyfit_surface.json").unlink(missing_ok=True)
         try:
-            return _stage(ws, "surface", threads=threads, extra=extra)
+            return _stage(ws, "surface", threads=threads, extra=extra, window_s=_fix_window(ws))
         except subprocess.TimeoutExpired as exc:
             return WALL_STOPPED_RC, {"stage": "surface", "ok": False, "why": _stopped_words(exc),
                                      **{k: v for k, v in stopped_entry("surface", exc, 0.0).items()
@@ -159,7 +177,7 @@ def _surface_or_heal(ws: Path, *, threads: int, wall_by: float | None = None) ->
         rec = {**rec, "why": f"the wall step stopped on the file as drawn (signal {-rc})", "signal": -rc}
     first = {k: rec.get(k) for k in ("why", "seconds", "stopped", "signal", "wrap_reason") if rec.get(k) is not None}
     # a join the kernel lost is not changed by the second way (it meshes faces): wrapped straight away
-    as_drawn = rc == BM.FAILED or rc < 0 or (rc == BM.NOT_CLOSED and rec.get("wrap_reason") == BM.WRAP_FACES)
+    as_drawn = not rec.get("resumed") and (rc == BM.FAILED or rc < 0 or (rc == BM.NOT_CLOSED and rec.get("wrap_reason") == BM.WRAP_FACES))
     if not as_drawn:
         return rc, rec
     rc2, rec2 = once(("heal",))
@@ -257,15 +275,17 @@ def stage_outputs(ws: Path, stage: str) -> list[Path]:
     """INT-tmp48: what a native stage writes as it goes (its tokens beside its log lines): its mesh file, its record
     and the polyMesh a layer route writes itself."""
     inner = [ws / INNER_WATCHED[stage]] if stage in INNER_WATCHED else []      # the inner program's log and skins
-    return [ws / f"bodyfit_{stage}.msh", ws / f"bodyfit_{stage}.json", ws / "constant" / "polyMesh", *inner]
+    return [ws / f"bodyfit_{stage}.msh", ws / f"bodyfit_{stage}.json", ws / "constant" / "polyMesh", ws / LIFE,
+            *inner]
 
 
 def _stage(ws: Path, stage: str, *, threads: int, extra: tuple[str, ...] = (), module: str = MODULE,
-           timeout: float | None = None) -> tuple[int, dict]:
+           timeout: float | None = None, window_s: float | None = None) -> tuple[int, dict]:
     """One native stage in its own process, its output appended to LOG_FILE. INT-tmp48 / LAD-cfd-tmp69 / WATCH-1: it
     runs to its end while it gives progress tokens (a new line in its log, its outputs growing) and is stopped only on a
     stall or a crawl (watched_step.StepStopped, its stage kind's window: STAGE_KIND) or by the memory guard - never by a
-    clock. `timeout` (a caller's old limit) is accepted and never read: the platform's run wall owns the job's end."""
+    clock. `timeout` (a caller's old limit) is accepted and never read: the platform's run wall owns the job's end.
+    `window_s`: a shorter stall window this part's own record gives (a wall fix: _fix_window)."""
     from meshpipeline.engines import progress_watch as PW
     from meshpipeline.engines.watched_step import run_step
     if stage in _STAGE_STEP:
@@ -274,8 +294,11 @@ def _stage(ws: Path, stage: str, *, threads: int, extra: tuple[str, ...] = (), m
     proc = run_step([sys.executable, "-u", "-m", module, str(ws), stage, str(int(threads)), *extra],
                     STAGE_KIND.get(stage, "mesher"), cwd=ws,
                     env=scrubbed_subprocess_env({"OMP_NUM_THREADS": str(threads)}), log_path=ws / LOG_FILE,
-                    outputs=stage_outputs(ws, stage), window_s=PW.LONGEST_WINDOW_S if inner else None,
+                    outputs=stage_outputs(ws, stage), window_s=PW.LONGEST_WINDOW_S if inner else window_s,
                     idle=not inner)
+    quiet = float(getattr(proc, "quiet_s", 0.0)), str(getattr(proc, "quiet_after", ""))
+    logger.info("[bodyfit] stage %s ended; its longest silence was %.0f s (after: %s)", stage, *quiet)
+    note_silence(ws, stage, *quiet)
     try:
         rec = json.loads((ws / f"bodyfit_{stage}.json").read_text())
     except (OSError, ValueError):
@@ -341,11 +364,7 @@ def _check_mended(ws: Path, *, bashrc: str) -> tuple[dict, dict]:
     if q.get("fatal") or not int(q.get("skew_faces") or 0):
         return _band_mended(ws, q, {}, bashrc=bashrc)
     from meshpipeline.engines.bodyfit import skew_mend as SM
-    skip = SM.gate(int(q.get("skew_faces") or 0), q.get("max_skewness"))
-    if skip:
-        # many faces, or far past the line: a small move squares few of them (lab: 10-40 min for a few percent) -
-        # nothing changed, nothing said beyond the check's own note
-        return _band_mended(ws, q, {"rule": SM.RULE, "changed": False, "skipped": skip}, bashrc=bashrc)
+    # (tried however many and however skewed they are: it goes on while it squares them and stops itself when it does not)
     t = time.monotonic()
     rec = SM.mend(ws)
     if rec.get("changed"):
@@ -526,7 +545,7 @@ def _route(ws: Path, route: str, spec: dict, *, bashrc: str, threads: int, fille
     try:
         entry = _route_once(ws, route, spec, bashrc=bashrc, threads=threads, filler=filler)
         if (route in ("P", "P1") and "mesh_ok" not in entry and isinstance(entry.get("p_stitch_cells"), dict)
-                and (filler or not spec.get(HX.SPEC_KEY))):
+                and (filler or not spec.get(HX.SPEC_KEY)) and not SF.driven(spec)):
             # WALL-tmp10: the joined mesh would not fit the machine - the stack built again with the layers that fit
             entry = _route_fewer_layers(ws, route, spec, entry, bashrc=bashrc, threads=threads, filler=filler)
         return entry
@@ -1023,6 +1042,44 @@ def _run_bodyfit_retries(ws: Path, t0: float, *, timeout: int, bashrc: str) -> d
     return out
 
 
+def _wall_stopped(ws: Path, spec: dict, record: dict, surf: dict) -> dict:
+    """THE BUILD STOPS AT ITS WALL (Opus drives it: wall_spot): what failed and where, the surface kept, nothing wrapped
+    and nothing filled. A step that died or went quiet names the faces it was on."""
+    from meshpipeline.engines.bodyfit import wall_spot as WSP
+    from meshpipeline.sandbox.safe_exec import describe_native_result
+    spot = surf.get("spot")
+    if not isinstance(spot, dict):
+        spot = WSP.from_record(surf)
+    if spot is None:
+        faces = WSP.suspects(ws / LOG_FILE)
+        spot = WSP.spot("slow" if surf.get("stopped") else "died", str(surf.get("why") or "the wall step stopped"), [],
+                        suspects=faces, surface_kept=False)
+        if spec.get("ground"):
+            spot["ways"] = ["repair", "wrap"]       # (a wall on the ground is made in one go)
+    record["wall_stop"] = spot
+    (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
+    out = describe_native_result(returncode=NOT_CLOSED_RC, args=[MODULE], stage="bodyfit",
+                                 output=f"[BODYFIT_WALL_STOPPED] {spot['why']}")
+    out["bodyfit"] = record
+    return out
+
+
+def same_mesh(ws: Path, spec: dict, record: dict, surf: dict) -> dict | None:
+    """THE SAME MESH IS NOT BUILT TWICE: a wall that came out as a finished build's, with nothing after it asked to differ
+    (size_rules.same), stops the build here. None when it is another wall, or a fix goes on from here."""
+    from meshpipeline.engines.bodyfit import size_rules as SR
+    from meshpipeline.sandbox.safe_exec import describe_native_result
+    again = None if spec.get(SF.FIXES) or spec.get(SF.RESUME) else SR.same(spec, surf)
+    if again is None:
+        return None
+    record[SR.SAME_AS] = again
+    (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
+    out = describe_native_result(returncode=1, args=[MODULE], stage="bodyfit",
+                                 output=f"[BODYFIT_SAME_MESH] the wall came out as {again['build']}'s")
+    out["bodyfit"] = record
+    return out
+
+
 def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_BASHRC, **_ignored) -> dict:
     """One hex core run: the wall, then the planned routes in their counted order (LAD-cfd-17/19/18). INT-tmp48: every
     route runs to its end while it progresses and gives way only on a stall or a crawl; nothing is skipped for the time
@@ -1039,6 +1096,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                     "log_tail": "bodyfit: no fluid solid (bodyfit_fluid.brep) - the mesher was not started"}
         from meshpipeline.engines.bodyfit.internal_run import run as run_internal
         return run_internal(ws, spec, bashrc=bashrc)
+    from meshpipeline.engines.bodyfit import wall_spot as WSP
     from meshpipeline.engines.bodyfit import wrapped_run as WRP
     # LAD-cfd-30: a triangle file in external flow has no CAD to stage - it is wrapped (the plan says so)
     tri_file = (spec.get("wrap") or {}).get("reason") == WRP.REASON_STL and (ws / "input.stl").exists()
@@ -1056,15 +1114,24 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     log_lines: list[str] = []
     # WALL-tmp1: the run plans by the job's time, never past its own cap
     planned_s = run_budget(spec, timeout)
-    if tri_file:
-        surf: dict = {"why": "a triangle file", "seconds": 0.0}
+    kept = None if tri_file else SF.kept_wall(ws, spec)
+    surf: dict
+    if kept is not None:
+        rc_s, surf = 0, kept
+    elif tri_file:
+        surf = {"why": "a triangle file", "seconds": 0.0}
         rc_s = NOT_CLOSED_RC
+    elif WSP.chosen(spec):
+        # Opus chose the wrap: the CAD's own faces are not meshed first
+        surf, rc_s = {"why": "wrapped, as chosen", "seconds": 0.0}, NOT_CLOSED_RC
     else:
         # WALL-tmp1: the CAD wall; any stop of it (its progress watch, the memory guard) or a stop on the file as drawn
         # ends in the second way, then the wrap (INT-tmp48: no share of the run's time stops it)
         rc_s, surf = _surface_or_heal(ws, threads=threads)
     record["surface"] = surf
     timing["surface_s"] = surf.get("seconds")
+    if rc_s == 0 and kept is None and (again := same_mesh(ws, spec, record, surf)):
+        return again
     built: dict | None = None
     a: dict | None = None
     b = a2 = p = None
@@ -1081,12 +1148,22 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     record["ladder"] = {"rule": LC.RULE_SLICES, "stop_rule": LC.RULE_WATCH, "order": list(LC.EXTERNAL_ORDER)}
     go_wrap, why_not = WRP.wanted(spec, rc_s)
     wrapped = False
+    wrap_kept = SF.kept_wrap(ws, spec) if kept is not None else None
+    if kept is not None:
+        go_wrap = False                 # (the wall is made: wrapped or not, it is the one gone on from)
+        if wrap_kept:
+            record["wrap"], wrapped = wrap_kept, True
+    elif WSP.asks(spec) and not WSP.chosen(spec) and not tri_file:
+        go_wrap = False
+        if rc_s != 0:
+            return _wall_stopped(ws, spec, record, surf)
     if rc_s in (NOT_CLOSED_RC, FOLDED_RC) and not go_wrap:
         record["wrap_not_run"] = why_not
     if go_wrap:
         # LAD-cfd-30: the file is wrapped into one clean wall; route P's layers and the cube fill are grown on it
         wrapped = True
-        spec["wrap"] = {**dict(spec.get("wrap") or {}), "reason": WRP.reason_of(spec, rc_s, surf)}
+        if not WSP.chosen(spec):
+            spec["wrap"] = {**dict(spec.get("wrap") or {}), "reason": WRP.reason_of(spec, rc_s, surf)}
         t_w = time.monotonic()
         # LAD-cfd-tmp69: no reserve is held back from the wrapped attempt - no clock ends a step that is still making
         # progress (the last rung's reserve is recorded only, below)
@@ -1099,9 +1176,14 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                     bashrc=bashrc, deadline=wrap_end, threads=threads, log_lines=log_lines,
                     budget_s=planned_s)
         timing["wrapped_s"] = round(time.monotonic() - t_w, 1)
+        said = WSP.read(ws, "bodyfit_wrap.json")
+        if p is None and WSP.asks(spec) and said.get("spot"):
+            return _wall_stopped(ws, spec, record, said)
         if p is None and (record.get("wrap") or {}).get("refused") and (
                 (record.get("wrap") or {}).get("stage_failed") or not (ws / "bodyfit_surface.stl").exists()):
             # no wrapped wall was made: nothing to fill (with a wall made, the last rung below fills it)
+            if WSP.asks(spec) and not (record.get("wrap") or {}).get("out_of_memory"):
+                record["wall_stop"] = WSP.no_wrap(ws, WRP.refused_output(record), record.get("wrap") or {})
             (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
             out = describe_native_result(returncode=1, args=[MODULE], stage="bodyfit",
                                          output=f"[BODYFIT_WRAP_REFUSED] {WRP.refused_output(record)}")
@@ -1113,7 +1195,8 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                 out["used_gib"] = float(oom_w.get("used_gib") or 0.0)
             out["bodyfit"] = record
             return out
-        built = {"route": "P", "why": "route P on the wrapped wall"} if p is not None else None
+        built = {"route": p["route"] if SF.driven(spec) else "P", "why": "route P on the wrapped wall"} \
+            if p is not None else None
         record["pick"] = {"route": built["route"] if built else None, "why": built["why"] if built else None,
                           "rule": WRP.RULE}
     elif rc_s == NOT_CLOSED_RC:
@@ -1126,15 +1209,22 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         out["bodyfit"] = record
         return out
 
-    def sound(*rs) -> bool:
-        return any(r and "mesh_ok" in r and not r.get("fatal") for r in rs)
-
     # LAD-cfd-tmp60: the last rung's planned time (from the wall's triangles, fixed rates), recorded only - the routes
     # never hold it back (LAD-cfd-tmp69: the reserve is off; INT-tmp48: each route runs while it progresses)
     reserve = LR.reserve_seconds(int(surf.get("triangles") or 0))
     record["clock"].update(last_rung_reserve_s=round(reserve, 1), last_rung_rule=LR.RULE)
-    if wrapped:
+    if wrapped and not wrap_kept:
         pass
+    elif rc_s == 0 and SF.driven(spec):
+        # the engineer drives (engines/bodyfit/spot_fill): one way, once; a stage that fails stops the build there
+        def _core() -> None:
+            _floor_mend(ws, spec, record)
+            HB.prepare(ws, spec, record, foam=_foam, bashrc=bashrc, ranks=_snappy_ranks(spec))
+        p = SF.run(ws, spec, record, route_fn=_route, prepare=_core, bashrc=bashrc, threads=threads, log_lines=log_lines)
+        timing["hexcore_s"] = (record.get("hexcore") or {}).get("seconds")
+        if p is not None:
+            built = {"route": p["route"], "why": "the way the plan asked, built once"}
+            record["pick"] = dict(built)
     elif rc_s == 0:
         # LAD-cfd-24: the hex core is chosen by rule and built once; every route then fills with it
         _floor_mend(ws, spec, record)
@@ -1229,11 +1319,11 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     t_rung: dict | None = None
     wall_made = (rc_s == 0 and not wrapped) or (wrapped and (ws / "bodyfit_surface.stl").exists()
                                                 and not (record.get("wrap") or {}).get("stage_failed"))
-    if wrapped and p is not None and p.get("fatal"):
+    if wrapped and p is not None and p.get("fatal") and not SF.driven(spec):
         # LAD-cfd-tmp60: a wrapped round with broken cells is never delivered; the last rung is tried instead
         record["wrap_broken_round"] = {"route": p.get("route"), "fatal": p.get("fatal")}
         p, built = None, None
-    if built is None and wall_made and (wrapped or rc_s == 0):
+    if built is None and wall_made and (wrapped or rc_s == 0) and not record.get("spot"):
         # LAD-cfd-tmp60, THE LAST RUNG: no route gave sound cells - the bare wall filled with plain tetrahedra, mended
         # where the fill stops, delivered and told
         first_why = _first_why(record)
@@ -1246,7 +1336,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
                               "rung_words": LR.words(first_why, (record.get("last_rung") or {}).get("mended"))}
             if wrapped:
                 record.setdefault("wrap", {}).pop("refused", None)
-    if built is not None and spec.get(HX.SPEC_KEY) and not wrapped and t_rung is None:
+    if built is not None and spec.get(HX.SPEC_KEY) and not wrapped and t_rung is None and not SF.driven(spec):
         # (not on a wrapped wall, LAD-cfd-30: the same route with plain tetrahedra on a fine wrap wall grew to 63 M cells
         # on the lab rocket and was stopped for memory after 13 minutes; the cube join's own guards already fall back to
         # tetrahedra inside the route, hexcore_block.filled)
@@ -1261,9 +1351,13 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         record["ladder"]["stepped_aside"] = True
         log_lines.append("[bodyfit] no planned route built a sound mesh: hex core steps aside")
     entries = {"A": a, "A2": a2, "B": b, "P": p, "P1": p, "T": t_rung, "T1": t_rung}
+    if p is not None and built is not None and SF.driven(spec):
+        entries[built["route"]] = p
     shutil.rmtree(ws / KEEP_DIR, ignore_errors=True)
-    shutil.rmtree(ws / HX.CORE_DIR, ignore_errors=True)
-    (ws / HX.JOIN_FILE).unlink(missing_ok=True)
+    if not record.get("spot"):                  # (a stopped build keeps its cubes: the next one goes on from them)
+        shutil.rmtree(ws / HX.CORE_DIR, ignore_errors=True)
+        (ws / HX.JOIN_FILE).unlink(missing_ok=True)
+        (ws / SF.KEPT).unlink(missing_ok=True)
     if record.get("hexcore"):
         # LAD-cfd-24: which filler delivered the mesh and why, with its cells by type (the run's row)
         record["filler"] = HB.filler_record(record, entries.get(built["route"]) if built else None)
@@ -1312,6 +1406,16 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         if mfit is not None:
             from meshpipeline.engines.bodyfit.bodyfit_mesh import memory_words
             record["pick"]["memory_words"] = memory_words(mfit)
+        # (the volume file for the pictures is written while the layers are counted: both only read the finished mesh)
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _volume_file() -> float:
+            t_v = time.monotonic()
+            export_volume_vtk(ws, bashrc=bashrc)
+            return round(time.monotonic() - t_v, 1)
+        beside = ThreadPoolExecutor(1)
+        volume_file = beside.submit(_volume_file)
+        beside.shutdown(wait=False)
         q.update(_census(ws, [spec["wall_name"]], n_built, spec.get("first_m")))
         if spec.get("layer_groups"):
             # CFDREQ-64: the delivered mesh's stack told where it was asked (the gates and the words read these)
@@ -1357,9 +1461,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
             # WRAP-6: a mesh built on a wrapped wall says so, with its own numbers, wherever the mesh's record goes
             q["wrap"] = WRP.delivered(record)
         try:
-            t = time.monotonic()
-            export_volume_vtk(ws, bashrc=bashrc)
-            timing["foamToVTK_s"] = round(time.monotonic() - t, 1)
+            timing["foamToVTK_s"] = volume_file.result()
         except Exception:  # noqa: BLE001 - an export never loses a mesh
             logger.warning("bodyfit: foamToVTK failed", exc_info=True)
         (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))
@@ -1374,7 +1476,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
     if built is None:
         # LAD-cfd-tmp70: NO RUN ENDS WITHOUT A REASON - with no mesh written, each route's own why goes first in the
         # builder's output (it read only "constant/polyMesh is incomplete" before: 55 sweep runs left no reason)
-        record["no_mesh_why"] = no_mesh_why(record)
+        record["no_mesh_why"] = (record.get("spot") or {}).get("why") or no_mesh_why(record)
         log_lines.insert(0, f"[BODYFIT_NO_MESH] {record['no_mesh_why']}")
     (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
     (ws / TIMING_FILE).write_text(json.dumps(timing))

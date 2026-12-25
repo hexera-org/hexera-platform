@@ -175,6 +175,14 @@ CONSOLE_ENV_PAIRS=(
   "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN:-}"
   "NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID:-}"
 )
+# AUTH.JS PUBLIC ORIGIN. Behind the load balancer the Next server only knows its bind address, so
+# without AUTH_URL Auth.js built every absolute URL and redirect as https://0.0.0.0:8080/... - a
+# failed sign-in sent the browser to /sign-in on 0.0.0.0 and /api/auth/providers advertised the
+# internal address (pen test, ARTEX + Shannon 2026-12-24). Environments with no custom hostname
+# (personal dev consoles on run.app) keep Auth.js deriving it from the request.
+if [ -n "${CONSOLE_DOMAIN:-}" ]; then
+  CONSOLE_ENV_PAIRS+=("AUTH_URL=https://${CONSOLE_DOMAIN}")
+fi
 for pair in "${CONSOLE_ENV_PAIRS[@]}"; do
   case "${pair}" in
     *"|"*) die "the setting '${pair%%=*}' has a '|' in its value, which is the delimiter this

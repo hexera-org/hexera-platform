@@ -468,7 +468,9 @@ def _artifact_label(cls: str, logical_key: str, engine: str) -> str:
     if cls == "mesh_bundle":
         try:
             from meshpipeline.engines.registry import get_spec
-            return f"{get_spec(engine).deliverable.label} (.tar.gz)"
+            deliverable = get_spec(engine).deliverable
+            if deliverable is not None:
+                return f"{deliverable.label} (.tar.gz)"
         except Exception:  # noqa: BLE001 - an unknown engine still gets a true name
             return "Mesh case (.tar.gz)"
     return cls.replace("_", " ").capitalize()
@@ -948,12 +950,6 @@ async def delete(version_id: str) -> None:
 ROLES = ("coarse", "medium", "fine")
 
 
-def _dims(build: Any) -> int:
-    """3 for a volume mesh; 2 for a shell (surface) mesh, where h = (A / N)^(1/2)."""
-    words = " ".join(str(_g(build, k) or "") for k in ("engine", "route")).casefold()
-    return 2 if "shell" in words else 3
-
-
 def family_targets(cells: float, ratio: float, *, base_as: str = "medium", dims: int = 3) -> list[dict]:
     """The three members' cell targets and size scales from the base build's cells and the ratio per direction:
     coarse has every size x ratio, fine every size / ratio, around the base's role."""
@@ -1166,8 +1162,7 @@ def scaled_commands(commands: Iterable[Any], scale: float, how: str, *, dims: in
 
 async def propose_family(session_id: str, *, base_build: int | None = None, ratio: float, commands: Iterable[Any],
                          keep: Iterable[Any] = (), count: int = 3, base_as: str = "medium",
-                         name: str | None = None, cells: float | None = None, shell: bool = False,
-                         mode: str = "fix") -> dict:
+                         name: str | None = None, cells: float | None = None, mode: str = "fix") -> dict:
     """Make the family study (kind "family", waiting for its card's Proceed) and return {"study", "card", "warnings"}.
 
     ON A FRESH PART (Areen, 18 Dec: "give me a coarse, medium and fine mesh" gets this card straight away; no mesh is
@@ -1177,7 +1172,9 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     the other two are built, from its `commands`.
     EVERY LEVEL LOOKS AND FIXES (Areen, 19 Dec): `mode` "fix" (the default) has each level's worker fix its bad spots
     with commands every level can take, and the same fix then goes on every level; "as_set" (built once, bad spots
-    left) only when the user's own words asked for it (the tool checks them)."""
+    left) only when the user's own words asked for it (the tool checks them).
+    EVERY MEMBER IS A VOLUME MESH (wave 12 decision 5): the members are Opus's builds (study_workers.engineer_runner),
+    and Opus builds no shell, so the counts scale in 3D; the 2D "shell" family mode is gone."""
     if mode not in FAMILY_MODES:
         raise VersionError("a family's mode is fix (the default) or as_set (only when the user asked for untouched "
                            "meshes)")
@@ -1209,7 +1206,7 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
         if not n_cells:
             raise VersionError(f"build #{int(base_build)} has no cell count. Leave base_build out and give about how "
                                "many cells the medium mesh will have")
-        dims, engine = _dims(b), engine or _g(b, "engine") or None
+        engine = engine or _g(b, "engine") or None
     else:
         n_cells = _num(cells)
         if not n_cells or n_cells <= 0:
@@ -1218,10 +1215,11 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
         if not has_size(commands):
             raise VersionError("these commands set no size, so the three meshes would be the same: give the "
                                f"{base_as} mesh's size (or a count target) first")
-        dims = 2 if shell else 3
+    dims = 3
     plan = family_targets(n_cells, r, base_as=base_as, dims=dims)
     count_fit, probe_words = None, ""
-    if not base_build and dims == 3 and (engine or "gmsh") == "gmsh":
+    from meshpipeline.engines.registry import builds_fea_solid
+    if not base_build and (not engine or builds_fea_solid(engine)):
         # (a base build's members are sized by a count target around its real count: no probe)
         probed, count_fit, probe_words = await asyncio.to_thread(probed_plan, str(session_id), commands, r, n_cells,
                                                                  base_as=base_as, engine=engine)
@@ -1274,7 +1272,9 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
     if fine > most:
         warnings.append(f"the fine mesh is about {count_words(fine)} cells, above {count_words(most)}: it needs the "
                         "user's own words")
-    return {"study": study_id, "card": family_card_proposed(study_id, payload, await _names(session_id)), "warnings": warnings,
+    from meshpipeline.application.card_form import family_form
+    return {"study": study_id, "card": family_card_proposed(study_id, payload, await _names(session_id)),
+            "form": family_form(payload), "warnings": warnings,
             "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
             **({"count_test": probe_words} if count_fit else {})}
 
@@ -1336,7 +1336,8 @@ def level_scaled(commands: list[dict], scale: float, how: str, *, dims: int = 3,
     them - was refined where the medium was not and came out with more cells). One automatic-refinement command, on
     everywhere as it is by default, carries the scale; the gmsh FEA sizer divides its counts by it. Not for a shell (its
     route takes no set_* commands) nor for another engine (it reads the command its own way)."""
-    if abs(float(scale) - 1.0) <= 1e-9 or dims != 3 or (engine or "gmsh") != "gmsh" \
+    from meshpipeline.engines.registry import builds_fea_solid
+    if abs(float(scale) - 1.0) <= 1e-9 or dims != 3 or (engine and not builds_fea_solid(engine)) \
             or any(c.get("level_scale") for c in commands):
         return commands
     return [{"op": "auto_refinement", "on": True, "where": ["all"], "level_scale": round(float(scale), 6),
@@ -1775,8 +1776,7 @@ async def family_fix_briefs(session_id: str, study_id: str, roles: Iterable[str]
     kept = [m["role"] for m in pay["plan"] if m.get("kept") and m["role"] in want]
     if kept and not pay.get("shared_fix"):
         raise VersionError(f"the {kept[0]} mesh is build #{pay['base_build']} as it is; scale the others to it")
-    real = {m["role"]: _num(_facts_of(m["build_obj"]).get("cells")) for m in members
-            if m["build_obj"] is not None and _delivered(m["build_obj"])}
+    real = _real_counts(members)
     fixed = [x for x in ("medium", "coarse", "fine") if real.get(x) and x not in want]
     # every level rebuilt (to give each the shared fix): the sizes stay as they are around the medium's real count
     ref = fixed[0] if fixed else next((x for x in ("medium", "coarse", "fine") if real.get(x)), None)
@@ -1819,7 +1819,18 @@ async def family_fix_briefs(session_id: str, study_id: str, roles: Iterable[str]
     return briefs, want
 
 
-def _fix_round_sizes(session_id: str, pay: Mapping, want: list[str], ref: str, real: Mapping[str, float],
+def _real_counts(members: Iterable[Mapping[str, Any]]) -> dict[str, float]:
+    """Each delivered member's real cell count, by role (a member with no count is left out, as `.get` reads it)."""
+    out: dict[str, float] = {}
+    for m in members:
+        if m["build_obj"] is not None and _delivered(m["build_obj"]):
+            cells = _num(_facts_of(m["build_obj"]).get("cells"))
+            if cells is not None:
+                out[m["role"]] = cells
+    return out
+
+
+def _fix_round_sizes(session_id: str, pay: dict[str, Any], want: list[str], ref: str, real: Mapping[str, float],
                      notes: list[str] | None) -> dict[str, tuple[float, int]]:
     """Each rebuilt level's (scale, cells) from a count test of the family's commands with its shared fix: the reference
     level keeps its scale (its count the test's, or its real one when it is not rebuilt), the others step by ratio^3
@@ -1927,10 +1938,9 @@ async def propose_extension(session_id: str, study_id: str, *, members: Iterable
         raise VersionError("that mesh family has not started yet: change it with propose_family")
     pay = dict(p["payload"])
     dims, base_size = int(pay.get("dims") or 3), _num(pay.get("size_mm"))
-    real = {m["role"]: _num(_facts_of(m["build_obj"]).get("cells")) for m in await _members(session_id, pay)
-            if m["build_obj"] is not None and _delivered(m["build_obj"])}
+    real = _real_counts(await _members(session_id, pay))
     taken = {m["role"] for m in pay["plan"]}
-    adds = []
+    adds: list[dict[str, Any]] = []
     for x in members or []:
         if not isinstance(x, Mapping):
             continue

@@ -639,7 +639,7 @@ INTAKE_TOOLS: list[dict] = [
 ]
 
 
-def _confirmation_block(state: dict) -> str:
+def _confirmation_block(state: Mapping[str, Any]) -> str:
     _patches = ", ".join(
         f"{p.get('name')}({p.get('type')})" for p in (state.get("intake_patches") or [])
     ) or "(none)"
@@ -1149,7 +1149,7 @@ def _block_thermal_model() -> str:
         "power kept where the file puts it, the thinnest layers meshed with at least the level's "
         "cells through them, and every region checked clean.\n"
         "- A user who asks for another solver's format is told plainly that today the delivery "
-        "is an OpenFOAM multi-region case, and that naming their solver helps us add it."
+        "is an OpenFOAM multi-region case."
     )
 
 
@@ -1528,6 +1528,9 @@ def _thermal_names(session_id: str) -> tuple[str, ...]:
 
 async def node_intake(state: PipelineState) -> dict:
     job_id = state.get("job_id", "unknown")
+    # The chat turn's keys beyond PipelineState's declared ones (previous_run, intake_gate) read
+    # through a plain mapping view: same object, values typed Any instead of `object`.
+    _view: Mapping[str, Any] = state
 
     # `awaiting_confirmation` is the CHAT turn after submit_requirements, where the user answers
     # "shall I proceed?". Intake must run then: its reply may agree, may agree AND change
@@ -1553,7 +1556,7 @@ async def node_intake(state: PipelineState) -> dict:
         system += _previous_run_block(state)
     # CHAT-llm10: THE DELIVERED MESH, on every turn after a run (as measured, the asks and what each became, the
     # reviewer's notes, a revision's before and after, the earlier runs summarised) - never a gate
-    _run_job = str((state.get("previous_run") or {}).get("job_id") or "") if not _awaiting_confirmation else ""
+    _run_job = str((_view.get("previous_run") or {}).get("job_id") or "") if not _awaiting_confirmation else ""
     _change_faces: list = []
     if _run_job:
         from meshpipeline.application import run_context as _rc
@@ -1564,7 +1567,7 @@ async def node_intake(state: PipelineState) -> dict:
                                                     notes=state.get("user_notes"),
                                                     picked=_last_user.get("faces"),
                                                     mark=_mark_of_turn(state, _last_user), this_turn=True,
-                                                    earlier_job_id=str((state.get("previous_run") or {})
+                                                    earlier_job_id=str((_view.get("previous_run") or {})
                                                                        .get("earlier_job_id") or "")))
         _change_faces = [f for f in (_last_user.get("faces") or ()) if isinstance(f, Mapping) and f.get("id")]
     # THE MEASURED RECOMMENDATION. While the engine is unsettled, the uploaded geometry is measured
@@ -1799,7 +1802,7 @@ async def node_intake(state: PipelineState) -> dict:
             and ap.revivable(_appr, user_msg_count=_ctx.user_msg_count))
         _back = flow.return_line(_said, approval_live=_live, silent=_said_nothing)
         if _back and _live and not _said_nothing and ap.is_live(
-                (state.get("intake_gate") or {}).get("approval")):
+                (_view.get("intake_gate") or {}).get("approval")):
             # CHAT-llm3: THE PLAN STANDS and the model answered: its own words steer back to the plan (the system's
             # next-step block) - the fixed plan line is no longer pasted under every answer
             logger.info("Intake: the answer ends in its own words, no plan line appended (CHAT-llm3) - job_id=%s",

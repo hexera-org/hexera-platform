@@ -221,56 +221,34 @@ def end_study(session, args: dict[str, Any]) -> dict[str, Any]:
     return _run(go)
 
 
-#: said to Opus when no part check can show the part again: the reason and the user's way on
-_NO_CHECK = ("the part check of this file can't be shown again here (it is off, or it never read the part), so nothing "
-             "changed. Tell the user so, and the way on: upload the part again and {what} there; the upload box is "
-             "below the chat")
-
-
 @REG.tool(_tool(
     "reopen_part_check",
-    "Open the part check again on this part. The ONLY way to change what the mesh is for (FEA to CFD, CFD to FEA, flow "
-    "through it or around it) and the only way to mark its openings again ('actually it is CFD, air flowing through "
-    "it', 'I marked the wrong face as the inlet'). You decide from the user's words that they want it changed; a "
-    "question that only mentions the other analysis is answered, never this. The old plan and any waiting card are "
-    "withdrawn, the part check opens on the new analysis beside the chat once your reply is out, and the plan for it "
-    "comes after. Also the way to run a part check that did not finish again, when the user wants it checked again "
-    "(leave analysis out). Reply in one short line that it opens again and what for.",
-    {"said": {"type": "string", "description": "the user's own words from this message that ask for the change"},
-     "why": {"type": "string", "description": "what changes, in a few plain words"},
-     "analysis": {"type": "string", "enum": ["fea", "external_cfd", "internal_cfd", "cfd"],
-                  "description": "what the mesh is for now: fea, external_cfd (flow around it), internal_cfd (flow "
-                                 "through it), cfd (a flow, through or around not said). Leave it out when the "
-                                 "analysis stays and only the openings are marked again"}},
-    ["said", "why"], {"said": "actually it's CFD, air flowing through it", "why": "FEA to a flow through it",
-                      "analysis": "internal_cfd"}))
+    "Run a part check that did not finish again, when the user wants the part checked again. Nothing else: what the part "
+    "is meshed for is set_route, its openings are set_stage_openings. It goes on by itself once your reply is out: say in "
+    "one short line that the part is checked again.",
+    {"said": {"type": "string", "description": "the user's own words from this message that ask for it"},
+     "why": {"type": "string", "description": "what you read, in a few plain words"}},
+    ["said", "why"], {"said": "try reading the part again", "why": "the check stopped halfway"}))
 def reopen_part_check(session, args: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.application import card_rule as CR
     from meshpipeline.application import chat_extras as CX
     from meshpipeline.application import geometry_hold as GH
-    from meshpipeline.application.purpose_map import SET_ANALYSES
     sid = str(session.session_id)
     said, why = str(args.get("said") or "").strip(), str(args.get("why") or "").strip()
-    analysis = str(args.get("analysis") or "").strip()
-    if analysis and analysis not in SET_ANALYSES:
-        return {"refused": f"'{analysis}' is not an analysis the part check knows: {', '.join(SET_ANALYSES)}"}
     refused = CR.quoted(session, said)
     if refused:
         return {"refused": refused}
     if bool((getattr(session, "t", None) or {}).get("running")):
-        return {"refused": "a run of this part is going, so the part check can't open now. Tell the user: press Stop on "
+        return {"refused": "a run of this part is going, so the part check can't run now. Tell the user: press Stop on "
                            "the run or wait for it to end, then say it again"}
-    going = LEAD.running_study(sid)
-    if going:
-        return {"refused": f"the study '{going}' is still building on the part as it is. Tell the user: stop it or let "
-                           "it end, then say it again"}
-    if not GH.stage_can_reopen(sid) and GH.retry_step_now(sid) is None:
-        return {"refused": _NO_CHECK.format(what="say what the mesh is for" if analysis else "mark its openings")}
+    if GH.retry_step_now(sid) is None:
+        return {"refused": "the part check finished, so there is nothing to run again. What the part is meshed for is "
+                           "set_route; its openings are set_stage_openings"}
     turn = CX.current(sid)
-    if turn is None or not CR.ask_part_again(sid, turn.key, said=said, why=why, analysis=analysis):
+    if turn is None or not CR.ask_part_again(sid, turn.key, said=said, why=why):
         return {"refused": "it could not be kept just now, so nothing changed: ask the user to send the message again"}
-    return {"opens": True, "says": "the part check opens again once your reply is out: say so in one short line, give "
-                                   "no plan and change nothing else this turn"}
+    return {"opens": True, "says": "the part is checked again by itself once your reply is out: say so in one short line, "
+                                   "ask the user to confirm nothing, give no plan and change nothing else this turn"}
 
 
 # ---------------------------------------------------------------------------------------------------- hooks
@@ -297,7 +275,7 @@ def _ended(study_id: str) -> None:
 # ---------------------------------------------------------------------------------------------------- prompt
 REG.prompt("""STUDIES: A GOAL SEARCHED WITH MANY BUILDS AT ONCE.
 When the user gives a goal with limits ("best worst shape under 20 M cells, try base 2-8 mm and growth 1.1-1.3"), you
-can run a study. We do not solve: better always means a better measured mesh (shape, size, layers, fit to the CAD,
+can run a study. No solver runs: better always means a better measured mesh (shape, size, layers, fit to the CAD,
 that it builds), never a better lift, drag or temperature. Say "y+ estimate", never "y+".
 1. Look first: the part, its past builds, the cost. Then propose_study: name, aim (one number, which way, and the
    tolerance that counts as reached), limits, what you vary, how far workers may go (fix, the default: every worker
@@ -346,7 +324,8 @@ a family's fixes within the stated builds. A bigger budget, another analysis or 
 pressed again.
 Every typed message comes to you and nothing is read for you. What carries each out:
 - a unit: set_unit;
-- the other analysis (FEA to CFD or back, flow through or around), or openings marked wrong: reopen_part_check;
+- what the part is meshed for (FEA, a flow around it, a flow through it), before a plan, on one, or after a run:
+  set_route, then the whole plan for it in the same reply; its inlets, outlets and closed openings: set_stage_openings;
 - a fluid, a speed or a y+: look_y_plus (air or water, or the fluid's nu_m2_s), then set_layers with the height it
   gives; the flow's direction: set_flow. Put the new numbers in your plan;
 - "ok" to what you proposed keeps it as it is; "yes" after a run answers your own question.

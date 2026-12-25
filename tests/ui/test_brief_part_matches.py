@@ -66,10 +66,10 @@ def test_a_reading_the_card_is_handed_is_followed_with_no_finalize_button(live):
       let polls = 0;
       const parts = {get: async () => { polls++; return done; }};
       Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
-                   proceed_ask: 'Shall I proceed with mesh generation?', part_matches:{status:'ready'}}, null, parts);
+                   proceed_ask: "Here's the plan. Press Proceed on the card to start it.", part_matches:{status:'ready'}}, null, parts);
       const text = document.querySelector('.req-card').innerText;
       Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
-                   proceed_ask: 'Shall I proceed with mesh generation?', part_matches:{status:'reading'}}, null, parts);
+                   proceed_ask: "Here's the plan. Press Proceed on the card to start it.", part_matches:{status:'reading'}}, null, parts);
       await new Promise(r => setTimeout(r, 3200));
       const lines = [...document.querySelectorAll('#cc .im .txt')].map(t => t.textContent.trim());
       return {text, polls, drawn: __DRAWN__, btn: document.querySelectorAll('.rc-fin-btn').length, lines};
@@ -235,7 +235,7 @@ def test_a_flow_cards_reading_is_followed_with_nothing_drawn_and_no_finalize_but
       let polls = 0;
       const parts = {get: async () => { polls++; return done; }};
       Stage.brief({purpose: 'internal flow', dimensionality: '2D', engine: 'snappy', user_notes: [{text: '5 layers, under 2M cells'}],
-                   proceed_ask: 'Shall I proceed with mesh generation?', part_matches: {status: 'reading'}}, null, parts);
+                   proceed_ask: "Here's the plan. Press Proceed on the card to start it.", part_matches: {status: 'reading'}}, null, parts);
       await new Promise(r => setTimeout(r, 3200));
       return {polls, btn: document.querySelectorAll('.rc-fin-btn').length, drawn: __DRAWN__,
               said: [...document.querySelectorAll('#cc .im .txt')].map(t => t.textContent.trim()).pop()};

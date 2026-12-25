@@ -7,6 +7,7 @@ import json
 import math
 
 import pytest
+from tests.unit.engines.stored_conditions import stored
 from tests.unit.engines.test_cfd_requirements import _read
 
 from meshpipeline.contracts import flow_conditions as FC
@@ -14,9 +15,9 @@ from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import mesh_requirements as MR
 
 EXT = ("External flow around the car, confirmed by the user on the geometry stage. "
-       + FC.sentence("air at 20 °C", "10 m/s", "functions", internal=False) + " The flow travels along +x.")
+       + stored("air at 20 °C", "10 m/s", "functions", internal=False) + " The flow travels along +x.")
 INT_RESOLVED = ("Internal flow through the elbow, confirmed by the user on the geometry stage. "
-                + FC.sentence("water at 20 °C", "1 m/s", "resolved", internal=True) + " Openings: inlet (inlet).")
+                + stored("water at 20 °C", "1 m/s", "resolved", internal=True) + " Openings: inlet (inlet).")
 
 
 def test_the_sentence_is_read_back_as_written():
@@ -40,9 +41,9 @@ def test_speeds_are_turned_into_metres_per_second_or_the_reason_is_said():
     assert why == "" and math.isclose(v, 6e-3 / (math.pi * 0.05 ** 2 / 4))
     v, why = FC.speed_ms("6 l/s", "water", [])
     assert v is None and "inlet" in why
-    # a fluid we have no viscosity for: the plan says the first layer keeps the mesher's sizing, and why
-    said = FC.sentence("oil", "3 m/s", "functions", internal=True)
-    assert "keeps the mesher's own sizing, because no viscosity is known for oil" in said
+    # a fluid we have no viscosity for: a stored plan said the first layer keeps the mesher's own sizing, and why
+    said = stored("oil", "3 m/s", "functions", internal=True,
+                  how="the first layer keeps the mesher's own sizing, because no viscosity is known for oil")
     assert FC.read(said)["why"] == "no viscosity is known for oil"
 
 
@@ -160,7 +161,7 @@ def test_the_cfd_mesh_report_lists_the_users_asks():
 
 
 ACCEPTED_FUNCTIONS = ("Internal flow through the diffuser, confirmed by the user on the geometry stage. "
-                      + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
+                      + stored("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
                       + f" {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment.")
 
 
@@ -177,7 +178,6 @@ def test_proposed_wall_functions_accepted_are_fitted_to_the_wall_cells(job, wall
     where none fits, the wall is resolved - never a stack several cells deep."""
     c = FC.read(ACCEPTED_FUNCTIONS)
     assert c["wall"] == "functions" and c["wall_said"] is False
-    assert FC.PROPOSED_WORDS in ACCEPTED_FUNCTIONS and "resolved instead" in FC.PROPOSED_WORDS
     req = MR.requirements_of(CR.with_conditions(MR.section("none"), {"request_txt": ACCEPTED_FUNCTIONS}))
     assert req["layers"]["y_plus"] == 50.0 and req["layers"]["treatment"] == "functions"
     ask = CR.Ask(req, "snappy")

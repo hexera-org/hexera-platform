@@ -31,17 +31,26 @@ class BuildResult:
     notes: list[str] = field(default_factory=list)
     #: the speed table's sample (engineer/mesher_speed): mesher, threads, mesh_seconds, elements; {} when not logged
     speed: dict[str, Any] = field(default_factory=dict)
+    #: the build's own surface mesh ({triangles, quads, area_mm2}), {} when the route does not say
+    surface: dict[str, Any] = field(default_factory=dict)
+    #: THE MESHER ITSELF as the build ran it ({name, version, ...}: the child reads its own version - gmsh.__version__ -
+    #: and the volume mesher it set), {} when the route does not say (the pipeline canvas shows nothing then)
+    tool: dict[str, Any] = field(default_factory=dict)
+    #: the mesher's own steps with their wall-clock times (contracts/mesh_progress.Timeline), [] when none was reported
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    #: the build's wall-clock start and end (epoch seconds, the server's clock), None when not timed
+    started_at: float | None = None
+    ended_at: float | None = None
+
+    _KEYS = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
+             "engine", "notes", "speed", "surface", "tool", "steps", "started_at", "ended_at")
 
     def to_dict(self) -> dict[str, Any]:
-        return {k: getattr(self, k) for k in ("build_id", "ok", "seconds", "mesh_path", "facts_path",
-                                               "arrays_path", "elements", "applied", "error", "engine", "notes",
-                                               "speed")}
+        return {k: getattr(self, k) for k in self._KEYS}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> BuildResult:
-        keys = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
-                "engine", "notes", "speed")
-        return cls(**{k: d.get(k) for k in keys if k in d})  # type: ignore[arg-type]
+        return cls(**{k: d.get(k) for k in cls._KEYS if k in d})  # type: ignore[arg-type]
 
 
 def _child_env() -> dict[str, str]:
@@ -58,8 +67,14 @@ def _child_env() -> dict[str, str]:
 #: progress - no new line in its log, no new or growing file in its folder - for this long. Then it is a failed build:
 #: the engineer is told and tries something else, and the best mesh so far stands.
 STALL_S = 20 * 60.0
-#: the exit code of a build stopped on a stall
-STALLED = -9
+#: the exit code of a build stopped on a stall: no signal's number (it was -9, what a child killed for memory ends with,
+#: so every build that ran out of memory was told as "no progress": mesh hunt, 22 Dec)
+STALLED = -1009
+
+
+def exit_words(code: int) -> str:
+    """How a child ended, in words: a kill from outside is its machine's memory limit."""
+    return "exit -9: it was killed, which is what running out of memory looks like" if code == -9 else f"exit {code}"
 
 
 def _progress(log: Path, watch: Path | None) -> tuple:
@@ -91,9 +106,17 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
     has changed for `stall_s` (exit code STALLED). Returns (exit code, seconds, last lines of its log).
     `reader` (engines/mesher_log.GmshLogReader): read on every poll - the mesher's stage and count go to the run box,
     and a build with a pace of its own is stopped only once it is also quiet past its own STOP_MULTIPLE (a slow part
-    gets longer than `stall_s`, never less)."""
+    gets longer than `stall_s`, never less).
+    Its job is asked about before it starts and at every poll (contracts/mesh_execution.abandonment_reason): once the
+    job was cancelled or handed on, the program and everything it started is stopped (JobGivenUp)."""
+    from meshpipeline.contracts.execution_guard import JobGivenUp
+    from meshpipeline.contracts.mesh_execution import abandonment_reason
+    from meshpipeline.engines.progress_watch import kill_group
     t0 = time.monotonic()
     log.parent.mkdir(parents=True, exist_ok=True)
+    gone = abandonment_reason()
+    if gone:
+        raise JobGivenUp(log.stem, gone)
     with open(log, "w", encoding="utf-8") as fh:
         proc = subprocess.Popen(argv, stdout=fh, stderr=subprocess.STDOUT, cwd=cwd, env=env,
                                 start_new_session=(os.name != "nt"))
@@ -104,6 +127,10 @@ def run_watched(argv: list[str], *, log: Path, cwd: Path | None = None, env: dic
                 break
             except subprocess.TimeoutExpired:
                 pass
+            gone = abandonment_reason()
+            if gone:
+                kill_group(proc)
+                raise JobGivenUp(log.stem, gone)
             now = _progress(log, watch)
             if reader is not None:
                 try:

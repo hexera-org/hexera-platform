@@ -18,8 +18,6 @@ const LANE_DOING = { executor: "Checking the mesh…",
                      classifier: "Checking the mesh…", reviewer: "Reviewing the mesh against your brief…" };
 /* a step this long with no word from the run gets a note: it is still running, and the page will move */
 const QUIET_NOTE_MS = 10 * 60 * 1000;
-/* how long a step may run before its line says so - the mesh's own is the engine's measured time */
-const SOFT_MS = { repair: 5 * 60e3, engine: 5 * 60e3, design: 5 * 60e3, review: 8 * 60e3 };
 
 /** "1.2M", "850k", "4,200" - a count read at a glance (the server's cells_words). */
 export function countWords(n) {
@@ -256,9 +254,9 @@ export function createRunProgress(now = () => Date.now()) {
         else if (typ && elapsed > typ) note = `Taking longer than similar runs (usually about ${durationWords(typ)}).`;
         // with no similar runs to go by nothing is said about time until the run nears its limit (A17: "No similar
         // runs yet · Time limit 69 min" meant nothing to a user) - the 80% line above says the limit when it matters
-      } else if (SOFT_MS[active.key] && elapsed * 1000 > SOFT_MS[active.key]) {
-        note = `Past ${durationWords(SOFT_MS[active.key] / 1000)} - still running.`;
       }
+      // (a step with no measured typical time - the repair, the engine choice, the design, the review - says nothing
+      // about its time: a fixed "past 5 min" read as late on most CAD repairs, whose own wall is far longer)
       if (!note && lastEventAt && t - lastEventAt > QUIET_NOTE_MS && active.key !== "build") {
         note = `No news for ${durationWords(QUIET_NOTE_MS / 1000)}. Still running; this updates when it moves.`;
       }

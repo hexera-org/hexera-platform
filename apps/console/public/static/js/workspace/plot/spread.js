@@ -76,17 +76,23 @@ export function wallLine(hist, build, measures) {
   return `Fewest elements through a wall: about ${num(Math.round(10 * v) / 10)}.`;
 }
 
+/** The most builds named one by one in a line; as many as lie side by side in a histogram's bars. */
+export const NAMED = 4;
 const past = (h) => (h.past ? h.past.toLocaleString("en-US") : "none");
 
-/** The line over the bars: "Build #1 · 6,785 elements · none past limit 0.10", "#5 and #7 · past limit 0.10: 3 and
- *  none". `left`: how many builds were left out of the drawing. */
-export function spreadNote(hists, { checks = true, left = 0 } = {}) {
+/** The line over the bars: "Build #1 · 6,785 elements · none past limit 0.10", "Build 5 and Build 7 · past limit 0.10:
+ *  3 and none"; of more builds than fit in a line, how many and which of them go past. */
+export function spreadNote(hists, { checks = true } = {}) {
   if (!hists.length) return "";
   const h = hists[0].hist, limit = typeof h.limit === "number" ? h.limit : null;
   const bits = [];
   if (hists.length === 1) {
     bits.push(buildName(hists[0].build), `${h.n.toLocaleString("en-US")} ${nouns(h, h.n)}`);
     if (checks && limit !== null) bits.push(`${past(h)} past limit ${num(limit)}`);
+  } else if (hists.length > NAMED) {
+    const over = hists.filter((x) => x.hist.past);
+    bits.push(`${hists.length} builds`);
+    if (checks && limit !== null) bits.push(`${over.length ? over.length > NAMED ? `${over.length} have elements` : `${buildList(over.map((x) => x.build))} ${over.length === 1 ? "has" : "have"} elements` : "none"} past limit ${num(limit)}`);
   } else {
     bits.push(buildList(hists.map((x) => x.build)));
     if (checks && limit !== null) {
@@ -95,6 +101,5 @@ export function spreadNote(hists, { checks = true, left = 0 } = {}) {
     }
   }
   if (hists.some((x) => x.hist.where === "surface")) bits.push("on the surface only");
-  if (left) bits.push(`${left} more not drawn`);
   return bits.join(" \u00b7 ");
 }

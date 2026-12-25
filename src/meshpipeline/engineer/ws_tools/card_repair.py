@@ -26,8 +26,10 @@ REPAIR_WHY = "The CAD could not be meshed as it is{detail}. Repairing it first s
 
 REG.prompt(
     "Gaps in the CAD. When the turn's facts say GAPS IN THE CAD (the part check found gaps, open edges or overlapping "
-    "bodies) and the card is on Mesh directly, say once in this chat, plainly and in one line, that the build may be "
-    "slow or fail because of them and that Repair CAD first is the safer choice. It blocks nothing: plan as asked, "
+    "bodies) and the card is on Mesh directly: gaps and open edges the mesher cannot close, so say once in this chat, "
+    "plainly and in one line, that the build may be slow or fail because of them and that Repair CAD first is the safer "
+    "choice. Overlapping bodies, tiny edges and faces lying on each other the mesher prepares itself: for those alone "
+    "say nothing of repair, before a build or after one that failed. It blocks nothing: plan as asked, "
     "and the user picks on the card (or tells you, and you set_repair).",
     roles=("lead",))
 
@@ -74,6 +76,12 @@ async def repair_card_after_refused_cad(job_id: str, session_id: str) -> None:
     payload = getattr(job, "dispatch_payload", None) or {}
     fr = job.final_result if isinstance(job.final_result, dict) else {}
     sid = str(session_id or payload.get("session_id") or "")
+    asked = str((CR.front(sid) or {}).get("repair_next") or "") if sid else ""
+    if asked:
+        # OPUS SENT THE CAD TO REPAIR (fix_wall): its own words, on Opus's own run
+        if CR.repair_again(sid, asked, job_id=str(job_id)) is not None:
+            logger.info("card repair: Opus sent job %s's CAD to repair; its card is back - session=%s", job_id, sid)
+        return
     if not sid or str(payload.get("repair_goal") or "") != CR.REPAIR_GOAL[CR.DIRECT] \
             or str(fr.get("failure_category") or "") != CAD_REFUSED:
         return

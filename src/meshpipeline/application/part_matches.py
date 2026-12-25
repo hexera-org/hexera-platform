@@ -852,7 +852,7 @@ def enqueue_reading(session_id: str, key: str, user_notes, request_txt, *, owner
 def _route_ask(route: str) -> tuple[str, str]:
     """(the user-notes consumer, the mesh's purpose) for the route. (The AI step has no switch: FEA_AI went on 20 Dec.)"""
     if route == ROUTE_CFD:
-        from meshpipeline.engines.snappy import part_levels as PL
+        from meshpipeline.engines import flow_2d_parts as PL
         return PL.CONSUMER, PL.PURPOSE
     from meshpipeline.engines import fea_part_sizes as PS
     return PS.CONSUMER, PS.PURPOSE
@@ -947,11 +947,11 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
                         pictures.append(dest)
                     except Exception as exc:  # noqa: BLE001 - one picture fewer
                         logger.info("part matches: picture %s not read (%s)", p.get("name"), type(exc).__name__)
-                # the flow route's parts are read here and only here (the run's own per-part reading went with
-                # PLAN-cfd-4), so the read names its consumer itself
+                # the kept 2D flow route's parts are read here and only here, so the read names its consumer itself
+                # (engines/flow_2d_parts.CONSUMER; the NOTE-2 hygiene test finds every consumer by its literal)
                 job = f"parts-{session_id}"
                 if route == ROUTE_CFD:
-                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer="snappy_part_levels",
+                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer="flow_2d_parts",
                                    purpose=purpose, job_id=job)
                 else:
                     asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer=consumer,
@@ -1124,7 +1124,7 @@ def kept_notes_due(session: Any) -> bool:
 
 
 def read_kept(session: Any, *, owner_id: str = "", standard: Mapping | None = None,
-              shown: Mapping | None = None) -> dict | None:
+              shown: dict | None = None) -> dict | None:
     """NOTE-50, CHAT-N13: THE PLAN'S KEPT NOTES ARE READ BY THEMSELVES. Kept notes not read yet ("ready") are read
     now; kept while the check still measures the part ("waiting"), they are kept beside it with what reads them, and
     read the moment it is measured (read_owed - at once, when it landed meanwhile). `shown`: the card's view already

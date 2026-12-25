@@ -46,7 +46,7 @@ CONTEXT_CHARS = 120
 #: the card fields kept (8.7); anything else a package sends is dropped
 #: a card's fields the history always carries; "pictures" (a compare card's) and "round" (a swarm card's) only when set
 CARD_FIELDS = ("kind", "ref", "title", "rows", "more", "buttons")
-CARD_KINDS = ("build", "step", "compare", "version", "study", "plot", "family")
+CARD_KINDS = ("build", "step", "compare", "version", "study", "plot", "family", "picture")
 #: the status words of tools that ARE the answer (the reply, the question): not a step the user needs to read
 NOT_STEPS = frozenset({"reply", "ask_user", "report"})
 
@@ -54,6 +54,7 @@ NOT_STEPS = frozenset({"reply", "ask_user", "report"})
 PAST = {"look_parts": "Looked at the part", "look_faces_edges": "Looked at the faces and edges",
         "look_picture": "Looked at a picture", "look_record": "Read what was built so far",
         "look_plan": "Read the plan", "look_engines": "Weighed the engines",
+        "look_views": "Looked at the mesh", "look_y_plus": "Worked out the first layer",
         "look_mesh_sizes": "Measured the element sizes", "look_bad_elements": "Looked at the worst elements",
         "state_plan": "Wrote the plan", "decide": "Checked the mesh against your request"}
 #: status lines that are not one tool's (engineer/session.doing_words), said done
@@ -227,7 +228,7 @@ def add_step(session_id: str, key: str, doing: str, tool: str = "") -> None:
     t.steps.append(words)
 
 
-def set_asked(session_id: str, question: str, choices: Any = None) -> None:
+def set_asked(session_id: str | None, question: str, choices: Any = None) -> None:
     t = current(session_id)
     q = " ".join(str(question or "").split())
     if t is None or not q:

@@ -6,11 +6,11 @@ from __future__ import annotations
 import importlib
 import logging
 
-from meshpipeline.engines.base import MeshEngine  # noqa: F401  (adapter return type)
+from meshpipeline.engines.base import MeshEngine
 
 logger = logging.getLogger(__name__)
 
-_instances: dict[str, object] = {}
+_instances: dict[str, MeshEngine] = {}
 
 
 def get_engine(name: str = "") -> MeshEngine:

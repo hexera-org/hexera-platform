@@ -1,0 +1,836 @@
+{
+ "build": 3,
+ "status": "building",
+ "live": true,
+ "started_at": "2026-12-21T09:00:00+00:00",
+ "nodes": [
+  {
+   "id": "cad",
+   "kind": "cad",
+   "label": "CAD in",
+   "status": "done",
+   "tool": {
+    "name": "gmsh",
+    "version": "4.15.2",
+    "occ_version": "7.8.1"
+   },
+   "inputs": [
+    {
+     "key": "file",
+     "value": "bracket_v4.step"
+    }
+   ],
+   "outputs": [
+    {
+     "key": "bodies",
+     "value": 1
+    },
+    {
+     "key": "faces",
+     "value": 48
+    },
+    {
+     "key": "edges",
+     "value": 126
+    },
+    {
+     "key": "box_mm",
+     "value": [
+      0,
+      0,
+      0,
+      120.0,
+      40.0,
+      30.0
+     ]
+    },
+    {
+     "key": "diag_mm",
+     "value": 130.0
+    },
+    {
+     "key": "unit_to_mm",
+     "value": 1.0
+    },
+    {
+     "key": "bonded",
+     "value": false
+    },
+    {
+     "key": "scale_to_m",
+     "value": 0.001
+    },
+    {
+     "key": "unit_assumed",
+     "value": false
+    }
+   ],
+   "detail": {
+    "file": "bracket_v4.step",
+    "format": "step",
+    "schema": "AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }",
+    "bytes": 2400000,
+    "units": {
+     "unit_to_mm": 1.0,
+     "scale_to_m": 0.001,
+     "assumed": false
+    },
+    "counts": {
+     "bodies": 1,
+     "faces": 48,
+     "edges": 126
+    },
+    "box_mm": [
+     0,
+     0,
+     0,
+     120.0,
+     40.0,
+     30.0
+    ],
+    "diag_mm": 130.0,
+    "shape": {
+     "bonded": false
+    },
+    "reader": {
+     "name": "gmsh",
+     "version": "4.15.2",
+     "occ_version": "7.8.1"
+    }
+   },
+   "views": [
+    {
+     "kind": "cad_skin",
+     "url": "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000aa/check/skin"
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "kind": "check",
+   "label": "Check",
+   "status": "done",
+   "tool": {
+    "name": "clean check",
+    "version": "clean-1"
+   },
+   "seconds": 3.4,
+   "checks": [
+    {
+     "name": "2 edges are open",
+     "code": "open_edges",
+     "severity": "error",
+     "count": 2,
+     "places": [
+      {
+       "at": [
+        12.0,
+        4.0,
+        30.0
+       ]
+      }
+     ]
+    },
+    {
+     "name": "1 edge carries a tolerance that hides a gap",
+     "code": "loose_tolerance",
+     "severity": "error",
+     "count": 1
+    },
+    {
+     "name": "6 edges are shorter than 0.05 mm",
+     "code": "small_edges",
+     "severity": "warning",
+     "count": 6
+    }
+   ],
+   "outputs": [
+    {
+     "key": "clean",
+     "value": false
+    },
+    {
+     "key": "complete",
+     "value": true
+    },
+    {
+     "key": "measured",
+     "value": {
+      "faces": 48,
+      "edges": 126
+     }
+    }
+   ],
+   "log": [
+    {
+     "text": "The geometry is not clean: 2 edges are open (1 more reason)"
+    }
+   ],
+   "detail": {
+    "findings": [
+     {
+      "code": "open_edges",
+      "severity": "error",
+      "message": "2 edges are open",
+      "count": 2,
+      "places": [
+       {
+        "at": [
+         12.0,
+         4.0,
+         30.0
+        ]
+       }
+      ]
+     },
+     {
+      "code": "loose_tolerance",
+      "severity": "error",
+      "message": "1 edge carries a tolerance that hides a gap",
+      "count": 1
+     },
+     {
+      "code": "small_edges",
+      "severity": "warning",
+      "message": "6 edges are shorter than 0.05 mm",
+      "count": 6
+     }
+    ],
+    "units": "mm",
+    "clean": false,
+    "complete": true,
+    "measured": {
+     "faces": 48,
+     "edges": 126
+    },
+    "version": "clean-1",
+    "seconds": 3.41
+   },
+   "views": [
+    {
+     "kind": "findings",
+     "url": "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000aa/check/edge-health"
+    }
+   ]
+  },
+  {
+   "id": "repair",
+   "kind": "repair",
+   "label": "Repair",
+   "status": "skipped",
+   "skipped": {
+    "why": "Repair not used; meshing your file as uploaded",
+    "by": "request",
+    "check_errors": 3
+   }
+  },
+  {
+   "id": "surface",
+   "kind": "surface",
+   "label": "Surface mesh",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "gmsh",
+    "version": "4.15.2",
+    "occ_version": "7.8.1",
+    "surface_algorithm": "Frontal-Delaunay",
+    "volume_algorithm": "Delaunay"
+   },
+   "started_at": "2026-12-21T09:00:40+00:00",
+   "ended_at": "2026-12-21T09:01:28+00:00",
+   "seconds": 48.0,
+   "inputs": [
+    {
+     "key": "size",
+     "id": "C1",
+     "value": {
+      "size_mm": 3.0,
+      "where": "everywhere"
+     }
+    },
+    {
+     "key": "size",
+     "id": "C2",
+     "value": {
+      "size_mm": 0.8,
+      "where": {
+       "faces": [
+        "F12",
+        "F13"
+       ]
+      }
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "key": "surface_triangles",
+     "value": 51230
+    },
+    {
+     "key": "surface_quads",
+     "value": 0
+    }
+   ],
+   "steps": [
+    {
+     "key": "edges",
+     "label": "Meshing the edges",
+     "started_at": "2026-12-21T09:00:46+00:00",
+     "ended_at": "2026-12-21T09:00:49+00:00",
+     "seconds": 3.0,
+     "status": "done",
+     "mesher_seconds": 2.71
+    },
+    {
+     "key": "surface",
+     "label": "Meshing the surfaces",
+     "started_at": "2026-12-21T09:00:49+00:00",
+     "ended_at": "2026-12-21T09:01:28+00:00",
+     "seconds": 39.0,
+     "status": "done",
+     "mesher_seconds": 38.2
+    }
+   ],
+   "log": [
+    {
+     "at": "2026-12-21T09:00:40+00:00",
+     "text": "Meshing on a 16-core machine"
+    },
+    {
+     "at": "2026-12-21T09:00:46.100000+00:00",
+     "text": "Meshing the edges"
+    }
+   ],
+   "detail": {
+    "asked": [
+     {
+      "op": "size",
+      "id": "C1",
+      "size_mm": 3.0,
+      "where": "everywhere"
+     },
+     {
+      "op": "size",
+      "id": "C2",
+      "size_mm": 0.8,
+      "where": {
+       "faces": [
+        "F12",
+        "F13"
+       ]
+      },
+      "note": "the bolt holes"
+     }
+    ],
+    "measured": {
+     "min": 0.62,
+     "median": 2.7,
+     "max": 3.4
+    },
+    "measured_by_part": {
+     "P1": {
+      "median": 2.7,
+      "min": 0.62,
+      "max": 3.4,
+      "count": 398112
+     }
+    },
+    "triangles": 51230,
+    "quads": 0,
+    "steps": [
+     {
+      "key": "edges",
+      "label": "Meshing the edges",
+      "started_at": "2026-12-21T09:00:46+00:00",
+      "ended_at": "2026-12-21T09:00:49+00:00",
+      "seconds": 3.0,
+      "status": "done",
+      "mesher_seconds": 2.71
+     },
+     {
+      "key": "surface",
+      "label": "Meshing the surfaces",
+      "started_at": "2026-12-21T09:00:49+00:00",
+      "ended_at": "2026-12-21T09:01:28+00:00",
+      "seconds": 39.0,
+      "status": "done",
+      "mesher_seconds": 38.2
+     }
+    ]
+   }
+  },
+  {
+   "id": "volume",
+   "kind": "volume",
+   "label": "Volume mesh",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "gmsh",
+    "version": "4.15.2",
+    "occ_version": "7.8.1",
+    "surface_algorithm": "Frontal-Delaunay",
+    "volume_algorithm": "Delaunay"
+   },
+   "started_at": "2026-12-21T09:01:28+00:00",
+   "ended_at": "2026-12-21T09:04:15+00:00",
+   "seconds": 167.0,
+   "inputs": [
+    {
+     "key": "elements",
+     "id": "C3",
+     "value": {
+      "kind": "tetrahedra",
+      "order": 2
+     }
+    },
+    {
+     "key": "volume_mesher",
+     "id": "C6",
+     "value": {
+      "algorithm": "delaunay"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "key": "elements",
+     "value": 398112
+    },
+    {
+     "key": "nodes",
+     "value": 581004
+    },
+    {
+     "key": "order",
+     "value": 2
+    },
+    {
+     "key": "kinds",
+     "value": {
+      "tetrahedra": 398112
+     }
+    },
+    {
+     "key": "size_mm",
+     "value": {
+      "min": 0.62,
+      "median": 2.7,
+      "max": 3.4
+     }
+    }
+   ],
+   "steps": [
+    {
+     "key": "volume",
+     "label": "Filling the volume",
+     "started_at": "2026-12-21T09:01:28+00:00",
+     "ended_at": "2026-12-21T09:03:21+00:00",
+     "seconds": 113.0,
+     "status": "done",
+     "n": 398112,
+     "unit": "elements",
+     "mesher_seconds": 112.4
+    },
+    {
+     "key": "optimising",
+     "label": "Improving the elements",
+     "started_at": "2026-12-21T09:03:21+00:00",
+     "ended_at": "2026-12-21T09:03:56+00:00",
+     "seconds": 35.0,
+     "status": "done",
+     "n": 398112,
+     "unit": "elements",
+     "mesher_seconds": 34.6
+    },
+    {
+     "key": "curving",
+     "label": "Curving the elements onto the surface",
+     "started_at": "2026-12-21T09:03:56+00:00",
+     "ended_at": "2026-12-21T09:04:11+00:00",
+     "seconds": 15.0,
+     "status": "done",
+     "mesher_seconds": 14.9
+    },
+    {
+     "key": "writing",
+     "label": "Writing the solver files",
+     "started_at": "2026-12-21T09:04:11+00:00",
+     "ended_at": "2026-12-21T09:04:15+00:00",
+     "seconds": 4.0,
+     "status": "done"
+    }
+   ],
+   "log": [
+    {
+     "at": "2026-12-21T09:02:30+00:00",
+     "text": "Filling the volume"
+    }
+   ],
+   "detail": {
+    "mesher": {
+     "name": "gmsh",
+     "version": "4.15.2",
+     "occ_version": "7.8.1",
+     "surface_algorithm": "Frontal-Delaunay",
+     "volume_algorithm": "Delaunay"
+    },
+    "chosen": {
+     "engine": "gmsh",
+     "commands": [
+      {
+       "op": "elements",
+       "id": "C3",
+       "kind": "tetrahedra",
+       "order": 2
+      },
+      {
+       "op": "volume_mesher",
+       "id": "C6",
+       "algorithm": "delaunay",
+       "note": "Delaunay fills a bracket this size fastest; HXT gains nothing at 400k",
+       "sources": [
+        {
+         "field": "algorithm",
+         "from": "derived",
+         "quote": "one solid, 48 faces, about 400k elements"
+        }
+       ]
+      }
+     ],
+     "build_note": "first build at the planned sizes",
+     "speed_mesher": "delaunay"
+    },
+    "threads": 16,
+    "mesh_seconds": 202.8,
+    "elements": 398112,
+    "nodes": 581004,
+    "kinds": {
+     "tetrahedra": 398112
+    },
+    "order": 2,
+    "steps": [
+     {
+      "key": "volume",
+      "label": "Filling the volume",
+      "started_at": "2026-12-21T09:01:28+00:00",
+      "ended_at": "2026-12-21T09:03:21+00:00",
+      "seconds": 113.0,
+      "status": "done",
+      "n": 398112,
+      "unit": "elements",
+      "mesher_seconds": 112.4
+     },
+     {
+      "key": "optimising",
+      "label": "Improving the elements",
+      "started_at": "2026-12-21T09:03:21+00:00",
+      "ended_at": "2026-12-21T09:03:56+00:00",
+      "seconds": 35.0,
+      "status": "done",
+      "n": 398112,
+      "unit": "elements",
+      "mesher_seconds": 34.6
+     },
+     {
+      "key": "curving",
+      "label": "Curving the elements onto the surface",
+      "started_at": "2026-12-21T09:03:56+00:00",
+      "ended_at": "2026-12-21T09:04:11+00:00",
+      "seconds": 15.0,
+      "status": "done",
+      "mesher_seconds": 14.9
+     },
+     {
+      "key": "writing",
+      "label": "Writing the solver files",
+      "started_at": "2026-12-21T09:04:11+00:00",
+      "ended_at": "2026-12-21T09:04:15+00:00",
+      "seconds": 4.0,
+      "status": "done"
+     }
+    ]
+   }
+  },
+  {
+   "id": "quality",
+   "kind": "quality",
+   "label": "Quality",
+   "status": "done",
+   "build": "b1",
+   "checks": [
+    {
+     "name": "0.8 mm on the bolt holes",
+     "id": "L1",
+     "value": 0.79,
+     "by": "opus",
+     "result": "passed",
+     "passed": 1,
+     "of": 1
+    },
+    {
+     "name": "every element's scaled Jacobian at least 0.1",
+     "id": "floor",
+     "value": 0.04,
+     "by": "opus",
+     "result": "failed",
+     "passed": 0,
+     "of": 1
+    },
+    {
+     "name": "every element's scaled Jacobian at least 0.1",
+     "value": 0.04,
+     "by": "product",
+     "result": "failed",
+     "passed": 0,
+     "of": 1
+    }
+   ],
+   "outputs": [
+    {
+     "key": "quality",
+     "value": {
+      "min": 0.04,
+      "p1": 0.31,
+      "median": 0.71
+     }
+    },
+    {
+     "key": "under_floor",
+     "value": 37
+    },
+    {
+     "key": "floor",
+     "value": 0.1
+    },
+    {
+     "key": "worst_elements",
+     "value": [
+      {
+       "shape": 0.04,
+       "at_mm": [
+        41.2,
+        8.0,
+        12.5
+       ],
+       "part": "rib"
+      }
+     ]
+    }
+   ],
+   "detail": {
+    "quality": {
+     "min": 0.04,
+     "p1": 0.31,
+     "median": 0.71
+    },
+    "under_floor": 37,
+    "floor": 0.1,
+    "worst_elements": [
+     {
+      "shape": 0.04,
+      "at_mm": [
+       41.2,
+       8.0,
+       12.5
+      ],
+      "part": "rib"
+     }
+    ],
+    "checks": [
+     {
+      "name": "0.8 mm on the bolt holes",
+      "id": "L1",
+      "value": 0.79,
+      "by": "opus",
+      "result": "passed",
+      "passed": 1,
+      "of": 1
+     },
+     {
+      "name": "every element's scaled Jacobian at least 0.1",
+      "id": "floor",
+      "value": 0.04,
+      "by": "opus",
+      "result": "failed",
+      "passed": 0,
+      "of": 1
+     },
+     {
+      "name": "every element's scaled Jacobian at least 0.1",
+      "value": 0.04,
+      "by": "product",
+      "result": "failed",
+      "passed": 0,
+      "of": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "review",
+   "kind": "review",
+   "label": "Opus review",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "Opus"
+   },
+   "ended_at": "2026-12-21T09:05:00+00:00",
+   "log": [
+    {
+     "at": "2026-12-21T09:05:10+00:00",
+     "text": "Rebuilding with a shape pass at the rib root"
+    }
+   ],
+   "review": {
+    "summary": "Holes are right; 37 slivers at the rib root.",
+    "passed": 1,
+    "of": 2,
+    "at": "2026-12-21T09:05:00+00:00"
+   },
+   "decision": {
+    "action": "rebuild",
+    "why": "37 slivers at the rib root: a netgen pass there",
+    "at": "2026-12-21T09:05:18+00:00"
+   },
+   "detail": {
+    "rounds": [
+     {
+      "build": "b1",
+      "saw": {
+       "summary": "Holes are right; 37 slivers at the rib root.",
+       "broken": false,
+       "lines": [
+        {
+         "id": "L1",
+         "says": "0.8 mm on the bolt holes",
+         "measured": 0.79,
+         "passed": true
+        },
+        {
+         "id": "floor",
+         "says": "every element's scaled Jacobian at least 0.1",
+         "measured": 0.04,
+         "passed": false
+        }
+       ],
+       "product_check": [
+        {
+         "what": "every element's scaled Jacobian at least 0.1",
+         "measured": 0.04
+        }
+       ]
+      },
+      "decided": {
+       "action": "rebuild",
+       "why": "37 slivers at the rib root: a netgen pass there"
+      },
+      "before": {
+       "elements": 398112,
+       "nodes": 581004,
+       "quality": {
+        "min": 0.04,
+        "p1": 0.31,
+        "median": 0.71
+       },
+       "under_floor": 37,
+       "size_mm": {
+        "min": 0.62,
+        "median": 2.7,
+        "max": 3.4
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "fix:2",
+   "kind": "fix",
+   "label": "Fix 1",
+   "status": "running",
+   "started_at": "2026-12-21T09:05:31+00:00",
+   "steps": [
+    {
+     "key": "edges",
+     "label": "Meshing the edges",
+     "started_at": "2026-12-21T09:05:35+00:00",
+     "ended_at": "2026-12-21T09:05:38+00:00",
+     "seconds": 3.0,
+     "status": "done"
+    },
+    {
+     "key": "surface",
+     "label": "Meshing the surfaces",
+     "started_at": "2026-12-21T09:05:38+00:00",
+     "ended_at": "2026-12-21T09:06:17+00:00",
+     "seconds": 39.0,
+     "status": "done"
+    },
+    {
+     "key": "volume",
+     "label": "Filling the volume",
+     "started_at": "2026-12-21T09:06:17+00:00",
+     "status": "running",
+     "n": 260000,
+     "unit": "elements"
+    }
+   ],
+   "log": [
+    {
+     "at": "2026-12-21T09:07:10+00:00",
+     "text": "Filling the volume"
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "from": "cad",
+   "out": "part",
+   "to": "check",
+   "in": "part"
+  },
+  {
+   "from": "check",
+   "out": "findings",
+   "to": "repair",
+   "in": "findings"
+  },
+  {
+   "from": "cad",
+   "out": "part",
+   "to": "surface",
+   "in": "part"
+  },
+  {
+   "from": "surface",
+   "out": "surface",
+   "to": "volume",
+   "in": "surface"
+  },
+  {
+   "from": "volume",
+   "out": "mesh",
+   "to": "quality",
+   "in": "mesh"
+  },
+  {
+   "from": "quality",
+   "out": "checks",
+   "to": "review",
+   "in": "checks"
+  },
+  {
+   "from": "review",
+   "out": "decision",
+   "to": "fix:2",
+   "in": "commands",
+   "kind": "loop"
+  }
+ ],
+ "now": "2026-12-21T09:15:00+00:00"
+}

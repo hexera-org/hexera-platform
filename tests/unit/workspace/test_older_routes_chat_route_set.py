@@ -4,13 +4,14 @@
 #   answering is queued at once and answered after it, both kept; Opus's set_route overrides the word patterns (the misreads
 #   of HANDOVER: another language, "wind loads on this sign", "stress in the pipe wall from the water flowing through
 #   it", a purpose said in a later message, cooling words on CAD) and is applied once its turn's reply is collected -
-#   also when a newer message has been answered since (on it), dropped once the part check was confirmed; a 2D
+#   also when a newer message has been answered since (on it); a 2D
 #   plane-stress model stays off Opus; a turn
 #   nobody typed never quotes the user; and no rule question's buttons are drawn under Opus's replies.
 # Boundaries: the message authority's accept and the worker queue are faked (the queue records what it was handed);
 #   the unit tier's in-memory object store holds the engineer's records. No network, no model.
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -26,6 +27,7 @@ from meshpipeline.application import card_rule as CR
 from meshpipeline.application import chat_attachments as CA
 from meshpipeline.application import chat_extras as CX
 from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import plan_record as PLAN
 from meshpipeline.application import purpose_map as pm
 from meshpipeline.application import shell_check
 from meshpipeline.contracts import geometry_check as seam
@@ -120,7 +122,7 @@ async def test_a_message_on_an_opus_cfd_part_before_the_plan_step_reaches_opus(w
     assert out.brief == chat.opus_brief() and out.choices == []
     # Opus reads the words and sets the route: the plan comes next on the flow through the part
     world.queued.clear()
-    _opus_sets(world, out.engineer_reply, "the water flowing through this pipe", "internal_cfd")
+    await _sets(world, out.engineer_reply, "the water flowing through this pipe", "internal_cfd")
     _answered(world, out.engineer_reply, "Flow through the pipe.")
     await chat.engineer_reply(world.sid, out.engineer_reply, owner_id="alice", organization_id="")
     assert EC.early_route(world.row) == EC.EARLY_CFD
@@ -153,11 +155,16 @@ def _opus_sets(world, key, said, analysis, *, opus=True):
     sid = str(world.sid)
     CX.begin_turn(sid, key, None)
     try:
-        got = RS.set_route(SimpleNamespace(session_id=sid, t={"text": world.row.messages[-1]["content"]}),
-                           {"said": said, "why": "read it", "analysis": analysis, "opus_meshes": opus})
+        got = asyncio.run(RS.set_route(
+            SimpleNamespace(session_id=sid, t={"text": world.row.messages[-1]["content"]}),
+            {"said": said, "why": "read it", "analysis": analysis, "opus_meshes": opus}))
     finally:
         CX.end_turn(sid, key)
     assert got.get("kept") is True, got
+
+
+async def _sets(world, *a, **kw):
+    await asyncio.to_thread(_opus_sets, world, *a, **kw)
 
 
 @pytest.mark.parametrize(("words", "said", "analysis", "want"), [
@@ -173,34 +180,35 @@ async def test_opus_s_route_overrides_the_word_patterns_before_the_plan_step(wor
     assert EC.owns(world.row) and EC.early_route(world.row) != want          # (the patterns alone miss it)
     key = (await _say(world, words[-1])).engineer_reply
     world.queued.clear()
-    _opus_sets(world, key, said, analysis)
+    await _sets(world, key, said, analysis)
     _answered(world, key, "Got it.")
     got = await chat.engineer_reply(world.sid, key, owner_id="alice", organization_id="")
-    assert got["status"] == "done" and not got.get("restage")
+    assert got["status"] == "done"
     assert EC.early_route(world.row) == want and RS.pending(str(world.sid)) is None
-    assert world.row.messages[-2][pm.ANALYSIS_SET] == analysis               # (kept on the user's own message)
-    # Opus meshes it: one turn nobody typed follows, so the plan comes on the new route at once
+    assert PLAN.analysis(PLAN.read(str(world.sid))) == analysis              # (on the plan's one record)
+    assert not any(pm.ANALYSIS_SET in m for m in world.row.messages)         # (...and nowhere else)
+    # that turn left no plan and asked nothing: one turn nobody typed follows, so the plan still comes
     (follow,) = world.queued
     assert follow["text"] == RS.follow_text({"analysis": analysis}) and CX.unasked(str(world.sid), follow["key"])
     if want == EC.EARLY_CFD:
-        assert EC.early_through(world.row) and follow["flow"]["flow_topology"] == "internal"
+        assert EC.flow_through(world.row) and follow["flow"]["flow_topology"] == "internal"
 
 
-async def test_a_stage_open_on_another_route_opens_again(world):
+async def test_the_page_reads_the_check_again_when_opus_sets_another_route(world):
     # (wave 4, api R1: the stage before is Opus's - opus_stage -, never the flow a word rule reads from the message)
     world.row = _session(world.sid, ["air flowing around this road sign at 40 m/s"])
     assert EC.early_route(world.row) == EC.EARLY_UNSAID       # no stage stands yet: the route is open
     key = (await _say(world, "air flowing around this road sign at 40 m/s")).engineer_reply
-    _opus_sets(world, key, "air flowing around this road sign", "external_cfd")
+    await _sets(world, key, "air flowing around this road sign", "external_cfd")
     _answered(world, key, "That is the flow round the sign.")
     got = await chat.engineer_reply(world.sid, key, owner_id="alice", organization_id="")
-    assert "restage" not in got and EC.early_route(world.row) == EC.EARLY_CFD   # nothing stood to open again
+    assert "restage" not in got and EC.early_route(world.row) == EC.EARLY_CFD   # nothing stood to draw again
     world.queued.clear()
     key = (await _say(world, "no - it is the wind load on the sign I care about")).engineer_reply
-    _opus_sets(world, key, "the wind load on the sign", "fea")
+    await _sets(world, key, "the wind load on the sign", "fea")
     _answered(world, key, "That is a wind load on the sign: FEA.")
     got = await chat.engineer_reply(world.sid, key, owner_id="alice", organization_id="")
-    assert got["restage"] is True and got["awaiting_confirmation"] is False   # the flow stage opens again as FEA
+    assert got["restage"] is True and got["awaiting_confirmation"] is False   # (drawn as an FEA part now)
     assert EC.early_route(world.row) == EC.EARLY_FEA
 
 
@@ -209,21 +217,11 @@ async def test_the_route_set_is_applied_when_a_newer_message_has_been_answered_o
     # - so its answer was on that route: the route is kept, never dropped)
     world.row = _session(world.sid, ["wind loads on this sign"])
     key = (await _say(world, "wind loads on this sign")).engineer_reply
-    _opus_sets(world, key, "wind loads", "fea")
+    await _sets(world, key, "wind loads", "fea")
     EC._write_owed(str(world.sid), {"key": "newer", "status": "done", "since": time.time()})
     assert await chat._route_set(world.sid, key, world.repo, "alice") == {}
-    assert world.row.messages[-1][pm.ANALYSIS_SET] == "fea" and RS.pending(str(world.sid)) is None
+    assert RS.pending(str(world.sid)) is None
     assert EC.early_route(world.row) == EC.EARLY_FEA
-
-
-async def test_the_route_set_is_dropped_once_the_part_check_is_confirmed(world, monkeypatch):
-    from meshpipeline.agents.intake import flow
-    world.row = _session(world.sid, ["wind loads on this sign"])
-    key = (await _say(world, "wind loads on this sign")).engineer_reply
-    _opus_sets(world, key, "wind loads", "fea")
-    monkeypatch.setattr(flow, "latest_declaration", lambda messages: "I confirmed the geometry check.")
-    assert await chat._route_set(world.sid, key, world.repo, "alice") is None
-    assert pm.ANALYSIS_SET not in world.row.messages[-2] and RS.pending(str(world.sid)) is None
 
 
 async def test_a_2d_plane_stress_model_stays_off_opus(world):
@@ -234,7 +232,7 @@ async def test_a_2d_plane_stress_model_stays_off_opus(world):
     world.row = _session(world.sid, ["ein ebener Spannungszustand, bitte"])
     key = (await _say(world, "ein ebener Spannungszustand, bitte")).engineer_reply
     world.queued.clear()
-    _opus_sets(world, key, "ebener Spannungszustand", "fea", opus=False)
+    await _sets(world, key, "ebener Spannungszustand", "fea", opus=False)
     _answered(world, key, "That is a 2D plane-stress model: it is set up on the part check.")
     await chat.engineer_reply(world.sid, key, owner_id="alice", organization_id="")
     assert not EC.owns(world.row) and world.queued == []

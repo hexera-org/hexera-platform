@@ -175,14 +175,27 @@ ENGINE_FALLBACK_ENABLED: bool = optional_env("ENGINE_FALLBACK_ENABLED", "true").
 # whatever its plan predicts; the bound under it is set from the plan's cells and the machine
 CFD_RUN_TIME_CEILING_S: int = int(optional_env("CFD_RUN_TIME_CEILING_S", "5400"))
 # the hex core's WRAPPED attempt (engines/bodyfit/wrapped_run.py, LAD-cfd-30): at most this long of a user's time, on
-# top of its 60% share of the job, unless the engineer set its own minutes on the build (set_time_allowance)
+# top of its 60% share of the job; the record's planned minutes, nothing is stopped by it
 BODYFIT_WRAPPED_ATTEMPT_MAX_S: int = int(optional_env("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600"))
 # the CAD fidelity checks (engines/cad_fidelity.py): a sound mesh that is not the part - its
 # boundary off the CAD, part of the CAD missing, the volume far off - is rebuilt (off = every
 # miss is only said beside the delivered mesh; the numbers are recorded either way)
 CAD_FIDELITY_RETRY_ENABLED: bool = optional_env("CAD_FIDELITY_RETRY_ENABLED", "true").lower() == "true"
 MESH_SCRIPT_SCAN_ENABLED: bool = optional_env("MESH_SCRIPT_SCAN_ENABLED", "true").lower() == "true"
-RUN_PYTHON_REQUIRE_SANDBOX: bool = optional_env("RUN_PYTHON_REQUIRE_SANDBOX", "true").lower() == "true"
+# THE run_python JAIL IS REQUIRED OUTSIDE DEV (pen test F-01): seccomp AND Landlock, or the tool
+# refuses to run. A hosted environment cannot switch that off with an env value - an explicit false
+# there is a fatal misconfiguration, as with REQUIRE_DURABLE_CHECKPOINTER below.
+_require_sandbox_raw = optional_env("RUN_PYTHON_REQUIRE_SANDBOX", "true").strip().lower()
+if requires_hardened_runtime(ENV):
+    if _require_sandbox_raw in ("false", "0", "no", "off", ""):
+        raise ConfigurationError(
+            f"ENV={ENV!r} is a non-dev (hosted/multi-tenant) environment, but "
+            f"RUN_PYTHON_REQUIRE_SANDBOX={_require_sandbox_raw!r}. Model-authored Python must run "
+            "inside the seccomp + Landlock jail outside genuinely-local dev/test. Remove the "
+            "override (it is forced on here) or use ENV=dev for local single-tenant use.")
+    RUN_PYTHON_REQUIRE_SANDBOX: bool = True
+else:
+    RUN_PYTHON_REQUIRE_SANDBOX = _require_sandbox_raw == "true"
 
 # viewer / dispute policy (served to the frontend via GET /api/v1/client-config)
 VIEWER_GRID_PX: float          = float(optional_env("VIEWER_GRID_PX", "2.5"))

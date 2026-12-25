@@ -9,14 +9,7 @@ import math
 import re
 from pathlib import Path
 
-from meshpipeline.cad.cad_tessellate import (  # noqa: F401
-    tessellate_internal,
-    tessellate_to_stl,
-)
-
-# The internal-flow staging of a triangle surface (any upload that is not a CAD solid): the same
-# record tessellate_internal returns, from the staged metre surface and the confirmed openings.
-from meshpipeline.cad.internal_surface import stage_internal_surface  # noqa: F401
+from meshpipeline.cad.cad_tessellate import tessellate_to_stl  # noqa: F401
 from meshpipeline.cad.stl_io import (  # noqa: F401
     _write_solid,
     drop_degenerate,
@@ -33,18 +26,16 @@ from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT as _NON_ORTHO_
 from meshpipeline.engines.ground_contact import GroundContact, measure_contact
 from meshpipeline.engines.ground_plane import (
     DEFAULT_FLOOR,
-    VERTICAL_AXIS,
+    floor_of,
+    from_up_frame,
     ground_patch_name,
     is_ground,
+    to_up_frame,
 )
-from meshpipeline.engines.manifest import (  # noqa: F401
-    _patch_face_counts,
-    write_manifest,
-)
+from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.snappy.finalize import finalize  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.snappy.foam_exec import (  # noqa: F401
     _DEFAULT_BASHRC,
-    _foam_env,
     check_mesh,
     export_volume_vtk,
     scan_case_dicts,
@@ -54,9 +45,7 @@ from meshpipeline.engines.snappy.foam_exec import (  # noqa: F401
 # facts. Re-exported names below are the engine's runtime surface, resolved through the
 # bundle adapter.
 from meshpipeline.engines.snappy.native import (  # noqa: F401
-    _foam_version,
     _run_snappy_local,
-    _snappy_result,
     run_snappy,
 )
 from meshpipeline.engines.snappy.solvability import check_solvability  # noqa: F401  (engine-adapter seam)
@@ -225,6 +214,33 @@ def layer_min_vol(finest_cell_m: float, *, n_layers: int, min_thickness_rel: flo
         thinnest = max(float(min_thickness_rel), 1e-3) * h / int(n_layers) * 0.5
     pyramid = h * h * thinnest / 6.0
     return max(1e-30, min(MIN_VOL_HISTORICAL, MIN_VOL_MARGIN * pyramid))
+
+
+def set_layer_heights(text: str, *, n_layers: int, growth: float, wall_cell_m: float, first_m: float | None = None,
+                      stack_m: float | None = None) -> str:
+    """The case's layers at a height asked in metres, the same on every wall cell: the whole stack (`stack_m`), else the
+    first layer (`first_m`), growing by `growth` (addLayersControls relativeSizes false). With neither, the text as it
+    is: our own stack, a share of each cell. The bars written in absolute terms go under the thinnest layer this makes
+    (engines/cfd_requirements CFDREQ-9 has the measurements), or snappyHexMesh takes thin layers back as bad cells."""
+    n, g = int(n_layers), max(float(growth), 1.0)
+    if n <= 0 or not (first_m or stack_m):
+        return text
+    from meshpipeline.engines.cfd_requirements import FLAT_CELL_DETERMINANT, LAYER_DETERMINANT_FLOOR
+    first = float(stack_m) / sum(g ** k for k in range(n)) if stack_m else float(first_m or 0.0)
+    height = f"thickness {float(stack_m):.6g};" if stack_m else f"firstLayerThickness {first:.6g};"
+    head, mark, rest = text.partition("addLayersControls")
+    rest = rest.replace("relativeSizes true;", "relativeSizes false;", 1)
+    rest = re.sub(r"\bfinalLayerThickness\s+[-+0-9.eE]+\s*;", height, rest, count=1)
+    rest = re.sub(r"\bminThickness\s+[-+0-9.eE]+\s*;", f"minThickness {0.1 * first:.6g};", rest, count=1)
+    pyramid = float(wall_cell_m) ** 2 * 0.5 * 0.1 * first / 6.0
+    rest = re.sub(r"\bminVol\s+([-+0-9.eE]+)\s*;",
+                  lambda m: f"minVol {max(1e-30, min(float(m[1]), MIN_VOL_MARGIN * pyramid)):.3g};", rest, count=1)
+    flat = FLAT_CELL_DETERMINANT * (first / (2.0 * float(wall_cell_m))) ** 2       # what the flattest layer cell reads
+    ours = re.search(r"\bminDeterminant\s+([-+0-9.eE]+)\s*;", rest)
+    if ours and flat < 2.0 * float(ours[1]):
+        want = max(LAYER_DETERMINANT_FLOOR, min(float(ours[1]), 0.5 * flat))
+        rest = re.sub(r"\brelaxed\s*\{", f"relaxed {{ minDeterminant {want:.3g};", rest, count=1)
+    return head + mark + rest
 
 
 # #
@@ -486,11 +502,11 @@ def _lay_floor(dmin: list, bmin, contact: GroundContact | None = None, *,
 
 
 def fit_box(dmin: list, dmax: list, bbox_min, *, ground: bool, contact: GroundContact | None = None,
-            symmetry: dict | None = None) -> None:
+            symmetry: dict | None = None, bbox_max=None, floor: tuple[int, str] = DEFAULT_FLOOR) -> None:
     """The far-field box given to configure_mesh, fitted to the body in place: a grounded body stands on its floor
     (_lay_floor), a symmetry plane is the face on the cut, and a slab's two planes are its two end caps."""
     if ground:
-        _lay_floor(dmin, bbox_min, contact)
+        _lay_floor(dmin, bbox_min, contact, dmax=dmax, bmax=bbox_max, floor=floor)
     if symmetry and symmetry.get("slab"):
         ax = int(symmetry["axis"])
         dmin[ax], dmax[ax] = symmetry["pos_lo"], symmetry["pos_hi"]
@@ -508,10 +524,10 @@ def fit_box(dmin: list, dmax: list, bbox_min, *, ground: bool, contact: GroundCo
 CONTACT_LINE_FILE = "ground-contact.eMesh"
 
 
-def _contact_line_emesh(contact: GroundContact) -> str:
-    """The contact line as an OpenFOAM featureEdgeMesh: the points, then the edges joining them -
-    the same form surfaceFeatureExtract writes, so snappyHexMesh reads it as a feature file."""
-    pts = "".join(f"({x:.9g} {y:.9g} {z:.9g})\n" for x, y, z in contact.line_points)
+def _contact_line_emesh(contact: GroundContact, floor: tuple[int, str] = DEFAULT_FLOOR) -> str:
+    """The contact line as an OpenFOAM featureEdgeMesh: the points (measured in the up frame, written in the file's own),
+    then the edges joining them - the same form surfaceFeatureExtract writes, so snappyHexMesh reads it as a feature file."""
+    pts = "".join(f"({x:.9g} {y:.9g} {z:.9g})\n" for x, y, z in from_up_frame(contact.line_points, floor))
     edges = "".join(f"({a} {b})\n" for a, b in contact.line_edges)
     return (_HDR.format(cls="featureEdgeMesh", obj=CONTACT_LINE_FILE)
             + f"{len(contact.line_points)}\n(\n{pts})\n{len(contact.line_edges)}\n(\n{edges})\n")
@@ -686,7 +702,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
                        strategy: dict | None = None, dimensionality: str = "3D",
                        symmetry: dict | None = None,
                        surface_regions: list | None = None,
-                       ground: str | None = None,
+                       ground: str | None = None, ground_face: tuple[int, str] = DEFAULT_FLOOR,
                        farfield: str = "farfield",
                        wake: WakeRequest | None = None,
                        contact: GroundContact | None = None) -> dict:
@@ -770,7 +786,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
         clevel = int(math.ceil(math.log2(max(base_actual / contact.penetration_m, 1.0)) - 1e-9))
         clevel = min(_HARD_MAX_LEVEL, smax + 2, max(smax, clevel))
         _contact_file.parent.mkdir(parents=True, exist_ok=True)
-        _contact_file.write_text(_contact_line_emesh(contact))
+        _contact_file.write_text(_contact_line_emesh(contact, ground_face))
         _contact_feature = f' {{ file "{CONTACT_LINE_FILE}"; level {clevel}; }}'
         told.append(f"the line where the body meets the raised floor ({contact.penetration_m * 1e3:.3g} mm into it) "
                     f"is refined to cells of about {base_actual / 2 ** clevel * 1e3:.3g} mm and snapped to")
@@ -802,10 +818,10 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
         _claims.append((symmetry["name"], "symmetryPlane",
                         _BOX_FACES[(symmetry["axis"], symmetry["side"])]))
     if ground:
-        _floor = _BOX_FACES[(int(DEFAULT_FLOOR[0]), DEFAULT_FLOOR[1])]
+        _floor = _BOX_FACES[(int(ground_face[0]), ground_face[1])]
         if any(face == _floor for _, _, face in _claims):
             raise ValueError(f"the ground plane '{ground}' and a symmetry plane both claim the "
-                             f"box's {'xyz'[int(DEFAULT_FLOOR[0])]}-{DEFAULT_FLOOR[1]} face")
+                             f"box's {'xyz'[int(ground_face[0])]}-{ground_face[1]} face")
         _claims.append((ground, "wall", _floor))
     _ff = "".join(f for f in _ALL_BOX_FACES if f not in {face for _, _, face in _claims})
     _boundary = ("boundary (" + " ".join(
@@ -890,7 +906,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
                           domain_min=domain_min, domain_max=domain_max,
                           flow_axis=wake.flow_axis, base_cell=base_actual, surface_level=_wake_level,
                           budget_cells=max_cells, knobs=wake.knobs, ruler_m=wake.ruler_m,
-                          grounded=bool(ground), floor=DEFAULT_FLOOR,
+                          grounded=bool(ground), floor=ground_face,
                           # what the body itself costs, so the wake never starves the wall's
                           # refinement of the budget snappyHexMesh stops refining at
                           body_cells=_body_cast())
@@ -1076,6 +1092,8 @@ meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewne
   relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g};{relaxed_tet} }} }}
 mergeTolerance 1e-6; debug 0;
 """)
+    _shm = set_layer_heights(_shm, n_layers=n_layers, growth=expansion, wall_cell_m=base_actual / (2 ** smax),
+                             first_m=strategy.get("first_layer_m"), stack_m=strategy.get("stack_m"))
     (ws / PLAN_CELLS_FILE).write_text(json.dumps(_plan_rec))
     (ws / "system" / "snappyHexMeshDict").write_text(_shm)
     _cp = ws / "system" / "createPatchDict"
@@ -1093,11 +1111,10 @@ mergeTolerance 1e-6; debug 0;
         told.append(f"the finished mesh is estimated at about {int(_final or 0):,} cells with its layers, so "
                     f"castellation stops at {cast_cells:,} to leave room for them")
     if ground:
-        _floor_rec: dict = {"patch": ground,
-                            "floor_z": round(float(domain_min[VERTICAL_AXIS]), 6)}
-        _fax, _fside = int(DEFAULT_FLOOR[0]), DEFAULT_FLOOR[1]
-        out["ground_floor"] = {"axis": _fax, "side": _fside,
-                               "at": round(float((domain_min if _fside == "min" else domain_max)[_fax]), 6)}
+        _fax, _fside = int(ground_face[0]), ground_face[1]
+        _at = round(float((domain_min if _fside == "min" else domain_max)[_fax]), 6)
+        _floor_rec: dict = {"patch": ground, "floor_z": _at}
+        out["ground_floor"] = {"axis": _fax, "side": _fside, "at": _at}
         if contact is not None:
             _floor_rec.update({"contact": contact.kind,
                                "penetration_m": round(float(contact.penetration_m), 6),
@@ -1138,10 +1155,11 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
     analysis = analyze_surface(measured)
     import meshpipeline.settings.policy as polcfg
     rec = recommend_refinement(analysis, max_cells=int(strategy.get("max_cells", polcfg.CELL_HARD_LIMIT)))
-    # a declared ground plane is the box's floor, laid by the domain whichever path authors it -
-    # and where it sits is the body's contact's call, the same on both paths
+    # a declared ground plane is the box's floor, laid by the domain whichever path authors it - on the side under the
+    # body for the way that is up in the file (INS-9), and where it sits is the body's contact's call, measured in that frame
     ground = ground_patch_name(contract_patches)
-    contact = measure_contact(read_stl_triangles(Path(measured.path))) if ground else None
+    floor = floor_of(args.get("up_axis"))
+    contact = measure_contact(to_up_frame(read_stl_triangles(Path(measured.path)), floor)) if ground else None
     # the far field and the body walls under the names the user approved - never the model's args
     farfield = farfield_name(contract_patches)
     # THE DECLARED SYMMETRY: one patch is a half-model cut on a plane, two the end caps of a swept slab - placed on the
@@ -1159,7 +1177,8 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
                 "whole body without symmetry, or upload the half-model")}
     if args.get("domain_min") and args.get("domain_max"):
         dmin, dmax = list(args["domain_min"]), list(args["domain_max"])
-        fit_box(dmin, dmax, analysis["bbox_min"], ground=bool(ground), contact=contact, symmetry=symmetry)
+        fit_box(dmin, dmax, analysis["bbox_min"], ground=bool(ground), contact=contact, symmetry=symmetry,
+                bbox_max=analysis["bbox_max"], floor=floor)
     else:
         # the far-field box is laid by the engineer's route (engineer/routes/foam_cfd.far_box, the platform's one
         # far-field rule); no builder loop sizes one here any more
@@ -1173,8 +1192,8 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
     summary = render_snappy_case(
         workspace, surface_name=prep["surface_name"], feature_file=prep["feature_file"],
         analysis=analysis, recommendation=rec, domain_min=dmin, domain_max=dmax,
-        strategy=strategy, dimensionality=args.get("dimensionality", "3D"), ground=ground, symmetry=symmetry,
-        surface_regions=prep.get("surface_regions") or None, farfield=farfield,
+        strategy=strategy, dimensionality=args.get("dimensionality", "3D"), ground=ground, ground_face=floor,
+        symmetry=symmetry, surface_regions=prep.get("surface_regions") or None, farfield=farfield,
         # no flow axis reaches this tool: the wake goes where the box has the most room behind
         # the body, which is downstream by every margin this function sizes
         wake=WakeRequest(knobs=strategy.get("wake"),
@@ -1273,7 +1292,8 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                          max_cells: int = 8_000_000, quality: str = "balanced",
                          wall_key: str = "wall", port_sizes: dict[str, float] | None = None,
                          thin_regions: list | None = None,
-                         expansion_ratio: float = 1.2) -> dict:
+                         expansion_ratio: float = 1.2, first_layer_m: float | None = None,
+                         stack_m: float | None = None) -> dict:
     ws = Path(workspace)
     ext = [float(bbox_max[i] - bbox_min[i]) for i in range(3)]
     maxext = max(ext)
@@ -1437,6 +1457,8 @@ meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewne
   relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g};{relaxed_tet} }} }}
 mergeTolerance 1e-6; debug 0;
 """)
+    _shm = set_layer_heights(_shm, n_layers=n_layers, growth=float(expansion_ratio),
+                             wall_cell_m=base_actual / (2 ** near_level), first_m=first_layer_m, stack_m=stack_m)
     (ws / "system" / "snappyHexMeshDict").write_text(_shm)
     # WHERE THE CELLS WILL GO (engines/snappy/cell_record, rulebook 75): every refinement this dict
     # asks for, with its level and the rule behind it; the mesher's log says what each level cost

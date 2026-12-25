@@ -187,7 +187,7 @@ async def test_a_route_no_opus_path_owns_keeps_its_declaration_and_its_turn(part
 @pytest.mark.asyncio
 async def test_proceed_on_an_opus_fea_plan_needs_no_confirmed_check(part, monkeypatch):
     # what Proceed needs (card_press.missing): Opus not answering, the part read, no run or study going, the unit known -
-    # and, for flow THROUGH a part only, the openings the user confirmed (OPENINGS_FIRST). Never the check confirmed.
+    # and, for flow THROUGH a part only, its inlet and outlet (card_part.lacks). Never the check confirmed.
     from meshpipeline.application import card_press as CP
     from meshpipeline.application import card_rule as CR
     make, _turns, _queued = part
@@ -202,26 +202,6 @@ async def test_proceed_on_an_opus_fea_plan_needs_no_confirmed_check(part, monkey
     assert await CP.missing(session, row, db_factory=db_factory) == ""
     await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")     # silent, as above
     assert await CP.missing(session, row, db_factory=db_factory) == ""
-
-
-@pytest.mark.asyncio
-async def test_proceed_through_a_part_waits_for_the_openings_the_silent_confirm_records(part, monkeypatch):
-    from meshpipeline.application import card_press as CP
-    from meshpipeline.application import card_rule as CR
-    make, _turns, _queued = part
-    session, _store = make()
-    monkeypatch.setattr(CP, "_opus_answering", lambda sid: False)
-    monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
-    monkeypatch.setattr(EC, "early_route", lambda s: EC.EARLY_CFD)
-    monkeypatch.setattr(EC, "early_through", lambda s: True)
-    row = {"kind": "plan", "state": CR.WAITING}
-    assert await CP.missing(session, row, db_factory=None) == CP.OPENINGS_FIRST
-    # what the confirm writes on the session (input_kind, intake_patches) is all the press reads
-    session.input_kind = "body-surface"
-    session.intake_patches = [{"name": "in", "type": "inlet"}, {"name": "out", "type": "outlet"}]
-    from meshpipeline.application import study_lead as LEAD
-    monkeypatch.setattr(LEAD, "running_study", lambda sid: "")
-    assert await CP.missing(session, row, db_factory=None) == ""
 
 
 @pytest.mark.asyncio
@@ -242,5 +222,5 @@ async def test_the_openings_and_unit_lines_on_an_opus_part_point_to_the_chat(par
     assert uc.needs_confirmation(session)
     row = {"kind": "plan", "state": CR.WAITING}
     assert await CP.missing(session, row, db_factory=None) == CP.UNIT_TO_OPUS
-    for line in (CP.OPENINGS_FIRST, CP.UNIT_TO_OPUS):
+    for line in (CP.UNIT_TO_OPUS,):
         assert "Opus in the chat" in line and "Mark " not in line and "unit box" not in line, line

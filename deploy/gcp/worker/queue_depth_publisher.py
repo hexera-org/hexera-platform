@@ -213,6 +213,36 @@ REDIS_READ_TIMEOUT_SECONDS = 5
 REDIS_CONNECT_ATTEMPTS = 3
 
 
+def _redis_client(redis_url: str):
+    """A client for `redis_url` with the deployment's AUTH and TLS settings (pen test B-08).
+
+    The same three settings the application reads (src/meshpipeline/settings/redis_connection.py),
+    restated here because this program imports nothing of the package. Each is off by default:
+    REDIS_PASSWORD empty means no AUTH, REDIS_TLS false means plain text - exactly what it did before.
+    The password is passed as an argument, never put into a URL that could be logged."""
+    import redis
+
+    kwargs: dict = {
+        "socket_connect_timeout": REDIS_CONNECT_TIMEOUT_SECONDS,
+        "socket_timeout": REDIS_READ_TIMEOUT_SECONDS,
+    }
+    password = os.environ.get("REDIS_PASSWORD", "").strip()
+    if password:
+        kwargs["password"] = password
+    if os.environ.get("REDIS_TLS", "").strip().lower() in {"1", "true", "yes", "on"}:
+        import ssl
+
+        if redis_url.startswith("redis://"):
+            redis_url = "rediss://" + redis_url[len("redis://"):]
+        kwargs["ssl_cert_reqs"] = ssl.CERT_REQUIRED
+        kwargs["ssl_check_hostname"] = (
+            os.environ.get("REDIS_TLS_CHECK_HOSTNAME", "").strip().lower() in {"1", "true", "yes", "on"})
+        ca_file = os.environ.get("REDIS_TLS_CA_CERT_FILE", "").strip()
+        if ca_file:
+            kwargs["ssl_ca_certs"] = ca_file
+    return redis.from_url(redis_url, **kwargs)
+
+
 def queue_depths(redis_url: str, queues: list[str] | None = None) -> dict[str, int]:
     import redis
 
@@ -223,11 +253,7 @@ def queue_depths(redis_url: str, queues: list[str] | None = None) -> dict[str, i
     # so a genuinely unreachable broker still fails loudly, with the real exception.
     last: Exception | None = None
     for attempt in range(1, REDIS_CONNECT_ATTEMPTS + 1):
-        client = redis.from_url(
-            redis_url,
-            socket_connect_timeout=REDIS_CONNECT_TIMEOUT_SECONDS,
-            socket_timeout=REDIS_READ_TIMEOUT_SECONDS,
-        )
+        client = _redis_client(redis_url)
         try:
             # ONE connection for every queue. The cold attach is paid per connection, so a second
             # queue is a second LLEN on the connection already open, not a second attach.
@@ -273,11 +299,7 @@ def _on_one_connection(redis_url: str, work):
 
     last: Exception | None = None
     for attempt in range(1, REDIS_CONNECT_ATTEMPTS + 1):
-        client = redis.from_url(
-            redis_url,
-            socket_connect_timeout=REDIS_CONNECT_TIMEOUT_SECONDS,
-            socket_timeout=REDIS_READ_TIMEOUT_SECONDS,
-        )
+        client = _redis_client(redis_url)
         try:
             return work(client)
         except (redis.exceptions.TimeoutError, redis.exceptions.ConnectionError) as exc:

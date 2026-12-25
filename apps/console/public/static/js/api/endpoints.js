@@ -11,7 +11,7 @@
  *
  * These return DATA and throw on failure. They render nothing.
  */
-import { apiFetch, headers, formHeaders } from "./client.js";
+import { apiFetch, headers, formHeaders, loadMesh } from "./client.js";
 
 async function readError(r) {
   const body = await r.json().catch(() => ({ detail: r.statusText }));
@@ -28,8 +28,8 @@ export const DIRECT_UPLOAD_FROM_BYTES = 20 * 1024 * 1024;
 
 /** Upload a geometry file; resolves to {session_id, step_filename, intake_greeting}. `onProgress`
  *  hears {phase: "sending", sent, total} while a large file travels, then {phase: "checking"}. */
-export async function uploadGeometry(file, { onProgress } = {}) {
-  if (file.size > DIRECT_UPLOAD_FROM_BYTES) return uploadGeometryDirect(file, { onProgress });
+export async function uploadGeometry(file, { onProgress, signal } = {}) {
+  if (file.size > DIRECT_UPLOAD_FROM_BYTES) return uploadGeometryDirect(file, { onProgress, signal });
   const fd = new FormData();
   fd.append("file", file);
   const r = await apiFetch("/api/v1/upload/step-file",
@@ -52,13 +52,13 @@ export async function uploadAssembly(files) {
   return r.json();
 }
 
-export async function uploadGeometryDirect(file, { onProgress, makeRequest } = {}) {
+export async function uploadGeometryDirect(file, { onProgress, makeRequest, signal } = {}) {
   const r = await apiFetch("/api/v1/upload/direct", {
     method: "POST", headers: headers(),
     body: JSON.stringify({ filename: file.name, size_bytes: file.size }) });
   if (!r.ok) throw await readError(r);
   const begun = await r.json();
-  await putToStorage(begun, file, onProgress, { makeRequest });
+  await putToStorage(begun, file, onProgress, { makeRequest, signal });
   if (onProgress) onProgress({ phase: "checking" });
   const f = await apiFetch(begun.finalize_url, {
     method: "POST", headers: headers(), body: JSON.stringify({ filename: file.name }) });
@@ -69,7 +69,7 @@ export async function uploadGeometryDirect(file, { onProgress, makeRequest } = {
 /** Send the file to the signed URL, reporting the browser's own upload progress. NOT apiFetch:
  *  this goes to the object store, not the API, and carries no identity header - the URL is the
  *  permission. So a 403 here is an expired or refused link, never a signed-out session. */
-export function putToStorage(begun, file, onProgress, { makeRequest } = {}) {
+export function putToStorage(begun, file, onProgress, { makeRequest, signal } = {}) {
   return new Promise((resolve, reject) => {
     const xhr = makeRequest ? makeRequest() : new XMLHttpRequest();
     xhr.open(begun.method || "PUT", begun.upload_url);
@@ -86,6 +86,10 @@ export function putToStorage(begun, file, onProgress, { makeRequest } = {}) {
     xhr.onerror = () => reject(new Error("the file could not be sent to storage. Check your "
       + "connection and try again"));
     xhr.onabort = () => reject(new Error("the upload was stopped before it finished"));
+    if (signal) {
+      if (signal.aborted) { reject(new Error("the upload was stopped before it finished")); return; }
+      signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
     xhr.send(file);
   });
 }
@@ -146,12 +150,47 @@ export async function setCardRepair(sessionId, id, revision, choice) {
   throw err;
 }
 
-/** THE CARD'S PROCEED, the only request that starts anything (Areen, 18 Dec): the card's id and the revision on screen.
+/** THE CARD'S SAVE (Areen, 21 Dec: Save, then Proceed): the user's edits as ops against the card's id and the revision
+ *  on screen (set, add_limit, remove_limit, add_local_size, remove_local_size, tick_output, set_detail,
+ *  remove_detail - application/card_form). It
+ *  adds nothing to the chat and starts nothing. Resolves to {card, part_reading}: the same card at its next revision.
+ *  Refused: throws with the server's line and the card as it now stands on `card`; values that can't work (422) come
+ *  on `rows` as [{op, id, why}] - `id` is the form row's id, so each is said on its own row. */
+export async function saveCard(sessionId, id, revision, ops) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/save`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision, ops }) });
+  if (r.ok) return r.json();
+  const body = await r.json().catch(() => ({}));
+  const d = body && body.detail;
+  const err = new Error((d && d.message) || (typeof d === "string" ? d : "") || r.statusText);
+  if (d && typeof d === "object" && "card" in d) err.card = d.card;
+  if (d && typeof d === "object" && Array.isArray(d.rows)) err.rows = d.rows;
+  err.status = r.status;
+  throw err;
+}
+
+/** A STARTED CARD'S CHANGE, once its run is over: the same plan waits again as a new card for the next run. Starts
+ *  nothing. Resolves to {card}. Refused (the run is still going, an older card): throws with the server's line, and the
+ *  card as it now stands on `card`. */
+export async function changeCard(sessionId, id, revision) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/change`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision }) });
+  if (r.ok) return r.json();
+  const body = await r.json().catch(() => ({}));
+  const d = body && body.detail;
+  const err = new Error((d && d.message) || (typeof d === "string" ? d : "") || r.statusText);
+  if (d && typeof d === "object" && "card" in d) err.card = d.card;
+  err.status = r.status;
+  throw err;
+}
+
+/** THE CARD'S PROCEED, the only request that starts anything (Areen, 18 Dec): the card's id and the revision on screen,
+ *  and `noted`: its note (what it may not have) was on screen too.
  *  Resolves to {card, reply, job_id, study_id, change_of}. Refused (an older revision, something missing): throws with
  *  the server's line, and the card as it now stands on `card`. */
-export async function approveCard(sessionId, id, revision) {
+export async function approveCard(sessionId, id, revision, noted = false) {
   const r = await apiFetch(`/api/v1/chat/card/${sessionId}/approve`,
-    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision }) });
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision, ...(noted ? { noted } : {}) }) });
   if (r.ok) return r.json();
   const body = await r.json().catch(() => ({}));
   const d = body && body.detail;
@@ -339,6 +378,13 @@ export async function amendGeometryCheck(sessionId, body) {
   return confirmGeometryCheck(sessionId, { ...body, amend: true });
 }
 
+/** Stop reading the part: the check, the naming and Opus's reading end on the server. Resolves to {ok, ended}. */
+export async function stopReading(sessionId) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/stop`, { method: "POST", headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
 /** Run a step of the geometry check again - the scout when the part was never measured, the
  *  naming when it was; `step` left out runs the one the check reports. Resolves to the check as
  *  it then stands, the same shape getGeometryCheck returns. */
@@ -390,12 +436,40 @@ export async function getShellSurface(sessionId) {
   return r.json();
 }
 
-/** The delivered mesh surface - the structure the viewer renders. */
-export async function getSurface(jobId) {
-  const r = await fetch(`/api/v1/simulation/${jobId}/surface`, { headers: headers() });
-  if (!r.ok) throw new Error(`surface ${r.status}`);
+/** THE BUILD GRAPH (the pipeline canvas): what build `n` of the part really did - {build, status, live, started_at,
+ *  ended_at, now?, nodes: [{id, kind, label, status, build?, tool?, started_at?, ended_at?, seconds?, skipped?, inputs?,
+ *  checks?, outputs?, steps?, log?, pictures?, review?, decision?, delivered?, kept?}], edges: [{from, out, to, in,
+ *  kind?}]} (application/build_graph). A field with no data is absent. While it runs (`live`), read it again on the
+ *  run's pushes. Throws with `status` set when the API refuses. */
+export async function getBuildGraph(sessionId, n) {
+  const r = await apiFetch(`/api/v1/parts/${encodeURIComponent(sessionId)}/builds/${encodeURIComponent(n)}/graph`,
+    { headers: headers() });
+  if (!r.ok) {
+    const err = await readError(r);
+    err.status = r.status;
+    throw err;
+  }
   return r.json();
 }
+
+/** ONE CANVAS FOR A FAMILY OR A STUDY: {study, kind, of, nodes: [{id, kind, label, finished: {n, of}, running?,
+ *  failed?, tool?, checks?: [{name, passed, of}]}], runs: [{number, status, slot?, slot_name?, try?, at?}], edges}.
+ *  Throws with `status` set when the API refuses. */
+export async function getStudyGraph(sessionId, studyId) {
+  const r = await apiFetch(`/api/v1/parts/${encodeURIComponent(sessionId)}/studies/${encodeURIComponent(studyId)}/graph`,
+    { headers: headers() });
+  if (!r.ok) {
+    const err = await readError(r);
+    err.status = r.status;
+    throw err;
+  }
+  return r.json();
+}
+
+/** The delivered mesh surface - the structure the viewer renders. */
+export const getSurface = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/surface`);
+/** The elements inside an FEA solid, for Section (viewer/section_volume.js reads the bytes). */
+export const getSection = (jobId) => loadMesh(`/api/v1/simulation/${jobId}/section.bin`, "bin");
 
 /** Build the stream URL. Only the ticket and the cursor go in the query string. */
 export function streamUrl(jobId, ticket, since) {

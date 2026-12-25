@@ -227,12 +227,12 @@ def size_field(V: np.ndarray, F: np.ndarray, *, hmax: float, hmin: float, thin_f
     from meshpipeline.engines.bodyfit.edge_sizing import EDGE_DIV, EDGE_FLOOR_DIV
     sharp = ang > np.radians(SHARP_DEG)
     t_ad = np.minimum(lim[adj[:, 0]], lim[adj[:, 1]])
-    k = float(edge_scale) if 0.0 < float(edge_scale) < 1.0 else 1.0
-    s_edge = np.clip(np.minimum(k * hmax / EDGE_DIV, 0.5 * t_ad), max(hmin, k * hmax / EDGE_FLOOR_DIV), hmax)
+    k = min(float(edge_scale), EDGE_DIV) if float(edge_scale) > 0.0 else 1.0
+    s_edge = np.clip(np.minimum(k * hmax / EDGE_DIV, 0.5 * t_ad), max(hmin, min(k, 1.0) * hmax / EDGE_FLOOR_DIV), hmax)
     # between 30 and 40 degrees a skin edge kept its curvature size before (finer than the edge size there): the edge
     # size only caps it (a1 replaced it, and the lab aircraft and kp505 walls lost 10-15% of their fine triangles)
-    s_curv = k * 2.0 * np.sin(np.pi / CURV_N) * rad
-    if k < 1.0:
+    s_curv = min(k, 1.0) * 2.0 * np.sin(np.pi / CURV_N) * rad
+    if k != 1.0:
         rec["edge_scale"] = k
     s_ad = np.where(ang > np.radians(CRISP_DEG), s_edge, np.where(sharp, np.minimum(s_edge, s_curv), s_curv))
     sf_thin = sf.copy()
@@ -571,7 +571,7 @@ def remesh(V: np.ndarray, F: np.ndarray, workdir: Path, *, hmax: float, hmin: fl
     hard = TRI_HARD_CAP
     allowed = int((cap or {}).get("allowed") or 0) or None
     count_est = None
-    if allowed is not None:
+    if allowed is not None and cap is not None:          # (allowed is set only from a cap)
         # WALL-tmp34: the field as asked (measured or given), against the counts' cap - no time target on this path
         count_est = estimator(V, F)
         asked = count_est(sv)
@@ -624,7 +624,7 @@ def remesh(V: np.ndarray, F: np.ndarray, workdir: Path, *, hmax: float, hmin: fl
         rec["first_pass_aimed"].update(triangles=int(len(G)), far_coarser=bool(f0 > FIT_MAX_SCALE),
                                        wall_cell_p50_mm=round(float(np.median(np.linalg.norm(
                                            W[G[:, 1]] - W[G[:, 0]], axis=1))), 4) if len(G) else 0.0)
-    if count_est is not None and len(G) > int(allowed):
+    if count_est is not None and allowed is not None and len(G) > int(allowed):
         # WALL-tmp34: mmgs made more than the counts allow - once more, aimed under the cap by this wall's own overshoot
         # (made / estimated), refinement first as above; no time check, no step-aside (only counts cap the wall)
         first_n = int(len(G))

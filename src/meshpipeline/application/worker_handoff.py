@@ -33,6 +33,8 @@ from collections.abc import Awaitable
 from datetime import UTC, datetime
 from typing import Any, TypeVar
 
+from meshpipeline.contracts import mesh_execution
+from meshpipeline.contracts.execution_guard import JobGivenUp, StaleWorkerFenced
 from meshpipeline.contracts.worker_drain import drain_requested
 
 logger = logging.getLogger(__name__)
@@ -78,15 +80,29 @@ async def _pause(seconds: float) -> None:
         timer.cancel()
 
 
-async def _wait_for_drain(poll_seconds: float) -> None:
-    while not drain_requested():
+async def _wait_until_given_up(poll_seconds: float) -> str:
+    """Until this run should stop: "" when the worker drains, else why the job is no longer this run's - its owner
+    cancelled it, or another worker has it (the give-up watch bound around the graph, native_submission; it reads
+    the database at most every OWNERSHIP_RECHECK_SECONDS, on a thread, so the graph never waits on it)."""
+    while True:
+        if drain_requested():
+            return ""
+        if mesh_execution.watched():
+            why = await asyncio.to_thread(mesh_execution.abandonment_reason)
+            if why:
+                return "" if drain_requested() else why
         await _pause(poll_seconds)
 
 
 async def run_unless_draining(work: Awaitable[T], *, poll_seconds: float = DRAIN_POLL_SECONDS,
                               cancel_grace_seconds: float = CANCEL_GRACE_SECONDS) -> T:
-    """Await `work` - unless this worker starts draining first. Then cancel it, give it a short
-    grace to unwind, and raise WorkerDraining.
+    """Await `work` - unless this worker starts draining, or its job is taken from it (the owner's
+    cancel, a takeover), first. Then cancel it, give it a short grace to unwind, and raise
+    WorkerDraining (the job is handed back) or JobGivenUp (there is nothing left to do for it).
+
+    A CANCELLED JOB USED TO BUILD ON (dev-areen, 22 Dec: 26 minutes, two more builds and 16 more
+    calls of Opus after the cancel): only the wait on a remote mesh asked. The graph's cancellation
+    stops whatever it awaits; a program running in a thread stops itself, asking the same watch.
 
     A run that finished before the drain was seen keeps its own outcome: a finished mesh is
     delivered, not handed back to be built again. Once the cancel is sent, whatever comes back is
@@ -94,7 +110,7 @@ async def run_unless_draining(work: Awaitable[T], *, poll_seconds: float = DRAIN
     the finalizer a half-run state, and a verdict derived from that would be false. Running the job
     again elsewhere costs time; finalizing half a run costs the truth."""
     task: asyncio.Future[T] = asyncio.ensure_future(work)
-    watch: asyncio.Future[Any] = asyncio.ensure_future(_wait_for_drain(poll_seconds))
+    watch: asyncio.Future[str] = asyncio.ensure_future(_wait_until_given_up(poll_seconds))
     racing: set[asyncio.Future[Any]] = {task, watch}
     try:
         await asyncio.wait(racing, return_when=asyncio.FIRST_COMPLETED)
@@ -104,12 +120,19 @@ async def run_unless_draining(work: Awaitable[T], *, poll_seconds: float = DRAIN
     finally:
         watch.cancel()
     if task.done():
+        # (a step that asked first and was told the worker is going away: handed back like any other)
+        lost = None if task.cancelled() else task.exception()
+        if isinstance(lost, (JobGivenUp, StaleWorkerFenced)) and drain_requested():
+            raise WorkerDraining("the worker is shutting down; the job is being handed back") from lost
         return task.result()
-    logger.warning("worker is draining - stopping the run so its job can be handed back")
+    why = watch.result()
+    logger.warning("%s - stopping the run", why or "worker is draining: its job is handed back")
     task.cancel()
     await asyncio.wait({task}, timeout=cancel_grace_seconds)
     if task.done() and not task.cancelled():
         task.exception()          # retrieved, so an unwinding error is not reported as unhandled
+    if why:
+        raise JobGivenUp("the run", why)
     raise WorkerDraining("the worker is shutting down; the job is being handed back")
 
 

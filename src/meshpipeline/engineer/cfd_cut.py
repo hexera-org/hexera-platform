@@ -214,7 +214,7 @@ def cut_image(scene, vol: Volume, *, axis: str = "x", at_mm: float | None = None
             draw(seg[edge], AREA_EDGE, 3)
     # the CAD's own line on the plane
     fine = cad is not None
-    X_cad, T_cad = cad if fine else (np.asarray(scene.X, float), np.asarray(scene.T, np.int64))
+    X_cad, T_cad = cad if cad is not None else (np.asarray(scene.X, float), np.asarray(scene.T, np.int64))
     line = _cad_line(X_cad, T_cad, k, at)
     if len(line):
         draw(line, CAD_LINE, 2)
@@ -295,7 +295,7 @@ class Cutter:
             cad = self.fine_cad()
         except Exception:     # noqa: BLE001 - the light tessellation stands in, and the picture says so
             cad = None
-        kw = {k: params.get(k) for k in ("axis", "at_mm", "centre_mm", "radius_mm") if params.get(k) is not None}
+        kw: dict[str, Any] = {k: params.get(k) for k in ("axis", "at_mm", "centre_mm", "radius_mm") if params.get(k) is not None}
         redone = None
         if params.get("rework_index"):
             # the cells this rework made (the case's record of which rework made each cell)

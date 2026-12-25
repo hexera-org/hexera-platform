@@ -24,6 +24,7 @@ import struct
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 # openNURBS chunk type codes (opennurbs_3dm.h)
 TCODE_SHORT = 0x80000000
@@ -509,7 +510,9 @@ def _decode_curve(blob: bytes, header: dict):
 
     import rhino3dm
 
-    obj = rhino3dm.CommonObject.Decode({**header, "data": base64.b64encode(blob).decode()})
+    # the stubs omit the static CommonObject.Decode that rhino3dm ships
+    payload = {**header, "data": base64.b64encode(blob).decode()}
+    obj = rhino3dm.CommonObject.Decode(payload)  # type: ignore[attr-defined]
     if obj is None or not hasattr(obj, "ToNurbsCurve"):
         raise RhinoCadError("a trim curve could not be read")
     return obj
@@ -544,7 +547,7 @@ def _trim_pcurve(curve, trim: Trim, surface: _Surface):
     ts = [p0 + (p1 - p0) * k / (n - 1) for k in range(n)]
     if backwards:
         ts.reverse()
-    uv = []
+    uv: list[tuple[float, float]] = []
     for t in ts:
         p = curve.PointAt(t)
         s, w = surface.nurbs_uv(p.X, p.Y)
@@ -793,7 +796,7 @@ def _same_parameter(shell, tol: float) -> int:
         except Exception:  # noqa: BLE001 - re-laid below
             pass
         fix = ShapeFix_Edge()
-        seen = []
+        seen: list = []
         for f in ancestors.FindFromIndex(i):
             face = TopoDS.Face_s(f)
             if any(face.IsSame(s) for s in seen):
@@ -980,7 +983,8 @@ def _seam_at_zero(ana, seams) -> None:
     if not seams:
         return
     e = seams[0]
-    c, a, b = BRep_Tool.Curve_s(e, 0.0, 0.0), *BRep_Tool.Range_s(e)
+    c = BRep_Tool.Curve_s(e, 0.0, 0.0)
+    a, b = BRep_Tool.Range_s(e)
     p = c.Value(0.5 * (a + b))
     proj = GeomAPI_ProjectPointOnSurf(p, ana)
     if proj.NbPoints() == 0:
@@ -1246,15 +1250,30 @@ def _brep_form(geom, rhino3dm):
     return None
 
 
-def _placed_objects(model, rhino3dm, *, depth: int = 0, xform=None, ids=None, idefs=None):
+#: Objects block instances may place, blocks inside blocks counted out: a block placing another
+#: ten times, eight deep, asks for a hundred million copies from a file of a few kB.
+MAX_PLACED_OBJECTS = 200_000
+
+
+def _placed_objects(model, rhino3dm, *, depth: int = 0, xform=None, ids=None, idefs=None,
+                    by_id=None, left=None):
     """(object, geometry) for every object the model shows: the top-level ones, and each block
-    instance's definition objects, placed by the instance's transform (blocks inside blocks too)."""
+    instance's definition objects, placed by the instance's transform (blocks inside blocks too).
+    Every placement, an instance placing nothing included, is paid for from `left`; past
+    MAX_PLACED_OBJECTS the model is refused (RhinoCadError)."""
     if idefs is None:
         idefs = {str(d.Id): d for d in model.InstanceDefinitions}
-    by_id = {str(o.Attributes.Id): o for o in model.Objects}
+    if by_id is None:
+        by_id = {str(o.Attributes.Id): o for o in model.Objects}
+    if left is None:
+        left = [MAX_PLACED_OBJECTS]
     pool = [by_id[i] for i in ids if i in by_id] if ids is not None else \
         [o for o in model.Objects if not o.Attributes.IsInstanceDefinitionObject]
     for obj in pool:
+        left[0] -= 1
+        if left[0] < 0:
+            raise RhinoCadError(f"the Rhino file's blocks place more than {MAX_PLACED_OBJECTS:,} "
+                                "objects; explode the nested blocks, or export a STEP")
         geom = obj.Geometry
         if isinstance(geom, rhino3dm.InstanceReference):
             idef = idefs.get(str(geom.ParentIdefId))
@@ -1263,7 +1282,7 @@ def _placed_objects(model, rhino3dm, *, depth: int = 0, xform=None, ids=None, id
             x = geom.Xform if xform is None else xform * geom.Xform
             members = [str(i) for i in idef.GetObjectIds()]
             yield from _placed_objects(model, rhino3dm, depth=depth + 1, xform=x, ids=members,
-                                       idefs=idefs)
+                                       idefs=idefs, by_id=by_id, left=left)
             continue
         if xform is not None:
             geom = geom.Duplicate()
@@ -1307,7 +1326,9 @@ def read_3dm_cad(path, *, fallback_max_triangles: int = FALLBACK_MAX_TRIANGLES) 
     if model is None:
         raise RhinoCadError("the Rhino file could not be read")
     out = RhinoRead(tolerance=model_tolerance(model))
-    layers = {i: model.Layers[i].Name for i in range(len(model.Layers))}
+    # the stubs type the layer table as Iterable; File3dmLayerTable has __len__ and __getitem__
+    layer_table: Any = model.Layers
+    layers = {i: layer_table[i].Name for i in range(len(layer_table))}
     pending = []                     # (place, name, label, SurfaceMesh) carried as triangles
     placed: list[tuple[int, Body]] = []          # bodies in the file's own order
     for k, (obj, geom) in enumerate(_placed_objects(model, rhino3dm)):

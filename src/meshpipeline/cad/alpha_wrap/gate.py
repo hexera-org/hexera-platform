@@ -33,14 +33,8 @@ import time
 
 import numpy as np
 
-# WALL-tmp12's pieces out of the flow's reach live in cad/alpha_wrap/enclosed.py (named here as before)
-from meshpipeline.cad.alpha_wrap.enclosed import (  # noqa: F401
-    RULE_ENCLOSED,
-    drop_enclosed,
-    enclosed_pieces,
-    enclosed_words,
-    nested_pieces,
-)
+# WALL-tmp12's pieces out of the flow's reach live in cad/alpha_wrap/enclosed.py (the gate counts nested pieces)
+from meshpipeline.cad.alpha_wrap.enclosed import nested_pieces
 
 RULE = "WRAP-5"
 QBAD = 0.1
@@ -437,8 +431,10 @@ class _Wall:
         heapq.heapify(heap)
         tried: set = set()
         ops = 0
+        if loop is not None:
+            loop.begin("Cleaning up the wall's thin triangles", "left", len(heap))
         while heap and ops < max_ops and time.monotonic() < deadline and not self.full():
-            if loop is not None and loop.tick():
+            if loop is not None and (loop.tick() or loop.round_and_round(len(heap))):
                 break                      # WATCH-1: stuck (never a clock) - the wall is judged as it is
             _qf, f = heapq.heappop(heap)
             if not self.alive[f]:
@@ -484,8 +480,11 @@ class _Wall:
         heapq.heapify(heap)
         ops = 0
         seen: set = set()
+        if loop is not None:
+            loop.begin("Taking out the wall's needlessly small edges", "left", min(len(heap), max_ops))
         while heap and ops < max_ops and time.monotonic() < deadline and not self.full():
-            if loop is not None and loop.tick():
+            if loop is not None and (loop.tick() or loop.round_and_round(
+                    min(len(heap), max_ops - ops), min(len(heap), max_ops - ops))):
                 break                      # WATCH-1: stuck (never a clock) - the wall is judged as it is
             _r, u, v = heapq.heappop(heap)
             if len(self.vf[u] & self.vf[v]) != 2:
@@ -537,7 +536,7 @@ def checks(V: np.ndarray, F: np.ndarray, *, several: bool = False) -> dict:
     # WALL-tmp37: a triangle folded flat onto its neighbour, or a needle - the filler stops on them as on a crossing,
     # and neither crossing test sees them (vehicle, 5 Dec: 7 places, the fill failed 3 of 3)
     from meshpipeline.cad.alpha_wrap import folds as FO
-    fo = FO.census(V, F) if len(F) else {"flat_folds": 0, "needles": 0, "fold_spots": []}
+    fo: dict = FO.census(V, F) if len(F) else {"flat_folds": 0, "needles": 0, "fold_spots": []}
     sound = op == 0 and sh == 0 and count_ok and inward == 0 and float(vol.sum()) > 0 and len(c) == 0
     return {
             # WALL-join1: closed, one way out, no crossing - only flat folds or needles may keep it from passing
@@ -654,6 +653,8 @@ def gate(V: np.ndarray, F: np.ndarray, *, tol: float, target: np.ndarray | None 
         rec["folds"] = frec
     if loop is not None:
         loop.done()
+        if loop.rounds:
+            rec["no_progress"] = loop.rounds
         if loop.verdict is not None:
             rec["watch"] = loop.facts(then="so the wall was judged as it was")
             rec["stopped"] = rec["watch"]

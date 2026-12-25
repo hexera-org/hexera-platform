@@ -175,7 +175,7 @@ def _one(gmsh, mk: Mapping, scale: float) -> dict:
 
 def rows(recs: list[dict]) -> list[dict]:
     """The marks' rows (engines/mark_rework.RESULTS): done when the worst element there rose by DONE_GAIN or more."""
-    out = []
+    out: list[dict] = []
     for r in recs or ():
         if r.get("ordinal") is None:
             continue

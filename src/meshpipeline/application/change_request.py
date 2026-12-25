@@ -226,7 +226,7 @@ def flags_of_picked(faces: Sequence[Mapping], *, span_factor: float, limit: int 
     for f in list(faces or ())[:limit]:
         if not isinstance(f, Mapping) or not f.get("id"):
             continue
-        sig = f.get("sig") if isinstance(f.get("sig"), Mapping) else {}
+        sig = _sig if isinstance(_sig := f.get("sig"), Mapping) else {}
         try:
             c = [float(v) for v in sig.get("centroid_m") or ()]
         except (TypeError, ValueError):
@@ -589,8 +589,8 @@ class ChangeFacts:
             "what_happens": {KIND_CHANGE: "the change is on the card and has not started: only the card's Proceed button "
                                           "starts it. The press makes a new run of the same part with their words as a "
                                           "requirement on the faces they marked; " + self.rest(),
-                             KIND_ASK: "nothing starts: no mark is on the part, so we ask them to mark the spot on "
-                                       "the part again",
+                             KIND_ASK: "nothing starts: no mark is on the part, so the reply asks them to mark the spot "
+                                       "on the part again",
                              KIND_CANNOT: "nothing starts: this kind of mesh cannot make what they asked at one spot, "
                                           "so no new run is made and their mesh stays as it is",
                              KIND_REVIEW: "a second look at the delivered mesh is on the card and has not started: only "

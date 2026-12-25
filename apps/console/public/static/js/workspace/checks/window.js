@@ -100,7 +100,7 @@ export function checksWindow(deps) {
     const checks = (build && Array.isArray(build.checks)) ? build.checks : [];
     if (!checks.length) {
       line(build.status === "building" ? `${buildName(n)} is still building. Its checks come when it ends.`
-                                       : `No checks were set for ${buildName(n)}. Limits given to Opus in the chat are checked on the next build.`);
+                                       : `No checks were set for ${buildName(n)}. A build's checks are the limits set with Opus in the chat.`);
       return;
     }
     const s = q(".ws-chk-s");
@@ -123,7 +123,8 @@ export function checksWindow(deps) {
         </div>`;
       }).join("")}</div>`;
     q(".ws-chk-body").querySelectorAll(".ws-chk-eye").forEach((b) => {
-      b.onclick = () => deps.openWindow && deps.openWindow("viewer", { builds: [n], colour_by: b.dataset.measure });
+      b.onclick = () => (deps.openInViewer ? deps.openInViewer(n, { colour_by: b.dataset.measure })
+        : deps.openWindow && deps.openWindow("viewer", { builds: [n], colour_by: b.dataset.measure }));
     });
   }
 

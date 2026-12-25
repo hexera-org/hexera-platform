@@ -862,11 +862,11 @@ def user_sized(zone_list: list[dict], sizes: Mapping[str, Mapping]) -> list[dict
         lo, hi = float(v["min_m"]), float(v["max_m"])
         mid = 0.5 * (lo + hi)
         if k in spots:
-            x, y, z, r = (float(c) for c in v["spot_m"])
+            x, y, zc, r = (float(c) for c in v["spot_m"])
             for i, f in enumerate(v["faces"], start=1):
                 out.append({"id": f"UM{str(k).rsplit('_', 1)[-1]}_{i}", "kind": "mark_spot", "faces": [str(f)],
                             "size_m": _r(mid), "reach_m": _r(AREA_REACH * mid), "radius_m": _r(r),
-                            "at_m": [x, y, z], "user": k, "user_min_m": lo, "user_max_m": hi,
+                            "at_m": [x, y, zc], "user": k, "user_min_m": lo, "user_max_m": hi,
                             "rule_size_m": _r(mid), "rule": "VER-mark13",
                             # VER-mark35: asked ALONG THE EDGE through the spot - held along that whole edge, as far
                             # in from it as the mark is big (the mesher finds the edge; none there: the ball)
@@ -1553,11 +1553,12 @@ def user_words(plan: Mapping, measured: Mapping[str, tuple[float, bool | None]] 
                 f"{meshed * 1e3:.3g} mm{held}, and nothing in them finer than "
                 f"{max(min(built, meshed), 0.0) * 1e3:.3g} mm"
                 + (f" (at {finer_area}, where you asked for finer)" if finer_area else ""))
-        got = [measured[i] for i in ids if i in (measured or {})]
-        if all(sizes[i].get("whole") for i in ids) and MEASURED_WHOLE in (measured or {}):
+        seen = measured or {}
+        got = [seen[i] for i in ids if i in seen]
+        if all(sizes[i].get("whole") for i in ids) and MEASURED_WHOLE in seen:
             # NOTE-55: the size for the whole mesh said as its row measured it on the built mesh, never the setting
             # ("meshed at 5 mm, and nothing in them finer than 1.83 mm" beside "about 2.93 mm": dev, job 19ec1c38)
-            mm, met = measured[MEASURED_WHOLE]
+            mm, met = seen[MEASURED_WHOLE]
             ask_mm = 0.5 * (lo + hi) * 1e3
             how = ("" if met is not False else
                    f", finer than the {ask_mm:.3g} mm asked" if mm < ask_mm else f", coarser than the {ask_mm:.3g} mm asked")

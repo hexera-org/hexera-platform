@@ -60,7 +60,7 @@ def test_a_shell_run_says_its_steps_under_creating_the_mesh(live):
       ev({type:'narrate', stage:'builder', kind:'say', text:'The holes get finer elements.'});
       const designing = view();
       ev({type:'narrate', stage:'builder', kind:'machine', text:'Meshing on this machine (8 cores)'});
-      ev({type:'meshing', stage:'builder', engine:'gmsh', budget_s:2400});
+      ev({type:'meshing', stage:'builder', engine:'Tetrahedral or shell mesh', budget_s:2400});
       step('midsurface', 'measure', 'Making the mid-surface');
       step('sizing', 'refine', 'Setting the element sizes: about 9,400 elements planned');
       step('shell_faces', 'refine', 'Meshing the faces', {n:140, of:227, unit:'faces'});
@@ -99,7 +99,7 @@ def test_a_shell_run_says_its_steps_under_creating_the_mesh(live):
 def test_an_estimate_still_reads_about(live):
     out = live.evaluate(_script("""
       ev({type:'stage', stage:'builder'});
-      ev({type:'meshing', stage:'builder', engine:'snappy', budget_s:1800});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (cut and snapped to the wall)', budget_s:1800});
       ev({type:'narrate', stage:'builder', kind:'fill', text:'Filling the volume', n:1230000, of:1900000, unit:'cells'});
       return view();
     """), timeout=60)
@@ -110,13 +110,14 @@ def test_an_estimate_still_reads_about(live):
 def test_mesh_partial_events_show_no_mesh_until_delivery(live):
     # The owner's call (2026-12-07): no half-built mesh on screen. A run (or an older run's replayed log) that
     # emits `mesh_partial` events changes nothing in the viewer: nothing is fetched, nothing is drawn, the run
-    # is not finished, and the page throws nothing. The finished mesh appears only at delivery.
+    # is not finished, and the page throws nothing. The finished mesh appears only at delivery. The type is no
+    # longer in the backend's vocabulary, so the one dispatch skips it as it skips any unknown frame.
     out = live.evaluate(_script("""
       const canvases = () => document.querySelectorAll('canvas').length;
       const before = canvases();
       ev({type:'stage', stage:'builder'});
       ev({type:'narrate', stage:'builder', kind:'machine', text:'Meshing on this machine (8 cores)'});
-      ev({type:'meshing', stage:'builder', engine:'gmsh', budget_s:2400});
+      ev({type:'meshing', stage:'builder', engine:'Tetrahedral or shell mesh', budget_s:2400});
       ev({type:'mesh_partial', stage:'builder', phase:'shell', object_key:__KEY__});
       step('shell_first', 'refine', 'First mesh done: 9,412 elements, 96% quads');
       ev({type:'mesh_partial', stage:'builder', phase:'shell', object_key:__KEY__.replace('-1.json', '-2.json')});
@@ -141,7 +142,7 @@ def test_a_line_another_row_says_is_not_said_again_under_creating(live):
       const said = 'From your flow conditions: y+ estimate of about 50 on the walls.';
       ev({type:'stage', stage:'builder'});
       ev({type:'narrate', stage:'builder', kind:'say', text:said});      // said while designing
-      ev({type:'meshing', stage:'builder', engine:'snappy', budget_s:1800});
+      ev({type:'meshing', stage:'builder', engine:'Cube mesh (cut and snapped to the wall)', budget_s:1800});
       ev({type:'narrate', stage:'builder', kind:'say', text:said});
       const lines = (k) => [...document.querySelectorAll(`[data-row=${k}] .rr-said li, [data-row=${k}] .rr-said .rr-line`)]
         .map(e => e.textContent.trim());

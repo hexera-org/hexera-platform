@@ -37,6 +37,26 @@ def test_a_cfd_worker_s_route_is_the_single_run_s_route_of_its_engine(engine, fl
         assert route.state["intake_patches"] == FLOW["intake_patches"]
 
 
+@pytest.mark.parametrize("engine", ["snappy", "cfmesh", "bodyfit"])
+def test_a_study_s_build_round_a_part_gets_the_plan_s_direction_and_reference_length(engine, tmp_path, monkeypatch):
+    from meshpipeline.application import card_part as CARD
+    from meshpipeline.application import engineer_part as EP
+    from meshpipeline.engineer.routes import hexcore as HC
+    monkeypatch.setattr(CARD, "stage_of", lambda sid: {"flow_axis": "-y", "up_axis": "+x",
+                                                       "reference_length_mm": 250.0, "reference_length_typed": True})
+    around = CARD.around_of("s1")
+    make, _name, _check = EP._route_for(tmp_path, "s1", "o", None, "cfd", flow=around, engine=engine)
+    route = make(_part(tmp_path))
+    assert not hasattr(route, "inside_strategy") and route.state["up_axis"] == "+x"
+    HC.flow_round(tmp_path, route.state)
+    asked = json.loads((tmp_path / "far_field_request.json").read_text())
+    assert asked == {"flow_axis": "-y", "reference_length_m": 0.25, "up_axis": "+x"}
+    # (a run's own staged request stands)
+    (tmp_path / "far_field_request.json").write_text("{}")
+    HC.flow_round(tmp_path, route.state)
+    assert (tmp_path / "far_field_request.json").read_text() == "{}"
+
+
 def test_an_engine_that_cannot_mesh_the_flow_leaves_the_worker_on_the_hex_core(tmp_path):
     from meshpipeline.application import engineer_part as EP
     make, name, _c = EP._route_for(tmp_path, "s1", "o", None, "cfd", flow=None, engine="vmtk")
@@ -75,8 +95,9 @@ def _run(tmp_path, monkeypatch, record, flow):
             self.s = json.loads((Path(folder) / "session.json").read_text())
             self.t = {}
 
-        async def turn(self, words):
-            seen["words"], seen["engine"] = words, self.s["engine"]
+        async def turn(self, words, pressed=""):
+            # (the worker's brief and engine line are the turn's facts: lead decision 2, wave 13)
+            seen["words"], seen["engine"] = words + pressed, self.s["engine"]
             return types.SimpleNamespace(delivered=None, mesh_path=None)
 
         def save(self):

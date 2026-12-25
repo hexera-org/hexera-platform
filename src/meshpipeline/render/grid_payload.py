@@ -14,9 +14,12 @@ import logging
 import re
 import time
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from meshpipeline.application.held_payload import Held
 
 logger = logging.getLogger(__name__)
 
@@ -204,18 +207,18 @@ def grid_of(surface: Mapping, *, cap: int = GRID_MAX_FACES) -> dict:
                     continue
                 v = vals[old_face[ok]]
                 tgt = to_local[ok]
-                got = np.full(len(mine), np.nan)
-                md = metrics.get(m) if isinstance(metrics.get(m), Mapping) else {}
+                merged = np.full(len(mine), np.nan)
+                md = mdv if isinstance(mdv := metrics.get(m), Mapping) else {}
                 if m in _MEAN_BY_KEY:
                     fin = np.isfinite(v)
                     tot, cnt = np.zeros(len(mine)), np.zeros(len(mine))
                     np.add.at(tot, tgt[fin], v[fin])
                     np.add.at(cnt, tgt[fin], 1.0)
-                    got = np.where(cnt > 0, tot / np.maximum(cnt, 1.0), np.nan)
+                    merged = np.where(cnt > 0, tot / np.maximum(cnt, 1.0), np.nan)
                 else:
                     low = bool(md.get("low")) or m in _LOW_BY_KEY
-                    (np.fmin if low else np.fmax).at(got, tgt, v)
-                row[key] = base64.b64encode(got.astype("<f4").tobytes()).decode("ascii")
+                    (np.fmin if low else np.fmax).at(merged, tgt, v)
+                row[key] = base64.b64encode(merged.astype("<f4").tobytes()).decode("ascii")
             new_rows[name] = row
         new_qf = {k: v for k, v in qf.items() if k not in ("patches", "layers")}
         new_qf["patches"] = new_rows
@@ -243,6 +246,14 @@ async def viewer_payload(job_id: str, db=None) -> dict | None:
     only on a store that cannot be read (the caller says so)."""
     import asyncio
     import json
+    raw = await viewer_bytes(job_id, db=db)
+    got = await asyncio.to_thread(json.loads, raw) if raw is not None else None
+    return got if isinstance(got, dict) else None
+
+
+async def viewer_bytes(job_id: str, db=None) -> bytes | None:
+    """The same payload as it is stored (JSON), for a reader that holds it once (application/held_payload)."""
+    import asyncio
     import uuid
 
     from meshpipeline.application.viewer_payload import VIEWER_LOGICAL_KEY
@@ -260,9 +271,7 @@ async def viewer_payload(job_id: str, db=None) -> dict | None:
             row = await _row(session)
     if row is None:
         return None
-    raw = await asyncio.to_thread(lambda: get_object_store().get_bytes(object_key=row.storage_key))
-    got = json.loads(raw)
-    return got if isinstance(got, dict) else None
+    return await asyncio.to_thread(lambda: get_object_store().get_bytes(object_key=row.storage_key))
 
 
 def _put_bytes(key: str, data: bytes, content_type: str) -> None:
@@ -283,9 +292,13 @@ def _put_bytes(key: str, data: bytes, content_type: str) -> None:
             pass
 
 
-def _put_json(key: str, body: dict) -> None:
+def _json_bytes(body: Mapping) -> bytes:
     import json
-    _put_bytes(key, json.dumps(body, separators=(",", ":")).encode("utf-8"), "application/json")
+    return json.dumps(body, separators=(",", ":")).encode("utf-8")
+
+
+def _put_json(key: str, body: dict) -> None:
+    _put_bytes(key, _json_bytes(body), "application/json")
 
 
 # A comparison's same-camera pictures (engineer/ws_tools/checks_compare), kept beside each build's job and served by
@@ -343,19 +356,27 @@ async def stored_grid(job_id: str, *, surface: Mapping | None = None, db=None) -
 
 
 async def stored_grid_at(prefix: str, load, *, label: str = "") -> dict | None:
+    """A build's grid payload in its folder, read whole (grid_held_at)."""
+    import asyncio
+    import json
+    held = await grid_held_at(prefix, load, label=label)
+    return await asyncio.to_thread(json.loads, held.raw) if held is not None else None
+
+
+async def grid_held_at(prefix: str, load, *, label: str = "") -> Held | None:
     """A build's grid payload in its folder (`prefix`: a job's or a study build's, application/build_mesh): the cached
     one, else made now from the surface `load()` gives and cached. None when there is no surface."""
     import asyncio
-    import json
 
+    from meshpipeline.application.held_payload import Held
     from meshpipeline.contracts.object_storage import get_object_store
     key = f"{prefix}/{GRID_NAME}"
     store = get_object_store()
     try:
         if await asyncio.to_thread(lambda: store.exists(object_key=key)):
             raw = await asyncio.to_thread(lambda: store.get_bytes(object_key=key))
-            got = json.loads(raw)
-            if isinstance(got, dict) and got.get("patches") is not None:
+            got = await asyncio.to_thread(Held, raw)
+            if isinstance(got.data, dict) and got.data.get("patches") is not None:
                 return got
     except Exception:  # noqa: BLE001 - a cache that cannot be read is made again
         logger.info("grid payload cache unreadable for %s", label or prefix, exc_info=True)
@@ -363,14 +384,14 @@ async def stored_grid_at(prefix: str, load, *, label: str = "") -> dict | None:
     if not surface:
         return None
     from meshpipeline.render.surface_extras import for_workspace
-    grid = await asyncio.to_thread(grid_of, for_workspace(surface))
+    grid = await asyncio.to_thread(lambda: _json_bytes(grid_of(for_workspace(surface))))
     try:
-        await asyncio.to_thread(_put_json, key, grid)
+        await asyncio.to_thread(_put_bytes, key, grid, "application/json")
     except Exception:  # noqa: BLE001 - served uncached; the next ask makes it again
         logger.warning("grid payload not cached for %s", label or prefix, exc_info=True)
-    return grid
+    return await asyncio.to_thread(Held, grid)
 
 
-__all__ = ["GRID_MAX_FACES", "GRID_NAME", "compare_picture_key_at", "get_compare_picture",
+__all__ = ["GRID_MAX_FACES", "GRID_NAME", "compare_picture_key_at", "get_compare_picture", "grid_held_at",
            "get_compare_picture_at", "grid_of", "put_compare_picture", "put_compare_picture_at", "put_json_at",
            "stored_grid", "stored_grid_at", "viewer_payload"]

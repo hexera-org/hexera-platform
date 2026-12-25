@@ -29,7 +29,7 @@ PLAY = """
   const checking = [...document.querySelectorAll('.rr-live')].find(e => !e.hidden).querySelector('.rr-now').textContent;
   ev({type:'note', stage:'repair', text:__LINE__, tone:'__TONE__'});
   ev({type:'stage', stage:'builder'});
-  ev({type:'meshing', stage:'builder', engine:'cfmesh', budget_s:600});
+  ev({type:'meshing', stage:'builder', engine:'Cube mesh (even layer along the wall)', budget_s:600});
   ev({type:'meshed', stage:'builder', cells:41200});
 """
 

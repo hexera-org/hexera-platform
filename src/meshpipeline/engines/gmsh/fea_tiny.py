@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import math
 import sys
+from typing import Any
 
 #: MESH-9: a face narrower, or an edge shorter, than this share of the local planned element size is
 #: meshed through - Ansys's default Defeature Size Factor (Mechanical and CFD alike).
@@ -209,7 +210,7 @@ def plan_merges(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = No
     protected = set(protected or ()) | frozen
     base = float(plan["base_size_m"])
     asked = width is not None and float(width) > 0.0
-    limit_base = float(width) if asked else TINY_SHARE * base
+    limit_base = float(width) if asked and width is not None else TINY_SHARE * base
 
     def tags_of(name: str) -> list[int]:
         if face_tags is not None:
@@ -224,15 +225,15 @@ def plan_merges(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = No
     curves = sorted(int(t) for _d, t in gmsh.model.getEntities(1))
     length = {c: _length(gmsh, c) for c in curves}
     bound = {s: _curves(gmsh, s) for s in surfaces}
-    width = {}      # (each face's width from here on: the engineer's is limit_base)
+    face_w: dict[int, float] = {}      # (each face's width from here on: the engineer's is limit_base)
     for s in surfaces:
         per = sum(length.get(c, 0.0) for c in bound[s])
-        width[s] = 2.0 * _area(gmsh, s) / per if per > 0 else 0.0
+        face_w[s] = 2.0 * _area(gmsh, s) / per if per > 0 else 0.0
     # CANDIDATES by the base size first (the local size is never above it), then held to their own floor
-    nar = min((s for s in surfaces if width[s] > 0.0 and s not in frozen), key=lambda s: width[s], default=None)
-    told = {"kept": [], "limit_m": limit_base,
-            "narrowest": {"face": int(nar), "width_m": width[nar]} if nar is not None else None} if explain else {}
-    cand_s = [s for s in surfaces if 0.0 < width[s] < limit_base and s not in frozen]
+    nar = min((s for s in surfaces if face_w[s] > 0.0 and s not in frozen), key=lambda s: face_w[s], default=None)
+    told: dict[str, Any] = {"kept": [], "limit_m": limit_base,
+                            "narrowest": {"face": int(nar), "width_m": face_w[nar]} if nar is not None else None} if explain else {}
+    cand_s = [s for s in surfaces if 0.0 < face_w[s] < limit_base and s not in frozen]
     cand_c = [c for c in curves if 0.0 < length[c] < limit_base and not frozen & set(_faces_of(gmsh, c))]
     empty: dict = {"faces": {}, "chains": [], "alone": [], "rows": [], "short": []}
     if not cand_s and not cand_c:
@@ -248,7 +249,7 @@ def plan_merges(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = No
     if asked:
         tiny, short = set(cand_s), set(cand_c)
     else:
-        tiny = {s for s in cand_s if width[s] < TINY_SHARE * h_face(s)}
+        tiny = {s for s in cand_s if face_w[s] < TINY_SHARE * h_face(s)}
         short = {c for c in cand_c if length[c] < TINY_SHARE * min([floor.get((2, f), base) for f in _faces_of(gmsh, c)]
                                                                     or [base])}
     if not tiny and not short:
@@ -263,11 +264,11 @@ def plan_merges(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = No
     kept: list[dict] = []
     for s in sorted(tiny):
         if s in protected or s in hot:
-            kept.append({"face": int(s), "width_m": width[s], "why": "a stress hot spot or a protected face"})
+            kept.append({"face": int(s), "width_m": face_w[s], "why": "a stress hot spot or a protected face"})
             continue
         vols = _volumes_of(gmsh, s)
         if len(vols) != 1:
-            kept.append({"face": int(s), "width_m": width[s], "why": "it lies between two parts"})
+            kept.append({"face": int(s), "width_m": face_w[s], "why": "it lies between two parts"})
             continue
         # each neighbour: (a smooth join, the same named group, the boundary shared, the largest crease)
         shared: dict[int, list] = {}
@@ -294,11 +295,11 @@ def plan_merges(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = No
             # sliver collapses onto its edge with the neighbour across the crease it shares most with
             n = sorted(shared, key=lambda k: (not shared[k][0], not shared[k][1], -shared[k][2], k))[0]
             target[s] = n
-            rows.append({"face": int(s), "into": int(n), "width_m": width[s], "local_size_m": h_face(s),
-                         "share": width[s] / h_face(s), "crease_deg": round(float(shared[n][3]), 2),
+            rows.append({"face": int(s), "into": int(n), "width_m": face_w[s], "local_size_m": h_face(s),
+                         "share": face_w[s] / h_face(s), "crease_deg": round(float(shared[n][3]), 2),
                          "collapsed": not shared[n][0]})
         else:
-            kept.append({"face": int(s), "width_m": width[s],
+            kept.append({"face": int(s), "width_m": face_w[s],
                          "why": "no single neighbour to join (its neighbours are tiny too, protected or in another "
                                 "part)"})
     # the regions: a target and the tiny faces in it

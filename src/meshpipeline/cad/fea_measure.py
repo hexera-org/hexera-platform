@@ -31,6 +31,7 @@ from __future__ import annotations
 import logging
 import math
 import time
+from typing import Any
 
 import numpy as np
 
@@ -46,7 +47,7 @@ VERSION = 8
 #: the part's thinnest wall when it is under the read one. 7 did not have it, and a measurement kept under 7 was reused
 #: for the same file, so a propeller re-uploaded after the change still said the hub's 3.17 mm.
 #: 7 (10 Dec): thin spots are local pieces, every face's rays its own stream, and the junctions are listed
-#: (cad/fea_features.THIN_PIECE, SAME_FACE_SAME_RAYS, junctions: PLAN-fea-37/37).
+#: (cad/fea_features.THIN_PIECE, each face's own ray stream in wall_thickness, junctions: PLAN-fea-37/37).
 #: 6 (6 Dec): a ray leaving through its own face under that face's tessellation error reads no wall
 #: (cad/fea_features.SELF_BAND).
 #: 3 (21 Oct): the record lists the CAD's cusps (cad_cusps, PLAN-fea-10).
@@ -809,6 +810,7 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
     notes: list[str] = []
     pairs = pairs if pairs is not None else ff.edge_pairs(s)
     complete = True
+    thick: dict[str, Any]
     if not walls:
         # SURF-19: a sheet has no wall to measure through (a shell's thickness is the shell's own): no rays are cast
         thick = {"per_label": {}, "min": None, "rays": 0}
@@ -913,6 +915,7 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
                         else ff.components(len(s.tris), pairs.tri_a, pairs.tri_b))
             tri_order = np.argsort(s.label, kind="stable")
             label_start = np.searchsorted(s.label[tri_order], np.arange(len(s.names) + 1))
+        assert body_tri is not None and tri_order is not None and label_start is not None  # set just above
         mine = np.concatenate([tri_order[label_start[k]:label_start[k + 1]] for k in sorted(labels)
                                if 0 <= int(k) < len(s.names)] or [np.zeros(0, dtype=np.int64)])
         if not len(mine):

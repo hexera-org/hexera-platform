@@ -1708,7 +1708,7 @@ def _open(s, look: float) -> list[dict]:
 #: rung: the first of RUNGS that closes every one of them is the only one tried on each. Before, the trim (rung 2)
 #: closed one blade's tip by the luck of a cut along an edge lying on the cutting wall, and the other two blades' tips
 #: were filled - the same place, two different decisions. No rung common to all: each place as before (said).
-CONGRUENT_SAME = True
+#: (Always on: the CONGRUENT_SAME switch went in wave 12.)
 RUNGS = ("extended", "strip", "trimmed", "moved", "both", "filled", "hole")
 _LAST_RUNGS = ("both", "filled", "hole")
 
@@ -1799,18 +1799,16 @@ def _mend(sewn, mm: float, reach: float, reach_from: str, look: float) -> tuple[
             sides.setdefault(m[1], m)
         got, how, changed, steps = None, "", gap, []
         said: dict[str, Any] = {}
-        rung = None
-        if CONGRUENT_SAME:
-            key_p = tuple(map(tuple, p["pairs"]))
-            if key_p not in chosen:
-                group = [q for q in places if _congruent(here, p, q)]
-                if len(group) > 1:
-                    common = _common_rung(here, group, reach, look)
-                    for q in group:
-                        chosen[tuple(map(tuple, q["pairs"]))] = (common, len(group))
-            rung, n_same = chosen.get(key_p, (None, 1))
-            if n_same > 1:
-                row["congruent"] = {"places": n_same, "rung": rung or "none common: each its own"}
+        key_p = tuple(map(tuple, p["pairs"]))
+        if key_p not in chosen:
+            group = [q for q in places if _congruent(here, p, q)]
+            if len(group) > 1:
+                common = _common_rung(here, group, reach, look)
+                for q in group:
+                    chosen[tuple(map(tuple, q["pairs"]))] = (common, len(group))
+        rung, n_same = chosen.get(key_p, (None, 1))
+        if n_same > 1:
+            row["congruent"] = {"places": n_same, "rung": rung or "none common: each its own"}
         if sides:
             _e0, k0, _g0, n0 = next(iter(sides.values()))
             row["faces"] = [here.names[k0], here.names[n0]]
@@ -1862,4 +1860,4 @@ def _mend(sewn, mm: float, reach: float, reach_from: str, look: float) -> tuple[
     return here, record
 
 
-__all__ = ["CONGRUENT_SAME", "EXTEND_PAST", "REACH_PART", "RUNGS", "mend", "reach_of", "run_element_mm"]
+__all__ = ["EXTEND_PAST", "REACH_PART", "RUNGS", "mend", "reach_of", "run_element_mm"]

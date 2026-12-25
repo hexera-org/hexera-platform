@@ -50,10 +50,11 @@ _KINDS = {4: ("CTETRA", 4), 7: ("CPYRAM", 5)}
 def _frame_extents(solid, origin, e1, e2, d, defl: float) -> list[tuple[object, np.ndarray, np.ndarray]]:
     """(face, lowest corner, highest corner) of every face in the frame (e1, e2, d) from `origin`."""
     from OCP.BRep import BRep_Tool
-    from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.TopLoc import TopLoc_Location
 
-    BRepMesh_IncrementalMesh(solid, float(defl), False, 0.3, False)
+    from meshpipeline.cad.occ_box import incremental_mesh
+
+    incremental_mesh(solid, float(defl), 0.3, parallel=False)
     out = []
     for f in pp.faces_of(solid):
         loc = TopLoc_Location()
@@ -233,15 +234,17 @@ def _skin(gmsh, solid, held, work: Path, xyz: np.ndarray, faces: list[tuple[int,
         ours[int(p)] = int(nodes[i]) if dist <= tol else None
     beside: dict[int, list[tuple[int, int]]] = {}        # a corner that is no brick node -> (curve, brick node past it)
     for _d, c in model.getEntities(1):
-        ends = sorted({int(p) for _dd, p in model.getBoundary([(1, c)], oriented=False, combined=False)})
-        if len(ends) != 2:
+        tips = sorted({int(p) for _dd, p in model.getBoundary([(1, c)], oriented=False, combined=False)})
+        if len(tips) != 2:
             continue
-        a, b = ours[ends[0]], ours[ends[1]]
+        a, b = ours[tips[0]], ours[tips[1]]
         if a is not None and b is not None:
             if (min(a, b), max(a, b)) in edges:
                 mesh.setTransfiniteCurve(c, 2)           # (an edge of a brick face: the bricks' two nodes, no other)
-        elif (a is None) != (b is None):
-            beside.setdefault(ends[0] if a is None else ends[1], []).append((int(c), a if a is not None else b))
+        elif a is None and b is not None:
+            beside.setdefault(tips[0], []).append((int(c), b))
+        elif a is not None and b is None:
+            beside.setdefault(tips[1], []).append((int(c), a))
     # a corner of the boxes' own shape ON an edge of a brick face (the seam point of a round hole's wall, between
     # two brick nodes of its rim) is no node of the joint: its two curves take no node, and it is one of the two
     onto: dict[int, int] = {}
@@ -285,12 +288,14 @@ def _skin(gmsh, solid, held, work: Path, xyz: np.ndarray, faces: list[tuple[int,
             continue
         dist, i = tree.query(coords[where[tg]])
         index[tg] = int(nodes[i]) if dist <= tol else len(xyz) + new.setdefault(tg, len(new))
-    pts = np.zeros((len(new), 3))
+    # The nodes this skin ADDS, named apart from `pts` above (the fragment points, a list of tuples):
+    # one name for both is what mypy flagged, and the return below is this array, not that list.
+    added = np.zeros((len(new), 3))
     for tg, i in new.items():
-        pts[i] = coords[where[tg]]
-    out = np.array([index[int(v)] for v in tri.ravel()], int).reshape(-1, 3)
+        added[i] = coords[where[tg]]
+    made = np.array([index[int(v)] for v in tri.ravel()], int).reshape(-1, 3)
     # (a triangle that lost a corner to the node beside it is no triangle any more)
-    return pts, out[(out[:, 0] != out[:, 1]) & (out[:, 1] != out[:, 2]) & (out[:, 0] != out[:, 2])]
+    return added, made[(made[:, 0] != made[:, 1]) & (made[:, 1] != made[:, 2]) & (made[:, 0] != made[:, 2])]
 
 
 def _closed_parts(skin: list[tuple[int, ...]], xyz: np.ndarray | None = None) -> list[list[int]]:

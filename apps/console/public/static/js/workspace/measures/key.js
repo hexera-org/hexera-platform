@@ -29,7 +29,7 @@ export function barBackground(bands, dir = "to top") {
  * opts: { label, unit, integer, horizontal, fixed, background(bands, dir), display(v), cls, onRange([lo, hi], done), onReset() }
  *   fixed: no ends to drag (the shape ramp in the compare grid is anchored on its limit). background: the bar's CSS
  *   background instead of the size ramp.
- * state (update): { lo, hi, bands, limit, low, past, none, noun }
+ * state (update): { lo, hi, bands, limit, low, past, none, noun, hiText, loText }
  */
 export function mountKey(host, opts = {}) {
   const horizontal = !!opts.horizontal;
@@ -67,7 +67,8 @@ export function mountKey(host, opts = {}) {
     const D = opts.display || ((v) => v);   // the compare grid's lower-is-worse shape measures read back from best
     // hiText: the compare grid's shape key names the top end only when a build reaches it (never a made-up value)
     q(".t-hi").textContent = st.hiText !== undefined && st.hiText !== null ? st.hiText : fmtValue(D(st.hi), "", opts.integer);
-    q(".t-lo").textContent = fmtValue(D(st.lo), "", opts.integer);
+    // loText: the same for the bottom end (a lower-is-worse shape key reads low to high, its limit then at the bottom)
+    q(".t-lo").textContent = st.loText !== undefined && st.loText !== null ? st.loText : fmtValue(D(st.lo), "", opts.integer);
     if (!opts.fixed) q(".e-hi").setAttribute("aria-label", `Top of the range, ${fmtValue(st.hi, u, opts.integer)}. Arrow keys move it.`);
     if (!opts.fixed) q(".e-lo").setAttribute("aria-label", `Bottom of the range, ${fmtValue(st.lo, u, opts.integer)}. Arrow keys move it.`);
     const dir = horizontal ? "to right" : "to top";
@@ -83,11 +84,13 @@ export function mountKey(host, opts = {}) {
       const at = `${(f * 100).toFixed(2)}%`;
       // the tick sits exactly on the value; its words keep clear of the two end values
       if (horizontal) {
-        lim.style.left = at; tl.style.bottom = "";
+        // (right: auto - the tick words' shared right: 0 would stretch the box from here to the bar's end, and its
+        // -50% shift would then carry the words off the key once the limit sits near the left end)
+        lim.style.left = at; tl.style.bottom = ""; tl.style.right = "auto";
         const wl = textWidth(tl), wlo = textWidth(q(".t-lo")), whi = textWidth(q(".t-hi"));
         tl.style.left = wl ? `clamp(${wlo + wl / 2 + 8}px, ${at}, calc(100% - ${whi + wl / 2 + 8}px))` : at;
       } else {
-        lim.style.bottom = at; tl.style.left = "";
+        lim.style.bottom = at; tl.style.left = ""; tl.style.right = "";
         tl.style.bottom = `clamp(22px, ${at}, calc(100% - 22px))`;
       }
       tl.classList.toggle("off", !inside);
@@ -175,7 +178,6 @@ export function mountKey(host, opts = {}) {
     el,
     update(next) { st = { ...st, ...next }; setText(); },
     state: () => ({ ...st }),
-    setLabel(label, unit, integer) { opts.label = label; opts.unit = unit; opts.integer = integer; setText(); },
     destroy() { if (raf) cancelAnimationFrame(raf); el.remove(); },
   };
 }

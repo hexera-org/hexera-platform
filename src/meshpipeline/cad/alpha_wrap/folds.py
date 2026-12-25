@@ -192,6 +192,7 @@ def mend(V: np.ndarray, F: np.ndarray, *, keep: np.ndarray | None = None, h: flo
     h = median_edge(V, F) if h is None and len(F) else h
     frozen = set() if keep is None else {int(x) for x in np.asarray(keep).ravel()}
     bad, nf0, nn0 = bad_triangles(V, F, h)
+    h_mm = float(h) if h is not None else 0.0    # (None only with no triangles, when no round runs)
     rec: dict = {"rule": RULE, "before": {"flat_folds": nf0, "needles": nn0}, "points_out": 0, "rounds": 0}
     cos_fold = float(np.cos(np.radians(FOLD_DEG)))
     for rnd in range(int(rounds)):
@@ -258,7 +259,7 @@ def mend(V: np.ndarray, F: np.ndarray, *, keep: np.ndarray | None = None, h: flo
                 if (un @ nref <= 0).any():
                     continue
                 q = quality(V, T)
-                if (q < NEEDLE_Q).any() or (0.5 * nn < NEEDLE_AREA * float(h) ** 2).any():
+                if (q < NEEDLE_Q).any() or (0.5 * nn < NEEDLE_AREA * h_mm ** 2).any():
                     continue
                 diag = {(min(t[k], t[(k + 1) % 3]), max(t[k], t[(k + 1) % 3])) for t in tris for k in range(3)} - ring_e
                 if diag & have:

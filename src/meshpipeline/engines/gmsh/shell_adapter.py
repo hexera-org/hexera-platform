@@ -28,6 +28,7 @@ from meshpipeline.engines import shell_mesh, shell_quality, shell_repair
 from meshpipeline.engines import shell_plan as plan_rules
 from meshpipeline.engines import shell_progress as PROG
 from meshpipeline.engines import shell_requirements as SR
+from meshpipeline.engines import shell_spot as SPOT
 from meshpipeline.engines import shell_structure as SSM
 from meshpipeline.engines.gmsh import shell_by_part as BP
 from meshpipeline.engines.gmsh import shell_features as SF
@@ -165,6 +166,10 @@ PRICE_FACTOR = 3.0
 #: Rulebook 85: once gmsh says its 2D mesh is done no face is on (FACE_PHASES) - the wait after it is no face's.
 #: A watched child only: an unwatched one is held to the floor's limit
 FACE_HELD_FLOOR_S = 300.0
+#: With Opus to ask, a face past its price is asked about at once: no sooner than SPOT_HELD_FLOOR_S, nor than PRICE_FACTOR
+#: times the slowest face this mesh got past (slow is not stuck where the others were slow too), and counted in the
+#: seconds the mesher worked on it, not those a busy machine kept it waiting (_worked_s)
+SPOT_HELD_FLOOR_S = 60.0
 #: SHMESH-21h: A CLOCK NEVER STOPS A SHELL MESH THAT IS STILL MOVING (no artificial time limits). At its limit a watched
 #: shell mesh that showed progress within STALL_S - gmsh writing (its output grows) or our own steps moving (the
 #: child's beat: the step, the code it is in and the clean-up's work count change) - goes on, a little at a time, with
@@ -1626,8 +1631,33 @@ def _rebuild(brep: Path, owners: list[str], out: Path, change) -> list[str]:
                 owner_of.setdefault(k, own)
     if len(owner_of) != len(after):
         raise ValueError("a re-made face of the mid-surface could not be traced to its mid-face")
+    names = [owner_of[k] for k in range(1, len(after) + 1)]
+    gone = _lost(before, owners, after, names)
+    if gone:
+        raise _Lost("fusing the re-made faces back lost most of " + ", ".join(gone))
     BRepTools.Write_s(fused, str(out))
-    return [owner_of[k] for k in range(1, len(after) + 1)]
+    return names
+
+
+#: a re-made surface holds each wall's area to this share, or it is not used (a cone adapter's cut faces fused back as
+#: 9,600 of its 41,500 mm2: gmsh then sat 15 minutes on what was left of them, 22 Dec)
+REBUILD_KEEPS = 0.95
+
+
+class _Lost(ValueError):
+    """The surface came back from a rebuild without some of its walls."""
+
+
+def _lost(before: list, owners: list[str], after: list, names: list[str]) -> list[str]:
+    """The mid-faces whose area did not come through a rebuild of the surface."""
+    from meshpipeline.cad import midsurface as ms
+
+    was: dict[str, float] = {}
+    now: dict[str, float] = {}
+    for faces, own, into in ((before, owners, was), (after, names, now)):
+        for f, o in zip(faces, own, strict=True):
+            into[o] = into.get(o, 0.0) + float(ms._area(f))
+    return sorted(o for o, a in was.items() if now.get(o, 0.0) < REBUILD_KEEPS * a)
 
 
 #: SHMESH-30, ONLY THE RE-MADE FACES AND THEIR NEIGHBOURS ARE FUSED BACK: SHMESH-11 re-makes a few faces (cut at their
@@ -1704,6 +1734,8 @@ def _rebuild_local(shape, before: list, owners: list[str], change, moved: set[in
         mine.Add(f)
     order = [mine.FindIndex(f) for f in ms._faces(whole)]
     if len(order) != len(faces) or min(order) < 1:
+        return None
+    if _lost(before, owners, faces, names):
         return None
     BRepTools.Write_s(whole, str(out))
     return [names[k - 1] for k in order]
@@ -1819,7 +1851,10 @@ def respline(brep: Path, owners: list[str], face: int, out: Path, *, kin: bool =
         nc = BRepBuilderAPI_NurbsConvert(f, True)
         return ms._faces(nc.Shape())
 
-    new_owners = _rebuild(brep, owners, out, convert)
+    try:
+        new_owners = _rebuild(brep, owners, out, convert)
+    except _Lost as exc:
+        raise _NotRemade(str(exc)) from exc
     if REMAKE_FIXED:
         # SHMESH-11i: a re-made surface that lost area (a face fused back with a broken trim: gmsh meshes nothing
         # there and says nothing) is not used
@@ -2046,9 +2081,125 @@ def _fate_rung(fact: dict) -> str | None:
     return FACE_LADDER[got[-1] - 1] if got and 0 < got[-1] <= len(FACE_LADDER) else None
 
 
+def _fate_spot(fact: dict) -> dict:
+    """What Opus asked of a face that stopped the mesher (engines/shell_spot): {"mesher", "size_mm"}, {} for none."""
+    key = _fate_key(fact)
+    got = [a_ for k_, a_ in _FACE_FATE.get("spot") or [] if _same_face(key, k_, loose=True)]
+    return got[-1] if got else {}
+
+
 def _fate_out(fact: dict) -> bool:
     key = _fate_key(fact)
     return any(_same_face(key, k_, loose=True) for k_ in (*_FACE_FATE["out"], *_FACE_FATE["out_path"]))
+
+
+def _surface_kept(d: Path, brep: Path) -> None:
+    import shutil
+
+    tmp_ = d / "surface.brep.tmp"
+    shutil.copyfile(brep, tmp_)
+    tmp_.replace(d / "surface.brep")
+
+
+def _face_stopped(brep: Path, faces: list[tuple[tuple, str]], why: str) -> None:
+    """In a watched child whose faces (each its key and mid-face) cannot be meshed or re-made: with Opus in reach the
+    child stops here and its parent asks (engines/shell_spot); without, nothing, and the mesh goes on as before."""
+    if _WATCH_DIR[0] is None or not SPOT.on():
+        return
+    _surface_kept(Path(_WATCH_DIR[0]), brep)
+    raise _Held([(list(map(float, c)), float(a), mid) for (c, a), mid in faces], why)
+
+
+def _face_unread(gmsh, surfaces: list[int], facts: list[dict], owners: list[str], brep: Path) -> None:
+    """gmsh stops reading a surface at the first face it cannot take. In a watched child with Opus in reach that face -
+    the first of the surface's own order with none of gmsh's standing where it stands - stops the child here, for its
+    parent to ask about (engines/shell_spot), and with it every face after it that gmsh cannot read either (each read
+    alone): found one a mesh, each cost the whole mesh up to there again. Without Opus, nothing: the mesh fails."""
+    if _WATCH_DIR[0] is None or not SPOT.on():
+        return
+    got = [(np.array(gmsh.model.occ.getCenterOfMass(2, t)), float(gmsh.model.occ.getMass(2, t))) for t in surfaces]
+    keys = [_fate_key(f) for f in facts]
+    unread = [k for k, key in enumerate(keys) if not any(_same_face(key, g, loose=True) for g in got)]
+    if not unread:
+        return
+    bad = [unread[0], *_unreadable(gmsh, brep, unread[1:])]
+    _face_stopped(brep, [(keys[k], owners[k]) for k in bad],
+                  "gmsh cannot read this face of the surface: its edges do not make a closed loop on it")
+
+
+def _unreadable(gmsh, brep: Path, which: list[int]) -> list[int]:
+    """The faces `which` of the surface (its own order) that gmsh cannot read, each read alone in a model of its own."""
+    from OCP.BRepTools import BRepTools
+
+    from meshpipeline.cad import midsurface as ms
+
+    faces = ms._faces(SPOT._read(brep))
+    one = Path(str(_WATCH_DIR[0])) / "one_face.brep"
+    here, out = gmsh.model.getCurrent(), []
+    for k in which:
+        gmsh.model.add("shell_one_face")
+        try:
+            BRepTools.Write_s(faces[k], str(one))
+            gmsh.model.occ.importShapes(str(one), highestDimOnly=False)
+            gmsh.model.occ.synchronize()
+            read = len(gmsh.model.getEntities(2)) == 1
+        except Exception:  # noqa: BLE001 - gmsh's own refusal is the answer
+            read = False
+        finally:
+            gmsh.model.remove()
+        if not read:
+            out.append(k)
+    gmsh.model.setCurrent(here)
+    return out
+
+
+def _none_empty(gmsh, tag_of: dict[int, int], facts: list[dict], rows: list[dict], owners: list[str],
+                mm: float) -> None:
+    """gmsh can leave a whole face with no element and only warn ("No elements in surface"): 47,000 of a part's
+    51,000 mm2 went missing from a mesh told as made (22 Dec). In a watched child the largest such face stops the mesh
+    as a face that holds gmsh does; elsewhere the mesh fails with it. A face smaller than a quarter element is none."""
+    gone = [(float(facts[k]["area"]) * mm * mm, t, k) for t, k in tag_of.items()
+            if not any(len(e) for e in gmsh.model.mesh.getElements(2, t)[1])]
+    gone = [g for g in gone if g[0] > 0.25 * float(rows[g[2]].get("size_mm") or 0.0) ** 2]
+    if not gone:
+        return
+    area, _t, k = max(gone)
+    why = (f"gmsh made no element on this face ({len(gone)} face(s) of the surface came out empty): the nodes on its "
+           "edges could not be joined into a mesh")
+    if _WATCH_DIR[0] is None:
+        raise ValueError(f"{why} ({owners[k]}, {area:.0f} mm2)")
+    key = _fate_key(facts[k])
+    raise _Held([(list(map(float, key[0])), float(key[1]), owners[k])], why)
+
+
+def _without_spots(brep: Path, owners: list[str], out: Path) -> tuple[Path, list[str]]:
+    """The surface without the faces Opus had left out (engines/shell_spot), so that no step meets them again: the
+    faces beside them keep their own edges there. The surface as it is when it has none of them."""
+    keys = _FACE_FATE["out"] if SPOT.on() else []
+    if not keys:
+        return Path(brep), owners
+    from OCP.BRepTools import BRepTools
+
+    from meshpipeline.cad import midsurface as ms
+
+    faces = ms._faces(SPOT._read(brep))
+    keep = [k for k, f in enumerate(faces) if not any(_same_face(SPOT.place(f), key, loose=True) for key in keys)]
+    if len(keep) == len(faces) or not keep or len(faces) != len(owners):
+        return Path(brep), owners
+    whole = ms._compound([faces[k] for k in keep])
+    order = ms._faces(whole)
+    if len(order) != len(keep):
+        return Path(brep), owners
+    BRepTools.Write_s(whole, str(out))
+    return out, [owners[k] for k in keep]
+
+
+class _Held(BaseException):
+    """Faces stopped the child, for its parent to ask about, one by one (not an error: nothing between may catch it)."""
+
+    def __init__(self, faces: list[tuple], why: str):
+        super().__init__(why)
+        self.faces, self.why = faces, why
 
 
 def _fate_save() -> None:
@@ -2079,7 +2230,8 @@ def _fate_load(d: Path) -> None:
     _FACE_FATE["remake_s"] = max(float(_FACE_FATE["remake_s"]), float(row.get("remake_s") or 0.0))
 
 
-def _watch_tags(tag_of: dict[int, int], facts: list[dict], planned: dict[int, float] | None = None) -> None:
+def _watch_tags(tag_of: dict[int, int], facts: list[dict], planned: dict[int, float] | None = None,
+                owners: list[str] | None = None, brep: Path | None = None) -> None:
     """SHMESH-71: in a watched child, the face behind each gmsh surface tag (written before every 2D mesh: tags change
     from pass to pass), for the parent to name the face gmsh stops on. SHMESH-21f: `planned`, each tag's planned
     elements, for the parent to price how long gmsh may stay on it."""
@@ -2088,7 +2240,10 @@ def _watch_tags(tag_of: dict[int, int], facts: list[dict], planned: dict[int, fl
         return
     if planned is not None:
         (Path(d) / "face_planned.json").write_text(json.dumps({int(t): float(n) for t, n in planned.items()}))
-    rows = {int(t): [list(map(float, facts[k]["centroid"])), float(facts[k]["area"])] for t, k in tag_of.items()}
+    rows = {int(t): [list(map(float, facts[k]["centroid"])), float(facts[k]["area"]),
+                     str(owners[k]) if owners is not None else ""] for t, k in tag_of.items()}
+    if brep is not None and SPOT.on():
+        _surface_kept(Path(d), Path(brep))      # (the surface as it is meshed now: the spot's own face is cut from it)
     (Path(d) / "tags.json").write_text(json.dumps(rows))
     try:
         import gmsh
@@ -2127,7 +2282,10 @@ def _watch_read(d: Path, seen: dict) -> tuple[int, float] | None:
                 if seen.get("tag") is not None:
                     # (SHMESH-21e: the surfaces gmsh moved past - this mesh's measured progress)
                     seen.setdefault("done", set()).add(int(seen["tag"]))
-                seen.update(tag=int(m.group(1)), since=time.monotonic(), level=0, curves=set())
+                    took = time.monotonic() - float(seen["since"])
+                    seen["slowest"] = max(float(seen.get("slowest") or 0.0), _worked_s(seen, took))
+                seen.update(tag=int(m.group(1)), since=time.monotonic(), level=0, curves=set(),
+                            cpu_at=_cpu_s(seen.get("pid")))
             continue
         if FACE_PHASES and seen.get("tag") is not None and _NO_FACE_LINE.search(line):
             # SHMESH-21f: gmsh's 2D mesh is done, or a phase of the whole mesh began: no face is on any more. What
@@ -2449,6 +2607,29 @@ def _judge_figures(mesh: ShellMesh, applied: dict, requirements: dict | None) ->
             **SF.look_figures(mesh, float(size) if size else None)}
 
 
+def _bolts_short(got: list[tuple[ShellMesh, dict]]) -> list[int]:
+    """SHMESH-51: of each finished candidate, how many bolt holes have fewer rings than one of the candidates gave them.
+    A bolt hole is one that any candidate's plan names; its rings are counted on the meshes themselves."""
+    from meshpipeline.engines import shell_structure as SS
+
+    bolts: list[tuple[np.ndarray, float]] = []
+    for _mesh, applied in got:
+        for h in ((applied.get("quality") or {}).get("structure") or {}).get("hole_list") or []:
+            if h.get("bolt") and h.get("at_mm") is not None:
+                at, r = np.asarray(h["at_mm"], dtype=float), 0.5 * float(h["diameter_mm"])
+                if not any(float(np.linalg.norm(at - c)) <= 0.5 * r for c, _r in bolts):
+                    bolts.append((at, r))
+    if not bolts:
+        return [0] * len(got)
+    rings = []
+    for mesh, _applied in got:
+        seen = [(np.asarray(h["centre"], dtype=float), int(h["rings"])) for h in SS.holes(mesh)]
+        rings.append([min(max((n for c, n in seen if float(np.linalg.norm(c - at)) <= 0.5 * r), default=0), ST.BOLT_RINGS)
+                      for at, r in bolts])
+    best = [max(col) for col in zip(*rings, strict=True)]
+    return [sum(1 for n, b in zip(row, best, strict=True) if n < b) for row in rings]
+
+
 def _judge_better(a: dict, b: dict) -> str | None:
     """SHMESH-176: why finished candidate `a` reads better than `b` (their _judge_figures), or None."""
     if a["invalid"] != b["invalid"]:
@@ -2457,6 +2638,11 @@ def _judge_better(a: dict, b: dict) -> str | None:
         return "fewer elements past the solver's own limits" if a["solver_past"] < b["solver_past"] else None
     if (a["outer_past"] > 0) != (b["outer_past"] > 0):
         return "nothing past your outer limits" if not a["outer_past"] else None
+    # SHMESH-51: the rings round bolt holes come before what the eye sees (from 19 Dec, with a size set, a mesh with no ring
+    # round any bolt hole was kept for a few irregular nodes less)
+    short_a, short_b = int(a.get("bolts_short") or 0), int(b.get("bolts_short") or 0)
+    if short_a != short_b:
+        return "more bolt holes with their rings of quads" if short_a < short_b else None
     # SHMESH-177: the same sizes asked of both: one with far more elements than the plain plan has lost its layout
     def off_plan(f: dict) -> bool:
         r = float(f.get("plan_ratio") or 1.0)
@@ -2516,6 +2702,8 @@ def _judged(first: tuple[ShellMesh, dict], brep, record, *, took: float, require
         ref = next((c[2]["elements"] for c in cands if c[0] == plain_name), cands[0][2]["elements"])
         for c, r in zip(cands, rec["candidates"]):
             c[2]["plan_ratio"] = r["plan_ratio"] = round(float(c[2]["elements"]) / max(float(ref), 1.0), 3)
+        for c, r, n in zip(cands, rec["candidates"], _bolts_short([c[1] for c in cands]), strict=True):
+            c[2]["bolts_short"] = r["bolts_short"] = n
         b, why = 0, None
         for i in range(1, len(cands)):
             w = _judge_better(cands[i][2], cands[b][2])
@@ -2597,7 +2785,8 @@ def mesh_shell(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log:
     import multiprocessing as mp
     import tempfile
 
-    _FACE_FATE.update(level=[], out=[], remade=[], t0=time.monotonic(), remake_s=0.0, ladder_spent=False, out_path=[])
+    _FACE_FATE.update(level=[], out=[], remade=[], t0=time.monotonic(), remake_s=0.0, ladder_spent=False, out_path=[],
+                      spot=[], fill=[], merge_mm=0.0)
     if MESH_DEADLINE_S <= 0 or "fork" not in mp.get_all_start_methods():
         return _mesh_shell(brep, record, mm_per_unit=mm_per_unit, log=log, target=target, correction=correction,
                            requirements=requirements)
@@ -2608,12 +2797,13 @@ def mesh_shell(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log:
     # SHMESH-21b: the whole meshes the forked runs make are kept in hand here; the best is delivered at the stop
     with tempfile.TemporaryDirectory(prefix="shell_best_") as bdir:
         _SO_FAR.update(dir=bdir if BEST_SO_FAR else None, mine=None, file=None, label="the first path", t0=time.time())
+        _CUT_DIR[0] = bdir
         _JUDGING[0] = bool(JUDGE_FINISHED and FEATURE_GUARD and requirements)
         try:
             kw_ = {"mm_per_unit": mm_per_unit, "log": log, "target": target, "correction": correction}
             t_j = time.monotonic()
             out = _finished(brep, record, requirements=requirements, allowed=allowed, **kw_)
-            if _JUDGING[0]:
+            if _JUDGING[0] and requirements is not None:          # (_JUDGING needs requirements: set just above)
                 # SHMESH-176: the finished candidates judged by what the eye sees
                 out = _judged(out, brep, record, took=time.monotonic() - t_j, requirements=requirements,
                               **{**kw_, "log": None})
@@ -2631,6 +2821,7 @@ def mesh_shell(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log:
             return got
         finally:
             _JUDGING[0] = False
+            _CUT_DIR[0] = None
             _SO_FAR.update(dir=None, mine=None, file=None, label="the first path")
             _CLOCK.update(t0=None, base=None, allowed=None, outer=None)
 
@@ -2642,11 +2833,12 @@ def _mesh_shell_watched(brep, record, *, mm_per_unit, log, target, correction, r
     import tempfile
 
     trips = 0
+    held_dir = SPOT.place_for("held") if SPOT.on() else None
     started = time.monotonic()
     if _CLOCK.get("allowed") is None:
         _CLOCK.update(t0=started, base=allowed, allowed=allowed)
     while True:
-        watch = FACE_WATCH and trips < FACE_WATCH_TRIPS
+        watch = FACE_WATCH and (trips < FACE_WATCH_TRIPS or SPOT.on())
         t_child = time.monotonic()
         if not watch:
             # SHMESH-21f: an unwatched child has no sign of progress to read: held to the floor's limit
@@ -2658,9 +2850,21 @@ def _mesh_shell_watched(brep, record, *, mm_per_unit, log, target, correction, r
                                      deadline=max(1.0, allowed - (time.monotonic() - started)))
             if back[0] == "trip":
                 _fate_load(Path(wdir))
+                if held_dir is not None and (Path(wdir) / "surface.brep").exists():
+                    _surface_kept(held_dir, Path(wdir) / "surface.brep")
+        if back[0] == "trip" and held_dir is not None:
+            # (engines/shell_spot: the mesh waits at the face; Opus's time is not the mesh's)
+            t_ask = time.monotonic()
+            for trip in back[1:]:
+                _ask_spot(record, held_dir, trip, float(mm_per_unit))
+            waited = time.monotonic() - t_ask
+            started += waited
+            if _CLOCK.get("t0") is not None:
+                _CLOCK["t0"] += waited
+            continue
         if back[0] == "trip":
             # SHMESH-71/72: a face held gmsh (or a re-make of it ran on): one rung down its ladder, or left out
-            kind, (c_, a_) = back[1][:2]
+            kind, (c_, a_) = back[1][0], back[1][1][:2]
             key = (np.asarray(c_, dtype=float), float(a_))
             trips += 1
             if kind == "rebuild":
@@ -2687,6 +2891,8 @@ def _mesh_shell_watched(brep, record, *, mm_per_unit, log, target, correction, r
             log.extend(got)
         if trips:
             out[1]["quality"].setdefault("face_watch", {})["trips"] = trips
+        if _FACE_FATE.get("fill"):
+            _fill_spots(out[0], out[1], record)
         return out
 
 
@@ -2745,6 +2951,99 @@ def apply_state(state: dict[str, dict[str, Any]]) -> None:
                 setattr(mod, k, v)
 
 
+def _held_trip(watch_dir: Path, tag: int, held: float, seen: dict) -> tuple | None:
+    """The trip of the face gmsh is on now ("gmsh", its centre, area and mid-face, its curves, gmsh's words)."""
+    try:
+        rows = json.loads((watch_dir / "tags.json").read_text())
+    except (OSError, ValueError):
+        return None
+    if str(tag) not in rows:
+        return None
+    try:
+        cmap = json.loads((watch_dir / "curves.json").read_text())
+    except (OSError, ValueError):
+        cmap = {}
+    named = [cmap[str(c)] for c in sorted(seen.get("curves") or ()) if str(c) in cmap]
+    return ("trip", ("gmsh", tuple(rows[str(tag)]), named, _held_words(watch_dir, held)))
+
+
+def _held_words(watch_dir: Path, held: float) -> str:
+    """What gmsh last said of the face that holds it, each line once."""
+    try:
+        lines = (watch_dir / "gmsh.out").read_text(errors="replace").split("Meshing surface")[-1].splitlines()[1:]
+    except OSError:
+        lines = []
+    said = list(dict.fromkeys(re.sub(r"^\w+\s*:\s*(\[\s*\d+%\]\s*)?", "", x).strip(" :-(") for x in lines
+                              if "intersection" in x or "closed loop" in x or "self" in x.lower()))
+    return f"gmsh could not get past this face in {held:.0f} s" + (f": {'; '.join(said[-3:])}" if said else "")
+
+
+def _ask_spot(record: dict, wdir: Path, trip: tuple, mm: float) -> None:
+    """A face stopped the mesher: Opus says what is done with it (engines/shell_spot), and the next child does it."""
+    c_, a_ = trip[1][:2]
+    key = (np.asarray(c_, dtype=float), float(a_))
+    now = wdir / "surface.brep"
+    mid = str(trip[1][2]) if len(trip[1]) > 2 and trip[1][2] else ""
+    spot = SPOT.face_spot(record, centre=c_, area=a_, mid=mid, why=str(trip[3] if len(trip) > 3 else ""), mm=mm)
+    if now.exists():
+        spot.update(SPOT.edges_of(now, c_, a_, mm))
+    _spot_said(record, key, spot, SPOT.ask(spot, now if now.exists() else None), now)
+
+
+def _spot_said(record: dict, key: tuple, spot: dict, a: dict, surface: Path) -> None:
+    for name in ("spot", "level"):
+        _FACE_FATE[name] = [r_ for r_ in _FACE_FATE.get(name) or [] if not _same_face(key, r_[0], loose=True)]
+    if a["how"] == "join":
+        raise SPOT.Rejoin({k: a[k] for k in ("plates", "slivers", "walls_out") if a.get(k) is not None})
+    if a["how"] == "remesh":
+        _FACE_FATE["spot"].append((key, {k: a[k] for k in ("mesher", "size_mm") if a.get(k)}))
+    elif a["how"] == "merge_edges":
+        _FACE_FATE["merge_mm"] = float(a["size_mm"])
+    elif a["how"] == "redraw":
+        _FACE_FATE["level"].append((key, FACE_LADDER.index("bspline") + 1))
+    else:
+        face = SPOT.place_for("face") / "face.brep"
+        if not SPOT.one_face(surface, key[0], key[1], face):
+            raise ValueError("the face that stopped the mesher could not be cut from the surface")
+        if spot.get("only_face"):
+            # (the whole surface is this face: Opus's mesh of it is the shell)
+            from meshpipeline.engines import shell_whole as WHOLE
+            got = WHOLE.alone(face, record, spot, a)
+            if not isinstance(got, str):
+                raise WHOLE.Whole(got)
+            return _spot_said(record, key, spot, SPOT.ask({**spot, "why": f"the face is still not meshed: {got}"}, surface),
+                              surface)
+        _FACE_FATE["out"].append(key)
+        _FACE_FATE["fill"].append((spot, a, face))
+
+
+def _hole_said(mesh, applied: dict, spot: dict) -> None:
+    """A face Opus left out for good is a hole the user is told of, as a face the mesher left out is (SHMESH-74)."""
+    fw = applied.setdefault("quality", {}).setdefault("face_watch", {})
+    areas = [*(fw.get("left_out_mm2") or []), spot["area_mm2"]]
+    whole = sum(float(r_.get("area_mm2") or 0.0) for r_ in applied.get("faces") or []) or spot["area_mm2"]
+    fw.update(left_out=len(areas), left_out_mm2=areas, left_out_share=round(sum(areas) / (whole + spot["area_mm2"]), 5))
+    fw["words"] = f"{len(areas)} face(s) the mesher could not mesh are missing, {sum(areas):.0f} mm2."
+    mesh.notes.append(fw["words"])
+
+
+def _fill_spots(mesh, applied: dict, record: dict) -> None:
+    """The holes of the faces Opus had left out, closed on the finished mesh as it said; asked again (the mesh stands,
+    so a try costs its fill alone) while one is not."""
+    for n_, (spot, a, face) in enumerate(_FACE_FATE["fill"]):
+        while a["how"] in ("fill", "script"):
+            why = SPOT.close(mesh, face, record, spot, a)
+            if not why:
+                break
+            a = SPOT.ask({**spot, "why": f"the rest is meshed; the hole this face left is not closed: {why}",
+                          "can_use": ["fill", "script", "leave_out", "join"]}, face)
+            if a["how"] == "join":
+                raise SPOT.Rejoin({k: a[k] for k in ("plates", "slivers", "walls_out") if a.get(k) is not None})
+        if a["how"] == "leave_out":
+            _hole_said(mesh, applied, spot)
+        _FACE_FATE["fill"][n_] = (spot, a, face)      # (another candidate of this run closes it the way that held)
+
+
 def _shell_child_run(send, brep, record, kw: dict, watch_dir, state=None) -> None:
     """The body of _mesh_shell_child's child, forked or spawned (`state`: SHMESH-140, the parent's module_state)."""
     import os
@@ -2770,6 +3069,8 @@ def _shell_child_run(send, brep, record, kw: dict, watch_dir, state=None) -> Non
         got: list = []
         mesh, applied = _mesh_shell(brep, record, log=got, **kw)
         send.send(("ok", (mesh, applied), got))
+    except _Held as held:
+        send.send(("trip", *(("held", f_, [], held.why) for f_ in held.faces)))
     except BaseException as exc:  # noqa: BLE001 - told to the parent, which raises it there
         send.send(("error", f"{type(exc).__name__}: {exc}", None))
     finally:
@@ -2796,7 +3097,7 @@ def _mesh_shell_child(brep, record, *, mm_per_unit, target, correction, requirem
     proc.start()
     send.close()
     t0 = time.monotonic()
-    seen: dict = {}
+    seen: dict = {"pid": proc.pid}
     try:
         while True:
             if watch_dir is not None:
@@ -2807,6 +3108,12 @@ def _mesh_shell_child(brep, record, *, mm_per_unit, target, correction, requirem
                 _moved_note(Path(watch_dir), seen)      # (SHMESH-21h: when it last moved)
             if left <= 0:
                 more = _still_moving(Path(watch_dir), seen, deadline) if watch_dir is not None else 0.0
+                if more <= 0 and watch_dir is not None and SPOT.on():
+                    # (nothing moves any more: the face gmsh stands on is what stopped it)
+                    on_ = _watch_read(Path(watch_dir), seen)
+                    held_ = _held_trip(Path(watch_dir), on_[0], on_[1], seen) if on_ is not None else None
+                    if held_ is not None:
+                        return held_
                 if more <= 0 and watch_dir is not None:
                     more = _finish_now(Path(watch_dir), seen)
                 if more > 0:
@@ -2828,7 +3135,7 @@ def _mesh_shell_child(brep, record, *, mm_per_unit, target, correction, requirem
                 rb = json.loads((Path(watch_dir) / "rebuild.json").read_text())
                 if time.time() - float(rb["since"]) > REBUILD_WATCH_S:
                     logger.info("shell mesh: a face's re-make ran past %.0f s; stopped (SHMESH-72)", REBUILD_WATCH_S)
-                    return ("trip", ("rebuild", (rb["centre"], rb["area"])))
+                    return ("trip", ("rebuild", (rb["centre"], rb["area"]), [], "redrawing this face ran on without end"))
             except (OSError, ValueError, KeyError):
                 pass
             now = _watch_read(Path(watch_dir), seen)
@@ -2839,21 +3146,14 @@ def _mesh_shell_child(brep, record, *, mm_per_unit, target, correction, requirem
             deadline += _progress_take(Path(watch_dir), seen)
             tag, held = now
             if ((FACE_WATCH_S is not None and held > FACE_WATCH_S) or int(seen.get("level", 0)) >= FACE_WATCH_LEVEL
-                    or _face_stuck(Path(watch_dir), tag, held)):
-                try:
-                    rows = json.loads((Path(watch_dir) / "tags.json").read_text())
-                except (OSError, ValueError):
-                    continue
-                if str(tag) not in rows:
+                    or _face_stuck(Path(watch_dir), tag, _worked_s(seen, held) if SPOT.on() else held,
+                                   float(seen.get("slowest") or 0.0))):
+                trip_ = _held_trip(Path(watch_dir), tag, held, seen)
+                if trip_ is None:
                     continue
                 logger.info("shell mesh: gmsh held surface %s for %.0f s (recovery level %s); stopped (SHMESH-71)",
                             tag, held, seen.get("level", 0))
-                try:
-                    cmap = json.loads((Path(watch_dir) / "curves.json").read_text())
-                except (OSError, ValueError):
-                    cmap = {}
-                named = [cmap[str(c)] for c in sorted(seen.get("curves") or ()) if str(c) in cmap]
-                return ("trip", ("gmsh", tuple(rows[str(tag)]), named))
+                return trip_
     finally:
         if proc.is_alive():
             proc.kill()
@@ -2889,8 +3189,20 @@ _CLOCK: dict[str, Any] = {"t0": None, "base": None, "allowed": None, "price": No
                           "built": None, "capped": False, "outer": None}
 
 
+#: when the caller of this process's meshes stops them (seconds since the epoch; shell_run's attempt that keeps thick
+#: regions solid): they end inside it. Without it the attempt's quality passes planned for a run of their own, three
+#: times its limit, and it was stopped at the limit with nothing made (an enclosure half: 300 s waited for, each run)
+OWN_END: list[float | None] = [None]
+
+
 def _env_end(name: str) -> float | None:
-    """SHMESH-31g/21e: a runner's stop (seconds since the epoch) from the environment; None when unset or unread."""
+    """SHMESH-31g/21e: when the mesh is stopped (seconds since the epoch): a runner's stop from the environment, or this
+    process's own (OWN_END), the sooner; None when neither is set."""
+    ends = [e for e in (_env_said(name), OWN_END[0]) if e is not None]
+    return min(ends) if ends else None
+
+
+def _env_said(name: str) -> float | None:
     from meshpipeline.settings.env import optional_env
 
     # (each name read as written, for the settings inventory's check)
@@ -3085,19 +3397,46 @@ def _clock_take(watch_dir: Path) -> float:
     return gain
 
 
-def _face_stuck(watch_dir: Path, tag: int, held: float) -> bool:
+def _worked_s(seen: dict, held: float) -> float:
+    """The seconds of `held` the mesher's process worked (its CPU time since the face began; `held` where it cannot be
+    read). One that does not work at all is not waited for past STALL_S."""
+    now = _cpu_s(seen.get("pid"))
+    if now is None or seen.get("cpu_at") is None:
+        return held
+    worked = min(held, now - float(seen["cpu_at"]))
+    return held if worked < 0.01 * held and held > STALL_S else worked
+
+
+def _cpu_s(pid) -> float | None:
+    """The CPU seconds a process has used, its children's with it."""
+    import os
+
+    try:
+        with open(f"/proc/{int(pid)}/stat") as fh:
+            row = fh.read().rsplit(")", 1)[1].split()
+        return sum(float(v) for v in row[11:15]) / os.sysconf("SC_CLK_TCK")
+    except (OSError, TypeError, ValueError, IndexError):
+        return None
+
+
+def _face_stuck(watch_dir: Path, tag: int, held: float, slowest: float = 0.0) -> bool:
     """SHMESH-21f: while the limit runs past MESH_DEADLINE_S, whether gmsh has been on surface `tag` longer than its own
     price (PRICE_FACTOR x its planned elements at the slowest rate known - MESH_RATE, or the planned elements a second
-    this run was measured to mesh at (_face_rate) - at least FACE_HELD_FLOOR_S)."""
-    if _CLOCK.get("allowed") is None or float(_CLOCK["allowed"]) <= max(float(_CLOCK["base"]), MESH_DEADLINE_S):
+    this run was measured to mesh at (_face_rate) - at least FACE_HELD_FLOOR_S). `slowest`: the seconds of the slowest
+    face it got past in this mesh."""
+    asked = SPOT.on()
+    if not asked and (_CLOCK.get("allowed") is None
+                      or float(_CLOCK["allowed"]) <= max(float(_CLOCK["base"]), MESH_DEADLINE_S)):
         return False
-    if held <= FACE_HELD_FLOOR_S:
+    # (with Opus to ask, a face past its price is asked about at once, never waited out to the run's limit)
+    floor = max(SPOT_HELD_FLOOR_S, PRICE_FACTOR * slowest) if asked else FACE_HELD_FLOOR_S
+    if held <= floor:
         return False
     try:
         n = float(json.loads((watch_dir / "face_planned.json").read_text()).get(str(tag)) or 0.0)
     except (OSError, ValueError, AttributeError):
         n = 0.0
-    return held > max(FACE_HELD_FLOOR_S, PRICE_FACTOR * n / _face_rate())
+    return held > max(floor, PRICE_FACTOR * n / _face_rate())
 
 
 def _face_rate() -> float:
@@ -3573,10 +3912,19 @@ def run_following(argv: list[str], *, base_s: float, cap_s: float, folder: Path 
     environment as it is, no stops told (the shell mesh's own limit only). While it runs, what it notes of its steps
     and its mesh so far is reported at every look (engines/shell_progress.Relay). `after_s` (AILOOP-11): room past
     the hard cap for work after the mesh that keeps its own clock (the AI fix loop) - the run is not told it, so the
-    shell mesh keeps exactly the stops it had, and only the outer stop moves (as far as that work's clock asks)."""
+    shell mesh keeps exactly the stops it had, and only the outer stop moves (as far as that work's clock asks).
+    A run of a job that was cancelled or handed on is not started, and a running one is stopped with everything it
+    started (JobGivenUp)."""
     import subprocess
 
+    from meshpipeline.contracts.execution_guard import JobGivenUp
+    from meshpipeline.contracts.mesh_execution import abandonment_reason
     from meshpipeline.engines.shell_progress import Relay
+    from meshpipeline.sandbox.liveness import end_tree
+
+    gone = abandonment_reason()
+    if gone:
+        raise JobGivenUp("shell run", gone)
 
     started = time.time()
     outer_cap = max(base_s, cap_s) + max(0.0, float(after_s))
@@ -3597,6 +3945,11 @@ def run_following(argv: list[str], *, base_s: float, cap_s: float, folder: Path 
             return subprocess.CompletedProcess(argv, proc.returncode, out, err), end - started
         except subprocess.TimeoutExpired:
             relay.poll()
+            gone = abandonment_reason()
+            if gone:
+                end_tree(proc.pid)
+                proc.communicate()
+                raise JobGivenUp("shell run", gone) from None
             if time.time() < end:
                 continue
             proc.kill()
@@ -4296,6 +4649,34 @@ SIZE_HOLD_SHARE = 0.6
 SIZE_HOLD_ELEMENTS = 0.15
 
 
+#: SHMESH-mh3: THE CLEAN LAYOUT NEVER COMES OUT FAR COARSER THAN THE PLAN. The whole route's mesh is kept only when
+#: the faces whose median edge came out over SIZE_RISE_X times the first mesh's there (made at the plan's sizes) hold
+#: at most SIZE_RISE_AREA of the faces' area; past that the part keeps today's mesh, and the record says why
+#: (quality.structure.clean_free_whole.size_rise). Why: a face the quad mesher ran out of time on is meshed after it
+#: by Frontal-Delaunay, and on a 47,000 mm2 B-spline tube that mesh did not follow the sizes (1,400 elements whatever
+#: the factor, edges to 44 mm on a 2.2 mm plan) - kept, it replaced a 24,000-element first mesh. It showed only where a
+#: body had the time for the route: with the bodies meshed side by side (each body's share times the cores). 0: off
+SIZE_RISE_X = 2.0
+SIZE_RISE_AREA = 0.05
+RISE_WORDS = ("The clean quad layout came out far coarser than planned on {n} face(s) ({pct:.0f}% of the area); "
+              "the part keeps today's mesh at the planned size (SHMESH-mh3).")
+
+
+def _size_rise(gmsh, first: dict, clean: dict) -> tuple[float, list[int]]:
+    """SHMESH-mh3: (the share of the faces' area on faces the clean layout made over SIZE_RISE_X times the first mesh's
+    median edge there, those faces). Only faces meshed both times are judged (a face the route cut is new)."""
+    both = [t for t in first if t in clean and first[t][0] > 0]
+    area = {}
+    for t in both:
+        try:
+            area[t] = float(gmsh.model.occ.getMass(2, int(t)))
+        except Exception:  # noqa: BLE001, S112 - a face with no area to read is not judged
+            continue
+    total = sum(area.values()) or 1.0
+    coarse = [t for t in area if clean[t][0] > SIZE_RISE_X * first[t][0]]
+    return sum(area[t] for t in coarse) / total, coarse
+
+
 def _face_medians(gmsh, faces) -> dict[int, tuple[float, int]]:
     """SHMESH-139b: {face: (its median element edge now, model units; its elements)} for the meshed faces."""
     return {int(t): got for t in faces if (got := _median_edge(gmsh, [t], count=True))[1]}
@@ -4583,7 +4964,7 @@ def _feature_plan(gmsh, faces, size_of: dict, aside: set, sizing: dict | None, m
     """SHMESH-149: the feature strips' plan for the whole-part quad route (engines/gmsh/shell_features), or None when
     the shell is not sized by the user (no detail-at-features level) or the steps are off. Never raises."""
     fd = (sizing or {}).get("feature_detail")
-    if not fd or not (SF.STRIPS or SF.RINGS) or not (sizing or {}).get("global_mm") or _FEAT_OFF_NOW[0]:
+    if sizing is None or not fd or not (SF.STRIPS or SF.RINGS) or not (sizing or {}).get("global_mm") or _FEAT_OFF_NOW[0]:
         return None             # (off after a failure with them: the part is meshed exactly as before)
     try:
         fmin = float(fd["fraction"]) * float(sizing["global_mm"]) / mm
@@ -5448,6 +5829,9 @@ def _guarded_path(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, l
                                                   correction=correction, requirements=requirements)
             st_ = applied.setdefault("quality", {}).setdefault("structure", {})
             st_["clean_free_whole"] = {"kept": False, **(refused.args[0] if refused.args else {})}
+            rise_ = (refused.args[0] if refused.args else {}).get("size_rise")
+            if rise_:
+                mesh.notes.append(RISE_WORDS.format(n=len(rise_["faces"]), pct=100 * float(rise_["area_share"])))
             return mesh, applied, past_n
     if not (STRUCTURED_GUARD and _structured_on(requirements)):
         return _mesh_path(brep, record, mm_per_unit=mm_per_unit, log=log, target=target, correction=correction,
@@ -5653,6 +6037,36 @@ def _mesh_path(brep: Path | str, record: dict, **kw) -> tuple[ShellMesh, dict, i
     return mesh, applied, past_n
 
 
+#: a folder of the whole mesh_shell call: the sewn surface with its closed faces cut open, made once (_cut_open)
+_CUT_DIR: list = [None]
+
+
+def _cut_open(brep: Path, owners: list[str], d: Path) -> tuple[Path, list[str], str]:
+    """The sewn surface with its closed faces cut (split_closed), its owners, and why they are not cut (""), kept in the
+    folder `d`. Made once a mesh_shell call: the children after a stop, the candidates judged and the paths tried all begin from it (a cast
+    cover's 600 walls took minutes to fuse back, for each face that stopped it). Faces left out meanwhile are taken out
+    of it after (_without_spots); one left out before it is made is not in it."""
+    import hashlib
+
+    key = hashlib.sha256(brep.read_bytes() + json.dumps(owners).encode()).hexdigest()[:24]
+    cut, said = d / f"cut_{key}.brep", d / f"cut_{key}.json"
+    if not said.exists():
+        use, own = _without_spots(brep, owners, d / f"without_{key}.brep")
+        note = ""
+        try:
+            own = split_closed(use, own, cut)
+        except ValueError as exc:
+            # SHMESH-11d: the closed faces' pieces would not fuse back with the rest (a 45 degree cone's pieces,
+            # exact or fuzzy): the surface is meshed as sewn, and a closed face gmsh stops on is re-made after
+            note = f"the closed faces were meshed whole ({exc})"
+            cut.write_bytes(use.read_bytes())
+        part = said.with_suffix(".part")
+        part.write_text(json.dumps([own, note]))
+        part.replace(said)
+    own, note = json.loads(said.read_text())
+    return cut, own, note
+
+
 def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0, log: list | None = None,
                     target: dict | None = None, correction: float = 1.0,
                     requirements: dict | None = None) -> tuple[ShellMesh, dict, int]:
@@ -5665,14 +6079,8 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
         owners = list(record["surface_faces"])
         split_note = ""
         if SPLIT_CLOSED and not _WHOLE_NOW[0]:
-            cut = Path(tmp) / "cut.brep"
-            try:
-                owners = split_closed(Path(brep), owners, cut)
-                brep = cut
-            except ValueError as exc:
-                # SHMESH-11d: the closed faces' pieces would not fuse back with the rest (a 45 degree cone's pieces,
-                # exact or fuzzy): the surface is meshed as sewn, and a closed face gmsh stops on is re-made below
-                split_note = f"the closed faces were meshed whole ({exc})"
+            brep, owners, split_note = _cut_open(Path(brep), owners, Path(_CUT_DIR[0] or tmp))
+        brep, owners = _without_spots(Path(brep), owners, Path(tmp) / "without.brep")
         # SHMESH-144: runs of edges the CAD cut where nothing else meets (a point joining two edges of the same faces,
         # the line running on smoothly) made one edge each - the mesh need not stop at those points
         join_rec: dict = {}
@@ -5994,6 +6402,8 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                                          f"{spent / 60:.0f} minutes; the shell mesh is given up (SHMESH-11e)") from p
                     why_out = "the time for re-making faces was spent"
                 if why_out is not None:
+                    if key_p is not None:
+                        _face_stopped(Path(brep), [(key_p, owners[p.face])], f"gmsh cannot mesh this face ({why_out})")
                     # SHMESH-72: the failing face is left out (said), not re-made again; past FACE_OUT_MAX, given up
                     if len(_FACE_FATE["out"]) + len(_FACE_FATE["out_path"]) >= FACE_OUT_MAX:
                         raise ValueError(f"gmsh stopped on {len(_FACE_FATE['out']) + len(_FACE_FATE['out_path']) + 1} "
@@ -6018,6 +6428,8 @@ def _mesh_path_made(brep: Path | str, record: dict, *, mm_per_unit: float = 1.0,
                         marker.unlink(missing_ok=True)
                     if key_p is None or not REMADE_ONCE:
                         raise ValueError(f"gmsh stopped on a face and it could not be re-made: {nr}") from p
+                    _face_stopped(Path(brep), [(key_p, owners[p.face])],
+                                  f"gmsh cannot mesh this face, and redrawn as one smooth surface it is another ({nr})")
                     # SHMESH-11i: a face that cannot be re-made without losing area is left out (said, SHMESH-72)
                     if len(_FACE_FATE["out"]) + len(_FACE_FATE["out_path"]) >= FACE_OUT_MAX:
                         raise ValueError(f"gmsh stopped on {len(_FACE_FATE['out']) + len(_FACE_FATE['out_path']) + 1} "
@@ -6652,6 +7064,11 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             rows[k_l]["size_mm"] = float(rows[k_l]["size_mm"]) * LADDER_SIZE[rung]
             if "curve_mm" in rows[k_l]:
                 rows[k_l]["curve_mm"] = float(rows[k_l]["curve_mm"]) * LADDER_SIZE[rung]
+        asked_ = _fate_spot(f_l).get("size_mm")
+        if asked_:
+            rows[k_l]["size_mm"] = float(asked_)
+            if "curve_mm" in rows[k_l]:
+                rows[k_l]["curve_mm"] = float(asked_)
     finest = (sizing or {}).get("floor_mm")
     growth = float((sizing or {}).get("growth") or plan_rules.GROWTH)
     if planned > PLANNED_MAX:
@@ -6693,8 +7110,10 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
         if ALGO_SWITCH is not None:
             gmsh.option.setNumber("Mesh.AlgorithmSwitchOnFailure", ALGO_SWITCH)
         gmsh.model.add("shell")
-        gmsh.model.occ.importShapes(str(brep), highestDimOnly=False)
-        gmsh.model.occ.synchronize()
+        # SHMESH-mh1: edges far under the floor (microns: a boss skin's trace on a tube's mid-face) merged as read -
+        # gmsh's boundary recovery loops on them until the face is given up; measured, self-checked, said
+        from meshpipeline.engines.gmsh import shell_edges as SE
+        short_merged = SE.read(gmsh, Path(brep), size_floor / mm, under=float(_FACE_FATE.get("merge_mm") or 0.0) / mm)
         surfaces = [t for _d, t in gmsh.model.getEntities(2)]
         t_whole = time.monotonic()
         if whole_clean:
@@ -6707,6 +7126,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             if not SQQ.IN_MODEL and _not_sewn(gmsh):
                 raise _WholeRefused({"why": {"faces touch without sharing an edge (not sewn)": 1}})
         if len(surfaces) != len(facts):
+            _face_unread(gmsh, surfaces, facts, owners, Path(brep))
             raise ValueError(f"gmsh read {len(surfaces)} faces of the mid-surface's {len(facts)}")
         # each gmsh surface to its sewn face, by centroid and area (never by trusting the order); faces alike in
         # both (a cone's apex slivers of 1e-6 mm2, all at one point) go in order, each sewn face once
@@ -7015,8 +7435,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             except Exception as exc_c:  # noqa: BLE001 - a cut ring never costs the mesh
                 cut_rings, cut_why = [], {f"failed ({type(exc_c).__name__})": 1}
             kinds_c: dict[str, int] = {}
-            for x in cut_rings:
-                kinds_c[str(x["kind"])] = kinds_c.get(str(x["kind"]), 0) + 1
+            for ring_c in cut_rings:
+                kinds_c[str(ring_c["kind"])] = kinds_c.get(str(ring_c["kind"]), 0) + 1
             _CUT_WHY[0] = {"made": len(cut_rings), "kinds": kinds_c, "why": dict(cut_why),
                            "nodes": [int(sum(x["counts"][c] for c in x["hole"])) for x in cut_rings]}
         washer_holes = {c for w in rings for c in w.hole_after} | block_holes
@@ -7186,7 +7606,8 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                 hi_e = (sizing or {}).get("high_mm")
                 lo_e = (sizing or {}).get("low_mm")
                 stop_f = {w.box for w in rings if w.box} | annuli
-                ring_c = {c for w in rings for c in (w.ring_parts or ([w.ring] if w.ring else []))}
+                # (ring_curves, not ring_c: that name holds a dict of counts further down this function)
+                ring_curves = {c for w in rings for c in (w.ring_parts or ([w.ring] if w.ring else []))}
 
                 def ok_len(ln: float, n_: int, x: int | None = None) -> bool:
                     """Inside the user's edges, and (SHMESH-51o48) no coarser than the size the rules gave the faces
@@ -7203,7 +7624,7 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
                 # (a planned count - map_faces' or a block's preset - is not set until its cell is a grid: only the grids'
                 # own curves, the rings', the curves 51c / 51o39 / 51o44 / 51o46 set, are held)
-                held_c = in_grid | ring_c | evened_curves | (set(box_wish_long) & set(known) - set(_grid_counts))
+                held_c = in_grid | ring_curves | evened_curves | (set(box_wish_long) & set(known) - set(_grid_counts))
 
                 def held(x: int) -> bool:
                     """SHMESH-51o47: whether a curve's count is set for the mesh - a grid's, a ring's, a box's, or one
@@ -7219,14 +7640,14 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
 
                 def mover(sd: list[int]):
                     """('free', pieces) / ('band', chain) / None: what on this side may take a new count."""
-                    free_s = [x for x in sd if not held(x) and x not in in_grid and x not in ring_c and alone(x)
+                    free_s = [x for x in sd if not held(x) and x not in in_grid and x not in ring_curves and alone(x)
                               and not any(int(f) in stop_f for f in gmsh.model.getAdjacencies(1, x)[0])]
                     if free_s and all(held(x) or x in free_s for x in sd):
                         return "free", free_s
-                    if len(sd) == 1 and sd[0] in known and sd[0] in in_grid and sd[0] not in ring_c \
+                    if len(sd) == 1 and sd[0] in known and sd[0] in in_grid and sd[0] not in ring_curves \
                             and sd[0] not in box_wish:
                         ch = _band_chain(gmsh, sd[0], grids, stop_f)
-                        if ch and not any(x in ring_c or x in box_wish or not alone(x) for x in ch):
+                        if ch and not any(x in ring_curves or x in box_wish or not alone(x) for x in ch):
                             return "band", ch
                     return None
 
@@ -7493,9 +7914,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             # SHMESH-173: a fanned ligament end's cut holds the strip's rows across it (the straight cut's count): the
             # strip takes it through (as a cut ring's count), the field meets it node to node
             fan_k = {c: k for c, k in SF.fan_counts(gmsh, lig_fans).items() if c not in cut_counts}
-            for c, k in fan_k.items():
-                cut_counts[int(c)] = int(k)
-                gmsh.model.mesh.setTransfiniteCurve(int(c), int(k) + 1)
+            for fc, fk in fan_k.items():
+                cut_counts[int(fc)] = int(fk)
+                gmsh.model.mesh.setTransfiniteCurve(int(fc), int(fk) + 1)
             washer_curves = set(washer_curves) | set(fan_k)
             if _LIG_WHY[0]:
                 _LIG_WHY[0]["fan_cuts_held"] = len(fan_k)
@@ -7572,14 +7993,20 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
             if rung in LADDER_ALGO and t in tag_of:
                 # SHMESH-71: another 2D algorithm for a face that held gmsh past the watchdog
                 gmsh.model.mesh.setAlgorithm(2, t, LADDER_ALGO[rung])
+        for t, k_ in tag_of.items():
+            by_ = _fate_spot(facts[k_]).get("mesher") if _FACE_FATE.get("spot") else None
+            if by_:
+                gmsh.model.mesh.setAlgorithm(2, t, SPOT.MESHERS[by_])
         if HOLE_COUNT_FREE and kind != "triangles" and structure not in ("free", "no_washers"):
             # SHMESH-119: a round hole the washer step left without a ring keeps the hole rule's count round it
             holes_counted = _hole_counts(gmsh, tag_of, rows, mm, (sizing or {}).get("low_mm"), even=in_model,
                                          curves_out=held_counts,
                                          skip={int(c) for cs_h in edge_sized.values() for c in cs_h})
         _watch_tags(tag_of, facts, {t: float(facts[k]["area"]) * mm * mm / float(rows[k]["size_mm"]) ** 2
-                                    for t, k in tag_of.items() if float(rows[k].get("size_mm") or 0) > 0})
+                                    for t, k in tag_of.items() if float(rows[k].get("size_mm") or 0) > 0},
+                    owners=owners, brep=Path(brep))
         _generate(gmsh, tag_of)
+        _none_empty(gmsh, tag_of, facts, rows, owners, mm)
         if clean_faces:
             # SHMESH-110: the free faces meshed again as quasi-structured quads, each kept only where cleaner
             clean_sizes = {t: float(rows[tag_of[t]]["size_mm"]) / mm for t in clean_faces}
@@ -7658,7 +8085,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                     low_w = (sizing or {}).get("low_mm")
                     # SHMESH-139b: the first mesh's median edge, made at the size typed, for the clean layout's check
                     typed_g = (sizing or {}).get("global_mm") if SIZE_HOLDS else None
-                    first_med = _face_medians(gmsh, clean_faces) if typed_g is not None else {}
+                    # (SHMESH-mh3: measured whatever was typed - the coarse side is checked on every part)
+                    first_all = _face_medians(gmsh, clean_faces) if SIZE_RISE_X else {}
+                    first_med = (first_all or _face_medians(gmsh, clean_faces)) if typed_g is not None else {}
                     slot_ann = {int(x["annulus"]) for x in slot_rings}
                     # (the rims' and narrow ends' first-mesh counts are soft: a strip's own rows win there)
                     # (SHMESH-179: a strip's pieces beside its holes' boxes are mapped by the cut step: kept out of the plan)
@@ -7774,6 +8203,20 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                                                            "share": round(share_f, 3), "faces": [
                                                                [int(t), round(first_med[t][0] * mm, 3),
                                                                 round(clean_med[t][0] * mm, 3)] for t in fine_f]}})
+                if first_all:
+                    # SHMESH-mh3: the clean layout never comes out far coarser than the first mesh (the plan's sizes)
+                    rise_med = _face_medians(gmsh, clean_faces)
+                    share_r, coarse_r = _size_rise(gmsh, first_all, rise_med)
+                    if share_r > SIZE_RISE_AREA:
+                        logger.info("shell mesh: the clean layout made %d face(s) over %gx the first mesh's edge, %.0f%% "
+                                    "of the area: today's mesh kept (SHMESH-mh3)", len(coarse_r), SIZE_RISE_X,
+                                    100 * share_r)
+                        raise _WholeRefused({"why": {"the clean layout came out far coarser than the first mesh: "
+                                                     "today's mesh kept": 1},
+                                             "size_rise": {"rule": "SHMESH-mh3", "area_share": round(share_r, 3),
+                                                           "faces": [[int(t), round(first_all[t][0] * mm, 3),
+                                                                      round(rise_med[t][0] * mm, 3)]
+                                                                     for t in coarse_r]}})
             elif SQQ.REGION:
                 low_c = (sizing or {}).get("low_mm")
                 high_c = (sizing or {}).get("high_mm")
@@ -8698,9 +9141,9 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
                                               (T, t_face, shell_quality.tria_measures, shell_quality._tria_past)):
             if not len(els):
                 continue
-            fk = np.asarray(faces_, dtype=np.int64)
+            face_keys = np.asarray(faces_, dtype=np.int64)      # (fk is an int count elsewhere here)
             for kp in judged - hurt_p:
-                mine = els[fk == kp]
+                mine = els[face_keys == kp]
                 if not len(mine):
                     continue
                 longest = np.linalg.norm(xyz[mine] - xyz[np.roll(mine, -1, axis=1)], axis=2).max()
@@ -9319,6 +9762,10 @@ def _mesh_once_core(brep: Path, record: dict, owners: list[str], mm: float, log:
     if stepped:
         mesh.notes.append("Faces that held gmsh's surface mesher too long were meshed another way: "
                           + ", ".join(f"{n_} by {r_}" for r_, n_ in stepped.items()) + " (SHMESH-71).")
+    if short_merged:
+        quality["short_edges_merged"] = {"edges": int(short_merged["edges"]),
+                                         "cut_off_mm": float(short_merged["cut_off"]) * mm}
+        mesh.notes.append(SE.WORDS.format(n=int(short_merged["edges"]), mm=float(short_merged["cut_off"]) * mm))
     if slivers:
         mesh.notes.append(f"{slivers} sewn face(s) under a fifth of the floor across (CAD slivers) carry no "
                           "elements (SHMESH-12).")
@@ -11843,7 +12290,7 @@ def mesh_run(out_dir: Path | str, *, mm_per_unit: float = 1.0, target: dict | No
     except (ValueError, EOFError) as exc:
         # SHMESH-11e: the closed faces cut at their seams (SHMESH-11) and the mesh failed - meshed again with the
         # closed faces whole, once, where the failure came fast (the run's clock still holds the second try)
-        if isinstance(exc, _PastLimit) or not (WHOLE_RETRY and SPLIT_CLOSED
+        if isinstance(exc, _PastLimit) or SPOT.GAVE_UP in str(exc) or not (WHOLE_RETRY and SPLIT_CLOSED
                                                and time.monotonic() - t_first < WHOLE_RETRY_S):
             # (SHMESH-21h: a stop by the clock is no failure of the cut faces - never a whole second mesh)
             raise

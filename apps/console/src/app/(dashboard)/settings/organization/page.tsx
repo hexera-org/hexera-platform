@@ -13,11 +13,15 @@ type OrganizationView = {
 };
 
 export default async function OrganizationPage() {
-  const ownerId = ownerIdFromSession(await auth());
-  if (!ownerId) {
+  const session = await auth();
+  const ownerId = ownerIdFromSession(session);
+  if (!session || !ownerId) {
     redirect(SIGN_IN_GATE);
   }
-  const view = await consoleFetch<OrganizationView>("organization", ownerId);
+  if (!session.emailVerified) {
+    redirect("/verify-email");
+  }
+  const view = await consoleFetch<OrganizationView>("organization", session);
   // The route degrades to an owner-derived view (no organisation) rather than erroring, and an
   // organisation nobody named at sign-up is named after its owner's email: neither has a name to
   // show, so the page says "your organisation" instead of presenting an email as one. The internal

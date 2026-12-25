@@ -379,17 +379,17 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
         # whole mesh (engines/model_build.read_bodies, NOTE-spec1). With neither, the bricks are sized from the part
         # when the run starts (its widest plate), not by the tetrahedral plan: that plan's default is not shown
         held = brief.get("model_sizes")
-        mine = sorted(v for v in (_mm(s) for s in (held.values() if isinstance(held, dict) else ())) if v)
+        held_mm = sorted(v for v in (_mm(s) for s in (held.values() if isinstance(held, dict) else ())) if v)
         typed = isinstance(facts, dict) and "sizes" in set(facts.get("from_you") or ())
         # NOTE-spec27 (dev, 11 Dec: "hex mesh, 2 mm" showed "Base size 2 mm: from you" on 3 parts of 7): the size
         # typed for the whole mesh is read from the notes' own reading (the checklist's asks), which is there as soon
         # as the words are read - the costing that carried it lands later, or not at all on a brick part
         asked = _whole_ask_mm(part_matches)
-        if mine:
-            out["base_size_mm"] = mine[-1]
+        if held_mm:
+            out["base_size_mm"] = held_mm[-1]
             out["base_size_why"] = "from you"
-            if mine[0] < mine[-1]:
-                out["finest_size_mm"] = mine[0]
+            if held_mm[0] < held_mm[-1]:
+                out["finest_size_mm"] = held_mm[0]
         elif asked:
             out["base_size_mm"] = asked
             out["base_size_why"] = "from you"

@@ -384,6 +384,10 @@ async def node_executor(state: PipelineState) -> dict:
     the run's state first, so this judgement and every route after it read the run as the route it went to."""
     from meshpipeline.pipeline import opus_run
     handed = opus_run.handoff_patch(state)
+    # THE OPENINGS OPUS PUT THE RUN ON (engines/openings_set): the gates, the review and the result read those
+    from meshpipeline.engines import openings_set
+    if (opened := openings_set.read(str(state.get("openfoam_workspace") or ""))) is not None:
+        handed = {**handed, "intake_patches": opened}
     out = await _judge({**state, **handed} if handed else state)
     return {**handed, **out} if handed else out
 
@@ -720,8 +724,11 @@ async def _judge(state: PipelineState) -> dict:
             # THE REFUSED CHECK, ONCE. A sound mesh kept deliverable (LAD-cfd-8) carries what the check measured in the
             # user's words - the sentence its delivery is told with ("The 10-layer boundary-layer stack stands on 26%
             # of the wall ...") - so the review row says the number, not only what the check proves
+            # (on Opus's run the measured words alone: a last resort's ladder clause names engines that never ran)
+            from meshpipeline.pipeline.engine_fallback import MEASURED_WORDS as _MW
+            _rd = _refused_deliverable or {}
             await _pub.acheck(_proves.get(_gate_key, _gate_key), ok=False,
-                              detail=str((_refused_deliverable or {}).get("words") or ""))
+                              detail=str((_owned and _rd.get(_MW)) or _rd.get("words") or ""))
         if executor_success:
             # WHAT THE MEASUREMENT SAYS, on the run's live line: the executor's own record of the
             # mesh (the manifest's quality, or quality.json beside an FEA mesh), in plain words
@@ -892,12 +899,12 @@ async def _judge(state: PipelineState) -> dict:
                     # ON OPUS'S RUN the refusal goes back to Opus as measured (graph.node_engineer_refused) and Opus
                     # writes the words; a kept route keeps the check's own sentence
                     from meshpipeline.pipeline import opus_run as _opus_run
-                    _said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
-                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _said}
+                    _ts_said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
+                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _ts_said}
                     contract_failed = True
-                    executor_output += f"\n[TRUE_SIZE] {_said}"
+                    executor_output += f"\n[TRUE_SIZE] {_ts_said}"
                     logger.warning("Executor: true-size check REJECTED mesh (%s) - job_id=%s - %s", _tsv.status,
-                                   job_id, _said)
+                                   job_id, _ts_said)
                 if _tsv.wrong or _tsv.status == "match":
                     # ONE publication site for the size check, said whichever way it went (unmeasured: not said)
                     await _pub.acheck("The mesh is the size of your part", ok=not _tsv.wrong)
@@ -996,10 +1003,16 @@ async def _judge(state: PipelineState) -> dict:
     # Wave 5 B (pipeline R1): ON OPUS'S RUN A CHECK'S CONCERN KEEPS ITS MEASURED WORDS ONLY - its fixed `way_on` ("ask
     # for finer cells in your notes", "check the opening on the geometry stage and run again") names steps of the older
     # routes; the user's next words go to Opus, which says the way on itself (fea_engineer.NEXT_STEP, its card).
+    # Wave 12 B (pipeline_runtime D2): and a last-resort concern says only what was measured - its ladder clause ("No
+    # engine built a closer one") claims a comparison of engines that never ran on Opus's run (no ladder runs there)
+    from meshpipeline.pipeline import engine_fallback as _lad_words
     _drop = ("also", "way_on") if _owned else ("also",)
 
     def _said(c: dict) -> dict:
-        return {k: v for k, v in c.items() if k not in _drop}
+        out = {k: v for k, v in c.items() if k not in _drop and k != _lad_words.MEASURED_WORDS}
+        if _owned and c.get(_lad_words.MEASURED_WORDS):
+            out["words"] = str(c[_lad_words.MEASURED_WORDS])
+        return out
 
     _engineer_kept = False
     _to_opus = _owned and _opus.attempts_left(state)

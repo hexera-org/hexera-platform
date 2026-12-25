@@ -70,7 +70,13 @@
 #input-bar>.box-about,#app.wb #input-bar>.box-about{display:flex;justify-content:center;margin-bottom:8px}
 #input-bar>.box-about[hidden]{display:none}
 /* the part read's progress (shell/reading_line.js): the Working line's look (.ag-steps), just above the box */
-#input-bar>.box-reading{order:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#input-bar>.box-reading{order:2;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.box-reading>.br-words{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.box-reading>.br-stop{flex:none;padding:0;border:0;background:none;font:inherit;color:var(--text-muted);cursor:pointer;
+  text-decoration:underline;text-underline-offset:2px}
+.box-reading>.br-stop:hover:not(:disabled){color:var(--text)}
+.box-reading>.br-stop:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:3px}
+.box-reading>.br-stop:disabled{opacity:.5;cursor:default}
 #app .box-chip-about{height:22px;padding:0 2px 0 8px;font:500 11.5px/22px var(--sans);letter-spacing:0;
   color:var(--text-muted);border-radius:6px;background:var(--hover)}
 

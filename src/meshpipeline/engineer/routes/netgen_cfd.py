@@ -4,11 +4,13 @@
 # Collaborates with: engineer/routes/passage_cfd.py (the build, the job, the measure), engines/netgen/plan.py, engines/netgen/runner.py (the native run), engines/netgen/staging.py (the staged fluid).
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer.routes.foam_cfd import _mm, _rows, _whole_wall
 from meshpipeline.engineer.routes.passage_cfd import PassageCfd
+from meshpipeline.engineer.surface_fix import NETGEN
 
 
 class NetgenCfd(PassageCfd):
@@ -19,6 +21,40 @@ class NetgenCfd(PassageCfd):
     makes = "Netgen: tetrahedra sized from each passage's own width, prism layers on the wall"
     staged_record = "netgen_staging.json"
     staged_dirs = ("_internal_stls",)
+    skin = "fluid_boundary.stl"
+    fixer = NETGEN
+
+    def cell_mm(self, case: Path) -> float | None:
+        from meshpipeline.engines.netgen import plan as P
+        try:
+            return float(json.loads((case / P.SPEC_FILE).read_text())["h_narrow_m"]) * P.EDGE_PER_H * 1e3
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def fix(self, run_dir, case, controls, got, applied, notes) -> None:
+        """Opus's fix "cells": Netgen's own size points, brought down round the places (and one put at each of them)."""
+        import numpy as np
+
+        from meshpipeline.engineer.surface_fix import cell_spheres
+        from meshpipeline.engines.netgen import plan as P
+        f = case / P.SIZE_FILE
+        for c in controls:
+            if c.get("how") != "cells":
+                continue
+            balls, size = cell_spheres(run_dir, c)
+            rows = np.array([[float(v) for v in ln.split()] for ln in f.read_text().splitlines()[1:-1]]).reshape(-1, 4)
+            h, near = size * 1e-3 / P.EDGE_PER_H, np.zeros(len(rows), dtype=bool)
+            for b in balls:
+                near |= np.linalg.norm(rows[:, :3] - np.array(b[:3]) * 1e-3, axis=1) <= b[3] * 1e-3
+            rows[near, 3] = h
+            rows = np.vstack([rows, [[*(v * 1e-3 for v in b[:3]), h] for b in balls]])
+            f.write_text(f"{len(rows)}\n" + "".join(" ".join(f"{v:.10g}" for v in r) + "\n" for r in rows) + "0\n")
+            spec = json.loads((case / P.SPEC_FILE).read_text())
+            spec["min_edge"] = min(float(spec["min_edge"]), h * P.MIN_EDGE_SHARE)
+            (case / P.SPEC_FILE).write_text(json.dumps(spec, indent=1, default=float))
+            _rows(applied, c, True, f"cells of {size:.3g} mm at {len(balls)} place(s), {int(near.sum())} of Netgen's own "
+                                    "size points brought to it; the rest grades from there")
+        super().fix(run_dir, case, controls, got, applied, notes)
 
     def defaults(self, scene) -> dict[str, Any]:
         from meshpipeline.engines.netgen import plan as P

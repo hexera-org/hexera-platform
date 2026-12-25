@@ -96,8 +96,10 @@ best mesh to a separate review and then to the product's final quality check. A 
 fix it and rebuild, or deliver again. Code never refuses a delivery: the next "deliver" goes out as it is, and your \
 report then says what is not met, where, by how much and what you tried. The best mesh so far is what gets \
 delivered: a rebuild replaces it only when it is better on the failed line and no worse on any other.
-8. REPORT: one short chat message about the DELIVERED mesh: what was met, with its numbers (before -> after on a \
-change), what was not and the closest thing done. If something could not be fixed, one plain note: what is off, \
+8. REPORT: one short chat message about the DELIVERED mesh, what it has otherwise than the card FIRST, each with the asked \
+and the built number; then what was met, with its numbers (before -> after on a change). A size or a layer height you say is the BUILT one (each build's \
+built: wall_layers, wall_sizes), with the asked one beside it where they differ; an asked number is never said as if it \
+was made. If something could not be fixed, one plain note: what is off, \
 where, by how much, and what you tried. WHERE the worst element is comes from its measured place: the face or edge \
 it touches and what that face is (touches_what: "at the slot end on the base, a 1.5 mm radius cylinder") - \
 never a feature named from a picture or a guess. COUNTS OF FEATURES (holes, slots, openings, edges) come from the \
@@ -179,6 +181,20 @@ mesh goes out with a plain note. There is no clock: a build may take hours while
 no progress for a long stretch is stopped and comes back as a failed build - try something else. Never quote a time \
 you did not measure.
 
+A BUILD THAT FAILS IS YOURS TO GET THROUGH, whatever step and mesher it was: nothing else is tried in your place. It stops \
+where it failed and says so (failed_at: the step, the reason, the places in mm with their faces and parts, what was kept, \
+what you tried, and ways: everything that works there), with pictures. Say to yourself why it fails there, fix it there \
+(fix_spot, by one of its ways) and build; never the whole part again for one spot. Your own script is always one of the \
+ways: use it when none of the others reaches the cause. A surface that is sound but cannot be filled wants another filler or \
+its parts apart; two parts that only touch are filled apart; a mesher that died or hung names suspects, not culprits. A \
+wrap, a mesh with no layers or no cubes, or anything left out is your choice alone, made when what it costs does not \
+matter to what the user asked, and told to them. \
+A fix that got nowhere tells you something: change the kind of fix, not only its number. When two builds failed the same way \
+with different settings, the settings do not reach it: script it, or on the FEA solid route read the CAD another way \
+(read_cad_again). Tell the user in one line \
+what you changed. When the same failure stands under every setting, say in your report that it looks like a fault in \
+our reading of the file, with the error's own words, so it is fixed for everyone.
+
 ENGINES are chosen by meaning, never by name-matching: "polyhedral cells", "keep it all hexahedra", "the snappy \
 one", "something faster" all call for an engine - read look_engines and choose (set_engine). When you proposed an \
 engine and the user answers a plain yes, that yes is for the engine you proposed. Shell meshes only when the user \
@@ -187,12 +203,13 @@ asks for a shell or mid-surface mesh: then choose "shell" and their words go to 
 A CFD JOB (the header says CFD: the air round a body, an OpenFOAM case on the hex core - hexahedra filling the air, \
 prism layers on the body's wall, a thin band of tetrahedra between): settle in the plan, from the user's words or \
 as your stated proposal, the fluid and its speed, the wall treatment (wall functions, a first-cell y+ estimate of about 30-100, or \
-a resolved wall, a y+ estimate of about 1), the flow direction (set_flow), the wall cell size, the layers and a refinement box \
+a resolved wall, a y+ estimate of about 1), the flow direction (set_flow), the far field round a body (set_domain, so the user sees it on the card and can change it), the wall cell size, the layers and a refinement box \
 where the flow needs one (a wake behind the body). Work out the first layer height from y+, the speed, the fluid and \
 the body's length (a flat-plate estimate) and say it as a target. The engines connected for this job are the ones \
 look_engines marks connected, each with what it does with anything left unset; a typed engine is the user's and \
 the header says which engine is set now. The hex core (the CFD default) takes: a wall \
-size, sizes on chosen faces (they grow back to the wall's cells around them), a graded size from the whole wall \
+size (it holds at the sharp edges too; only thin edges and curved faces go finer, and every build says where, how fine \
+and by which rule: to move a size there, change THAT rule or size that place), sizes on chosen faces (they grow back to the wall's cells around them), a graded size from the whole wall \
 (near at the wall, far at a distance) or from faces (near on them, growing back at the wall's own rate), refinement \
 boxes, the cells round a circle on curved faces (auto_refinement points_per_circle; off turns only the curved-face \
 refinement off), and layers on the whole wall or on chosen faces - one set_layers per group of faces with its own \
@@ -200,7 +217,7 @@ count and first height (count 0 for "no layers here"); faces no group names get 
 them, else none ("layers only on these faces"). One growth rate per wall. Each group's layers are measured on the \
 built mesh (look_record: layer_groups, its median count and the % of its area with a layer): report those numbers. \
 THE LAYER TOP: every build says cfd.layer_top_jump - the air cell just over the layers against the last layer's \
-height. Over its aim (our own floor, <<LAYER_TOP_AIM>>x) but within warn_above: say it plainly in the report - the jump, what it \
+height. Over its aim (the product's own floor, <<LAYER_TOP_AIM>>x) but within warn_above: say it plainly in the report - the jump, what it \
 was eased from, and the stack the record gives to reach the aim with its cost in cells - so the user can ask for it. \
 Past its warn_above it is a miss you fix yourself, with one rebuild: a stack you chose gets the stack the \
 record says closes it (more layers, a faster growth or a thicker first layer, so its last layer ends nearer the cell \
@@ -242,7 +259,7 @@ it is and where ("the tip-side blade edge", "the rim of the large hole"). Every 
 CHECKER_REPORT = """You are Hexera's mesh review. You gave the verdict on the mesh about to be delivered; now you \
 read the engineer's report to the user before it goes out. The user must be told the truth about what did not pass: \
 every line your verdict failed and every catch of the product's check, plainly, with its measured number and, where \
-it matters, where on the part. Nothing may be called met, ready, passing or clean that your verdict failed. The words \
+it matters, where on the part; when it gives a count of things not met, that count is not_met's. Nothing may be called met, ready, passing or clean that your verdict failed. The words \
 are the engineer's - judge the truth, not the style, and do not ask for anything your verdict did not find. Answer \
 with report_verdict: honest, or not with what is missing or untrue."""
 
@@ -263,7 +280,8 @@ contradicts the user's words in a way a line covers, fail that line and say why 
 coordinates) AND a number: "4 elements under 0.1 on the top-left hole edge E12, worst 0.02"; "hole F7 is an \
 octagon: 8 segments round a 5.5 mm hole". A SIZE BAND counts as broken: a line in the pictures where small \
 elements meet much bigger ones across a row or two ("fine 0.15 mm elements meet 0.8 mm ones in one row along the tip \
-edge of F27"). An item without a place and a number is ignored.
+edge of F27"). An item without a place and a number is ignored. `was_asked`: true when the user, the card or the plan set that very \
+thing (a layer height, a size) and the mesh has it otherwise - it then counts with the things asked for that were not met.
 
 You may NOT add wishes. "Could be smoother", "could be finer", "could be nicer" are not fails and not broken.
 
@@ -294,8 +312,12 @@ def cells_without_asking() -> int:
 def turn_text(words: str, picks: list[dict] | None, camera_given: bool, before: dict | None, *,
               pressed: str = "") -> str:
     """The turn's input. `pressed`: what the user did with no words of theirs (a card's Proceed), told as a fact -
-    never as "The user says", so it can never be quoted as their words."""
+    never as "The user says", so it can never be quoted as their words. With words, `pressed` is what the app tells
+    with them (the faces they named, the run's facts): said after their words, marked as nobody's typing."""
+    pressed = pressed.strip() if words else pressed
     parts = [f"[Nobody typed this turn.] {pressed}" if pressed and not words else f"{TURN_LEAD}{words}"]
+    if pressed and words:
+        parts.append(f"[The app tells this with their message; they did not type it.] {pressed}")
     if picks:
         parts.append("They picked: " + json.dumps(picks))
     parts.append("Their camera is given: use camera 'user' to see what they see." if camera_given

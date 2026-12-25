@@ -5,9 +5,9 @@
 
 # WHY AN ISSUE AND NOT A RED MAIN. An advisory published against a pin lands on nobody's commit: on
 # main it used to fail the dependency audit, the gate, and therefore every deploy until somebody
-# moved the pin (15 runs, the longest stretch Nov 14-19). On a pull request it still blocks - that
-# is where a change can introduce one. On main it is reported here instead, so it is seen and owned
-# without stopping a deploy that did not cause it.
+# moved the pin (15 runs, the longest stretch Nov 14-19). Since 2026-12-22 it does not block a pull
+# request either: an advisory with no upstream fix (#616) otherwise fails every one of them. It is
+# reported here instead, so it is seen and owned without stopping work that did not cause it.
 from __future__ import annotations
 
 import json
@@ -34,7 +34,7 @@ def body(rows: list[dict], *, sha: str, run_url: str) -> str:
         f"The dependency audit of `main` at `{sha[:12]}` found **{len(rows)}** known "
         f"{'vulnerability' if len(rows) == 1 else 'vulnerabilities'} ([run]({run_url})).",
         "",
-        "On `main` this is a warning and does not block the deploy; on a pull request the audit still fails.",
+        "This is a warning: it blocks neither the deploy nor a pull request, and nothing here is ignored.",
         "Move the pin in `requirements/` (and `requirements/constraints.txt`) to a fixed version, then close this issue.",
         "",
         "| Package | Installed | Advisory | Also known as | Fixed in |",

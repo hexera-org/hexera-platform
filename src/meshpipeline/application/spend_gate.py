@@ -52,8 +52,11 @@ def paying_plan(organization) -> str:
     return plan if status in PAYING_STATUSES else ""
 
 
-async def admit(db: AsyncSession, *, owner_id: str, organization_id: str) -> str:
-    """Refuse a job this tenant cannot pay for; otherwise return the plan whose limits apply."""
+async def admit(db: AsyncSession, *, owner_id: str, organization_id: str, runs: int = 1) -> str:
+    """Refuse a job this tenant cannot pay for; otherwise return the plan whose limits apply.
+
+    `runs`: how many runs this one admission starts at once (a study round or a mesh family starts
+    several builds on one Proceed); the balance must cover the base charge of every one of them."""
     organization = await _organization(db, organization_id)
     if organization is None:
         # A SIGNED-UP PERSON WITH NO ORGANISATION IS WAITING ON EMAIL VERIFICATION (0019): the
@@ -93,7 +96,7 @@ async def admit(db: AsyncSession, *, owner_id: str, organization_id: str) -> str
     per_job = max(polcfg.JOB_BASE_CREDITS, 1)
     running = await job_repo.count_active_for_organization(db, organization.id)
     balance = await credit_service.balance(db, organization_id=organization.id)
-    if balance - running * per_job >= per_job:
+    if balance - running * per_job >= max(int(runs), 1) * per_job:
         return ""
 
     log.info("refused a job for organisation %s: balance %s does not cover a run",

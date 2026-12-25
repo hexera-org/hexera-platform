@@ -8,6 +8,7 @@ ACCEPTED keep our minimum, and a wall resolved because they do not fit is the as
 from __future__ import annotations
 
 import pytest
+from tests.unit.engines.stored_conditions import stored
 from tests.unit.engines.test_cfd_wall_treatment import OK_INTERNAL, PATCHES, SHM, _num
 from tests.unit.engines.test_layer_census import _write_column_mesh
 
@@ -21,7 +22,7 @@ def _ask(*, typed: bool, engine: str = "snappy") -> CR.Ask:
     """Water at 20 C, 1 m/s through a part, wall functions: chosen by the user (`typed`) or the proposal accepted."""
     lead = f" {FC.ACCEPTED_LEAD} the fluid, its speed" + ("." if typed else ", the wall treatment.")
     text = ("Internal flow through the part, confirmed by the user on the geometry stage. "
-            + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=typed) + lead)
+            + stored("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=typed) + lead)
     sec = CR.with_conditions(MR.section("none"), {"request_txt": text, "intake_patches": [],
                                                   "purpose": "internal_cfd"})
     return CR.Ask(MR.requirements_of(sec), engine)

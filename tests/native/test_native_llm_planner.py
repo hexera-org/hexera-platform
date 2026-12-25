@@ -20,6 +20,13 @@ import meshpipeline.settings.cad_repair as rcfg
 from meshpipeline.contracts import model_inference
 from meshpipeline.contracts.geometry_source import MaterializedGeometry
 
+#: Skipped whole: the v3 rules/LLM planner these drive is retired: nothing in src/ reads CAD_REPAIR_LLM_PLANNER any more - see #663.
+#: CAD_REPAIR_ENGINE="v3" is now only a legacy alias for "crs" (settings/cad_repair.py), and the five
+#: CAD_REPAIR_LLM_PLANNER* settings are declared in settings and in the inventory but read by no
+#: production module, so the node cannot play a model directive first however they are set. Either the
+#: capability comes back and these tests with it, or the settings should go too.
+pytestmark = pytest.mark.skip(reason="the v3 rules/LLM planner these drive is retired: nothing in src/ reads CAD_REPAIR_LLM_PLANNER any more - see #663")
+
 
 @pytest.fixture(autouse=True)
 def _opted_in(monkeypatch):

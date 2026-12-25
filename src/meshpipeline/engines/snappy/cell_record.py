@@ -190,15 +190,5 @@ def of_workspace(workspace) -> dict:
         return {}
 
 
-def words(rec: Mapping | None, *, top: int = 4) -> str:
-    """The record in one plain line: "3.3 M cells: wall layers 31%, near-wall band + feature edges 28%,
-    ..."."""
-    if not rec or not rec.get("rows"):
-        return ""
-    cells = float(rec.get("cells") or 0)
-    parts = [f"{r['purpose']} {100 * float(r.get('share') or 0):.0f}%" for r in list(rec["rows"])[:top]]
-    return f"{cells / 1e6:.2g} M cells: " + ", ".join(parts)
-
-
 __all__ = ["CORE", "GRADING", "LAYERS", "PLAN_FILE", "QUALITY_KEY", "entry", "levels_from_log",
-           "of_workspace", "read_plan", "record", "words", "write_plan"]
+           "of_workspace", "read_plan", "record", "write_plan"]

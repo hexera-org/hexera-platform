@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field
 
 import meshpipeline.settings.billing as billcfg
 import meshpipeline.settings.plans as plancfg
-from meshpipeline.api.security import org_dep, owner_dep
-from meshpipeline.application import billing_service
+from meshpipeline.api.security import org_dep, owner_dep, principal_dep
+from meshpipeline.application import account_service, billing_service
 from meshpipeline.contracts.billing import BillingUnavailable
+from meshpipeline.contracts.identity import Credential, Principal
 from meshpipeline.persistence.session import get_db
 
 router = APIRouter()
@@ -37,6 +38,32 @@ def _organization(organization_id: str) -> uuid.UUID:
         return uuid.UUID(organization_id)
     except ValueError:
         raise HTTPException(status_code=409, detail="this caller has no organisation to bill")
+
+
+#: THE ONE MEMBERSHIP ROLE THAT MAY SPEND OR CHANGE THE ORGANISATION'S BILLING (as for its repair settings)
+BILLING_ROLE = "owner"
+_KEY_CANNOT_BILL = ("API keys cannot change billing. Sign in to the console as the organisation's "
+                    "owner to change it.")
+_OWNER_ONLY = "Only the organisation's owner can change its billing."
+
+
+async def _require_billing_owner(db, principal: Principal, owner_id: str, organization: uuid.UUID,
+                                 *, any_member: bool = False) -> None:
+    # A CHECKOUT, A PLAN CHANGE AND THE PORTAL ALL ACT ON THE ORGANISATION'S CARD AND SUBSCRIPTION, so
+    # they are the organisation owner's, from a console session - never a key, never another member.
+    # Buying credits (`any_member`) is open to every member of the organisation, still from a console
+    # session (owner decision 2026-12-25).
+    if principal is None or principal.credential is Credential.api_key:
+        raise HTTPException(status_code=403, detail=_KEY_CANNOT_BILL)
+    view = await account_service.organization_view(db, owner_id=owner_id, organization_id=str(organization))
+    if view.organization is None:
+        # (the degraded view: this caller is not a member of the organisation named)
+        raise HTTPException(status_code=403, detail=_OWNER_ONLY)
+    role = next((m.role for m in view.members if m.email.lower() == owner_id.lower()), "")
+    if any_member and role:
+        return
+    if role != BILLING_ROLE:
+        raise HTTPException(status_code=403, detail=_OWNER_ONLY)
 
 
 @router.get("/plans")
@@ -102,9 +129,11 @@ async def start_checkout(body: CheckoutRequest,
                          # principal rather than the request body is the point - a body-supplied
                          # address would let a caller attach their organisation's billing to
                          # somebody else's inbox.
-                         owner_id: str = Depends(owner_dep)) -> dict:
+                         owner_id: str = Depends(owner_dep),
+                         principal: Principal = Depends(principal_dep)) -> dict:
     organization = _organization(organization_id)
     async with get_db() as db:
+        await _require_billing_owner(db, principal, owner_id, organization)
         try:
             url = await billing_service.start_checkout(
                 db, organization_id=organization, plan=body.plan, email=owner_id)
@@ -120,9 +149,11 @@ async def start_checkout(body: CheckoutRequest,
 @router.post("/credits/checkout")
 async def start_credit_checkout(body: CreditCheckoutRequest,
                                 organization_id: Annotated[str, Depends(org_dep)] = "",
-                                owner_id: str = Depends(owner_dep)) -> dict:
+                                owner_id: str = Depends(owner_dep),
+                                principal: Principal = Depends(principal_dep)) -> dict:
     organization = _organization(organization_id)
     async with get_db() as db:
+        await _require_billing_owner(db, principal, owner_id, organization, any_member=True)
         try:
             url = await billing_service.start_credit_checkout(
                 db, organization_id=organization, quantity=body.quantity, email=owner_id)
@@ -137,12 +168,14 @@ async def start_credit_checkout(body: CreditCheckoutRequest,
 async def switch_plan(body: CheckoutRequest,
                       organization_id: Annotated[str, Depends(org_dep)] = "",
                       # Present so the mutating-route fitness test sees a proven actor, as above.
-                      owner_id: str = Depends(owner_dep)) -> dict:
+                      owner_id: str = Depends(owner_dep),
+                      principal: Principal = Depends(principal_dep)) -> dict:
     # A SUBSCRIBER'S UPGRADE OR DOWNGRADE, in place. The provider's portal cannot switch a
     # subscription that carries both a flat and a metered item, and a second checkout would be a
     # second subscription - so this is the only way a tier changes after the first purchase.
     organization = _organization(organization_id)
     async with get_db() as db:
+        await _require_billing_owner(db, principal, owner_id, organization)
         try:
             url = await billing_service.change_plan(
                 db, organization_id=organization, plan=body.plan)
@@ -159,11 +192,13 @@ async def switch_plan(body: CheckoutRequest,
 async def open_portal(organization_id: Annotated[str, Depends(org_dep)] = "",
                       # Present for the same reason as above: this route acts for a caller who is
                       # already known, and the fitness test reads the dependency rather than
-                      # trusting the comment. The value itself is not needed here - the portal is
-                      # addressed by the organisation's customer id, not by the actor.
-                      owner_id: str = Depends(owner_dep)) -> dict:
+                      # trusting the comment. It is also whose role is checked: the portal is
+                      # addressed by the organisation's customer id, and only its owner opens it.
+                      owner_id: str = Depends(owner_dep),
+                      principal: Principal = Depends(principal_dep)) -> dict:
     organization = _organization(organization_id)
     async with get_db() as db:
+        await _require_billing_owner(db, principal, owner_id, organization)
         try:
             url = await billing_service.portal_url(db, organization_id=organization)
         except BillingUnavailable:

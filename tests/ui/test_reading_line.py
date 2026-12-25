@@ -35,10 +35,10 @@ _LINE = """(() => { const e = document.getElementById('box-reading'), box = docu
   if (!e) return null;
   const r = e.getBoundingClientRect(), b = box.getBoundingClientRect(), cs = getComputedStyle(e);
   const turn = document.querySelector('.ag-steps > summary');
-  return { text: e.textContent, inBar: e.parentElement.id === 'input-bar', inChat: !!e.closest('#cc, #stage'),
+  return { text: e.querySelector('.br-words').textContent, stop: e.querySelector('.br-stop').textContent, inBar: e.parentElement.id === 'input-bar', inChat: !!e.closest('#cc, #stage'),
            above: r.bottom <= b.top + 1 && b.top - r.bottom < 24, lines: Math.round(r.height / parseFloat(cs.lineHeight || 16)),
            font: cs.fontSize, colour: cs.color, faint: getComputedStyle(document.documentElement).getPropertyValue('--text-faint'),
-           title: e.title, count: document.querySelectorAll('#box-reading').length,
+           title: e.querySelector('.br-words').title, count: document.querySelectorAll('#box-reading').length,
            leftAligned: Math.abs(r.left - b.left) <= 1 }; })()"""
 
 
@@ -90,3 +90,42 @@ def test_the_read_says_its_step_above_the_chat_box_and_goes_when_done(live):
         assert_clean(live, "the reading line")
     finally:
         live.evaluate("(async () => (await import('/static/js/core/state.js')).set.sessionId('other'))()")
+
+
+def test_stop_quits_the_reading_and_an_upload_on_its_way(live):
+    """Areen, 22 Dec: "if it takes too long or something is broken now you can't quit it". Stop ends the reading on the
+    server and gives a new part's page - also when the check says nothing at all; while the file is still on its way it
+    frees the page at once, and that part's reading is stopped when the server has it."""
+    got = live.evaluate("""(async () => {
+      const json = (x, s = 200) => Promise.resolve(new Response(JSON.stringify(x), {status: s, headers: {'Content-Type': 'application/json'}}));
+      const real = window.fetch.bind(window), out = {stops: []};
+      let land, refuse = true;
+      window.fetch = (u, o) => {
+        const s = String(u);
+        if (s.endsWith('/check/stop')) { out.stops.push(s.split('/').at(-3)); return refuse ? json({detail: 'Please press Stop again.'}, 503) : json({ok: true}); }
+        if (s.includes('/upload/step-file')) return new Promise((r) => { land = () => json({session_id: 'late', step_filename: 'a.step'}).then(r); });
+        return real(u, o);
+      };
+      const R = await import('/static/js/shell/reading_line.js');
+      const st = await import('/static/js/core/state.js');
+      const c = await import('/static/js/shell/composer.js');
+      const line = () => { const e = document.getElementById('box-reading'); return e && e.querySelector('.br-words').textContent; };
+      const press = async () => { document.querySelector('#box-reading .br-stop').click(); await new Promise((r) => setTimeout(r, 250)); };
+      const wait = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 50)); };
+      st.set.sessionId(null);
+      const input = document.getElementById('step-file-input'), dt = new DataTransfer();
+      dt.items.add(new File(['x'], 'a.step')); input.disabled = false; input.files = dt.files;
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+      await wait(() => land);
+      out.up = line(); await press(); out.after = line();
+      refuse = false; land(); await wait(() => out.stops.length); out.late = [...out.stops]; out.sid = st.get.sessionId();
+      // being read, and the check says nothing: the line and its Stop stand; a refused stop is said, and can be pressed again
+      st.set.sessionId('stuck'); R.showPart({state: 'running', seconds: 700});
+      out.reading = line(); refuse = true; await press(); out.refused = line();
+      R.showPart(null); out.gone = line(); st.set.sessionId('other');
+      return out;
+    })()""", timeout=60)
+    assert got["up"] == "Uploading your part" and got["after"] is None, got
+    assert got["late"] == ["late"] and got["sid"] is None, got
+    assert got["reading"] == "Reading your part · 11 min" and got["stops"][-1] == "stuck", got
+    assert got["refused"] == "Please press Stop again." and got["gone"] is None, got

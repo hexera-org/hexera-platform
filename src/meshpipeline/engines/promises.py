@@ -49,7 +49,8 @@ def _same_words(a: Any, b: Any) -> bool:
     return bool(x) and bool(y) and (x in y or y in x)
 
 
-def _g(v: float) -> str:
+def _g(v: Any) -> str:
+    """A number as the requirements write it (`v` a number or its text: float() reads it)."""
     return MR._g(float(v))
 
 
@@ -568,7 +569,7 @@ def treatment_rows(spec: Mapping | None, rec: Mapping | None) -> list[dict]:
     for bid, want in said.items():
         name = _body_name(spec, bid, rec)
         have = got.get(bid, "")
-        row = {"id": f"treatment_{bid}", "field": "treatment", "body": bid, "rule": RULE_TREATMENT,
+        row: dict[str, Any] = {"id": f"treatment_{bid}", "field": "treatment", "body": bid, "rule": RULE_TREATMENT,
                # (the ask first: the line capitalises its first letter, never a part's own name - "mY_Panel")
                "asked": f"leave {name} out of the mesh" if want == "leave_out" else
                f"mesh {name} as {_KIND_WORDS.get(want, want)}"}
@@ -734,8 +735,9 @@ def model_size_rows(spec: Mapping | None, rec: Mapping | None, kept: Mapping | N
     for p in (kept or {}).get("promises") or []:
         if not isinstance(p, Mapping) or p.get("kind") != "size":
             continue
+        value: Any = p.get("value")   # (JSON: float() checked)
         try:
-            asked = float(p.get("value"))
+            asked = float(value)
         except (TypeError, ValueError):
             continue
         where = p.get("where") or {}

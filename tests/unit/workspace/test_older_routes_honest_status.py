@@ -165,7 +165,7 @@ def _run_worker(tmp_path, monkeypatch, *, unreviewed: bool, misses: list) -> dic
             self.t = {"builds": ["b1"], **({"unreviewed": {"said": "This mesh was not reviewed."}}
                                          if unreviewed else {})}
 
-        async def turn(self, words):
+        async def turn(self, words, pressed=""):
             return types.SimpleNamespace(delivered="b1", mesh_path=str(mesh))
 
         def save(self):

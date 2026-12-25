@@ -7,8 +7,9 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass, field
+from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.api import pagination
@@ -59,30 +60,18 @@ class _ParentIntake:
 
 
 def _parent_intake(parent_session, dispatch_payload) -> _ParentIntake:
-    """The parent's intake context: its session while the session is still linked to it, else
-    the parent's own dispatch payload - the exact set it was approved and run with.
-
-    The session is not the durable record of a run. Once a run has ended the conversation moves
-    on (agents/intake/message.py releases the link and a later run rewrites the columns), so a
-    dispute raised after that found no session and ran the child with no purpose, no patches
-    and no brief. The payload has carried all of them since dispatch.
-    """
-    if parent_session is not None:
-        return _ParentIntake(
-            session_id=str(parent_session.id),
-            review_brief_txt=str(parent_session.review_brief_txt or ""),
-            intake_patches=list(parent_session.intake_patches or []),
-            dimensionality=str(parent_session.dimensionality or ""),
-            purpose=str(parent_session.purpose or ""),
-            input_kind=str(parent_session.input_kind or ""))
+    """The parent's intake context: its own dispatch payload, the exact set it was approved and run with. The session is
+    read only for what the payload does not carry (a run whose payload retention cleared): it is not the record of a run,
+    and what it holds may be from an earlier plan or a later one."""
     payload = dict(dispatch_payload or {})
+
+    def of(key: str, empty: Any) -> Any:
+        got = payload[key] if key in payload else getattr(parent_session, key, None)
+        return got or empty
     return _ParentIntake(
-        session_id=str(payload.get("session_id") or ""),
-        review_brief_txt=str(payload.get("review_brief_txt") or ""),
-        intake_patches=list(payload.get("intake_patches") or []),
-        dimensionality=str(payload.get("dimensionality") or ""),
-        purpose=str(payload.get("purpose") or ""),
-        input_kind=str(payload.get("input_kind") or ""))
+        session_id=str(getattr(parent_session, "id", "") or payload.get("session_id") or ""),
+        review_brief_txt=str(of("review_brief_txt", "")), intake_patches=list(of("intake_patches", [])),
+        dimensionality=str(of("dimensionality", "")), purpose=str(of("purpose", "")), input_kind=str(of("input_kind", "")))
 
 
 async def _viewer_data_or_empty(job_id: uuid.UUID, owner_id: str, db=None, *,
@@ -102,7 +91,11 @@ async def _viewer_data_or_empty(job_id: uuid.UUID, owner_id: str, db=None, *,
 async def _viewer_data(job_id: uuid.UUID, owner_id: str, db=None, *,
                        organization_id: str = "") -> dict:
     import json as _json
+    return await _viewer_read(job_id, owner_id, _json.loads, db, organization_id=organization_id)
 
+
+async def _viewer_read(job_id: uuid.UUID, owner_id: str, read, db=None, *, organization_id: str = ""):
+    """What `read` makes of the job's stored viewer payload (its bytes), or the plain-word failure."""
     from meshpipeline.application.viewer_payload import VIEWER_LOGICAL_KEY
     from meshpipeline.contracts.object_storage import get_object_store
     from meshpipeline.persistence.repositories.artifact_repository import ArtifactRepository
@@ -134,7 +127,7 @@ async def _viewer_data(job_id: uuid.UUID, owner_id: str, db=None, *,
         logger.warning("viewer data unreadable for job %s: %s", job_id, type(exc).__name__)
         raise HTTPException(503, "Viewer data is temporarily unavailable") from exc
     try:
-        return _json.loads(raw)
+        return await asyncio.to_thread(read, raw)
     except MemoryError as exc:
         # TOO BIG TO READ HERE is not corrupt: said as what it is (a 14 M-element FEA job's view showed "surface 500")
         logger.error("viewer data for job %s too big to read (%d bytes)", job_id, len(raw or b""))
@@ -181,9 +174,11 @@ def _artifact_label(artifact_type, engine: str, logical_key: str = "") -> str:
     if _t == "mesh_bundle":
         try:
             from meshpipeline.engines.registry import get_spec
-            return f"{get_spec(engine).deliverable.label} (.tar.gz)"
+            deliverable = get_spec(engine).deliverable
         except Exception:  # noqa: BLE001 - an unknown engine still gets a true name
-            return "Mesh case (.tar.gz)"
+            deliverable = None
+        # (an engine with no deliverable gets the same true name)
+        return f"{deliverable.label} (.tar.gz)" if deliverable is not None else "Mesh case (.tar.gz)"
     return _t.replace("_", " ").capitalize()
 
 
@@ -512,7 +507,7 @@ def mesh_kind_of(job) -> str | None:
         return _FLOW_KIND[purpose]
     if purpose != "structural":
         return None
-    size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), dict) else {}
+    size = _size if isinstance((_size := fr.get("mesh_size")), dict) else {}
     noun = str(size.get("noun") or "")
     if noun == "shell elements":
         return "shell"
@@ -543,18 +538,22 @@ def worker_wake_estimate(job) -> int | None:
 
 
 @router.get("/{job_id}/surface")
-async def get_surface(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+async def get_surface(request: Request, job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                       organization_id: str = Depends(org_dep)):
-    data = await _viewer_data(job_id, owner_id, organization_id=organization_id)
-    surface = data.get("surface")
+    from meshpipeline.api.middleware.pieces import in_pieces
+    from meshpipeline.application.held_payload import Held
+    held = await _viewer_read(job_id, owner_id, Held, organization_id=organization_id)
+    surface = held.data.get("surface")
     if not surface:
         raise HTTPException(404, "No renderable surface was delivered for this job")
     # CHAT-llm13: the place index is the chat's (read server-side, application/mesh_lookup), never the browser's
-    out = {"job_id": str(job_id), **{k: v for k, v in surface.items() if k != "place_index"}}
+    from meshpipeline.render.quality_metrics import surface_without_more
+    # (the further colour-by measures are the workspace's /quality route's, one at a time - never loaded whole here)
+    out = {"job_id": str(job_id), **{k: v for k, v in surface_without_more(surface).items() if k != "place_index"}}
     up = await _up_axis_of(job_id, owner_id, organization_id)
     if up:
         out["up_axis"] = up
-    return out
+    return in_pieces(request, held.pieces(out), media_type="application/json")
 
 
 async def _up_axis_of(job_id: uuid.UUID, owner_id: str, organization_id: str) -> str | None:
@@ -576,15 +575,14 @@ async def _up_axis_of(job_id: uuid.UUID, owner_id: str, organization_id: str) ->
 
 
 @router.get("/{job_id}/surface.vtk")
-async def get_surface_vtk(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+async def get_surface_vtk(request: Request, job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                           organization_id: str = Depends(org_dep)):
     """The delivered boundary with its quality fields as a legacy VTK file, for ParaView. The
     arrays are the viewer's own, so what ParaView colours is what the heatmap coloured. Built from
     the stored viewer payload - no workspace is read. A polyMesh surface and the triangle surface
     of a tetrahedral engine's DELIVERED mesh (VMTK, Gmsh: kind=stl marked is_mesh) both export;
     an input skin shown in place of a mesh never does."""
-    from fastapi.responses import Response
-
+    from meshpipeline.api.middleware.pieces import in_pieces
     from meshpipeline.render.vtk_export import surface_to_vtk
     data = await _viewer_data(job_id, owner_id, organization_id=organization_id)
     surface = data.get("surface")
@@ -595,18 +593,18 @@ async def get_surface_vtk(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         body = await asyncio.to_thread(surface_to_vtk, surface)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
-    return Response(content=body, media_type="application/octet-stream",
-                    headers={"Content-Disposition":
-                             f'attachment; filename="mesh_quality_{str(job_id)[:8]}.vtk"'})
+    return in_pieces(request, [body], media_type="application/octet-stream",
+                     headers={"Content-Disposition": f'attachment; filename="mesh_quality_{str(job_id)[:8]}.vtk"'})
 
 
 @router.get("/{job_id}/section.bin")
 async def get_section_volume(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                              organization_id: str = Depends(org_dep)):
     """THE INSIDE OF AN FEA SOLID for the viewer's Section (engines/fea_section): the tetrahedra, their neighbours and
-    each element's quality, packed small and read the first time Section is turned on. Served gzipped as stored (the
-    browser unpacks it). 404 when the job stored none - the view then clips the surface."""
-    from fastapi.responses import Response
+    each element's quality, packed small and read the first time Section is turned on. Passed on from the store a piece
+    at a time, gzipped as stored (the browser unpacks it). 404 when the job stored none - the view then clips the
+    surface."""
+    from fastapi.responses import StreamingResponse
 
     from meshpipeline.contracts.object_storage import get_object_store
     from meshpipeline.engines.fea_section import SECTION_LOGICAL_KEY
@@ -622,13 +620,13 @@ async def get_section_volume(job_id: uuid.UUID, owner_id: str = Depends(owner_de
     if row is None:
         raise HTTPException(404, "No section view was stored for this job")
     try:
-        raw = await asyncio.to_thread(lambda: get_object_store().get_bytes(object_key=row.storage_key))
+        stored = await asyncio.to_thread(lambda: get_object_store().open_pieces(object_key=row.storage_key))
     except Exception as exc:  # noqa: BLE001 - the object store is a dependency, not the caller
         logger.warning("section view unreadable for job %s: %s", job_id, type(exc).__name__)
         raise HTTPException(503, "The section view is temporarily unavailable") from exc
-    return Response(content=raw, media_type="application/octet-stream",
-                    headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600",
-                             "X-Content-Type-Options": "nosniff"})
+    return StreamingResponse(stored, media_type="application/octet-stream",
+                             headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=3600",
+                                      "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{job_id}/report.html")
@@ -855,7 +853,8 @@ def _change_facts(flags: list[dict], comment: str, *, session_id: str, payload: 
             marks_lost=marks_lost), marks
     from meshpipeline.application import mark_asks as MA
 
-    asks = MA.for_flags(flags, comment) if flags else []
+    # (a list of Mappings for for_flags, which only reads it)
+    asks = MA.for_flags(list(flags), comment) if flags else []
     # marks on no face of the part start nothing: the reply asks for the spot (VER-10)
     kind = CR.KIND_ASK if flags and not faces and not marks_lost else CR.KIND_CHANGE
     flow = str(payload.get("purpose") or "") != FEA_PURPOSE
@@ -1099,7 +1098,7 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
     # BUILT BEFORE THE TRANSACTION, because it is what the operation is identified by. This is the
     # same dict that is dispatched below - identity and intent cannot drift apart if there is only
     # one of them.
-    user_dispute = {
+    user_dispute: dict[str, Any] = {
         "of_job_id": str(job_id),
         "mode": _mode,
         "comment": (body.comment or "")[:2000],
@@ -1160,9 +1159,12 @@ def _tied_marks(session_id: str, flags: list[dict]):
 
 
 def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_job: str, marks_lost: bool,
-                     pressed: bool = False) -> str:
-    """What Opus reads for a send-back: where it was sent from, the person's words as typed, then a line per mark - the
-    faces it ties and what they put on it (its own words, its button, a size typed beside it), as sent. Facts only:
+                     pressed: bool = False) -> tuple[str, str]:
+    """What Opus reads for a send-back, as (the person's words as typed, the facts told with them). THE WORDS ARE ONLY
+    WHAT THEY TYPED (lead decision 1, wave 13): the comment alone - "" when nothing was typed, or when a card's press
+    sent it (the card's held text is not words of theirs). Everything code writes - where it was sent from, "(no words,
+    only the marks)", a line per mark (the faces it ties and what they put on it: its own words, its button, a size
+    typed beside it, as sent) - is the turn's fact slot (engineer_chat.ask `told`), never the user's words. Facts only:
     nothing here reads what they mean - that is Opus's to read."""
     from meshpipeline.cad.face_map import plain_label
 
@@ -1176,7 +1178,12 @@ def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_jo
     if pressed:
         head = ("[They pressed Proceed on a change card put up for this part before you had it; it starts nothing "
                 "by itself. What the card held follows.]\n" + head)
-    lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
+    typed = "" if pressed else str(comment or "").strip()
+    if not typed:
+        # (a press's held text, or no words: told as what was sent, never as typed)
+        lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
+    else:
+        lines = [head.replace(" Their words:]", " Their words are this turn's message; the marks follow.]")]
     for i, f in enumerate(flags, 1):
         m = marks[i - 1] if i - 1 < len(marks) else None
         if m is not None and m.tied:
@@ -1189,7 +1196,7 @@ def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_jo
         put += [f"button: {f['ask']}"] if f.get("ask") else []
         put += [f"size typed: {f['size_mm']:g} mm"] if f.get("size_mm") else []
         lines.append(f"Mark {i} {where}" + (f"; {'; '.join(put)}" if put else ""))
-    return "\n".join(lines)
+    return typed, "\n".join(lines)
 
 
 def _run_is_opus(payload) -> bool:
@@ -1248,27 +1255,27 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
         return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS, reply=CHAT_GONE)
     # the session reads kept AND the run reads kept: the older path answers. A run recorded as Opus's (its own owner,
     # hand-off or kind) is Opus's even if the session now reads kept - the send-back is about that run
-    if not await asyncio.to_thread(EC.owns, session) and not (payload and await asyncio.to_thread(_run_is_opus,
-                                                                                                    payload)):
+    if not await asyncio.to_thread(EC.owns, session) and not (bool(payload) and await asyncio.to_thread(
+            _run_is_opus, payload)):
         await asyncio.to_thread(OR.never_on_opus, "the kept send-back (api/v1/simulation._to_opus)", session)
         return None
     sid = str(session.id)
     flags = [f.model_dump(exclude_none=True) for f in body.flags]
     marks, lost = await asyncio.to_thread(_tied_marks, sid, flags)
     faces = CR.faces_of(marks)
-    text = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id), marks_lost=lost,
-                            pressed=pressed)
-    if not from_chat and not pressed:
+    typed, told = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id),
+                                   marks_lost=lost, pressed=pressed)
+    if not from_chat and typed:
         # the person's side in the conversation first (the chat keeps its own message itself), so Opus's answer follows
-        # it. A card's press is no words of theirs: nothing is written in their name (Opus is told of the press in its
-        # turn, by _send_back_words with the press; lead decision 1, wave 8)
-        said = CR.said_in_chat(
-            body.comment, marks=len(flags), where=CR.ChangeFacts(kind=CR.KIND_CHANGE, words="", faces=faces).where())
+        # it: ONLY THE WORDS THEY TYPED (lead decision 1, wave 13) - no row when nothing was typed, never a code line of
+        # the marks (they are told to Opus in the turn's fact slot). A card's press is no words of theirs: nothing is
+        # written in their name (lead decision 1, wave 8)
         async with get_db() as db:
-            await repo.append_message(db, session.id, "user", said)
+            await repo.append_message(db, session.id, "user", typed)
             await db.commit()
-    got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=text, faces=faces,
-                                     session=session, **({"pressed": True} if pressed else {}))
+    # (typed words are the turn's text, the code's lines its facts; with nothing typed the whole is a turn nobody typed)
+    got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=typed or told, faces=faces,
+                                     session=session, **({"told": told} if typed else {"pressed": True}))
     key = str(getattr(got, "engineer_reply", "") or "")
     logger.info("send-back on run %s to Opus (%s, %d mark(s), %d face(s)) - session=%s key=%s", job_id, mode,
                 len(flags), len(faces), sid, key or "not queued")

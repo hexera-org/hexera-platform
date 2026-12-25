@@ -118,13 +118,14 @@ def _repair_in_child(source: str | Path, dest: str | Path, *, deadline_s: float,
     import sys
 
     from meshpipeline.cad.repair import events as EV
+    from meshpipeline.settings.env import child_environment
 
     mapper = ProgressMapper()
     with tempfile.TemporaryDirectory(prefix="crs-child-") as work:
         result_path = os.path.join(work, "result.json")
         events_path = EV.log_path() or os.path.join(work, "events.jsonl")
         offset = os.path.getsize(events_path) if os.path.exists(events_path) else 0
-        env = dict(os.environ, CRS_EVENT_LOG=events_path, CRS_V5_EVENT_LOG=events_path)
+        env = child_environment(CRS_EVENT_LOG=events_path, CRS_V5_EVENT_LOG=events_path)
         env.setdefault("CRS_EVENT_STDOUT", "0")
         env.setdefault("CRS_V5_EVENT_STDOUT", "0")
         left = max(1.0, deadline_s - clock())
@@ -336,8 +337,18 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
         searches: list[dict[str, Any]] = []
 
         def fallback(best: Any, start_verdict: Any, left_s: float) -> Any:
+            # A PROCESS WITHOUT A MODEL ROUTER STILL REPAIRS. model_inference.router_installed() is the
+            # contract's own answer to "may this process ask a model" - "a run's own process may have none:
+            # it then asks no model" - and the search_ai arm asks for the route's prices while it is being
+            # built, so on a routerless process it raised ModelInferenceError from inside repair_loop's
+            # fallback and took the whole repair down with it. The deterministic sweep needs no model, so
+            # that is the arm to take: the file is still repaired, with the AI arm simply absent. Found by
+            # release validation, which runs the native tier with no router configured.
+            from meshpipeline.contracts.model_inference import router_installed
+
+            arm = "search_ai" if router_installed() else "search_det"
             generators, proposer = S.arm_generators(
-                "search_ai", route=route, ledger=ledger, max_turns=MAX_TURNS, usd_ceiling=search_cap, file_id=digest,
+                arm, route=route, ledger=ledger, max_turns=MAX_TURNS, usd_ceiling=search_cap, file_id=digest,
                 job_id=job_id)
             sbudget = S.Budget(wall_s=left_s, ops=SEARCH_OPS, model_calls=MAX_TURNS, model_usd=search_cap)
             # lane F: the start's verdict the loop already has, so the search does not mesh it again (later, and
@@ -422,7 +433,11 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
                                             and not judgment.cached else 0.0),
                                "agent": round(agent.spent_usd, 5) if agent is not None else None,
                                "describe": round(describe.spent_usd, 5)},
-                 "output_clean": bool(getattr(out_v, "clean", False))}
+                 "output_clean": bool(getattr(out_v, "clean", False)),
+                 # THE KEPT EDITS: how many operations the delivered state holds (0 when nothing was delivered). The
+                 # seam reports it as the `operations_kept` measurement that the hand-back summary, the attempt log
+                 # and review minting read; until it was carried here every CRS repair read as 0 kept.
+                 "operations_kept": len(getattr(delivered, "history", None) or ()) if delivered is not None else 0}
         return CrsRun(delivered=delivered is not None, result=result, trace=admin)
     except (CheckerUnavailable, InconclusiveVerdict) as exc:
         raise CrsUnavailable(f"the checker could not run ({type(exc).__name__}: {exc})") from exc

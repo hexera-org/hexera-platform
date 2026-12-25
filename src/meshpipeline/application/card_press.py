@@ -20,6 +20,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+from meshpipeline.application import card_part as CARD
 from meshpipeline.application import card_rule as CR
 from meshpipeline.contracts import start_gate as GATE
 from meshpipeline.pipeline import opus_run as OR
@@ -30,12 +31,17 @@ logger = logging.getLogger(__name__)
 RUN_GOING = "This part's mesh is still being made. Proceed opens when it ends."
 STUDY_GOING = "The study “{name}” is still building. Proceed opens when it ends."
 OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
-#: flow through a part before the plan step (only ever on Opus's part: engineer_chat.early_through): the run needs the
-#: inlet and the outlet, which Opus sets from the chat (its set_stage_openings) - the page's flow panel takes nothing there
-OPENINGS_FIRST = ("The inlet and outlet are not set yet: tell Opus in the chat which openings they are. "
-                  "Proceed opens when they are set.")
-#: the kept routes: the unit box on the part's check sets it
-UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
+#: its turn failed: the card is older than what the user last said, so it starts nothing
+OPUS_MISSED = "Opus did not get to your last message, so the card doesn't have it. Send it again."
+#: the plan on it is from an older version that can't be read now (application/card_older)
+OLDER_PLAN = "This plan is from an older version. Ask Opus in the chat to plan it again."
+#: the user stopped Opus on it: the card may be older than what they last said. Said beside Proceed, which still starts it
+OPUS_STOPPED = "You stopped Opus on your last message, so this card may not have it."
+#: why a Save was not taken, in plain words
+SAVE_WHILE_OPUS = "Opus is still answering. Save when it has, so its plan does not go over your changes."
+SAVE_ROWS = "Some values can't work. They are said on their rows."
+#: the kept routes: the chat sets it (the part has no unit box)
+UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). Tell Hexera in the chat which it is."
 #: on Opus's part there is no unit box to use: Opus sets the unit from the chat (its set_unit)
 UNIT_TO_OPUS = "The file's unit is not settled yet (mm, cm, m or inches): tell Opus in the chat which it is."
 #: why a press was refused, in plain words; the card as it is now goes with each
@@ -95,8 +101,8 @@ def _plan_rows(session: Any) -> list[list[str]]:
     from meshpipeline.agents.intake import approval as ap
     from meshpipeline.contracts.engine_text import without_tool_names
     brief = ap.approved_card(session) or {}
-    rows = [["Mesh", brief.get("mesh_as") or brief.get("label")], ["For", brief.get("purpose")],
-            ["Mesher", brief.get("engine")], ["Detail", brief.get("mesh_fidelity")]]
+    rows: list[tuple[str, Any]] = [("Mesh", brief.get("mesh_as") or brief.get("label")), ("For", brief.get("purpose")),
+                                   ("Mesher", brief.get("engine")), ("Detail", brief.get("mesh_fidelity"))]
     return [[k, without_tool_names(str(v)).replace("_", " ")] for k, v in rows if v]
 
 
@@ -136,20 +142,27 @@ async def _run_going(session: Any, db_factory: Callable[[], Any]) -> bool:
     return bool(raw) and is_active(str(getattr(raw, "value", raw)))
 
 
-def _openings_due(session: Any) -> bool:
-    """Flow through a part on Opus's early route (engineer_chat.early_through) that the part check has not confirmed
-    yet (engineer_chat.through_confirmed)."""
-    from meshpipeline.application import engineer_chat as EC
-    try:
-        return EC.early_route(session) == EC.EARLY_CFD and EC.early_through(session) \
-            and not EC.through_confirmed(session)
-    except Exception:  # noqa: BLE001 - unknown holds nothing back (the press checks again)
-        return False
-
-
 def _opus_answering(session_id: str) -> bool:
     from meshpipeline.application import engineer_chat as EC
     return EC.busy(session_id)
+
+
+def _unread(session_id: str, row: dict[str, Any]) -> str:
+    """A message of the user's that Opus has not read yet, or never got to, in the page's words: no run starts from a card
+    older than the last message. "" when the card has it all (a plan or a Save after it does)."""
+    from meshpipeline.application import engineer_chat as EC
+    if _opus_answering(session_id):
+        return OPUS_ANSWERING       # (what he typed last may change what is on the card, whatever its kind)
+    return OPUS_MISSED if EC.missed(session_id) > float(row.get("at") or 0.0) else ""
+
+
+def _note(session_id: str, row: dict[str, Any] | None) -> str:
+    """What the user should know before this card's Proceed starts it: they stopped Opus on a message sent since it was
+    made (or saved). It holds nothing back - stopping may be just what they meant. "" with nothing to say."""
+    from meshpipeline.application import engineer_chat as EC
+    if row is None or row.get("state") != CR.WAITING:
+        return ""
+    return OPUS_STOPPED if EC.stopped_on(session_id) > float(row.get("at") or 0.0) else ""
 
 
 async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Callable[[], Any]) -> str:
@@ -158,16 +171,23 @@ async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Calla
     if row is None or row.get("state") == CR.APPROVED:
         return ""
     sid, kind = str(session.id), row.get("kind")
+    if row.get("unread"):
+        return OLDER_PLAN
     try:
-        if await asyncio.to_thread(_opus, session) and await asyncio.to_thread(_opus_answering, sid):
-            return OPUS_ANSWERING       # (what he typed last may change what is on the card, whatever its kind)
+        unread = await asyncio.to_thread(_unread, sid, row) if await asyncio.to_thread(_opus, session) else ""
+        if unread:
+            return unread
         if kind in ("plan", "study", "family"):
             # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
             reading = await asyncio.to_thread(part_reading, sid)
             if reading is not None and reading["state"] == "running":
                 return READING_FIRST
-            if await asyncio.to_thread(_openings_due, session):
-                return OPENINGS_FIRST
+            part = row.get("part")
+            if kind != "plan" and await asyncio.to_thread(_opus, session):
+                part = await asyncio.to_thread(CARD.part_of, sid)      # (a study builds the part as it is set now)
+            due = CARD.lacks(row.get("form") if kind == "plan" else None, part)[0]
+            if due:
+                return due
         if kind not in ("plan", "change"):
             return ""
         if await _run_going(session, db_factory):
@@ -267,12 +287,12 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
         logger.info("card press: the part's reading was not looked up - session=%s", session_id, exc_info=True)
         return None
     state = _READING_STATE.get(str((m or {}).get("state") or ""))
-    if state is None:
+    if m is None or state is None:
         return None
     since = float(m.get("since") or 0.0)
     now = now if now is not None else time.time()
     key = None
-    if state != "running":
+    if state != "running" and not m.get("stopped"):       # (stopped by the user: no turn is woken)
         try:
             known, key = _woken(str(session_id), m, now)
         except Exception:  # noqa: BLE001 - the reply shows after a reload
@@ -289,10 +309,31 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
 
 
 async def _row(session: Any) -> dict[str, Any] | None:
+    from meshpipeline.application import card_form as CF
     if not await asyncio.to_thread(_opus, session):
         await asyncio.to_thread(OR.never_on_opus, "the older routes' plan-card sync (card_press.sync_plan)", session)
         await asyncio.to_thread(sync_plan, session)
-    return await asyncio.to_thread(CR.front, str(session.id))
+        return await asyncio.to_thread(CR.front, str(session.id))
+    await asyncio.to_thread(CARD.settle_record, session)
+    row = await asyncio.to_thread(CR.front, str(session.id))
+    if row is None or row.get("kind") != "plan" or row.get("state") != CR.WAITING:
+        return row
+    if (row.get("form") or {}).get("commands", ()) is None:
+        # A CARD FROM BEFORE IT HELD EVERY COMMAND OF ITS PLAN: the run is given them all, so they are taken onto it, once
+        from meshpipeline.application import engineer_chat as EC
+        kept = await asyncio.to_thread(EC.plan_record, str(session.id))
+        if kept is not None and await asyncio.to_thread(CR.hold_form, str(session.id), str(row["id"]),
+                                                        int(row.get("revision") or 0), CF.with_commands(row["form"], *kept)):
+            row = await asyncio.to_thread(CR.front, str(session.id))
+            if row is None:
+                return None
+    # THE CARD HOLDS THE PART IT IS FOR: what is set for it moved on since this revision (Opus set another flow or a role,
+    # the check measured more), so the card is its next revision, with the part as it is now
+    part = await asyncio.to_thread(CARD.part_of, str(session.id))
+    if part != row.get("part") and await asyncio.to_thread(CR.hold_part, str(session.id), str(row["id"]),
+                                                           int(row.get("revision") or 0), part):
+        row = await asyncio.to_thread(CR.front, str(session.id))
+    return row
 
 
 async def current(session: Any, *, db_factory: Callable[[], Any]) -> dict[str, Any] | None:
@@ -301,9 +342,32 @@ async def current(session: Any, *, db_factory: Callable[[], Any]) -> dict[str, A
         return None
     row = await _row(session)
     hint = await asyncio.to_thread(repair_hint, str(session.id)) if row is not None else (False, "")
+    lacks, there = await missing(session, row, db_factory=db_factory), ""
     if row is not None and row.get("kind") == "plan":
-        row = {**row, "rows": [*(row.get("rows") or []), *await asyncio.to_thread(said_rows, session, row.get("rows"))]}
-    return CR.shown(row, missing=await missing(session, row, db_factory=db_factory), suggest=hint)
+        if not await asyncio.to_thread(_opus, session):
+            # (Opus's card holds what it took from the words; notes left on the session are an older route's)
+            row = {**row, "rows": [*(row.get("rows") or []),
+                                   *await asyncio.to_thread(said_rows, session, row.get("rows"))]}
+        live = await _live_rows(session, row)
+        if live:
+            from meshpipeline.application import card_form as CF
+            row["form"] = CF.with_live(row["form"], live)
+            # WHAT IS MISSING IS SET ON THE CARD ITSELF when it has the row for it
+            for due, key, words in ((*CARD.lacks(row["form"], row.get("part")), lacks),
+                                    (UNIT_TO_OPUS, CARD.UNIT, CARD.SET_UNIT)):
+                if due and lacks == due and any(r["key"] == key and r.get("editable") for r in live):
+                    lacks, there = words, key
+    opus = await asyncio.to_thread(_opus, session)
+    note = await asyncio.to_thread(_note, str(session.id), row) if opus else ""
+    changeable = opus and CR.can_change(row) and not await _run_going(session, db_factory)
+    return CR.shown(row, missing=lacks, missing_row=there, note=note, changeable=changeable, suggest=hint)
+
+
+async def _live_rows(session: Any, row: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The part's rows and the flow's defaults beside the plan's own (application/card_part), on Opus's plan card."""
+    if row is None or row.get("kind") != "plan" or not row.get("form") or not await asyncio.to_thread(_opus, session):
+        return []
+    return await asyncio.to_thread(CARD.live_rows, session, row["form"], row.get("part"))
 
 
 #: the part's unit, in words
@@ -314,8 +378,8 @@ def _norm(text: Any) -> str:
     return " ".join(str(text or "").lower().split())
 
 
-def said_rows(session: Any, rows: list) -> list[list[str]]:
-    """WHAT THE USER GAVE THAT THE PLAN CARD SHOWS AS WELL (18 Dec: the card is the only place the list shows): each note
+def said_rows(session: Any, rows: list | None) -> list[list[str]]:
+    """WHAT THE USER GAVE THAT A KEPT ROUTE'S PLAN CARD SHOWS AS WELL (18 Dec: the card is the only place the list shows): each note
     they typed, under the faces it was picked with, and the part's unit - the rows the card does not have already (a
     row of Opus's that quotes a note's words is that note). Never raises."""
     out: list[list[str]] = []
@@ -367,16 +431,153 @@ async def choose_repair(session_id: uuid.UUID, owner_id: str, card_id: str, revi
     return Pressed(False, card, reply=why)
 
 
+@dataclass(frozen=True)
+class Saved:
+    """What a Save came to: `ok` with the card as it is now (its next revision); else the plain reason, the rows whose
+    values can't work ([{"op", "id", "why"}]) and the card as it is now."""
+    ok: bool
+    card: dict[str, Any] | None
+    reply: str = ""
+    rows: list[dict[str, Any]] | None = None
+    found: bool = True
+
+
+#: a Save that changed the flow or the unit, when Opus could not be asked for the new plan
+NOT_REPLANNED = "It is saved, but Opus could not be asked for the new plan just now. Say anything in the chat to get it."
+PART_NOT_KEPT = "The part's settings could not be saved just now. Nothing changed. Save again."
+
+
+async def _save_part(session: Any, ops: list[dict[str, Any]], said: str, *, session_repo: Any,
+                     db_factory: Callable[[], Any]) -> str:
+    """THE PART'S ROWS OF A SAVE, checked already: the unit through the intake authority (the sizes are read again in
+    it), the rest on the plan's one record (application/plan_record). "" when kept, else the plain reason, with nothing
+    changed."""
+    from meshpipeline.agents.intake import message as msg
+    sid, edits = str(session.id), CARD.stage_edits(ops)
+    if edits.get("unit"):
+        from meshpipeline.contracts.geometry_units import LengthUnit
+        got = await msg.engineer_unit_change(session.id, LengthUnit(edits["unit"]), session_repo=session_repo,
+                                             db_factory=db_factory)
+        return str(got.get("refused") or "")
+    if not await asyncio.to_thread(CARD.set_on_record, sid, edits, said):
+        return PART_NOT_KEPT
+    if edits.get("flow"):
+        await msg.keep_route_set(session.id, {"opus": True}, session_repo=session_repo, db_factory=db_factory)
+    return ""
+
+
+async def _replan(session: Any, owner_id: str, said: str) -> bool:
+    """THE PLAN WAS FOR THE PART AS IT WAS: Opus plans again on the same card, in a turn nobody typed. Proceed waits for
+    that plan (missing: Opus is answering, then card_part.lacks)."""
+    from meshpipeline.application import engineer_chat as EC
+    return bool(await asyncio.to_thread(EC.ask, session, owner_id=str(owner_id), kind=CARD.REPLAN_KIND,
+                                        text=CARD.REPLAN_TEXT.format(said=said)))
+
+
+async def save_card(session_id: uuid.UUID, owner_id: str, card_id: str, revision: int, ops: Any, *,
+                    organization_id: str = "", session_repo: Any, db_factory: Callable[[], Any]) -> Saved:
+    """THE CARD'S SAVE (Areen's feedback 2, 21 Dec): the user's edits, checked row by row, written as the same card at
+    its next revision (application/card_form.save); the part's own rows go on the plan's one record (_save_part). It adds
+    nothing to the chat - no message is stored, and Opus reads what changed as context on its next turn - and it starts
+    no mesh. Only a change of the flow or the unit asks Opus: the plan was for another part, so it makes a new one. An
+    older revision, a started card, a Save while Opus is answering, or values that can't work are refused in plain words
+    with the card as it is now (the values' words on their own rows)."""
+    from meshpipeline.application import card_form as CF
+
+    async def held() -> Any:
+        async with db_factory() as db:
+            return await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+
+    session = await held()
+    if session is None:
+        return Saved(False, None, found=False)
+    row = await _row(session)
+
+    async def refused(why: str, rows: list[dict[str, Any]] | None = None) -> Saved:
+        return Saved(False, await current(await held(), db_factory=db_factory), reply=why, rows=rows)
+    if row is not None and _is(row, card_id, revision):
+        if row.get("kind") in ("plan", "change") and await _run_going(session, db_factory):
+            return await refused(RUN_GOING)
+        if await asyncio.to_thread(_opus, session) and await asyncio.to_thread(_opus_answering, str(session_id)):
+            # (the turn going now ends by putting its plan on the card: it would go over the Save)
+            return await refused(SAVE_WHILE_OPUS)
+    from meshpipeline.agents.intake import message as msg
+    live = await _live_rows(session, row)
+    # (a new unit reads every length again: nothing is held against the old one)
+    size = {} if any(isinstance(op, dict) and op.get("key") == CARD.UNIT for op in ops if isinstance(ops, list)) \
+        else await asyncio.to_thread(CARD.part_size, str(session_id), ((row or {}).get("part") or {}).get("stage") or {})
+    part, said = [], ""
+    if _is(row, card_id, revision) and row is not None and row.get("state") == CR.WAITING \
+            and any(CARD.is_part(op) for op in (ops if isinstance(ops, list) else [])):
+        try:
+            # (every row is checked before any of them is kept)
+            _form, words, checked = CF.edit_form(CF.with_live(row["form"], live), ops, kind="plan", part=size)
+        except CF.RowErrors as exc:
+            return await refused(SAVE_ROWS, exc.rows)
+        except CF.EditError as exc:
+            return await refused(str(exc))
+        part = [op for op in checked if CARD.is_part(op)]
+        said = "; ".join(w for op, w in zip(checked, words, strict=True) if CARD.is_part(op))
+        if len(part) > 1 and any(op["key"] == CARD.UNIT for op in part):
+            return await refused(SAVE_ROWS, [{"op": i, "id": CF.setting_id(op["key"], op.get("where")),
+                                              "why": CARD.UNIT_ALONE} for i, op in enumerate(checked)
+                                             if CARD.is_part(op) and op["key"] != CARD.UNIT])
+        why = await _save_part(session, part, said, session_repo=session_repo, db_factory=db_factory)
+        if why:
+            return await refused(why)
+    holds = await asyncio.to_thread(CARD.part_of, str(session_id)) if part else None
+    got, row, _change, why = await msg.under_session_lock(
+        session_id, lambda: CF.save(str(session_id), str(card_id), int(revision), ops, live=live, part=size, holds=holds),
+        session_repo=session_repo, db_factory=db_factory)
+    if got == CR.OK:
+        if any(op["key"] == CARD.UNIT for op in part):
+            await asyncio.to_thread(CR.withdraw, str(session_id))       # (every length on it was the other unit's)
+        if any(op["key"] in (CARD.UNIT, CARD.FLOW) for op in part) \
+                and not await _replan(await held(), owner_id, said):
+            return await refused(NOT_REPLANNED)
+        return Saved(True, await current(await held(), db_factory=db_factory))
+    if isinstance(why, list):
+        return await refused(SAVE_ROWS, why)
+    return await refused(why or {CR.NONE: NO_CARD, CR.OLD: OLD_CARD, CR.BUSY: STILL_STARTING}.get(got, OLD_CARD))
+
+
 # ------------------------------------------------------------------------------------------------------ the press
 def _is(row: dict[str, Any] | None, card_id: str, revision: int) -> bool:
     return row is not None and str(row.get("id")) == str(card_id) and int(row.get("revision") or 0) == int(revision)
 
 
+async def change_again(session_id: uuid.UUID, owner_id: str, card_id: str, revision: int, *, organization_id: str = "",
+                       session_repo: Any, db_factory: Callable[[], Any]) -> Pressed:
+    """A STARTED CARD'S "CHANGE", once its run is over: the same plan waits again as a new card, with the part as it is
+    set now, so its rows and the openings on the part are changed for the next run as they were for the first
+    (application/card_rule.again). Nothing starts and nothing joins the chat."""
+    async def held() -> Any:
+        async with db_factory() as db:
+            return await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+
+    session = await held()
+    if session is None:
+        return Pressed(False, None, found=False)
+    sid = str(session_id)
+    if not await asyncio.to_thread(_opus, session):
+        return Pressed(False, await current(session, db_factory=db_factory), reply=NO_CARD)
+    from meshpipeline.agents.intake import message as msg
+    part = await asyncio.to_thread(CARD.part_of, sid)
+
+    def back() -> tuple[str, Any] | None:
+        got, row = CR.again(sid, str(card_id), int(revision), part)
+        return (got, row) if got == CR.OK else None
+    over, got = await msg.after_the_run(session_id, owner_id, back, session_repo=session_repo, db_factory=db_factory)
+    card = await current(await held(), db_factory=db_factory)
+    return Pressed(got is not None, card, reply="" if got is not None else OLD_CARD if over else RUN_GOING)
+
+
 async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: int, *, organization_id: str = "",
-                plan: str = "", session_repo: Any, db_factory: Callable[[], Any],
+                plan: str = "", noted: bool = False, session_repo: Any, db_factory: Callable[[], Any],
                 send_change: Callable[..., Awaitable[Any]] | None = None) -> Pressed:
     """THE USER PRESSED PROCEED on this card, at this revision. What the card says is started, once. An older revision
-    starts nothing: the reason and the card as it is now come back. The same press again answers what it started."""
+    starts nothing: the reason and the card as it is now come back. The same press again answers what it started.
+    `noted`: the card on screen carried its note (_note); a press that never saw it starts nothing, and says it."""
     ask = _Ask(session_id, str(owner_id), str(organization_id or ""), plan, session_repo, db_factory, send_change)
 
     async def held() -> Any:
@@ -394,6 +595,10 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         lacks = await missing(session, row, db_factory=db_factory)
         if lacks:
             return await refused(lacks)
+        note = "" if noted or not await asyncio.to_thread(_opus, session) else await asyncio.to_thread(
+            _note, str(session_id), row)
+        if note:
+            return await refused(note)
     from meshpipeline.agents.intake import message as msg
     got, row = await msg.under_session_lock(session_id, lambda: CR.claim(str(session_id), str(card_id), int(revision)),
                                             session_repo=session_repo, db_factory=db_factory)
@@ -408,6 +613,10 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
     if got != CR.OK or row is None:
         return await refused({CR.NONE: NO_CARD, CR.OLD: OLD_CARD}.get(got, STILL_STARTING))
     try:
+        # (a message sent while this press waited for its turn is not on the card either)
+        unread = await asyncio.to_thread(_unread, str(session_id), row) if await asyncio.to_thread(_opus, session) else ""
+        if unread:
+            raise Refused(unread)
         with GATE.pressed(GATE.CARD, session_id=str(session_id), card_id=str(card_id), revision=int(revision),
                           kind=str(row.get("kind")), ref=str(row.get("ref") or "")):
             what = await _STARTS[str(row.get("kind"))](ask, session, row)
@@ -470,8 +679,16 @@ async def _read_notes_first(session: Any, owner_id: str) -> None:
 async def _start_plan(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.agents.intake import approval as ap
     from meshpipeline.agents.intake import message as msg
+    run = None
+    if await asyncio.to_thread(_opus, session):
+        # OPUS'S PLAN RUNS FROM THIS REVISION OF THE CARD ALONE: its flow, its openings, its far field - never from what an
+        # earlier plan, run or part check left (22 Dec: an old run's openings failed a flow around the part twice)
+        try:
+            run = await asyncio.to_thread(CARD.run_of, row.get("form"), row.get("part") or {})
+        except ValueError as exc:
+            raise Refused(NOT_STARTED.format(why=str(exc))) from exc
     why, held = await msg.arm_for_press(ask.session_id, ask.owner_id, organization_id=ask.organization_id,
-                                        session_repo=ask.session_repo, db_factory=ask.db_factory)
+                                        session_repo=ask.session_repo, db_factory=ask.db_factory, plan=run)
     if why or held is None:
         raise Refused(why or NO_CARD)
     if not await asyncio.to_thread(_opus, held):
@@ -514,10 +731,11 @@ async def _start_study(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str
 
 
 async def _start_family(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str, Any]:
+    from meshpipeline.application import study_service as SS
     from meshpipeline.application import version_service as VS
     try:
         got = await VS.start_family(str(ask.session_id), str(row.get("ref") or ""))
-    except VS.VersionError as exc:
+    except (VS.VersionError, SS.StudyError) as exc:
         raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
     n = len(got["started"])
     line = (f"The mesh family has started: {n} meshes at once. They are shown side by side when they are done."
@@ -611,5 +829,5 @@ _STARTS: dict[str, Callable[[_Ask, Any, dict[str, Any]], Awaitable[dict[str, Any
     "plan": _start_plan, "study": _start_study, "family": _start_family, "version": _start_version,
     "change": _start_change}
 
-__all__ = ["NO_CARD", "OLD_CARD", "OPENINGS_FIRST", "READING_FIRST", "Pressed", "REPAIR_FIXED", "Refused", "choose_repair", "current", "missing", "press",
+__all__ = ["NO_CARD", "OLD_CARD", "SAVE_ROWS", "SAVE_WHILE_OPUS", "Saved", "save_card", "READING_FIRST", "Pressed", "REPAIR_FIXED", "Refused", "choose_repair", "current", "missing", "press",
            "part_reading", "repair_hint", "said_rows", "sync_plan"]

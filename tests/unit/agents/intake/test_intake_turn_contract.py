@@ -187,7 +187,7 @@ def _requirements(**kw):
 
 
 def test_both_terminal_patches_carry_the_same_common_keys():
-    common = {"dispatch_confirmed", "messages", "intake_gate", "_intake_search_events",
+    common = {"messages", "intake_gate", "_intake_search_events",
               "_public_trace", "_intake_agent_run_event", "_intake_training_event"}
     cont = turn.continuing_patch(_ctx(), _record())
     done = turn.completed_patch(_ctx(), _record(), _requirements())
@@ -199,12 +199,6 @@ def test_the_gate_is_carried_through_both_patches():
                   turn.completed_patch(_ctx(), _record(), _requirements())):
         assert patch["intake_gate"] == {"selection": {"s": 2}, "admission": {"a": 1},
                                         "approval": None}
-
-
-def test_no_patch_ever_dispatches():
-    for patch in (turn.continuing_patch(_ctx(), _record()),
-                  turn.completed_patch(_ctx(), _record(), _requirements())):
-        assert patch["dispatch_confirmed"] is False, "the intake node dispatched"
 
 
 def test_a_continuing_turn_declares_no_requirements():

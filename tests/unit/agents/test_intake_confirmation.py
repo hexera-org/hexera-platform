@@ -1,4 +1,4 @@
-# Responsibility: Verify a confirmation turn dispatches only on the user's own words, and never from a model tool call.
+# Responsibility: Verify a confirmation turn starts nothing (only the card's Proceed does) and the model has no tool to start one.
 # The intake turn runs only on a kept route's session: every case is a 2D airfoil section on cfMesh (the 2D flow route;
 # a 3D flow is Opus's from the upload on, re-audit 2 tests R7), so no case pins the older intake on an Opus kind.
 from __future__ import annotations
@@ -15,6 +15,7 @@ from tests.unit.agents.intake import kept_part as KP  # noqa: E402
 
 import meshpipeline.agents.intake.admission_token as at  # noqa: E402
 import meshpipeline.agents.intake.agent as intake  # noqa: E402
+import meshpipeline.agents.intake.approval as ap  # noqa: E402
 import meshpipeline.agents.intake.engine_selection as es  # noqa: E402
 from meshpipeline.pipeline import opus_run  # noqa: E402
 
@@ -71,7 +72,7 @@ _SUBMITTED_RUN = {
 #: handing the 2D case to the kept 2D route (kept_part.turn_state asserts the real check says not Opus's)
 _SUBMITTED = KP.turn_state([
     {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
-    {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
+    {"role": "assistant", "content": ap.PROCEED_ASK},
     {"role": "user", "content": "yes, but make the far-field 50 chords instead of 20"},
 ], analysis="external_cfd", **_SUBMITTED_RUN)
 
@@ -108,10 +109,17 @@ def test_intake_still_short_circuits_for_the_pipeline_graph():
 
 # the bug: agreement WITH a change is not consent
 
+def _started_nothing(out: dict) -> None:
+    """The turn's patch writes no requirements and no approval: a run starts only from the card's Proceed on an
+    approval, so a turn that writes neither cannot start one."""
+    assert "request_txt" not in out, "the confirmation turn wrote requirements"
+    assert out["intake_gate"]["approval"] is None, "the confirmation turn wrote an approval"
+
+
 def test_agreement_with_a_change_does_not_dispatch():
     out = _run({**_SUBMITTED, "awaiting_confirmation": True},
                [_resp(content="I've updated the far-field to 50 chords. Shall I proceed?")])
-    assert out.get("dispatch_confirmed") is False
+    _started_nothing(out)
 
 
 def test_the_model_has_no_dispatch_tool_at_all():
@@ -122,39 +130,13 @@ def test_the_model_has_no_dispatch_tool_at_all():
         _resp([_tool_call("confirm_dispatch", json.dumps({"user_agreed_verbatim": "yes"}))]),
         _resp(content="I cannot start it myself."),
     ])
-    assert out.get("dispatch_confirmed") is False
+    _started_nothing(out)
 
 
 def test_a_question_does_not_dispatch():
     out = _run({**_SUBMITTED, "awaiting_confirmation": True},
                [_resp(content="Do you want prism layers on the airfoil?")])
-    assert out.get("dispatch_confirmed") is False
-
-
-# confirm_dispatch guards: it spends money and cannot be undone
-
-def test_confirm_dispatch_without_requirements_is_refused():
-    out = _run(_kept_2d("go"), [
-        _resp([_tool_call("confirm_dispatch", '{"user_agreed_verbatim": "go"}')]),
-        _resp(content="I still need your requirements."),
-    ])
-    assert out.get("dispatch_confirmed") is False
-
-
-def test_confirm_dispatch_without_a_quote_is_refused():
-    out = _run({**_SUBMITTED, "awaiting_confirmation": True}, [
-        _resp([_tool_call("confirm_dispatch", "{}")]),
-        _resp(content="Could you confirm?"),
-    ])
-    assert out.get("dispatch_confirmed") is False
-
-
-def test_confirm_dispatch_with_a_blank_quote_is_refused():
-    out = _run({**_SUBMITTED, "awaiting_confirmation": True}, [
-        _resp([_tool_call("confirm_dispatch", '{"user_agreed_verbatim": "   "}')]),
-        _resp(content="Could you confirm?"),
-    ])
-    assert out.get("dispatch_confirmed") is False
+    _started_nothing(out)
 
 
 # the confirmation turn shows the model what it submitted
@@ -191,7 +173,7 @@ def test_unknown_tool_is_not_executed_as_a_web_search():
             _resp(content="I don't have that tool."),
         ])
     assert calls == [], "an unrecognised tool name fell through to web_search"
-    assert out.get("dispatch_confirmed") is False
+    _started_nothing(out)
 
 
 # a confirmation-turn resubmit that changes nothing must not loop
@@ -227,7 +209,7 @@ _SUBMIT_ARGS = {
 # the standing run, as node_intake sees it on the confirmation turn: the same kept 2D section with its upload
 _STANDING = KP.turn_state([
     {"role": "user", "content": "external aero on a NACA 0012 section in 2D, cfMesh, 20 chords"},
-    {"role": "assistant", "content": "Shall I proceed with mesh generation?"},
+    {"role": "assistant", "content": ap.PROCEED_ASK},
     {"role": "user", "content": "yes"},
 ], analysis="external_cfd",
     request_txt=_REQ, review_brief_txt=_BRIEF,
@@ -266,7 +248,7 @@ def test_confirmation_turn_resubmit_with_a_stale_token_is_rejected_no_loop():
 
     tool_msgs = [m for m in captured[-1] if m.get("role") == "tool"]
     assert any("NOT authorized" in m["content"] for m in tool_msgs), "stale-revision re-submit must be refused"
-    assert not out.get("request_txt") and out.get("dispatch_confirmed") is False
+    assert not out.get("request_txt")
 
 
 def test_a_changed_resubmit_is_not_nudged():

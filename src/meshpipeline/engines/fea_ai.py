@@ -28,7 +28,7 @@ The rules turn it into sizes (AI-fea-n, docs/RULES.md):
             round, the corner cap, valid elements, the element, memory and time limits, the gates.
   AI-fea-6  no answer, a wrong answer or a busy AI: the decision saved for this same question, else the
             rules' own plan, said in one line (and in the why record).
-  AI-fea-7  a joint suggestion is shown for the user to confirm, never applied.
+  AI-fea-7  a joint suggestion is said as a suggestion, never applied (nothing asks the user to confirm it).
   AI-fea-8  retired (R1, 20 Dec): the rules' pass ladder is gone; solids are Opus's.
   AI-fea-12 a count through the wall the notes ask for ONE place is set there by the AI's choice (AI-fea-11) and
             then not on the whole mesh; nothing placed: the whole mesh, the nearest, and said.
@@ -772,7 +772,8 @@ def words(ai: Mapping | None, plan: Mapping | None = None) -> list[str]:
                    "limit, so they were left out: the limit never costs the rules' own minimums for an extra.")
     # an element count the user named is said with the plan's own words (fea_plan.target_words, PLAN-fea-27)
     for j in d.get("joints") or []:
-        out.append(f"Suggested for {j['pair']}: {j['suggest']} ({j['reason']}). Please confirm.")
+        # wave 13 decision 8: a suggestion, said as one - no "Please confirm.": nothing reads a confirmation of it
+        out.append(f"Suggested for {j['pair']}: {j['suggest']} ({j['reason']}); not applied.")
     return [w for w in out if w]
 
 
@@ -812,7 +813,7 @@ def decisions(ai: Mapping | None) -> list[dict]:
     for j in d.get("joints") or []:
         out.append({"stage": "fea_ai", "decided": f"joint {j['pair']}", "value": j["suggest"], "rule": "AI-fea-7",
                     "source": SOURCE_AI_LEVER, "inputs": {"reason": j["reason"]},
-                    "words": "A suggestion for the user to confirm; not applied."})
+                    "words": "A suggestion only; not applied."})
     return out
 
 

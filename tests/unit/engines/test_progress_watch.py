@@ -29,11 +29,12 @@ class FakeClock:
 # ------------------------------------------------------------------------------------------- the windows (WATCH-2)
 
 def test_every_window_is_at_least_three_times_its_longest_healthy_quiet_and_the_floor():
-    measured = {"cad_surface": 4040.0, "wrap": 1861.5, "plan": 1502.3, "fill": 707.2, "layers": 261.2,
+    measured = {"cad_surface": 4040.0, "wrap": 1861.5, "plan": 15.0, "fill": 5.0, "layers": 5.0, "cubes": 261.2,
                 "check": 211.3}
     for name, quiet in measured.items():
         w = pw.STAGE_KINDS[name].window_s
-        assert w >= 3 * quiet and w >= pw.FLOOR_S, name
+        # (the hex core's own stages leave marks as they go, engines/signs_of_life: stuck is told in 5 minutes)
+        assert w >= 3 * quiet and w >= (pw.FINE_FLOOR_S if name in ("plan", "fill", "layers") else pw.FLOOR_S), name
         assert w % 60 == 0, name
     assert pw.FLOOR_S >= 900                        # never shorter than RUN-5's window
     # a kind with no evidence gets the LONGEST measured window, never a guessed shorter one
@@ -72,7 +73,7 @@ def test_hung_loop_is_stopped_exactly_at_its_window():
     assert w.stuck() is pw.Verdict.stalled
     rec = w.record()
     assert rec.why == "no_token" and rec.fired
-    assert rec.sentence() == "The wall layer growth made no progress for 15 minutes, so the next approach was used."
+    assert rec.sentence() == "The wall layer growth made no progress for 5 minutes, so the next approach was used."
 
 
 def test_a_repeated_count_is_not_progress():

@@ -143,20 +143,11 @@ export function designFacts(rows, said, machine) {
   return { facts, more };
 }
 
-/* THE ENGINES' PLAIN LABELS, by the id a "meshing" event carries - the same words as contracts/display_names
- * (ENGINE_LABELS), so an id never reaches the card. */
-const ENGINE_LABELS = {
-  bodyfit: "Hex core (wall layers + cube core)", cfmesh: "Cube mesh (even layer along the wall)",
-  gmsh: "Tetrahedral or shell mesh", ftetwild: "Tetrahedral or shell mesh", netgen: "Tetrahedral mesh with wall layers",
-  snappy: "Cube mesh (cut and snapped to the wall)", snappyhexmesh: "Cube mesh (cut and snapped to the wall)",
-  snappy_multiregion: "Cube mesh, one per region", snapgrid: "Cube mesh, one per part (thermal model)",
-};
-
-/** An engine as the card names it: its plain label for a known id, a label already in words ("Cube mesh ...") as it
- *  is, else "" - an id or an internal name ("hex core") is never shown. */
+/** An engine as the card names it: the words a "meshing" event carries (events.meshing sends what the engine builds,
+ *  contracts/display_names.MESH_ENGINE_BUILDS - "Cube mesh (...)") as they are, else "" - the console maps no key
+ *  itself, so an id or an internal name ("gmsh", "hex core") is never shown. */
 export function engineLabel(engine) {
   const t = String(engine || "").trim();
-  if (ENGINE_LABELS[t.toLowerCase()]) return ENGINE_LABELS[t.toLowerCase()];
   return /^[A-Z]/.test(t) && /\s/.test(t) ? t : "";
 }
 

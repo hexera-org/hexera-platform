@@ -67,7 +67,7 @@ async def test_a_press_before_the_plan_step_makes_the_record_and_writes_no_user_
         async def set_purpose(self, db, sid, v):
             return None
 
-        set_dimensionality = set_input_kind = set_purpose
+        set_dimensionality = set_input_kind = set_intake_patches = set_purpose
 
     @asynccontextmanager
     async def db():
@@ -90,7 +90,8 @@ async def test_a_press_before_the_plan_step_makes_the_record_and_writes_no_user_
     monkeypatch.setattr(GM, "source_ref_for_session", ref)
     monkeypatch.setattr(msg, "_last_run", no_run)
     monkeypatch.setattr(msg, "keep_asks_since_run", keep)
-    why, held = await msg.arm_for_press(SID, "alice", session_repo=Repo(), db_factory=db)
+    why, held = await msg.arm_for_press(SID, "alice", session_repo=Repo(), db_factory=db,
+                                        plan={"analysis": "fea"})
     assert why == "" and held is row
     assert row.messages == said, "the press was written into the conversation"
     gate = row.intake_gate
@@ -124,12 +125,18 @@ def test_the_build_turn_a_press_starts_tells_the_press_and_keeps_no_words():
     # with no words typed since the plan, on a part that was talked about: the press is told, never words of theirs
     assert FE.build_turn_input("", "\nfacts", chatted=True, first_words="Mesh this part for FEA.") == \
         ("", FE.PRESSED_TOLD + "\nfacts")
-    # words typed for the run are theirs, and the facts ride on them
+    # words typed for the run are theirs alone; the run's facts are code's text, told in the fact slot (wave 12)
     assert FE.build_turn_input("finer at the holes", "\nfacts", chatted=True, first_words="x") == \
-        ("finer at the holes\nfacts", "")
-    # a run nobody talked to starts from the kind's first words, as before
-    assert FE.build_turn_input("", "", chatted=False, first_words="Mesh this part for FEA.") == \
-        ("Mesh this part for FEA.", "")
+        ("finer at the holes", "facts")
+    # a check's refusal handed back is told the same way, with or without words - never as the user's words, and
+    # never as a press nobody made
+    assert FE.build_turn_input("finer", "\nfacts", chatted=True, first_words="x", back="[refused]") == \
+        ("finer", "[refused]\nfacts")
+    assert FE.build_turn_input("", "\nfacts", chatted=True, first_words="x", back="[refused]") == \
+        ("", "[refused]\nfacts")
+    # a run nobody talked to is told the kind's first words as its job, never as words of the user's (wave 12)
+    assert FE.build_turn_input("", "\nfacts", chatted=False, first_words="Mesh this part for FEA.") == \
+        ("", FE.NO_CHAT_TOLD.format(job="Mesh this part for FEA.") + "\nfacts")
 
 
 def test_the_turn_text_of_a_press_is_never_the_users_words():
@@ -137,6 +144,10 @@ def test_the_turn_text_of_a_press_is_never_the_users_words():
     text = PR.turn_text("", None, False, None, pressed=FE.PRESSED_TOLD)
     assert PR.TURN_LEAD not in text and text.startswith("[Nobody typed this turn.] " + FE.PRESSED_TOLD)
     assert PR.turn_text("go finer", None, False, None, pressed=FE.PRESSED_TOLD).startswith(PR.TURN_LEAD + "go finer")
+    # with words, the app's text is told after them, marked as nobody's typing (wave 12 decision 1)
+    both = PR.turn_text("go finer", None, False, None, pressed="\n[facts]")
+    assert both.startswith(PR.TURN_LEAD + "go finer\n[The app tells this with their message; they did not type it.] "
+                           "[facts]")
 
 
 def test_the_send_back_press_and_the_apps_own_turns_reach_opus_as_told_never_as_typed(monkeypatch, tmp_path):
@@ -157,3 +168,19 @@ def test_the_send_back_press_and_the_apps_own_turns_reach_opus_as_told_never_as_
     world.work()
     assert seen == {"[They pressed Proceed on a change card]": True, "make it finer": False,
                     world.EC.PART_READ_TEXT: True}
+
+
+def test_what_the_app_did_for_a_message_goes_to_the_turn_apart_from_the_users_words(monkeypatch, tmp_path):
+    # (api/v1/chat._told: the part check opened again - ask keeps it in the turn's slot, never joined to the text)
+    from .test_chatflow_turns import World
+    world = World(monkeypatch, tmp_path)
+    world.reading = "done"
+    seen = []
+
+    async def talk(here, **k):
+        seen.append((k["text"], k["told"]))
+        return "ok", "", None, False
+    monkeypatch.setattr(world.EC, "_talk", talk)
+    world.EC.ask(world.session, owner_id="alice", text="make it finer", told="[the part check is open again]")
+    world.work()
+    assert seen == [("make it finer", "[the part check is open again]")]

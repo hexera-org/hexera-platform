@@ -16,8 +16,9 @@ ask ("same size as the plate", "half the base", "2x coarser than now") impossibl
 """
 from __future__ import annotations
 
+import json
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 #: the shape passes the engineer can run (engineer/routes/gmsh_fea.OPTIMISERS, plus straight midside nodes on a
@@ -45,6 +46,81 @@ DOMAIN_SIDES = ("upstream", "downstream", "sides", "top", "bottom")
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
 
 
+def base_size(c: dict[str, Any]) -> bool:
+    """Whether a command is the base size: one size on the whole part."""
+    return c.get("op") == "size" and c.get("where") == ["all"]
+
+
+#: what says which command one is: where it goes and, for a kind with no place, what it is
+AIMS = ("where", "from", "within", "faces", "parts", "pairs", "method", "expression")
+#: kinds done one after the other, each on what the one before left: a later one never replaces an earlier
+STEPS = ("fix_spot", "fix_wall", "rework", "optimise")
+
+
+def aimed(c: Mapping[str, Any]) -> str:
+    """WHICH COMMAND THIS IS: a later one of the same kind on the same places replaces it. Two zones, joints or groups on
+    different places are two commands; a group is its name (the same name again replaces it), a mesh family's own size
+    step stands beside the plan's refinement, and a step (STEPS) is only itself."""
+    def place(v: Any) -> Any:
+        return sorted(v) if isinstance(v, list) and all(isinstance(w, str) for w in v) else v
+    op = c.get("op")
+    if op in STEPS:
+        what = {k: v for k, v in c.items() if k not in ("op", "id", "sources", "note", "warnings")}
+    elif op == "group":
+        what = {"name": c.get("name")}
+    else:
+        what = {**{k: place(c[k]) for k in AIMS if c.get(k)}, **({"level": True} if c.get("level_scale") else {})}
+    return json.dumps([op, what], sort_keys=True, default=str)
+
+
+def latest(controls: Iterable[Any] | None) -> list[dict[str, Any]]:
+    """The commands with the ones a later command replaced gone, in the order each was last set."""
+    seen: dict[str, dict[str, Any]] = {}
+    for c in controls or []:
+        if isinstance(c, dict) and c.get("op"):
+            key = aimed(c)
+            seen.pop(key, None)
+            seen[key] = c
+    return list(seen.values())
+
+
+def in_force(controls: Iterable[Any] | None) -> list[dict[str, Any]]:
+    """THE COMMANDS A BUILD IS GIVEN, so every mesher makes what the plan and the card say (22 Dec: an FEA solid kept a
+    face's old finer size beside the coarser one set after it, and the finer one was built). A place given a size again on
+    its own leaves the group it had one with."""
+    out: list[dict[str, Any]] = []
+    taken: set[str] = set()
+    for c in reversed(latest(controls)):
+        if c["op"] == "size":
+            where = [w for w in c.get("where") or [] if not isinstance(w, str) or w not in taken]
+            taken.update(w for w in where if isinstance(w, str))
+            if not where:
+                continue
+            c = {**c, "where": where}
+        out.append(c)
+    return out[::-1]
+
+
+def _users(c: dict[str, Any]) -> bool:
+    """Whether the user gave this command's numbers, in words or on the card."""
+    return any(isinstance(s, dict) and s.get("from") in ("user", FROM_CARD) for s in (c.get("sources") or {}).values())
+
+
+def one_size(controls: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """A BASE SIZE AND AN ELEMENT COUNT SET THE SAME THING, so only one is in force, on every mesher: (the commands with
+    the other gone, the ones that went). The base size wins, unless the count is the user's and the size is not; when
+    the user gave both, the one they gave last."""
+    size = next((i for i in range(len(controls) - 1, -1, -1) if base_size(controls[i])), None)
+    count = next((i for i in range(len(controls) - 1, -1, -1) if controls[i].get("op") == "count_target"), None)
+    if size is None or count is None:
+        return controls, []
+    count_wins = _users(controls[count]) and (not _users(controls[size]) or count > size)
+
+    def out(c: dict[str, Any]) -> bool:
+        return base_size(c) if count_wins else c.get("op") == "count_target"
+    return [c for c in controls if not out(c)], [c for c in controls if out(c)]
+
+
 def cells_need_ok() -> int:
     """The count past which a count target needs the user's OK: the cells built without asking, read where it lives
     (settings/policy.CELL_BUILD_WITHOUT_ASKING), never copied (clean-out wave 3, end_to_end R11)."""
@@ -58,11 +134,19 @@ def quote_found(quote: str, said: list[str]) -> bool:
     return bool(q) and any(q in " ".join(str(s or "").split()).casefold() for s in said)
 
 
-def check_source(src: Any, *, said: list[str], looks: set[str]) -> str:
+#: A NUMBER THE USER SET ON THE CARD (brief item 5): {"from": "card", "change": "<the card change's id>"} - written by
+#: code only (application/card_form.take), good when that change is one the record has taken
+FROM_CARD = "card"
+
+
+def check_source(src: Any, *, said: list[str], looks: set[str], cards: set[str] | frozenset[str] = frozenset()) -> str:
     """'' when the source is good, else what is wrong with it (the model reads this and fixes it)."""
     if not isinstance(src, dict):
         return "give a source: from user (quote), from measured (look id) or from derived (how)"
     kind = src.get("from")
+    if kind == FROM_CARD:
+        return "" if str(src.get("change") or "") in cards else (
+            "from card is the card's own source, set by the card: give from user, measured or derived")
     if kind == "user":
         if not quote_found(str(src.get("quote") or ""), said):
             return (f"the quote {src.get('quote')!r} is not in the user's words; copy their words exactly, or say "
@@ -77,6 +161,13 @@ def check_source(src: Any, *, said: list[str], looks: set[str]) -> str:
             return "write the derivation out in one line (which measurement or words, and the arithmetic)"
         return ""
     return "a source is from user, from measured or from derived"
+
+
+def spot_modules() -> tuple[Any, ...]:
+    """The modules that fix a spot a build stopped at, one per mesher (each: OP, HOWS, problems, ways, own, step)."""
+    from meshpipeline.engineer import foam_spot, spot, surface_fix
+    from meshpipeline.engineer.routes import hexcore_spot
+    return spot, hexcore_spot, foam_spot, surface_fix.CFMESH
 
 
 def _num(v: Any) -> float | None:
@@ -115,7 +206,8 @@ class Checker:
     """Checks one command at a time against the scene, the user's words and the LOOK log."""
 
     def __init__(self, exists: Callable[[str], bool], diag_mm: float, said: list[str], looks: set[str],
-                 engines: dict[str, dict[str, Any]]):
+                 engines: dict[str, dict[str, Any]], cards: set[str] | frozenset[str] = frozenset()):
+        self.cards = set(cards)
         self.exists = exists
         self.diag = float(diag_mm or 1.0)
         self.said = said
@@ -147,7 +239,7 @@ class Checker:
 
     def source(self, c: dict[str, Any], key: str) -> str:
         src = (c.get("sources") or {}).get(key)
-        why = check_source(src, said=self.said, looks=self.looks)
+        why = check_source(src, said=self.said, looks=self.looks, cards=self.cards)
         return f"{key}: {why}" if why else ""
 
     def review(self, c: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -186,7 +278,7 @@ class Checker:
                     add(f"{k}: a number")
                     continue
                 if v <= 0 or (k == "min_quality" and v > 1) or (k == "max_non_ortho" and v >= 90) or \
-                        (k == "max_growth" and v <= 1):
+                        (k == "max_growth" and v <= 1) or (k == "max_aspect_ratio" and v < 1):
                     add(f"{k}: {v:g} is not a limit a mesh can keep")
         elif op == "expression_size":
             if not str(c.get("expression") or "").strip():
@@ -201,8 +293,8 @@ class Checker:
                 add(self.places(c.get("where"), "where"))
             for key in ("points_per_circle", "elements_through_thickness"):
                 if c.get(key) is not None:
-                    v = _num(c.get(key))
-                    if v is None or v < 1:
+                    count = _num(c.get(key))
+                    if count is None or count < 1:
                         add(f"{key} must be 1 or more")
                     else:
                         add(self.source(c, key))
@@ -251,20 +343,26 @@ class Checker:
             else:
                 add(self.source(c, "elements"))
                 ok = cells_need_ok()
-                if n > ok and (c.get("sources") or {}).get("elements", {}).get("from") != "user":
+                # (a count the user typed, in words or on the card, is theirs to ask for)
+                if n > ok and (c.get("sources") or {}).get("elements", {}).get("from") not in ("user", FROM_CARD):
                     add(f"{int(n):,} elements is above about {ok:,}: that needs the user's OK - ask them")
                 w.append("counts are approximate: the mesher scales every size together to get near it")
-        elif op == "time_allowance":
-            m = _num(c.get("minutes"))
-            if m is None or m <= 0:
-                add("minutes: the wrapped attempt's minutes, above 0")
-            else:
-                add(self.source(c, "minutes"))
         elif op == "optimise":
             if str(c.get("method") or "") not in OPTIMISE_METHODS:
                 add("method: one of " + ", ".join(OPTIMISE_METHODS))
             if c.get("passes") is not None and (_num(c.get("passes")) or 0) < 1:
                 add("passes: 1 or more")
+        elif op == "fix_spot":
+            # (one tool, a module per mesher: the engine in use is held to its own by engineer/session._t_fix_spot)
+            mods = [m for m in spot_modules() if c.get("how") in m.HOWS]
+            if not mods:
+                add("how: one of " + ", ".join(dict.fromkeys(h for m in spot_modules() for h in m.HOWS)))
+            else:
+                for said in min((m.problems(c) for m in mods), key=len):
+                    add(said)
+                for key in ("parts", "faces"):
+                    if c.get(key):
+                        add(self.places(c.get(key), key))
         elif op == "rework":
             if str(c.get("tool") or "") not in REWORK_TOOLS:
                 add("tool: one of " + ", ".join(REWORK_TOOLS))
@@ -275,6 +373,27 @@ class Checker:
                 add("where: faces [F12...], a box [x0,y0,z0,x1,y1,z1] mm, or a point [x,y,z] with radius_mm")
             elif w_.get("faces"):
                 add(self.places(list(w_["faces"]), "where.faces"))
+        elif op == "fix_wall":
+            from meshpipeline.engineer.cfd_wall import HOWS as WALL_HOWS
+            from meshpipeline.engines.bodyfit.wall_spot import MESHERS as WALL_MESHERS
+            how = c.get("how")
+            if how not in WALL_HOWS:
+                add("how: one of " + ", ".join(WALL_HOWS))
+            if how in ("remesh", "script"):
+                named = [str(f) for f in c.get("faces") or []]
+                if not named or any(f[:1] not in ("F", "W") or not f[1:].isdigit() for f in named):
+                    add("faces: the spot's own, W23 (its places' wall_face) or the part's F12")
+                elif part := [f for f in named if f.startswith("F")]:
+                    add(self.places(part, "faces"))
+            if how == "remesh" and not (_num(c.get("size_mm")) or 0) > 0 and c.get("mesher") not in WALL_MESHERS:
+                add("size_mm above 0, or mesher: one of " + ", ".join(WALL_MESHERS))
+            if how in ("script", "triangles") and not str(c.get("code") or "").strip():
+                add("code: the python to run")
+            if how in ("wrap", "repair") and not str(c.get("note") or "").strip():
+                add("why: the reason, told to the user")
+        elif op == "script":
+            if not str(c.get("code") or "").strip():
+                add("code: the python to run")
         elif op == "small_features":
             if not isinstance(c.get("merge", True), bool) or not isinstance(c.get("size", True), bool):
                 add("merge and size are true or false")
@@ -286,7 +405,12 @@ class Checker:
                 add(self.places(places, "faces" if c.get("faces") else "parts"))
         elif op == "exports":
             got = [str(f).lower() for f in c.get("formats") or []]
-            if not got or any(f not in EXPORT_FORMATS for f in got):
+            left = c.get("leave_out")
+            if left:
+                from meshpipeline.engines.cfd_exports import EXPORT_ARTIFACTS
+                if got or any(k not in {a[0] for a in EXPORT_ARTIFACTS} for k in left):
+                    add("leave_out: a flow mesh's downloads, " + ", ".join(a[0] for a in EXPORT_ARTIFACTS))
+            elif not got or any(f not in EXPORT_FORMATS for f in got):
                 add("formats: one or more of " + ", ".join(EXPORT_FORMATS))
         elif op == "group":
             if not str(c.get("name") or "").strip():
@@ -333,8 +457,8 @@ class Checker:
                 add("unit: mm, or lengths (the body's length along the flow)")
             keys = [k for k in DOMAIN_SIDES if c.get(k) is not None]
             for k in keys:
-                v = _num(c.get(k))
-                if v is None or v <= 0:
+                side = _num(c.get(k))
+                if side is None or side <= 0:
                     add(f"{k} must be above 0")
                 else:
                     add(self.source(c, k))

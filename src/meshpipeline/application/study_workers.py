@@ -135,7 +135,7 @@ def _run_started(study_id: str, build: int, attempt: int, got: Mapping[str, Any]
                        build, attempt)
         return {"status": "superseded"}
     out = held_to_ceiling(out, SS.cell_ceiling(st))
-    status = out.get("status") if out.get("status") in ("passed", "notes", "concerns", "not_reviewed",
+    status = str(out.get("status")) if out.get("status") in ("passed", "notes", "concerns", "not_reviewed",
                                                         "not_delivered", "stopped") else "not_delivered"
     reason = str(out.get("reason") or "")
     if status == "not_delivered" and not reason:
@@ -237,8 +237,15 @@ def check_study_build(session_id: str, build: int, limits: list[Mapping[str, Any
 
 
 # ================================================================================================== surface measures
-#: the engine whose viewer hook measures each kind of delivered mesh (engines/registry: the pipeline job's own hook)
-FEA_VIEWER, CFD_VIEWER = "gmsh", "bodyfit"
+#: the engine an FEA mesh is finalized and viewed as (engines/registry: the pipeline job's own hook)
+FEA_VIEWER = "gmsh"
+
+
+def engine_of(mesh_path: Path, rec: Mapping[str, Any]) -> str:
+    """The engine a build's mesh is finalized, viewed and offered as: a flow mesh's own mesher (22 Dec: every one was
+    taken for the hex core's, so a snappyHexMesh, cfMesh, VMTK or Netgen build kept no downloads), gmsh for FEA."""
+    from meshpipeline.engines.cfd_engineer import ROUTE_ENGINE
+    return str(rec.get("engine") or ROUTE_ENGINE) if mesh_path.name == "polyMesh" else FEA_VIEWER
 
 
 def measure_delivered(here: Path, mesh_path: Path, rec: Mapping[str, Any], bid: str, route: Any, *,
@@ -257,9 +264,9 @@ def measure_delivered(here: Path, mesh_path: Path, rec: Mapping[str, Any], bid: 
     ws.mkdir(parents=True)
     try:
         facts: dict[str, Any] = {}
-        engine = CFD_VIEWER if mesh_path.name == "polyMesh" else FEA_VIEWER
+        engine = engine_of(mesh_path, rec)
         try:
-            if engine == CFD_VIEWER:
+            if engine != FEA_VIEWER:
                 resp = _cfd_surface(ws, mesh_path, rec, bid, route)
             else:
                 resp = _fea_surface(ws, mesh_path, rec, bid, route, named=named)
@@ -327,7 +334,7 @@ def _fea_surface(ws: Path, mesh: Path, rec: Mapping[str, Any], bid: str, route: 
     from meshpipeline.engines.registry import get_spec
     job = EngineerJob()
     # (the faces the user named keep their roles in the delivered files, as a single run's do)
-    job.named = list(named or [])
+    job.named = [dict(n) for n in named or []]
     job.deliver(ws, mesh, build=rec, report="", floor={}, delivered=bid)
     _stage_brep(ws, route)
     _stage_reference(ws, route)
@@ -384,13 +391,14 @@ def _stage_brep(ws: Path, route: Any) -> None:
         gmsh.initialize(["-noenv"], interruptible=False)
     try:
         gmsh.option.setNumber("General.Terminal", 0)
+        from meshpipeline.engineer import gmsh_prep as PREP
         gmsh.model.add("study_measure_cad")
         if cad.suffix.lower() in (".brep", ".brp"):
             # a B-rep carries no unit: the route's own millimetres per unit, to metres
             gmsh.model.occ.importShapes(str(cad))
             k = float(getattr(route, "k", 1.0) or 1.0) * 1e-3
-            ents = gmsh.model.occ.getEntities(3) or gmsh.model.occ.getEntities(2)
-            gmsh.model.occ.dilate(ents, 0, 0, 0, k, k, k)
+            gmsh.model.occ.synchronize()
+            PREP.to_mm(gmsh, k)                      # (an exact scale by k, here to metres)
         else:
             gmsh.option.setString("Geometry.OCCTargetUnit", "M")
             gmsh.model.occ.importShapes(str(cad))
@@ -403,28 +411,30 @@ def _stage_brep(ws: Path, route: Any) -> None:
 
 
 def _cfd_surface(ws: Path, polymesh: Path, rec: Mapping[str, Any], bid: str, route: Any) -> dict | None:
-    """A hex core case as a CFD job delivers it (cfd_engineer.deliver_case: the case's files into the workspace), its
-    manifest written with what the job's finalize records (the case's quality, the flow, each patch's role), then the
-    hex core's viewer hook."""
+    """A flow mesh as a CFD job of its mesher delivers it (the job's own `deliver`: the case's files into the workspace),
+    its manifest written with what that mesher's finalize records (the case's quality, the flow, each patch's role),
+    then that mesher's viewer hook."""
+    from meshpipeline.engineer.routes import passage_job
     from meshpipeline.engines.cfd_engineer import CfdJob
     from meshpipeline.engines.registry import get_spec
     from meshpipeline.engines.workspace_facts import read_flow_topology
-    CfdJob().deliver(ws, polymesh, build=rec, report="", floor={}, delivered=bid)
+    engine = engine_of(polymesh, rec)
+    (passage_job(engine) or CfdJob(engine)).deliver(ws, polymesh, build=rec, report="", floor={}, delivered=bid)
     _stage_reference(ws, route)
     state = _route_state(route)
-    if finalize_like_a_job(ws, CFD_VIEWER, route) and (ws / "mesh_manifest.json").exists():
+    if finalize_like_a_job(ws, engine, route) and (ws / "mesh_manifest.json").exists():
         manifest = json.loads((ws / "mesh_manifest.json").read_text(encoding="utf-8"))
         roles = {str(k): str(v) for k, v in (manifest.get("patch_types") or {}).items()} or patch_roles(ws, state)
-        hook = get_spec(CFD_VIEWER).viewer_surface
+        hook = get_spec(engine).viewer_surface
         return hook(ws, roles=roles, units="m") if hook is not None else None
     q = json.loads((ws / "mesh_quality.json").read_text(encoding="utf-8")) if (ws / "mesh_quality.json").exists() \
         else {}
     flow = read_flow_topology(ws) or str(state.get("flow_topology") or "") or "external"
     roles = patch_roles(ws, state)
     (ws / "mesh_manifest.json").write_text(json.dumps({
-        "mesh_units": "m", "mesh_mode": CFD_VIEWER, "flow_topology": flow, "patch_types": roles, "quality": q,
+        "mesh_units": "m", "mesh_mode": engine, "flow_topology": flow, "patch_types": roles, "quality": q,
         "cell_count": q.get("cells")}, default=str), encoding="utf-8")
-    hook = get_spec(CFD_VIEWER).viewer_surface
+    hook = get_spec(engine).viewer_surface
     return hook(ws, roles=roles, units="m") if hook is not None else None
 
 
@@ -595,7 +605,7 @@ def _take_base(folder: Path, bid: str, here: Path) -> tuple[dict[str, Any], list
         if job.get("scene") and not Path(str(job["scene"])).exists() and (here / "scene" / "scene.json").exists():
             job["scene"] = str(here / "scene" / "scene.json")
         job_path.write_text(json.dumps(job, indent=1, default=str), encoding="utf-8")
-    made = job.get("controls") if isinstance(job.get("controls"), list) else entry.get("controls") or []
+    made = controls if isinstance(controls := job.get("controls"), list) else entry.get("controls") or []
     base_commands = [{k: v for k, v in dict(c).items() if k != "id"} for c in made
                      if isinstance(c, Mapping) and c.get("op") not in ("rework", "engine")]
     return entry, base_commands
@@ -739,12 +749,12 @@ def brief_words(study: Mapping[str, Any], brief: Mapping[str, Any], build: int, 
 
 def _session_info(session_id: str) -> tuple[dict | None, str, list[dict[str, str]], dict]:
     """The part's upload (the chat's source payload), its purpose ("fea" or "cfd"), the faces the user named with a
-    role (fea_engineer.named_roles of its intake patches) and a CFD session's flow through a part
-    (engineer_chat.flow_of: {} round a body), from the session row."""
+    role (fea_engineer.named_roles of its intake patches) and a CFD session's flow: through the part with its openings
+    (engineer_chat.flow_of), or round it with its direction and reference length (card_part.around_of)."""
     from concurrent.futures import ThreadPoolExecutor
 
     async def read() -> tuple[dict | None, str, list[dict[str, str]], dict]:
-        from meshpipeline.application.engineer_chat import flow_of, purpose_of
+        from meshpipeline.application.engineer_chat import flow_of, on_record, purpose_of
         from meshpipeline.application.engineer_followup import _own_db
         from meshpipeline.contracts.geometry_source import GeometrySourceRef
         from meshpipeline.persistence.repositories.session_repository import SessionRepository
@@ -755,9 +765,14 @@ def _session_info(session_id: str) -> tuple[dict | None, str, list[dict[str, str
             from meshpipeline.engines.fea_engineer import named_roles
             src = row.geometry_source            # (loaded with the row: lazy="selectin")
             purpose = purpose_of(row)
-            named = [] if purpose == "cfd" else named_roles({"intake_patches": row.intake_patches})
-            return ((GeometrySourceRef.from_row(src).to_payload() if src is not None else None), purpose, named,
-                    flow_of(row))
+            named = [] if purpose == "cfd" or on_record(row) else named_roles({"intake_patches": row.intake_patches})
+            flow = flow_of(row)
+            if purpose == "cfd" and not flow:
+                from meshpipeline.application import card_part as CARD
+                from meshpipeline.application import plan_record as PLAN
+                if PLAN.flow(PLAN.read(session_id)) == "external":
+                    flow = CARD.around_of(str(session_id))
+            return ((GeometrySourceRef.from_row(src).to_payload() if src is not None else None), purpose, named, flow)
     with ThreadPoolExecutor(max_workers=1) as pool:
         return pool.submit(lambda: asyncio.run(read())).result(timeout=60)
 
@@ -784,8 +799,9 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         # THE FACES THE USER NAMED WITH A ROLE (19 Dec: every route the same in single, family and study): read with the
         # session, else as the part's conversation last told them to Opus; the worker is told them and its check holds
         # each as a group in the solver files, as a single run's does
-        named = list(info[2]) if len(info) > 2 else []
-        if not named and str(purpose).startswith("fea"):
+        named: list[Mapping[str, Any]] = list(info[2]) if len(info) > 2 else []
+        from meshpipeline.application import plan_record as PLAN
+        if not named and str(purpose).startswith("fea") and not PLAN.analysis(PLAN.read(sid)):
             told = json.loads((here / "session.json").read_text(encoding="utf-8")).get("named_told") \
                 if (here / "session.json").exists() else None
             named = [dict(n) for n in told or [] if isinstance(n, Mapping) and n.get("name")]
@@ -836,7 +852,10 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
         if named:
             words += FE.named_said(named)
             session.s["named_told"] = named
-        out = asyncio.run(session.turn(words))
+        # THE BRIEF IS THE TURN'S FACTS (lead decision 2, wave 13): the code's brief, the engine line and the named
+        # faces are told to the worker in the fact slot, never kept as words a user typed (s["said"], a "user" chat
+        # row); their numbers stay allowed, as every number Opus was given (session._given)
+        out = asyncio.run(session.turn("", pressed=words))
         session.save()
         REC.save(here, key)
         rec = session.s["builds"].get(str(out.delivered or ""), {}) if out.delivered else {}
@@ -936,8 +955,8 @@ def facts_of_record(rec: Mapping[str, Any], controls: list[Mapping[str, Any]]) -
         op = c.get("op")
         if op == "size" and _whole(c.get("where")):
             _put(facts, "base_size_mm", c.get("size_mm"))
-        elif op == "size" and _on_parts(c.get("where")) and _num(c.get("size_mm")):
-            on_parts.append(float(_num(c.get("size_mm"))))
+        elif op == "size" and _on_parts(c.get("where")) and (size_mm := _num(c.get("size_mm"))):
+            on_parts.append(float(size_mm))
         elif op == "growth":
             _put(facts, "growth", c.get("rate"))
         elif op == "layers":
@@ -1166,7 +1185,7 @@ def remake_view(study_id: str, build: int) -> dict[str, Any]:
             ws = here / "_measure"
             ws.mkdir(parents=True)
             resp = (_cfd_surface if mesh.name == "polyMesh" else _fea_surface)(ws, mesh, rec, bid, None)
-            engine = CFD_VIEWER if mesh.name == "polyMesh" else FEA_VIEWER
+            engine = engine_of(mesh, rec)
             _write_spreads(ws, resp)
             if not _kept(study_key(study["id"], n, OUTPUTS_FILE)):
                 keep_outputs(ws, engine, study, n)        # (keeps the view and the spreads too)

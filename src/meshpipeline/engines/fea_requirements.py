@@ -14,6 +14,7 @@ Percentages are of all the elements of the mesh.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from typing import Any
 
 import numpy as np
 
@@ -65,9 +66,10 @@ def whole_sizes(sizes: Mapping[str, Mapping] | None, req: Mapping | None, part_i
         # the last run's own plan: the same rules on the same part), the part's size the base size times it
         f = float(step["scale"])
         t = float(f"{float(base_m) * f:.6g}")
-        entry = {"min_m": t, "max_m": t, "set_m": t, "name": WHOLE, "whole": True, "rel_scale": f,
-                 "change_of": str(step.get("change_of") or ""), "rule": "VER-mark16",
-                 "asked": f"{'finer' if f < 1 else 'coarser'} overall: about {f:.2g} times the size the last mesh had"}
+        entry: dict[str, Any] = {
+            "min_m": t, "max_m": t, "set_m": t, "name": WHOLE, "whole": True, "rel_scale": f,
+            "change_of": str(step.get("change_of") or ""), "rule": "VER-mark16",
+            "asked": f"{'finer' if f < 1 else 'coarser'} overall: about {f:.2g} times the size the last mesh had"}
         for k in part_ids:
             out.setdefault(str(k), dict(entry))
         return out
@@ -93,6 +95,7 @@ def whole_sizes(sizes: Mapping[str, Mapping] | None, req: Mapping | None, part_i
     if cap is not None:
         # FEAREQ-new1: every size of the plan is held at or under it (engines/fea_driver.make_plan)
         entry["cap_m"] = float(f"{cap:.6g}")
+        assert hi is not None  # (cap_set_m reads the cap from it)
         entry["cap_mm"] = float(hi)
         if "set_m" in entry and entry["set_m"] > entry["cap_m"]:
             entry["set_m"] = entry["cap_m"]
@@ -482,7 +485,7 @@ def _finer_row(row: Mapping, req: Mapping, finer: list, mesh, *, face_tags, mm_p
         size = MR._g(round(built, 3)) if built else MR._g(float(hit["there_mm"]))
         return {"applied": False, "already_finer": True, "met": None,
                 "delivered": (f"already finer - nothing changed: the mesh there is about {size} mm, finer than half "
-                              f"of {around}; give a size to go finer"),
+                              f"of {around}"),
                 **({"measured": float(f"{built:.4g}")} if built else {}), "area": hit.get("id")}
     return {"applied": True, "met": None, "delivered": said,
             **({"measured": float(f"{built:.4g}")} if built else {}), "area": hit.get("id")}
@@ -651,8 +654,8 @@ def away_from_refined(mesh, plan: Mapping | None, *, face_tags: Mapping[str, Ite
         return away
     from scipy.spatial import cKDTree
 
-    for reach, pts in by_reach.items():
-        d, _i = cKDTree(np.concatenate(pts)).query(centre, k=1, distance_upper_bound=reach)
+    for reach, group in by_reach.items():
+        d, _i = cKDTree(np.concatenate(group)).query(centre, k=1, distance_upper_bound=reach)
         away &= ~np.isfinite(d)
     return away
 
@@ -706,7 +709,7 @@ def report(mesh, req: Mapping | None, *, mm_per_unit: float = 1000.0, order: int
         if flow is not None and field == "local" and sized is None and not picked and places is not None:
             # NOTE-33: a size the parts reader placed - asked against built there, never "applied as a setting"
             placed = _place_entry(row, req, places)
-            local = next((e for e in req.get("local") or [] if e.get("id") == row["id"]), {})
+            local: Mapping = next((e for e in req.get("local") or [] if e.get("id") == row["id"]), {})
             if placed is not None and local.get("what", "size") == "size":
                 flow = _place_row(row, req, placed, mesh, m, places=places, face_tags=face_tags,
                                   mm_per_unit=mm_per_unit, plan=plan)

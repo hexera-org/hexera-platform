@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from meshpipeline.engines.bodyfit import hexcore as HX
+from meshpipeline.engines.bodyfit.heard import heard
 
 MM = 1000.0
 
@@ -111,7 +112,9 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
     # Delaunay filler for a wall HXT could not fill (LAD-cfd-21's probe), so its band takes the Delaunay fill too -
     # on HXT 6 of the 7 P1 cube fills on the board stopped (1 Dec); with the Delaunay band 00052596 and 00074491
     # were delivered with cubes (fewer cells, fewer faces past 70 than their tetrahedra)
-    gmsh.option.setNumber("Mesh.Algorithm3D", 1 if bare_tags or route in DELAUNAY_ROUTES else 10)
+    # (or the filler the engineer chose: route A has no name of its own for it)
+    from meshpipeline.engines.bodyfit.spot_fill import filler
+    gmsh.option.setNumber("Mesh.Algorithm3D", 1 if bare_tags or route in DELAUNAY_ROUTES else filler(spec))
     gmsh.option.setNumber("Mesh.Optimize", 1)
     gmsh.model.addPhysicalGroup(2, [s[1] for s in base] + list(bare_tags), name=spec["wall_name"])
     gmsh.model.addPhysicalGroup(2, [s_join], name=HX.JOIN_BAND)
@@ -122,7 +125,8 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
     rec["join_triangles"] = int(len(tris))
     t = time.monotonic()
     if generate is None:
-        gmsh.model.mesh.generate(3)
+        with heard(gmsh):
+            gmsh.model.mesh.generate(3)
     elif not generate():
         # LAD-cfd-19's refill on the band: the columns where gmsh stopped were lowered; the caller fills again
         return FILL_AGAIN
@@ -147,6 +151,7 @@ def close_on_join(gmsh, ws: Path, spec: dict, route: str, rec: dict, *, base: li
             rec["band_flat_lowered"][-1]["lowered"] = True
             return FILL_AGAIN
     if flat:
+        rec["fill_points_mm"] = [[round(float(x), 6) for x in p] for p in flat_points(gmsh, h0)]
         # LAD-cfd-23's guard: a band tetrahedron with no real height (its corners in one plane - on the stepped join, a
         # pinch the cut repair left) is a broken cell; the route is built with plain tetrahedra instead
         raise ValueError(f"{flat} band tetrahedra have no height (under {HX.BAND_HEIGHT_FLOOR:g} of the band's cell)")
@@ -168,14 +173,19 @@ FLOOR_TOL = 1e-6
 def flat_tets(X: np.ndarray, T: np.ndarray, size: float) -> int:
     """How many tetrahedra (rows of T into points X) are inverted or flat: a height (3 x volume over the largest face)
     under HX.BAND_HEIGHT_FLOOR of `size`."""
+    return int(flat_mask(X, T, size).sum())
+
+
+def flat_mask(X: np.ndarray, T: np.ndarray, size: float) -> np.ndarray:
+    """Which tetrahedra flat_tets counts."""
     T = np.asarray(T, np.int64).reshape(-1, 4)
     if not len(T):
-        return 0
+        return np.zeros(0, bool)
     a, b, c, d = (np.asarray(X, float)[T[:, k]] for k in range(4))
     vol = np.einsum("ij,ij->i", np.cross(b - a, c - a), d - a) / 6.0
     faces = [np.linalg.norm(np.cross(q - p, r - p), axis=1) / 2.0 for p, q, r in ((a, b, c), (a, b, d), (a, c, d), (b, c, d))]
     height = 3.0 * np.abs(vol) / np.maximum(np.max(faces, axis=0), 1e-300)
-    return int(((vol <= 0) | (height < HX.BAND_HEIGHT_FLOOR * float(size))).sum())
+    return (vol <= 0) | (height < HX.BAND_HEIGHT_FLOOR * float(size))
 
 
 def boundary_faces_count(T: np.ndarray) -> int:
@@ -241,7 +251,8 @@ def _mend_flat(gmsh, size: float, vband: int, rec: dict) -> int:
     flat = _flat_band(gmsh, size)
     for m in FLAT_MEND_METHODS:
         try:
-            gmsh.model.mesh.optimize(m, force=True, niter=2, dimTags=[(3, vband)])
+            with heard(gmsh):
+                gmsh.model.mesh.optimize(m, force=True, niter=2, dimTags=[(3, vband)])
         except Exception as exc:  # noqa: BLE001 - an optimiser that stops leaves the band as it was
             seen.append({"method": m or "gmsh", "stopped": str(exc)[:120]})
             continue

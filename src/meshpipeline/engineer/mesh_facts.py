@@ -35,7 +35,7 @@ class MeshFacts:
         f = self.facts
         out = {"elements": f.get("elements"), "nodes": f.get("nodes"), "kinds": f.get("kinds"),
                "quality": f.get("quality"), "order": f.get("order"), "size_everywhere_mm": _stats(self.H)}
-        for key in ("layers", "engine", "cfd", "air", "layer_groups", "limits", "downloads", "shape", "through_wall",
+        for key in ("layers", "wall_layers", "wall_sizes", "engine", "cfd", "air", "layer_groups", "limits", "downloads", "shape", "through_wall",
                     "joints"):
             if key in f:
                 out[key] = f[key]
@@ -56,7 +56,9 @@ class MeshFacts:
 
     def _region(self, ref: dict[str, Any]) -> dict[str, Any]:
         # a CFD mesh's cells in the air (cube-equivalent sizes) when the route measured them, else the wall's
-        C, H = (self.VC, self.VH) if getattr(self, "VC", None) is not None and len(self.VC) else (self.C, self.H)
+        VC, VH = getattr(self, "VC", None), getattr(self, "VH", None)
+        # (VH is set with VC or not at all; naming both keeps the air-cell pair out of None)
+        C, H = (VC, VH) if VC is not None and VH is not None and len(VC) else (self.C, self.H)
         return _stats(H[self._inside(ref, C)]) if len(C) else {"count": 0}
 
     def _inside(self, ref: dict[str, Any], C: np.ndarray) -> np.ndarray:

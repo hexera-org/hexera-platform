@@ -12,6 +12,7 @@ import math
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from meshpipeline.contracts.display_names import MESH_ENGINE_ALIASES, MESH_ENGINE_BUILDS
 from meshpipeline.contracts.workspace import ENGINEER_FILE
 
 #: the contract's status words (contracts/workspace.BuildStatus)
@@ -34,6 +35,19 @@ KIND_STEP = {"machine": "ready", "read": "surface", "measure": "surface", "refin
 #: the FEA run's own step keys (engines/fea_times.NAMES) that narration.STAGES does not name, by their step
 _FEA_STEP = {"measuring": "surface", "planning": "surface", "quality_pass": "improve", "comparison": "volume",
              "refill": "volume", "delivering": "improve"}
+
+
+# ------------------------------------------------------------------------------------------------------------ engine
+def engine_words(engine: Any) -> str:
+    """A build's engine as the user reads it - what it builds (contracts/display_names.MESH_ENGINE_BUILDS, the run box's
+    own words) - from its key or a name a record kept for it ("hexcore", "snappyHexMesh"); "" for anything else, so an
+    id never reaches a user. The console maps no key itself: it shows these words (wave 13 decision 9)."""
+    k = str(engine or "").strip()
+    if k in MESH_ENGINE_BUILDS:
+        return MESH_ENGINE_BUILDS[k]
+    low = k.lower()
+    key = next((e for e, names in MESH_ENGINE_ALIASES.items() if low in (n.lower() for n in names)), "") if low else ""
+    return MESH_ENGINE_BUILDS.get(key, "")
 
 
 # ------------------------------------------------------------------------------------------------------------ status
@@ -64,7 +78,7 @@ def status_of(job_status: Any, final_result: Mapping | None) -> str:
 
 
 def _held(fr: Mapping) -> bool:
-    size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
+    size = _size if isinstance(_size := fr.get("mesh_size"), Mapping) else {}
     return bool(size.get("held"))
 
 
@@ -187,21 +201,21 @@ def measured_of(numbers: Mapping | None, summary: Mapping | None = None) -> dict
     out: dict[str, Any] = {}
     _put(out, "cells", n.get("elements") if n.get("elements") is not None else s.get("elements"))
     _put(out, "nodes", n.get("nodes") if n.get("nodes") is not None else s.get("nodes"))
-    q = n.get("quality") if isinstance(n.get("quality"), Mapping) else (
-        s.get("quality") if isinstance(s.get("quality"), Mapping) else {})
+    q = _q if isinstance(_q := n.get("quality"), Mapping) else (
+        _sq if isinstance(_sq := s.get("quality"), Mapping) else {})
     _put(out, "worst_shape", q.get("min"))
     _put(out, "inverted", q.get("inverted"))
     _put(out, "under_floor", n.get("under_floor") if n.get("under_floor") is not None else q.get("under_limit"))
-    size = n.get("size_mm") if isinstance(n.get("size_mm"), Mapping) else (
-        s.get("size_everywhere_mm") if isinstance(s.get("size_everywhere_mm"), Mapping) else {})
+    size = _size if isinstance(_size := n.get("size_mm"), Mapping) else (
+        _ss if isinstance(_ss := s.get("size_everywhere_mm"), Mapping) else {})
     _put(out, "size_min_mm", size.get("min"))
     _put(out, "size_median_mm", size.get("median"))
     _put(out, "size_max_mm", size.get("max"))
-    g = n.get("growth") if isinstance(n.get("growth"), Mapping) else {}
+    g = _g if isinstance(_g := n.get("growth"), Mapping) else {}
     _put(out, "growth_max", g.get("max"))
-    lay = s.get("layers") if isinstance(s.get("layers"), Mapping) else {}
+    lay = _lay if isinstance(_lay := s.get("layers"), Mapping) else {}
     _put(out, "layers_built", lay.get("all"))
-    cfd = s.get("cfd") if isinstance(s.get("cfd"), Mapping) else {}
+    cfd = _cfd if isinstance(_cfd := s.get("cfd"), Mapping) else {}
     for src, key in (("coverage_pct", "layer_cover_pct"), ("layer_cover_pct", "layer_cover_pct"),
                      ("y_plus_max", "y_plus_est_max"), ("y_plus_min", "y_plus_est_min"),
                      ("first_layer_mm", "first_layer_built_mm")):
@@ -209,15 +223,15 @@ def measured_of(numbers: Mapping | None, summary: Mapping | None = None) -> dict
             _put(out, key, cfd.get(src))
     walls = s.get("through_wall")
     if isinstance(walls, list):
-        across = [num(w.get("min") if w.get("min") is not None else w.get("cells")) for w in walls
-                  if isinstance(w, Mapping)]
-        across = [a for a in across if a is not None]
+        counted = [num(w.get("min") if w.get("min") is not None else w.get("cells")) for w in walls
+                   if isinstance(w, Mapping)]
+        across = [a for a in counted if a is not None]
         if across:
             out["cells_across_min"] = min(across)
     elif isinstance(walls, Mapping):
         # {"min": ...}, or a tetrahedral FEA mesh's own form: each thin face's count (engineer/gmsh_facts.through_wall)
-        across = [num(walls["min"])] if "min" in walls else [num(v) for v in walls.values()]
-        across = [a for a in across if a is not None]
+        counted = [num(walls["min"])] if "min" in walls else [num(v) for v in walls.values()]
+        across = [a for a in counted if a is not None]
         if across:
             out["cells_across_min"] = min(across)
     return out
@@ -235,19 +249,19 @@ def facts_of(*, engineer: Mapping | None = None, final_result: Mapping | None = 
     out.update(settings_of(e.get("controls")))
     out.update(measured_of(e.get("numbers"), e.get("summary")))
     out.update(speed_of(e.get("speed")))
-    size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
+    size = _size if isinstance(_size := fr.get("mesh_size"), Mapping) else {}
     if "cells" not in out:
         _put(out, "cells", size.get("cells"))
     for src in ("max_non_ortho", "max_skewness"):
         _put(out, src, q.get(src))
     if "cells" not in out:
         _put(out, "cells", q.get("cells"))
-    cf = fr.get("cad_fidelity") if isinstance(fr.get("cad_fidelity"), Mapping) else {}
+    cf = _cf if isinstance(_cf := fr.get("cad_fidelity"), Mapping) else {}
     for src in ("mesh_to_cad_max_mm", "max_mm", "distance_max_mm"):
         if "cad_gap_max_mm" not in out:
             _put(out, "cad_gap_max_mm", cf.get(src))
-    if num(seconds) is not None and seconds >= 0:
-        out["seconds"] = round(float(seconds), 1)
+    if (secs := num(seconds)) is not None and secs >= 0:
+        out["seconds"] = round(float(secs), 1)
     return out
 
 
@@ -358,11 +372,11 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
         open_ = CONCERN_OUTCOMES.get(str(review_outcome_of(fr) or ""), "")
         return line + (f"; {open_}." if open_ else "; with concerns.")
     if status == "notes":
-        open_ = notes_of(fr)
-        return line + (f"; open: {', '.join(open_)}." if open_ else ".")
+        notes = notes_of(fr)
+        return line + (f"; open: {', '.join(notes)}." if notes else ".")
     return line + ("; not reviewed." if status == "not_reviewed" else ".")
 
 
-__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of", "speed_of",
+__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "engine_words", "facts_of", "speed_of",
            "measured_of", "notes_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

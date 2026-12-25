@@ -1,14 +1,22 @@
-/* Responsibility: The look of the Compare window (2-6 builds side by side, one key) and the comparison card. */
-/* Boundaries: only ws-cmp-* and ws-ccard-* classes. Tokens from tokens.css and the refit glass; no new colours. */
+/* Responsibility: The look of the Compare window (the ticked builds side by side, one key) and the comparison card. */
+/* Boundaries: only ws-cmp-* and ws-ccard-* classes (the window's frame and the tree of builds are ws_tree.css's). Tokens from tokens.css and the refit glass; no new colours. */
 
 /* ---------- the window ---------- */
-.ws-cmp{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;color:var(--text);font:var(--fs-md)/1.4 var(--sans)}
-.ws-cmp-h{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 12px;flex-wrap:nowrap;min-width:0}
-.ws-cmp-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);
-  font:500 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
-.ws-cmp-note{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap}
-.ws-cmp-h>.ws-cmp-colour,.ws-cmp-h>.ws-cmp-tg{flex:none}
-.ws-cmp-sp{flex:1}
+.ws-cmp{font:var(--fs-md)/1.4 var(--sans)}
+.ws-cmp:focus{outline:none}
+/* ONE ROW: "Compare ... Colour by <measure> ▾ · Lock cameras · Shared range", as high as the Pipeline's (the controls
+   take none of the row's height). The measure's name gives way first (ellipsis) */
+.ws-cmp-h{gap:8px}
+.ws-cmp-h>.wpl-tree-btn{margin-right:6px}
+.ws-cmp-h>:is(.ws-cmp-tg,.ws-cmp-colour){align-self:center;margin-block:-6px}
+.ws-cmp-h>.ws-cmp-tg{flex:none}
+.ws-cmp-h>.ws-cmp-colour{flex:0 1 auto;min-width:96px}
+.ws-cmp-colour .ws-menu{min-width:0;max-width:100%}
+.ws-cmp-colour .ws-menu-b{min-width:0;max-width:100%;height:28px;font:400 var(--fs-sm)/1 var(--sans);letter-spacing:0;text-transform:none}
+.ws-cmp-colour .ws-menu-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-cmp-cb{color:var(--text-muted)}
+.ws-cmp-colour .ws-menu-b svg{flex:none}
+.ws-cmp-sp{flex:1 1 0;min-width:0}
 .ws-cmp-colour{display:inline-flex}
 .ws-cmp-colour .ws-menu-p{left:auto;right:0}
 .ws-cmp-tg{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:0;border-radius:var(--r-md);
@@ -20,14 +28,16 @@
 .ws-cmp-tg[aria-pressed="true"] i{background:var(--text);box-shadow:none}
 .ws-cmp-tg[aria-pressed="true"] i::after{content:"";position:absolute;left:4px;top:1.5px;width:3px;height:6px;
   border:solid var(--canvas);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.ws-cmp-tg[hidden]{display:none}
+.ws-cmp-tg[hidden],.ws-cmp-colour[hidden]{display:none}
 
 .ws-cmp-body{position:relative;flex:1;min-height:0}
-.ws-cmp-grid{position:absolute;inset:0;display:grid;gap:8px;padding:4px 12px 8px;
-  grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));grid-template-rows:repeat(var(--rows,1),minmax(0,1fr))}
+/* the grid scrolls when its tiles would be too small to read; the canvas over it stays and draws the ones in sight */
+.ws-cmp-scroll{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+.ws-cmp-grid{display:grid;gap:8px;padding:12px;
+  grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-auto-rows:var(--rowh,240px)}
 .ws-cmp-gl{position:absolute;inset:0;z-index:1}
 .ws-cmp-gl canvas{display:block}
-.is-empty .ws-cmp-gl{display:none}
+.is-empty :is(.ws-cmp-gl,.ws-cmp-scroll,.ws-cmp-key){visibility:hidden}
 /* each cell: the viewer's charcoal gradient behind its part; the canvas over the whole grid draws the meshes */
 .ws-cmp-cell{position:relative;min-width:0;min-height:0;border-radius:10px;overflow:hidden;
   background:linear-gradient(180deg,var(--viewer-canvas-top,#141311),var(--viewer-canvas,#38332e));
@@ -93,8 +103,91 @@
 .ws-ccard-btn.primary{background:var(--rf-stone,var(--primary));color:var(--rf-stone-ink,var(--primary-ink))}
 .ws-ccard-btn:focus-visible{outline:1px solid var(--focus);outline-offset:2px}
 
+/* ---------- the selected mesh (v3 e3): crimson marks the selection only - a stripe on the tile's left edge ---------- */
+.ws-cmp-cell::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;pointer-events:none}
+.ws-cmp-cell[data-selected="true"]::after{box-shadow:inset 2px 0 0 var(--accent),inset 0 0 0 1px var(--border-strong)}
+.ws-cmp-cell[data-selected="true"] .ws-cmp-cap b{color:var(--text-bright)}
+
+/* ---------- the shared bar under the grid (a shape measure): long, thin, 0 at the left, round ticks, the limit ---------- */
+.ws-cmp-key.is-bar{display:block;padding:6px 12px 14px}
+.ws-cmpk{position:relative}
+.ws-cmpk-h{text-align:right;color:var(--text-muted);font-size:var(--fs-sm);line-height:1.3;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;margin-bottom:22px}
+.ws-cmpk-h b{color:var(--text);font-weight:500}
+.ws-cmpk-h .sh{color:var(--text)}
+.ws-cmpk-bar{position:relative;height:5px;border-radius:3px}
+.ws-cmpk-lim{position:absolute;top:-4px;width:2px;height:13px;margin-left:-1px;border-radius:1px;background:var(--text-bright)}
+.ws-cmpk-b{position:absolute;bottom:11px;transform:translateX(-50%);color:var(--text-faint);
+  font:400 10px/1 var(--mono);white-space:nowrap}
+.ws-cmpk-b::after{content:"";position:absolute;left:50%;top:12px;width:1px;height:5px;background:currentColor}
+.ws-cmpk-b.start{transform:none}.ws-cmpk-b.start::after{left:0}
+.ws-cmpk-b.end{transform:translateX(-100%)}.ws-cmpk-b.end::after{left:auto;right:0}
+.ws-cmpk-b.on{color:var(--text-bright);z-index:1}
+.ws-cmpk-b.bare{font-size:0;width:1px;height:12px}.ws-cmpk-b.bare::after{top:7px}
+.ws-cmpk-b.bare.on{font-size:10px;width:auto;height:auto}.ws-cmpk-b.bare.on::after{top:12px}
+.ws-cmpk-ticks{position:relative;height:16px;margin-top:6px;color:var(--text-muted);font:400 10.5px/1 var(--mono)}
+.ws-cmpk-t{position:absolute;top:2px;transform:translateX(-50%);white-space:nowrap}
+.ws-cmpk-t::before{content:"";position:absolute;left:50%;top:-6px;width:1px;height:4px;background:var(--border-bright)}
+.ws-cmpk-t.start{transform:none}.ws-cmpk-t.start::before{left:0}
+.ws-cmpk-t.end{transform:translateX(-100%)}.ws-cmpk-t.end::before{left:auto;right:0}
+.ws-cmpk-t.lim{color:var(--text-bright)}.ws-cmpk-t.lim::before{display:none}
+
+/* ---------- the panel: the selected mesh, on the right ---------- */
+.ws-cmpp{flex:none;width:clamp(300px,24vw,380px);display:flex;flex-direction:column;min-height:0;background:var(--surface-1);
+  border-left:1px solid var(--divider);font-size:var(--fs-sm);animation:ws-c-in .18s ease-out}
+.ws-cmpp[hidden]{display:none}
+.ws-cmpp-h{flex:none;padding:16px 18px 12px;border-bottom:1px solid var(--divider)}
+.ws-cmpp-t{display:flex;align-items:baseline;gap:8px;min-width:0}
+.ws-cmpp-t b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-bright);font:600 15px/1.3 var(--sans)}
+.ws-cmpp-st{flex:none;font-weight:500;color:var(--text-muted)}
+.ws-cmpp-st.ok{color:var(--ok)}.ws-cmpp-st.warn{color:var(--warn)}.ws-cmpp-st.bad{color:var(--danger)}
+.ws-cmpp-x{margin-left:auto;flex:none;width:22px;height:22px;padding:0;border:0;border-radius:var(--r-sm);background:none;
+  color:var(--text-faint);font:400 15px/1 var(--sans);cursor:pointer}
+.ws-cmpp-x:hover{color:var(--text);background:var(--rf-fill,rgba(255,255,255,.06))}
+.ws-cmpp-sub{margin-top:4px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.ws-cmpp-b{flex:1;min-height:0;overflow:auto;padding:0 18px;scrollbar-width:thin}
+.ws-cmpp-note{padding:14px 0;color:var(--text-faint)}
+.ws-cmpp-sec{padding:12px 0;border-bottom:1px solid var(--divider)}
+.ws-cmpp-sec:last-child{border-bottom:0}
+.ws-cmpp-cap{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;color:var(--text-faint);
+  font:500 9.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.ws-cmpp-cap span+span{letter-spacing:0;text-transform:none;font:400 11px/1 var(--sans)}
+.ws-cmpp-m{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px 60px;align-items:center;gap:8px;line-height:1.9}
+.ws-cmpp-m .n{color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-cmpp-m .w{text-align:right;color:var(--text-bright);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ws-cmpp-m .u{text-align:right;color:var(--text-faint);font-size:11.5px;white-space:nowrap}
+.ws-cmpp-m .u.past{color:var(--text)}
+.ws-cmpp-hist{display:flex;align-items:flex-end;gap:1px;height:14px}
+.ws-cmpp-hist i{flex:1;min-width:1px;border-radius:1px 1px 0 0;background:color-mix(in srgb,var(--ok) 70%,transparent)}
+.ws-cmpp-hist i.past{background:color-mix(in srgb,var(--warn) 80%,transparent)}
+.ws-cmpp-kv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;line-height:1.75}
+.ws-cmpp-kv>span:first-child{color:var(--text-muted)}
+.ws-cmpp-kv b{font-weight:500;color:var(--text-bright);font-variant-numeric:tabular-nums}
+.ws-cmpp-kv small,.ws-cmpp-df small{color:var(--text-faint);font-size:11px}
+.ws-cmpp-kv small{margin-left:5px}
+.ws-cmpp-df{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;line-height:1.75}
+.ws-cmpp-df>span{color:var(--text-muted)}
+.ws-cmpp-df b{font-weight:500;color:var(--text-bright);font-variant-numeric:tabular-nums}
+.ws-cmpp-df small{grid-column:1/-1;margin:-3px 0 3px}
+.ws-cmpp-who{display:block;margin-bottom:3px;color:var(--text-faint);font-size:11px}
+.ws-cmpp-sec[data-sec="verdict"] p{margin:0 0 4px;color:var(--text);line-height:1.55}
+.ws-cmpp-f{display:flex;justify-content:space-between;gap:10px;line-height:1.8;text-decoration:none;color:inherit;border-radius:var(--r-sm)}
+.ws-cmpp-f span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font:11.5px/1.8 var(--mono)}
+.ws-cmpp-f span:last-child{flex:none;color:var(--text-faint);font-variant-numeric:tabular-nums}
+.ws-cmpp-f:hover span:first-child{color:var(--text-bright);text-decoration:underline;text-underline-offset:3px}
+.ws-cmpp-foot{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--divider)}
+.ws-cmpp-btn{height:30px;padding:0 12px;border:0;border-radius:5px;display:inline-flex;align-items:center;background:none;
+  color:var(--text);font:500 var(--fs-sm)/1 var(--sans);text-decoration:none;cursor:pointer;box-shadow:inset 0 0 0 1px var(--border-strong);white-space:nowrap}
+.ws-cmpp-btn:hover{box-shadow:inset 0 0 0 1px var(--border-bright)}
+.ws-cmpp-btn.pri{background:var(--primary);color:var(--primary-ink);box-shadow:none}
+.ws-cmpp-btn.pri:hover{filter:brightness(1.06)}
+.ws-cmpp-btn:disabled{opacity:.4;cursor:default}
+.ws-cmpp-btn:focus-visible,.ws-cmpp-x:focus-visible,.ws-cmpp-f:focus-visible{outline:1px solid var(--focus);outline-offset:2px}
+.ws-cmpp-hint{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--text-faint);font-size:11px;white-space:nowrap}
+.ws-cmpp-hint kbd{padding:3px 5px;border:1px solid var(--border-strong);border-radius:4px;color:var(--text-muted);font:500 10px/1 var(--mono)}
+
 @keyframes ws-c-in{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){
-  .ws-cmp-cell{animation:none}
+  .ws-cmp-cell,.ws-cmpp{animation:none}
   .ws-ccard-pic img{transition:none}
 }

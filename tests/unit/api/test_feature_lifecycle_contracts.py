@@ -137,7 +137,9 @@ def test_the_served_routes_are_exactly_the_supported_set():
         # request of the chat that starts a mesh, a family, a study or a version
         ("GET", "/api/v1/chat/card/{session_id}"),
         ("POST", "/api/v1/chat/card/{session_id}/approve"),
+        ("POST", "/api/v1/chat/card/{session_id}/change"),      # a started plan back on the card once its run is over
         ("POST", "/api/v1/chat/card/{session_id}/repair"),      # its repair choice: direct, or repair first
+        ("POST", "/api/v1/chat/card/{session_id}/save"),        # its form's Save: the next revision (brief item 5)
         ("POST", "/api/v1/chat/attachments"),    # a picture or text file attached in either box (NOTE-16)
         ("GET", "/api/v1/chat/attachments/{session_id}/{attachment_id}"),  # owner only, never sniffed
         ("GET", "/api/v1/client-config"),
@@ -237,6 +239,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/geometry/{session_id}/check/plan-sizes"),   # VIEW-2: each face's planned size
         ("GET", "/api/v1/geometry/{session_id}/check/thickness"),    # VIEW-3: each face's measured wall
         ("POST", "/api/v1/geometry/{session_id}/check/retry"),    # run the scout or the naming again
+        ("POST", "/api/v1/geometry/{session_id}/check/stop"),     # the user stops the part's reading
         ("POST", "/api/v1/ws/ticket"),
         ("POST", "/api/v1/ws/chat-ticket"),
         ("GET", "/api/v1/simulation/{job_id}/section.bin"),   # an FEA solid's inside, for the viewer's Section   # the chat push: the engineer's status lines and reply ready
@@ -253,10 +256,27 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/parts/{sid}/builds/{n}/surface"),
         ("GET", "/api/v1/parts/{sid}/builds/{n}/grid-surface"),
         ("GET", "/api/v1/parts/{sid}/builds/{n}/compare/{name}.png"),
+        # every measure a build can be coloured by (brief item 2); caller: js/api/workspace.js buildQuality, read by
+        # the Viewer's metric picker (built once the mockups are approved)
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/quality"),
+        # one build's facts for Compare's selected-mesh panel (brief, V2 feedback); caller: js/api/workspace.js
+        # buildDetails, read when a Compare tile is selected
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/details"),
+        # the build as the pipeline view draws it: steps, their detail and per-step views (brief item 4); caller:
+        # js/api/workspace.js buildGraph, read by the Pipeline tab (drawn once the mockups are approved)
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/graph"),
+        # one round's light stage view (its surface with quality, the cut volume, the far field, the layers) so no
+        # pipeline step is left without a picture; caller: the graph's node views, fetched by stage_pictures.js and
+        # drawn by js/workspace/pipeline/stage_views_light.js
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/stage-views/{build_id}/{name}"),
+        # a picture Opus drew and posted in the part's chat (brief item 6); caller: the chat's picture card <img>
+        ("GET", "/api/v1/parts/{sid}/pictures/{name}.png"),
         # workspace studies (package 04): a part's studies, one study, its Stop, and a picture a worker chose
         ("GET", "/api/v1/parts/{sid}/studies"),
         ("GET", "/api/v1/parts/{sid}/studies/{study_id}"),
         ("POST", "/api/v1/parts/{sid}/studies/{study_id}/stop"),
+        # a family's pipeline, one spine for every member (brief item 4); caller: js/api/workspace.js studyGraph
+        ("GET", "/api/v1/parts/{sid}/studies/{study_id}/graph"),
         ("GET", "/api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}"),
         # workspace versions (package 06): a part's versions, one version, the diff with an earlier one, a fresh
         # bundle link, and the soft delete

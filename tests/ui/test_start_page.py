@@ -95,14 +95,15 @@ def part_in(page, sid=SID):
 
 BOXES = """(() => { const b = (q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect();
     return [r.left, r.top, r.right, r.bottom].map(Math.round); };
-  const slot = document.querySelector('#live-card');
+  const slot = ['#live-card', '#box-reading'].map((q) => document.querySelector(q)).find((e) => e && e.getBoundingClientRect().height > 0);
   return {stage: b('#stage'), box: b('#input-inner'), top: b('#workbench > .ws-top'), fold: b('#wb-toggle'), crumb: b('.ws-crumbs'),
-          slot: slot && slot.getBoundingClientRect().height > 0 ? b('#live-card') : null}; })()"""
+          slot: slot ? b('#' + slot.id) : null}; })()"""
 
 
 def _same_view(was: dict, now: dict) -> None:
     """The box, the top row and the fold never move. The conversation keeps its place, and gives way at its foot only
-    to the one slot above the chat box (a missing answer, the card): it ends above the slot."""
+    to the one slot above the chat box (a missing answer, the card, the line with Stop while the part goes up): it ends
+    above the slot."""
     assert {k: now[k] for k in ("box", "top", "fold")} == {k: was[k] for k in ("box", "top", "fold")}, (was, now)
     assert now["stage"][:3] == was["stage"][:3], (was, now)
     if now["slot"]:
@@ -141,10 +142,12 @@ def test_a_new_part_is_the_workspace_and_the_part_lands_in_the_same_view(page, b
         page.wait_for("document.querySelector('.stv-now').textContent === 'Uploading…'", what="the upload said in the view")
         going = page.evaluate(BOXES)
         _same_view(was, going)
+        assert page.evaluate("document.querySelector('#box-reading .br-words').textContent") == "Uploading your part"
         assert page.evaluate("document.querySelector('.ws-cr-part').textContent") == "Bracket v2"
         part_in(page)
         page.wait_for("document.querySelectorAll('.ws-win').length > 0", what="the part's own top row")
         now = page.evaluate(BOXES)
+        assert now["slot"] is None, now                          # (read: the line is gone, the view as it was)
         _same_view(was, now)
         assert now["crumb"][:2] == was["crumb"][:2], (was, now)
         assert page.evaluate("!document.querySelector('.start-view') && !!document.querySelector('#workbench > .viewer canvas')")

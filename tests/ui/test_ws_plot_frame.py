@@ -62,6 +62,8 @@ def test_the_view_push_opens_the_plot_with_the_apis_points(live, base_url):
       const api = await import('/static/js/api/workspace.js');
       const s = await api.series('mock-wing', {json.dumps(SPEC)});
       const pts = [...{FIRST}.querySelectorAll('.pl-pt')];
+      const met = (await import('/static/js/workspace/builds/picker.js')).ticked();
+      s.points = s.points.filter(p => met.includes(p.build));       // (Build 5 delivered no mesh: it cannot be ticked)
       return {{want: s.points.map(p => p.build).sort((a, b) => a - b),
               wantFail: s.points.filter(p => p.fails.length).map(p => p.build).sort((a, b) => a - b),
               drawn: pts.map(g => Number(g.dataset.build)).sort((a, b) => a - b),
@@ -69,7 +71,7 @@ def test_the_view_push_opens_the_plot_with_the_apis_points(live, base_url):
               limits: [...{FIRST}.querySelectorAll('.pl-limlab')].map(t => t.textContent),
               head: {PANE}.querySelector('.wsp-head').textContent}};
     }})()""")
-    assert got["drawn"] == got["want"] and len(got["drawn"]) == 8, got
+    assert got["drawn"] == got["want"] and len(got["drawn"]) == 7, got
     assert got["ringed"] == got["wantFail"] and got["ringed"], got
     assert got["limits"], got
     assert got["head"].startswith("Plot"), got

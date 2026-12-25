@@ -39,6 +39,32 @@ def boundary_foam_types(workspace) -> dict[str, str]:
     return out
 
 
+def roles_of(workspace, engine: str, names, intake_patches, *, internal: bool) -> dict[str, str]:
+    """{patch: role} of a built mesh: the role the card gives a patch it names, and the mesher's own for the patches
+    the card names none of (declared_boundary.boundary_of) - the role its plan wrote the patch with, else what the
+    patch's OpenFOAM type says. An open patch is the far field round a part; inside one it is the opening its name says."""
+    from meshpipeline.contracts.patch_names import ALL_ROLES
+    from meshpipeline.engines.case_contract import CaseUnreadable, read_case_boundary
+    from meshpipeline.engines.declared_boundary import boundary_of
+    try:
+        case = read_case_boundary(workspace, engine)
+    except CaseUnreadable:
+        case = None
+    planned = {n: r for n, r in case.patches.items() if r in ALL_ROLES} if case and case.kind == "roles" else {}
+    types = boundary_foam_types(workspace)
+    of_type = {t: r for r, t in ROLE_REQUIRED_FOAM_TYPE.items()}
+
+    def own(i: int, name: str) -> str:
+        if name in planned:
+            return planned[name]
+        if internal:
+            return next((r for r in ("inlet", "outlet") if r in name.lower()), "wall")
+        if name in types:
+            return of_type.get(types[name], "farfield")
+        return "wall" if i == 0 else "farfield"
+    return boundary_of(intake_patches, {n: own(i, n) for i, n in enumerate(names)})
+
+
 def _compared(actual: dict[str, str], intake_patches: list) -> list[tuple[str, str, str]]:
     """(name, declared role, required type) for every declared patch whose role carries a required type and whose
     name the mesh has."""
@@ -87,4 +113,4 @@ def gate_boundary_types(ctx) -> tuple[bool, str]:
 
 
 __all__ = ["NOTHING_COMPARED", "NOT_READ", "ROLE_REQUIRED_FOAM_TYPE", "boundary_foam_types", "gate_boundary_types",
-           "reconcile_boundary_types"]
+           "reconcile_boundary_types", "roles_of"]

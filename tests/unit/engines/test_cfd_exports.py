@@ -245,11 +245,35 @@ def test_the_zips_stop_at_the_exports_deadline_and_leave_no_half_written_file(tm
     rec = CE.write_exports(ws, bashrc=fake_foam, guard_s=0.2)
     took = __import__("time").monotonic() - t
     assert CE.OPENFOAM_ZIP not in rec["files"] and "out of time" in rec["left_out"][CE.OPENFOAM_ZIP]
-    # nothing after the deadline is started either, and nothing half written is left
-    assert set(rec["left_out"]) == set(CE.FILES) and rec["files"] == {}
-    assert not list(ws.glob("*.part")) and not any((ws / f).exists() for f in CE.FILES)
+    # the small ones, written beside it, may be done in time; nothing half written is left
+    assert set(rec["left_out"]) | set(rec["files"]) == set(CE.FILES)
+    assert not list(ws.glob("*.part")) and {f for f in CE.FILES if (ws / f).exists()} == set(rec["files"])
     assert took < 0.2 + 1.5, took
-    assert CE.offered(ws) == []
+    assert len(CE.offered(ws)) == len(rec["files"])
+
+
+def test_the_formats_are_written_at_the_same_time_where_there_is_room(tmp_path, monkeypatch):
+    import threading
+
+    from meshpipeline.engines import cfd_cell_measures as M
+    ws = _case(tmp_path / "ws")
+    met, done = threading.Barrier(3, timeout=5), []
+
+    def job() -> None:
+        met.wait()                                  # (only three at once get past)
+        done.append(1)
+    CE._side_by_side([job, job, job], ws)
+    assert len(done) == 3
+    at_once, most = [0], [0]
+
+    def alone() -> None:
+        at_once[0] += 1
+        most[0] = max(most[0], at_once[0])
+        __import__("time").sleep(0.02)
+        at_once[0] -= 1
+    monkeypatch.setattr(M, "_limit_bytes", lambda: 1)
+    CE._side_by_side([alone, alone, alone], ws)
+    assert most[0] == 1
 
 
 def test_a_zip_past_its_deadline_is_abandoned_whole(tmp_path):

@@ -25,7 +25,7 @@ import { configure as configureStream, lastSeq, replay, start as startStream, te
   from "./realtime/stream.js";
 import { confirmCancel } from "./shell/cancel.js";
 import { REPAIR_GOING, REVIEW_WAITING, RUN_GOING, browseForPart, configureComposer, continueSession, disableInput,
-  draft, enableInput, holdForRun, messagePrompt, mountComposer, noteCard, noteOwner, offerNewRun, planAfterModel, promptForRun, reopenStage,
+  draft, enableInput, holdForRun, messagePrompt, mountComposer, noteCard, noteOwner, offerNewRun, planAfterModel, promptForRun, refreshCard, reopenStage,
   resumeEngineerReply, resumeSession, setPlaceholder, showRunFile, waitForPart }
   from "./shell/composer.js";
 import { intakeOrder, runOrder } from "./core/conversation.js";
@@ -101,7 +101,7 @@ configureStream({
     if (!session || session !== own) {
       if (!session) {
         disableInput();
-        setPlaceholder(lockedPrompt());
+        setPlaceholder(NO_CONVERSATION_PROMPT);
       }
       return;
     }
@@ -148,6 +148,7 @@ function openForNext() {
   enableInput();
   setPlaceholder(messagePrompt());
   offerNewRun();
+  refreshCard();             // (its run is over: the card can be changed for the next one)
 }
 
 /* THE CLOSED CHAT BOX SPEAKS FOR A RUN only when it is that run's box, still closed for it (composer.promptForRun): a

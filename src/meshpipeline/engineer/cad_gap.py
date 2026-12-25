@@ -44,20 +44,37 @@ SPOT_ELEMENTS = 3.0
 #: a CFD mesh with no wall tags: boundary triangles farther outside the part's box than this share of its diagonal
 #: (the far-field box) are not the wall
 OUTSIDE_SHARE = 0.02
-#: the fine tessellation for a triangle input or the light fallback: no reference triangle longer than this share of
-#: the part's diagonal (a long CAD strip read at its centre misses the nearest point)
-LONGEST_SHARE = 1.0 / 200.0
 FINE_FILE = "cad_fine.npz"
+#: beside the scene once the child made no fine tessellation (fine_cad)
+FINE_TRIED = "cad_fine.none"
 
 _CACHE: dict[str, tuple[float, Any]] = {}
 
 
+def _own_triangles(sdir: Path) -> tuple[np.ndarray, np.ndarray] | None:
+    """The scene's own triangles (nodes mm, triangles) when the part was read from a triangle file; None for a CAD."""
+    try:
+        if not (json.loads((sdir / "scene.json").read_text(encoding="utf-8")).get("loaded") or {}).get("surface"):
+            return None
+        a = np.load(sdir / "scene.npz")
+        return np.asarray(a["X"], float), np.asarray(a["T"], np.int64)
+    except (OSError, ValueError, KeyError):
+        return None
+
+
 def fine_cad(scene_path: str | Path) -> tuple[np.ndarray, np.ndarray] | None:
     """The part's fine tessellation (nodes mm, triangles) kept beside the scene as cad_fine.npz, made once per run
-    in a child (routes/gmsh_fea `fine`); None when the scene has no job to make it from or the child made none."""
+    in a child (routes/gmsh_fea `fine`); None when the scene has no job to make it from or the child made none - which
+    is noted beside the scene, so it is not tried again at every cut. A part read from triangles has no CAD to
+    tessellate: its own triangles are the finest there are."""
     sdir = Path(scene_path).parent
-    npz = sdir / FINE_FILE
+    npz, tried = sdir / FINE_FILE, sdir / FINE_TRIED
     if not npz.exists():
+        if tried.exists():
+            return None
+        own = _own_triangles(sdir)
+        if own is not None:
+            return own
         job_path = sdir / "job.json"
         if not job_path.exists():
             return None
@@ -67,6 +84,7 @@ def fine_cad(scene_path: str | Path) -> tuple[np.ndarray, np.ndarray] | None:
         write_json(fj, {"cad": job["cad"], "unit_to_mm": job.get("unit_to_mm", 1.0), "out": str(sdir)})
         run_child("meshpipeline.engineer.routes.gmsh_fea", ["fine", str(fj)], log=sdir / "fine.log", watch=sdir)
         if not npz.exists():
+            tried.touch()
             return None
     a = np.load(npz)
     return np.asarray(a["X"], float), np.asarray(a["T"], np.int64)
@@ -97,8 +115,6 @@ def reference(scene) -> tuple[np.ndarray, str] | None:
             what = "the CAD's light tessellation (the fine one could not be made; its own chord error is in the gap)"
     if not len(tris):
         return None
-    diag = float(getattr(scene, "diag", 0.0) or np.linalg.norm(np.ptp(tris.reshape(-1, 3), axis=0)) or 1.0)
-    tris = _split_long(tris, diag * LONGEST_SHARE)
     out = (tris, what)
     if path:
         # one run's part at a time: its reference is read once, not once per build
@@ -107,12 +123,44 @@ def reference(scene) -> tuple[np.ndarray, str] | None:
     return out
 
 
-def _split_long(tris: np.ndarray, longest: float) -> np.ndarray:
-    """Every triangle whose longest edge is over `longest` halved across it until none is (cad_fidelity.fine_faces)."""
-    from meshpipeline.engines.cad_fidelity import Surface, fine_faces
-    pts = tris.reshape(-1, 3)
-    s = fine_faces(Surface(pts, np.arange(len(pts), dtype=np.int64).reshape(-1, 3)), longest)
-    return s.points[s.tris]
+def distances(points: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    """Each point's distance to the nearest place on the triangles (m, 3, 3)."""
+    return nearest(points, tris)[0]
+
+
+def nearest(points: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each point's distance to the nearest place on the triangles (m, 3, 3) and which triangle that is, exact whatever
+    their shapes: a CAD kernel's triangles are long strips beside tiny ones, so the triangle nearest a point is often
+    not among those whose centres are."""
+    from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+    from vtkmodules.vtkCommonCore import reference as ref
+    from vtkmodules.vtkCommonCore import vtkPoints
+    from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkGenericCell, vtkPolyData, vtkStaticCellLocator
+
+    X, at = np.unique(tris.reshape(-1, 3), axis=0, return_inverse=True)
+    T = at.reshape(-1, 3).astype(np.int64)
+    nodes, cells, surface = vtkPoints(), vtkCellArray(), vtkPolyData()
+    nodes.SetDataTypeToDouble()
+    nodes.SetData(numpy_to_vtk(X, deep=True))
+    cells.SetData(numpy_to_vtkIdTypeArray(np.arange(0, 3 * len(T) + 1, 3, dtype=np.int64), deep=True),
+                  numpy_to_vtkIdTypeArray(T.ravel(), deep=True))
+    surface.SetPoints(nodes)
+    surface.SetPolys(cells)
+    find = vtkStaticCellLocator()
+    find.SetDataSet(surface)
+    find.BuildLocator()
+    # (a corner is on six triangles, an edge middle on two: each place is measured once)
+    places, back = np.unique(points, axis=0, return_inverse=True)
+    near, cell = [0.0, 0.0, 0.0], vtkGenericCell()
+    cid, sub, d2 = ref(0), ref(0), ref(0.0)
+    out, which = np.empty(len(places)), np.empty(len(places), np.int64)
+    for k, p in enumerate(places.tolist()):
+        # (vtk's stubs type these out-parameters as plain int/float and give `reference` no __float__; at run
+        # time vtk fills each reference and float() reads it)
+        find.FindClosestPoint(p, near, cell, cid, sub, d2)  # type: ignore[call-overload]
+        out[k], which[k] = float(d2), int(cid)  # type: ignore[arg-type]
+    back = back.reshape(-1)
+    return np.sqrt(out)[back], which[back]
 
 
 def _wall(mesh, box: list[float] | None, diag: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -160,8 +208,6 @@ def measure(scene, mesh, tolerance: tuple[float, str] | None = None) -> dict[str
     max sits and the face there, the share of the boundary past the bar, and the bad spots past it. `tolerance`: the
     user's (mm, the checklist line's id), the bar everywhere; else GAP_SHARE of the element there. None when the mesh
     has no boundary on the part or the part no surface."""
-    from meshpipeline.engines.fea_assembly_deck import _nearest
-
     ref = reference(scene)
     if ref is None:
         return None
@@ -177,7 +223,7 @@ def measure(scene, mesh, tolerance: tuple[float, str] | None = None) -> dict[str
         pick = np.sort(np.random.default_rng(0).choice(total, MAX_TRIANGLES, replace=False))
         tri, size, nodes = tri[pick], size[pick], nodes[pick]
     pts = _points(tri)
-    d = _nearest(pts.reshape(-1, 3), cad).reshape(len(tri), 7)
+    d = distances(pts.reshape(-1, 3), cad).reshape(len(tri), 7)
     worst_k = d.argmax(axis=1)
     gap = d[np.arange(len(tri)), worst_k]
     at = pts[np.arange(len(tri)), worst_k]

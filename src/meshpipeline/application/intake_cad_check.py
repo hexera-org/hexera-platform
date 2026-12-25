@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +127,7 @@ def view(answer: dict | None, seconds: float | None = None) -> dict:
     if status not in ("clean", "repairable", "unrepairable"):
         out.update(clean=None, count=0, problems=[], line="not checked", summary=UNCHECKED_SUMMARY)
         return out
-    problems = []
+    problems: list[dict[str, Any]] = []
     for d in a.get("defects") or []:
         if str(d.get("severity")) not in PROBLEM_SEVERITIES:
             continue

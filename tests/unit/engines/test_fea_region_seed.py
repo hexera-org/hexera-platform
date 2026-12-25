@@ -74,4 +74,4 @@ def test_a_result_that_holds_its_shape_is_left_as_it_was():
     class _M:
         elements = np.zeros((0, 4), np.int64)
     res = RT.ToolResult(True, _M(), measured={"worst_shape": [0.4, 0.5]})
-    assert RT._seam_mend(None, res, 0.3) is res
+    assert RT._seam_mend(None, res, 0.3, 10) is res

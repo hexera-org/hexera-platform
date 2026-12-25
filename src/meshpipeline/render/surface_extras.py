@@ -129,6 +129,9 @@ def for_workspace(surface: Mapping) -> dict:
     if not isinstance(qf, Mapping):
         return out
     qf = dict(qf)
+    # the further measures (render/quality_metrics.MORE) are served one at a time, never in the payload loaded whole
+    from meshpipeline.render.quality_metrics import MORE
+    qf.pop(MORE, None)
     metrics = {k: dict(v) if isinstance(v, Mapping) else v for k, v in (qf.get("metrics") or {}).items()}
     for k, v in (qf.pop(WS_METRICS, None) or {}).items():
         if isinstance(v, Mapping):
@@ -328,7 +331,7 @@ def _domain_names(ws: Path) -> list[str]:
         return []
     if not isinstance(spec, dict):
         return []
-    ground = spec.get("ground") if isinstance(spec.get("ground"), Mapping) else {}
+    ground = gv if isinstance(gv := spec.get("ground"), Mapping) else {}
     return [str(x) for x in (spec.get("far_name"), ground.get("name")) if x]
 
 
@@ -384,7 +387,7 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
         pm = Path(polymesh_dir)
         ws = pm.parent.parent
         manifest = _manifest(ws)
-        q = manifest.get("quality") if isinstance(manifest.get("quality"), Mapping) else {}
+        q = qv if isinstance(qv := manifest.get("quality"), Mapping) else {}
         roles = {str(p.get("name")): str(p.get("type") or "") for p in resp.get("patches") or ()
                  if isinstance(p, Mapping) and p.get("name")}
         enclosing = {str(p.get("name")) for p in resp.get("patches") or ()
@@ -436,7 +439,7 @@ def cfd(resp: dict, polymesh_dir, extras: dict) -> None:
             for n, ids in wall_ids.items():
                 heights[n] = h[at:at + len(ids)]
                 at += len(ids)
-            _put(fields, "first_layer_mm", {n: v * k_mm for n, v in heights.items()}, "mm")
+            _put(fields, "first_layer_mm", {n: v * k_mm for n, v in heights.items()}, unit="mm")
             PS.add(fields, "first_layer_mm", h, scale=k_mm, noun="wall face", where="wall")
             if visc and visc > 0:
                 yp = {n: y_plus_of_height(v * k_mm * 1e-3, visc) for n, v in heights.items()}
@@ -589,7 +592,7 @@ def regions_of(surface: Mapping | None) -> list[dict]:
     for part in surf.get("parts") or ():
         if not isinstance(part, Mapping):
             continue
-        meta = part.get("metadata") if isinstance(part.get("metadata"), Mapping) else {}
+        meta = mv if isinstance(mv := part.get("metadata"), Mapping) else {}
         kind = str(part.get("kind") or "")
         pats = [str(x) for x in (meta.get("patches") or part.get("patches") or []) if str(x) in names]
         name = str(part.get("label") or part.get("name") or meta.get("name") or "").strip()

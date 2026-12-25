@@ -74,6 +74,17 @@ async def resolve_or_provision(db: AsyncSession, token: VerifiedToken, *,
     user = await user_repo.get_by_firebase_uid(db, token.uid)
     provisioned = False
 
+    if user is not None and _normalized(user.email) != _normalized(token.email):
+        # THE ADDRESS IS THE TENANT KEY (owner_id, and the membership lookup below), so a token
+        # whose address no longer matches the row its uid is linked to must not be resolved by
+        # that address: it would act as whoever owns the new one. An address changed at the
+        # identity provider is not adopted here, verified or not - re-keying owner_id would also
+        # detach every row the account already owns - so the sign-in is refused, the same way
+        # as any other link this function will not make.
+        logger.warning("sign-in refused: the token's address differs from the address its "
+                       "account is linked to")
+        raise LinkRefused("this token's address does not match its account")
+
     if user is None:
         # 2. THE LINKING PATH. A row already carries this address but no uid - which is exactly
         # what 0004's backfill leaves for every owner who predates Identity Platform. Attaching
@@ -141,6 +152,10 @@ async def resolve_or_provision(db: AsyncSession, token: VerifiedToken, *,
         provisioned=provisioned,
         audit_events=tuple(events),
     )
+
+
+def _normalized(email: str | None) -> str:
+    return (email or "").strip().lower()
 
 
 async def _link(db: AsyncSession, existing, token: VerifiedToken, events: list | None = None):

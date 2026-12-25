@@ -202,16 +202,16 @@ def test_a_fresh_upload_with_nothing_set_is_opus_part():
     assert EC.early_route(session) == EC.EARLY_UNSAID and EC.owns(session)
 
 
-@pytest.mark.parametrize("route,through,ref", [("fea", False, "bracket.step"), ("cfd", False, "car.stl"),
-                                               ("cfd", True, "manifold.step")])
-def test_every_purpose_opus_approval_writes_keeps_the_part_opus(monkeypatch, route, through, ref):
+@pytest.mark.parametrize("analysis,ref", [("fea", "bracket.step"), ("external_cfd", "car.stl"),
+                                          ("internal_cfd", "manifold.step")])
+def test_every_purpose_opus_approval_writes_keeps_the_part_opus(monkeypatch, analysis, ref):
     """session.purpose is written by a completed submission only: Opus's own approval (message._engineer_approval,
     approval.engineer_payload) or the older intake's, which runs only off Opus. Every purpose Opus's writes reads as
     an Opus kind in early_route's purpose branch (no route set), so the branch never takes Opus's part away."""
     from meshpipeline.application import shell_check
     monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
-    payload = ap.engineer_payload(route, through=through, input_kind="fluid-domain" if through else "",
-                                  patches=[{"name": "in", "type": "inlet"}, {"name": "out", "type": "outlet"}])
+    payload = ap.engineer_payload({"analysis": analysis, "input_kind": "fluid-domain", "patches": [
+        {"name": "in", "type": "inlet"}, {"name": "out", "type": "outlet"}] if analysis == "internal_cfd" else []})
     session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, purpose=payload["purpose"],
                               dimensionality=payload["dimensionality"], messages=[], intake_gate={},
                               geometry_source=SimpleNamespace(suffix_hint=pathlib.PurePath(ref).suffix,

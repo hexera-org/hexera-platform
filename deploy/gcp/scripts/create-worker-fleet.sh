@@ -191,15 +191,13 @@ esac
 WORKER_SELF_RETIRE_ROLE="${WORKER_SELF_RETIRE_ROLE:-hexeraWorkerSelfRetire}"
 SELF_RETIRE_PERMISSIONS="compute.instanceGroupManagers.get,compute.instanceGroupManagers.update,compute.autoscalers.get"
 
-# rotation - see step 5 for why these values and not others. WORKER_ROLLING_TYPE is CHOSEN in step 5
-# unless it is set here: proactive or opportunistic, forced.
-WORKER_ROLLING_TYPE="${WORKER_ROLLING_TYPE:-}"
+# rotation - see step 5 for why these values and not others
 WORKER_ROLLING_MAX_SURGE="${WORKER_ROLLING_MAX_SURGE:-1}"
 WORKER_ROLLING_MAX_UNAVAILABLE="${WORKER_ROLLING_MAX_UNAVAILABLE:-0}"
 WORKER_ROLLING_MIN_READY_SECONDS="${WORKER_ROLLING_MIN_READY_SECONDS:-180}"
 
 # verification - see step 7. How long the running VMs get to move onto the new template by
-# themselves before the rest are replaced (surge first, so a worker is always serving), how long the
+# themselves before one that is silent, or idle and not moving, is recreated (a busy one never is), how long the
 # roll may go WITH NO VM MOVING before this stage fails (a stall window, not a total: a 20-VM roll
 # that keeps moving takes as long as it takes - dev-areen run 40152656665 reached its target about a
 # minute after a fixed 2400 s total had failed it), and how often it looks.
@@ -419,11 +417,6 @@ if [ "${WORKER_MIG_MIN_REPLICAS}" -ge 1 ] && [ "${WORKER_ROLLING_MAX_UNAVAILABLE
    below its warm-pool floor of ${WORKER_MIG_MIN_REPLICAS} during a rotation, which is the one thing
    the floor exists to prevent. Leave it at 0 and let maxSurge create the replacement first."
 fi
-case "${WORKER_ROLLING_TYPE}" in
-  ""|proactive|opportunistic) ;;
-  *) die "WORKER_ROLLING_TYPE must be proactive or opportunistic (or unset, to let step 5 choose),
-   got '${WORKER_ROLLING_TYPE}'" ;;
-esac
 if [ "${WORKER_ROLLING_MAX_SURGE}" -eq 0 ] && [ "${WORKER_ROLLING_MAX_UNAVAILABLE}" -eq 0 ]; then
   die "maxSurge and maxUnavailable are both 0 - a rolling update with neither can never replace an
    instance. Compute Engine rejects it, and so does this."
@@ -495,6 +488,13 @@ else
        ${WORKER_SA_EMAIL}, which every other VM in this project also runs as. Set it to give the
        workers an identity of their own."
 fi
+# THE SCOPE STAYS cloud-platform, deliberately. Access scopes are a legacy second filter on top of
+# IAM, and two of the APIs a worker calls - Secret Manager and Cloud Run jobs - accept no scope
+# narrower than cloud-platform, so a "minimal" scope list would either still contain it or break
+# those calls. What limits a worker is the short list of grants this script makes to its
+# own identity (per-secret accessor, the mesh job, two buckets, the image repository, log and
+# metric writers, self-retire) - not the scope. On the default compute account the same scope is
+# the finding, because that account is shared with every other VM in the project.
 WORKER_SCOPES="${WORKER_SCOPES:-https://www.googleapis.com/auth/cloud-platform}"
 
 # 1b) THE RIGHT TO LEAVE. A worker removes its own VM from the group (deleteInstances) or recreates
@@ -547,19 +547,49 @@ if [ "${WORKER_SELF_RETIRE}" = true ]; then
   fi
 fi
 
+# 1c) WRITING ITS OWN LOGS AND METRICS. A dedicated identity starts with nothing, so the two writer
+#     roles the default compute account carried (or had by convention) are granted here by name:
+#     roles/logging.logWriter for whatever ships the VM's and containers' logs to Cloud Logging
+#     (the guest agent, a logging driver or agent), roles/monitoring.metricWriter for metrics. Both
+#     WRITE-only: neither reads a log, a metric or anything else. They are project-level because
+#     neither service has a narrower resource to bind on. A deploy identity cannot set project IAM,
+#     so a refusal prints the command; nothing fails without them except the logs and metrics.
+for _writer_role in roles/logging.logWriter roles/monitoring.metricWriter; do
+  if gc projects add-iam-policy-binding "${GCP_PROJECT_ID}" \
+       --member "serviceAccount:${WORKER_SA_EMAIL}" \
+       --role "${_writer_role}" --condition None >/dev/null 2>&1; then
+    log "project += ${_writer_role} -> ${WORKER_SA_EMAIL}"
+  else
+    warn "could not grant ${_writer_role} to ${WORKER_SA_EMAIL} (this deploy identity cannot change
+       project IAM). If an owner already granted it nothing more is needed; if not, the workers run
+       but their ${_writer_role#roles/} output is dropped. An owner runs, ONCE:
+         gcloud projects add-iam-policy-binding ${GCP_PROJECT_ID} --member serviceAccount:${WORKER_SA_EMAIL} --role ${_writer_role} --condition None"
+  fi
+done
+
 # 2) the credentials the instance will fetch, BY NAME. Each entry is
-#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the five
-#    deploy/gcp/worker/startup.sh already reads. A credential this deployment does not use has no
+#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the seven
+#    deploy/gcp/worker/startup.sh already reads. MESH_API_KEY and USER_TOKEN_SECRET are among them
+#    because the worker image imports settings/policy.py, which refuses to start under a hardened ENV
+#    (prod) without both: v0.2.24's fleet crash-looped on exactly that once ENV=prod was stated. A credential this deployment does not use has no
 #    key at all - startup.sh treats an absent key as "not used here" and carries on. (The Anthropic
 #    key - the AI mesh engineer's and the shell AI fix's where a route is set to anthropic - is named
 #    only once ANTHROPIC_API_KEY_SECRET is set - empty by default.)
+#    The last two are Redis AUTH and TLS (pen test B-08), also empty by default: the AUTH string
+#    becomes REDIS_PASSWORD like the others, and the server CA is written to a root-owned file that
+#    startup.sh mounts read-only into each container (deploy/gcp/runbooks/redis-auth-tls.md).
+redis_runtime_wiring   # validates REDIS_TLS / REDIS_TLS_CA_SECRET together; the arrays are the API's
 WORKER_SECRET_METADATA=()
 WORKER_SECRET_NAMES=()
 for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
             "minio-secret-key-secret:MINIO_SECRET_KEY_SECRET" \
             "deepinfra-api-key-secret:DEEPINFRA_API_KEY_SECRET" \
             "openai-api-key-secret:OPENAI_API_KEY_SECRET" \
-            "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET"; do
+            "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET" \
+            "mesh-api-key-secret:MESH_API_KEY_SECRET" \
+            "user-token-secret-secret:USER_TOKEN_SECRET_SECRET" \
+            "redis-password-secret:REDIS_PASSWORD_SECRET" \
+            "redis-tls-ca-secret:REDIS_TLS_CA_SECRET"; do
   meta_key="${pair%%:*}"
   holder="${pair##*:}"
   secret_name="${!holder:-}"
@@ -569,17 +599,17 @@ for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
 done
 
 # The grant is PER SECRET, on the identity that opens them, rather than project-wide. A deploy
-# identity may not hold secretmanager.admin; the attempt is made, a failure is reported with the
-# command that fixes it, and the instance itself is the verdict - startup.sh refuses to start a
-# worker whose credential it cannot read, so a missing binding cannot pass as a healthy fleet.
+# identity may not hold secretmanager.admin; the attempt is made, and a refusal is JUDGED in step
+# 2d below from the secret's own IAM policy, before any template exists: startup.sh refuses to
+# start a worker whose credential it cannot read, so a binding proven absent stops the deploy with
+# the fleet still on its old template, rather than surfacing as a roll whose new VMs never start.
+# That matters most on the move to a dedicated identity, which starts with no secret at all.
+WORKER_SECRET_UNGRANTED=()
 for secret_name in ${WORKER_SECRET_NAMES[@]+"${WORKER_SECRET_NAMES[@]}"}; do
   if grant_secret_accessor "${secret_name}" "${WORKER_SA_EMAIL}"; then
     log "secret/${secret_name} += roles/secretmanager.secretAccessor -> ${WORKER_SA_EMAIL}"
   else
-    warn "could not set IAM on secret ${secret_name}. If the binding is already in place the fleet
-       still starts; if it is not, every instance exits at startup and this is the command:
-         gcloud secrets add-iam-policy-binding ${secret_name} --project ${GCP_PROJECT_ID} \\
-           --member serviceAccount:${WORKER_SA_EMAIL} --role roles/secretmanager.secretAccessor"
+    WORKER_SECRET_UNGRANTED+=("${secret_name}")
   fi
 done
 
@@ -777,6 +807,17 @@ else
     "$(gcloud storage buckets get-iam-policy "gs://${_worker_env_bucket}" --project "${GCP_PROJECT_ID}" --format=json 2>/dev/null || true)" \
     "${_bucket_ancestors}"
 fi
+# Each credential startup.sh reads, for a secret whose grant above was refused. The secret's own
+# policy is the authority, with the project's ancestors for an inherited secretAccessor.
+for secret_name in ${WORKER_SECRET_UNGRANTED[@]+"${WORKER_SECRET_UNGRANTED[@]}"}; do
+  _cmd="gcloud secrets add-iam-policy-binding ${secret_name} --project ${GCP_PROJECT_ID} --member serviceAccount:${WORKER_SA_EMAIL} --role roles/secretmanager.secretAccessor"
+  WORKER_BOOT_GRANTS+="     ${_cmd}"$'\n'
+  _boot_access "read secret ${secret_name}" secretmanager.versions.access \
+    roles/secretmanager.secretAccessor,roles/secretmanager.admin,roles/owner \
+    "${_cmd}" \
+    "$(gc secrets get-iam-policy "${secret_name}" --format=json 2>/dev/null || true)" \
+    "${_ancestors_policy}"
+done
 [ -z "${_boot_missing}" ] || die "${WORKER_SA_EMAIL}, which every worker runs as, cannot boot a worker. Its IAM
    policies show no grant for:
 ${_boot_missing}   Nothing was rolled: a worker made now would start no container. This deploy identity cannot
@@ -911,6 +952,9 @@ WORKER_METADATA=(
 [ -z "${SHELL_AI_FIX:-}" ] || WORKER_METADATA+=("shell-ai-fix=${SHELL_AI_FIX}")
 [ -z "${SHELL_AI_FIX_MAX_SECONDS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-seconds=${SHELL_AI_FIX_MAX_SECONDS}")
 [ -z "${SHELL_AI_FIX_MAX_CALLS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-calls=${SHELL_AI_FIX_MAX_CALLS}")
+# Opus's pictures (engineer/ws_tools/pictures.py), stated on every deploy (NODE-5): read by the chat's worker, which
+# offers them only where the picture jail's self-test passes on this VM's kernel.
+[ -z "${OPUS_PICTURES:-}" ] || WORKER_METADATA+=("opus-pictures=${OPUS_PICTURES}")
 # THE AI MODEL OF EVERY ROLE, per personal environment and only when stated (the workflow's
 # <ROLE>_PROVIDER/_MODEL/_EFFORT_<SLUG> variables, or AI_MODEL_ALL_<SLUG> for all roles at once - see
 # resolve_ai_models in lib.sh). Absent attributes leave the env object's shipped routes in force.
@@ -942,6 +986,10 @@ resolve_ai_models
 # The snappy rank pin: the worker passes it to the mesher, whose container carries no env of its own.
 [ -z "${MESH_SNAPPY_RANKS:-}" ] || WORKER_METADATA+=("mesh-snappy-ranks=${MESH_SNAPPY_RANKS}")
 WORKER_METADATA+=(${WORKER_SECRET_METADATA[@]+"${WORKER_SECRET_METADATA[@]}"})
+# In-transit encryption on the broker, only once REDIS_TLS is stated (its CA is a secret NAME in the
+# list above). Absent rather than "false" otherwise, so a fleet that has not turned it on keeps a
+# byte-identical template and is not rolled by this change.
+[ ${#REDIS_RUNTIME_ENV[@]} -eq 0 ] || WORKER_METADATA+=("redis-tls=true")
 
 # The metadata list is handed to gcloud with '|' as its delimiter. Neither of the obvious
 # separators works: a comma is legal inside a URL, and '@' is in every image digest - passing this
@@ -1060,32 +1108,21 @@ fi
 #    a readiness delay the group would count it as available and delete the instance that actually
 #    was.
 #
-#    OPPORTUNISTIC WHEN THE RUNNING WORKERS CAN MOVE THEMSELVES, PROACTIVE WHEN THEY CANNOT.
-#
-#    A proactive roll replaces VMs whatever they are running. Shared dev, 2026-09-30 08:57:57: a
-#    fleet deploy (run 36690862673) replaced the VM running the rehearsal job bc5ddb08 mid-mesh; the
-#    job was handed back (deploy/gcp/worker/shutdown.sh) and started again from the beginning on
-#    another VM - the second of its three moves that morning. Survivable, not acceptable.
-#
-#    An opportunistic roll only sets the template NEW VMs start on. On its own that never reaches a
-#    warm pool that does not scale, so the rotation would silently not happen - which is why this
-#    was proactive. What changes that is runtime/idle_retire.py: a worker on an outdated template
-#    recreates its own VM on the current one as soon as it is idle, one worker at a time. A busy
+#    ALWAYS OPPORTUNISTIC, NEVER PROACTIVE. A proactive roll replaces VMs whatever they are running: shared
+#    dev, 2026-09-30, a deploy replaced the VM of the rehearsal job bc5ddb08 mid-mesh; dev-areen, 2026-12-22
+#    14:16 PST, a deploy deleted dev-areen-workers-vntn with a user's FEA run on it. An opportunistic roll only
+#    sets the template NEW VMs start on, and the VMs move themselves: a worker on an outdated template recreates
+#    its own VM on the current one as soon as it is idle, one worker at a time (runtime/idle_retire.py). A busy
 #    worker finishes its job on the code it started with, then moves.
-#
-#    That holds only for workers that HAVE that code, so the choice is made off the template the
-#    group runs NOW: its `self-retire` label (step 4) says its VMs move themselves. A group still on a
-#    template without it - the first deploy after this change, or WORKER_SELF_RETIRE=false - is
-#    rolled proactively, one last time. WORKER_ROLLING_TYPE forces either.
 #
 #    AN OPPORTUNISTIC ROLL IS A REQUEST, NOT A RESULT. It moves a VM only if that VM's worker moves
 #    itself, and nothing here used to check that one did. Shared dev, 2026-10-17 to 10-19: four fleet
-#    deploys went green while dev-workers-tjj1 kept running image 09518cf25b23 from 10-12. Its workers'
-#    broker connections had hung on 10-16, so the idle worker could not stop its own consumer ("did
-#    not stop taking work within 10s - staying", every two minutes) and never recycled itself; the
-#    VM was only replaced when it was recreated by hand. Step 7 therefore waits for every running VM
-#    to reach the new template, replaces the ones that have not after WORKER_ROLL_FORCE_AFTER_SECONDS,
-#    and fails the stage if no VM has moved any closer for the stall window.
+#    deploys went green while dev-workers-tjj1 kept running image 09518cf25b23 from 10-12, its workers'
+#    broker connections hung since 10-16. Step 7 therefore looks at every running VM, recreates the ones
+#    that do not work or do not move, and names the ones left on the old version because they are busy.
+#
+#    THE POLICY IS HELD ON EVERY RUN, not only when the template changes: a group left proactive (every deploy
+#    that forced its roll left it so) would replace busy VMs at the next change of its template, whoever makes it.
 if gc compute instance-groups managed describe "${WORKER_MIG}" --zone "${WORKER_MIG_ZONE}" >/dev/null 2>&1; then
   CURRENT_TEMPLATE_URL="$(gc compute instance-groups managed describe "${WORKER_MIG}" \
     --zone "${WORKER_MIG_ZONE}" --format='value(versions[0].instanceTemplate)' 2>/dev/null || true)"
@@ -1095,26 +1132,19 @@ if gc compute instance-groups managed describe "${WORKER_MIG}" --zone "${WORKER_
   if [ "${CURRENT_TEMPLATE}" = "${TEMPLATE}" ]; then
     MIG_DISPOSITION=reused
     log "fleet           ${WORKER_MIG}  (reused - already on ${TEMPLATE})"
+    LIVE_ROLL_TYPE="$(gc compute instance-groups managed describe "${WORKER_MIG}" --zone "${WORKER_MIG_ZONE}" \
+      --format='value(updatePolicy.type)' 2>/dev/null || true)"
+    if [ "${LIVE_ROLL_TYPE}" != OPPORTUNISTIC ]; then
+      gc compute instance-groups managed update "${WORKER_MIG}" --zone "${WORKER_MIG_ZONE}" \
+        --update-policy-type opportunistic >/dev/null \
+        || die "could not set the update policy of ${WORKER_MIG} to opportunistic: it is ${LIVE_ROLL_TYPE:-unread}, and a
+   proactive group replaces VMs that are running a job"
+      log "update policy   ${LIVE_ROLL_TYPE:-<unread>} -> OPPORTUNISTIC (no VM is replaced while it runs a job)"
+    fi
   else
     MIG_DISPOSITION=rolled
-    if [ -n "${WORKER_ROLLING_TYPE}" ]; then
-      ROLL_REASON="forced by WORKER_ROLLING_TYPE"
-    else
-      CURRENT_SELF_RETIRES=""
-      if [ -n "${CURRENT_TEMPLATE}" ]; then
-        CURRENT_SELF_RETIRES="$(gc compute instance-templates describe "${CURRENT_TEMPLATE}" \
-          --format='value(properties.labels.self-retire)' 2>/dev/null || true)"
-      fi
-      if [ "${WORKER_SELF_RETIRE}" = true ] && [ -n "${CURRENT_SELF_RETIRES}" ]; then
-        WORKER_ROLLING_TYPE=opportunistic
-        ROLL_REASON="the running workers move themselves once idle - none is replaced mid-job"
-      else
-        WORKER_ROLLING_TYPE=proactive
-        ROLL_REASON="the running workers cannot move themselves - a job on a replaced VM is handed back and starts again"
-      fi
-    fi
-    info "Rolling ${WORKER_MIG} from ${CURRENT_TEMPLATE:-<unknown>} onto ${TEMPLATE} (${WORKER_ROLLING_TYPE})"
-    log "roll: ${ROLL_REASON}"
+    info "Rolling ${WORKER_MIG} from ${CURRENT_TEMPLATE:-<unknown>} onto ${TEMPLATE}"
+    log "roll: each worker moves itself once it is idle - none is replaced while it runs a job"
     # MIN-READY IS SET THROUGH THE API, NOT THE CLI. `--min-ready` was a flag on
     # `rolling-action start-update` and gcloud has removed it - it is absent from the GA track, from
     # beta, and from `instance-groups managed update`'s `--update-policy-*` family, which exposes
@@ -1133,7 +1163,7 @@ if gc compute instance-groups managed describe "${WORKER_MIG}" --zone "${WORKER_
       --update-policy-max-surge "${WORKER_ROLLING_MAX_SURGE}" \
       --update-policy-max-unavailable "${WORKER_ROLLING_MAX_UNAVAILABLE}" \
       --update-policy-replacement-method "${REPLACEMENT_METHOD}" \
-      --update-policy-type "${WORKER_ROLLING_TYPE}" >/dev/null \
+      --update-policy-type opportunistic >/dev/null \
       || die "could not set the fleet's update policy on ${WORKER_MIG}"
     _mig_patch_min_ready "${WORKER_MIG}" "${WORKER_MIG_ZONE}" "${WORKER_ROLLING_MIN_READY_SECONDS}" \
       || die "could not set updatePolicy.minReadySec=${WORKER_ROLLING_MIN_READY_SECONDS} on ${WORKER_MIG}.
@@ -1142,12 +1172,12 @@ if gc compute instance-groups managed describe "${WORKER_MIG}" --zone "${WORKER_
     gc compute instance-groups managed rolling-action start-update "${WORKER_MIG}" \
       --zone "${WORKER_MIG_ZONE}" \
       --version "template=${TEMPLATE}" \
-      --type "${WORKER_ROLLING_TYPE}" \
+      --type opportunistic \
       --replacement-method "${REPLACEMENT_METHOD}" \
       --max-surge "${WORKER_ROLLING_MAX_SURGE}" \
       --max-unavailable "${WORKER_ROLLING_MAX_UNAVAILABLE}"
     log "fleet           ${WORKER_MIG}  (rolled - surge ${WORKER_ROLLING_MAX_SURGE}, unavailable ${WORKER_ROLLING_MAX_UNAVAILABLE},"
-    log "                min-ready ${WORKER_ROLLING_MIN_READY_SECONDS}s, ${WORKER_ROLLING_TYPE}/${REPLACEMENT_METHOD})"
+    log "                min-ready ${WORKER_ROLLING_MIN_READY_SECONDS}s, opportunistic/${REPLACEMENT_METHOD})"
     log "                the roll runs asynchronously; watch it with:"
     log "                gcloud compute instance-groups managed describe ${WORKER_MIG} --zone ${WORKER_MIG_ZONE} --project ${GCP_PROJECT_ID}"
   fi
@@ -1257,47 +1287,83 @@ fi
 #    ${APP_IMAGE} and docker's healthcheck calls both healthy. Being made from the new template is
 #    not proof of the new code: a VM whose startup failed is on the new template too.
 #
-#    THE ESCALATION. Idle workers move themselves within minutes (runtime/idle_retire.py). A VM still
-#    on an older template after WORKER_ROLL_FORCE_AFTER_SECONDS is either running a long job or not
-#    working at all, and from here the two look the same - so the group is switched to a PROACTIVE
-#    roll with the same surge and unavailability as step 5: the replacement is created and must be
-#    ready before the old VM goes, so a worker keeps serving the queue throughout. A job on a replaced
-#    VM is handed back by shutdown.sh and starts again on another worker, which is the price of a
-#    deploy that is guaranteed to land rather than one that may never.
+#    A BUSY WORKER IS NEVER REPLACED. Every VM on an older template is in one of these states, read off what its
+#    watchdog publishes (the heartbeat, and per container the tasks it has in hand):
+#      busy     it has work in hand. It stays, for as long as the work takes, and moves itself once idle.
+#      unsaid   its watchdog is alive but does not say what the VM holds (one from before it did). It stays too:
+#               a deploy never guesses that a worker is free.
+#      idle     nothing in hand. It moves itself within minutes; one that has been idle for
+#               WORKER_ROLL_FORCE_AFTER_SECONDS and has not moved cannot, and is recreated.
+#      silent   its watchdog stopped, or never published: nobody vouches for what it runs. Recreated after
+#               WORKER_ROLL_FORCE_AFTER_SECONDS of silence.
+#    Only that one VM is recreated, and only while no other VM is on its way, so the rest keep serving. Until
+#    2026-12-22 this switched the whole GROUP to a proactive roll instead, "busy with a long job or not
+#    working at all" looking the same from here, and that deleted VMs with a run on them.
+#
+#    SO THE STAGE CAN END WITH A WORKER STILL ON THE OLD VERSION. Once WORKER_ROLL_FORCE_AFTER_SECONDS have gone by
+#    and every VM is either done or has work in hand, waiting longer changes nothing: the stage is green and says
+#    which workers still run the old version and why.
 #
 #    A GROUP AT ZERO is done at once: the next VM the autoscaler starts boots from ${TEMPLATE}.
 _roll_verdict_py='
-import json, os, sys, time
-instances_file, attrs_dir, template, image, max_age, progress_file, silent_file = sys.argv[1:8]
+import json, os, sys
+instances_file, attrs_dir, template, image, max_age, progress_file, quiet_file, since_file = sys.argv[1:9]
+now = float(sys.argv[9])
 with open(instances_file) as fh:
     text = fh.read().strip()
 instances = json.loads(text) if text else []
-now = time.time()
-rows, outdated, pending, where, silent = [], 0, 0, [], []
+rows, outdated, pending, moving, kept, where, quiet = [], 0, 0, 0, 0, [], []
 for inst in instances:
     name = inst.get("name") or str(inst.get("instance", "")).rsplit("/", 1)[-1]
     tpl = str((inst.get("version") or {}).get("instanceTemplate") or inst.get("instanceTemplate") or "").rsplit("/", 1)[-1]
     status, action = inst.get("instanceStatus", "?"), inst.get("currentAction", "?")
+    try:
+        attrs = {a.get("key"): a.get("value", "") for a in json.load(open(f"{attrs_dir}/{name}.json")) or []}
+    except Exception:
+        attrs = {}
+    beat = attrs.get("heartbeat", "")
+    unreadable = os.path.exists(f"{attrs_dir}/{name}.unreadable")
     if tpl != template:
-        outdated += 1
         where.append((name, "outdated", tpl))
-        rows.append((name, "on %s, not %s (%s, %s)" % (tpl or "<unknown>", template, status, action)))
+        held = [v for k, v in sorted(attrs.items()) if k.endswith("-held")]
+        said = sum(int(v) for v in held if v.isdigit())
+        if status != "RUNNING" or action != "NONE":
+            outdated += 1
+            moving += 1
+            what = f"on its way, {status}/{action}"
+        elif unreadable:
+            outdated += 1
+            what = "its guest attributes cannot be read, so nobody can tell whether it is busy"
+        elif not beat.isdigit():
+            outdated += 1
+            quiet.append((name, inst.get("id") or "-", "never"))
+            what = "its watchdog has published nothing"
+        elif now - int(beat) > float(max_age):
+            outdated += 1
+            quiet.append((name, inst.get("id") or "-", "stopped"))
+            what = f"its watchdog last reported {now - int(beat):.0f}s ago"
+        elif said:
+            kept += 1
+            what = "busy, %d task%s in hand" % (said, "" if said == 1 else "s")
+        elif not held or not all(v.isdigit() for v in held):
+            kept += 1
+            what = "at work, and does not say whether it has a job in hand"
+        else:
+            outdated += 1
+            quiet.append((name, inst.get("id") or "-", "idle"))
+            what = "idle"
+        rows.append((name, "on %s, not %s (%s)" % (tpl or "<unknown>", template, what)))
         continue
     if status != "RUNNING" or action != "NONE":
         pending += 1
         where.append((name, "pending", status + "/" + action))
         rows.append((name, f"on the new template, still {status}/{action}"))
         continue
-    try:
-        attrs = {a.get("key"): a.get("value", "") for a in json.load(open(f"{attrs_dir}/{name}.json")) or []}
-    except Exception:
-        attrs = {}
     problems = []
-    beat = attrs.get("heartbeat", "")
     if not beat.isdigit():
         problems.append("its watchdog has published nothing yet (or its guest attributes cannot be read)")
-        if not os.path.exists(f"{attrs_dir}/{name}.unreadable"):
-            silent.append("%s %s" % (name, inst.get("id") or "-"))
+        if not unreadable:
+            quiet.append((name, inst.get("id") or "-", "booting"))
     elif now - int(beat) > float(max_age):
         problems.append(f"its watchdog last reported {now - int(beat):.0f}s ago")
     for label in ("worker", "geometry"):
@@ -1319,14 +1385,22 @@ for inst in instances:
 # on THIS standing still, never on a total time.
 with open(progress_file, "w") as fh:
     json.dump(sorted(where), fh)
-with open(silent_file, "w") as fh:
-    fh.write("".join(line + "\n" for line in silent))
+# HOW LONG each VM has been idle or silent, one look after another: it starts again when a VM has work in between.
+try:
+    before = json.load(open(since_file))
+except Exception:
+    before = {}
+since = {" ".join(q): before.get(" ".join(q), now) for q in quiet}
+with open(since_file, "w") as fh:
+    json.dump(since, fh)
+with open(quiet_file, "w") as fh:
+    # (an old VM is only recreated while no other is on its way: one at a time)
+    fh.write("".join("%s %d\n" % (q, now - at) for q, at in since.items() if q.endswith(" booting") or not (pending or moving)))
 for name, what in rows:
     print(f"    {name}: {what}")
-sys.exit(0 if not outdated and not pending else (10 if outdated else 11))
+sys.exit(10 if outdated else 11 if pending else 13 if kept else 0)
 '
-#    A VM ON THE NEW TEMPLATE THAT NEVER REPORTS is not moved by that escalation, which only
-#    replaces VMs on an older template, and its startup script does not run again by itself. So the
+#    A VM THAT NEVER REPORTS, on either template: its startup script does not run again by itself. So the
 #    serial console of every such VM is read on each look. A startup script that failed gets the VM
 #    recreated once: the cause may be fixed since that boot (an owner's IAM grant, before the
 #    deploy was rerun). If it fails again on the recreated VM, the stage stops at once with the
@@ -1351,11 +1425,12 @@ print("\n".join("       | " + line[:400] for line in lines[-4:]) or "       | (n
 sys.exit(3 if re.search(r"denied|forbidden|403|does not have|permission", "\n".join(lines), re.I) else 4)
 '
 _recreate_vm() {  # <vm> <instance id> <why>
-  warn "${1} is on ${TEMPLATE} but ${3}. Recreating it once, so its startup script runs again:
+  warn "${1} ${3}
+       Recreating it once, on ${TEMPLATE}:
        gcloud compute instance-groups managed recreate-instances ${WORKER_MIG} --instances ${1} --zone ${WORKER_MIG_ZONE} --project ${GCP_PROJECT_ID}"
   gc compute instance-groups managed recreate-instances "${WORKER_MIG}" --zone "${WORKER_MIG_ZONE}" \
       --instances "${1}" >/dev/null \
-    || die "could not recreate ${1}, which never started its workers. Recreate it with the command above."
+    || die "could not recreate ${1}. Recreate it with the command above."
   printf '%s' "${2}" > "${_roll_dir}/recreated.${1}"
   _roll_moved="$(date +%s)"
   _roll_recreated="${_roll_recreated}, ${1} recreated"
@@ -1365,10 +1440,9 @@ trap 'rm -rf "${_roll_dir}"' EXIT
 _roll_started="$(date +%s)"
 _roll_moved="${_roll_started}"
 _roll_where=""
-_roll_forced=false
 _roll_recreated=""
 info "Waiting for every ${WORKER_MIG} VM to run ${APP_IMAGE##*@} and report healthy"
-log "replace what has not moved after ${WORKER_ROLL_FORCE_AFTER_SECONDS}s; fail only when no VM has moved for ${WORKER_ROLL_TIMEOUT_SECONDS}s"
+log "a busy worker is left alone; one that is silent, or idle and not moving, for ${WORKER_ROLL_FORCE_AFTER_SECONDS}s is recreated"
 while :; do
   _now="$(date +%s)"
   _elapsed=$(( _now - _roll_started ))
@@ -1400,7 +1474,7 @@ for i in (json.loads(text) if text else []):
   else
     _verdict_text="$(python3 -c "${_roll_verdict_py}" "${_roll_dir}/instances.json" "${_roll_dir}" \
       "${TEMPLATE}" "${APP_IMAGE}" "${WORKER_ROLL_HEARTBEAT_MAX_AGE_SECONDS}" \
-      "${_roll_dir}/where.json" "${_roll_dir}/silent")" || _verdict_rc=$?
+      "${_roll_dir}/where.json" "${_roll_dir}/quiet" "${_roll_dir}/since.json" "${_now}")" || _verdict_rc=$?
     # PROGRESS: any VM standing somewhere new since the last look restarts the stall window
     _where_now="$(cat "${_roll_dir}/where.json" 2>/dev/null || true)"
     if [ -n "${_where_now}" ] && [ "${_where_now}" != "${_roll_where}" ]; then
@@ -1408,9 +1482,20 @@ for i in (json.loads(text) if text else []):
       _roll_where="${_where_now}"
     fi
   fi
-  if [ ! -e "${_roll_dir}/unlisted" ] && [ -s "${_roll_dir}/silent" ]; then
-    while read -r -u 3 _vm _id; do
-      [ -e "${_roll_dir}/silent-since.${_vm}.${_id}" ] || printf '%s' "${_now}" > "${_roll_dir}/silent-since.${_vm}.${_id}"
+  if [ ! -e "${_roll_dir}/unlisted" ] && [ -s "${_roll_dir}/quiet" ]; then
+    _one_recreated=false
+    while read -r -u 3 _vm _id _how _for; do
+      if [ "${_how}" = idle ] || [ "${_how}" = stopped ]; then
+        # an old VM: what it published says it is free, or that nobody watches it any more
+        if [ "${_for}" -ge "${WORKER_ROLL_FORCE_AFTER_SECONDS}" ] && [ "${_one_recreated}" = false ] \
+           && [ ! -e "${_roll_dir}/recreated.${_vm}" ]; then
+          if [ "${_how}" = idle ]; then _why="has been idle for ${_for}s and did not move to the new version by itself."
+          else _why="is on the old version and its watchdog stopped reporting: nobody vouches for what it runs."; fi
+          _recreate_vm "${_vm}" "${_id}" "${_why}"
+          _one_recreated=true
+        fi
+        continue
+      fi
       _boot_rc=0
       _boot_lines=""
       if gc compute instances get-serial-port-output "${_vm}" --zone "${WORKER_MIG_ZONE}" \
@@ -1433,12 +1518,12 @@ ${_boot_lines}${_hint}
      gcloud compute instances get-serial-port-output ${_vm} --zone ${WORKER_MIG_ZONE} --project ${GCP_PROJECT_ID}"
         fi
       elif [ "${_boot_rc}" -eq 3 ] || [ "${_boot_rc}" -eq 4 ]; then
-        _recreate_vm "${_vm}" "${_id}" "its startup script failed:
+        _recreate_vm "${_vm}" "${_id}" "never started its workers, its startup script failed:
 ${_boot_lines}"
-      elif [ "${_boot_rc}" -eq 0 ] && [ $(( _now - $(cat "${_roll_dir}/silent-since.${_vm}.${_id}") )) -ge "${WORKER_ROLL_FORCE_AFTER_SECONDS}" ]; then
-        _recreate_vm "${_vm}" "${_id}" "has reported nothing for $(( _now - $(cat "${_roll_dir}/silent-since.${_vm}.${_id}") ))s"
+      elif [ "${_boot_rc}" -eq 0 ] && [ "${_for}" -ge "${WORKER_ROLL_FORCE_AFTER_SECONDS}" ]; then
+        _recreate_vm "${_vm}" "${_id}" "has reported nothing for ${_for}s."
       fi
-    done 3< "${_roll_dir}/silent"
+    done 3< "${_roll_dir}/quiet"
   fi
   _still=$(( _now - _roll_moved ))
   _vms="$(python3 -c 'import json,sys; t=open(sys.argv[1]).read().strip(); print(len(json.loads(t)) if t else 0)' \
@@ -1453,9 +1538,21 @@ ${_boot_lines}"
     fi
     break
   fi
+  if [ "${_verdict_rc}" -eq 13 ] && [ "${_elapsed}" -ge "${WORKER_ROLL_FORCE_AFTER_SECONDS}" ]; then
+    if [ "${WORKER_SELF_RETIRE}" = true ]; then
+      _then="Each moves to the new version by itself, minutes after its last job ends. Nothing has to be done."
+    else
+      _then="WORKER_SELF_RETIRE is false, so they do not move themselves: run this stage again once they are idle."
+    fi
+    warn "the new version is out, and these ${WORKER_MIG} VMs still run the old one because they have work in hand:
+${_verdict_text}
+       ${_then}"
+    MIG_DISPOSITION="${MIG_DISPOSITION}, busy VMs left on the old version"
+    break
+  fi
   if [ "${_still}" -ge "${WORKER_ROLL_TIMEOUT_SECONDS}" ] || [ "${_elapsed}" -ge "${_backstop}" ]; then
     _even=""
-    [ "${_roll_forced}" = true ] && _even=", even after a proactive replacement"
+    [ -n "${_roll_recreated}" ] && _even=", even after recreating what did not move"
     if [ "${_still}" -ge "${WORKER_ROLL_TIMEOUT_SECONDS}" ]; then
       _why="no VM moved any closer for ${_still}s (after ${_elapsed}s in all)"
     else
@@ -1468,32 +1565,6 @@ ${_verdict_text}
      gcloud compute instance-groups managed list-instances ${WORKER_MIG} --zone ${WORKER_MIG_ZONE} --project ${GCP_PROJECT_ID}
      gcloud compute instances get-guest-attributes <vm> --zone ${WORKER_MIG_ZONE} --project ${GCP_PROJECT_ID} --query-path hexera/
      gcloud compute instances get-serial-port-output <vm> --zone ${WORKER_MIG_ZONE} --project ${GCP_PROJECT_ID}"
-  fi
-  if [ "${_verdict_rc}" -eq 10 ] && [ "${_roll_forced}" = false ] \
-     && [ "${_elapsed}" -ge "${WORKER_ROLL_FORCE_AFTER_SECONDS}" ]; then
-    warn "after ${_elapsed}s some ${WORKER_MIG} VMs have not moved onto ${TEMPLATE} by themselves -
-       they are busy with a long job or not working at all. Replacing them now (proactive,
-       surge ${WORKER_ROLLING_MAX_SURGE}, unavailable ${WORKER_ROLLING_MAX_UNAVAILABLE}: each
-       replacement is ready before the VM it replaces goes; a job on a replaced VM is handed back
-       and starts again on another worker):
-${_verdict_text}"
-    gc compute instance-groups managed update "${WORKER_MIG}" \
-      --zone "${WORKER_MIG_ZONE}" \
-      --update-policy-type proactive >/dev/null \
-      || die "could not switch ${WORKER_MIG} to a proactive update policy, so the VMs above stay on
-   their old template"
-    gc compute instance-groups managed rolling-action start-update "${WORKER_MIG}" \
-      --zone "${WORKER_MIG_ZONE}" \
-      --version "template=${TEMPLATE}" \
-      --type proactive \
-      --replacement-method "${REPLACEMENT_METHOD}" \
-      --max-surge "${WORKER_ROLLING_MAX_SURGE}" \
-      --max-unavailable "${WORKER_ROLLING_MAX_UNAVAILABLE}" >/dev/null \
-      || die "could not start the proactive replacement of ${WORKER_MIG}'s outdated VMs"
-    _roll_forced=true
-    # the replacement is the roll moving: it gets a whole stall window to show it
-    _roll_moved="$(date +%s)"
-    MIG_DISPOSITION="${MIG_DISPOSITION}, then replaced proactively"
   fi
   log "fleet roll      waiting (${_elapsed}s, last VM moved ${_still}s ago):"
   printf '%s\n' "${_verdict_text}"

@@ -313,6 +313,11 @@ SIGNED_SHAPE_CHECKS = frozenset({"min_sicn", "sicn", "min_quality", "min_scaled_
 NOT_THE_PART_SHARE = 0.5
 #: THE RULE for a valid mesh past NOT_THE_PART_SHARE (docs/RULES.md): the last resort, never nothing.
 LAD_FAR_FROM_CAD = "LAD-cfd-tmp30"
+#: LAD-cfd-tmp30: the ladder's own clause on a last-resort mesh. True only on a kept run, where other engines were
+#: tried; on Opus's run no ladder runs, so the executor says the measured words alone (MEASURED_WORDS)
+LADDER_BEST_THERE_WAS = "No engine built a closer one, so this valid mesh is delivered as the best there was"
+#: the concern's words with the measurement only (no claim about other engines), for a run Opus owns
+MEASURED_WORDS = "measured_words"
 #: Non-orthogonality a solver cannot take (OpenFOAM's practical bound, the board's CB-V3a).
 SOLVER_HARD_NON_ORTHO = 85.0
 #: The quality bars that measure plain cell shape (engines/*/criteria.py keys).
@@ -525,9 +530,9 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
             what = ("of your CAD surface the flow reaches is more than two cells from the mesh" if worst == missed else
                     "of the mesh's wall lies more than a cell off your CAD surface" if worst == off else
                     "is the error of the mesh's fluid volume against your CAD's")
+            measured = f"About {worst * 100:.0f}% {what}: much of the part's shape is missing from this mesh"
             return {"kind": GATE_CONCERN, "gate": gate, "last_resort": LAD_FAR_FROM_CAD,
-                    "words": (f"About {worst * 100:.0f}% {what}: much of the part's shape is missing from this mesh. "
-                              "No engine built a closer one, so this valid mesh is delivered as the best there was"),
+                    "words": f"{measured}. {LADDER_BEST_THERE_WAS}", MEASURED_WORDS: measured,
                     "way_on": "check the part is the one you meant to mesh; finer cells at the walls, or the part with "
                               "its thin details removed, usually bring the mesh closer to it"}
         from meshpipeline.engines.cad_fidelity import REBUILD
@@ -547,10 +552,10 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         misses = [m for m in f.get("misses") or () if isinstance(m, Mapping)]
         if not misses:
             return None
-        said = "; ".join(f"opening '{m.get('name')}' was built at {_mm2(m.get('delivered_m2'))} against "
-                         f"the {_mm2(m.get('expected_m2'))} confirmed" for m in misses)
+        openings = "; ".join(f"opening '{m.get('name')}' was built at {_mm2(m.get('delivered_m2'))} against "
+                           f"the {_mm2(m.get('expected_m2'))} confirmed" for m in misses)
         elsewhere = all(m.get("bound_elsewhere") for m in misses)
-        return {"kind": GATE_CONCERN, "gate": gate, "words": said[0].upper() + said[1:] + (
+        return {"kind": GATE_CONCERN, "gate": gate, "words": openings[0].upper() + openings[1:] + (
                     ": the mesh's opening is another face than the one you confirmed (a smaller hole inside it, "
                     "or a face beside it)" if elsewhere else ""),
                 "way_on": "the opening's outline and size on the geometry stage decide the face it is built on"}
@@ -562,9 +567,9 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         keys = {str(k) for k in f.get("unmeasured_keys") or ()}
         if not keys or not keys <= SHAPE_CHECKS or "fatal" not in q or q.get("fatal") or not _num_of(q.get("cells")):
             return None     # NODE-1: deliverable_refusal words any other unmeasured plain row
-        said = ", ".join(str(x) for x in f.get("unmeasured") or ()) or "some cell-shape figures"
+        unmeasured = ", ".join(str(x) for x in f.get("unmeasured") or ()) or "some cell-shape figures"
         return {"kind": GATE_CONCERN, "gate": gate,
-                "words": (f"This mesh has no broken cells, but its {said} could not be measured, so it was not "
+                "words": (f"This mesh has no broken cells, but its {unmeasured} could not be measured, so it was not "
                           "checked against the cell-shape bar there"),
                 "way_on": "run your solver's own mesh check before you start"}
     if gate == "quality_floor":
@@ -824,8 +829,8 @@ def _upload_format(state: Mapping) -> str:
     from pathlib import PurePath
 
     from meshpipeline.contracts.intake_formats import format_for_suffix
-    geo = state.get("geometry") if isinstance(state.get("geometry"), Mapping) else {}
-    ref = geo.get("ref") if isinstance(geo.get("ref"), Mapping) else {}
+    geo = _geo if isinstance(_geo := state.get("geometry"), Mapping) else {}
+    ref = _ref if isinstance(_ref := geo.get("ref"), Mapping) else {}
     for name in (ref.get("original_filename"), ref.get("suffix_hint"), geo.get("local_path")):
         text = str(name or "").strip()
         if text:

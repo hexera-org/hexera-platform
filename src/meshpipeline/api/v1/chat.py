@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import TYPE_CHECKING, Any, cast
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
@@ -15,6 +16,9 @@ from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.application.intake_brief import build_brief
 from meshpipeline.errors import classify_api_failure, user_message_for
 from meshpipeline.persistence.session import get_db
+
+if TYPE_CHECKING:
+    from meshpipeline.contracts.pipeline_state import PipelineState
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -44,7 +48,7 @@ async def _live_card(session) -> dict | None:
 
 def _waits(card: dict | None) -> bool:
     """Whether a single mesh plan waits for its Proceed and can be pressed now."""
-    return bool(card) and card["kind"] == "plan" and bool(card["can_approve"])
+    return bool(card and card["kind"] == "plan" and card["can_approve"])
 
 
 async def _no_card_yet(session) -> bool:
@@ -75,9 +79,8 @@ def _users_words(session) -> str:
 
 
 async def _part_again(session_id, key: str, repo, owner_id: str, organization_id: str = "") -> dict | None:
-    """OPUS OPENED THE PART CHECK AGAIN ("actually it is CFD", "I marked the wrong face as the inlet"; its
-    reopen_part_check: code found the words in the user's message of turn `key`). Done here, once that turn's reply is
-    collected, through the message authority's one restage. {"restage": True, "then": the stage line} for the console,
+    """OPUS RAN A PART CHECK THAT DID NOT FINISH AGAIN (its reopen_part_check: code found the words in the user's message
+    of turn `key`). Done here, once that turn's reply is collected, through the message authority. {"restage": True, "then": the stage line} for the console,
     which opens the stage - the same answer on every poll of that reply; None when that turn asked for no such thing
     or it could not be done (said in the chat with the way on; the plan stands)."""
     import asyncio
@@ -94,56 +97,42 @@ async def _part_again(session_id, key: str, repo, owner_id: str, organization_id
             return None
         try:
             state, line = await msg.reopen_part_check(
-                session_id, owner_id, said=str(row.get("said") or ""), analysis=str(row.get("analysis") or ""),
-                why=str(row.get("why") or ""), organization_id=organization_id, session_repo=repo, db_factory=get_db)
+                session_id, owner_id, said=str(row.get("said") or ""), organization_id=organization_id,
+                session_repo=repo, db_factory=get_db)
         except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: said with the way on
             logger.exception("chat: the part check could not be opened again - session=%s", session_id)
-            state, line = msg.PART_NOT_REOPENED, msg.REOPEN_FAILED
+            state, line = msg.PART_NOT_REOPENED, msg.CHECK_NOT_RERUN
         if state == msg.PART_NOT_REOPENED:
             await asyncio.to_thread(CR.part_again_settled, str(session_id), row, CR.FAILED, line)
             async with get_db() as db:
                 await repo.append_message(db, session_id, "assistant", line)
                 await db.commit()
             return {"then": {"reply": line, "choices": []}}
-        await asyncio.to_thread(CR.withdraw, str(session_id))
         row = {**row, "reply": line}
         await asyncio.to_thread(CR.part_again_settled, str(session_id), row, CR.DONE, line)
     return {"restage": True, **({"then": {"reply": row["reply"], "choices": []}} if row.get("reply") else {})}
 
 
 async def _route_set(session_id, key: str, repo, owner_id: str, organization_id: str = "") -> dict | None:
-    """OPUS SET WHAT THE MESH IS FOR (its set_route, engineer/ws_tools/route_set) in turn `key`, before the part check
-    is confirmed: done here, once that turn's reply is collected - its reading is kept on the user's own message
-    (purpose_map.with_route_set), where every reader of the route reads it (engineer_chat.early_route, the part check's
-    stage, the intake). Applied when a newer message has been answered since too: that turn was answered on it
-    (engineer_chat._route_now, 20 Dec). Dropped when the part check was confirmed meanwhile. An FEA solid Opus meshes
-    was in force in its own turn, whose reply has the plan and its card; otherwise, when Opus meshes the route it set,
-    one turn nobody typed follows (route_set.FOLLOW_TEXT: the plan on the new route at once, route_set.follow_due) -
-    unless a message of the user's waits, which is answered on the new route anyway. {"restage": True} when the stage
-    was open on another route (the console watches the check again); {} when applied; None when nothing was set or it
-    was dropped. Never raises."""
+    """OPUS SET WHAT THE PART IS MESHED FOR (its set_route, engineer/ws_tools/route_set) in turn `key`: it is on the plan's
+    record and on the card already (application/plan_record); what needs the database is done here, once that turn's
+    reply is collected (agents/intake/message.keep_route_set). One turn nobody typed follows only when that turn left no
+    plan on the card and asked nothing (route_set.follow_due), unless a message of the user's waits. {"restage": True}
+    when the part is measured for another route than its page showed (the console reads the check again); {} when done;
+    None when nothing was set. Never raises."""
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import fea_check
     from meshpipeline.engineer.ws_tools import route_set as RS
     sid = str(session_id)
     try:
         row = await asyncio.to_thread(RS.pending, sid, str(key))
         if row is None:
             return None
-        # THE STAGE BEFORE AND AFTER ARE OPUS'S (api R1, wave 4): the stage the part stood on (opus_stage, the route
-        # ownership stands on) against the route Opus set now - never a word rule over the conversation
-        async with get_db() as db:
-            was = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-        before = await asyncio.to_thread(fea_check.opus_stage, was) if was is not None else ""
-        got = await msg.keep_route_set(session_id, row, session_repo=repo, db_factory=get_db)
-        if got is None:
-            logger.info("chat: the route Opus set is dropped - the part check is confirmed - session=%s", session_id)
+        if not await msg.keep_route_set(session_id, row, session_repo=repo, db_factory=get_db):
             await asyncio.to_thread(RS.settled, sid, row, RS.FAILED)
             return None
         await asyncio.to_thread(RS.settled, sid, row, RS.DONE)
-        after = _set_stage(str(row.get("analysis") or ""))
         logger.info("chat: Opus set the route (%s, %s) - session=%s", row.get("analysis"),
                     "Opus meshes it" if row.get("opus", True) else "an older route answers", session_id)
         follow = RS.follow_text(row)
@@ -153,19 +142,10 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
                 held = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
             if held is not None and await asyncio.to_thread(EC.owns, held):
                 await asyncio.to_thread(EC.ask, held, owner_id=owner_id, kind=RS.FOLLOW_KIND, text=follow)
-        return {"restage": True} if before and before != after else {}
+        return {"restage": True} if row.get("was") and row["was"] != row.get("analysis") else {}
     except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the request stays kept; the next read applies it
         logger.warning("chat: the route Opus set was not applied - session=%s", session_id, exc_info=True)
         return None
-
-
-def _set_stage(analysis: str) -> str:
-    """The stage the route Opus set opens on (fea_check.STAGE_FEA / STAGE_FLOW), read from its set_route analysis
-    (purpose_map.SET_ANALYSES); "" for one that names neither."""
-    from meshpipeline.application import fea_check
-    from meshpipeline.application import purpose_map as pm
-    route = (pm.SET_ANALYSES.get(analysis) or ("",))[0]
-    return fea_check.STAGE_FEA if route == pm.ROUTE_FEA else fea_check.STAGE_FLOW if route == pm.ROUTE_FLOW else ""
 
 
 def _follow_due(session_id: str, key: str, row: dict) -> bool:
@@ -195,7 +175,7 @@ async def _stage_open_again(session_id, messages) -> bool:
     from meshpipeline.application import card_rule as CR
     try:
         row = await asyncio.to_thread(CR.part_again, str(session_id))
-        return bool(row) and row.get("state") == CR.DONE and not flow.latest_declaration(messages)
+        return bool(row and row.get("state") == CR.DONE and not flow.latest_declaration(messages))
     except Exception:  # noqa: BLE001 - unknown: the page watches the check as it always did
         logger.warning("chat history: the reopened part check was not read - session=%s", session_id, exc_info=True)
         return False
@@ -282,7 +262,8 @@ async def get_chat_history(session_id: uuid.UUID, owner_id: str = Depends(owner_
     if kept or kept_owed:
         # (a reply that ended while no page watched is in the conversation now)
         async with get_db() as db:
-            session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+            session = _require_session(
+                await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id), session_id)
     from meshpipeline.contracts.user_notes import for_browser, system_written
     card = await _live_card(session)
     return {
@@ -569,8 +550,9 @@ async def _history_brief(session, owner_id: str, card: dict | None = None) -> di
 
 #: what Opus is told beside the message when the authority did something for it first (the turn's own context does
 #: not show the part check's state); never kept as the user's words
-REOPENED_NOTE = ("[The app did this for the user's message: the part check is open again on the part beside the chat. "
-                 "The user confirms the part there before a new plan can be built.]")
+REOPENED_NOTE = ("[The app did this for the user's message: the part is being checked again for what it is meshed "
+                 "for now. That goes on by itself: there is nothing for the user to open, check or confirm, so never ask "
+                 "them to.]")
 
 
 def _told(outcome) -> str:
@@ -644,14 +626,23 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
     from meshpipeline.application import chat_attachments as ca
     images = [r for r in ca.resolve(session, attachments or ()) if r.get("kind") == "image"]
     key = ""
+    # Only what this turn actually carries is named: EC.ask's defaults stand for the rest, and a caller that
+    # names them all instead would pass keys this turn does not have (test_engineer_addendum reads the call).
+    # The dict is dict[str, Any] rather than a splat of mixed literals, which is what mypy could not check.
+    turn: dict[str, Any] = {}
+    if first:
+        turn["first"] = True
+    if told:
+        turn["told"] = told
+    if pressed:
+        turn["pressed"] = True
+    if context and not first:
+        turn["context"] = context
+    if running:
+        turn["job_id"] = str(job_id)
     for _ in range(2):          # (asked once more when it could not be queued)
         key = await asyncio.to_thread(EC.ask, session, owner_id=owner_id, text=text, faces=list(faces or ()),
-                                      images=images, running=running,
-                                      **({"first": True} if first else {}),
-                                      **({"told": told} if told else {}),
-                                      **({"pressed": True} if pressed else {}),
-                                      **({"context": context} if context and not first else {}),
-                                      **({"job_id": str(job_id)} if running else {}))
+                                      images=images, running=running, **turn)
         if key:
             break
     if not key:
@@ -740,9 +731,8 @@ async def _while_running_reply(session_repo, owner_id: str, session_id, organiza
         async with get_db() as db:
             held = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
             if job_id is not None:
-                from meshpipeline.persistence.repositories.job_repository import JobRepository
-                run = RW.run_facts(await JobRepository().get_for_owner(db, job_id, owner_id,
-                                                                            organization_id=organization_id or ""))
+                from meshpipeline.application.run_facts import owned_run
+                run = RW.run_facts(await owned_run(db, job_id, owner_id, organization_id=organization_id))
     except Exception:  # noqa: BLE001 - answered without the conversation or the run's state
         pass
     return await RW.while_running(list(getattr(held, "messages", None) or []), text, fallback=fallback,
@@ -998,7 +988,9 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     state = _build_intake_state(session, owner_id, previous_run=previous_run)
     # The turn after submit_requirements: the user is answering "shall I proceed?".
     state["awaiting_confirmation"] = bool(session.request_txt)
-    result = await node_intake(state)
+    # an intake-only working dict (it carries `awaiting_confirmation` and `previous_run`, keys the
+    # PipelineState TypedDict does not declare); node_intake reads it as the state
+    result = await node_intake(cast("PipelineState", state))
 
     await msg.persist_turn(inbound, result, session_repo=session_repo, db_factory=get_db)
     if result.get("send_back_change"):
@@ -1024,8 +1016,8 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
     # re-read on the organisation cannot widen who reaches this line; it only keeps this read
     # consistent with the same rule everywhere else.
     async with get_db() as db:
-        _sess = await session_repo.get_for_owner(db, session_id, owner_id,
-                                                  organization_id=organization_id)
+        _sess = _require_session(await session_repo.get_for_owner(db, session_id, owner_id,
+                                                                   organization_id=organization_id), session_id)
     from meshpipeline.application.purpose_map import choices_for
     _reply = _extract_reply(result)
     import asyncio

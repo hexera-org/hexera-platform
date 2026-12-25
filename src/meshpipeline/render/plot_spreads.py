@@ -31,6 +31,9 @@ MAX_BARS = 40
 #: the step in size is counted up to this many elements (about 100 bytes an element while it runs)
 MAX_ELEMENTS = 5_000_000
 
+#: millimetres, as the labels below say it
+MM = "mm"
+
 #: measure -> (the words in the picker, the unit shown). Order is the picker's: how good the elements are, then their
 #: size and how it changes, then the walls.
 MEASURES: dict[str, tuple[str, str]] = {
@@ -39,7 +42,7 @@ MEASURES: dict[str, tuple[str, str]] = {
     "jacobian": ("Element shape", ""),
     "non_ortho": ("Non-orthogonality", "°"),
     "skewness": ("Skewness", ""),
-    "size": ("Element size", "mm"),
+    "size": ("Element size", MM),
     "size_step": ("Growth between neighbours", ""),
     "max_dihedral": ("Largest angle", "°"),
     "max_angle": ("Largest angle", "°"),
@@ -55,8 +58,8 @@ MEASURES: dict[str, tuple[str, str]] = {
     "solid_warp_deg": ("Warp", "°"),
     "skew": ("Skew", "°"),
     "taper": ("Taper", ""),
-    "first_layer_mm": ("First layer height", "mm"),
-    "layer_stack_mm": ("Wall layer thickness", "mm"),
+    "first_layer_mm": ("First layer height", MM),
+    "layer_stack_mm": ("Wall layer thickness", MM),
     "layer_step": ("Growth along the wall layers", ""),
     "layers": ("Layers on the wall", ""),
     "y_plus_est": ("y+ estimate", ""),
@@ -317,8 +320,8 @@ def spreads_of(surface: Mapping | None) -> dict:
     qf = (surface or {}).get("quality_fields")
     if not isinstance(qf, Mapping):
         return {"default": None, "measures": [], "note": "Its elements were not measured, so there is nothing to plot."}
-    kept = qf.get(KEY) if isinstance(qf.get(KEY), Mapping) else {}
-    metrics = qf.get("metrics") if isinstance(qf.get("metrics"), Mapping) else {}
+    kept = kv if isinstance(kv := qf.get(KEY), Mapping) else {}
+    metrics = mv if isinstance(mv := qf.get("metrics"), Mapping) else {}
     records: dict[str, Mapping] = {k: r for k, r in kept.items() if isinstance(r, Mapping) and r.get("counts")}
     for k, md in metrics.items():
         if k not in records and isinstance(md, Mapping):

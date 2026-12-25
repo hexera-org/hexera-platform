@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import functools
+import hashlib
 import json
 import logging
 import math
@@ -70,7 +72,8 @@ def _route_for(here: Path, session_id: str, owner_id: str, source: dict | None, 
         job = CE.job_for({"purpose": "internal_cfd" if inside else "external_cfd", **dict(flow or {}),
                           "engine": str(engine or CE.ROUTE_ENGINE)})
         # (no staged run here: an inside route finds the fluid itself under the worker's folder)
-        cls = partial(job.route, ws="", state=dict(flow or {}) if inside else None, job_id="")
+        # ("": no staged base - the route's mesher reads `base or ""`, and a Path("") would be ".")
+        cls = partial(job.route, ws="", state=dict(flow) if flow else None, job_id="")
         name, check = job.route_name, CE.final_check
     elif purpose == "cfd":
         # (the talk builds nothing: the run plans each hex core case from the run's staged body and state)
@@ -162,7 +165,8 @@ def chat_part(here: Path, session_id: str, owner_id: str, source: dict | None, p
 
 def _file_facts(source: dict | None, facts: dict[str, Any]) -> dict[str, Any]:
     """What the upload itself says of the file: its name, its size, and its unit once one is in force."""
-    src, out = dict(source or {}), {}
+    src: dict[str, Any] = dict(source or {})
+    out: dict[str, Any] = {}
     if src.get("original_filename"):
         out["name"] = str(src["original_filename"])
     if src.get("size_bytes"):
@@ -362,14 +366,33 @@ def _scale_now(session_id: str) -> float | None:
     return scale or ((_stored_check(session_id) or {}).get("facts") or {}).get("scale_to_m")
 
 
+@functools.lru_cache(maxsize=1)
+def _reader() -> str:
+    """WHICH CODE READS PARTS: a digest of the packages a part is read with (engineer/, cad/). A reading made by other
+    code is not taken over: its faults may be fixed since, and its face numbers may not be the ones a build sees."""
+    import meshpipeline
+    root, h = Path(meshpipeline.__file__).parent, hashlib.sha256()
+    for f in sorted(f for sub in ("engineer", "cad") for f in (root / sub).rglob("*.py")):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()[:16]
+
+
 def _reused_scene(store: Any, session_id: str, owner_id: str, sha: str, scale: float | None) -> bool:
     """THE SAME FILE AGAIN (18 Dec: a re-uploaded file paid its first reading, two minutes, inside the first chat
     turn): the scene an earlier session of the SAME OWNER read from the same bytes in the same unit
-    (geometry_reuse.known_scene), copied beside this record and marked done. False when there is none."""
+    (geometry_reuse.known_scene), copied beside this record and marked done. False when there is none, when other code
+    read it (_reader), or when it was a step down from the file itself (21 Dec, dev-areen: a failed reading of an
+    assembly came back on every upload of it, so Opus planned on triangles a part the build opened exactly)."""
     from meshpipeline.application import geometry_reuse as GR
+    from meshpipeline.engineer import part_input as PI
 
     earlier = GR.known_scene(owner_id, sha, scale)
     if not earlier or earlier == str(session_id):
+        return False
+    was = _marker(store, earlier) or {}
+    if was.get("reader") != _reader() or was.get("read_as") not in PI.AS_DRAWN:
+        logger.info("engineer part: the earlier reading is not used again (read as %s by %s) - session=%s from=%s",
+                    was.get("read_as"), "this code" if was.get("reader") == _reader() else "other code", session_id, earlier)
         return False
     with tempfile.TemporaryDirectory() as tmp:
         tgz = Path(tmp) / "preread.tar.gz"
@@ -380,7 +403,7 @@ def _reused_scene(store: Any, session_id: str, owner_id: str, sha: str, scale: f
             return False
         store.upload_file(local_path=tgz, object_key=_preread_keys(session_id)[1], content_type="application/gzip")
     _put_marker(store, session_id, {"sha": sha, "state": "done", "since": time.time(), "scale_to_m": scale,
-                                    "reused_from": earlier})
+                                    "reused_from": earlier, "reader": _reader(), "read_as": was["read_as"]})
     logger.info("engineer part: the reading of the same file is used again - session=%s from=%s", session_id, earlier)
     return True
 
@@ -411,6 +434,9 @@ def queue_preread(session_id: str, owner_id: str, source: dict | None, scale: fl
             return True
         if m.get("state") == "queued" and _going(m):
             return True
+        if m.get("stopped"):
+            from meshpipeline.application.reading_stop import clear
+            clear(session_id)              # (the user stopped it, and now asks about the part again)
         _put_marker(store, session_id, {"sha": sha, "state": "queued", "since": time.time()})
         if enqueue_engineer_preread(session_id=str(session_id), owner_id=str(owner_id or ""), source=source,
                                     sha=sha):
@@ -480,6 +506,7 @@ def preread(*, session_id: str, owner_id: str = "", source: dict | None = None, 
 def _read_and_keep(store: Any, session_id: str, owner_id: str, source: dict | None) -> tuple[dict, dict]:
     """(how the reading ended, what it read): the part read in a folder of its own and its scene put beside the record."""
     import meshpipeline.settings.runtime as rtcfg
+    from meshpipeline.engineer import part_input as PI
 
     root = Path(rtcfg.JOBS_DIR) / str(session_id)
     root.mkdir(parents=True, exist_ok=True)
@@ -503,7 +530,8 @@ def _read_and_keep(store: Any, session_id: str, owner_id: str, source: dict | No
                 if p.is_file() and p.suffix in (".json", ".npz"):
                     tar.add(p, arcname=f"scene/{p.name}")
         store.upload_file(local_path=tgz, object_key=_preread_keys(session_id)[1], content_type="application/gzip")
-        return {"state": "done", "scale_to_m": loaded.get("scale_to_m")}, loaded
+        return {"state": "done", "scale_to_m": loaded.get("scale_to_m"), "reader": _reader(),
+                "read_as": loaded.get("read_as") or PI.CAD}, loaded
 
 
 def _check_running(session_id: str) -> bool:

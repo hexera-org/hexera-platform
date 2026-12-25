@@ -1,5 +1,5 @@
-# Responsibility: Serve the part's one live card over HTTP: read it at any moment, set its repair choice, and press its
-#   Proceed.
+# Responsibility: Serve the part's one live card over HTTP: read it at any moment, set its repair choice, save its
+#   form (the user's edits, as the same card's next revision), and press its Proceed.
 # Boundaries: transport only; what the card says, what it lacks and what a press starts are application/card_press.py's.
 #   The press is the only request of the chat that starts a mesh, a study, a family or a version.
 from __future__ import annotations
@@ -35,11 +35,20 @@ async def _out(session_id: uuid.UUID, card: Any) -> CardOut:
     import asyncio
 
     from meshpipeline.application import card_press as CP
-    return CardOut(card=card, part_reading=await asyncio.to_thread(CP.part_reading, str(session_id)))
+    # (pydantic validates the read's dict into a PartReading, as the keyword form always did)
+    reading = await asyncio.to_thread(CP.part_reading, str(session_id))
+    return CardOut.model_validate({"card": card, "part_reading": reading})
 
 
 class PressIn(BaseModel):
     """The card the user saw when they pressed: its id and its revision."""
+    id: str = Field(min_length=1, max_length=64)
+    revision: int = Field(ge=1)
+    noted: bool = False            # the card's note was on screen
+
+
+class ChangeIn(BaseModel):
+    """The started card to change for the next run: its id and its revision."""
     id: str = Field(min_length=1, max_length=64)
     revision: int = Field(ge=1)
 
@@ -49,6 +58,14 @@ class RepairIn(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     revision: int = Field(ge=1)
     choice: Literal["direct", "repair"]
+
+
+class SaveIn(BaseModel):
+    """The card's Save: the user's edits as ops against the card and revision they saw (application/card_form: set,
+    add_limit, remove_limit, add_local_size, remove_local_size, set_detail, remove_detail, tick_output)."""
+    id: str = Field(min_length=1, max_length=64)
+    revision: int = Field(ge=1)
+    ops: list[dict[str, Any]] = Field(min_length=1, max_length=40)
 
 
 class PressOut(BaseModel):
@@ -88,13 +105,33 @@ async def approve_card(session_id: uuid.UUID, body: PressIn, owner_id: str = Dep
     from meshpipeline.application import card_press as CP
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
     got = await CP.press(session_id, owner_id, body.id, body.revision, organization_id=organization_id,
-                         plan=plan if isinstance(plan, str) else "", session_repo=SessionRepository(),
+                         plan=plan if isinstance(plan, str) else "", noted=body.noted,
+                         session_repo=SessionRepository(),
                          db_factory=get_db, send_change=_pressed_change)
     if not got.found:
         raise HTTPException(404, "Session not found")
     if not got.ok:
         raise HTTPException(409, {"message": got.reply, "card": got.card})
-    return PressOut(card=got.card, reply=got.reply, job_id=got.job_id, study_id=got.study_id, change_of=got.change_of)
+    # (pydantic validates the card dict and the id strings into LiveCard and UUIDs, as the keyword form always did)
+    return PressOut.model_validate({"card": got.card, "reply": got.reply, "job_id": got.job_id,
+                                    "study_id": got.study_id, "change_of": got.change_of})
+
+
+@router.post("/card/{session_id}/change", response_model=CardOut,
+             description="A started card's Change, once its run is over: the same plan waits again as a new card, to be "
+                         "changed on the card and on the part for the next run. Starts nothing. 409 with the reason and "
+                         "the card as it is now while the run is going or when the card is no longer the one in front.")
+async def change_card(session_id: uuid.UUID, body: ChangeIn, owner_id: str = Depends(owner_dep),
+                      organization_id: str = Depends(org_dep)) -> CardOut:
+    from meshpipeline.application import card_press as CP
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    got = await CP.change_again(session_id, owner_id, body.id, body.revision, organization_id=organization_id,
+                                session_repo=SessionRepository(), db_factory=get_db)
+    if not got.found:
+        raise HTTPException(404, "Session not found")
+    if not got.ok:
+        raise HTTPException(409, {"message": got.reply, "card": got.card})
+    return await _out(session_id, got.card)
 
 
 @router.post("/card/{session_id}/repair", response_model=CardOut,
@@ -110,5 +147,26 @@ async def choose_repair(session_id: uuid.UUID, body: RepairIn, owner_id: str = D
     if not got.found:
         raise HTTPException(404, "Session not found")
     if not got.ok:
+        raise HTTPException(409, {"message": got.reply, "card": got.card})
+    return await _out(session_id, got.card)
+
+
+@router.post("/card/{session_id}/save", response_model=CardOut,
+             description="The card's Save: the user's edits on its form, on the card and revision they saw, written as "
+                         "the same card at its next revision. Adds nothing to the chat and starts nothing: Opus reads "
+                         "what changed on its next turn, and Proceed builds the latest saved revision. 422 with the "
+                         "rows whose values can't work (each with a few words) and the card as it is; 409 with the "
+                         "reason and the card as it is when it was not taken.")
+async def save_card(session_id: uuid.UUID, body: SaveIn, owner_id: str = Depends(owner_dep),
+                    organization_id: str = Depends(org_dep)) -> CardOut:
+    from meshpipeline.application import card_press as CP
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    got = await CP.save_card(session_id, owner_id, body.id, body.revision, body.ops, organization_id=organization_id,
+                             session_repo=SessionRepository(), db_factory=get_db)
+    if not got.found:
+        raise HTTPException(404, "Session not found")
+    if not got.ok:
+        if got.rows:
+            raise HTTPException(422, {"message": got.reply, "rows": got.rows, "card": got.card})
         raise HTTPException(409, {"message": got.reply, "card": got.card})
     return await _out(session_id, got.card)

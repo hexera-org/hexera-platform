@@ -56,8 +56,15 @@ PRESS = " Press Proceed to start it."
 CHANGING = "Now making the change you sent: "
 
 
+def _typed(n: dict[str, Any]) -> str:
+    """A message's own words as the user typed them: "" for one nobody typed (engineer/record.TOLD: the app's text,
+    never quoted back to the user as theirs, nor made a note in their name)."""
+    from meshpipeline.engineer.record import typed_words
+    return typed_words(n).strip()
+
+
 def quoted(notes: list[dict[str, Any]]) -> str:
-    return "; ".join(f"“{str(n.get('words') or '').strip()}”" for n in notes if str(n.get("words") or "").strip())
+    return "; ".join(f"“{_typed(n)}”" for n in notes if _typed(n))
 
 
 @asynccontextmanager
@@ -103,9 +110,9 @@ async def start_change(db, parent, notes: list[dict[str, Any]]) -> str:
     new = await JobRepository().create(db, owner_id=owner, organization_id=org)
     new.geometry_source_id = parent.geometry_source_id
     new.geometry_interpretation_id = parent.geometry_interpretation_id
-    words = "; ".join(str(n.get("words") or "").strip() for n in notes if str(n.get("words") or "").strip())
-    made = [UN.make(str(n.get("words") or ""), source=UN.SOURCE_CONSOLE, change_of=str(parent.id))
-            for n in notes if str(n.get("words") or "").strip()]
+    # (only what the user typed becomes their notes: a message nobody typed - engineer/record.TOLD - is the app's text)
+    words = "; ".join(_typed(n) for n in notes if _typed(n))
+    made = [UN.make(_typed(n), source=UN.SOURCE_CONSOLE, change_of=str(parent.id)) for n in notes if _typed(n)]
     new_payload = CR.change_payload(payload, job_id=str(new.id), notes=made,
                                     brief=CR.brief_line(words, [], of_job_id=str(parent.id)),
                                     engine=CR.delivered_engine(parent))
@@ -141,7 +148,7 @@ def _on_the_card(session_id: str, job_id: str, notes: list[dict[str, Any]], deli
     from meshpipeline.application import card_rule as CR
     CR.put_up(session_id, "change", job_id,
               CR.title("change", "the delivered mesh" if delivered else "the last run, again"),
-              rows=[["Change", str(n.get("words") or "").strip()] for n in notes],
+              rows=[["Change", _typed(n)] for n in notes if _typed(n)],
               what=CR.finger([n.get("id") for n in notes]),
               data={"of_job": job_id, "notes": [{"id": n.get("id"), "words": n.get("words")} for n in notes]})
 

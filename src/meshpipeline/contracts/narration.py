@@ -51,12 +51,6 @@ STAGES: dict[str, tuple[str, str]] = {
     "patches":      ("export",  "Naming the boundaries"),
     "checking":     ("check",   "Checking the cells"),
     "returning":    ("export",  "Sending the finished mesh back"),
-    # fTetWild's stages (engines/fea_tetwild): its fill, its improvement rounds, its face names. No product route runs a
-    # fTetWild fill since the FEA ladder's last rung (LAD-fea-9) went on 20 Dec; the CAD repair runs only its binary
-    "ftetwild":           ("fill",   "Filling the volume a second way"),
-    "ftetwild_improving": ("check",  "Improving the elements, round by round"),
-    "ftetwild_sizing":    ("check",  "Refining the elements to the sizes asked for"),
-    "ftetwild_faces":     ("export", "Naming the faces after your CAD"),
     # the hex core's own steps, which it notes itself (engines/mesher_stage.note; engines/bodyfit/runner)
     "wall":         ("refine",  "Meshing the wall"),
     "wall_mend":    ("refine",  "Mending the wall"),
@@ -181,11 +175,12 @@ def again_words(words: str) -> str:
     return f"{line} again"
 
 
-def still_words(words: str, elapsed_s: float) -> str:
-    """The heartbeat on a stage that has not moved: "Still filling the volume · 34 min"."""
+def still_words(words: str, elapsed_s: float, *, left: str = "") -> str:
+    """The heartbeat on a stage that has not moved: "Still filling the volume · 34 min", with the step's own count when
+    it says one ("... · 34 min · 12,400 left")."""
     minutes = max(1, int(round(float(elapsed_s or 0) / 60)))
     head = words[:1].lower() + words[1:] if words else "working"
-    return f"Still {head} · {minutes} min"
+    return f"Still {head} · {minutes} min" + (f" · {left}" if left else "")
 
 
 def _publisher(publish: Any):
@@ -580,14 +575,39 @@ def _past_words(past_limits: list[str] | None) -> str:
             else f"{n:,} figures are past a limit; the result lists them.")
 
 
+def asks_missed_words(missed: int, total: int = 0, unchecked: int = 0) -> str:
+    """WORD-tmp1: the typed asks the built mesh missed, in the words the headline, the review line and the closing
+    message share: "1 of the 3 things you asked for was not met" ("2 things you asked for were not met" when the
+    total is not known). NOTE-33: asks the run could not check at all are said so ("the 2 things you asked for could
+    not be checked") - never a pass. "" with none missed. (apps/console/public/static/js/render/outcome.js asksWords says the same.)"""
+    n, of, u = int(missed or 0), int(total or 0), max(0, min(int(unchecked or 0), int(missed or 0)))
+    if n <= 0:
+        return ""
+    if u:
+        if u == n:
+            if of == n:
+                return ("the one thing you asked for could not be checked" if n == 1 else
+                        f"the {n} things you asked for could not be checked")
+            return f"{n} of the {of} things you asked for could not be checked" if of > n else \
+                f"{n} thing{'' if n == 1 else 's'} you asked for could not be checked"
+        miss = n - u
+        head = f"{miss} of the {of} things you asked for" if of >= n else f"{miss} thing{'' if miss == 1 else 's'} you asked for"
+        return f"{head} {'was' if miss == 1 else 'were'} not met and {u} could not be checked"
+    verb = "was" if n == 1 else "were"
+    if of == 1 and n == 1:
+        return "the one thing you asked for was not met"
+    if of >= n:
+        return f"{n} of the {of} thing{'' if of == 1 else 's'} you asked for {verb} not met"
+    return f"{n} thing{'' if n == 1 else 's'} you asked for {verb} not met"
+
+
 def review_line(*, passed: bool, failed_axes=(), rebuild_axes=(), blocking_axes=(), asks_missed: int = 0,
                 asks_total: int = 0) -> str:
     """The review's finding in one plain line, from the criteria it checked (never the reviewer's prose). NOTE-xx:
     `asks_missed` of the `asks_total` things the user typed were not met on the built mesh - then the line never says
     the brief passes."""
     if passed and asks_missed:
-        # WORD-tmp1: the same words as the result's headline (engines/mesh_requirements.asks_missed_words)
-        from meshpipeline.engines.mesh_requirements import asks_missed_words
+        # WORD-tmp1: the same words as the result's headline (asks_missed_words, above)
         n, of = int(asks_missed), int(asks_total or asks_missed)
         return f"The review found the mesh sound, but {asks_missed_words(n, of)}; the result says which."
     if passed:

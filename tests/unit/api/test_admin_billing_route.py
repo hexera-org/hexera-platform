@@ -12,6 +12,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import meshpipeline.settings.plans as plancfg
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.api.v1 import admin_billing
 from meshpipeline.contracts import billing as billing_contract
@@ -169,8 +170,9 @@ def test_organizations_are_listed_with_their_balance(client, orgs):
     assert row["balance"] == 2_500
     assert row["plan"] == "team"
     # The included allowance is resolved from the catalogue, not stored on the row - so a pricing
-    # change is reflected here without a backfill.
-    assert row["included_credits"] == 10_000
+    # change is reflected here without a backfill. Asserted AGAINST the catalogue for that reason:
+    # a literal here would turn every price change into a red test with no defect behind it.
+    assert row["included_credits"] == plancfg.limits_for("team").included_credits
 
 
 def test_an_organisation_with_no_ledger_still_appears(client, orgs):

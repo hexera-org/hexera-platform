@@ -10,6 +10,7 @@ import json
 import uuid
 
 import pytest
+from tests.unit.agents.intake import kept_part
 from tests.unit.api.test_geometry_check_fails_open import SID, _confirming, _key, _scouted, served  # noqa: F401
 
 from meshpipeline.api.v1 import geometry as route
@@ -38,7 +39,8 @@ def _ops():
 
 
 async def _confirm(served, monkeypatch, scout: dict, **kw):  # noqa: F811
-    store = served({"scout.json": scout}, geometry_interpretation_id=uuid.uuid4(), messages=[])
+    store = served({"scout.json": scout}, geometry_interpretation_id=uuid.uuid4(), messages=kept_part.opus_off_2d(
+        [{"role": "user", "content": "the water flows through it, a 2D section"}], "internal_cfd"))
     session = await route._owned_session(SID, "alice", "org-1")
     _confirming(monkeypatch, session, {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm",
                                        "scale_to_metres": 0.001, "basis": "file_declared", "evidence": "SI_UNIT"}, [])

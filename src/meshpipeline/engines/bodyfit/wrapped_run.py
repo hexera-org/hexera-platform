@@ -43,10 +43,8 @@ WRAP_MAX_SECONDS = 3600.0
 #: this share of the job's time, so the meshers after it on the ladder keep the rest (as LAD-cfd-21's route share);
 #: the Camaro and a propeller ran past a 90-minute job and it ended with NO mesh at all
 WRAP_ATTEMPT_SHARE = 0.6
-#: ...and never more than the setting BODYFIT_WRAPPED_ATTEMPT_MAX_S (60 minutes; settings/policy.py) of a user's time,
-#: unless the engineer set its own time allowance on the build (engineer/routes/hexcore "time_allowance", decision 5 of
-#: the clean-out, 20 Dec: Opus reads the user's words, code reads Opus's number): the plan's "attempt_max_s" is then
-#: the engineer's and "attempt_lifted" says so - that many minutes, not the share
+#: ...and never more than the setting BODYFIT_WRAPPED_ATTEMPT_MAX_S (60 minutes; settings/policy.py) of a user's time: the planned minutes the record
+#: gives, information only (nothing is stopped or sized by them)
 ATTEMPT_MAX_DEFAULT_S = 3600.0
 #: a bare round whose mesh comes out past the cells a job builds without asking (CELL_BUILD_WITHOUT_ASKING, handed on
 #: in the plan) never replaces a sound round within it: on the glider the cube fill of round 1 stopped and the
@@ -136,11 +134,8 @@ def predict_minutes(wall_triangles: int, bare_rounds: int) -> float:
 
 def attempt_minutes(budget_s: float, info: dict | None = None) -> tuple[float, float | None]:
     """LAD-cfd-30: (the wrapped attempt's minutes, the cap that bound it or None): the share of the job's stated time,
-    and at most the setting's cap - unless the engineer set its own time allowance (the plan's "attempt_lifted", its
-    minutes in "attempt_max_s"): then exactly those minutes."""
+    and at most the setting's cap. Information only."""
     info = info or {}
-    if info.get("attempt_lifted"):
-        return float(info.get("attempt_max_s") or ATTEMPT_MAX_DEFAULT_S) / 60.0, None
     share = WRAP_ATTEMPT_SHARE * job_minutes(budget_s)
     cap = float(info.get("attempt_max_s") or ATTEMPT_MAX_DEFAULT_S) / 60.0
     return (cap, cap) if cap < share else (share, None)
@@ -375,11 +370,6 @@ def _spots(V: np.ndarray, T: np.ndarray, pts: np.ndarray) -> tuple[int, float]:
 #: WALL-tmp9: a wrapped wall that could not be meshed (the wrap stage refused it, or no round of its layers and fill was
 #: sound) is made once more one wrap size coarser (twice the gap closed) - never refused for the minutes left (WATCH-1)
 RULE_RETRY = "WALL-tmp9"
-#: WALL-tmp21, THE STAGE IS NOT KILLED BEFORE ITS OWN LAST STEPS: past its stop the wrap stage still owes the coarsest
-#: wrap its LAST_WRAP_S, one remesh and one gate at their floors (REMESH_MIN_S, GATE_MIN_S) and its measures - its kill
-#: sits that far past the stop (STAGE_KILL_GRACE_S more), never past the run's own end. Lab b001_070 (5 Dec): killed
-#: "the wrap stage did not finish within 14 minutes" by a kill 2 minutes past the stop, with no wall delivered
-STAGE_KILL_GRACE_S = 120.0
 #: WALL-tmp13: the least the retry plans by (minutes; a plan floor, never a refusal - WATCH-1)
 RETRY_PLAN_MIN_MINUTES = 8.0
 RETRY_ALPHA_FACTOR = 2.0
@@ -403,17 +393,8 @@ def _bigger_machine(ws: Path) -> bool:
         return True
 
 
-def _gib(x: object) -> str:
+def _gib(x: float | str | None) -> str:
     return f"{float(x or 0.0):.1f}"
-
-
-def stage_kill_seconds(stop_s: float, run_left_s: float) -> float:
-    """WALL-tmp21: when the wrap stage is killed - its stop plus what it still owes past it (the coarsest wrap's
-    LAST_WRAP_S, a remesh and a gate at their floors) plus STAGE_KILL_GRACE_S, never past the run's own end
-    (`run_left_s`, less STAGE_KILL_GRACE_S), never under the stop plus STAGE_KILL_GRACE_S."""
-    # WATCH-1 (the owner, 5 Dec): no clock of the wrap's own ends the stage while it works - only the run's own
-    # end; a stuck stage is stopped by its output watch (runner._stage's stall guard)
-    return round(max(float(stop_s) + STAGE_KILL_GRACE_S, float(run_left_s)), 1)
 
 
 def run(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Callable, keep: Callable, restore: Callable,
@@ -427,7 +408,7 @@ def run(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Callable,
                          budget_s=b)
     layers0 = spec.get("layers")
     got = once(budget_s)
-    if got is not None:
+    if got is not None or record.get("spot"):      # (stopped at a spot: the engineer's to fix, on this wall)
         return got
     w = dict(record.get("wrap") or {})
     info = dict(spec.get("wrap") or {})
@@ -448,6 +429,8 @@ def run(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Callable,
         record["wrap"]["out_of_memory"] = oom
     if info.get("alpha_min_mm") or alpha <= 0:
         return None
+    if spec.get("stop_at_wall") and oom is None:
+        return None                 # (Opus drives: another size is its choice, never tried by code - wall_spot)
     tris = int(w.get("wall_triangles") or 0)
     first = {"refused": w.get("refused"), "alpha_mm": alpha, "wall_triangles": tris,
              "stage_seconds": w.get("stage_seconds")}
@@ -484,14 +467,12 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
     # LAD-cfd-30's clock: the attempt ends by its share of the job, the ladder's next meshers keep the rest
     info = dict(spec.get("wrap") or {})
     att_min, cap_min = attempt_minutes(budget, info)
-    attempt_end = min(deadline, t0 + 60.0 * att_min)
     # WALL-tmp21: the wrap stage PLANS by a number - its share of the job's stated minutes (rounded to JOB_STEP_MIN), never
     # the time left, so the same job gives the same plan on any load (joined tree 2, 5 Dec: 673.65 s and 677.7 s read
     # off the clock, two first wrap sizes, two walls); what this run really has is its safety stop only
     # WALL-tmp31: under the progress watch the wall's plan is the fixed one (WALL_PLAN_JOB_S), never this job's minutes
     plan_b = WALL_PLAN_JOB_S
     info["seconds"] = wall_plan_seconds(plan_b)
-    info["stop_seconds"] = round(max(60.0, min(info["seconds"], attempt_end - time.monotonic())), 1)
     # the attempt's planned minutes, in the record (information only: no clock refuses a step, WATCH-1)
     wall_att, wall_cap = attempt_minutes(plan_b, info)
     info["attempt_min"], info["cap_min"] = round(wall_att, 3), wall_cap
@@ -501,8 +482,8 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
     import subprocess
     oom_rec: dict | None = None
     try:
-        rc, rec = stage(ws, "wrap", timeout=stage_kill_seconds(info["stop_seconds"], deadline - time.monotonic()),
-                        threads=threads)
+        # (it runs while it gets somewhere: no clock of its own, runner._stage)
+        rc, rec = stage(ws, "wrap", threads=threads)
     except subprocess.TimeoutExpired as exc:
         # the memory guard or the stage's progress watch (INT-tmp48: a stall, never a clock): the wrap is refused in
         # those words, the ladder goes on
@@ -578,8 +559,7 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
                                "wrap_stage_predicted_min": round(wrap_stage_minutes(tris), 1),
                                "predicted_min": round(predict_minutes(tris, 0), 1),
                                "bare_rounds_allowed": rounds_allowed,
-                               "attempt_min": round(att_min, 1), "cap_min": cap_min,
-                               "attempt_lifted": str(info.get("attempt_lifted") or "")}
+                               "attempt_min": round(att_min, 1), "cap_min": cap_min}
     # WALL-tmp35 (joined 4: on joined 3's watched attempt): the layers are the plan's or the user's, lowered only by
     # the cells or the plan machine's memory (told); the predicted minutes above are information only
     record["wrap"]["clock"].update(information_only=True, rule_counts=RULE_LAYERS_COUNT)
@@ -607,6 +587,12 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
                                     "words": lay["words"]}
         log_lines.append(f"[bodyfit] wrapped wall: {lay['words']}")
     P.write_spec(ws, spec)
+    from meshpipeline.engines.bodyfit import spot_fill as SF
+    if SF.driven(spec):
+        # the engineer drives (spot_fill): one way, once, and a stop where a stage fails - no other filler, no rounds of
+        # bare spots, no wall a size coarser in its place
+        return SF.run(ws, spec, record, route_fn=route, prepare=prepare, bashrc=bashrc, threads=threads,
+                      log_lines=log_lines)
     prepare()
     hx = record.get("hexcore") or {}
     # LAD-cfd-tmp78: a step stopped because it was stuck is said as stuck - never as "the time limit"
@@ -786,12 +772,6 @@ def delivered(record: dict) -> dict:
         words += " " + fc_words
         out["floor_cut"] = {k: (w.get("floor_cut") or {}).get(k) for k in ("rule", "contact", "pockets")}
     clock: dict = w["clock"] if isinstance(w.get("clock"), dict) else {}
-    total = round(float(clock.get("wrap_stage_predicted_min") or 0.0) + float(clock.get("predicted_min") or 0.0))
-    if clock.get("attempt_lifted") and clock.get("cap_min") is None and total:
-        # the engineer set its own time allowance on the build: the attempt was not held to the usual cap
-        words += (f" The wrapped hex core mesh was given {float(clock.get('attempt_min') or 0):.0f} minutes "
-                  f"({clock['attempt_lifted']}) instead of the usual {ATTEMPT_MAX_DEFAULT_S / 60:.0f}: it was planned "
-                  f"at about {total} minutes.")
     rc_ = w.get("retry_coarser") if isinstance(w.get("retry_coarser"), dict) else None
     if rc_ and rc_.get("delivered") and isinstance(rc_.get("for_memory"), dict):
         # WALL-tmp38: the largest machine could not hold the planned wall; one wrap size coarser, told with numbers

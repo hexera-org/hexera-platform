@@ -131,7 +131,9 @@ def _verdict(payload: Mapping) -> tuple[str, str, str]:
     detail = _open_rows(rows, "passed")
     # (decision 1, WORD-tmp1: an ask of the user's own not met is never a pass with notes - counted in the result
     # screen's words)
-    asks = [r for r in (_m(x) for x in _l(_m(payload.get("asked")).get("rows"))) if r.get("asked")]
+    # (a `proposed` row is the app's own default, nobody's ask: never counted as one - reviewer_render R1)
+    asks = [r for r in (_m(x) for x in _l(_m(payload.get("asked")).get("rows")))
+            if r.get("asked") and r.get("proposed") is not True]
     missed = [r for r in asks if r.get("met") is False]
     ask_words = ("Not met: " + "; ".join(f"you asked {r.get('asked')}" for r in missed) + ".") if missed else ""
     opened = " ".join(w for w in (detail, ask_words) if w)
@@ -140,7 +142,7 @@ def _verdict(payload: Mapping) -> tuple[str, str, str]:
     if unreviewed:
         return "unmeasured", _NOT_REVIEWED, " ".join(w for w in (unreviewed, opened) if w)
     if missed:
-        from meshpipeline.engines.mesh_requirements import asks_missed_words
+        from meshpipeline.contracts.narration import asks_missed_words
         return "concerns", f"Delivered, but {asks_missed_words(len(missed), len(asks))}", opened
     # reviewer_render R1 (wave 11 F): Opus's own checker left lines open and Opus delivered anyway - concerns, with those
     # lines, as the result screen says (final_result.review_outcome_of: OPUS_UNMET), never "Passed"
@@ -229,7 +231,9 @@ def _asked_rows(payload: Mapping) -> list[list[str]]:
     out = []
     for r in (_m(x) for x in _l(_m(payload.get("asked")).get("rows"))):
         asked = str(r.get("asked") or "")
-        came = f" (from your {r.get('from')})" if r.get("from") and r.get("from") != "stage" else ""
+        proposed = r.get("proposed") is True
+        came = (f" (from your {r.get('from')})" if r.get("from") and r.get("from") != "stage" and not proposed
+                else "")
         met = r.get("met")
         if met in (True, False):
             result = _ok(met)
@@ -244,6 +248,12 @@ def _asked_rows(payload: Mapping) -> list[list[str]]:
             result = _ok(True) if status == "Met" else (
                 '<span class="na">Set as asked</span>' if status.startswith("Applied")
                 else f'<span class="na">{_e(status)}</span>')
+        if proposed:
+            # a row nobody typed (engines/cfd_requirements.with_conditions): the default, as the result says it
+            # (mesh_requirements._asked_label), never "You asked"
+            from meshpipeline.engines.mesh_requirements import DEFAULT_LEAD
+            out.append([_e(f"{DEFAULT_LEAD}: {asked}"), _e(r.get("delivered") or ""), _e("as planned"), result])
+            continue
         out.append([_e(f"You asked: {asked[:1].upper() + asked[1:]}{came}"), _e(r.get("delivered") or ""),
                     _e("as asked"), result])
     return out

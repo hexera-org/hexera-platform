@@ -1,4 +1,4 @@
-# Responsibility: Verify the planner clamps its budget, returns nothing on any failure, and reads its own settings.
+# Responsibility: Verify the planner model call reads its own settings (PLANNER_*), never the builder's.
 from __future__ import annotations
 
 import importlib
@@ -6,12 +6,6 @@ import importlib
 import pytest
 
 from meshpipeline.contracts.model_routing import RouteTarget
-
-# Max_cells budget clamp (non-finite / non-positive rejected; excessive clamped)
-
-
-# Make_mesh_plan failure/parse semantics (optional; None on any failure)
-
 
 # Config independence from the Builder
 #: A chat target, named here rather than read from PLANNER_ROUTE. What these two cases prove is
@@ -93,6 +87,3 @@ def test_out_of_range_planner_temperature_raises_at_import(monkeypatch):
         importlib.reload(pcfg)
     monkeypatch.delenv("PLANNER_TEMPERATURE", raising=False)
     importlib.reload(pcfg)
-
-
-# Structural - the planner writes no PipelineState and has no state authority

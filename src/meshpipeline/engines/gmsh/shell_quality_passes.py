@@ -55,6 +55,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from meshpipeline.cad import fork_map as FM
 from meshpipeline.engines import shell_progress as PROG
 from meshpipeline.engines import shell_quality as SQ
 from meshpipeline.engines import shell_requirements as SR
@@ -1022,28 +1023,116 @@ class _Sweep:
         order = np.argsort(-how.max(axis=1), kind="stable")[:TARGET_MAX]
         if len(hit) > TARGET_MAX:
             self.refused["not_reached"] = self.refused.get("not_reached", 0) + len(hit) - TARGET_MAX
+        todo = []
         for i in order.tolist():
-            if deadline is not None and clock() >= deadline:
-                return False
-            e, j = int(hit[i]), int(j_of[i])
+            e = int(hit[i])
             if e in self.banned:
                 self._no(None, "set_aside")
-                continue
-            start = len(self.log)
-            self.marks.append((start, e))
+            else:
+                todo.append((e, int(j_of[i])))
+        # (each face the moves may need is read on the CAD once, here, whoever then works on it)
+        for k in {int(self.face_of[x]) for e, _j in todo for v in self._conn(e) for x in self.of[v]}:
+            self._known(k)
+        w = FM.workers(len(todo), WORK_MIN)
+        shares = _shares(self._apart([e for e, _j in todo]), len(todo) if w <= 1 else math.ceil(len(todo) / (4 * w)))
+        got = FM.fork_map(lambda part: self._work([(i, *todo[i]) for i in part], deadline, clock), shares, n_workers=w,
+                          what="quality moves")
+        for g in got:
+            for name in ("_on", "_arc"):
+                getattr(self, name).update(g[name])
+            for code, n in g["refused"].items():
+                self.refused[code] = self.refused.get(code, 0) + n
+            self.paired += g["paired"]
+            self.cad_s += g["cad_s"]
+        for i, ents in sorted((x for g in got for x in g["done"]), key=lambda x: x[0]):
+            self.marks.append((len(self.log), todo[i][0]))
+            self.log += ents
+            self.goto(len(self.log))
+            self.moved += sum(ent[0] == "x" for ent in ents)
+            self.turned += sum(ent[0] == "t" for ent in ents)
+        return all(g["finished"] for g in got)
+
+    def _apart(self, elems: list[int]) -> list[list[int]]:
+        """The places of `elems` in groups that no change to one can reach another: what an element's moves change
+        (its nodes, a triangle's neighbours' far corners too - its turned diagonal) is read by no element of another
+        group (the nodes of every element round it). Worked on side by side, they end as one after the other."""
+        reads, changes = [], set()
+        for e in elems:
             conn = self._conn(e)
-            free = [self._can(v) for v in conn]
-            for v, f in zip(conn, free, strict=True):
-                if f:
-                    self.move(v, e, j)
+            near = {x for v in conn for x in self.of[v]}
+            reads.append({u for x in near for u in self._conn(x)})
+            changes |= set(conn)
             if e >= self.nq:
-                self.turn(e, j)
-            if len(self.log) == start and PAIRS:
-                # (SHMESH-100: no single node helped - two neighbouring nodes of it moved together)
-                for i in range(len(conn)):
-                    if free[i] and free[(i + 1) % len(conn)] and self.pair(conn[i], conn[(i + 1) % len(conn)], e, j):
-                        break
-        return True
+                changes |= {u for x in near if x >= self.nq and len(set(self._conn(x)) & set(conn)) == 2
+                            for u in self._conn(x)}
+        up = list(range(len(elems)))
+
+        def top(i: int) -> int:
+            while up[i] != i:
+                up[i] = i = up[up[i]]
+            return i
+
+        first: dict[int, int] = {}
+        for i, nodes in enumerate(reads):
+            for u in nodes & changes:
+                up[top(i)] = top(first.setdefault(u, i))
+        out: dict[int, list[int]] = {}
+        for i in range(len(elems)):
+            out.setdefault(top(i), []).append(i)
+        return list(out.values())
+
+    def _work(self, items: list[tuple[int, int, int]], deadline: float | None, clock: Callable[[], float]) -> dict:
+        """The elements `items` (place, element, line) improved one after another, and the mesh left as it was: what
+        was changed for each, for the caller to put into its own mesh, and what was learned on the way."""
+        n0, cad0, paired0, was = len(self.log), self.cad_s, self.paired, self.refused
+        on0, arc0, counts = set(self._on), set(self._arc), (self.moved, self.turned)
+        self.refused = {}
+        done, finished = [], True
+        for i, e, j in items:
+            if deadline is not None and clock() >= deadline:
+                finished = False
+                break
+            start = len(self.log)
+            self._improve(e, j)
+            done.append((i, self.log[start:]))
+        out = {"done": done, "finished": finished, "refused": self.refused, "paired": self.paired - paired0,
+               "cad_s": self.cad_s - cad0, "_on": {v: x for v, x in self._on.items() if v not in on0},
+               "_arc": {v: x for v, x in self._arc.items() if v not in arc0}}
+        self.goto(n0)
+        del self.log[n0:]
+        self.refused, self.paired, self.cad_s, (self.moved, self.turned) = was, paired0, cad0, counts
+        return out
+
+    def _improve(self, e: int, j: int) -> None:
+        """Element e's nodes moved, one by one, its diagonal turned, else two of its nodes together: for line j."""
+        start = len(self.log)
+        conn = self._conn(e)
+        free = [self._can(v) for v in conn]
+        for v, f in zip(conn, free, strict=True):
+            if f:
+                self.move(v, e, j)
+        if e >= self.nq:
+            self.turn(e, j)
+        if len(self.log) == start and PAIRS:
+            # (SHMESH-100: no single node helped - two neighbouring nodes of it moved together)
+            for i in range(len(conn)):
+                if free[i] and free[(i + 1) % len(conn)] and self.pair(conn[i], conn[(i + 1) % len(conn)], e, j):
+                    break
+
+
+#: fewer elements than this are improved in this process (forking costs more than they do)
+WORK_MIN = 24
+
+
+def _shares(groups: list[list[int]], size: int) -> list[list[int]]:
+    """The groups in shares of about `size` places, the largest groups first; no group is cut."""
+    out: list[list[int]] = []
+    for g in sorted(groups, key=len, reverse=True):
+        if out and len(out[-1]) + len(g) <= size:
+            out[-1] += g
+        else:
+            out.append(list(g))
+    return [sorted(s) for s in out]
 
 
 #: (every datum _rebuilt carries itself; round 10: held_kind too - the mesher writes it on every mesh since the

@@ -66,7 +66,7 @@ def _normalise_patches(entries: list) -> dict[str, str]:
 
 def check_contract(
     intake_patches: list,
-    manifest_patches: list,
+    manifest_patches: list | dict,
     manifest_patch_types: dict,
 ) -> tuple[bool, str]:
     declared = _normalise_patches(intake_patches)
@@ -105,7 +105,10 @@ def check_contract(
     actual_names = set(actual_cmp.keys())
 
     missing = declared_names - actual_names
-    extra   = actual_names - declared_names
+    # a patch nobody named is an extra only where the user named others of its kind: with the ground alone named, the
+    # part's wall and the far field are the mesher's own (declared_boundary.boundary_of)
+    from meshpipeline.engines.declared_boundary import boundary_of
+    extra   = actual_names - set(boundary_of([{"name": n, "type": t} for n, t in declared_cmp.items()], actual_cmp))
     mistyped = {
         n: (declared_cmp[n], actual_cmp[n])
         for n in sorted(declared_names & actual_names)

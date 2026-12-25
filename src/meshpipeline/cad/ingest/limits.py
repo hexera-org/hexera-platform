@@ -19,6 +19,13 @@ MAX_ZIP_RATIO = 200
 #: Below this, a high ratio is harmless (a few MB of repeated zeros is not a bomb).
 ZIP_RATIO_FLOOR_BYTES = 64 * 1024 * 1024
 
+#: A GLB's JSON chunk only describes its buffers: kB to a few MB in any real file. (A .gltf may
+#: also inline its buffers as base64 strings, which cost what they weigh; its size is the upload's.)
+MAX_GLTF_JSON_BYTES = 64 * 1024 * 1024
+#: JSON containers and strings one glTF may hold. Each costs a Python object many times its few
+#: bytes of text, so this, not the byte size, bounds what parsing the JSON may cost.
+MAX_GLTF_JSON_VALUES = 4_000_000
+
 #: glTF extensions that compress mesh data into a form no open reader here decodes.
 _COMPRESSED_MESH_EXTENSIONS = ("KHR_draco_mesh_compression", "EXT_meshopt_compression",
                                "KHR_meshopt_compression")
@@ -74,15 +81,28 @@ class CappedReader:
 
 
 def gltf_json(data: bytes) -> dict:
-    """The JSON half of a .gltf or a .glb."""
+    """The JSON half of a .gltf or a .glb, refused (ValueError) before it is parsed when parsing
+    it would cost more than any real glTF: too many bytes, or too many values, or nested past
+    what the parser follows."""
     if data[:4] == b"glTF":
         if len(data) < 20:
             raise ValueError("the GLB file is truncated")
         length = int.from_bytes(data[12:16], "little")
         if data[16:20] != b"JSON" or 20 + length > len(data):
             raise ValueError("the GLB file has no JSON chunk where the format puts it")
-        return json.loads(data[20:20 + length].decode("utf-8"))
-    return json.loads(data.decode("utf-8"))
+        if length > MAX_GLTF_JSON_BYTES:
+            raise ValueError(f"its JSON chunk is larger than {MAX_GLTF_JSON_BYTES // 1024 ** 2} MB, "
+                             "far more than a GLB's description of its buffers needs")
+        text = data[20:20 + length]
+    else:
+        text = data                      # a .gltf: its inlined buffers are strings, bounded below
+    values = text.count(b"{") + text.count(b"[") + text.count(b'"') // 2
+    if values > MAX_GLTF_JSON_VALUES:
+        raise ValueError(f"its JSON holds more than {MAX_GLTF_JSON_VALUES:,} values")
+    try:
+        return json.loads(text.decode("utf-8"))
+    except RecursionError as exc:
+        raise ValueError("its JSON nests deeper than any glTF does") from exc
 
 
 def gltf_refusal(data: bytes) -> str:

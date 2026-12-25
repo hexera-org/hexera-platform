@@ -11,20 +11,20 @@ import json
 import shutil
 
 import pytest
-from conftest import REPO, assert_clean
+from conftest import REPO, SERVED_STATIC, assert_clean
 
 pytestmark = pytest.mark.ui
 
 MOCK_DATA = REPO / "tests" / "ui" / "fixtures" / "static" / "js" / "api" / "mock_data"
 FIXTURES = REPO / "tests" / "fixtures" / "workspace"
-WORKSPACE_JS = REPO / "apps" / "console" / "public" / "static" / "js" / "workspace"
+WORKSPACE_JS = SERVED_STATIC / "js" / "workspace"      # where the served page's package loader looks
 DUMMY = "_seam_dummy"
 
-REGISTRY_NAMES = ["registerWindow", "openWindow", "registerCard", "registerSidePanel", "onPush", "onHistoryMessage",
+REGISTRY_NAMES = ["registerWindow", "openWindow", "openInViewer", "registerCard", "registerSidePanel", "onPush", "onHistoryMessage",
                   "onChoice", "setContext", "getContext", "onContext", "chat", "registerColourBy", "onViewer", "css",
                   "currentPart"]
-CHAT_NAMES = ["press", "repair", "card", "turnRunning", "onTurnState", "beforeSend", "controlsHost"]
-API_NAMES = ["listBuilds", "getBuild", "buildSurface", "gridSurface", "buildOutputs", "fields", "series", "histogram", "spreads",
+CHAT_NAMES = ["press", "save", "card", "turnRunning", "onTurnState", "beforeSend", "controlsHost"]
+API_NAMES = ["listBuilds", "getBuild", "buildGraph", "studyGraph", "buildSurface", "gridSurface", "buildOutputs", "buildDetails", "fields", "series", "histogram", "spreads",
              "listStudies", "getStudy", "stopStudy", "listVersions", "getVersion", "versionDiff", "versionBundle",
              "deleteVersion", "stopTurn"]
 
@@ -238,6 +238,8 @@ def test_every_api_function_answers_from_the_contracts_examples(page, base_url):
         stopTurn: await a.stopTurn(sid),
         deleted: await a.deleteVersion(v0.id), afterDelete: (await a.listVersions(sid)).versions.length,
         missing: await a.getBuild(sid, 999),
+        graph: await a.buildGraph(sid, 14), noGraph: await a.buildGraph(sid, 999),
+        studyGraph: await a.studyGraph(sid, study.id), studyId: study.id,
       };
     })()""", timeout=60)
     k = lambda name: sorted(_fixture(name).keys())  # noqa: E731
@@ -262,6 +264,10 @@ def test_every_api_function_answers_from_the_contracts_examples(page, base_url):
     assert got["stopTurn"] == {"ok": True}
     assert got["deleted"] == {"ok": True} and got["afterDelete"] == 2
     assert got["missing"] is None, "a build the server does not have is null, not an error"
+    # the build graph (the pipeline canvas): the server's own graph of a build, as the fixture holds it
+    assert got["graph"] == {**_fixture("build_graph"), "build": 14}
+    assert got["noGraph"] is None
+    assert got["studyGraph"] == {**_fixture("study_graph"), "study": got["studyId"]}
     assert_clean(page, "the mock API")
 
 

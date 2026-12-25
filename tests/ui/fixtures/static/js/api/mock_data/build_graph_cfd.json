@@ -1,0 +1,1222 @@
+{
+ "build": 5,
+ "status": "passed",
+ "live": false,
+ "started_at": "2026-12-21T09:00:00+00:00",
+ "ended_at": "2026-12-21T09:06:20+00:00",
+ "seconds": 380.0,
+ "nodes": [
+  {
+   "id": "cad",
+   "kind": "cad",
+   "label": "CAD in",
+   "status": "done",
+   "tool": {
+    "name": "gmsh",
+    "version": "4.15.2",
+    "occ_version": "7.8.1"
+   },
+   "inputs": [
+    {
+     "key": "file",
+     "value": "mirror.step"
+    }
+   ],
+   "outputs": [
+    {
+     "key": "bodies",
+     "value": 1
+    },
+    {
+     "key": "faces",
+     "value": 62
+    },
+    {
+     "key": "edges",
+     "value": 171
+    },
+    {
+     "key": "box_mm",
+     "value": [
+      0,
+      -45.0,
+      0,
+      220.0,
+      45.0,
+      110.0
+     ]
+    },
+    {
+     "key": "diag_mm",
+     "value": 254.0
+    },
+    {
+     "key": "unit_to_mm",
+     "value": 1.0
+    },
+    {
+     "key": "scale_to_m",
+     "value": 0.001
+    },
+    {
+     "key": "unit_assumed",
+     "value": false
+    }
+   ],
+   "detail": {
+    "file": "mirror.step",
+    "format": "step",
+    "schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF { 1 0 10303 442 1 1 4 }",
+    "bytes": 3100000,
+    "units": {
+     "unit_to_mm": 1.0,
+     "scale_to_m": 0.001,
+     "assumed": false
+    },
+    "counts": {
+     "bodies": 1,
+     "faces": 62,
+     "edges": 171
+    },
+    "box_mm": [
+     0,
+     -45.0,
+     0,
+     220.0,
+     45.0,
+     110.0
+    ],
+    "diag_mm": 254.0,
+    "shape": {
+     "closed": true
+    },
+    "reader": {
+     "name": "gmsh",
+     "version": "4.15.2",
+     "occ_version": "7.8.1"
+    }
+   },
+   "views": [
+    {
+     "kind": "cad_skin",
+     "url": "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000cf/check/skin"
+    }
+   ]
+  },
+  {
+   "id": "check",
+   "kind": "check",
+   "label": "Check",
+   "status": "done",
+   "tool": {
+    "name": "clean check",
+    "version": "clean-1"
+   },
+   "seconds": 4.2,
+   "checks": [
+    {
+     "name": "2 gaps between faces",
+     "code": "gaps",
+     "severity": "error",
+     "count": 2,
+     "places": [
+      {
+       "at": [
+        182.0,
+        40.5,
+        61.0
+       ],
+       "size": 0.04
+      },
+      {
+       "at": [
+        190.2,
+        38.0,
+        60.1
+       ],
+       "size": 0.03
+      }
+     ]
+    },
+    {
+     "name": "1 sliver face",
+     "code": "sliver_faces",
+     "severity": "error",
+     "count": 1,
+     "places": [
+      {
+       "at": [
+        150.0,
+        12.0,
+        80.4
+       ],
+       "size": 0.09
+      }
+     ]
+    }
+   ],
+   "outputs": [
+    {
+     "key": "clean",
+     "value": false
+    },
+    {
+     "key": "complete",
+     "value": true
+    },
+    {
+     "key": "measured",
+     "value": {
+      "faces": 62,
+      "edges": 171
+     }
+    }
+   ],
+   "log": [
+    {
+     "text": "The geometry is not clean: 2 gaps between faces (1 more reason)"
+    }
+   ],
+   "detail": {
+    "findings": [
+     {
+      "code": "gaps",
+      "severity": "error",
+      "message": "2 gaps between faces",
+      "count": 2,
+      "places": [
+       {
+        "at": [
+         182.0,
+         40.5,
+         61.0
+        ],
+        "size": 0.04
+       },
+       {
+        "at": [
+         190.2,
+         38.0,
+         60.1
+        ],
+        "size": 0.03
+       }
+      ]
+     },
+     {
+      "code": "sliver_faces",
+      "severity": "error",
+      "message": "1 sliver face",
+      "count": 1,
+      "places": [
+       {
+        "at": [
+         150.0,
+         12.0,
+         80.4
+        ],
+        "size": 0.09
+       }
+      ]
+     }
+    ],
+    "units": "mm",
+    "clean": false,
+    "complete": true,
+    "measured": {
+     "faces": 62,
+     "edges": 171
+    },
+    "version": "clean-1",
+    "seconds": 4.2
+   },
+   "views": [
+    {
+     "kind": "findings",
+     "url": "/api/v1/geometry/7a1d2c3e-0000-4000-8000-0000000000cf/check/edge-health"
+    }
+   ]
+  },
+  {
+   "id": "repair",
+   "kind": "repair",
+   "label": "Repair",
+   "status": "done",
+   "tool": {
+    "name": "CAD repair",
+    "version": "crs"
+   },
+   "started_at": "2026-12-21T09:00:08+00:00",
+   "ended_at": "2026-12-21T09:00:49+00:00",
+   "seconds": 41.0,
+   "checks": [
+    {
+     "name": "Gap between faces",
+     "result": "fixed"
+    },
+    {
+     "name": "Gap between faces",
+     "result": "fixed"
+    },
+    {
+     "name": "Sliver face",
+     "result": "fixed"
+    },
+    {
+     "name": "Same part: one body, the box unchanged, the volume within 0.01 %"
+    }
+   ],
+   "outputs": [
+    {
+     "key": "outcome",
+     "value": "repaired"
+    },
+    {
+     "key": "counts",
+     "value": {
+      "found": 3,
+      "fixed": 3,
+      "not_fixed": 0,
+      "left_as_is": 0
+     }
+    },
+    {
+     "key": "max_change_mm",
+     "value": 0.09
+    },
+    {
+     "key": "allowed_change_mm",
+     "value": 2.4
+    },
+    {
+     "key": "volume_ratio",
+     "value": 0.99998
+    },
+    {
+     "key": "size_ratio",
+     "value": 1.0
+    },
+    {
+     "key": "meshes_with_hexera",
+     "value": true
+    },
+    {
+     "key": "changes",
+     "value": [
+      "Sewed two gaps on the mirror's lip (0.04 mm and 0.03 mm)",
+      "Merged a 0.09 mm sliver face into the face beside it"
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "key": "finding",
+     "started_at": "2026-12-21T09:00:08+00:00",
+     "ended_at": "2026-12-21T09:00:20+00:00",
+     "seconds": 12.0,
+     "status": "done"
+    },
+    {
+     "key": "repairing",
+     "started_at": "2026-12-21T09:00:20+00:00",
+     "ended_at": "2026-12-21T09:00:41+00:00",
+     "seconds": 21.0,
+     "status": "done"
+    },
+    {
+     "key": "checking",
+     "label": "Checking the cells",
+     "started_at": "2026-12-21T09:00:41+00:00",
+     "ended_at": "2026-12-21T09:00:49+00:00",
+     "seconds": 8.0,
+     "status": "done"
+    },
+    {
+     "key": "done",
+     "started_at": "2026-12-21T09:00:49+00:00",
+     "ended_at": "2026-12-21T09:00:49+00:00",
+     "seconds": 0.0,
+     "status": "done"
+    }
+   ],
+   "log": [
+    {
+     "at": "2026-12-21T09:00:08+00:00",
+     "text": "Looking for gaps and slivers"
+    },
+    {
+     "at": "2026-12-21T09:00:20+00:00",
+     "text": "Sewing 2 gaps"
+    },
+    {
+     "at": "2026-12-21T09:00:41+00:00",
+     "text": "Checking it is the same part"
+    },
+    {
+     "at": "2026-12-21T09:00:49+00:00",
+     "text": "Repaired: 3 of 3 fixed"
+    },
+    {
+     "text": "Two small gaps on the lip were closed and a thin sliver merged away; the mirror's shape is unchanged."
+    }
+   ],
+   "detail": {
+    "ran": true,
+    "problems": [
+     {
+      "id": "p1",
+      "type": "gap",
+      "says": "Gap between faces",
+      "status": "fixed",
+      "why": "Sewn",
+      "change_mm": 0.04,
+      "location": {
+       "faces": [
+        "12",
+        "13"
+       ]
+      }
+     },
+     {
+      "id": "p2",
+      "type": "gap",
+      "says": "Gap between faces",
+      "status": "fixed",
+      "why": "Sewn",
+      "change_mm": 0.03,
+      "location": {
+       "faces": [
+        "13",
+        "14"
+       ]
+      }
+     },
+     {
+      "id": "p3",
+      "type": "sliver_face",
+      "says": "Sliver face",
+      "status": "fixed",
+      "why": "Merged into the face beside it",
+      "change_mm": 0.09,
+      "location": {
+       "faces": [
+        "21"
+       ]
+      }
+     }
+    ],
+    "engine": "crs",
+    "outcome": "repaired",
+    "changes": [
+     "Sewed two gaps on the mirror's lip (0.04 mm and 0.03 mm)",
+     "Merged a 0.09 mm sliver face into the face beside it"
+    ],
+    "counts": {
+     "found": 3,
+     "fixed": 3,
+     "not_fixed": 0,
+     "left_as_is": 0
+    },
+    "max_change_mm": 0.09,
+    "allowed_change_mm": 2.4,
+    "volume_ratio": 0.99998,
+    "size_ratio": 1.0,
+    "meshes_with_hexera": true,
+    "summary": "Two small gaps on the lip were closed and a thin sliver merged away; the mirror's shape is unchanged.",
+    "check": "Same part: one body, the box unchanged, the volume within 0.01 %",
+    "seconds": 41.2
+   },
+   "views": [
+    {
+     "kind": "repair_surfaces",
+     "url": "/api/v1/simulation/9b2e5d10-0000-4000-8000-000000000007/repair/surfaces"
+    }
+   ]
+  },
+  {
+   "id": "surface",
+   "kind": "surface",
+   "label": "Surface mesh",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "snappyHexMesh",
+    "version": "OpenFOAM v2312"
+   },
+   "started_at": "2026-12-21T09:01:30+00:00",
+   "ended_at": "2026-12-21T09:01:52+00:00",
+   "seconds": 22.0,
+   "inputs": [
+    {
+     "key": "size",
+     "id": "C1",
+     "value": {
+      "size_mm": 4.0,
+      "where": "everywhere"
+     }
+    },
+    {
+     "key": "size",
+     "id": "C2",
+     "value": {
+      "size_mm": 1.0,
+      "where": {
+       "faces": [
+        "F3",
+        "F4",
+        "F9"
+       ]
+      }
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "key": "surface_triangles",
+     "value": 38412
+    }
+   ],
+   "steps": [
+    {
+     "key": "surface",
+     "label": "Meshing the surfaces",
+     "started_at": "2026-12-21T09:01:36+00:00",
+     "ended_at": "2026-12-21T09:01:52+00:00",
+     "seconds": 16.0,
+     "status": "done"
+    }
+   ],
+   "log": [
+    {
+     "at": "2026-12-21T09:01:30+00:00",
+     "text": "Meshing on a 16-core machine"
+    }
+   ],
+   "detail": {
+    "asked": [
+     {
+      "op": "size",
+      "id": "C1",
+      "size_mm": 4.0,
+      "where": "everywhere"
+     },
+     {
+      "op": "size",
+      "id": "C2",
+      "size_mm": 1.0,
+      "where": {
+       "faces": [
+        "F3",
+        "F4",
+        "F9"
+       ]
+      },
+      "note": "the mirror's lip, where the flow leaves the part"
+     }
+    ],
+    "measured": {
+     "min": 0.9,
+     "median": 3.8,
+     "max": 64.0
+    },
+    "triangles": 38412,
+    "steps": [
+     {
+      "key": "surface",
+      "label": "Meshing the surfaces",
+      "started_at": "2026-12-21T09:01:36+00:00",
+      "ended_at": "2026-12-21T09:01:52+00:00",
+      "seconds": 16.0,
+      "status": "done"
+     }
+    ]
+   },
+   "views": [
+    {
+     "kind": "surface_mesh",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface"
+    },
+    {
+     "kind": "round_surface",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/surface"
+    }
+   ]
+  },
+  {
+   "id": "far_field",
+   "kind": "far_field",
+   "label": "Far field",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "snappyHexMesh",
+    "version": "OpenFOAM v2312"
+   },
+   "started_at": "2026-12-21T09:01:52+00:00",
+   "ended_at": "2026-12-21T09:01:58+00:00",
+   "seconds": 6.0,
+   "inputs": [
+    {
+     "key": "flow",
+     "id": "C3",
+     "value": {
+      "direction": "+x"
+     }
+    },
+    {
+     "key": "domain",
+     "id": "C4",
+     "value": {
+      "upstream": 3,
+      "downstream": 6,
+      "sides": 2.5,
+      "unit": "lengths"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "key": "background",
+     "label": "Laying out the starting cells",
+     "started_at": "2026-12-21T09:01:52+00:00",
+     "ended_at": "2026-12-21T09:01:58+00:00",
+     "seconds": 6.0,
+     "status": "done"
+    }
+   ],
+   "detail": {
+    "asked": [
+     {
+      "op": "flow",
+      "id": "C3",
+      "direction": "+x",
+      "sources": [
+       {
+        "field": "direction",
+        "from": "user",
+        "quote": "air comes along x"
+       }
+      ]
+     },
+     {
+      "op": "domain",
+      "id": "C4",
+      "upstream": 3,
+      "downstream": 6,
+      "sides": 2.5,
+      "unit": "lengths",
+      "note": "three lengths ahead and six behind so the wake leaves the box"
+     }
+    ],
+    "box_mm": [
+     -660.0,
+     -550.0,
+     -300.0,
+     1540.0,
+     550.0,
+     800.0
+    ],
+    "patches": [
+     "inlet",
+     "outlet",
+     "farfield",
+     "mirror"
+    ],
+    "flow": "external",
+    "steps": [
+     {
+      "key": "background",
+      "label": "Laying out the starting cells",
+      "started_at": "2026-12-21T09:01:52+00:00",
+      "ended_at": "2026-12-21T09:01:58+00:00",
+      "seconds": 6.0,
+      "status": "done"
+     }
+    ]
+   },
+   "views": [
+    {
+     "kind": "far_field_box",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/far_field"
+    }
+   ]
+  },
+  {
+   "id": "volume",
+   "kind": "volume",
+   "label": "Volume mesh",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "snappyHexMesh",
+    "version": "OpenFOAM v2312"
+   },
+   "started_at": "2026-12-21T09:01:58+00:00",
+   "ended_at": "2026-12-21T09:05:52+00:00",
+   "seconds": 234.0,
+   "inputs": [
+    {
+     "key": "engine",
+     "id": "C6",
+     "value": {
+      "engine": "snappy"
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "key": "elements",
+     "value": 2184330
+    },
+    {
+     "key": "order",
+     "value": 1
+    },
+    {
+     "key": "kinds",
+     "value": {
+      "hexahedra": 1987740,
+      "prisms": 196590
+     }
+    },
+    {
+     "key": "size_mm",
+     "value": {
+      "min": 0.9,
+      "median": 3.8,
+      "max": 64.0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "key": "castellating",
+     "label": "Refining the cells around your part",
+     "started_at": "2026-12-21T09:01:58+00:00",
+     "ended_at": "2026-12-21T09:02:56+00:00",
+     "seconds": 58.0,
+     "status": "done"
+    },
+    {
+     "key": "snapping",
+     "label": "Fitting the cells to your surfaces",
+     "started_at": "2026-12-21T09:02:56+00:00",
+     "ended_at": "2026-12-21T09:03:58+00:00",
+     "seconds": 62.0,
+     "status": "done"
+    },
+    {
+     "key": "writing",
+     "label": "Writing the solver files",
+     "started_at": "2026-12-21T09:05:30+00:00",
+     "ended_at": "2026-12-21T09:05:52+00:00",
+     "seconds": 22.0,
+     "status": "done"
+    }
+   ],
+   "log": [
+    {
+     "at": "2026-12-21T09:02:20+00:00",
+     "text": "Cutting the cells round the mirror"
+    },
+    {
+     "at": "2026-12-21T09:05:00+00:00",
+     "text": "Adding 5 layers on the mirror"
+    }
+   ],
+   "detail": {
+    "mesher": {
+     "name": "snappyHexMesh",
+     "version": "OpenFOAM v2312"
+    },
+    "chosen": {
+     "engine": "snappy",
+     "commands": [
+      {
+       "op": "engine",
+       "id": "C6",
+       "engine": "snappy",
+       "note": "an external flow round one closed body: snappyHexMesh gives hex cells with wall layers"
+      }
+     ],
+     "build_note": "first build at the planned sizes"
+    },
+    "elements": 2184330,
+    "kinds": {
+     "hexahedra": 1987740,
+     "prisms": 196590
+    },
+    "order": 1,
+    "steps": [
+     {
+      "key": "castellating",
+      "label": "Refining the cells around your part",
+      "started_at": "2026-12-21T09:01:58+00:00",
+      "ended_at": "2026-12-21T09:02:56+00:00",
+      "seconds": 58.0,
+      "status": "done"
+     },
+     {
+      "key": "snapping",
+      "label": "Fitting the cells to your surfaces",
+      "started_at": "2026-12-21T09:02:56+00:00",
+      "ended_at": "2026-12-21T09:03:58+00:00",
+      "seconds": 62.0,
+      "status": "done"
+     },
+     {
+      "key": "writing",
+      "label": "Writing the solver files",
+      "started_at": "2026-12-21T09:05:30+00:00",
+      "ended_at": "2026-12-21T09:05:52+00:00",
+      "seconds": 22.0,
+      "status": "done"
+     }
+    ]
+   },
+   "views": [
+    {
+     "kind": "volume_cut",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/volume_cut"
+    }
+   ]
+  },
+  {
+   "id": "layers",
+   "kind": "layers",
+   "label": "Layers",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "snappyHexMesh",
+    "version": "OpenFOAM v2312"
+   },
+   "started_at": "2026-12-21T09:03:58+00:00",
+   "ended_at": "2026-12-21T09:05:30+00:00",
+   "seconds": 92.0,
+   "inputs": [
+    {
+     "key": "layers",
+     "id": "C5",
+     "value": {
+      "count": 5,
+      "first_mm": 0.05,
+      "growth": 1.2,
+      "where": {
+       "faces": [
+        "F2",
+        "F3",
+        "F4",
+        "F9"
+       ]
+      }
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "key": "layer_groups",
+     "value": [
+      {
+       "id": "wall",
+       "faces": [
+        "F2",
+        "F3",
+        "F4",
+        "F9"
+       ],
+       "asked": 5,
+       "any_pct": 94.1
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "key": "layers",
+     "label": "Building boundary layers",
+     "started_at": "2026-12-21T09:03:58+00:00",
+     "ended_at": "2026-12-21T09:05:30+00:00",
+     "seconds": 92.0,
+     "status": "done"
+    }
+   ],
+   "detail": {
+    "asked": [
+     {
+      "op": "layers",
+      "id": "C5",
+      "count": 5,
+      "first_mm": 0.05,
+      "growth": 1.2,
+      "where": {
+       "faces": [
+        "F2",
+        "F3",
+        "F4",
+        "F9"
+       ]
+      }
+     }
+    ],
+    "found": [
+     {
+      "id": "wall",
+      "faces": [
+       "F2",
+       "F3",
+       "F4",
+       "F9"
+      ],
+      "asked": 5,
+      "any_pct": 94.1
+     }
+    ],
+    "cover_pct": 94.1,
+    "built": 4.7,
+    "top_jump": {
+     "median": 1.6,
+     "warn_above": 2.5
+    },
+    "steps": [
+     {
+      "key": "layers",
+      "label": "Building boundary layers",
+      "started_at": "2026-12-21T09:03:58+00:00",
+      "ended_at": "2026-12-21T09:05:30+00:00",
+      "seconds": 92.0,
+      "status": "done"
+     }
+    ]
+   },
+   "views": [
+    {
+     "kind": "layer_cover",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/layers"
+    }
+   ]
+  },
+  {
+   "id": "quality",
+   "kind": "quality",
+   "label": "Quality",
+   "status": "done",
+   "build": "b1",
+   "checks": [
+    {
+     "name": "Layer cover",
+     "field": "layer_cover_pct",
+     "op": ">=",
+     "limit": 90,
+     "value": 94.1,
+     "by": "limits",
+     "result": "passed",
+     "passed": 1,
+     "of": 1
+    },
+    {
+     "name": "five layers on the mirror",
+     "id": "L1",
+     "value": 4.7,
+     "by": "opus",
+     "result": "passed",
+     "passed": 1,
+     "of": 1
+    },
+    {
+     "name": "layers on at least 90 % of the wall",
+     "id": "L2",
+     "value": 94.1,
+     "by": "opus",
+     "result": "passed",
+     "passed": 1,
+     "of": 1
+    },
+    {
+     "name": "Product check",
+     "by": "product",
+     "result": "passed",
+     "passed": 1,
+     "of": 1
+    }
+   ],
+   "outputs": [
+    {
+     "key": "quality",
+     "value": {
+      "min": 0.18,
+      "p1": 0.42,
+      "median": 0.88
+     }
+    },
+    {
+     "key": "under_floor",
+     "value": 0
+    },
+    {
+     "key": "floor",
+     "value": 0.1
+    }
+   ],
+   "delivered": true,
+   "detail": {
+    "quality": {
+     "min": 0.18,
+     "p1": 0.42,
+     "median": 0.88
+    },
+    "under_floor": 0,
+    "floor": 0.1,
+    "checks": [
+     {
+      "name": "Layer cover",
+      "field": "layer_cover_pct",
+      "op": ">=",
+      "limit": 90,
+      "value": 94.1,
+      "by": "limits",
+      "result": "passed",
+      "passed": 1,
+      "of": 1
+     },
+     {
+      "name": "five layers on the mirror",
+      "id": "L1",
+      "value": 4.7,
+      "by": "opus",
+      "result": "passed",
+      "passed": 1,
+      "of": 1
+     },
+     {
+      "name": "layers on at least 90 % of the wall",
+      "id": "L2",
+      "value": 94.1,
+      "by": "opus",
+      "result": "passed",
+      "passed": 1,
+      "of": 1
+     },
+     {
+      "name": "Product check",
+      "by": "product",
+      "result": "passed",
+      "passed": 1,
+      "of": 1
+     }
+    ]
+   },
+   "views": [
+    {
+     "kind": "quality_colours",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/surface"
+    },
+    {
+     "kind": "round_quality",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/surface"
+    }
+   ]
+  },
+  {
+   "id": "review",
+   "kind": "review",
+   "label": "Opus review",
+   "status": "done",
+   "build": "b1",
+   "tool": {
+    "name": "Opus"
+   },
+   "ended_at": "2026-12-21T09:06:10+00:00",
+   "review": {
+    "summary": "Layers cover 94 % of the wall; the wake fits in the box.",
+    "passed": 2,
+    "of": 2,
+    "at": "2026-12-21T09:06:10+00:00"
+   },
+   "decision": {
+    "action": "deliver",
+    "why": "both lines met",
+    "build": "b1",
+    "at": "2026-12-21T09:06:12+00:00"
+   },
+   "detail": {
+    "rounds": [
+     {
+      "build": "b1",
+      "saw": {
+       "summary": "Layers cover 94 % of the wall; the wake fits in the box.",
+       "broken": false,
+       "lines": [
+        {
+         "id": "L1",
+         "says": "five layers on the mirror",
+         "measured": 4.7,
+         "passed": true
+        },
+        {
+         "id": "L2",
+         "says": "layers on at least 90 % of the wall",
+         "measured": 94.1,
+         "passed": true
+        }
+       ]
+      },
+      "decided": {
+       "action": "deliver",
+       "why": "both lines met"
+      },
+      "before": {
+       "elements": 2184330,
+       "quality": {
+        "min": 0.18,
+        "p1": 0.42,
+        "median": 0.88
+       },
+       "under_floor": 0,
+       "size_mm": {
+        "min": 0.9,
+        "median": 3.8,
+        "max": 64.0
+       }
+      }
+     }
+    ]
+   },
+   "views": [
+    {
+     "kind": "round_quality",
+     "url": "/api/v1/parts/7a1d2c3e-0000-4000-8000-0000000000cf/builds/5/stage-views/b1/surface"
+    }
+   ]
+  },
+  {
+   "id": "export",
+   "kind": "export",
+   "label": "Export",
+   "status": "done",
+   "build": "b1",
+   "inputs": [
+    {
+     "key": "exports",
+     "id": "C7",
+     "value": {
+      "formats": [
+       "foam",
+       "msh"
+      ]
+     }
+    }
+   ],
+   "outputs": [
+    {
+     "key": "mesh",
+     "label": "OpenFOAM case (.zip)",
+     "bytes": 212400000,
+     "url": "https://storage.example/jobs/4f1c0e2a/mirror_foam.zip?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
+    },
+    {
+     "key": "mesh",
+     "label": "Fluent mesh (.msh)",
+     "bytes": 188100000,
+     "url": "https://storage.example/jobs/4f1c0e2a/mirror.msh?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
+    },
+    {
+     "key": "report",
+     "label": "Mesh report",
+     "bytes": 240000,
+     "url": "https://storage.example/jobs/4f1c0e2a/report_cfd.html?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
+    }
+   ],
+   "detail": {
+    "files": [
+     {
+      "kind": "mesh",
+      "label": "OpenFOAM case (.zip)",
+      "name": "mirror_foam.zip",
+      "bytes": 212400000,
+      "url": "https://storage.example/jobs/4f1c0e2a/mirror_foam.zip?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
+     },
+     {
+      "kind": "mesh",
+      "label": "Fluent mesh (.msh)",
+      "name": "mirror.msh",
+      "bytes": 188100000,
+      "url": "https://storage.example/jobs/4f1c0e2a/mirror.msh?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
+     },
+     {
+      "kind": "report",
+      "label": "Mesh report",
+      "bytes": 240000,
+      "url": "https://storage.example/jobs/4f1c0e2a/report_cfd.html?X-Goog-Expires=3600&X-Goog-Signature=0f3a"
+     }
+    ],
+    "formats": [
+     "foam",
+     "msh"
+    ]
+   }
+  }
+ ],
+ "edges": [
+  {
+   "from": "cad",
+   "out": "part",
+   "to": "check",
+   "in": "part"
+  },
+  {
+   "from": "check",
+   "out": "findings",
+   "to": "repair",
+   "in": "findings"
+  },
+  {
+   "from": "cad",
+   "out": "part",
+   "to": "repair",
+   "in": "part"
+  },
+  {
+   "from": "repair",
+   "out": "part",
+   "to": "surface",
+   "in": "part"
+  },
+  {
+   "from": "surface",
+   "out": "surface",
+   "to": "volume",
+   "in": "surface"
+  },
+  {
+   "from": "far_field",
+   "out": "domain",
+   "to": "volume",
+   "in": "domain"
+  },
+  {
+   "from": "volume",
+   "out": "mesh",
+   "to": "layers",
+   "in": "mesh"
+  },
+  {
+   "from": "layers",
+   "out": "mesh",
+   "to": "quality",
+   "in": "mesh"
+  },
+  {
+   "from": "quality",
+   "out": "checks",
+   "to": "review",
+   "in": "checks"
+  },
+  {
+   "from": "volume",
+   "out": "mesh",
+   "to": "export",
+   "in": "mesh"
+  }
+ ]
+}

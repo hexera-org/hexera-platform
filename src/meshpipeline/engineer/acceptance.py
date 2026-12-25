@@ -10,7 +10,9 @@
     spread         {"where": [places]}                                           -> p90 / p10 of the sizes there
     element_count  {}                                                            -> elements
     layer_count    {"where": [places]}                                           -> layers on that wall
-    layer_coverage {"where": [faces]}                                            -> % of their area with a layer (CFD)
+    layer_coverage {"where": [places]}                                           -> % of their area with a layer (CFD)
+    first_layer    {}                                                            -> mm, the wall's first layer (CFD), middle value
+    layer_stack    {}                                                            -> mm, the wall's whole stack (CFD), middle value
     min_quality    {"kind": optional "tetrahedra|hexahedra|prisms|pyramids"}    -> the facts' shape figure, worst element
                    (of that kind): FEA the corner scaled Jacobian (#1130; minSICN on non-tets), CFD gmsh minSICN
     inverted       {}                                                            -> inverted elements
@@ -32,7 +34,7 @@ import json
 from typing import Any
 
 MEASURES = ("element_size", "size_ratio", "size_at", "spread", "element_count", "layer_count", "layer_coverage",
-            "min_quality",
+            "first_layer", "layer_stack", "min_quality",
             "inverted", "max_non_ortho", "max_skewness", "kind_share", "element_order", "engine", "growth",
             "volume_off", "gap_to_cad", "by_eye", "max_aspect", "max_jacobian_ratio", "min_dihedral", "max_dihedral",
             "through_wall")
@@ -145,7 +147,13 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
         return min(got) if got else layers.get("all")
     if what == "layer_coverage":
         cover = mesh.facts.get("layer_cover") or {}
-        got = [cover.get(str(r)) for r in m.get("where") or []]
+        where = [str(r) for r in m.get("where") or ["all"]]
+        if any(r == "all" or r in (mesh.facts.get("parts") or {}) for r in where):
+            # (the whole wall, as the layer census measured it: live fan, 22 Dec: "layers cover most of the wall" read not
+            # measured over a wall measured at 100%)
+            pct = (mesh.facts.get("cfd") or {}).get("layer_coverage_pct")
+            return float(pct) if pct is not None else None
+        got = [cover.get(r) for r in where]
         got = [g for g in got if g is not None]
         return min(got) if got else None
     if what == "min_quality":
@@ -172,6 +180,9 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
         if order is not None and mesh.facts.get("order") is not None and int(mesh.facts["order"]) != order:
             return 0.0             # (quadratic tets asked of a linear mesh: none of its elements are those)
         return round(100.0 * kinds.get(kind, 0) / total, 2)
+    if what in ("first_layer", "layer_stack"):
+        row = (mesh.facts.get("wall_layers") or {}).get("first_layer_mm" if what == "first_layer" else "whole_stack_mm") or {}
+        return row.get("built")
     if what == "element_order":
         # 1 linear (tet4), 2 quadratic (tet10): the order the mesh was built at
         order = mesh.facts.get("order")
@@ -193,6 +204,30 @@ def measure(line: dict[str, Any], mesh, engine: str) -> Any:
     return None
 
 
+#: what a measure's number is in
+_UNITS = {**dict.fromkeys(("element_size", "size_at", "gap_to_cad", "first_layer", "layer_stack"), " mm"),
+          **dict.fromkeys(("layer_coverage", "kind_share", "volume_off"), "%"),
+          **dict.fromkeys(("max_non_ortho", "min_dihedral", "max_dihedral"), " degrees")}
+
+
+def number_words(line: dict[str, Any], v: Any) -> str:
+    """A line's number as it is said: its figures and its unit ("1.57 mm"); "not measured" when nothing measured it."""
+    if v is None:
+        return "not measured"
+    if isinstance(v, bool) or not isinstance(v, int | float):
+        return str(v)
+    text = f"{v:,}" if isinstance(v, int) else f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.3g}"
+    return text + _UNITS.get(str((line.get("measure") or {}).get("what")), "")
+
+
+def bar_words(line: dict[str, Any]) -> str:
+    """What a line asked for, as it is said: "about 6.25 mm", "at most 70 degrees", "5"; "" for one judged by eye."""
+    for key, word in (("target", "about "), ("at_most", "at most "), ("at_least", "at least "), ("equals", "")):
+        if line.get(key) is not None:
+            return word + number_words(line, line[key])
+    return ""
+
+
 def gap_tolerance(lines: list[dict[str, Any]]) -> tuple[float, str] | None:
     """The gap to the CAD a checklist line allows (mm, its id), when one holds the gap's largest to a bar: its
     at_most, or target plus its tolerance. The user's own tolerance is then the bar for the gap's bad spots, never
@@ -206,7 +241,8 @@ def gap_tolerance(lines: list[dict[str, Any]]) -> tuple[float, str] | None:
                 return float(ln["at_most"]), str(ln.get("id"))
             if ln.get("target") is not None:
                 t = float(ln["target"])
-                tol = float(ln.get("tolerance_abs") if ln.get("tolerance_abs") is not None
+                tol_abs = ln.get("tolerance_abs")
+                tol = float(tol_abs if tol_abs is not None
                             else t * float(ln.get("tolerance_pct") or 0.0) / 100.0)
                 return t + tol, str(ln.get("id"))
         except (TypeError, ValueError):

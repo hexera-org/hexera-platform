@@ -9,13 +9,14 @@ from meshpipeline.engines.bodyfit import foam_exec as FX
 from meshpipeline.engines.bodyfit import hexcore_block as HB
 
 
-def test_the_fill_is_on_one_thread_by_default_the_same_mesh_every_time(monkeypatch):
-    # LAD-cfd-tmp28: the owner's bar (4 Dec) - one thread, whatever the job's cores; MESH_GMSH_THREADS still names a count
+def test_the_volume_fill_takes_one_thread_a_core(monkeypatch):
+    # (Areen, 21 Dec: speed over the same mesh to the element; two vCPUs share a core, and a small fill gains nothing)
     monkeypatch.setattr(det, "_GMSH_THREADS", None)
     monkeypatch.setattr(det, "job_cpus", lambda: 8)
-    assert BM._volume_threads() == BM._volume_threads({"estimated_cells": 2_000_000}) == 1
-    monkeypatch.setattr(det, "_GMSH_THREADS", 4)
-    assert BM._volume_threads() == 4
+    assert BM._volume_threads() == BM._volume_threads({"estimated_cells": 2_000_000}) == 4
+    assert BM._volume_threads({"estimated_cells": det.SMALL_FILL_CELLS - 1}) == 1
+    monkeypatch.setattr(det, "_GMSH_THREADS", 1)
+    assert BM._volume_threads() == 1
 
 
 def test_the_fills_take_the_jobs_cores_and_one_thread_when_pinned(monkeypatch):

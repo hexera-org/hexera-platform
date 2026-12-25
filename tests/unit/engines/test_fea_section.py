@@ -89,11 +89,18 @@ def test_the_cut_keeps_whole_elements_and_its_faces_move_with_the_plane():
     assert not a["keep"][other].any()
 
 
-def test_too_big_a_mesh_packs_nothing_and_the_view_keeps_its_clip(monkeypatch, tmp_path):
+def test_a_mesh_of_any_number_of_points_finds_its_neighbours():
+    """Past two million points three indices do not fit one number: the neighbours are the same found the other way."""
     pts, tets, patches = _block(3)
-    monkeypatch.setattr(FS, "MAX_SECTION_TETS", len(tets) - 1)
-    assert FS.pack(pts, tets, patches) is None
-    assert FS.write(tmp_path, {"points": pts, "tets": [tets], "patches": patches}) is False
+    near = FS.neighbours(tets, len(pts), patches)
+    far = FS.neighbours(tets, 2 ** 31, patches)
+    assert np.array_equal(near, far) and (near >= 0).any() and (near <= -2).any()
+
+
+def test_a_mesh_with_no_tetrahedra_packs_nothing_and_the_view_keeps_its_clip(tmp_path):
+    pts, tets, patches = _block(3)
+    assert FS.pack(pts, tets[:0], patches) is None
+    assert FS.write(tmp_path, {"points": pts, "tets": [], "patches": patches}) is False
     assert not (tmp_path / FS.SECTION_FILE).exists()
 
 

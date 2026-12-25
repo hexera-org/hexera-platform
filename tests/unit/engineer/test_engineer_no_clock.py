@@ -86,3 +86,14 @@ def test_no_turn_or_build_has_a_time_limit():
     assert S.Caps().stall_s == B.STALL_S == 20 * 60.0
     for route in (gmsh_fea.GmshFea, hexcore.HexCore):
         assert "budget_s" not in inspect.signature(route.build).parameters
+
+
+def test_a_build_killed_for_memory_is_not_called_a_stall(tmp_path):
+    import sys
+
+    from meshpipeline.engineer.routes import base as B
+
+    code, _s, _tail = B.run_watched([sys.executable, "-c", "import os; os.kill(os.getpid(), 9)"], log=tmp_path / "x.log",
+                                    poll_s=0.1)
+    assert code == -9 != B.STALLED
+    assert "memory" in B.exit_words(code) and B.exit_words(-11) == "exit -11"

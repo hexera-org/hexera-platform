@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from meshpipeline.agents.intake import approval as AP
 from meshpipeline.application import mesh_lookup as ML
 from meshpipeline.application import run_context as RC
 
@@ -82,7 +83,7 @@ def after_run(monkeypatch):
         requested_mesh_fidelity=None, geometry_source=upload,
         intake_gate={"approval": {"job_id": str(JOB), "status": "dispatched"}},
         messages=[{"role": "user", "content": "FEA shell please, static stress, 2 mm on the whole part"},
-                  {"role": "assistant", "content": "Here's the plan. Tell me any mesh requirements here, then say go."},
+                  {"role": "assistant", "content": AP.PROCEED_ASK},
                   {"role": "user", "content": "Proceed", "job_id": str(JOB)}])
     assert not EC.owns(session)                     # (the kept shell, by the real check)
     repo = _Repo(session)

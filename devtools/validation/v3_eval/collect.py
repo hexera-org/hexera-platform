@@ -316,7 +316,8 @@ def _regions(row: dict, transcripts: dict) -> list[dict]:
     baked = list((row.get("investigator") or {}).get("outcomes") or [])
     if not transcripts:
         return baked
-    from meshpipeline.cad.repair import investigation_trace
+    # (the v3 record readers, kept in devtools since #628 removed cad/repair/investigation_trace.py)
+    investigation_trace = _load("investigation_records", HERE.parent / "investigation_records.py")
 
     verdicts = {repr(o.get("region")): o["package"] for o in baked
                 if isinstance(o, dict) and o.get("package")}

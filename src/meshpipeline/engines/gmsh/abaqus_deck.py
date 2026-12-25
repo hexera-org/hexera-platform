@@ -212,12 +212,15 @@ class FaceSet:
     nodes: np.ndarray                    # sorted node numbers
 
 
-_TRI = np.dtype([("a", np.int64), ("b", np.int64), ("c", np.int64)])
+#: spreads a triangle's three node tags over one 64-bit number (wrapping): on 16 million triangles the chance that any
+#: two share a number is about 1 in 100,000
+_MIX = np.int64(-7046029254386353131)
 
 
-def _tri_keys(rows: np.ndarray) -> np.ndarray:
-    """Each row's three node numbers, sorted, as one record (compared a, then b, then c)."""
-    return np.ascontiguousarray(np.sort(np.asarray(rows, dtype=np.int64)[:, :3], axis=1)).view(_TRI).ravel()
+def tri_numbers(rows: np.ndarray) -> np.ndarray:
+    """One number per triangle of node tags, whichever way it is turned."""
+    s = np.sort(np.asarray(rows, dtype=np.int64)[:, :3], axis=1)
+    return (s[:, 0] * _MIX + s[:, 1]) * _MIX + s[:, 2]
 
 
 class TetFaceIndex:
@@ -228,16 +231,18 @@ class TetFaceIndex:
     def __init__(self, elements: np.ndarray):
         tets = np.asarray(elements, dtype=np.int64)[:, :4]
         # face f of element e sits at row 4*e + f; a stable sort keeps the lowest element first in a run
-        keys = _tri_keys(np.stack([tets[:, list(c)] for c in TET_FACE_CORNERS], axis=1).reshape(-1, 3))
-        self.order = np.lexsort((keys["c"], keys["b"], keys["a"]))
+        keys = tri_numbers(np.stack([tets[:, list(c)] for c in TET_FACE_CORNERS], axis=1).reshape(-1, 3))
+        self.order = np.argsort(keys, kind="stable")
         self.sorted = keys[self.order]
 
     def lookup(self, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(element index, face label 1..4) under every triangle of `faces` (see element_faces)."""
-        q = _tri_keys(faces)
+        q = tri_numbers(faces)
         if not len(q):
             return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
-        pos = np.searchsorted(self.sorted, q, side="left")
+        by = np.argsort(q)                      # (looked up in order: a random walk through millions is slow)
+        pos = np.empty(len(q), dtype=np.int64)
+        pos[by] = np.searchsorted(self.sorted, q[by], side="left")
         ok = pos < len(self.sorted)
         ok[ok] = self.sorted[pos[ok]] == q[ok]
         if not ok.all():
@@ -458,7 +463,7 @@ def write_inp(path: Path | str, mesh: SolidMesh, aliases: dict[str, list[int]] |
     elements = np.asarray(mesh.elements, dtype=np.int64)
     mixed = non_tet(mesh)
     en = np.asarray(mesh.element_nodes, dtype=np.int64) if mixed else None
-    if mixed:
+    if en is not None:
         counts = kind_counts(en)
         # the deck's word for each kind: a pyramid is a collapsed brick (PYRAMID_AS_BRICK)
         abq = {k.name: k.abaqus + (" collapsed to a pyramid" if k.family == "pyr" else "") for k in KINDS.values()}
@@ -492,7 +497,7 @@ def write_inp(path: Path | str, mesh: SolidMesh, aliases: dict[str, list[int]] |
     pairs = [f"{f.name} = CAD face {f.tag}"
              + (f" ({cad_names[f.name]})" if f.name in cad_names else "") for f in fsets]
     head.extend("**   " + ", ".join(pairs[i:i + 6]) for i in range(0, len(pairs), 6))
-    pyramids = mixed and any(KINDS[n].family == "pyr" for n in np.unique(en).tolist())
+    pyramids = en is not None and any(KINDS[n].family == "pyr" for n in np.unique(en).tolist())
     if pyramids:
         head.append("** Pyramids: written as bricks collapsed onto the apex - C3D8 with nodes 5-8 the apex, C3D20 with")
         head.append("**   nodes 5-8 and 13-16 the apex (CalculiX has no pyramid element, Abaqus no 13-node one);")

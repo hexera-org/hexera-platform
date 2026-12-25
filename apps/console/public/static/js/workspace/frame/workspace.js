@@ -17,12 +17,14 @@ import { openViewer } from "../../viewer/viewer.js";
 import { renderBuildHeader } from "../builds/header.js";
 import { renderBuilds } from "../builds/list.js";
 import * as picker from "../builds/picker.js";
+import { setTreeFile } from "../builds/tree.js";
 import { openOutputs, renderOutputs } from "../builds/outputs.js";
 import { mountCrumbs, partName, setCrumbFile } from "./crumbs.js";
 import { statusWord } from "./format.js";
 import { iconWindows, mountWindows } from "./windows.js";
 
 const $ = (id) => document.getElementById(id);
+const OPEN_WORDS = "Open in Viewer";
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 
 const ws = {
@@ -40,16 +42,6 @@ export function frameContext(args = {}) {
 }
 reg._bindPart(() => ({ sid: ws.sid || getState.sessionId() || null, build: ws.shown }));
 
-/** Put words in the chat box for the user to send (the chat is the one place to type). */
-export function askInChat(text) {
-  const inp = $("chat-input");
-  if (!inp) return;
-  inp.value = text;
-  inp.dispatchEvent(new Event("input", { bubbles: true }));
-  inp.focus();
-  try { inp.setSelectionRange(text.length, text.length); } catch { /* not a text box */ }
-}
-
 /* the list the user sees: the records, and a study's new builds the pushes named before the records were read again */
 function allBuilds() {
   const have = new Set((ws.builds || []).map((b) => b.number));
@@ -61,7 +53,6 @@ function allBuilds() {
 /* the one build picker's shared state (builds/picker.js) hears every change of the rows: the ticks, the grouping and a
    build just started are its */
 function feedPicker() { if (ws.builds) picker.setBuilds(allBuilds(), ws.studies); }
-picker.subscribe((what) => { if (what === "ticks") ticked(); });
 
 async function onSession(sid) {
   if (sid === ws.sid) return;
@@ -103,11 +94,12 @@ async function load() {
   if (asked) { ws.viewAsked = true; await showInViewer(asked); }
 }
 
-/* building ones change: the list is read again now and then until each has ended (study pushes say it sooner) */
+/* the list is read again now and then: often while something builds, and at rest too, so a run started anywhere (this
+   page's card, another tab) gets its row and its pipeline without a reload */
 function followLive() {
   clearInterval(ws.timer);
   const going = allBuilds().some((b) => b.status === "building") || ws.studies.some((s) => s.status === "running");
-  if (going) ws.timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+  ws.timer = setInterval(() => { if (!document.hidden) refresh(); }, going ? 15000 : 30000);
   // the chat stream stays open while a study runs, so its study and worker pushes arrive
   if (ws.sid) holdPush(ws.sid, ws.studies.some((s) => s.status === "running" || s.status === "waiting_proceed"));
 }
@@ -139,6 +131,18 @@ function refreshSoon(ms = 800) { clearTimeout(ws.refreshT); ws.refreshT = setTim
 
 /* ---------------------------------------------------------------- study and worker pushes (contract 8.7) */
 
+
+/* a run was just started here: its row is asked for until the record has it */
+window.addEventListener("hexera:run-started", async (e) => {
+  const sid = e.detail && e.detail.sessionId, had = (ws.builds || []).length;
+  if (!sid || sid !== ws.sid || !ws.builds) return;
+  for (const wait of [0, 1000, 2000, 4000, 8000]) {
+    await new Promise((r) => setTimeout(r, wait));
+    if (ws.sid !== sid) return;
+    await refresh();
+    if ((ws.builds || []).length > had) return;
+  }
+});
 
 reg.onPush("study", (msg) => {
   const s = msg && msg.study;
@@ -193,6 +197,14 @@ function visibleViewer() {
   return wb ? wb.querySelector(":scope > .viewer:not([hidden])") : null;
 }
 const jobOf = (v) => (v && v.id ? v.id.replace(/^viewer-/, "") : "");
+const jobOfBuild = (b) => b.job_id || `build-${ws.sid}-${b.number}`;
+/* is viewer `v` build n's own? */
+function viewerIsBuild(v, n) {
+  if (!v) return false;
+  if (v.dataset.wsBuild) return v.dataset.wsBuild === String(n);
+  const b = allBuilds().find((x) => x.number === n);
+  return !!b && jobOf(v) === jobOfBuild(b);
+}
 const isResultViewer = (v) => !!v && !v.classList.contains("gc-stage") && !v.classList.contains("tm-stage")
   && !v.classList.contains("part-view") && !!v.querySelector(":scope > .v-bar");
 
@@ -274,7 +286,7 @@ function frame() {
       if (ws.asked) { const id = ws.asked; ws.asked = null; if (!ws.wins.state().show.includes(id)) ws.wins.set({ show: [id] }); }
       // the file's name, last in the crumbs, as the file bar has it (it changes with a new upload)
       const crumbsHost = top.querySelector(".ws-crumbs-host"), label = $("file-label");
-      const putFile = () => setCrumbFile(crumbsHost, label ? label.textContent : "");
+      const putFile = () => { setCrumbFile(crumbsHost, label ? label.textContent : ""); setTreeFile(label ? label.textContent : ""); };
       putFile();
       if (label) new MutationObserver(putFile).observe(label, { childList: true, characterData: true, subtree: true });
     }
@@ -337,12 +349,14 @@ function headerWithPicker(bh, b) {
   // the dropdown itself is kept over a redraw of the header (a list the user opened stays open)
   const kept = bh.querySelector(".bh-pick.bp");
   if (kept) kept.remove();
-  renderBuildHeader(bh, b, { onAsk: askInChat });
+  // "Tag as version" drafts its words in the chat box (draft: never over words the user has typed)
+  renderBuildHeader(bh, b, { onAsk: (text) => draft(text) });
   bh.__drawn = b;
   const host = bh.querySelector(".bh-pick");
   if (!host) return;
   if (kept && bh.__picker) { host.replaceWith(kept); bh.__picker.redraw(); return; }
-  bh.__picker = picker.mountPicker(host, { shown: () => ws.shown, onShow: (n) => showBuild(n) });
+  bh.__picker = picker.mountPicker(host, { shown: () => ws.shown, onShow: (n) => openBuild(n, { chip: true }),
+                                         nameTitle: OPEN_WORDS });
 }
 
 /* the registered side panels, under the outputs, each when it says it applies */
@@ -382,21 +396,8 @@ async function outputsOf(n) {
 }
 
 function drawList(host) {
-  renderBuilds(host, { builds: allBuilds(), studies: ws.studies, shown: ws.shown, open: ws.open, onShow: (n) => showBuild(n) });
-}
-
-/* ticks feed Compare and Plot: their windows hear the new list through show() when they are on screen */
-function ticked() {
-  drawBuildsPane();
-  const v = visibleViewer();
-  const bl = v && v.querySelector(":scope > .v-bar > .ws-builds .ws-builds-list");
-  if (bl) drawList(bl);
-  for (const id of (ws.wins ? ws.wins.state().show : [])) {
-    const spec = reg.windowSpec(id);
-    if (spec && spec.show && ws.mounted.has(id)) {
-      try { spec.show({ ...(ws.args.get(id) || {}), ticked: frameContext().ticked }, frameContext()); } catch (e) { console.warn(`window ${id}`, e); }
-    }
-  }
+  renderBuilds(host, { builds: allBuilds(), studies: ws.studies, shown: ws.shown, open: ws.open,
+                       onShow: (n) => openBuild(n, { chip: true }), nameTitle: OPEN_WORDS });
 }
 
 /* ---------------------------------------------------------------- the windows */
@@ -485,14 +486,31 @@ async function open(id, args = {}) {
   const m = mountWindow(id, args);
   if (m && m.spec.show) { try { m.spec.show(args, m.ctx); } catch (e) { console.warn(`window ${id}`, e); } }
 }
-reg._bindFrame({ open, registered: () => { if (ws.wins) ws.wins.redraw(); } });
+reg._bindFrame({ open, openBuild, registered: () => { if (ws.wins) ws.wins.redraw(); } });
+
+/* OPEN BUILD n IN THE VIEWER (registry.openInViewer; brief item 1): every place a user opens one build's mesh - a
+   Compare tile, a build picker row, a card's picture - comes here. The Viewer tab is shown and n's own mesh is loaded in
+   it; what is ticked for Compare and Plot stays as the user left it. A build still building opens nothing: there is no mid-run mesh. A build
+   this part does not have opens nothing either. Before the part's builds are read (a deep link) it is asked for as
+   any `view` push is, and shown once they are. The camera is the Viewer's own: nothing here frames it. */
+async function openBuild(n, args = {}) {
+  const num = Number(n);
+  if (!Number.isInteger(num) || num <= 0) return false;
+  const { chip, ...rest } = args || {};
+  const b = ws.builds ? allBuilds().find((x) => x.number === num) : null;
+  if (ws.builds && (!b || b.status === "building")) return false;
+  if (chip) reg.setContext({ build: num });
+  await open("viewer", { ...rest, builds: [num] });
+  return true;
+}
 
 /* the viewer's share of a `view` push: which build, what it is coloured by (over what range), the camera, the outputs */
 async function showInViewer(args) {
   const n = Array.isArray(args.builds) && args.builds.length ? Number(args.builds[0]) : null;
   // the part's builds are not read yet (a deep link, a package on load): kept, and shown once they are (load())
   if (n != null && !ws.builds) { ws.viewArgs = args; if (wantLoad()) load(); return; }
-  if (n != null && n !== ws.shown) await showBuild(n, { chip: false });
+  // (the shown build is not enough: the Viewer on screen must be n's own, never the one drawn before it)
+  if (n != null && (n !== ws.shown || !viewerIsBuild(visibleViewer(), n))) await showBuild(n, { chip: false });
   const v = visibleViewer();
   if (args.outputs) { await attachPanel(); openOutputs(v && v.querySelector(".ws-out")); }
   const wants = Object.prototype.hasOwnProperty.call(args, "colour_by") || args.camera;
@@ -552,7 +570,7 @@ export async function showBuild(n, { chip = true, bring = true } = {}) {
     ws.wins.set({ show: st.show.length > 1 ? ["viewer", st.show[1]] : ["viewer", st.show[0]].filter((x, i, a) => a.indexOf(x) === i) });
   }
   const wb = $("workbench");
-  const job = b.job_id || `build-${ws.sid}-${b.number}`;
+  const job = jobOfBuild(b);
   const had = $(`viewer-${job}`);
   if (had && wb && had.parentElement === wb) {
     wb.querySelectorAll(":scope > .viewer").forEach((x) => { x.hidden = x !== had; });
@@ -560,10 +578,15 @@ export async function showBuild(n, { chip = true, bring = true } = {}) {
   } else {
     const cur = visibleViewer();
     const replaces = cur && cur.dataset.wsBuild ? jobOf(cur) : undefined;
-    await openViewer(job, Stage.col(), { ...viewerOpts(b), replaces });
+    // (the viewer's box is on the page as openViewer starts: it is marked as n's at once, so a second open while this
+    // mesh still loads knows which build the Viewer on screen is)
+    const opening = openViewer(job, Stage.col(), { ...viewerOpts(b), replaces });
     const opened = $(`viewer-${job}`);
     if (opened) opened.dataset.wsBuild = String(b.number);
+    await opening;
   }
+  // a later open took the Viewer while this one loaded: it stays the shown one
+  if (ws.shown !== b.number) return true;
   frame();
   return true;
 }
@@ -594,4 +617,4 @@ function start() {
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
 else start();
 
-globalThis._wsdbg = { frameContext, showBuild, fullBuild, state: () => ws, askInChat, refresh, load };
+globalThis._wsdbg = { frameContext, showBuild, fullBuild, state: () => ws, refresh, load };

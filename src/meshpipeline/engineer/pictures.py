@@ -13,6 +13,7 @@ import numpy as np
 
 # 5 x 7 bitmap glyphs: each row's 5 bits, top row first
 _GLYPHS = {
+    "H": [17, 17, 17, 31, 17, 17, 17], "X": [17, 17, 10, 4, 10, 17, 17],
     "0": [14, 17, 19, 21, 25, 17, 14], "1": [4, 12, 4, 4, 4, 4, 14], "2": [14, 17, 1, 2, 4, 8, 31],
     "3": [30, 1, 1, 14, 1, 1, 30], "4": [2, 6, 10, 18, 31, 2, 2], "5": [31, 16, 30, 1, 1, 17, 14],
     "6": [6, 8, 16, 30, 17, 17, 14], "7": [31, 1, 2, 4, 8, 8, 8], "8": [14, 17, 17, 14, 17, 17, 14],
@@ -536,7 +537,8 @@ def render_image(scene, basis: dict[str, Any], *, mesh=None, highlight: list[str
             m = np.isin(c, list(hl_edges))
             cv.lines(a[m], b[m], EDGE_HIGHLIGHT, 3, tol * 3)
     # highlighted faces outlined (and ringed when small) so they show at any zoom; one not seen from here is said
-    seen_hl, hidden_hl = [], []
+    seen_hl: list[str] = []
+    hidden_hl: list[str] = []
     for s in sorted(hl_faces):
         (seen_hl if _outline(cv, {s}) else hidden_hl).append(f"F{s}")
     if hl_faces:
@@ -592,7 +594,7 @@ AXES = {"x": 0, "y": 1, "z": 2}
 
 
 def section_faces(points: np.ndarray, cells: list[np.ndarray], axis: int, at: float, *,
-                  keep_above: bool = False) -> dict[str, np.ndarray]:
+                  keep_above: bool = False) -> dict[str, Any]:
     """THE CUT THE USER SEES IN THE VIEWER (apps/console/public/static/js/viewer/section_volume.js), for any cell kinds: every cell whose centre
     is on the kept side of the plane stays whole; drawn are the faces of kept cells not shared with another kept cell -
     the part's skin, and the plane's own faces made of real element faces (`cut`). Faces come as triangles (a quad as

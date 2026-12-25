@@ -1,0 +1,964 @@
+# Responsibility: A SHELL MESH THAT STOPS AT ONE SPOT IS FIXED THERE BY OPUS (Areen, 22 Dec: "when it fails on the spot,
+#   Opus goes in and fixes the spot"): the mesher stops at the face it cannot mesh, or the mid-surface at the walls it
+#   cannot join; what was made is kept; Opus is told the place and says what to do there; the build goes on.
+# Owns: what is said of a spot, the question to Opus in the words every stop has (contracts/fix_spot), the fixes (HOWS), the hole a left-out face leaves and its fill (triangles over its edge nodes, or Opus's own script).
+# Boundaries: it decides no fix. With no model in this process nothing here runs and the shell is made as before. A mesh
+#   made outside the spot is never touched by a fill: only elements are added, on the nodes that stand.
+# Collaborates with: engines/gmsh/shell_adapter.py (faces that stop gmsh), engines/shell_run.py (the mid-surface's walls),
+#   engines/shell_ai_decide.py (the model call), sandbox/picture_jail.py (a script runs locked down).
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import logging
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from meshpipeline.contracts import fix_spot as FX
+from meshpipeline.contracts.fix_spot import Way
+
+logger = logging.getLogger(__name__)
+
+FILE, FOLDER = "spot.json", "spot"
+#: what Opus can do at a face that stops the mesher
+HOWS = ("remesh", "redraw", "merge_edges", "fill", "script", "leave_out", "join", "connect")
+#: the places told of one wall's gap (all its edges are counted, and all of them joined)
+PLACES = 6
+MESHERS = {"meshadapt": 1, "delaunay": 5, "frontal": 6}
+#: how far a mesh node may stand off the CAD it is taken to lie on, of the element edges at that node; how well a mesh
+#: made at a spot covers its face, of the face's area
+ON_CAD, AREA = 0.1, 0.1
+#: a job in a process of its own is stopped when it has said nothing for this long (each face, edge or batch of points
+#: it is done with is a word), never for the time it takes
+QUIET_S = 120.0
+#: how closely the pictures follow the shape: of the whole surface's size, and of the spot's own face
+PICTURE_ALL, PICTURE_FACE = 1e-3, 5e-3
+#: the longest hole edge filled with triangles over its own nodes alone (the work grows with its cube)
+FILL_NODES = 160
+#: while Opus is being asked the run's outer stop is told, every HOLD_BEAT_S, to wait HOLD_S more: how often it is told,
+#: not how long an answer may take (that has no limit here: the model route ends a call whose line is dead)
+HOLD_BEAT_S, HOLD_S = 10.0, 120.0
+#: a model that cannot be reached for the moment is asked again, after this long at first and at most
+AGAIN_S, AGAIN_MOST_S = 5.0, 60.0
+GAVE_UP = "Opus could not mesh this spot"
+
+#: tests and labs put their own answerer here: (the spot, what was tried there, pictures) -> the answer
+ANSWER: list[Callable[[dict, list[dict], list[bytes]], dict | None] | None] = [None]
+#: the run's own spots: where they are written, every try so far, the names of their places, and the whole shell mesh
+#: where Opus made it itself (engines/shell_whole)
+STATE: dict[str, Any] = {"out": None, "tries": [], "waited_s": 0.0, "places": [], "mesh": None}
+
+
+class GivenUp(ValueError):
+    """Opus has nothing more to try at a spot: the shell mesh ends, with the place and why."""
+
+
+class _Down(RuntimeError):
+    """The model could not be asked; `lasting`: asking again would end the same way (a refused key, a refused request)."""
+
+    def __init__(self, why: str, lasting: bool):
+        super().__init__(why)
+        self.lasting = lasting
+
+
+class Rejoin(RuntimeError):
+    """Opus wants the walls read or joined otherwise: the mid-surface is made again (`how`: extract_file's own words)."""
+
+    def __init__(self, how: dict[str, Any]):
+        super().__init__(json.dumps(how, sort_keys=True))
+        self.how = how
+
+
+def begin(out: Path | str | None) -> None:
+    """One shell run's spots start empty (None: no run, and Opus is not asked)."""
+    STATE.update(out=None if out is None else str(out), tries=[], waited_s=0.0, places=[], mesh=None)
+
+
+def on() -> bool:
+    """Whether Opus can be asked from this process (else every step is as before this)."""
+    if STATE["out"] is None:
+        return False
+    if ANSWER[0] is not None:
+        return True
+    from meshpipeline.engines import shell_ai_fix as SAF
+    if not SAF.ENTERED[0]:
+        return False
+    from meshpipeline.engines import shell_ai_loop as AIL
+    return AIL.hook_on() and not AIL.model_ready()
+
+
+# ------------------------------------------------------------------------------------------------- asking
+SYSTEM = """You are the meshing engineer of a mid-surface shell mesh. The mesher stopped at ONE spot. Everything made so \
+far is kept. You are given the stop (the step, the reason, the places, what was tried and the ways that work there) and \
+pictures. Say to yourself why it fails there and answer with fix_spot, by one of its ways; the mesh then goes on, and if it \
+stops here again you are asked again. Never repeat a try that failed: change the kind of fix, not only its number."""
+
+#: contracts/fix_spot's names for this step's own fixes
+OWN = {"size": "remesh", "again": "remesh", "redraw": "redraw", "merge": "merge_edges", "close": "fill", "script": "script",
+       "leave_out": "leave_out", "walls": "join", "connect": "connect"}
+
+
+def step(spot: dict[str, Any]) -> str:
+    return {"mid-surface": "joining the walls into the mid-surface",
+            "gaps": "walls of the mid-surface that should meet"}.get(spot["stage"], "meshing one face of the mid-surface")
+
+
+def ways(spot: dict[str, Any]) -> dict[str, Way]:
+    """What can be done at this stop, by contracts/fix_spot's names."""
+    walls = Way("the walls read or joined otherwise, for a face that should not exist (a false wall, a sliver of the join). It "
+                "makes the mid-surface again, which can take minutes. more takes plates false (short plates read as thick "
+                "metal), slivers false (the slivers the join drops are kept), and / or walls_out, pairs of CAD faces that are "
+                "not a wall", needs=("more",))
+    stop = Way("nothing above can work: say in why what stops this part and where")
+    if spot["stage"] == "mid-surface":
+        return {"walls": walls, "script": Way(
+            "it makes the mid-surface itself and meshes it: gmsh is open on the part (mm), np is numpy. Draw one surface for each "
+            "wall, halfway through its metal, joined where walls meet (occ.fragment), and mesh them; the part's own faces and "
+            "volumes are not taken; generate(2) is run for what you leave empty. Each wall's thickness is measured in the metal "
+            "at your elements. Right when walls has failed: the user then has a shell where there was none", needs=("code",)),
+            "give_up": stop}
+    if spot["stage"] == "gaps":
+        return {"connect": Way(
+            "a strip is drawn from the open edges of one wall to the nearest points of the other, and sewn in, for each pair named. "
+            "Right where the metal runs on from one to the other: a step in thickness, a wall that stops short of the one it "
+            "meets. It is as long as the gap, so name the wall the metal really runs to, not one across the part. more takes "
+            "walls, pairs of names as the gaps give them; every pair in one answer: you are asked again for what is still open",
+            needs=("walls",)),
+            "walls": walls, "leave_out": Way("the edge is where the metal ends, or closing it would add metal that is not there"),
+            "give_up": stop}
+    alone = bool(spot.get("only_face"))
+    out = {"size": Way("this face at its own size", needs=("size_mm",)),
+           "again": Way("this face; meshadapt takes awkward faces, delaunay is robust", by=tuple(sorted(MESHERS)), needs=("by",)),
+           "redraw": Way("the same shape redrawn as one smooth surface (a face whose surface closes on itself or has a seam)"),
+           "merge": Way("right when the spot's shortest edges are far smaller than an element. A length between the tiny edges "
+                        "and the real ones", needs=("size_mm",)),
+           "close": Way("triangles over its own edges, divided at size_mm: this face is the whole surface, nothing stands round "
+                        "it", needs=("size_mm",)) if alone else
+                    Way("the face is left out while the rest is meshed, then its hole is closed with triangles over the nodes "
+                        "round it, no new nodes (slivers, and faces smaller than about two elements)"),
+           "script": Way("this face, edges and all: gmsh is open on it (mm); FACES and CURVES are empty, np is numpy; "
+                         "generate(2) is run for what you leave empty", needs=("code",)) if alone else
+                     Way("this face alone, left out and then meshed by it: gmsh is open on it (mm); the edges it shares carry "
+                         "the neighbours' nodes, which stay; FACES and CURVES (edges only it has) are empty, np is numpy; "
+                         "generate(2) is run for what you leave empty", needs=("code",)),
+           "leave_out": Way(), "walls": walls}
+    can = spot.get("can_use")
+    return {**{k: w for k, w in out.items() if not can or OWN[k] in can}, "give_up": stop}
+
+
+def own(a: dict[str, Any], spot: dict[str, Any]) -> dict[str, Any]:
+    """Opus's answer as this step's own fix."""
+    how, more = str(a["how"]), dict(a.get("more") or {})
+    out = {"how": OWN.get(how, how), "why": a.get("why")}
+    if how in ("size", "again", "merge", "close"):
+        out.update({k: v for k, v in (("size_mm", a.get("size_mm")), ("mesher", a.get("by"))) if v})
+    if how == "script":
+        out["code"] = a["code"]
+    if how == "walls":
+        out.update({k: more[k] for k in ("plates", "slivers", "walls_out") if more.get(k) is not None})
+    if how == "connect":
+        out["walls"] = more["walls"]
+    return out
+
+
+def _pictures(spot: dict[str, Any], brep: Path | None) -> tuple[list[bytes], str]:
+    """(the spot's face on the part, and close up; why there is none), made in a process of its own: gmsh's quad mesher
+    cannot be forked from one that drew."""
+    if brep is None or not brep.exists():
+        return [], "there is no surface to draw yet"
+    with tempfile.TemporaryDirectory(prefix="shell_spot_") as d:
+        spec = {"brep": str(brep), "centre": spot["at_mm"][0] if spot.get("at_mm") else None,
+                "area": spot.get("area_mm2"), "mm": spot.get("mm_per_unit") or 1.0, "out": d}
+        ok, why = _apart("picture", spec, Path(d))
+        pics = [p.read_bytes() for p in sorted(Path(d).glob("*.png"))]
+        return pics, "" if ok else (why or "the drawing stopped")
+
+
+def _messages(spot: dict[str, Any], tried: list[dict[str, Any]], pics: list[bytes]) -> list[dict[str, Any]]:
+    from meshpipeline.engines.shell_ai_decide import _image
+    text = "THE STOP\n" + json.dumps(FX.told(spot, step(spot), ways(spot), tried), indent=1, sort_keys=True, default=float)
+    if pics:
+        text += "\n\nPictures: the face in red on the part, then close up with its edges."
+    return [{"role": "system", "content": SYSTEM},
+            {"role": "user", "content": [{"type": "text", "text": text}, *[_image(p) for p in pics]]}]
+
+
+def _asked(spot: dict[str, Any], tried: list[dict[str, Any]], pics: list[bytes]) -> dict[str, Any] | None:
+    if ANSWER[0] is not None:
+        return ANSWER[0](spot, tried, pics)
+    from meshpipeline.engines import shell_ai_decide as D
+    from meshpipeline.engines import shell_ai_fix as SAF
+    hand = SAF.read(Path(str(STATE["out"])).parent) if STATE["out"] else {}
+    r = asyncio.run(_call(D._default_call(), _messages(spot, tried, pics), hand))
+    marker = str(getattr(r, "failure_marker", "") or "")
+    if marker and "empty_response" not in marker:
+        raise _Down(marker, lasting="non_transient" in marker)
+    return D._answer(r, FX.OP)[0]
+
+
+async def _call(call, messages, hand):
+    # (as long as it answers: a script takes as long to write as it takes)
+    return await call(messages=messages, tools=[FX.TOOL], job_id=str(hand.get("job_id") or ""),
+                      user_id=str(hand.get("owner") or ""))
+
+
+@contextlib.contextmanager
+def _held_open(folder: Path | None):
+    """The runner's outer stop waits for as long as Opus is being asked (shell_adapter.clock_files reads this)."""
+    if folder is None:
+        yield
+        return
+    done = threading.Event()
+
+    def beat() -> None:
+        _hold_open(folder, HOLD_S)
+        while not done.wait(HOLD_BEAT_S):
+            _hold_open(folder, HOLD_S)
+
+    t = threading.Thread(target=beat, name="shell-spot-hold", daemon=True)
+    t.start()
+    try:
+        yield
+    finally:
+        done.set()
+        t.join()
+
+
+def wrong(a: dict[str, Any] | None, spot: dict[str, Any]) -> str:
+    """What is wrong with an answer, "" when it can be carried out here."""
+    if a is None:
+        return "how: one of " + ", ".join(ways(spot))
+    if why := FX.wrong(a, ways(spot)):
+        return why
+    more = a.get("more") or {}
+    if a["how"] == "script":
+        from meshpipeline.sandbox import picture_jail as JAIL
+        ok, no = JAIL.available()
+        if not ok:
+            return f"this machine cannot lock a script down, so none runs here ({no})"
+    if a["how"] == "walls" and not (more.get("plates") is False or more.get("slivers") is False or more.get("walls_out")):
+        return "walls: more needs plates false, slivers false, or walls_out"
+    if a["how"] == "connect":
+        named = {w for g in spot.get("gaps") or [] for w in (g["wall"], *(n["wall"] for n in g["near"]))}
+        pairs = more.get("walls")
+        if not isinstance(pairs, list) or any(not isinstance(p, list | tuple) or len(p) != 2 or p[0] == p[1] for p in pairs):
+            return "connect: more takes walls, pairs of two different walls"
+        if not {str(w) for p in pairs for w in p} <= named:
+            return "connect: name walls that the gaps name"
+    return ""
+
+
+def ask(spot: dict[str, Any], brep: Path | None = None) -> dict[str, Any]:
+    """Opus's fix at `spot` ({"stage", "why", "faces", "parts", "at_mm", ...}), written down with every try there.
+    An answer that cannot be carried out, or that failed here before, is told back and Opus is asked again for as long as
+    what it says is new. GivenUp when it says it has nothing more, or gives again an answer it was already told is no
+    use, or cannot be asked at all."""
+    t0 = time.monotonic()
+    tried = [t for t in STATE["tries"] if t["spot"] == spot["key"]]
+    if tried:
+        tried[-1].setdefault("came_back", spot["why"])
+    folder = Path(str(STATE["out"])) / FOLDER if STATE["out"] else None
+    if folder is not None:
+        folder.mkdir(parents=True, exist_ok=True)
+        if brep is not None and brep.exists() and spot["stage"] == "faces" and not (folder / "surface.brep").exists():
+            (folder / "surface.brep").write_bytes(brep.read_bytes())
+    shown = {k: v for k, v in spot.items() if k != "key"}
+    told = [{"fix": {k: v for k, v in t["asked"].items() if k != "code"}, "then": t.get("came_back")} for t in tried]
+    # (walls joined another way since make another mid-surface: what failed on the one before may work on it)
+    last = max((i for i, t in enumerate(STATE["tries"]) if t["how"] == "join"), default=-1)
+    here = [t for i, t in enumerate(STATE["tries"]) if t in tried and (i > last or t["how"] == "join")]
+    why, a = "", None
+    refused: list[dict[str, Any] | None] = []
+    pause = AGAIN_S
+    with _held_open(folder):
+        pics, unseen = _pictures(spot, brep)
+        if unseen:
+            shown["pictures"] = f"{len(pics) or 'none'} of the two could be drawn: {unseen}"
+        while True:
+            try:
+                a = _asked({**shown, **({"your_last_answer": why} if why else {})}, told, pics)
+            except _Down as exc:
+                logger.warning("shell spot: Opus could not be asked (%s)%s", exc, "" if exc.lasting else "; asked again")
+                if not exc.lasting:
+                    time.sleep(pause)
+                    pause = min(2.0 * pause, AGAIN_MOST_S)
+                    continue
+                a, why = None, f"Opus could not be asked ({exc})"
+                break
+            except Exception as exc:  # noqa: BLE001 - no way to ask from here: the spot ends, said
+                logger.warning("shell spot: Opus could not be asked (%s: %s)", type(exc).__name__, str(exc)[:200])
+                a, why = None, f"Opus could not be asked ({type(exc).__name__})"
+                break
+            pause = AGAIN_S
+            why = wrong(a, spot)
+            if not why and a is not None and any(FX.same_try(a, t["asked"]) for t in here):
+                why = "that was tried here already and failed"
+            if not why or any(a is x or a and x and FX.same_try(a, x) for x in refused):
+                break
+            refused.append(a)
+    STATE["waited_s"] += time.monotonic() - t0
+    if why or a is None or a["how"] == "give_up":
+        words = why or str((a or {}).get("why") or "")
+        _write(folder, shown, told, {"how": "give_up", "why": words})
+        raise GivenUp(f"{GAVE_UP}: {spot['why']} ({', '.join(spot['faces'] or spot['cad_faces']) or 'no face named'}"
+                      f"{', near ' + str(tuple(spot['at_mm'][0])) + ' mm' if spot.get('at_mm') else ''}). {words}")
+    fix = own(a, spot)
+    STATE["tries"].append({"spot": spot["key"], "asked": FX.answer(a), **fix})
+    _write(folder, shown, told, fix)
+    logger.info("shell spot: %s at %s: %s", a["how"], ", ".join(spot["faces"] or spot["cad_faces"]), a.get("why"))
+    return {k: v for k, v in fix.items() if k not in ("spot", "asked", "came_back")}
+
+
+def _write(folder: Path | None, shown: dict, told: list[dict], a: dict) -> None:
+    if folder is None:
+        return
+    p = folder / FILE
+    try:
+        rows = json.loads(p.read_text())
+    except (OSError, ValueError):
+        rows = []
+    rows.append({**shown, "tries_before": len(told), "fix": a})
+    p.write_text(json.dumps(rows, indent=1, sort_keys=True, default=float))
+
+
+def _hold_open(folder: Path, seconds: float) -> None:
+    """The runner's outer stop waits for the answer (shell_adapter.clock_files reads this)."""
+    from meshpipeline.engines.gmsh.shell_adapter import CLOCK_FILE
+    (folder / CLOCK_FILE).write_text(json.dumps({"end": time.time() + seconds, "by": "a spot is being fixed"}))
+
+
+def walls_spot(at: dict[str, Any]) -> dict[str, Any]:
+    """The spot of a mid-surface that stopped (cad/midsurface's record["stopped_at"])."""
+    return {**at, "key": "walls:" + json.dumps([at.get("parts"), at.get("walls")])}
+
+
+def gaps_spot(gaps: list[dict], mm_per_unit: float, joins: list[str] | None = None) -> dict[str, Any]:
+    """The spot of a mid-surface whose walls do not all meet (cad/shell_connect.gaps): one for the whole surface, so each
+    answer is told with what the ones before it closed. `joins`: what the joins of its walls said of themselves."""
+    n = sum(int(g["edges"]) for g in gaps)
+    return {"stage": "gaps", "why": f"{n} edge(s) end in the open with metal past them: walls that should meet do not",
+            "gaps": [{**g, "at_mm": g["at_mm"][:PLACES]} for g in gaps], "faces": sorted({g["wall"] for g in gaps}), "cad_faces": [], "walls": [],
+            "parts": sorted({g["body"] for g in gaps}), "at_mm": [p for g in gaps for p in g["at_mm"][:PLACES]],
+            "mm_per_unit": float(mm_per_unit), "key": "gaps",
+            **({"joins": joins} if joins else {})}
+
+
+def came_back(why: str) -> None:
+    """What the last answer led to, for the next question at its spot and the run's record."""
+    if STATE["tries"]:
+        STATE["tries"][-1]["came_back"] = why
+
+
+def joined(how: dict[str, Any], a: dict[str, Any]) -> dict[str, Any]:
+    """extract_file's words after Opus's answer `a`, on top of what it asked for before (`how`)."""
+    new = {**how, **{k: False for k in ("plates", "slivers") if a.get(k) is False}}
+    if a.get("walls_out"):
+        new["walls_out"] = [*how.get("walls_out", []), *(list(map(str, w)) for w in a["walls_out"])]
+    return new
+
+
+def place_for(name: str) -> Path:
+    """A folder of its own for one spot's files, in the run's."""
+    base = Path(str(STATE["out"])) / FOLDER
+    base.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=f"{name}_", dir=base))
+
+
+def fixes() -> list[dict[str, Any]]:
+    """Every fix made in this run, in order, for the run's record."""
+    return [{k: v for k, v in t.items() if k not in ("spot", "code", "asked")} for t in STATE["tries"]]
+
+
+# ------------------------------------------------------------------------------------------------- a face that stops gmsh
+def face_spot(record: dict, *, centre, area: float, mid: str, why: str, mm: float) -> dict[str, Any]:
+    """The spot of one mid-surface face: its wall, its CAD faces, where it stands, how big it is."""
+    m: dict[str, Any] = next((x for x in record.get("mids") or [] if x.get("id") == mid), {})
+    at = [float(f"{float(v) * mm:.7g}") for v in centre]
+    said = next((r.get("join_said") for r in record.get("sewn") or [] if r.get("body") == m.get("body")), None)
+    return {"stage": "faces", "why": why, "faces": [mid] if mid else [], "cad_faces": list(m.get("faces") or []),
+            "parts": [str(m["body"])] if m.get("body") else [], "at_mm": [at], "mm_per_unit": float(mm),
+            "area_mm2": float(f"{float(area) * mm * mm:.7g}"), "wall_mm": m.get("thickness_mm"), "kind": m.get("kind"),
+            "whole_wall_area_mm2": m.get("area_mm2"), "neighbours_kept": True, **({"joins": said} if said else {}),
+            "key": _place(mid, at, float(area) * mm * mm)}
+
+
+def _place(mid: str, at: list[float], area: float) -> str:
+    """The name of a face's spot in this run: the one it had before where it is the same face, as the mesher tells one
+    face from another (by its own size, so on a part of any size)."""
+    from meshpipeline.engines.gmsh.shell_adapter import _same_face
+    now = (np.asarray(at, dtype=float), float(area))
+    for name, wall, was in STATE["places"]:
+        if wall == mid and _same_face(now, was, loose=True):
+            return name
+    name = f"{mid}@{len(STATE['places']) + 1}"
+    STATE["places"].append((name, mid, now))
+    return name
+
+
+# ------------------------------------------------------------------------------------------------- the hole, filled
+def _off(near: np.ndarray, xyz: np.ndarray) -> np.ndarray:
+    """How far points stand off a face's own edges: `near`, points along them with how far apart they are."""
+    from scipy.spatial import cKDTree
+    d, i = cKDTree(near[:, :3]).query(xyz)
+    return np.maximum(0.0, d - (near[i, 3] if near.shape[1] > 3 else 0.0))
+
+
+def _reach(ids: np.ndarray, pairs: np.ndarray, length: np.ndarray) -> np.ndarray:
+    """At each of the nodes `ids`, the longest of the edges `pairs` that meet there."""
+    order = np.argsort(ids)
+    out = np.zeros(len(ids))
+    for c in range(pairs.shape[1]):
+        np.maximum.at(out, order[np.searchsorted(ids, pairs[:, c], sorter=order)], length)
+    return out
+
+
+def rim_of(mesh, near: np.ndarray) -> list[list[int]]:
+    """The open edges of the shell that lie on a face's own edges (`near`: _off), walked into runs of nodes: a closed run
+    starts and ends at one node. On them: both nodes within ON_CAD of the open edges that meet there, the middle within
+    the edge's own sag."""
+    from meshpipeline.engines.shell_ai_find import _edges, conn_of
+    free = np.array([k for k, els in _edges(conn_of(mesh)).items() if len(els) == 1 and k[0] != k[1]],
+                    dtype=np.int64).reshape(-1, 2)
+    if not len(free):
+        return []
+    length = np.linalg.norm(mesh.xyz[free[:, 0]] - mesh.xyz[free[:, 1]], axis=1)
+    ids = np.unique(free)
+    on = np.zeros(len(mesh.xyz), dtype=bool)
+    on[ids] = _off(near, mesh.xyz[ids]) <= ON_CAD * _reach(ids, free, length)
+    mids = _off(near, mesh.xyz[free].mean(axis=1))
+    return runs_of({(int(e[0]), int(e[1])) for e in free[on[free].all(axis=1) & (mids <= (ON_CAD + 0.3) * length)]})
+
+
+def runs_of(left: set[tuple[int, int]]) -> list[list[int]]:
+    """Edges (pairs of nodes, the lower first) walked into runs of nodes; `left` is emptied."""
+    at: dict[int, list[int]] = {}
+    for a, b in sorted(left):
+        at.setdefault(a, []).append(b)
+        at.setdefault(b, []).append(a)
+    runs = []
+    for start in [*sorted(n for n, v in at.items() if len(v) != 2), *sorted(at)]:
+        while any((min(start, n), max(start, n)) in left for n in at[start]):
+            run = [start]
+            while True:
+                nxt = next((n for n in at[run[-1]] if (min(run[-1], n), max(run[-1], n)) in left), None)
+                if nxt is None:
+                    break
+                left.discard((min(run[-1], nxt), max(run[-1], nxt)))
+                run.append(nxt)
+                if len(at[nxt]) != 2 or nxt == start:
+                    break
+            runs.append(run)
+    return runs
+
+
+def _segments(runs: list[list[int]]) -> list[tuple[int, int]]:
+    return [(a, b) for r in runs for a, b in zip(r, r[1:], strict=False)]
+
+
+def _loops(xyz: np.ndarray, runs: list[list[int]]) -> list[list[int]]:
+    """The runs as closed node lists: a closed one as it is; the open ones (the face reaches the part's own open edge)
+    joined end to nearest end."""
+    out = [r[:-1] for r in runs if len(r) > 3 and r[0] == r[-1]]
+    rest = [list(r) for r in runs if r[0] != r[-1]]
+    while rest:
+        loop = rest.pop(0)
+        while rest:
+            gap = [(float(np.linalg.norm(xyz[loop[-1]] - xyz[r[e]])), k, e) for k, r in enumerate(rest) for e in (0, -1)]
+            d, k, e = min(gap)
+            if d >= float(np.linalg.norm(xyz[loop[-1]] - xyz[loop[0]])):
+                break
+            r = rest.pop(k)
+            r = r if e == 0 else r[::-1]
+            loop += r[1:] if r[0] == loop[-1] else r
+        out.append(loop[:-1] if loop[0] == loop[-1] else loop)
+    return [lp for lp in out if len(lp) > 2]
+
+
+def fan(xyz: np.ndarray, loop: list[int]) -> list[tuple[int, int, int]]:
+    """The triangles over a closed run of nodes, no node added, of the least total area (then the shortest inner
+    edges): right for flat, bent and sliver holes alike."""
+    P, n = xyz[loop], len(loop)
+    area = np.linalg.norm(np.cross(P[None, :, None] - P[:, None, None], P[None, None, :] - P[:, None, None]), axis=-1)
+    reach = np.linalg.norm(P[:, None] - P[None], axis=-1)
+    tiny = 1e-6 * float(reach.max() or 1.0)
+    cost, cut = np.zeros((n, n)), np.zeros((n, n), dtype=int)
+    for gap in range(2, n):
+        for i in range(n - gap):
+            k = i + gap
+            j = np.arange(i + 1, k)
+            c = cost[i, j] + cost[j, k] + 0.5 * area[i, j, k] + tiny * (reach[i, j] + reach[j, k])
+            b = int(c.argmin())
+            cost[i, k], cut[i, k] = c[b], j[b]
+    out, todo = [], [(0, n - 1)]
+    while todo:
+        i, k = todo.pop()
+        if k - i < 2:
+            continue
+        cj = int(cut[i, k])
+        out.append((loop[i], loop[cj], loop[k]))
+        todo += [(i, cj), (cj, k)]
+    return out
+
+
+def _wound(mesh, tris: np.ndarray, loop_edges: set[tuple[int, int]]) -> np.ndarray:
+    """The triangles turned as the elements round the hole are: an edge two elements share runs both ways."""
+    have = {(int(a), int(b)) for els in (mesh.quads, mesh.trias) for e in els
+            for a, b in zip(e, np.roll(e, -1), strict=True)}
+    same = sum((int(a), int(b)) in have for t in tris for a, b in zip(t, np.roll(t, -1), strict=True))
+    back = sum((int(b), int(a)) in have for t in tris for a, b in zip(t, np.roll(t, -1), strict=True))
+    return tris[:, ::-1] if same > back else tris
+
+
+def add(mesh, tris: np.ndarray, quads: np.ndarray, xyz: np.ndarray, record: dict, mid: str) -> None:
+    """New elements of the wall `mid` on the shell, `xyz` its new nodes; every element that stood stays as it was."""
+    m: dict[str, Any] = next((x for x in record.get("mids") or [] if x.get("id") == mid), {})
+    wall, body = float(m.get("thickness_mean_mm") or m.get("thickness_mm") or np.median(mesh.wall)), str(m.get("body") or "")
+    nq, nt, q, t, old = len(mesh.quads), len(mesh.trias), len(quads), len(tris), len(mesh.xyz)
+    mesh.xyz = np.vstack([mesh.xyz, xyz.reshape(-1, 3)])
+    mesh.quads = np.vstack([mesh.quads.reshape(-1, 4), quads.reshape(-1, 4)]).astype(np.int64)
+    mesh.trias = np.vstack([mesh.trias.reshape(-1, 3), tris.reshape(-1, 3)]).astype(np.int64)
+
+    def grown(v, fill):
+        v = np.asarray(v)
+        return np.concatenate([v[:nq], np.full(q, fill, dtype=v.dtype), v[nq:], np.full(t, fill, dtype=v.dtype)])
+    mesh.wall = grown(mesh.wall, wall)
+    for name in ("varies", "zoffs"):
+        if getattr(mesh, name) is not None:
+            setattr(mesh, name, grown(getattr(mesh, name), 0))
+    mesh.mid = [*mesh.mid[:nq], *[mid] * q, *mesh.mid[nq:], *[mid] * t]
+    mesh.part = [*mesh.part[:nq], *[body] * q, *mesh.part[nq:], *[body] * t]
+    new = np.concatenate([np.arange(nq, nq + q), np.arange(nq + q + nt, nq + q + nt + t)])
+    for name, idx in list(mesh.groups.items()):
+        idx = np.asarray(idx, dtype=np.int64)
+        mesh.groups[name] = np.where(idx < nq, idx, idx + q)
+    for name in (mid, body):
+        if name in mesh.groups:
+            mesh.groups[name] = np.sort(np.concatenate([mesh.groups[name], new]))
+    if mesh.node_wall is not None:
+        mesh.node_wall = np.concatenate([mesh.node_wall, np.full(len(mesh.xyz) - old, wall)])
+
+
+def close(mesh, face: Path, record: dict, spot: dict[str, Any], a: dict[str, Any]) -> str:
+    """The hole a face left out makes in the shell, closed as Opus said: "" when it is, else why it is not (the mesh is
+    then as it stood)."""
+    mid = spot["faces"][0] if spot["faces"] else ""
+    with tempfile.TemporaryDirectory(prefix="shell_spot_") as d:
+        spec = {"brep": str(face), "mm": spot["mm_per_unit"], "out": d}
+        ok, words = _apart("edges", spec, Path(d))
+        if not ok:
+            return f"the face's edges could not be read ({words})"
+        near = np.load(Path(d) / "edges.npy")
+        size = float(np.linalg.norm(np.ptp(near[:, :3], axis=0)))
+        runs = rim_of(mesh, near)
+        if not runs:
+            return ("" if spot["area_mm2"] <= (ON_CAD * _edge_near(mesh, near)) ** 2
+                    else "no hole of the shell lies on this face's edges")
+        edges = set(_segments(runs))
+        if a["how"] == "fill":
+            loops = _loops(mesh.xyz, runs)
+            if any(len(lp) > FILL_NODES for lp in loops) or len(loops) > 1 and spot["area_mm2"] > 0.01 * size * size:
+                return (f"its hole has {len(loops)} edge(s) and up to {max(map(len, loops))} nodes round it: too much for "
+                        "triangles over the nodes that stand; script can mesh it, with nodes of its own")
+            tris = np.array([t for lp in loops for t in fan(mesh.xyz, lp)], dtype=np.int64)
+            quads, xyz = np.zeros((0, 4), dtype=np.int64), np.zeros((0, 3))
+        else:
+            got = _scripted(mesh, runs, face, spot, str(a["code"]), Path(d))
+            if isinstance(got, str):
+                return got
+            tris, quads, xyz = got
+        pts = np.vstack([mesh.xyz, xyz])
+        made = sum(0.5 * float(np.linalg.norm(np.cross(pts[e[:, 1]] - pts[e[:, 0]], pts[e[:, 2]] - pts[e[:, 0]]),
+                                              axis=1).sum()) for e in (tris, quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]) if len(e))
+        # (what lies between the hole's straight edges and the face's own curved ones is not the fill's to cover)
+        room = AREA * spot["area_mm2"] + (_between(mesh, near, edges) if a["how"] == "fill" else 0.0)
+        if abs(made - spot["area_mm2"]) > room:
+            return f"the new mesh covers {made:.4g} mm2 where the face is {spot['area_mm2']:.4g} mm2"
+        both = [_wound(mesh, e, edges) if len(e) else e for e in (tris, quads)]
+        used: dict[tuple[int, int], int] = {}
+        for e in (*both[0], *both[1]):
+            for p, q in zip(e, np.roll(e, -1), strict=True):
+                k = (min(int(p), int(q)), max(int(p), int(q)))
+                used[k] = used.get(k, 0) + 1
+        open_ = [k for k in {(min(k), max(k)) for k in edges} if used.get(k) != 1]
+        if open_:
+            return f"{len(open_)} edge(s) round the hole were not met by the new elements"
+        add(mesh, both[0], both[1], xyz, record, mid)
+        mesh.notes.append(f"{mid}: one face ({spot['area_mm2']:.3g} mm2 near {tuple(spot['at_mm'][0])} mm) stopped the mesher; "
+                          f"{a.get('why') or 'its hole was closed on the nodes round it'}")
+        return ""
+
+
+def _edge_near(mesh, near: np.ndarray) -> float:
+    """The middle length of the element edges at the mesh node nearest a face's edges."""
+    from meshpipeline.engines.shell_ai_find import conn_of
+    k = int(_off(near, mesh.xyz).argmin())
+    d = [float(np.linalg.norm(mesh.xyz[a] - mesh.xyz[b])) for e in conn_of(mesh) if k in e
+         for a, b in zip(e, [*e[1:], e[0]], strict=True) if a != b]
+    return float(np.median(d)) if d else 0.0
+
+
+def _between(mesh, near: np.ndarray, edges: set[tuple[int, int]]) -> float:
+    """The area that can lie between a hole's own edges and the face's, from how far the one stands off the other."""
+    e = np.array(sorted(edges), dtype=np.int64)
+    p, q = mesh.xyz[e[:, 0]], mesh.xyz[e[:, 1]]
+    length = np.linalg.norm(p - q, axis=1)
+    off = np.max([_off(near, x) for x in (p, 0.5 * (p + q), q)], axis=0)
+    return float((length * (off + 0.5 * ON_CAD * length)).sum())
+
+
+def _scripted(mesh, runs: list[list[int]], face: Path, spot: dict[str, Any], code: str, d: Path):
+    """Opus's own mesh of the face, joined to the nodes round its hole: (triangles, quads, new nodes), or why not."""
+    from meshpipeline.sandbox import picture_jail as JAIL
+    ids = np.array(sorted({n for r in runs for n in r}), dtype=np.int64)
+    np.savez(d / "rim.npz", ids=ids, xyz=mesh.xyz[ids],
+             seg=np.array(_segments(runs), dtype=np.int64))
+    ok, words = _apart("rim", {"brep": str(face), "mm": spot["mm_per_unit"], "out": str(d)}, d)
+    if not ok:
+        return words
+    run = JAIL.run_mesh(code, (d / "face.brep").read_bytes(), d / "mesh.npz", surface=(d / "surface.npz").read_bytes())
+    if not run.ok:
+        return f"the script stopped: {run.error}"
+    with np.load(d / "mesh.npz", allow_pickle=False) as f:
+        z = {k: f[k] for k in f.files}
+    if not np.isfinite(z["xyz"]).all():
+        return "the script's mesh holds points that are not numbers"
+    base = len(mesh.xyz)
+    new = {int(t): base + i for i, t in enumerate(z["node_tags"])}
+    # (the rim's nodes go in as their own number + 1; a corner only the face's own free edges have is a node of its own)
+    rim, nxt = {int(n) + 1 for n in ids}, base + len(new)
+    corners = [i for i, t in enumerate(z["other_tags"]) if int(t) not in rim]
+    new.update({int(t): int(t) - 1 for t in z["other_tags"] if int(t) in rim})
+    new.update({int(z["other_tags"][i]): nxt + k for k, i in enumerate(corners)})
+    tris: list[np.ndarray] = []
+    quads: list[np.ndarray] = []
+    for i, kind, p, q in z["blocks"]:
+        if int(z["entities"][int(i)][0]) != 2:
+            continue
+        c = np.array([new[int(n)] for n in z["conn"][int(p):int(q)]], dtype=np.int64)
+        if int(kind) not in (2, 3):
+            return "a shell takes 3-node triangles and 4-node quads only"
+        (tris if int(kind) == 2 else quads).append(c.reshape(-1, 3 if int(kind) == 2 else 4))
+    xyz = np.vstack([z["xyz"].reshape(-1, 3), z["other_xyz"].reshape(-1, 3)[corners]])
+    if len(xyz):
+        pts = np.vstack([mesh.xyz, xyz])
+        pairs = np.vstack([np.stack([e, np.roll(e, -1, axis=1)], axis=2).reshape(-1, 2) for e in (*tris, *quads)])
+        ids = np.arange(len(pts))
+        reach = _reach(ids, pairs, np.linalg.norm(pts[pairs[:, 0]] - pts[pairs[:, 1]], axis=1))[base:]
+        np.save(d / "made.npy", np.column_stack([xyz, reach]))
+        ok, words = _apart("off", {"brep": str(d / "face.brep"), "mm": 1.0, "out": str(d)}, d)
+        if not ok:
+            return words
+    return (np.vstack(tris) if tris else np.zeros((0, 3), np.int64),
+            np.vstack(quads) if quads else np.zeros((0, 4), np.int64), xyz)
+
+
+# ------------------------------------------------------------------------------------------------- the process apart
+def _apart(job: str, spec: dict[str, Any], d: Path) -> tuple[bool, str]:
+    """One job of this module's own process (it opens the CAD with gmsh, which the mesher's process must not), for as
+    long as it moves (_moved)."""
+    p = d / f"{job}.json"
+    p.write_text(json.dumps(spec))
+    from meshpipeline.cad.midsurface import child_environment
+    beat, said = d / f"{job}.beat", d / f"{job}.err"
+    beat.touch()
+    with open(said, "w", encoding="utf-8") as err:
+        r = subprocess.Popen([sys.executable, "-m", "meshpipeline.engines.shell_spot", job, str(p), str(beat)],  # noqa: S603 - our own module
+                             stdout=subprocess.DEVNULL, stderr=err, env=child_environment())
+        try:
+            while True:
+                try:
+                    r.wait(min(1.0, QUIET_S / 4.0))
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.time() - beat.stat().st_mtime > QUIET_S:
+                        logger.warning("shell spot: %s stood still for %.0f s", job, QUIET_S)
+                        return False, f"it stood still for {QUIET_S:.0f} s"
+        finally:
+            if r.poll() is None:
+                r.kill()
+                r.wait()
+    words = said.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+    if r.returncode:
+        logger.warning("shell spot: %s failed (%s)", job, words[-1] if words else r.returncode)
+    return r.returncode == 0, (words[-1].split(": ", 1)[-1] if words else "")
+
+
+def _moved() -> None:
+    """A word from a job's own process that it is done with one more piece of its work."""
+    if len(sys.argv) > 3:
+        Path(sys.argv[3]).touch()
+
+
+def place(face) -> tuple[np.ndarray, float]:
+    """Where a face stands and its area, as shell_adapter keys a face."""
+    from OCP.BRepGProp import BRepGProp
+    from OCP.GProp import GProp_GProps
+    g = GProp_GProps()
+    BRepGProp.SurfaceProperties_s(face, g)
+    c = g.CentreOfMass()
+    return np.array([c.X(), c.Y(), c.Z()]), float(g.Mass())
+
+
+def edges_of(brep: Path, centre, area: float, mm: float) -> dict[str, Any]:
+    """What a face's own edges say of its trouble: how many, the shortest and the middle one, mm; and where it is the
+    whole surface, that nothing stands round it to fill it from."""
+    from meshpipeline.cad import midsurface as ms
+    faces = ms._faces(_read(brep))
+    face = _nearest(faces, centre, area)
+    if face is None:
+        return {}
+    long = sorted(float(ms._length(e)) * mm for e in _edges_in(face))
+    said: dict[str, Any] = {"edges": {"count": len(long), "shortest_mm": [float(f"{v:.3g}") for v in long[:8]],
+                                      "middle_mm": float(f"{long[len(long) // 2]:.3g}") if long else None}}
+    if len(faces) == 1:
+        said.update(only_face=True, can_use=["remesh", "redraw", "merge_edges", "fill", "script", "join"])
+    return said
+
+
+def _edges_in(face) -> list:
+    from OCP.TopAbs import TopAbs_EDGE
+    from OCP.TopExp import TopExp
+    from OCP.TopoDS import TopoDS
+    from OCP.TopTools import TopTools_IndexedMapOfShape
+    got = TopTools_IndexedMapOfShape()
+    TopExp.MapShapes_s(face, TopAbs_EDGE, got)
+    return [TopoDS.Edge_s(got.FindKey(i)) for i in range(1, got.Extent() + 1)]
+
+
+def _nearest(faces: list, centre, area: float):
+    def off(f) -> float:
+        at, a = place(f)
+        return float(np.linalg.norm(at - np.asarray(centre, dtype=float))) + abs(a - float(area)) ** 0.5
+    return min(faces, key=off, default=None)
+
+
+def one_face(brep: Path, centre, area: float, out: Path) -> bool:
+    """The face of `brep` that stands at `centre` with this `area` (its own units), written alone."""
+    from OCP.BRepTools import BRepTools
+
+    from meshpipeline.cad import midsurface as ms
+    face = _nearest(ms._faces(_read(brep)), centre, area)
+    return face is not None and bool(BRepTools.Write_s(face, str(out)))
+
+
+def _read(brep):
+    from OCP.BRep import BRep_Builder
+    from OCP.BRepTools import BRepTools
+    from OCP.TopoDS import TopoDS_Shape
+    shape = TopoDS_Shape()
+    if not BRepTools.Read_s(shape, str(brep), BRep_Builder()):
+        raise ValueError("the surface could not be read")
+    return shape
+
+
+def _open_face(spec: dict[str, Any]):
+    import gmsh
+    gmsh.initialize(["-noenv"], interruptible=False)
+    gmsh.option.setNumber("General.Terminal", 0)
+    gmsh.option.setString("Geometry.OCCTargetUnit", "")
+    gmsh.model.add("face")
+    got = gmsh.model.occ.importShapes(spec["brep"])
+    if float(spec["mm"]) != 1.0:
+        gmsh.model.occ.dilate(got, 0, 0, 0, *[float(spec["mm"])] * 3)
+    gmsh.model.occ.synchronize()
+    return gmsh
+
+
+def _job_edges(spec: dict[str, Any]) -> None:
+    gmsh, pts = _open_face(spec), []
+    for _d, c in gmsh.model.getEntities(1):
+        lo, hi = gmsh.model.getParametrizationBounds(1, c)
+        p = np.array(gmsh.model.getValue(1, c, np.linspace(lo[0], hi[0], 4000).tolist())).reshape(-1, 3)
+        step = np.linalg.norm(np.diff(p, axis=0), axis=1)
+        pts.append(np.column_stack([p, 0.5 * np.maximum(np.append(step, 0.0), np.insert(step, 0, 0.0))]))
+        _moved()
+    np.save(Path(spec["out"]) / "edges.npy", np.vstack(pts))
+
+
+def _job_off(spec: dict[str, Any]) -> None:
+    gmsh, made = _open_face(spec), np.load(Path(spec["out"]) / "made.npy")
+    xyz, reach, off = made[:, :3], made[:, 3], []
+    faces = [t for _d, t in gmsh.model.getEntities(2)]
+    for part in np.array_split(xyz, len(xyz) // 500 + 1):
+        d = [np.linalg.norm(np.array(gmsh.model.getClosestPoint(2, t, part.ravel().tolist())[0]).reshape(-1, 3) - part, axis=1)
+             for t in faces]
+        off.append(np.min(d, axis=0))
+        _moved()
+    far = np.concatenate(off)
+    k = int((far - ON_CAD * reach).argmax())
+    if far[k] > ON_CAD * reach[k]:
+        raise SystemExit(f"error: the script's mesh leaves the face by {far[k]:.3g} mm at {tuple(np.round(xyz[k], 4))}, "
+                         f"where its elements are {reach[k]:.3g} mm")
+
+
+def _job_rim(spec: dict[str, Any]) -> None:
+    """The nodes round the hole put on the face's own edges, as the jailed script finds them (picture_child._spot_run's
+    arrays); an edge no kept node lies on is the face's alone, and is the script's to mesh."""
+    gmsh, out = _open_face(spec), Path(spec["out"])
+    with np.load(out / "rim.npz") as f:
+        ids, xyz, seg = f["ids"], f["xyz"], f["seg"]
+    at = {int(n): i for i, n in enumerate(ids)}
+    ends_ = np.array([[at[int(p)], at[int(q)]] for p, q in seg], dtype=np.int64).reshape(-1, 2)
+    tol = ON_CAD * _reach(np.arange(len(ids)), ends_, np.linalg.norm(xyz[ends_[:, 0]] - xyz[ends_[:, 1]], axis=1))
+    ents = [(d, t) for d, t in gmsh.model.getEntities() if d < 3]
+    nodes: dict[tuple[int, int], tuple[list, list, list]] = {e: ([], [], []) for e in ents}
+    lines: dict[tuple[int, int], list[int]] = {e: [] for e in ents}
+    corner: dict[int, int] = {}
+    nxt = int(ids.max()) + 2 if len(ids) else 1
+    for _d, p in gmsh.model.getEntities(0):
+        q = np.array(gmsh.model.getValue(0, p, []))
+        far = np.linalg.norm(xyz - q, axis=1)
+        k = int(far.argmin()) if len(far) else -1
+        if k >= 0 and far[k] <= tol[k] and int(ids[k]) + 1 not in corner.values():
+            corner[p] = int(ids[k]) + 1
+            nodes[(0, p)] = ([int(ids[k]) + 1], xyz[k].tolist(), [])
+        else:
+            corner[p] = nxt
+            nodes[(0, p)] = ([nxt], q.tolist(), [])
+            nxt += 1
+    taken, free, held = set(corner.values()), [], 0
+    for _d, c in gmsh.model.getEntities(1):
+        _moved()
+        if not len(ids):
+            free.append((1, c))         # (a surface of its own: nothing stands round it)
+            continue
+        try:
+            near = np.array(gmsh.model.getClosestPoint(1, c, xyz.ravel().tolist())[0])
+        except Exception:  # noqa: BLE001 - an edge with no line of its own (the tip of a cone, a point as an edge)
+            free.append((1, c))
+            continue
+        off = np.linalg.norm(near.reshape(-1, 3) - xyz, axis=1)
+        t = np.array(gmsh.model.getParametrization(1, c, near.tolist()))   # (the closest point's own is not set, 4.15)
+        on = [int(i) for i in np.argsort(t) if off[i] <= tol[i] and int(ids[i]) + 1 not in taken]
+        ends = [corner[abs(int(p))] for _z, p in gmsh.model.getBoundary([(1, c)], oriented=False)]
+        rim = {(int(p) + 1, int(q) + 1) for p, q in seg} | {(int(q) + 1, int(p) + 1) for p, q in seg}
+        ring = [int(ids[i]) + 1 for i in on]
+        chain = [ends[0], *ring, ends[-1]] if ends else ring
+        if len(ends) == 2 and len(chain) > 2 and (chain[0], chain[1]) not in rim and (chain[-1], chain[1]) in rim:
+            chain = [ends[1], *ring, ends[0]]
+        pairs = [p for p in zip(chain, chain[1:], strict=False) if p[0] != p[1]]
+        if not pairs or not any(p in rim for p in pairs):
+            free.append((1, c))
+            continue
+        if not all(p in rim for p in pairs):
+            raise SystemExit("error: the mesh beside the hole skips a corner of this face, so no mesh of the face's own "
+                             "shape meets it; fill needs only the nodes that stand")
+        taken.update(ring)
+        held += len(pairs)
+        nodes[(1, c)] = (ring, xyz[on].ravel().tolist(), t[on].tolist())
+        lines[(1, c)] = [n for p in pairs for n in p]
+    if held != len(seg):
+        raise SystemExit(f"error: {len(seg) - held} edge(s) round the hole lie on no edge of the face")
+    z: dict[str, list] = {"place": [], "node_tags": [], "xyz": [], "uv": [], "conn": [], "blocks": []}
+    ns, us = [0], [0]
+    for i, (d, t) in enumerate(ents):
+        z["place"].append(gmsh.model.getValue(0, t, []) if d == 0 else gmsh.model.occ.getCenterOfMass(d, t))
+        n, x, u = nodes[(d, t)]
+        z["node_tags"] += n
+        z["xyz"] += list(x)
+        z["uv"] += list(u)
+        ns.append(len(z["node_tags"]))
+        us.append(len(z["uv"]))
+        el, kind = (n, 15) if d == 0 else (lines[(d, t)], 1)
+        if el:
+            z["blocks"].append((i, kind, len(z["conn"]), len(z["conn"]) + len(el)))
+            z["conn"] += el
+    gmsh.write(str(out / "face.brep"))
+    np.savez(out / "surface.npz", entities=np.array(ents, dtype=np.int64), place=np.array(z["place"], dtype=float),
+             node_start=np.array(ns, dtype=np.int64), node_tags=np.array(z["node_tags"], dtype=np.int64),
+             xyz=np.array(z["xyz"], dtype=float), uv=np.array(z["uv"], dtype=float), uv_start=np.array(us, dtype=np.int64),
+             blocks=np.array(z["blocks"], dtype=np.int64).reshape(-1, 4), conn=np.array(z["conn"], dtype=np.int64),
+             spot=np.array([*free, *[e for e in ents if e[0] == 2]], dtype=np.int64))
+
+
+def _job_ring(spec: dict[str, Any]) -> None:
+    """A lone face's own edges divided at `size` mm: their nodes and segments."""
+    gmsh = _open_face(spec)
+    for name in ("MeshSizeMin", "MeshSizeMax"):
+        gmsh.option.setNumber(f"Mesh.{name}", float(spec["size"]))
+    gmsh.model.mesh.generate(1)
+    tags, xyz, _p = gmsh.model.mesh.getNodes()
+    at = {int(t): i for i, t in enumerate(tags)}
+    seg = [at[int(n)] for _d, c in gmsh.model.getEntities(1) if len(gmsh.model.getAdjacencies(1, c)[0])
+           for kind, _el, nodes in zip(*gmsh.model.mesh.getElements(1, c), strict=True) if kind == 1 for n in nodes]
+    np.savez(Path(spec["out"]) / "ring.npz", xyz=np.array(xyz).reshape(-1, 3), seg=np.array(seg, dtype=np.int64).reshape(-1, 2))
+
+
+def _job_picture(spec: dict[str, Any]) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    from OCP.BRep import BRep_Tool
+    from OCP.TopLoc import TopLoc_Location
+
+    from meshpipeline.cad import midsurface as ms
+    from meshpipeline.cad.occ_box import incremental_mesh
+    shape, mm = _read(spec["brep"]), float(spec["mm"])
+    faces = ms._faces(shape)
+    spot = (_nearest(faces, np.asarray(spec["centre"], dtype=float) / mm, float(spec["area"]) / mm ** 2)
+            if spec.get("area") and spec.get("centre") else None)
+
+    def size(s) -> float:
+        lo, hi = ms._box(s)
+        return float(np.linalg.norm(hi - lo))
+    fine = PICTURE_ALL * size(shape)
+    # (the spot's own face as finely as its own size asks; what is drawn already is not drawn again more coarsely)
+    for f, h in [*([(spot, min(fine, PICTURE_FACE * size(spot)))] if spot is not None else []), *((f, fine) for f in faces)]:
+        incremental_mesh(f, h, 0.3, parallel=False)
+        _moved()
+    soups: list[tuple[np.ndarray, np.ndarray]] = []
+    hit = -1
+    for f in faces:
+        loc = TopLoc_Location()
+        tri = BRep_Tool.Triangulation_s(f, loc)
+        if tri is None:
+            continue
+        T = loc.Transformation()
+        P = np.array([[p.X(), p.Y(), p.Z()] for p in (tri.Node(i).Transformed(T) for i in range(1, tri.NbNodes() + 1))]) * mm
+        E = np.array([tri.Triangle(i).Get() for i in range(1, tri.NbTriangles() + 1)], dtype=int).reshape(-1, 3) - 1
+        if spot is not None and f.IsSame(spot):
+            hit = len(soups)
+        soups.append((P, E))
+    at = np.array(spec["centre"] or np.vstack([s[0] for s in soups]).mean(axis=0), dtype=float)
+    every = np.vstack([s[0] for s in soups])
+    face = soups[hit][0] if hit >= 0 else every
+    p = face[soups[hit][1]] if hit >= 0 else every[None, :3]
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]).sum(axis=0)
+    n = n / (np.linalg.norm(n) or 1.0) + np.array([0.15, 0.1, 0.12])
+    views = [(every.mean(axis=0), 0.55 * float(np.linalg.norm(np.ptp(every, axis=0)))),
+             (at, 0.75 * float(np.linalg.norm(np.ptp(face, axis=0))))]
+    for k, (mid, r) in enumerate(views):
+        fig = plt.figure(figsize=(8, 8), dpi=100)
+        ax = fig.add_subplot(projection="3d", proj_type="ortho", computed_zorder=False)
+        # (all the other faces in one go: a part of thousands of faces is drawn as fast as one of ten)
+        for mine in (False, True):
+            tri = [P[E] for i, (P, E) in enumerate(soups) if len(E) and (i == hit) == mine]
+            if tri:
+                ax.add_collection3d(Poly3DCollection(
+                    np.vstack(tri), facecolor="#d5302a" if mine else "#c9cdd2", linewidth=0.25,
+                    edgecolor="#5a2020" if mine else "#8d949c", alpha=1.0 if mine else 0.55, zorder=2 if mine else 1))
+        ax.view_init(elev=float(np.degrees(np.arcsin(np.clip(n[2] / np.linalg.norm(n), -1, 1)))),
+                     azim=float(np.degrees(np.arctan2(n[1], n[0]))))
+        ax.set_xlim(mid[0] - r, mid[0] + r)
+        ax.set_ylim(mid[1] - r, mid[1] + r)
+        ax.set_zlim(mid[2] - r, mid[2] + r)
+        ax.set_box_aspect((1, 1, 1))
+        ax.set_title("the whole surface" if k == 0 else f"close up ({2 * r:.3g} mm across)")
+        fig.savefig(Path(spec["out"]) / f"{k}.png")
+        _moved()
+        plt.close(fig)
+
+
+if __name__ == "__main__":
+    with open(sys.argv[2], encoding="utf-8") as fh:
+        {"edges": _job_edges, "rim": _job_rim, "off": _job_off, "ring": _job_ring, "picture": _job_picture}[sys.argv[1]](json.load(fh))

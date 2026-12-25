@@ -196,7 +196,6 @@ def test_an_impossible_preview_is_a_result_the_model_receives_with_what_would_pa
     reply = out["messages"][-1]["content"]
     assert reply.startswith("Your file is one unnamed body") and "ok" in reply
     assert out["intake_gate"]["admission"] is None, "nothing was authorized"
-    assert out.get("dispatch_confirmed") is False
     for f in ("mesh_engine", "purpose", "intake_patches", "request_txt"):
         assert not out.get(f), f
 
@@ -263,7 +262,6 @@ def test_an_unsafe_reply_after_an_unrepaired_refusal_is_discarded_for_the_render
     assert "gmsh" not in reply, f"an unsafe reply reached the user: {reply}"
     assert "wall patch" in reply and _no_other_engine(reply, "cfmesh"), reply   # app message, no alt
     assert "revise" in reply
-    assert out.get("dispatch_confirmed") is False
     for f in ("mesh_engine", "purpose", "intake_patches", "request_txt"):
         assert not out.get(f), f
 
@@ -344,7 +342,6 @@ def test_impossible_preview_then_submit_in_same_response_writes_nothing():
         _resp(content="unreached"),
     ])
     assert not out.get("request_txt") and not out.get("mesh_engine")
-    assert out.get("dispatch_confirmed") is False
 
 
 _SUPPORTED_SUBMIT = json.dumps({
@@ -364,7 +361,6 @@ def test_a_pending_supported_submit_is_voided_by_a_later_impossible_preview_same
         _resp(content="unreached"),
     ])
     assert not out.get("request_txt"), "an impossible preview must void a pending submission"
-    assert out.get("dispatch_confirmed") is False
 
 
 def test_submit_that_collapses_declared_patches_is_refused_by_token_mismatch():
@@ -382,4 +378,3 @@ def test_submit_that_collapses_declared_patches_is_refused_by_token_mismatch():
         _resp(content="unreached"),
     ])
     assert not out.get("request_txt"), "a payload differing from the previewed one must not persist"
-    assert out.get("dispatch_confirmed") is False

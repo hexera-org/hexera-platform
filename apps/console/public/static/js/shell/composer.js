@@ -10,7 +10,7 @@
  * Every listener is registered by `mountComposer`, called once by the entrypoint. Before, they
  * were registered at import time, so importing this file attached handlers.
  */
-import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
+import { ASSEMBLY_UPLOAD_MAX_BYTES, approveCard, changeCard, chatStreamUrl, chatTicket, confirmGeometryCheck, getCardState, getChatHistory, getEngineerReply, getGeometryCheck, retryGeometryCheck, saveCard, stopReading, sendMessage, setCardRepair, uploadAssembly, uploadGeometry }
   from "../api/endpoints.js";
 import { acceptAttribute, isOfferable, loadIntakeFormats, refusalCopy, shortSupportedCopy, supportedCopy }
   from "./intake_formats.js";
@@ -20,9 +20,9 @@ import { flushIntake, intakeBox } from "../viewer/intake_view.js";
 import { startAsks, startFormats, startOn, startSays } from "../viewer/start_view.js";
 import * as chips from "./chips.js";
 import { busy } from "../core/press.js";
-import { idle, mountAttach, onPartFiles, onPickPart, say as sayUnder, sentRows } from "./attach.js";
+import { followOwner as followAttachTip, idle, mountAttach, onPartFiles, onPickPart, say as sayUnder, sentRows } from "./attach.js";
 import { RETRY_WORDS, createTurn } from "../render/thinking.js";
-import { showReading } from "./reading_line.js";
+import { onStopReading, showPart, showReading } from "./reading_line.js";
 import * as wsReg from "../workspace/registry.js";
 import { stopTurn as stopTalk } from "../api/workspace.js";
 
@@ -79,6 +79,7 @@ export function messagePrompt() { return getState.opus() ? OPUS_PROMPT : HEXERA_
 function followOwner() {
   const i = $("chat-input");
   if (i && (i.placeholder === OPUS_PROMPT || i.placeholder === HEXERA_PROMPT)) i.placeholder = messagePrompt();
+  followAttachTip();
 }
 /** The buttons under an application question - only on the routes with no Opus path (a shell, a thermal model). */
 function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), sendText); }
@@ -89,10 +90,13 @@ function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), 
    box (workspace/chat/live_card.js), which hears them as a "live_card" push with the card on it. */
 let _card = null, _reading = null, _readSid = null, _readTimer = null, _saving = null;
 const READ_POLL_MS = 1500;
+/* (a part already meshed is not being read) */
+const drawReading = () => showPart(getState.jobId() ? null : _reading);
 export function noteCard(card) {
   if (card === undefined) return;
   _card = card || null;
   deps.card(_card);
+  drawReading();
   wsReg.emitPush({ status: "live_card", card: _card, part_reading: _reading });
 }
 /** The live card this page holds, or null. */
@@ -104,13 +108,18 @@ export async function refreshCard(sessionId = getState.sessionId()) {
     const d = await getCardState(sessionId);
     if (getState.sessionId() === sessionId) {
       const was = _readSid === sessionId ? _reading : null;
-      _reading = d.part_reading; _readSid = sessionId;
+      _reading = d.part_reading || null; _readSid = sessionId;
+      drawReading();
       noteCard(d.card);
       // WHILE THE PART IS READ the slot follows the reading, and stops asking once it is read
       if (_reading && _reading.state === "running") _readTimer = setTimeout(() => refreshCard(sessionId), READ_POLL_MS);
       else wokeOpus(sessionId, was, _reading);
     }
-  } catch { /* the next answer carries it */ }
+  } catch {
+    // (the next answer carries it: while the part is read it is asked for again, so the line never stands on an old one)
+    if (getState.sessionId() === sessionId && _reading && _reading.state === "running")
+      _readTimer = setTimeout(() => refreshCard(sessionId), 2 * READ_POLL_MS);
+  }
   return _card;
 }
 /* OPUS FROM THE UPLOAD ON (Areen, 18 Dec): the part's reading ending may wake Opus (engineer_chat.wake_reading) - a
@@ -123,20 +132,32 @@ function wokeOpus(sessionId, was, now) {
   if (!key || _keysSeen.has(key)) return;
   keyTurn(newTurn(sessionId, { unasked: true }), key);
 }
-/** THE CARD'S REPAIR CHOICE, saved at once ("direct" | "repair"): one save after another, and a press waits for the
- *  last. Resolves to "" when saved, else the one plain line that says why not (the card as it is now is drawn). */
-export function chooseRepair(choice) {
+/** THE CARD'S SAVE (Areen, 21 Dec: "Save, then Proceed"): the user's edits on the card, written as the same card's
+ *  next revision - the repair pick first when it changed (its own route), then the form's ops (application/card_form).
+ *  Nothing goes into the chat and nothing starts. One save after another, and a press waits for the last. Resolves to
+ *  {ok, line, rows}: `rows` [{op, id, why}] are the values that can't work, each said on its own row; `line` the one
+ *  plain line when the Save was not taken. The card as the server has it after is drawn either way. */
+export function saveCardEdits({ repair = null, ops = [] } = {}) {
   const sessionId = getState.sessionId();
   const save = async () => {
-    const card = _card;
-    if (!sessionId || !card) return "Nothing is waiting for Proceed.";
+    if (!sessionId || !_card) return { ok: false, line: "Nothing is waiting for Proceed.", rows: [] };
     try {
-      const d = await setCardRepair(sessionId, card.id, card.revision, choice);
-      if (getState.sessionId() === sessionId) noteCard(d.card || null);
-      return "";
+      if (repair && _card.repair && repair !== _card.repair.choice) {
+        const d = await setCardRepair(sessionId, _card.id, _card.revision, repair);
+        if (getState.sessionId() === sessionId) noteCard(d.card || null);
+      }
+      if (ops.length && _card) {
+        const d = await saveCard(sessionId, _card.id, _card.revision, ops);
+        if (getState.sessionId() === sessionId) noteCard(d.card || null);
+        // (what the Save changed of the part itself is drawn on it)
+        if (ops.some((o) => String(o.key || "").startsWith("part."))) followCheckAfterWords(sessionId);
+      }
+      return { ok: true, line: "", rows: [] };
     } catch (e) {
       if (e && "card" in e) noteCard(e.card); else await refreshCard(sessionId);
-      return (e && e.status !== 401 && e.message) || "That did not save. Pick again.";
+      const rows = (e && Array.isArray(e.rows)) ? e.rows : [];
+      if (!_card && e && e.message) sayUnder("chat", e.message);      // (the slot that would say it is gone)
+      return { ok: false, rows, line: rows.length ? "" : (e && e.status !== 401 && e.message) || "That did not save. Save again." };
     }
   };
   const mine = (_saving || Promise.resolve()).then(save, save);
@@ -149,7 +170,7 @@ let _pressing = false;
  *  screen, so one that changed meanwhile is refused and shown as it is now. `of`: the card the button stands on
  *  ({study} | {version} | {}), never another one's. `tell(line)`: where a press that started nothing says why (the
  *  slot's card itself), else the line under the chat box (the box's own notice, never drawn as Opus speaking). A
- *  repair pick still being saved goes first. Resolves to whether it started. The approved card goes into the
+ *  Save still on its way goes first. Resolves to whether it started. The approved card goes into the
  *  conversation as the record (it stands for the press: no "Proceed" line is said). */
 export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)) {
   const sessionId = getState.sessionId();
@@ -167,9 +188,11 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
     }
     // a change on the part's panel still on its way goes first: what starts is what is on screen
     await flushIntake();
-    const d = await approveCard(sessionId, card.id, card.revision);
+    const d = await approveCard(sessionId, card.id, card.revision, !!card.note);
     sayUnder("chat", "");
     noteCard(d.card);
+    // (the part's list of builds is read again at once: the new one is in the tree while it runs)
+    window.dispatchEvent(new CustomEvent("hexera:run-started", { detail: { sessionId } }));
     if (d.change_of && d.job_id) {
       if (d.reply) deps.chat("assistant", d.reply);
       deps.onChangeStarted(d.change_of, d.job_id, { sessionId });
@@ -183,6 +206,36 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
   } finally { _pressing = false; }
 }
 
+/** CHANGE IT FOR THE NEXT RUN (a started card whose run is over): the same plan waits again above the box, and the part
+ *  opens with its openings, both changed as before the first run. Nothing starts. */
+export async function changeForNext() {
+  const sessionId = getState.sessionId(), card = _card;
+  if (!sessionId || !card || !card.can_change) return;
+  try {
+    const d = await changeCard(sessionId, card.id, card.revision);
+    if (getState.sessionId() !== sessionId) return;
+    sayUnder("chat", "");
+    noteCard(d.card || null);
+    partBack();
+  } catch (e) {
+    if (e && "card" in e) noteCard(e.card); else await refreshCard(sessionId);
+    if (!e || e.status !== 401) sayUnder("chat", (e && e.message) || "That did not open. Press Change again.");
+  }
+}
+/** Whether the part of the plan that waits is off the screen while a run's mesh has its place. */
+export function partAway() {
+  const box = intakeBox();
+  return getState.opus() && !!getState.jobId() && !(box && !box.hidden);
+}
+/** THE PART BACK ON SCREEN beside the plan that waits, in the mesh's place (the mesh is a click away in the builds). */
+export function partBack() {
+  const sessionId = getState.sessionId(), box = intakeBox();
+  if (!sessionId) return;
+  if (!box) { reopenStage(sessionId); return; }
+  for (const v of box.parentElement.querySelectorAll(":scope > .viewer")) v.hidden = v !== box;
+  window.dispatchEvent(new Event("resize"));
+}
+
 /** A PAGE WITH NO PART YET: the box is open from the start. What is typed waits for the part (holdWords). */
 export function openForPart() {
   $("chat-input").disabled = false;
@@ -194,6 +247,7 @@ export function enableInput() {
   const i = $("chat-input");
   i.disabled = false;
   i.placeholder = messagePrompt();
+  followAttachTip();
   $("send-btn").disabled = false;
   i.focus();
   syncSend();
@@ -325,7 +379,7 @@ function uploadSays(words) {
   else deps.notice.show(words, "info", { sticky: true });
 }
 
-let _uploading = false;
+let _up = null;      // the upload on its way: its AbortController
 
 async function upload(file, many) {
   // A FINISHED CONVERSATION'S NEXT PART: dropped on the page, it starts as New run starts one
@@ -338,16 +392,35 @@ async function upload(file, many) {
     return;
   }
   // one part at a time: a second file while the first is on its way is not taken (the view says what is going up)
-  if (_uploading) return;
-  _uploading = true;
-  try { await uploadPart(file, many); } finally { _uploading = false; }
+  if (_up) return;
+  const up = _up = new AbortController();
+  try { await uploadPart(file, many, up.signal); } finally { if (_up === up) _up = null; }
 }
 
-async function uploadPart(file, many) {
+/** STOP (Areen, 22 Dec): the user quits the upload or the reading at any moment. An upload on its way: the page is free for
+ *  another file at once. A part being read: its work ends on the server, then the page is a new part's. */
+async function quitReading() {
+  const sid = getState.sessionId();
+  if (sid) {
+    await stopReading(sid);
+    location.assign(newPartPage());
+    return;
+  }
+  if (!_up) return;
+  _up.abort(); _up = null;
+  $("step-file-input").value = "";      // (the same file can be picked again)
+  _reading = null; noteCard(null);
+  const lbl = $("file-label");
+  lbl.textContent = ""; lbl.title = ""; lbl.className = "";
+  if (startOn()) startAsks(); else deps.notice.clear?.();
+}
+
+async function uploadPart(file, many, signal) {
   // Advisory only - the SERVER validates every upload. When capability data cannot be fetched
   // the file is offered anyway and refused server-side if unsupported, so a degraded fetch
   // never becomes the security boundary.
   const intake = await loadIntakeFormats();
+  if (signal.aborted) return;
   const bad = (many || [file]).find((f) => !isOfferable(f.name, intake));
   if (bad) file = bad;
   if (many && !bad && many.reduce((n, f) => n + f.size, 0) > ASSEMBLY_UPLOAD_MAX_BYTES) {
@@ -367,12 +440,13 @@ async function uploadPart(file, many) {
   const lbl = $("file-label");
   uploadSays("Uploading…");
   // THE PART IS BEING READ from this moment: the slot above the chat box says so until the server says how it went
-  _reading = { state: "running", why: "", seconds: 0 };
+  _reading = { state: "running", why: "", seconds: 0, uploading: true };
   noteCard(null);
   lbl.textContent = lbl.title = many ? `${many.length} files (one assembly)` : file.name;
   // A large file travels straight to storage and can take minutes, so the view counts it up,
   // then says what happens while the server reads it back.
   const progress = (p) => {
+    if (signal.aborted) return;
     if (p.phase === "sending" && p.total) {
       uploadSays("Uploading… " + Math.min(99, Math.floor((100 * p.sent) / p.total)) + "%");
     } else if (p.phase === "checking") {
@@ -380,9 +454,12 @@ async function uploadPart(file, many) {
     }
   };
   try {
-    const d = many ? await uploadAssembly(many) : await uploadGeometry(file, { onProgress: progress });
+    const d = many ? await uploadAssembly(many) : await uploadGeometry(file, { onProgress: progress, signal });
+    // stopped while the server was taking it in: that part is not read, and the page is not its page
+    if (signal.aborted) { stopReading(d.session_id).catch(() => {}); return; }
     setState.sessionId(d.session_id);
     deps.sessionStarted(d.session_id);
+    if (_reading) _reading = { ..._reading, uploading: false };
     refreshCard(d.session_id);
     lbl.textContent = lbl.title = d.step_filename; lbl.className = "ready";
     // The geometry a session was opened on is FINAL: the intake conversation, the admission
@@ -398,6 +475,7 @@ async function uploadPart(file, many) {
     else if (d.intake_greeting) deps.chat("assistant", d.intake_greeting);
     watchGeometryCheck(d.session_id);
   } catch (e) {
+    if (signal.aborted) return;
     _reading = null; noteCard(null);
     lbl.textContent = ""; lbl.title = ""; lbl.className = "";
     if (e.status === 401) startAsks(); else refuse("Upload failed: " + e.message);
@@ -699,10 +777,13 @@ export function holdPush(sessionId, on) { if (sessionId && on) ensurePush(sessio
 /* STOP: the turn Opus is writing stops; what it wrote stays, marked "Stopped" (its stopped push and reply) */
 async function stopTurn() {
   const sessionId = getState.sessionId();
-  if (!sessionId || _stopping || !turnGoing()) return;
+  if (!sessionId || _stopping || !turnGoing() || !getState.opus()) return;
   _stopping = running() || going()[0];
   syncSend();
-  try { await stopTalk(sessionId); } catch (e) {
+  try {
+    await stopTalk(sessionId);
+    _cardOwed = true;            // (the card says it may not have that message: it is read again as the turn ends)
+  } catch (e) {
     _stopping = null;
     if (!e || e.status !== 401) sayUnder("chat", (e && e.message) || "Opus could not be stopped just now. Press Stop again.");
   }
@@ -851,7 +932,7 @@ async function watchCheck(sessionId) {
       offerChoices(next.choices);
       if (next.card !== undefined) noteCard(next.card); else refreshCard(sessionId);
       deps.brief(next.brief);
-      // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37): the flow conditions the plan assumed, asked under the card
+      // ONE MORE MESSAGE AFTER THE REPLY (`then`): the kept plan step's count line, its own message after the card
       if (next.then && next.then.reply) {
         deps.chat("assistant", next.then.reply); offerChoices(next.then.choices); }
       // NOTE-19: the reply comes later, with the card's poll of the reading - the mark waits where it will be
@@ -1059,7 +1140,8 @@ async function send() {
 export function syncSend() {
   const btn = $("send-btn"), inp = $("chat-input");
   if (!btn || !inp) return;
-  const stop = turnGoing();
+  // (Stop is Opus's: on a kept route - a shell, a thermal model - nothing of Opus's runs, so Send never becomes Stop)
+  const stop = turnGoing() && getState.opus();
   btn.classList.toggle("is-stop", stop);
   btn.textContent = stop ? (_stopping ? "Stopping…" : "Stop") : "Send";
   if (stop) { btn.setAttribute("aria-label", "Stop Opus"); btn.disabled = !!_stopping; return; }
@@ -1120,7 +1202,7 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
       if (!startsRun(d) && !d.reply_later) deps.chat("assistant", d.reply);
       offerChoices(d.choices);
       noteCard(d.card);
-      // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37, an older route): the flow conditions the plan assumed
+      // ONE MORE MESSAGE AFTER THE REPLY (`then`, an older route): the plan step's count line, after the card
       if (d.then && d.then.reply) { deps.chat("assistant", d.then.reply); offerChoices(d.then.choices); }
       if (d.reply_later) deps.replyLater(deps.pending());
     }
@@ -1275,7 +1357,9 @@ export function mountComposer() {
   // THE CHAT FOR THE WORKSPACE PACKAGES (workspace/registry.chat): their sends go the one way a typed message goes
   wsReg._bindChat({
     press: (of, tell) => pressCard(of || {}, tell || undefined),
-    repair: (choice) => chooseRepair(choice),
+    save: (edits) => saveCardEdits(edits),
+    change: () => changeForNext(),
+    part: { away: () => partAway(), show: () => partBack() },
     card: () => ({ card: _card, part_reading: _reading }),
     controlsHost,
   });
@@ -1288,6 +1372,7 @@ export function mountComposer() {
   // (and before there is a part, it is the part: whatever kind it is, the server's list says if it opens)
   onPartFiles((files) => { if (!noPart()) return newPartFrom(files); uploadFiles(files); return true; });
   onPickPart(pickPart);
+  onStopReading(quitReading);
   watch("sessionId", clipSays);
   watch("sessionId", followOwner);
   takeNextPart();

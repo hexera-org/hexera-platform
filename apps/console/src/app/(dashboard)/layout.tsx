@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import { APPEARANCE_SCRIPT } from "@/app/_components/appearance-script";
 import { SIGN_IN_GATE } from "@/app/_components/sign-in-gate";
 import { SignOutButton } from "@/app/_components/auth-buttons";
 import { DashboardStyles } from "@/app/_components/legacy-styles";
@@ -30,14 +29,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   // read side by side; the credits fail soft to their own row. The recent projects are read by the sidebar's own
   // list on the client (static/js/projects/elements.js), so a waking API never holds the page.
   const [credits, jar] = await Promise.all([
-    consoleFetch<CreditBalance>("credits", ownerId),
+    consoleFetch<CreditBalance>("credits", session),
     cookies(),
   ]);
 
   return (
     <>
-      {/* the saved Settings (Dark / Light, the viewport) on <html> before the shell paints */}
-      <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} id="hexera-appearance" />
       <DashboardStyles />
       <ConsoleModules />
       <Shell initialHidden={sidebarHidden(jar.get(SIDEBAR_COOKIE)?.value)}>

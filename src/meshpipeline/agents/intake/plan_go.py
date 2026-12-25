@@ -80,10 +80,10 @@ def _block_labels() -> str:
             "engine\", \"can you do 1 mm?\", \"what happens if I use 2 mm?\", \"would hex be better here?\").\n"
             "requirement - they ask FOR something about the mesh, a thing to set (\"go finer on the bore\", "
             "\"proceed with 2 mm\", \"1 mm on the bore please\", \"use hex\"). Asking what something will be, whether "
-            "a value is a good idea, or whether we can do it, is a question, not a requirement.\n"
+            "a value is a good idea, or whether it can be done, is a question, not a requirement.\n"
             "chat - small talk or anything not about this mesh: thanks, a greeting, a joke, \"lol\", \"who are "
             "you\", \"what's the weather\".\n"
-            "other - anything else, or you are not sure. A plain \"ok\" or \"yes\" that answers a question we asked "
+            "other - anything else, or you are not sure. A plain \"ok\" or \"yes\" that answers a question the app asked "
             "that was not about starting is other.\n")
 
 
@@ -107,7 +107,7 @@ def compose_system() -> str:
 
 def messages_for(text: str, last_line: str, recent: list[dict] | None = None) -> list[dict]:
     """`recent`: the conversation's last few lines (CHAT-llm2: intent is read with the conversation in view)."""
-    body = {"assistant_last_line": str(last_line or "")[-600:], "user_message": str(text or "")}
+    body: dict[str, object] = {"assistant_last_line": str(last_line or "")[-600:], "user_message": str(text or "")}
     if recent:
         body = {"conversation_before": [{"role": str(m.get("role") or ""), "said": str(m.get("content") or "")[:300]}
                                         for m in recent[-6:] if isinstance(m, dict)], **body}

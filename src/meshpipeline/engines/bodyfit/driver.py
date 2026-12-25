@@ -137,17 +137,14 @@ def ground_of(tris, state, flow_ax: int) -> dict | None:
     the floor, a little into one that curls down onto it (MIN_/MAX_PENETRATION_SHARE of its height, to
     MIN_CONTACT_ANGLE_DEG). None when no ground was declared."""
     from meshpipeline.engines.ground_contact import measure_contact
-    from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, to_up_frame, up_word
+    from meshpipeline.engines.ground_plane import floor_of, ground_patch_name, into_the_ground, to_up_frame
     name = ground_patch_name((state or {}).get("intake_patches") or [])
     if not name:
         return None
     floor = floor_of((state or {}).get("up_axis"))
     axis, side = int(floor[0]), str(floor[1])
-    if int(flow_ax) == axis:
-        letter = "xyz"[axis]
-        raise GroundUnusable(
-            f"The ground '{name}' lies under the body, across {letter} (up is {up_word(floor)}), but the flow was "
-            f"declared along {letter} - into the ground, so no box can be laid with that ground under the body.")
+    if why := into_the_ground(name, floor, int(flow_ax)):
+        raise GroundUnusable(why)
     c = measure_contact(to_up_frame(tris, floor))
     return {"name": name, "axis": axis, "side": side,
             "at_m": float(c.floor_z) if side == "min" else -float(c.floor_z),
@@ -266,12 +263,9 @@ def plan_case(ws: Path, state, *, wrap_reason: str = "") -> dict | None:
             **_box_fields(state.get("intake_patches") or [], ground),
             # LAD-cfd-30: whether the run may wrap the file when it is not one clean closed solid
             "wrap": {"allowed": may_wrap(state), **({"reason": wrap_reason} if wrap_reason else {}),
-                     # LAD-cfd-30: the wrap stage keeps to the setting's cap (BODYFIT_WRAPPED_ATTEMPT_MAX_S) unless the
-                     # engineer set its own time allowance (hexcore.plan_overrides "time_allowance": attempt_lifted)
                      "attempt_max_s": int(polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S),
                      # a bare round past the cells a job builds without asking never replaces a sound round
-                     "cell_ceiling": int(polcfg.CELL_BUILD_WITHOUT_ASKING),
-                     "attempt_lifted": ""}}
+                     "cell_ceiling": int(polcfg.CELL_BUILD_WITHOUT_ASKING)}}
     (ws / "geom_box.json").write_text(json.dumps({"domain_min": list(dmin), "domain_max": list(dmax)}))
     _review_stl(ws, tris, names["wall_name"], names["far_name"], dmin, dmax, ground)
     return P.write_spec(ws, plan)

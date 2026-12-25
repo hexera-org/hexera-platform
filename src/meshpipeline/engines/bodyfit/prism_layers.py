@@ -923,12 +923,21 @@ def lower_at(stack: LayerStack, points, rec: dict | None = None) -> int:
     nodes = nodes[stack.s[nodes] > 0]
     if not len(nodes):
         return 0
+    set_scale(stack, nodes, stack.s[nodes] * UNTANGLE_CUT)
+    if rec is not None:
+        rec["lowered_at_points_nodes"] = int(rec.get("lowered_at_points_nodes", 0)) + int(len(nodes))
+    return int(len(nodes))
+
+
+def set_scale(stack: LayerStack, nodes, to) -> None:
+    """These columns' heights set (`to`, shares of the stack), one under MIN_SCALE left with no layers, and the
+    neighbours tapered to them by the builder's own rules."""
     V, T = stack.V, stack.T
     E = stack.ratio_edges if stack.ratio_edges is not None else _edges(T)
     total = float(stack.H[-1])
     ds = (SLOPE_MAX * np.linalg.norm(V[E[:, 1]] - V[E[:, 0]], axis=1) / total) if total > 0 and SLOPE_MAX else None
     ms = MIN_SCALE * float(stack.H[1]) / max(total, 1e-300) if stack.stepped else MIN_SCALE
-    stack.s[nodes] *= UNTANGLE_CUT
+    stack.s[nodes] = to
     stack.s[stack.s < ms] = 0.0
     stack.s = _ratio_limit(stack.s, E, ds, stack.stepped)
     stack.s[stack.s < ms] = 0.0
@@ -939,9 +948,6 @@ def lower_at(stack: LayerStack, points, rec: dict | None = None) -> int:
     used = np.zeros(len(V), bool)
     used[T[stack.layered].ravel()] = True
     stack.s = np.where(used, stack.s, 0.0)
-    if rec is not None:
-        rec["lowered_at_points_nodes"] = int(rec.get("lowered_at_points_nodes", 0)) + int(len(nodes))
-    return int(len(nodes))
 
 
 def _owners_of_filler(stack: LayerStack) -> np.ndarray:
@@ -1283,6 +1289,7 @@ def _shape_heights(V, T, D, s, H, E, rec, ds=None, table=None, stepped: bool = F
         rec["nodes_flat_top_fanned"] = int(grown.sum())
         rec["convex_rule"] = RULE_CONVEX
         flat = np.maximum(flat, np.minimum(1.0, fan))
+    rec["nodes_on_the_wall"], rec["flat_top"] = int(live0.sum()), FLAT_TOP
     rec["nodes_lowered_flat_top"] = int((flat < s - 1e-12).sum())
     s = _ratio_limit(np.minimum(s, flat), E, ds, stepped)
     s = _floor_shape(s, live0, ms, plain)
@@ -1341,7 +1348,7 @@ def _fan_local_undo(stack: LayerStack, s_plain: np.ndarray, E, ds, ms: float, ca
     bad = ang > FAN_FACE_MAX
     first = left = int(bad.sum())
     for _ in range(FAN_UNDO_PASSES):
-        if not left:
+        if not left or who is None:              # (who is None only with no layered cell: nothing is past)
             break
         nodes = np.unique(who[bad].ravel())
         nodes = nodes[stack.s[nodes] > s_plain[nodes] + 1e-12]

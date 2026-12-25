@@ -8,6 +8,24 @@ import pytest
 
 SRC = Path(__file__).resolve().parents[3] / "src" / "meshpipeline"
 
+#: TEMPORARY, AND MAY ONLY SHRINK: the engines/ -> application/ edges that already existed, allowed by
+#: the owner on 2026-12-22 so the type-error recovery could unblock main for the Stripe release. Each is a
+#: deferred import inside a function body, which is the SAME edge as a top-level one - the lazy form hides
+#: it from the eye, not from the architecture. Nine of them want one module, application.mark_asks, so that
+#: module is most of the real fix. Issue #661 holds the plan and this list is done when it is empty.
+#: An entry that no longer occurs FAILS below: a licence nobody uses is a licence to reintroduce the edge.
+ALLOWED_ENGINE_TO_APPLICATION = {
+    ("cfd_engineer.py", "meshpipeline.application.card_form"),
+    ("cfd_requirements.py", "meshpipeline.application"),
+    ("fea_driver.py", "meshpipeline.application"),
+    ("fea_engineer.py", "meshpipeline.application"),
+    ("gmsh/fea_mark_quality.py", "meshpipeline.application.mark_asks"),
+    ("mark_rework.py", "meshpipeline.application.mark_asks"),
+    ("mesh_requirements.py", "meshpipeline.application.mark_asks"),
+    ("shell_mark.py", "meshpipeline.application"),
+    ("shell_mark.py", "meshpipeline.application.mark_asks"),
+}
+
 #: layer -> layers it may NOT import
 FORBIDDEN = {
     "engines": ("application",),
@@ -35,14 +53,26 @@ def _modules(layer: str):
 
 @pytest.mark.parametrize("layer", sorted(FORBIDDEN))
 def test_a_layer_never_imports_the_layers_above_it(layer):
-    violations = []
+    violations, allowed_seen = [], set()
     for path in _modules(layer):
+        within = str(path.relative_to(SRC / layer))
         for mod in _imports(path):
             for banned in FORBIDDEN[layer]:
                 if mod == f"meshpipeline.{banned}" or mod.startswith(f"meshpipeline.{banned}."):
+                    if layer == "engines" and (within, mod) in ALLOWED_ENGINE_TO_APPLICATION:
+                        allowed_seen.add((within, mod))
+                        continue
                     violations.append(f"{path.relative_to(SRC)} -> {mod}")
     assert not violations, (
-        f"{layer}/ imports a layer it must not depend on:\n  " + "\n  ".join(violations))
+        f"{layer}/ imports a layer it must not depend on:\n  " + "\n  ".join(violations)
+        + ("\n\n  These are NOT on the #661 allow-list. Depend downwards instead; the list is closed."
+           if layer == "engines" else ""))
+    if layer == "engines":
+        gone = sorted(ALLOWED_ENGINE_TO_APPLICATION - allowed_seen)
+        assert not gone, (
+            "these engines/ -> application/ edges are gone, so their #661 allow-list entries must go too "
+            "(an unused licence is a licence to reintroduce the edge):\n  "
+            + "\n  ".join(f"{f} -> {m}" for f, m in gone))
 
 
 def test_the_registry_direction_still_runs_application_to_engine():
@@ -56,6 +86,10 @@ def test_the_registry_direction_still_runs_application_to_engine():
 def test_no_circular_import_workaround_was_introduced():
     offenders = []
     for path in _modules("engines"):
+        # The same #661 exception applies here: this check and the one above see the one edge from two
+        # sides, so a file allowed there cannot be an offender here.
+        if any(f == str(path.relative_to(SRC / "engines")) for f, _ in ALLOWED_ENGINE_TO_APPLICATION):
+            continue
         src = path.read_text(encoding="utf-8", errors="replace")
         for i, line in enumerate(src.splitlines(), 1):
             if line.strip().startswith(("from meshpipeline.application", "import meshpipeline.application")):

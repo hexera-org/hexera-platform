@@ -15,6 +15,8 @@ import json
 import logging
 from types import SimpleNamespace
 
+import pytest
+
 import meshpipeline.agents.builder.settings as bcfg
 from meshpipeline.contracts.failure_cause import FailureCause
 from meshpipeline.pipeline import graph as G
@@ -253,7 +255,9 @@ def test_an_admission_refusal_on_a_typed_engine_opus_has_no_route_for_is_said_ne
     out = asyncio.run(GA._refuse(st, "j", "gmsh", [rejection], analysis=None))
     assert said == [GA.typed_no_route_line("gmsh", rejection.message)]
     # pipeline R4: the mesher asked for, that Opus neither built nor reviewed, and no rule's offer of other engines
-    assert "Nothing was built" in said[0] and "You asked for the gmsh mesher" in said[0]
+    assert "Nothing was built" in said[0] and "You asked for a tetrahedral or shell mesh, and" in said[0]
+    # the mesher by what it builds, never its catalog key (a tool name on screen: WORD-tmp9, wave 12 B)
+    assert "gmsh" not in said[0].lower()
     assert "did not build or review" in said[0] and "no other mesher was tried" in said[0]
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1      # no ladder will move it: told, not waited on
     # the same refusal on a measured surface: one line, the same words, never "could not take this surface"
@@ -308,3 +312,18 @@ def test_opus_s_earlier_mesh_is_said_as_opus_s_never_as_a_try_that_would_not_hav
     assert "same settings" not in why
     assert said and said[0].startswith(G.opus_earlier_mesh_line(st, kept[0]))
     assert out["openfoam_workspace"] == ws and out["executor_success"] is True
+
+
+@pytest.mark.parametrize("typed", [True, False])
+@pytest.mark.parametrize("engine", ["gmsh", "cfmesh", "snappy", "netgen", "vmtk", "bodyfit"])
+def test_the_no_route_line_names_no_tool(engine, typed):
+    """Wave 12 B (pipeline_runtime D3): the line said on Opus's run for an engine with no Opus route names the mesher
+    by what it builds, never by its catalog key (contracts/display_names.TOOL_NAMES)."""
+    import re
+
+    from meshpipeline.contracts import display_names as DN
+    from meshpipeline.pipeline import geometry_admission as GA
+    tool = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(t) for t in DN.TOOL_NAMES) + r")(?![\w-])", re.I)
+    line = GA.typed_no_route_line(engine, "The surface crosses itself.", typed=typed)
+    assert not tool.search(line), line
+    assert GA._engine_label(engine) in line

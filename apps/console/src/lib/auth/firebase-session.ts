@@ -1,3 +1,5 @@
+import { endUserAddress } from "./client-ip";
+
 type ConsoleAuthEnv = Record<string, string | undefined>;
 
 export type ConsoleUser = {
@@ -20,6 +22,7 @@ export class SignupDisabled extends Error {
 export async function authorizeFirebaseSession(
   credentials: Partial<Record<"idToken" | "organizationName", unknown>>,
   env: ConsoleAuthEnv = process.env,
+  request?: Request | null,
 ): Promise<ConsoleUser | null> {
   const idToken = credentials.idToken;
   if (typeof idToken !== "string" || !idToken) {
@@ -38,6 +41,12 @@ export async function authorizeFirebaseSession(
   const headers = new Headers({ "content-type": "application/json" });
   if (env.MESH_API_KEY) {
     headers.set("x-api-key", env.MESH_API_KEY);
+    // The API limits sign-in per person, and it can only see this server's address: forward the
+    // caller's. Sent only with the service key, which is what the API requires to believe it.
+    const address = endUserAddress(request);
+    if (address) {
+      headers.set("x-hexera-client-ip", address);
+    }
   }
 
   const response = await fetch(new URL("/auth/session", normalizedBaseUrl(baseUrl)), {

@@ -29,7 +29,6 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-RULE = "CHAT-llm13"
 VERSION = 2          # CHAT-N6: hidden CAD edges left out, no edge claims without a measure
 #: the window round a place with no size of its own: this many times the element size there, within the bounds below
 WINDOW_ELEMENTS = 10.0
@@ -231,7 +230,8 @@ async def look(job_id: str, session_id: str, owner_id: str, index: Mapping | Non
             except Exception:  # noqa: BLE001 - not looked at yet
                 pass
         if reader is None:
-            from meshpipeline.application.run_context import _read as reader
+            from meshpipeline.application.run_context import _read
+            reader = _read
         _job, viewer = await reader(str(job_id))
         surface = (viewer or {}).get("surface") if isinstance(viewer, Mapping) else None
         if not isinstance(surface, Mapping):
@@ -257,7 +257,7 @@ async def look(job_id: str, session_id: str, owner_id: str, index: Mapping | Non
             return {"not_held": "no element of the delivered mesh lies at that place to picture"}
         png, drawn = got
         facts = json.dumps({"at_mm": place["at_mm"], "numbers_there": found}, ensure_ascii=False, default=str)[:6000]
-        messages = [{"role": "system", "content": SYSTEM},
+        messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM},
                     {"role": "user", "content": [
                         {"type": "text", "text": "Measured at this place on the delivered mesh:\n" + facts},
                         {"type": "image_url", "image_url": {"url": "data:image/png;base64,"
@@ -287,4 +287,4 @@ async def look(job_id: str, session_id: str, owner_id: str, index: Mapping | Non
         return {"not_held": "the close-up could not be made: answer from the numbers"}
 
 
-__all__ = ["HOW", "RULE", "TOOL", "look", "place_of"]
+__all__ = ["HOW", "TOOL", "look", "place_of"]

@@ -33,7 +33,10 @@ Info    : Writing 'mesh.msh'...
 def test_each_gmsh_stage_line_is_read_and_its_closing_line_is_not():
     got = [ML.parse_line(ln).get("stage") for ln in GMSH_LOG.splitlines()]
     assert [g for g in got if g] == ["edges", "surface", "volume", "optimising", "curving", "writing"]
-    assert ML.parse_line("Info    : Done meshing 2D (Wall 4s, CPU 4s)") == {}
+    # gmsh's closing line is no stage: it carries the mesher's own time for the stage it closes (the canvas's steps)
+    assert ML.parse_line("Info    : Done meshing 2D (Wall 4s, CPU 4s)") == {"done": ("surface", 4.0)}
+    assert ML.parse_line("Info    : Done meshing order 2 (Wall 0.000547956s, CPU 0.000548s)") == {
+        "done": ("curving", 0.001)}
 
 
 def test_the_count_is_the_created_one_never_a_quality_bucket():
@@ -83,8 +86,10 @@ def test_the_reader_reports_stages_and_count_and_keeps_progress(tmp_path):
                 fh.write(ln)
             t += 1.0
             r.poll(t)
-    keys = [s["key"] for s in seen]
+    keys = [s["key"] for s in seen if "mesher_s" not in s]
     assert keys[:3] == ["edges", "surface", "volume"] and keys[-1] == "writing"
+    timed = [(s["key"], s["mesher_s"]) for s in seen if "mesher_s" in s]
+    assert all(isinstance(v, float) for _k, v in timed)
     counted = [s for s in seen if s.get("n")]
     assert counted and counted[0]["n"] == 844947 and counted[0]["unit"] == "elements"
     kept = ML.read_progress(tmp_path)

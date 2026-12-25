@@ -117,6 +117,7 @@ for pair in "deployment-id:DEPLOYMENT_ID" \
             "shell-ai-fix:SHELL_AI_FIX" \
             "shell-ai-fix-max-seconds:SHELL_AI_FIX_MAX_SECONDS" \
             "shell-ai-fix-max-calls:SHELL_AI_FIX_MAX_CALLS" \
+            "opus-pictures:OPUS_PICTURES" \
             "intake-provider:INTAKE_PROVIDER" \
             "intake-model:INTAKE_MODEL" \
             "intake-effort:INTAKE_EFFORT" \
@@ -187,7 +188,10 @@ for pair in "POSTGRES_PASSWORD:postgres-password-secret" \
             "MINIO_SECRET_KEY:minio-secret-key-secret" \
             "DEEPINFRA_API_KEY:deepinfra-api-key-secret" \
             "OPENAI_API_KEY:openai-api-key-secret" \
-            "ANTHROPIC_API_KEY:anthropic-api-key-secret"; do
+            "ANTHROPIC_API_KEY:anthropic-api-key-secret" \
+            "MESH_API_KEY:mesh-api-key-secret" \
+            "USER_TOKEN_SECRET:user-token-secret-secret" \
+            "REDIS_PASSWORD:redis-password-secret"; do
   var="${pair%%:*}"; key="${pair##*:}"
   name="$(md "${key}" || true)"
   [ -n "${name}" ] || continue          # a credential this deployment does not use
@@ -201,6 +205,31 @@ for pair in "POSTGRES_PASSWORD:postgres-password-secret" \
 done
 unset value
 set -x
+
+# REDIS IN-TRANSIT ENCRYPTION (pen test B-08). Only when the template says `redis-tls=true`: the
+# instance's server CA is fetched BY NAME like the credentials above, written where every container
+# can read it (a CA is public, the AUTH string above is not), and mounted read-only. The application
+# then dials rediss:// and verifies the server against it (settings/redis_connection.py). A template
+# without the key - every fleet before Redis TLS is turned on - mounts nothing and changes nothing.
+REDIS_CA_MOUNT=()
+if [ "$(md redis-tls || true)" = "true" ]; then
+  ca_name="$(md redis-tls-ca-secret || true)"
+  if [ -z "${ca_name}" ]; then
+    echo "FATAL: redis-tls=true but the template names no redis-tls-ca-secret - refusing to start a worker that cannot verify its broker" >&2
+    exit 1
+  fi
+  mkdir -p /etc/hexera/redis-ca
+  gcloud secrets versions access latest --secret="${ca_name}" --project="$(md_project)" \
+      > /etc/hexera/redis-ca/ca.pem \
+    || { echo "FATAL: cannot read the Redis server CA from secret ${ca_name}" >&2; exit 1; }
+  chmod 0755 /etc/hexera/redis-ca
+  chmod 0644 /etc/hexera/redis-ca/ca.pem
+  {
+    echo "REDIS_TLS=true"
+    echo "REDIS_TLS_CA_CERT_FILE=/etc/hexera/redis-ca/ca.pem"
+  } >> /etc/hexera/worker.env
+  REDIS_CA_MOUNT=(-v /etc/hexera/redis-ca:/etc/hexera/redis-ca:ro)
+fi
 
 # THE WORKER'S DIRECTORIES, owned by the user the image runs as. A bind mount keeps the host's
 # ownership, and docker creates a missing mount point as root - while the worker runs as the
@@ -247,6 +276,7 @@ docker rm -f hexera-worker >/dev/null 2>&1 || true
 docker run -d --name hexera-worker --restart always --stop-timeout "${WORKER_STOP_TIMEOUT}" --hostname "${WORKER_HOSTNAME}" \
   "${HEALTH_FLAGS[@]}" \
   --env-file /etc/hexera/worker.env \
+  ${REDIS_CA_MOUNT[@]+"${REDIS_CA_MOUNT[@]}"} \
   -v /var/lib/hexera/workspaces:/srv/workspaces \
   -v /var/lib/hexera/data:/srv/data \
   "${WORKER_IMAGE}" \
@@ -268,6 +298,7 @@ docker rm -f hexera-geometry-worker >/dev/null 2>&1 || true
 docker run -d --name hexera-geometry-worker --restart always --stop-timeout "${GEOMETRY_STOP_TIMEOUT}" --hostname "${WORKER_HOSTNAME}" \
   "${HEALTH_FLAGS[@]}" \
   --env-file /etc/hexera/worker.env \
+  ${REDIS_CA_MOUNT[@]+"${REDIS_CA_MOUNT[@]}"} \
   -v /var/lib/hexera/workspaces:/srv/workspaces \
   -v /var/lib/hexera/data:/srv/data \
   "${WORKER_IMAGE}" \
@@ -290,6 +321,7 @@ docker rm -f hexera-talk-worker >/dev/null 2>&1 || true
 docker run -d --name hexera-talk-worker --restart always --stop-timeout "${GEOMETRY_STOP_TIMEOUT}" --hostname "${WORKER_HOSTNAME}" \
   "${HEALTH_FLAGS[@]}" \
   --env-file /etc/hexera/worker.env \
+  ${REDIS_CA_MOUNT[@]+"${REDIS_CA_MOUNT[@]}"} \
   -v /var/lib/hexera/workspaces:/srv/workspaces \
   -v /var/lib/hexera/data:/srv/data \
   "${WORKER_IMAGE}" \
@@ -313,6 +345,7 @@ docker rm -f hexera-study-worker >/dev/null 2>&1 || true
 docker run -d --name hexera-study-worker --restart always --stop-timeout "${GEOMETRY_STOP_TIMEOUT}" --hostname "${WORKER_HOSTNAME}" \
   "${HEALTH_FLAGS[@]}" \
   --env-file /etc/hexera/worker.env \
+  ${REDIS_CA_MOUNT[@]+"${REDIS_CA_MOUNT[@]}"} \
   -v /var/lib/hexera/workspaces:/srv/workspaces \
   -v /var/lib/hexera/data:/srv/data \
   "${WORKER_IMAGE}" \

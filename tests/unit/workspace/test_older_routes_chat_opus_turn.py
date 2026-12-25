@@ -224,10 +224,13 @@ def test_every_turn_asked_marks_its_route_and_carries_what_the_app_did(monkeypat
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "_write_owed", lambda sid, row: None)
     monkeypatch.setattr(seam, "enqueue_engineer_talk", lambda **kw: sent.append(kw) or True)
-    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: None)
+    slots = []
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: slots.append(row))
     key = EC.ask(_session(), owner_id="alice", text="what is this?", told=chat.REOPENED_NOTE)
     assert key and sent[0]["key"] == key
-    assert marked == [EC.EARLY_FEA] and sent[0]["text"] == "what is this?\n\n" + chat.REOPENED_NOTE
+    # (what the app did rides in the turn's slot, told to Opus as a fact - never joined to the typed words: wave 12)
+    assert marked == [EC.EARLY_FEA] and sent[0]["text"] == "what is this?"
+    assert slots[0][EC.TOLD] == chat.REOPENED_NOTE
     # (at the plan step, or a run going: the plan route)
     EC.ask(_session(job_id=uuid.uuid4()), owner_id="alice", text="finer")
     assert marked[-1] is None and sent[-1]["text"] == "finer"

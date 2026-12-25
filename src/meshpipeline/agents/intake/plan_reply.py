@@ -1,8 +1,8 @@
 # Responsibility: The plan step's answer to a requirement or question on the kept routes (NOTE-19): the FACTS the
 #       checklist really produced for the message, handed to the one conversational reply writer
 #       (agents/intake/reply_writer.write), with the plain sentence (agents/intake/plan_talk.reply_for) as its fallback.
-# Owns: the facts, the plan-step prompt blocks (its own block registry), the plain fallback, the number and wording
-#       checks step_ack shares (_NUM, _RULE_ID, _BANNED, _FILLER, _numbers, MAX_CHARS, TIMEOUT_S).
+# Owns: the facts, the plan-step prompt blocks (its own block registry), the plain fallback, the wording checks
+#       step_ack shares (_RULE_ID, _BANNED, _FILLER), MAX_CHARS.
 # Boundaries: nothing here changes the plan or the notes. The reply's source is logged, never shown. Never runs on a
 #       part Opus owns (its callers sit below chat._opus_turn and geometry's _opus_reads).
 """PLAN-STEP REPLIES FROM THE FACTS (NOTE-19).
@@ -11,7 +11,8 @@ A requirement typed at the plan step of a kept route is answered from the FACTS:
 finer/coarser, limit), where (face labels, feature names), whether the place was the user's click or the system's
 guess, what was not used (a number only in a picture) and what could not be placed, and the plain sentence that says
 exactly that (plan_talk.reply_for). The reply writer (agents/intake/reply_writer.write) holds the reply to those facts;
-when it fails or is slower than `TIMEOUT_S` the plain sentence is said instead.
+when it fails or does not answer within its own time bound (reply_writer.TIMEOUT_S) the plain sentence is said
+instead.
 """
 from __future__ import annotations
 
@@ -30,8 +31,6 @@ RULE = "NOTE-19"
 
 #: the longest a reply may be, in characters (CHAT-new1: room for every ask of a message, three or four of them)
 MAX_CHARS = 400
-#: how long the model may take before the plain sentence is said
-TIMEOUT_S = 6.0
 #: where a reply came from (logged for debugging, never shown)
 SOURCE_MODEL, SOURCE_FALLBACK = "model", "fallback"
 
@@ -285,20 +284,14 @@ PLAN_REPLY_PROMPT_BLOCKS: tuple = (
 
 
 # #
-# the number and wording checks step_ack shares
+# the wording checks step_ack shares
 # #
 
-_NUM = re.compile(r"\d+(?:[.,]\d+)?")
 _RULE_ID = re.compile(r"\b[A-Z][A-Z0-9]+(?:-[A-Z0-9]+)*-\d+\b")
 _BANNED = re.compile(r"!|\bcertainly\b|\bas an ai\b|\bgreat question\b|[\U0001F300-\U0001FAFF☀-➿]", re.I)
 #: CHAT-new2: filler and the empty promise - never said in a reply to a mesh ask ("Noted. I'll keep 5 mm quads and two
 #: rows around every hole in mind", 3 Dec, then "no mesh setting of ours matches it" one line later)
 _FILLER = re.compile(r"\b(?:noted|got it|sounds good|in mind|bear (?:that|it) in mind)\b", re.I)
-
-
-def _numbers(text: str) -> set[str]:
-    return {n.replace(",", ".").rstrip("0").rstrip(".") if "." in n.replace(",", ".") else n
-            for n in _NUM.findall(str(text or ""))}
 
 
 #: one answer at a time per conversation (the send and the card's poll can both find a reply owed)
@@ -450,9 +443,12 @@ async def requirement_said(session: Any, note: Mapping, view: Mapping | None, *,
     if count_line and not any(i.get("status") in RW.SETS for i in did):
         # CHAT-llm12: nothing of this message is set by the card's account: no count is said as its doing
         count_line = ""
-    if count_line and await asyncio.to_thread(costing_not_the_plan, session, view):
-        # CHAT-N1: the costing is tetrahedral and the user's model makes hexahedra (or shells): never its count
-        count_line = ""
+    if count_line:
+        # (a separate bool, so mypy does not infer to_thread's result from count_line's str)
+        _not_the_plan: bool = await asyncio.to_thread(costing_not_the_plan, session, view)
+        if _not_the_plan:
+            # CHAT-N1: the costing is tetrahedral and the user's model makes hexahedra (or shells): never its count
+            count_line = ""
     if count_line:
         # CHAT-llm1: the count this message moved, when it has already landed, is said in the one reply - never as a
         # second message after it
@@ -868,5 +864,5 @@ async def answer_question(session: Any, view: Mapping | None, plan: Mapping | No
 
 
 __all__ = ["count_owed", "MAX_CHARS", "PLAN_REPLY_PROMPT_BLOCKS", "QUESTION_RULE",
-           "RULE", "SOURCE_FALLBACK", "SOURCE_MODEL", "TIMEOUT_S", "answer_plain",
+           "RULE", "SOURCE_FALLBACK", "SOURCE_MODEL", "answer_plain",
            "answer_question", "asked_not_set", "facts", "question_facts"]

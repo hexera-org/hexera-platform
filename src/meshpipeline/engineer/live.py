@@ -102,7 +102,10 @@ class LiveReply:
         self.lines: list[str] = []          # the turn's thinking lines, earlier calls' first
         self._call_lines: list[str] = []    # this call's
         self._pool: list[float] = []
-        self.text = ""
+        #: the reply words this call has streamed so far. NOT `text`: that is the Watcher method below,
+        #: and an attribute of the same name shadowed it - contracts/live_reply._hand("text") then called
+        #: a string, the TypeError was swallowed, and the watcher was dropped for the rest of the call.
+        self.reply_text = ""
         self.plan = ""
         #: the reply text each earlier call streamed (a reply sent back for a number, then written again)
         self.streamed: list[str] = []
@@ -123,8 +126,8 @@ class LiveReply:
             self.calls.pop()               # a retried attempt that produced nothing
         self.lines += self._call_lines
         self._call_lines = []
-        if self.text and (not self.streamed or self.streamed[-1] != self.text):
-            self.streamed.append(self.text)
+        if self.reply_text and (not self.streamed or self.streamed[-1] != self.reply_text):
+            self.streamed.append(self.reply_text)
         try:
             self._pool = [float(v) for v in self.allowed()]
         except Exception:      # noqa: BLE001 - no pool: no line with a number passes
@@ -161,7 +164,7 @@ class LiveReply:
         if isinstance(text, str) and text:
             if self.thought_s is None:
                 self.thought_s = round(self.clock() - self.t0, 1)
-            self.text = text
+            self.reply_text = text
         if isinstance(plan, str):
             self.plan = plan
         self._send()
@@ -172,8 +175,8 @@ class LiveReply:
     # ------------------------------------------------------------------------------------------- the pushes
     def payload(self) -> dict[str, Any]:
         out: dict[str, Any] = {"lines": (self.lines + self._call_lines)[-MAX_LINES:]}
-        if self.text:
-            out["text"] = self.text
+        if self.reply_text:
+            out["text"] = self.reply_text
         if self.plan:
             out["plan"] = self.plan
         if self.thought_s is not None:
@@ -198,7 +201,7 @@ class LiveReply:
         """Whether the page was shown reply words that are not the words kept (any call's): then it is told the reply
         was corrected. Spacing alone never counts."""
         same = " ".join(str(kept or "").split())
-        shown = [*self.streamed, *([self.text] if self.text else [])]
+        shown = [*self.streamed, *([self.reply_text] if self.reply_text else [])]
         return any(" ".join(s.split()) != same for s in shown)
 
     # ------------------------------------------------------------------------------------------- the clock
@@ -210,12 +213,14 @@ class LiveReply:
         for i, c in enumerate(self.calls):
             stop = c["end"] if c["end"] is not None else self.clock()
             first, words = c["first"], c["words"]
-            row = {"open_s": round(c["start"] - c["asked"], 2),
-                   "wait_s": round((first or stop) - c["start"], 2),
+            # (a call's start and asking time are always set when it is appended: `started`)
+            start, asked = c["start"] or 0.0, c["asked"] or 0.0
+            row = {"open_s": round(start - asked, 2),
+                   "wait_s": round((first or stop) - start, 2),
                    "think_s": round(((words or stop) - first) if first else 0.0, 2),
                    "write_s": round((stop - words) if words else 0.0, 2)}
             if i + 1 < len(self.calls):
-                row["tools_s"] = round(self.calls[i + 1]["start"] - stop, 2)
+                row["tools_s"] = round((self.calls[i + 1]["start"] or 0.0) - stop, 2)
             out.append(row)
         return out
 

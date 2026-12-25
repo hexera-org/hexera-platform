@@ -17,6 +17,8 @@ class GmshCfd(GmshFea):
 
     name = "gmsh_cfd"
     purpose = "cfd"
+    #: a route whose builds stop at a spot names its own (engineer/session.fix_spot): never the FEA route's
+    fixer: Any = None
 
     def defaults(self, scene) -> dict[str, Any]:
         raise NotImplementedError("each CFD route states its own defaults")

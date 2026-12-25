@@ -37,22 +37,33 @@ class PlanOverride:
 # reason PlanOverride's fields are all optional. That is why no tier restates rate_limit_per_minute
 # it does not mean to move.
 #
-# THE NUMBERS BELOW ARE PLACEHOLDERS AND ARE MEANT TO BE ARGUED WITH. They are internally
-# consistent - each tier is a strict superset of the one beneath it - but no pricing research
-# produced them, and `included_credits` in particular must be set against the measured cost of a
-# mesh job before anyone is charged. They live here, in configuration-shaped code, precisely so
-# that changing them is a one-line diff and not a migration.
+# `included_credits` IS NOW COSTED, the rest is still argued with. The allowances below come from
+# docs/pricing/subscription-cost-analysis.md, which prices a credit at $0.014 for an ordinary mesh,
+# $0.034 for a large FEA run and $0.128 for a CAD repair that spends its CRS model budget, and then
+# sizes each allowance so that an ordinary meshing month keeps an 80%+ margin while an all-repair
+# month's loss stays bounded by the allowance itself. The job and concurrency caps are unchanged and
+# are still placeholders.
+#
+# `included_credits` HERE AND THE PRICE IN scripts/stripe/pricing.env MOVE TOGETHER. This file sets
+# what a tier may CONSUME and that file sets what it COSTS; a tier whose halves disagree either
+# loses money or sells an allowance the credit gate refuses. Change both in one commit.
+#
+# WHY STARTER AND TEAM ARE SMALLER THAN THEY WERE. The old 1,000 and 10,000 were set before any
+# costing. At Team's $399 a 10,000-credit allowance is $0.040 a credit, which is under the $0.128 a
+# repair-heavy credit costs us by a factor of three - an unbounded loss on exactly the customer the
+# CAD repair work is meant to attract. 4,500 holds the margin until the repair surcharge that
+# analysis §4.1 describes lands in policy.py, after which these can grow again.
 PLANS: dict[str, PlanOverride] = {
     "starter": PlanOverride(
         max_jobs_per_owner=50,
         max_concurrent_jobs=3,
-        included_credits=1_000,
+        included_credits=1_500,
     ),
     "team": PlanOverride(
         max_jobs_per_owner=500,
         max_concurrent_jobs=10,
         rate_limit_per_minute=600,
-        included_credits=10_000,
+        included_credits=4_500,
     ),
     # ENTERPRISE IS NOT PURCHASABLE and has no price id on purpose: it is invoiced, not checked out.
     # settings/billing.py resolves no price for this name, so a checkout naming it is refused rather

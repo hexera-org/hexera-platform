@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from tests import settings_conformance as T
+from tests.unit.engines.stored_conditions import stored
 
 from meshpipeline.contracts import flow_conditions as FC
 from meshpipeline.engines import mesh_requirements as MR
@@ -287,11 +288,15 @@ def test_linear_row_on_the_delivered_mesh():
 
 def test_design_row_says_whose_once(tmp_path):
     from meshpipeline.contracts import mesh_design as md
-    from meshpipeline.contracts.user_notes import record_remark
+    from meshpipeline.contracts.user_notes import NOTES_FILE, record_remark
     record_remark(tmp_path, "From your settings: Element size 6 mm.", by="t1")
     record_remark(tmp_path, "Mesh made finer near the holes.", by="t2")
     got = list(md._notes_rows(tmp_path))
     text = " | ".join(str(r) for r in got)
+    # no notes given: the settings' own remark is said as it stands; the step's remark is never "From your notes"
+    assert "From your settings: Element size 6 mm." in text and "From your notes" not in text, text
+    (tmp_path / NOTES_FILE).write_text("finer near the holes\n")
+    text = " | ".join(str(r) for r in md._notes_rows(tmp_path))
     assert "From your notes: From your" not in text, text
     assert "From your notes: Mesh made finer" in text, text
 
@@ -532,13 +537,17 @@ def test_shell_size_on_narrow_flats_is_told_finer_than_asked_with_the_width():
     from meshpipeline.engines import shell_requirements as SR
 
     req = {"sizes": {"global_mm": 4.0}, "rows": [], "limits": []}
-    # a strip 120 x 12 mm in 3 mm squares, asked 4 mm: the flat is only 2 A / P = 10.9 mm across
-    strip = _grid_shell(nx=40, ny=4, h=3.0)
-    assert SR.flat_width(strip) == pytest.approx(2 * 120 * 12 / (2 * 120 + 2 * 12), rel=1e-6)
+    # a strip 120 x 6 mm in 3 mm squares, asked 4 mm: the flat is only 2 A / P = 5.7 mm across, one element is too wide
+    # there and two are finer
+    strip = _grid_shell(nx=40, ny=2, h=3.0)
+    assert SR.flat_width(strip) == pytest.approx(2 * 120 * 6 / (2 * 120 + 2 * 6), rel=1e-6)
     got = SR._size_row({"field": "global"}, "global", strip, {}, req)
     assert got["met"] is None and got["finer_than_asked"], got
     assert got["delivered"] == ("elements are about 3 mm, finer than the 4 mm asked: the flat areas are only about "
-                                "10.9 mm across, and a whole number of elements has to fit across each")
+                                "5.7 mm across, and a whole number of elements has to fit across each")
+    # ... 12 mm wide, three of 4 mm fit across it: that is not the reason given (nearly every element is at an edge)
+    three = SR._size_row({"field": "global"}, "global", _grid_shell(nx=40, ny=4, h=3.0), {}, req)
+    assert three["finer_than_asked"] and "whole number" not in three["delivered"], three
     # the same squares on a plate 120 mm across: the flats are wide, so 3 mm for 4 mm is a miss of ours - not met
     wide = SR._size_row({"field": "global"}, "global", _grid_shell(nx=40, ny=40, h=3.0), {}, req)
     assert wide["met"] is False and not wide.get("finer_than_asked")
@@ -901,7 +910,7 @@ def test_layer_count_row_says_where_measured_once_and_the_jump():
 
 
 _WATER_PIPE = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
-               + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
+               + stored("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
                + f" Openings: inlet (inlet, 50 mm across). {FC.ACCEPTED_LEAD} the fluid, its speed, the wall treatment.")
 _PIPE_PORTS = [{"name": "inlet", "type": "inlet", "diameter_mm": 50.0}, {"name": "outlet", "type": "outlet"}]
 

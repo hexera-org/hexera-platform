@@ -212,6 +212,13 @@ class _FakeSignal:
 
 _celery_mod  = types.ModuleType("celery")
 _celery_mod.Celery = _FakeCelery
+# (the worker side of "stop reading": adapters/pipeline_execution/stop_reading)
+_celery_worker = types.ModuleType("celery.worker")
+_celery_worker.state = types.ModuleType("celery.worker.state")
+_celery_worker.state.active_requests = set()
+_celery_worker.state.reserved_requests = set()
+_celery_worker.control = types.ModuleType("celery.worker.control")
+_celery_worker.control.control_command = lambda **_k: (lambda fn: fn)
 _celery_signals = types.ModuleType("celery.signals")
 _celery_signals.worker_process_init     = _FakeSignal()
 _celery_signals.setup_logging           = _FakeSignal()
@@ -233,6 +240,9 @@ _celery_bootsteps.StartStopStep = _FakeStartStopStep
 _celery_mod.bootsteps = _celery_bootsteps
 for _n, _m in [
     ("celery",            _celery_mod),
+    ("celery.worker",         _celery_worker),
+    ("celery.worker.state",   _celery_worker.state),
+    ("celery.worker.control", _celery_worker.control),
     ("celery.signals",    _celery_signals),
     ("celery.exceptions", _celery_exc),
     ("celery.bootsteps",  _celery_bootsteps),
@@ -287,10 +297,41 @@ def pytest_pyfunc_call(pyfuncitem):
 
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", pyfuncitem.nodeid],
                          cwd=str(pyfuncitem.config.rootpath), env={**os.environ, "SHMESH140_FRESH": "1"},
-                         capture_output=True, text=True, timeout=3600, check=False)
+                         capture_output=True, text=True, timeout=900, check=False)
+    # 900 s, not 3600: the job that contains this is capped at 55 minutes, so a child allowed an hour
+    # could never fail its own test - it could only consume the whole shard and report nothing. The
+    # longest healthy child in this family runs about 20 s, so fifteen minutes is a hang, not a slow run.
+    # The child's tail, not a sliver of it: at 3000 characters the pytest summary pushed the traceback out
+    # of the message, so a failure here said only THAT the child failed. That is what left the shell family
+    # unexplained from CI logs alone (SHMESH-140), and the evidence costs nothing but log lines.
     assert got.returncode == 0, ("run in a fresh process (this one cannot fork gmsh's quad mesher, SHMESH-140): "
-                                 + (got.stdout + got.stderr)[-3000:])
+                                 + (got.stdout + got.stderr)[-20000:])
     return True
+
+
+def _block_sigpipe() -> None:
+    """Block SIGPIPE for this process and everything it starts, so a write to a closed pipe fails with EPIPE -
+    a BrokenPipeError the code that wrote it can report - instead of killing the interpreter.
+
+    CPython installs SIG_IGN for SIGPIPE at start-up, which has the same effect, but a native library linked
+    into this tier can put the default disposition back with a plain signal() call: gmsh, OCC and VTK all
+    install handlers. In CI runs 51243068966 and 51250213419 shard 4/6 died at exactly the same point, 44%,
+    right after tests/unit/engines/test_snappy_flagged_faces.py, with "xargs: python3: terminated by signal
+    13" and no test summary at all - the shard was lost and no test was named. Re-asserting SIG_IGN before
+    each test did not help, because the reset happens inside the test that then dies.
+
+    A signal MASK cannot be undone by signal(): it lives in the thread, not in the disposition table, so this
+    holds whatever the native code does. The mask is inherited across fork and exec, so a child this tier
+    starts also gets EPIPE rather than death - which is what we want here (a test child that writes into a
+    closed pipe should fail its test), though it is why this belongs in the test harness and not in the
+    product."""
+    import signal
+
+    if hasattr(signal, "SIGPIPE") and hasattr(signal, "pthread_sigmask"):
+        signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGPIPE})
+
+
+_block_sigpipe()
 
 
 @_pytest.fixture(autouse=True)
@@ -375,6 +416,21 @@ def _review_renders_in_this_process():
         yield
     finally:
         render_child.ENABLED = before
+
+
+@_pytest.fixture(autouse=True)
+def _study_rounds_admitted():
+    """A study round passes the tenant's credit gate (application/study_service._admit), which reads the database. The
+    unit tier has none, so every round is admitted unless a test sets the `admit` port (or puts the real gate back) on
+    its own: tests/unit/workspace/test_study_round_credit_gate.py. Set and put back by hand, as above."""
+    from meshpipeline.application import study_service
+
+    before = study_service._admit_with_credits
+    study_service._admit_with_credits = lambda owner, org, builds: None
+    try:
+        yield
+    finally:
+        study_service._admit_with_credits = before
 
 
 @_pytest.fixture(autouse=True)
@@ -697,3 +753,145 @@ def real_export_check():
     return True
 
 
+@_pytest.fixture(autouse=True)
+def _no_wait_for_opus():
+    """A session asks an Opus that cannot be reached again after a wait (engineer/session.REACH_AGAIN_S); a recorded one
+    is asked again at once. (Set by hand: `monkeypatch` asked for here is undone after a test's own fixtures.)"""
+    session = sys.modules.get("meshpipeline.engineer.session")
+    if session is None:
+        yield
+        return
+    was, session.REACH_AGAIN_S = session.REACH_AGAIN_S, (0.0,) * len(session.REACH_AGAIN_S)
+    yield
+    session.REACH_AGAIN_S = was
+
+
+# --------------------------------------------------------------------------- the composed ports go back
+#
+# runtime/composition.install_adapters() binds the PRODUCTION adapters into some forty process-wide ports: the real
+# model router behind the decision cache, Redis-backed model admission, inference telemetry, the Cloud Run mesh
+# executor, the enqueuers, the pipeline launcher... A test that calls it (the composition tests do) and puts back only
+# the port it asserts on - or any code that installs its own router and admission (cad/repair/model_route.install_router,
+# runtime/shell_ai_entry) - left the rest composed for every test the shard ran after it. The shell tests then asked the
+# real router, waited out minutes of refused admissions against an absent Redis and fell through to a solid mesh - only
+# in the shards that happened to hold both (#677, #679). WHICH ports composition binds is found by running it once, here,
+# and diffing every loaded meshpipeline module, so a port added to composition is covered without touching this file;
+# each test, and each module (whose module-scoped fixtures run outside any one test), gets them back as it found them.
+
+def _module_globals() -> dict:
+    return {(name, attr): value
+            for name, mod in list(sys.modules.items())
+            if name.startswith("meshpipeline") and mod is not None
+            for attr, value in list(vars(mod).items()) if not attr.startswith("__")}
+
+
+def _put_back(saved: list) -> None:
+    for mod, attr, old in saved:
+        if old is _MISSING:
+            if hasattr(mod, attr):
+                delattr(mod, attr)
+        elif getattr(mod, attr, _MISSING) is not old:
+            setattr(mod, attr, old)
+
+
+@_pytest.fixture(scope="session")
+def _composition_ports() -> list:
+    try:
+        from meshpipeline.runtime.composition import install_adapters
+    except Exception:  # noqa: BLE001 - a tier that cannot import composition has nothing composed to put back
+        return []
+    before = _module_globals()
+    try:
+        install_adapters()
+    except Exception:  # noqa: BLE001 - what it bound before it failed is still a port
+        pass
+    ports = [(sys.modules[name], attr) for (name, attr), value in _module_globals().items()
+             if (name, attr) in before and before[(name, attr)] is not value]
+    _put_back([(mod, attr, before[(mod.__name__, attr)]) for mod, attr in ports])
+    return ports
+
+
+def _snapshot(ports: list) -> list:
+    return [(mod, attr, getattr(mod, attr, _MISSING)) for mod, attr in ports]
+
+
+@_pytest.fixture(scope="module", autouse=True)
+def _composed_ports_put_back_per_module(_composition_ports):
+    saved = _snapshot(_composition_ports)
+    yield
+    _put_back(saved)
+
+
+@_pytest.fixture(autouse=True)
+def _composed_ports_put_back_per_test(_composition_ports):
+    saved = _snapshot(_composition_ports)
+    yield
+    _put_back(saved)
+
+
+# --------------------------------------------------------------------------- gmsh closed between modules
+#
+# gmsh is one native library per process, and its options are process-wide. Product code keeps it OPEN between meshes
+# on purpose (engines/plate_fallback._gmsh_start only clears the model), so a test that meshes a plate leaves gmsh
+# initialized with that mesh's options set - Mesh.MeshSizeMax, MeshSizeMin, MeshSizeFromCurvature, Algorithm and
+# RecombinationAlgorithm among them. A later test's own gmsh.initialize() is then a no-op and its mesh is made under
+# the plate's options: a region field measured at the wrong size (test_engineer_gmsh_regions after test_plate_cells),
+# a box with no volume elements (test_fea_writers_parallel), a crash in the next mesher (signal 11 in
+# test_hexcore_spot_everywhere after test_hex_route_result). Closing it between test MODULES, not tests, because some
+# modules open gmsh in a module fixture and hold it across their own tests (test_region_bonded_bodies, test_fast_rework).
+
+def _close_gmsh() -> None:
+    gmsh = sys.modules.get("gmsh")
+    if gmsh is None:
+        return
+    try:
+        if gmsh.isInitialized():
+            gmsh.finalize()
+    except Exception:  # noqa: BLE001 - nothing open to close
+        pass
+
+
+@_pytest.fixture(scope="module", autouse=True)
+def _gmsh_closed_between_modules():
+    _close_gmsh()
+    yield
+    _close_gmsh()
+
+
+# --------------------------------------------------------------------------- OCC STEP/IGES statics per test
+# Interface_Static is process-wide OpenCASCADE state. Tests that set "write.step.unit" (inches, feet, ...)
+# to exercise unit handling would otherwise leave it for whichever test the shard runs next, which then
+# writes its own STEP in that unit and reads back a scale it never asked for. The defaults are read
+# once at import and put back after every test.
+import pytest as _pytest  # noqa: E402
+
+_OCC_TEXT_STATICS = ("write.step.unit", "xstep.cascade.unit")
+_OCC_INT_STATICS = ("read.iges.bspline.continuity", "read.stepcaf.subshapes.name", "write.iges.brep.mode")
+
+
+def _occ_defaults():
+    # Read once, at conftest import, before any test can change them.
+    try:
+        from OCP.Interface import Interface_Static
+    except Exception:  # noqa: BLE001 - no OCC in this environment
+        return None, {}
+    values: dict[str, object] = {n: Interface_Static.CVal_s(n) for n in _OCC_TEXT_STATICS}
+    values.update({n: Interface_Static.IVal_s(n) for n in _OCC_INT_STATICS})
+    return Interface_Static, values
+
+
+_OCC_STATIC_API, _OCC_DEFAULTS = _occ_defaults()
+
+
+@_pytest.fixture(autouse=True)
+def _restore_occ_statics():
+    yield
+    if _OCC_STATIC_API is None:
+        return
+    api = _OCC_STATIC_API
+    for name, value in _OCC_DEFAULTS.items():
+        if isinstance(value, int):
+            if api.IVal_s(name) != value:
+                api.SetIVal_s(name, value)
+        elif value is not None and api.CVal_s(name) != value:
+            api.SetCVal_s(name, value)

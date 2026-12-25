@@ -274,10 +274,14 @@ def measure(model) -> dict:
             "nastran_past": nastran, "nastran_elements": nastran_elements, "within_nastran": not any(nastran.values())}
 
 
+#: the lengths `places` reports positions in: the model's own node coordinates, which are millimetres
+PLACES_UNIT = "mm"
+
+
 def places(model, cap: int = 500) -> dict[str, dict]:
     """RESULT-4: where each row's elements past their limit are - the result's rows (`rows`), keyed as they are:
     {row key: {"past": the true count, "worst": [[x, y, z, value], ...] at most `cap`, worst first, at the element's
-    centre (mm)}}, and "solid_nastran_past" the elements past any of Nastran's own checks (value: the scaled
+    centre, "unit": "mm" (the places' lengths, said by the one who measured them)}}, and "solid_nastran_past" the elements past any of Nastran's own checks (value: the scaled
     Jacobian). The same measures and limits as `measure`; {} for a model with no solid element. Pure."""
     x = np.asarray(model.nodes, float)
     per = []
@@ -317,7 +321,7 @@ def places(model, cap: int = 500) -> dict[str, dict]:
                 if len(gone):
                     sel.append((kind, conn, gone, np.asarray(m[fig], float)[gone]))
         got[ROW_KEYS.get(key, f"solid_{key}")] = {"past": int(sum(len(s[2]) for s in sel)),
-                                                 "worst": _worst(sel, op == ">=")}
+                                                 "worst": _worst(sel, op == ">="), "unit": PLACES_UNIT}
     sel = []
     for kind, conn, m in per:
         gone = np.zeros(len(conn), bool)
@@ -327,7 +331,8 @@ def places(model, cap: int = 500) -> dict[str, dict]:
         ix = np.nonzero(gone)[0]
         if len(ix):
             sel.append((kind, conn, ix, np.asarray(m["scaled_jacobian"], float)[ix]))
-    got["solid_nastran_past"] = {"past": int(sum(len(s[2]) for s in sel)), "worst": _worst(sel, True)}
+    got["solid_nastran_past"] = {"past": int(sum(len(s[2]) for s in sel)), "worst": _worst(sel, True),
+                                 "unit": PLACES_UNIT}
     return got
 
 
