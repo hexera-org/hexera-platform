@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use registry_rs::port::repr_float;
 use serde_json::{Value, json};
 use turn_rs::port::capitalize;
 
@@ -58,32 +59,6 @@ pub fn file_title(file: Option<String>) -> Result<String, String> {
         Some(first) => first.to_uppercase().chain(chars).collect(),
         None => String::new(),
     })
-}
-
-/// Python `repr` of a float: shortest round-trip digits, `1e+16` style outside 1e-4..1e16.
-fn repr_float(x: f64) -> String {
-    if !x.is_finite() {
-        return if x.is_nan() {
-            "nan"
-        } else if x > 0.0 {
-            "inf"
-        } else {
-            "-inf"
-        }
-        .into();
-    }
-    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
-    let shortest = format!("{:e}", x.abs());
-    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
-    let sci = format!("{x:.n$e}");
-    let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
-    let exp: i32 = exp.parse().unwrap_or(0);
-    if (-4..16).contains(&exp) {
-        let s = format!("{x:.*}", usize::try_from(n as i32 - exp).unwrap_or(0));
-        if s.contains('.') { s } else { format!("{s}.0") }
-    } else {
-        format!("{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())
-    }
 }
 
 /// Python `repr` of a `str`.

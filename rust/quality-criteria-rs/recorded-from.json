@@ -85,8 +85,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 1514,
-  "cases_hash": "ca580b3ca74a8d11",
+  "cases": 1606,
+  "cases_hash": "3f1fdba1429116d5",
   "coverage": {
     "lines": 147,
     "reached": 57,
@@ -99,7 +99,7 @@
       }
     ]
   },
-  "generated": 1514,
+  "generated": 1606,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -179,7 +179,7 @@
       "rust/quality-criteria-rs",
       "--messages",
       "--inputs",
-      "rust/quality-criteria-rs/inputs.jsonl"
+      "rust/quality-criteria-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

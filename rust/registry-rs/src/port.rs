@@ -44,13 +44,29 @@ fn repr_str(s: &str) -> String {
     out
 }
 
-/// `repr(x)` for a finite, non-zero `float`: shortest round-trip digits, fixed notation for
-/// decimal exponents -4..16.
-fn repr_float(x: f64) -> String {
-    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
+/// `repr(x)` for a `float`: Python's shortest round-trip digits, fixed notation for decimal
+/// exponents -4..16, `inf`, `nan`. The ports that cannot take py-compat use it.
+pub fn repr_float(x: f64) -> String {
+    if !x.is_finite() {
+        let word = if x.is_nan() {
+            "nan"
+        } else if x > 0.0 {
+            "inf"
+        } else {
+            "-inf"
+        };
+        return word.into();
+    }
+    // Rust's `{:e}` has the shortest length but takes the upper of two equally near spellings; the
+    // nearest of that length (a tie to even) is Python's when it reads back as `x`, which at a power
+    // of two it may not (the gap below is half the gap above): Rust's is then the one that does
     let shortest = format!("{:e}", x.abs());
     let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
-    let sci = format!("{x:.n$e}");
+    let nearest = format!("{x:.n$e}");
+    let sci = match nearest.parse::<f64>() == Ok(x) {
+        true => nearest,
+        false => format!("{x:e}"),
+    };
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     if !(-4..16).contains(&exp) {

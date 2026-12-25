@@ -75,8 +75,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 3670,
-  "cases_hash": "8c3937fda3b0f864",
+  "cases": 3762,
+  "cases_hash": "463424bdce9de300",
   "coverage": {
     "lines": 123,
     "reached": 122,
@@ -89,7 +89,7 @@
       }
     ]
   },
-  "generated": 3670,
+  "generated": 3762,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -159,7 +159,7 @@
       "rust/vocabulary-rs",
       "--messages",
       "--inputs",
-      "rust/vocabulary-rs/inputs.jsonl"
+      "rust/vocabulary-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

@@ -75,8 +75,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 2721,
-  "cases_hash": "9b51ee4f9618f29d",
+  "cases": 2813,
+  "cases_hash": "facbf890eae33c1b",
   "coverage": {
     "lines": 85,
     "reached": 75,
@@ -89,7 +89,7 @@
       }
     ]
   },
-  "generated": 2721,
+  "generated": 2813,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -159,7 +159,7 @@
       "rust/registry-rs",
       "--messages",
       "--inputs",
-      "rust/registry-rs/inputs.jsonl"
+      "rust/registry-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

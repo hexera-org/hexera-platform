@@ -1,0 +1,981 @@
+{"fn": "evaluate", "args": ["gmsh", {}]}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["gmsh", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["gmsh", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["gmsh", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["gmsh", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["gmsh", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["cfmesh", {}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["cfmesh", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["cfmesh", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["snappy", {}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["snappy", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["snappy", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snappy", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["vmtk", {}]}
+{"fn": "evaluate", "args": ["vmtk", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["vmtk", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["vmtk", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["vmtk", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["vmtk", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["vmtk", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["netgen", {}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["netgen", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["netgen", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["netgen", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["bodyfit", {}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["bodyfit", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["bodyfit", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["bodyfit", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["bodyfit", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["bodyfit", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["bodyfit", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["snapgrid", {}]}
+{"fn": "evaluate", "args": ["snapgrid", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snapgrid", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snapgrid", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["snapgrid", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["snapgrid", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["snapgrid", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["snapgrid", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snapgrid", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["snapgrid", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["", {}]}
+{"fn": "evaluate", "args": ["", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": [" GMSH ", {}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": [" GMSH ", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": [" GMSH ", {"min_sicn": null}]}
+{"fn": "evaluate", "args": [" GMSH ", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": [" GMSH ", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": [" GMSH ", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": [" GMSH ", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["unknown", {}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["unknown", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["unknown", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["unknown", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["unknown", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["unknown", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["gmsh", null]}
+{"fn": "evaluate", "args": ["gmsh", []]}
+{"fn": "evaluate", "args": ["gmsh", "x"]}
+{"fn": "evaluate", "args": ["gmsh", 0]}
+{"fn": "evaluate", "args": ["gmsh", [1]]}
+{"fn": "evaluate", "args": ["gmsh", {"$dict": [[1, 2]]}]}
+{"fn": "measurements_from_manifest", "args": [{}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"max_non_ortho": 60, "bounds": [0, 1], "rc": 0}, "patch_face_counts": {"car": 100, "ground": 50, "inlet": 10}, "patch_types": {"car": "wall", "ground": "wall", "inlet": "patch"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal", "quality": {"a": 1}, "patch_face_counts": {"ground": 5, "w": 2}, "patch_types": {"ground": "wall", "w": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1.5, "b": 2}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "3"}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": null}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "patch"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": ["wall"]}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": [1]}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": "x"}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": 9, "z": 1}, "patch_types": {"Ground ": "wall", "GROUND": "wall"}, "patch_face_counts": {"Ground ": 3, "GROUND": 4}}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"bounds": 1}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": "9007199254740993"}}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -3, "b": 3}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.0}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": 1}, "patch_types": {"ground": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": 5}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": {"a": "Wall"}, "patch_face_counts": {"a": 1}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": [1]}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1, "b": "x"}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [null]}
+{"fn": "measurements_from_manifest", "args": [[]]}
+{"fn": "measurements_from_manifest", "args": ["x"]}
+{"fn": "measurements_from_manifest", "args": [{"quality": null}]}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [1.5, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": 1}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": 1, "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 5, "evidence_url": 6}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "yes"}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": [1]}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": {}}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 2}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [["row"]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[[1]]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[null]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[5]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": false, "passed": true}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"passed": true, "label": "it's", "measured": "x", "ok_when": "y", "rationale": "z", "evidence_url": "w", "gating": []}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [1.5, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": 1}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": 1, "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 5, "evidence_url": 6}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "yes"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": [1]}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": {}}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 2}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [["row"]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[[1]]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[null]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[5]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": false, "passed": true}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"passed": true, "label": "it's", "measured": "x", "ok_when": "y", "rationale": "z", "evidence_url": "w", "gating": []}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_defaults_block", "args": ["gmsh"]}
+{"fn": "render_defaults_block", "args": ["cfmesh"]}
+{"fn": "render_defaults_block", "args": ["snappy"]}
+{"fn": "render_defaults_block", "args": ["vmtk"]}
+{"fn": "render_defaults_block", "args": ["netgen"]}
+{"fn": "render_defaults_block", "args": ["bodyfit"]}
+{"fn": "render_defaults_block", "args": ["snapgrid"]}
+{"fn": "render_defaults_block", "args": ["snappy_multiregion"]}
+{"fn": "render_defaults_block", "args": [""]}
+{"fn": "render_defaults_block", "args": [" GMSH "]}
+{"fn": "render_defaults_block", "args": ["unknown"]}
+{"fn": "render_defaults_block", "args": ["Gmsh"]}
+{"fn": "render_defaults_block", "args": ["SNAPPY"]}
+{"fn": "render_defaults_block", "args": []}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.2, "c": 0.3}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+100, "b": 1.0, "c": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+100, "b": 1, "c": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1, "b": 1e+100, "c": 1, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 1e+100, "c": true, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.7, "c": 0.1, "d": 0.1}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 9007199254740993, "min_sicn": 9007199254740993}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 9007199254740992.0, "min_sicn": 9007199254740992.0}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 85, "min_sicn": 85}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 85.00000000000001, "min_sicn": 85.00000000000001}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 84.99999999999999, "min_sicn": 84.99999999999999}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$int": "170141183460469231731687303715884105727"}, "min_sicn": {"$int": "170141183460469231731687303715884105727"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"cells": 0, "min_quality": {"$int": -562949953421312.2}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"cells": "\u00851\u00a0", "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": -562949953421312.2, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": false, "rc": "\u001f2.5", "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": 1125899906842622.8}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": "1\u001c"}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -562949953421312.2, "b": "x"}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u001c", "b": "x"}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": -562949953421312.2}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": "1\u001c", "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": -562949953421312.2, "min_sicn": 85}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 85, "min_sicn": "\u001f2.5"}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": -562949953421312.2, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": "\u00851\u00a0", "min_quality": 0.01}]}
+{"fn": "render_report", "args": [[{"gating": 1, "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 930628352727888.2, "evidence_url": 6}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": "\u001f2.5", "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 5, "evidence_url": 6}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 930628352727888.2, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": "\u00851\u00a0", "passage_cells_across": 11}]}
+{"fn": "render_report", "args": [[[-562949953421312.2]]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[["1\u001c"]]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": -562949953421312.2, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": "\u001f2.5", "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "\u0663"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": -562949953421312.2}, "patch_types": {"ground": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": "\u00851\u00a0"}, "patch_types": {"ground": "wall"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": [1125899906842622.8]}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": ["\u0663"]}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": -562949953421312.2, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": 0, "rc": "\u0663", "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": 1125899906842622.8}}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": "1\u001c"}}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": 930628352727888.2}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": "\u001f2.5"}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": {}, "elements_under_floor": -562949953421312.2, "timed_out": false}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": {}, "elements_under_floor": "\u001f2.5", "timed_out": false}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 930628352727888.2, "c": true, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 1e+100, "c": true, "d": "\u001f2.5"}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": [0], "max_non_ortho": {"x": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": [0], "max_non_ortho": {"x": "1\u001c"}}]}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 930628352727888.2}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "\u001f2.5"}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": [1125899906842622.8]}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": ["\u00851\u00a0"]}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": [1125899906842622.8], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": [0], "max_non_ortho": {"x": "1\u001c"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": -562949953421312.2}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": "1\u001c", "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 1125899906842622.8, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": "\u0663"}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": 930628352727888.2}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "\u001f2.5"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1125899906842622.8}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u00851\u00a0"}, "patch_types": {"a": "wall"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": 930628352727888.2}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "\u0663"}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": -562949953421312.2, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": "1\u001c", "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy", {"cells": 1125899906842622.8, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snappy", {"cells": 0, "min_quality": {"$int": "\u001f2.5"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": -562949953421312.2, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": "\u0663", "elements_under_floor": 0}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 930628352727888.2, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": "\u0663"}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 930628352727888.2, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": "\u00851\u00a0", "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 1125899906842622.8, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": "1\u001c", "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "render_report", "args": [[{"gating": true, "passed": -562949953421312.2, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "1\u001c", "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": -562949953421312.2, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": "\u0663", "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": "70", "rc": 930628352727888.2}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": "\u0663", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": "", "rc": {"$int": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": "", "rc": {"$int": "\u001f2.5"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": -562949953421312.2, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": "\u0663"}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "70", "rc": 1125899906842622.8}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "\u0663", "rc": "0"}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal", "quality": {"a": 1}, "patch_face_counts": {"ground": 5, "w": 1125899906842622.8}, "patch_types": {"ground": "wall", "w": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal", "quality": {"a": 1}, "patch_face_counts": {"ground": "\u001f2.5", "w": 2}, "patch_types": {"ground": "wall", "w": "wall"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": {}, "elements_under_floor": -562949953421312.2, "timed_out": false}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": {}, "elements_under_floor": "\u00851\u00a0", "timed_out": false}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": [0], "max_non_ortho": {"x": 930628352727888.2}}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": [0], "max_non_ortho": {"x": "\u00851\u00a0"}}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": -562949953421312.2, "z": 1}, "patch_types": {"Ground ": "wall", "GROUND": "wall"}, "patch_face_counts": {"Ground ": 3, "GROUND": 4}}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": 9, "z": 1}, "patch_types": {"Ground ": "wall", "GROUND": "wall"}, "patch_face_counts": {"Ground ": "\u001f2.5", "GROUND": 4}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": [-562949953421312.2]}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": ["1\u001c"]}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u001f2.5"}, "patch_types": {"a": "wall"}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": {}, "elements_under_floor": -562949953421312.2, "timed_out": false}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": {}, "elements_under_floor": "1\u001c", "timed_out": false}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": 930628352727888.2}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": "1\u001c"}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": [-562949953421312.2]}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": ["\u001f2.5"]}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": "", "rc": {"$int": 1125899906842622.8}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": "", "rc": {"$int": "\u001f2.5"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1125899906842622.8], "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0"], "patch_types": {"a": "wall"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": -562949953421312.2, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": "\u0663"}]}
+{"fn": "render_defaults_block", "args": ["\u00fcn\u00efc\u00f6d\u00e9a.b.c x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["netgen?", {"fatal": [0], "max_non_ortho": {"x": "1\u001c"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "int ernal", "quality": {"a": 1}, "patch_face_counts": {"ground": "\u001f2.5", "w": 2}, "patch_types": {"ground": "wall", "w": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, {"a": "b x"}]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -562949953421312.2, "b": "x"}, "patch_types": {"a": "wall x", "b": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["A..BEMOJI \ud83d\udc4d\ud83c\udffd MIX"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": ""}}, {}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["a\ud83d\ude00b\ud83d\ude00c", ["a?", 1]], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a.b.c."], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["tab\tseparated "], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, ["a ", 1]]], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c "}}, {"a": {"b": "c"}}, null]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 930628352727888.2, "c": true, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall.", "d": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, {"a": {"b": "C"}}, null]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall", "c": "wall?"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8.l\u00e9eading"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["?"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["-stra\u00dfe"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "patch?"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["LINE1\nLINE2A\ud83d\ude00B\ud83d\ude00C"], "kwargs": {}}
+{"fn": "evaluate", "args": ["GMSH ", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "render_report", "args": [[["a", 1], [], null]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u001f2.5"}, "patch_types": {"a": "WALL"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfit", {"a": "b"}], "kwargs": {}}
+{"fn": "render_report", "args": [[null, "", 0]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["BODYFIT", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[true, null, {"a": {"b": "-c"}}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"a": "b"}, "x "]], "kwargs": {}}
+{"fn": "evaluate", "args": ["BODYFIT", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}], "kwargs": {}}
+{"fn": "evaluate", "args": ["SRC/A/B.TS", true], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 1125899906842622.8, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, ["a", 1], {"a": {"b": "c,"}}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["GMSH", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}], "kwargs": {}}
+{"fn": "evaluate", "args": ["vmtk", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": -562949953421312.2}], "kwargs": {}}
+{"fn": "render_report", "args": [[null, null, 0]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1.5, "b": 2}, "patch_types": {"a": "wal", "b": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": [1]}]], "kwargs": {}}
+{"fn": "evaluate", "args": ["./x/*/*.json", true], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": {"a": "wALL"}, "patch_face_counts": {"a": 1}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy", ["a", 1]], "kwargs": {}}
+{"fn": "render_report", "args": [[0, {}, ["", 1]]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"label": "X", "gating": true, "passed": "\u001f2.5"}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["unknown", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"quality": "x "}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": null}, "patch_types": {"a": "wall x"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.0}, "patch_types": {"a": "wall x"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["?", []], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "3 x"}, "patch_types": {"a": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["a:b:c?", null], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": "\u00851\u00a0 x"}, "patch_types": {"ground": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, "X"]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0 "], "patch_types": {"a": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["aHello aHello World"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, {"a": "b "}]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1125899906842622.8}, "patch_types": {"a": "wall?"}}], "kwargs": {}}
+{"fn": "evaluate", "args": [".leading.", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0 x"], "patch_types": {"a": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a\ud83d\ude00b\ud83d\ude00ca.b.c x"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": [1]}, "patch_types": {"a": "wall x"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8TRAILING."], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["hELLO wORLDHELLO WORLD"], "kwargs": {}}
+{"fn": "render_report", "args": ["x."], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["src/a/b.tstab\tseparated "], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, {"a": {"b": "c x"}}, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": false}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0}, "patch_types": {"a": "wall?"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": "9007199254740993"}}, "patch_types": {"a": "wall", "b": "wall."}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["abtab\tseparated?"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0"], "patch_types": {"a": "wall x"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, "x"]], "kwargs": {"include_advisory": false}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+100, "b": 1, "c": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "all"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["a..b", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": "\u0663"}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["hELLO wORLD"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 930628352727888.2, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall.", "c": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1125899906842622.8], "patch_types": {"a": "wall x"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0}, "patch_types": {"a": "wal"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["a\ud83d\ude00b\ud83d\ude00c.", []], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": ["X"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u001c", "b": "x"}, "patch_types": {"a": "wall?", "b": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a:b:c x"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": ["wll"]}], "kwargs": {}}
+{"fn": "evaluate", "args": ["cfmesh", {"a": "b"}], "kwargs": {}}
+{"fn": "render_report", "args": [{"a": {"b": "c?"}}], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": 930628352727888.2}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["a..b x", 0], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1125899906842622.8}, "patch_types": {"a": "wall x"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [""], "kwargs": {}}
+{"fn": "evaluate", "args": ["VMTK", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "render_report", "args": [[[], {"a": ""}]], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["{name} has {count} itemstab\tseparated x"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["{NAME} HAS {COUNT} ITEMSNS:KEY.PATH"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {}, "patch_types": {"a": "wall?"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["vm2tk", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["netge", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u001c ", "b": "x"}, "patch_types": {"a": "wall", "b": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["  padded   ", null], "kwargs": {}}
+{"fn": "evaluate", "args": [" GMH ", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b."}, {"a": "b"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": ["2x"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0}, "patch_types": {"a": "wall "}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u00851\u00a0"}, "patch_types": {"a": "wall x"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[["a.", 1], 0, 0]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": ["a:b:c\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 "], "kwargs": {}}
+{"fn": "render_report", "args": [[[], [], "X"]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": ["snapgrid?"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["abc?"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": ["x "], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfit.", {"min_sicn": null}], "kwargs": {}}
+{"fn": "evaluate", "args": ["\u0130stanbul ", true], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["World\ud83d\ude00 Hello World\ud83d\ude00"], "kwargs": {}}
+{"fn": "render_report", "args": [{"a": {"b": "C"}}], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["snapy", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "evaluate", "args": [" GMSH", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "evaluate", "args": ["netgen", {"a": "b"}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wa\u00e9ll", "c": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a..b./x/**/*.json "], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a "], "kwargs": {}}
+{"fn": "render_report", "args": [["row-"]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1125899906842622.8], "patch_types": {"a": "wall "}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": {"a": "Wall."}, "patch_face_counts": {"a": 1}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["netgen."], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["src/a/btsHELLO"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u001c", "b": "x,"}, "patch_types": {"a": "wall", "b": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.2, "c": 0.3}, "patch_types": {"a": "wall", "b": "wall.", "c": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["stra\u00dfe", ["A", 1]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "patch."}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["src/a/b.tsa:b:c x"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b?"}, true]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["vmk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 1125899906842622.8, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["emoji \ud83d\udc4d\ud83c\udffd"], "kwargs": {}}
+{"fn": "evaluate", "args": ["tra\u00dfe", {}], "kwargs": {}}
+{"fn": "evaluate", "args": ["HELLO ", 0], "kwargs": {}}
+{"fn": "evaluate", "args": ["SNAPGRID", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, ["a", 1]]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "wall?"}}], "kwargs": {}}
+{"fn": "render_report", "args": [["x "]], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u0130stanbul "], "kwargs": {}}
+{"fn": "evaluate", "args": ["tab\tseparated", null], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0"], "patch_types": {"a": "wall?"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["{name} has {count} has itemsns:key.path"], "kwargs": {}}
+{"fn": "evaluate", "args": ["\u00fcn\u00efc\u00f6d\u00e9", {"min_sicn": null}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, {"a": "b"}, {"a": {"b": "c\u00e9"}}]], "kwargs": {}}
+{"fn": "evaluate", "args": ["cfme sh", {"layer_coverage_pct": -562949953421312.2, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["NETGEN"], "kwargs": {}}
+{"fn": "render_report", "args": [[true, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"a": "b"}, 0, {"a": {"b": "c."}}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["line1\nline2", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["ab\u00fcn\u00efc\u00f6d\u00e9 x"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["stra\u00dfe\ud83d\ude00 "], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": ["WALL"]}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["absrc/ab.ts"], "kwargs": {}}
+{"fn": "evaluate", "args": ["vm,tk", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "evaluate", "args": ["a:b:ctab\tseparated ", 0], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a :b:c\u0130stanbul"], "kwargs": {}}
+{"fn": "evaluate", "args": ["  PADDED  ", ["a", 1]], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b."}, 0, true]], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a::c"], "kwargs": {}}
+{"fn": "render_report", "args": [[["", 1], {}, 0]], "kwargs": {"include_advisory": false}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": -562949953421312.2}, "patch_types": {"ground": "wall."}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["abca.b.c", {"max_non_ortho": "70", "rc": "0"}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "3"}, "patch_types": {"a": "wall."}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfit", 0], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy_multiregion?", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy ", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal", "quality": {"a": 1}, "patch_face_counts": {"ground": 5, "w": 2}, "patch_types": {"ground": "wall", "w": "WALL"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["line1\nline2hello "], "kwargs": {}}
+{"fn": "evaluate", "args": ["hello world", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -562949953421312.2, "b": "X"}, "patch_types": {"a": "wall", "b": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["a..b?", {}], "kwargs": {}}
+{"fn": "render_report", "args": [[[], {"a": {"b": ""}}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["unknown ", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}], "kwargs": {}}
+{"fn": "evaluate", "args": ["src/a/.ts", 0], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, 0, {"a": {"b": "c x"}}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["snappy_multiregion?", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["trailing.", []], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["e\u0301Hel\u00e9lo World"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0"], "patch_types": {"a": "wall "}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["ab ", "x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["\ud83d\udc4d\ud83c\udffd \ud83d\udc4d\ud83c\udffd thumbs", null], "kwargs": {}}
+{"fn": "evaluate", "args": ["cfmsh", {"fatal": {}, "elements_under_floor": -562949953421312.2, "timed_out": false}], "kwargs": {}}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": true, "rc": 1, "fatal": ["x?"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy ", {"fatal": [0], "max_non_ortho": {"x": "1\u001c"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["fmesh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}], "kwargs": {}}
+{"fn": "render_report", "args": [[[], "x"]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["snappy ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1125899906842622.8}, "patch_types": {"a": "WALL"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": [1]}, "patch_types": {"a": "wll"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["STRASSE", 0], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixns:key.path "], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\ud83d\udc4d\ud83c\udffd mix"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["e\u0301key_name-1 "], "kwargs": {}}
+{"fn": "evaluate", "args": ["cfmesh", "x"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["e\u0301\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8?"], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfit?", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": -562949953421312.2}, "patch_types": {"ground": "WALL"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["HELLO?", 0], "kwargs": {}}
+{"fn": "evaluate", "args": ["a ", "x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["h\u00e9llo w\u00f6rld", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 930628352727888.2, "c": true, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall x", "d": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -3, "b": 3}, "patch_types": {"a": "wall", "b": "all"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "C", "evidence_url": "d"}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"a": "b"}, {"a": "b"}, ["a ", 1]]], "kwargs": {"include_advisory": false}}
+{"fn": "render_defaults_block", "args": ["LINE1\nLINE2  PADDED  "], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c?"}}, null]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {}}
+{"fn": "evaluate", "args": ["a:b:chello", ["", 1]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": 1125899906842622.8}}, "patch_types": {"a": "all", "b": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "C"}}, []]], "kwargs": {"include_advisory": false}}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": ["wal-l"]}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["KEY_NAME-1{NAME} HAS {COUNT} ITEMS"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["ab.leading x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["tab\tseparated", ["a", 1]], "kwargs": {}}
+{"fn": "render_report", "args": [[null, "x"]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["vmtk x", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["cfmesh.", {"max_non_ortho": "70", "rc": 930628352727888.2}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a..bstra\u00dfe?"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": 1125899906842622.8}}, "patch_types": {"a": "wall ", "b": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["Hel,lo Worldline1\nline2"], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, {"a": {"b": "c x"}}, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{}, true, true]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": ["SNAPPY "], "kwargs": {}}
+{"fn": "render_report", "args": [[0, [], ["a", 1]]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": ["  PADDED  \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\ud83d\ude00?"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["Worldhello world"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, {}]], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["Worlde\u0301"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, true]], "kwargs": {"include_advisory": false}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.2, "c": 0.3}, "patch_types": {"a": "wall", "b": "WALL", "c": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": 1}, "patch_types": {"ground": "wall "}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["hello world\ufeffom"], "kwargs": {}}
+{"fn": "evaluate", "args": ["cfmesh ", {"max_non_ortho": [1]}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snapy_multiregion", {"max_non_ortho": 930628352727888.2}], "kwargs": {}}
+{"fn": "evaluate", "args": ["g-msh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy", null], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": [1]}, "patch_types": {"a": "wall "}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": "1\u001c", "sicn_low_fraction": 0.5, "elements_under_floor": 3}], "kwargs": {}}
+{"fn": "render_report", "args": [[["a.", 1], true, {}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["negen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": -562949953421312.2, "min_quality": 0.01}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 930628352727888.2, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall ", "c": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1, "b": 1e+100, "c": 1, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wa ll"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["\ufeffbom ", ["a", 1]], "kwargs": {}}
+{"fn": "render_report", "args": [[true, ["", 1], ["a", 1]]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 930628352727888.2, "c": true, "d": -1e+100}, "patch_types": {"a": "w all", "b": "wall", "c": "wall", "d": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["netgen", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, {"a": "B"}]], "kwargs": {}}
+{"fn": "evaluate", "args": [": x", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [["a.", 1]], "kwargs": {}}
+{"fn": "evaluate", "args": ["{name} {count} items", []], "kwargs": {}}
+{"fn": "render_report", "args": [[[], {"a": {"b": "c"}}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["SNAPPY", {"cells": 0, "min_quality": {"$int": "\u001f2.5"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["{name} has {count} items", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}], "kwargs": {}}
+{"fn": "render_report", "args": [{}], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": -562949953421312.2}, "patch_types": {"ground": "wa2ll"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["  pa\u00e9dded  .leading"], "kwargs": {}}
+{"fn": "render_report", "args": [[true, {"a": "B"}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[true, "x"]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": "1\u001c"}}, "patch_types": {"a": "wall", "b": "wall."}}], "kwargs": {}}
+{"fn": "evaluate", "args": [":a.b.c", ""], "kwargs": {}}
+{"fn": "render_report", "args": [["ROW"]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [["x", {"a": "b"}]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 930628352727888.2, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall", "c": "wall x"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfit.", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": [" x"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1.5, "b": 2}, "patch_types": {"a": "wall ", "b": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"quality": "x x"}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8Hello World x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["helloA.B.C", {}], "kwargs": {}}
+{"fn": "evaluate", "args": [",e\u0301", null], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, [], ["a", 1]]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"label": "X", "gating": true, "passed": 1}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, [], {"a": "b."}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["snapgrid.", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": ["\u00851\u00a0"], "patch_types": {"a": "wll"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["e\u0301", {}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "B"}, {"a": {"b": "c"}}, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["snapp_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": -562949953421312.2, "sicn_low_fraction": 0.01, "elements_under_floor": 0}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u001c", "b": "x "}, "patch_types": {"a": "wall", "b": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, 0]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": ["1\u001c "]}], "kwargs": {}}
+{"fn": "evaluate", "args": ["NETGEN", {"max_non_ortho": [1]}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["e\u0301\u65e5,\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "render_report", "args": [["", {"a": "b"}, {}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": true, "rc": 1, "fatal": ["x x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "2c"}}, []]], "kwargs": {"include_advisory": false}}
+{"fn": "render_defaults_block", "args": ["SNAPPY?"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["netg en"], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": "1\u001c x", "sicn_low_fraction": 0.01, "elements_under_floor": 0}], "kwargs": {}}
+{"fn": "render_report", "args": [[true, "x"]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["\u00fcn\u00efc\u00f6d\u00e9HELLO", {"a": {"b": "c?"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[true, "X", ["a", 1]]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["gmsh.", {"max_non_ortho": 85, "min_sicn": "\u001f2.5"}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snapp_multiregion", {"max_non_ortho": true}], "kwargs": {}}
+{"fn": "render_report", "args": [["x", {"a": {"b": "c"}}, null]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[["a?", 1], true, {}]], "kwargs": {"include_advisory": false}}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": {"a": "all"}, "patch_face_counts": {"a": 1}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["  GMSH ", {"max_non_ortho": [1]}], "kwargs": {}}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": ",", "rc": {"$int": 1125899906842622.8}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["src/a/b.tsa:b:c "], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u00a0"}, "patch_types": {"a": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": 9, "z": 1}, "patch_types": {"Ground ": "wall", "GROUND": "w-all"}, "patch_face_counts": {"Ground ": 3, "GROUND": 4}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": "\u0663"}, "patch_types": {"a": "wall x", "b": "wall", "c": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["HELLO WORLD"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": ""}, {}, true]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": [".2leadinga"], "kwargs": {}}
+{"fn": "evaluate", "args": ["\u65e5\u672c\u8a9e x", null], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["HELLO\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3?"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["n\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": -562949953421312.2, "z": 1}, "patch_types": {"Ground ": "wll", "GROUND": "wall"}, "patch_face_counts": {"Ground ": 3, "GROUND": 4}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["key_name-1{name} has {count} has items"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["tab\tseparated\u00fcn\u00efc\u00f6d\u00e9 x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["gmsh.", {"max_non_ortho": 9007199254740992.0, "min_sicn": 9007199254740992.0}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["  \u00e9padded  \u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8"], "kwargs": {}}
+{"fn": "render_report", "args": [[[], 0, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "2wall", "b": "wall", "c": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["vmtk?", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}], "kwargs": {}}
+{"fn": "evaluate", "args": ["src/a/b.ts?", true], "kwargs": {}}
+{"fn": "evaluate", "args": ["\ud83d\ude00 x", null], "kwargs": {}}
+{"fn": "render_report", "args": [[[], true, "x"]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, 0, {"a": {"b": "c."}}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "A", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 930628352727888.2}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": ["./x/**/*.json./x/**/*.json x"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"a": "B"}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["STRASSETRAILING."], "kwargs": {}}
+{"fn": "evaluate", "args": [" gmsh ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": "\u0663", "elements_under_floor": 0}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3ns:key.path."], "kwargs": {}}
+{"fn": "evaluate", "args": ["\ud83d\udc4d\ud83c\udffd THUMBS", null], "kwargs": {}}
+{"fn": "render_defaults_block", "args": [":NS:KEY.PATH"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal ", "quality": {"a": 1}, "patch_face_counts": {"ground": 5, "w": 2}, "patch_types": {"ground": "wall", "w": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": [":\ud83d\ude00", true], "kwargs": {}}
+{"fn": "evaluate", "args": [".leading  padded  ", {"fatal": [0], "max_non_ortho": {"x": 1}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["netgen?", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy_multiregion?", {"fatal": [0], "max_non_ortho": {"x": 1}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 "], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a..bline1\nline2?"], "kwargs": {}}
+{"fn": "evaluate", "args": ["\u0130stanbul ", null], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["./x/**/*.jsonhello."], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["ab-\u00fcn\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, "x"]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": [" GMSH\u00e9 ", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}], "kwargs": {}}
+{"fn": "evaluate", "args": ["gmsh ", {"fatal": "", "rc": {"$int": "9007199254740993"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["\u00fcn\u00efc\u00f6d\u00e9?", []], "kwargs": {}}
+{"fn": "evaluate", "args": ["vmk", {"max_non_ortho": [1]}], "kwargs": {}}
+{"fn": "evaluate", "args": ["emoji \ud83d\udc4d\ud83c\udffd mi x", "x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["bhello", 0], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["vmt"], "kwargs": {}}
+{"fn": "evaluate", "args": ["a..b\u0130stanbul", []], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["emoji \ud83d\udc4d\ud83c\udffd mixns:key.path?"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.2, "c": 0.3}, "patch_types": {"a": "wall", "b": "wall ", "c": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [{"a": "b x"}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["helo\ud83d\ude00"], "kwargs": {}}
+{"fn": "evaluate", "args": ["snapgid", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": true, "rc": 1, "fatal": [""], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["HELLO..b"], "kwargs": {}}
+{"fn": "evaluate", "args": ["Hello World ", true], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["HELLO{name} HELLO{name} has {count} items"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["./x/**/*.json "], "kwargs": {}}
+{"fn": "render_defaults_block", "args": [":ns:key.path x"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": [":key_name-1?"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "wall."}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u00fc-n\u00efc\u00f6d\u00e9"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, [], {"a": "b"}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["line1\nline2 ", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[["a x", 1], null, []]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["snappy_multiregion x", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -3, "b": 3}, "patch_types": {"a": "wall x", "b": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": 1125899906842622.8}}, "patch_types": {"a": "WALL", "b": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["  padded   x", {}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": ["x?"], "kwargs": {}}
+{"fn": "evaluate", "args": ["unknown", 0], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["TRAILING."], "kwargs": {}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "1\u001c", "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b x", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["HELLO", {"a": {"b": "c "}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["hello hello worldHELLO"], "kwargs": {}}
+{"fn": "evaluate", "args": ["gmsh x", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 930628352727888.2, "min_quality": 0.02, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.7, "c": 0.1, "d": 0.1}, "patch_types": {"a": "wall x", "b": "wall", "c": "wall", "d": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snapgrid ", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "\u00e9a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": null}, "patch_types": {"a": "w-all"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": [".leadinga "], "kwargs": {}}
+{"fn": "evaluate", "args": ["", true], "kwargs": {}}
+{"fn": "evaluate", "args": ["HEL LO", true], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3\ud83d\ude00."], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 930628352727888.2, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "all", "b": "wall", "c": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["a x", true], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": ""}, {}, {"a": "b"}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, {"a": {"b": "c "}}, {"a": "b"}]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "1\u001c", "b": "x"}, "patch_types": {"a": "wall", "b": "WALL"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["snap2py", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": 1125899906842622.8}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c "}}]], "kwargs": {"include_advisory": false}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal x", "quality": {"a": 1}, "patch_face_counts": {"ground": 5, "w": 1125899906842622.8}, "patch_types": {"ground": "wall", "w": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["nknown", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["./x/**/*.json.leading "], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b"}, ["a ", 1], {"a": {"b": "c"}}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [["x", []]], "kwargs": {}}
+{"fn": "evaluate", "args": ["a..b\u0130stanbul x", null], "kwargs": {}}
+{"fn": "evaluate", "args": ["{name} has {count} items?", []], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"a": "b x"}], "kwargs": {}}
+{"fn": "evaluate", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6\u039f\u03a3 ", {"a": "b"}], "kwargs": {}}
+{"fn": "render_report", "args": [["x-"]], "kwargs": {}}
+{"fn": "render_report", "args": [["x?"]], "kwargs": {}}
+{"fn": "render_report", "args": [["x", ",x", {}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["a..b", {"fatal": "", "rc": {"$int": 1125899906842622.8}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": "b x"}, "x"]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.2, "c": 0.3}, "patch_types": {"a": "wall", "b": "wall", "c": "wal l"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1125899906842622.8}, "patch_types": {"a": "wall."}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["netgn", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": "\u00851\u00a0", "min_quality": 0.01}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"label": "x x", "gating": true, "passed": 930628352727888.2}]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.2, "c": 0.3}, "patch_types": {"a": "wall", "b": "wall", "c": "wall "}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "a ", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_defaults_block", "args": ["aHelo World"], "kwargs": {}}
+{"fn": "evaluate", "args": ["a\u00e9bc\ud83d\ude00", null], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c"}}, null]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x\u00e9"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": -562949953421312.2}], "kwargs": {}}
+{"fn": "evaluate", "args": ["a\u00b2b x\u00bd y\u2460.", null], "kwargs": {}}
+{"fn": "render_report", "args": [[{"passed": true, "label": "it's", "measured": "x", "ok_when": "y", "rationale": "z", "evidence_url": "w", "gating": []}]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 930628352727888.2, "c": true, "d": -1e+100}, "patch_types": {"a": "wall x", "b": "wall", "c": "wall", "d": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfi", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": 1}, "patch_types": {"ground": "wall x"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["hell2oab"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c "}}, null]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"a": "b"}, {"a": {"b": "c."}}, {"a": {"b": "c"}}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": "\u0663?"}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["e\u00e9\u0301"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 1e+100, "c": true, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall x", "d": "wall"}}], "kwargs": {}}
+{"fn": "render_report", "args": [["x", {"a": {"b": "c"}}, {"a": "b"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_defaults_block", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8TAB\tSEPARATED"], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["KEY_NAME-1\u00dcN\u00cfC\u00d6D\u00c9"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1, "b": "-x"}, "patch_types": {"a": "wall", "b": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": "\u0663"}, "patch_types": {"a": "wal", "b": "wall", "c": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": [".lea dingHello World"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"a": {"b": "c?"}}, 0, []]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["netgen.", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a.b.c "], "kwargs": {}}
+{"fn": "evaluate", "args": ["\u00fcn\u00efc\u00f6d2\u00e9", []], "kwargs": {}}
+{"fn": "evaluate", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}], "kwargs": {}}
+{"fn": "evaluate", "args": [" ", {"min_sicn": null}], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfit.", {"cells": 0, "min_quality": {"$int": -562949953421312.2}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["BODYFIT", {"min_sicn": null}], "kwargs": {}}
+{"fn": "evaluate", "args": ["?", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["h\u00e9ello\ufeffbom"], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy_mult iregion", {}], "kwargs": {}}
+{"fn": "render_report", "args": [[["", 1], true, {}]], "kwargs": {"include_advisory": false}}
+{"fn": "evaluate", "args": ["hello\ud83d\ude00", null], "kwargs": {}}
+{"fn": "render_report", "args": [[{}, {"a": {"b": "c."}}]], "kwargs": {}}
+{"fn": "render_report", "args": [[["", 1], 0]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[null, ""]], "kwargs": {"include_advisory": true}}
+{"fn": "render_defaults_block", "args": ["\u03a3\u038a\u03a3\u03a5\u03a6,\u039f\u03a3hello"], "kwargs": {}}
+{"fn": "render_report", "args": [[{"passed": true, "label": "it's", "measured": "x", "ok_when": "y.", "rationale": "z", "evidence_url": "w", "gating": []}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["abc", {"max_non_ortho": "70", "rc": "0"}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["./x/**/*.json\ufeffbom."], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+100, "b": 1, "c": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall?"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[true, {"a": {"b": "c?"}}]], "kwargs": {}}
+{"fn": "render_defaults_block", "args": [":bom"], "kwargs": {}}
+{"fn": "render_report", "args": [[["a", 1], {"a": "b x"}, []]], "kwargs": {"include_advisory": false}}
+{"fn": "render_defaults_block", "args": ["a\ud83d\ude00b\ud83d\ude00c "], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"a": "b?"}], "kwargs": {}}
+{"fn": "evaluate", "args": ["HELLO", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "\u001f2.5"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[true, {"a": "b x"}]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u001f2.5"}, "patch_types": {"a": "2wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["HELLOtab\tseparated?"], "kwargs": {}}
+{"fn": "evaluate", "args": ["a:b:c", {"fatal": "", "rc": {"$int": "9007199254740993"}}], "kwargs": {}}
+{"fn": "render_report", "args": [["ROW"]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["a\ud83d\ude00b\ud83d\ude00cab", {"a": "b "}], "kwargs": {}}
+{"fn": "evaluate", "args": ["2a", true], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9-\u30c8"], "kwargs": {}}
+{"fn": "evaluate", "args": ["bodyfit", null], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["absrc/a/b.ts x"], "kwargs": {}}
+{"fn": "evaluate", "args": ["netgen x", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["unknown", {"fatal": " ", "rc": {"$int": "9007199254740993"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy?", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": 1125899906842622.8}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["CFMESH", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["Hello"], "kwargs": {}}
+{"fn": "evaluate", "args": ["vmt\u00e9k", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 1125899906842622.8, "passage_cells_across": 11}], "kwargs": {}}
+{"fn": "evaluate", "args": ["e\u0301", {"a": {"b": "c"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["emoji mix", {"a": "b"}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 930628352727888.2, "c": true, "d": -1e+100}, "patch_types": {"a": "wall ", "b": "wall", "c": "wall", "d": "wall"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": "1\u001c"}}, "patch_types": {"a": "wall ", "b": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["  padded  ", ["A", 1]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": 1}, "patch_types": {"ground": "wall?"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.0}, "patch_types": {"a": "WALL"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy_multiregion ", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}], "kwargs": {}}
+{"fn": "render_report", "args": [[0, ["-a", 1], 0]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[true, ["a ", 1], ["a", 1]]], "kwargs": {}}
+{"fn": "evaluate", "args": ["snappy_multiregion ", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 2}]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": "\u00851\u00a0 "}, "patch_types": {"ground": "wall"}}], "kwargs": {}}
+{"fn": "evaluate", "args": ["2", {"fatal": [0], "max_non_ortho": {"x": 1}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["HELLO WORLDHELLO"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "\u001f2.5"}, "patch_types": {"a": "all"}}], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 1e+100, "c": true, "d": "\u001f2.5"}, "patch_types": {"a": "wll", "b": "wall", "c": "wall", "d": "wall"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["./X/**/*.JSON./X/**/*.JSON"], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": 1125899906842622.8}}, "patch_types": {"a": "wall", "b": "wall x"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["a\ud83d\ude00b\ud83d\ude00c./x/**/*.jon"], "kwargs": {}}
+{"fn": "evaluate", "args": ["abc", true], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["stra\u00dfe: "], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 930628352727888.2, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall", "c": "wall?"}}], "kwargs": {}}
+{"fn": "render_defaults_block", "args": ["hELLO wORLDAB"], "kwargs": {}}
+{"fn": "render_report", "args": [["a x", 1]], "kwargs": {"include_advisory": true}}
+{"fn": "measurements_from_manifest", "args": ["x\u00e9"], "kwargs": {}}
+{"fn": "evaluate", "args": ["a:b:c ", null], "kwargs": {}}
+{"fn": "render_report", "args": [[[], {}]], "kwargs": {"include_advisory": true}}
+{"fn": "evaluate", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 family", {"max_non_ortho": 70.00000000000001}], "kwargs": {}}
+{"fn": "render_report", "args": [["a,", 1]], "kwargs": {}}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": 1}, "patch_types": {"ground": "WALL"}}], "kwargs": {}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [7.120236347223045e-307, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-7.120236347223045e-307, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [7.291122019556398e-304, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-7.291122019556398e-304, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [8.209073602596753e-289, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-8.209073602596753e-289, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.641232424577593e-278, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.641232424577593e-278, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.858190679279809e-244, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.858190679279809e-244, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [7.678447687145631e-239, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-7.678447687145631e-239, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.142758149716505e-238, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.142758149716505e-238, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.290184345309701e-235, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.290184345309701e-235, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.940911144672375e-213, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.940911144672375e-213, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.083493012144512e-210, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.083493012144512e-210, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.225680706521042e-200, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.225680706521042e-200, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.351097043477547e-197, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.351097043477547e-197, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.426657103235053e-166, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.426657103235053e-166, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.966672584960166e-154, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.966672584960166e-154, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [4.887898181599368e-150, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-4.887898181599368e-150, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.256509672447191e-148, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.256509672447191e-148, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.075883674631299e-116, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.075883674631299e-116, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.653062250012736e-111, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.653062250012736e-111, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [7.854549544476363e-90, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-7.854549544476363e-90, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [7.174648137343064e-43, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-7.174648137343064e-43, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.310887241768095e-30, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.310887241768095e-30, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.617444900424222e-24, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.617444900424222e-24, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.684341886080802e-14, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.684341886080802e-14, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.960464477539063e-08, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.960464477539063e-08, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.189700196426902e+26, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.189700196426902e+26, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.316911983139664e+36, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.316911983139664e+36, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.444517870735016e+39, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.444517870735016e+39, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.986310706507379e+51, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.986310706507379e+51, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.129982163463556e+54, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.129982163463556e+54, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.070840288205404e+82, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.070840288205404e+82, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.518515124270356e+91, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.518515124270356e+91, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [7.167183174968974e+103, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-7.167183174968974e+103, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.156563468186638e+113, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.156563468186638e+113, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.455624695217272e+119, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.455624695217272e+119, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [8.263199609878108e+121, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-8.263199609878108e+121, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.243497100631985e+144, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.243497100631985e+144, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.623642243178996e+160, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.623642243178996e+160, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.758609657015292e+163, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.758609657015292e+163, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.896816288783659e+166, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.896816288783659e+166, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.183260036827614e+172, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.183260036827614e+172, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.483618076376552e+178, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.483618076376552e+178, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.386379163185535e+213, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.386379163185535e+213, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.334411546303884e+241, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.334411546303884e+241, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.150157786156811e+259, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.150157786156811e+259, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [5.282945311356653e+269, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-5.282945311356653e+269, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [6.386688990511104e+293, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [-6.386688990511104e+293, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}

@@ -13,6 +13,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "display-names-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde_json",
+ "unicode-general-category",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -176,6 +186,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "registry-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -260,6 +282,7 @@ version = "0.1.0"
 dependencies = [
  "mimalloc",
  "pyo3",
+ "registry-rs",
  "serde",
  "serde_json",
  "unicode-general-category",

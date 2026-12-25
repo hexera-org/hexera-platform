@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use display_names_rs::port::{self as dn, MESH_ENGINE_ALIASES, VOCABULARIES};
+use registry_rs::port::repr_float;
 use serde_json::{Map, Value, json};
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
@@ -85,26 +86,6 @@ fn repr_str(s: &str) -> String {
     }
     out.push(q);
     out
-}
-
-/// `repr(float)`: the shortest digits that read back, fixed between 1e-4 and 1e16, otherwise exponent form.
-fn repr_float(x: f64) -> String {
-    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
-    let shortest = format!("{:e}", x.abs());
-    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
-    let sci = format!("{x:.n$e}");
-    let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
-    let exp: i32 = exp.parse().unwrap_or(0);
-    if x != 0.0 && !(-4..16).contains(&exp) {
-        return format!("{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
-    }
-    // Rust's shortest digits, written out: Python's too, with ".0" on a whole number
-    let fixed = format!("{x:.*}", usize::try_from(n as i32 - exp).unwrap_or(0));
-    if fixed.contains('.') {
-        fixed
-    } else {
-        format!("{fixed}.0")
-    }
 }
 
 /// The names of the bindings' one-key markers for what JSON cannot hold; any other `{"$x": ...}` is a plain dict, and a

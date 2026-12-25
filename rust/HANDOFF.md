@@ -126,6 +126,12 @@ step at a time through `rust/capped.sh`).
 
 ## Shared Rust helpers (use these; do not copy them)
 
+A float's `repr` is `py_compat::repr_float` (crates that cannot take py-compat use `registry_rs::port::repr_float`, the
+one shared copy, same rule); both take Python's shortest round-trip digits as `py_compat::shortest_e` does: the nearest
+spelling at `{:e}`'s length (`{:.n$e}`, ties to even) when it reads back, else `{:e}` itself (at a power of two only
+`{:e}` does).
+pydantic's float in python_api.rs uses the same digits. Do not write another float repr.
+
 `units/run_dispatch.rs` is the one `pipeline_run.dispatch` on Celery (validate, keep payload, kombu message, mark_launched)
 plus `kept_payload` (a stored dispatch payload as `dict(x or {})` reads it) and `celery_writes` = `queue::writes_exactly`.
 queue.rs takes values in the store's marker form (`$int`, `$num`, `$utf16`/`$codepoints`, `$object`) and writes them as

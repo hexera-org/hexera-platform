@@ -41,9 +41,10 @@ pub enum Floats {
 }
 
 /// pydantic-core's float text: fixed notation when the decimal exponent is in -5..16 (always with
-/// a fraction), else Rust's shortest scientific form (`1.5e-7`, `1e16`).
+/// a fraction), else the shortest scientific form (`1.5e-7`, `1e16`) with Python's digits (a tie
+/// between two shortest spellings to the even one, where Rust's `{:e}` takes the upper).
 pub fn pydantic_float(x: f64) -> String {
-    let sci = format!("{x:e}");
+    let sci = py_compat::shortest_e(x);
     let exp: i32 = sci
         .split_once('e')
         .and_then(|(_, e)| e.parse().ok())
@@ -586,6 +587,11 @@ mod dumps_tests {
             super::dumps(&json!({"n": 7, "s": null, "t": true})),
             r#"{"n":7,"s":null,"t":true}"#
         );
+        // `json.dumps([2.0 ** -24, 2.0 ** 89, 2.0 ** -25])`: the shortest digits that read back, a tie to even
+        assert_eq!(
+            super::dumps(&json!([2f64.powi(-24), 2f64.powi(89), 2f64.powi(-25)])),
+            "[5.960464477539063e-08,6.189700196426902e+26,2.9802322387695312e-08]"
+        );
     }
 }
 
@@ -608,6 +614,12 @@ mod pydantic_tests {
             (1.234_567_890_123_456_8e17, "1.2345678901234568e17"),
             (5e-324, "5e-324"),
             (-2.5e-6, "-2.5e-6"),
+            (2f64.powi(-44), "5.684341886080802e-14"),
+            (2f64.powi(-24), "5.960464477539063e-8"),
+            (2f64.powi(89), "6.189700196426902e26"),
+            (2f64.powi(976), "6.386688990511104e293"),
+            (2f64.powi(-25), "2.9802322387695312e-8"),
+            (2f64.powi(49) + 0.25, "562949953421312.2"),
             (9_999_999_999_999_998.0, "9999999999999998.0"),
             (1e300, "1e300"),
         ] {

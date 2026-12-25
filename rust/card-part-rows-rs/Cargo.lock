@@ -382,6 +382,7 @@ dependencies = [
  "display-names-rs",
  "mimalloc",
  "pyo3",
+ "registry-rs",
  "serde",
  "serde_json",
  "unicode-general-category",

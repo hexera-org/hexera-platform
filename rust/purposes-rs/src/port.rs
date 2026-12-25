@@ -9,6 +9,7 @@
 
 mod tables;
 
+use registry_rs::port::repr_float;
 use serde_json::{Map, Value, json};
 use tables::{FLUID_BOUNDARY_KINDS, PURPOSES};
 use unicode_general_category::{GeneralCategory as G, get_general_category as category};
@@ -64,29 +65,6 @@ fn repr_bytes(b: &[u8]) -> String {
         })
         .collect();
     format!("b{q}{body}{q}")
-}
-
-/// `repr(x)` for a finite `float`: shortest round-trip digits, fixed notation for decimal
-/// exponents -4..16.
-fn repr_float(x: f64) -> String {
-    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
-    let shortest = format!("{:e}", x.abs());
-    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
-    let sci = format!("{x:.n$e}");
-    let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
-    let exp: i32 = exp.parse().unwrap_or(0);
-    if !(-4..16).contains(&exp) {
-        return format!("{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
-    }
-    let sign = if x.is_sign_negative() { "-" } else { "" };
-    let digits = mant.replace(['-', '.'], "");
-    let point = usize::try_from(exp + 1).unwrap_or(0);
-    let body = match usize::try_from(-exp - 1) {
-        Ok(zeros) => format!("0.{}{digits}", "0".repeat(zeros)),
-        Err(_) if digits.len() <= point => format!("{digits:0<point$}.0"),
-        Err(_) => format!("{}.{}", &digits[..point], &digits[point..]),
-    };
-    format!("{sign}{body}")
 }
 
 /// The marker name and payload of a one-key marker object this module reads.

@@ -1,0 +1,110 @@
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}, {"change_of": ""}, {"note": "x"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000) then CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234) CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abcd1234-0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcd1234)"}, "abcd1234-0000"]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "ABCD-123"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ABCD-123)"}, "x"]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": "str", "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abc)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abcdefghi)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job )"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": ["not", "str"]}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": 5, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job abc)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": null}, ""]}
+{"fn": "changed_from", "args": [{}, ""]}
+{"fn": "changed_from", "args": [null, ""]}
+{"fn": "changed_from", "args": ["notadict", ""]}
+{"fn": "changed_from", "args": [[1, 2], ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "abc"}], "review_brief_txt": "change asked on the previous result (job abc)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": "\u00e9"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job \u00e9)"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 7.120236347223045e-307}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -7.120236347223045e-307}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 7.291122019556398e-304}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -7.291122019556398e-304}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 8.209073602596753e-289}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 8): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -8.209073602596753e-289}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -8): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.641232424577593e-278}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.641232424577593e-278}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.858190679279809e-244}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.858190679279809e-244}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 7.678447687145631e-239}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -7.678447687145631e-239}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.142758149716505e-238}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.142758149716505e-238}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.290184345309701e-235}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.290184345309701e-235}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.940911144672375e-213}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.940911144672375e-213}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.083493012144512e-210}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.083493012144512e-210}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.225680706521042e-200}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.225680706521042e-200}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.351097043477547e-197}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.351097043477547e-197}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.426657103235053e-166}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.426657103235053e-166}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.966672584960166e-154}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.966672584960166e-154}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 4.887898181599368e-150}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 4): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -4.887898181599368e-150}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -4): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.256509672447191e-148}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.256509672447191e-148}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.075883674631299e-116}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.075883674631299e-116}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.653062250012736e-111}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.653062250012736e-111}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 7.854549544476363e-90}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -7.854549544476363e-90}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 7.174648137343064e-43}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -7.174648137343064e-43}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.310887241768095e-30}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.310887241768095e-30}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.617444900424222e-24}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.617444900424222e-24}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.684341886080802e-14}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.684341886080802e-14}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.960464477539063e-08}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.960464477539063e-08}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.189700196426902e+26}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.189700196426902e+26}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.316911983139664e+36}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.316911983139664e+36}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.444517870735016e+39}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.444517870735016e+39}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.986310706507379e+51}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.986310706507379e+51}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.129982163463556e+54}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.129982163463556e+54}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.070840288205404e+82}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.070840288205404e+82}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.518515124270356e+91}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.518515124270356e+91}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 7.167183174968974e+103}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -7.167183174968974e+103}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -7): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.156563468186638e+113}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.156563468186638e+113}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.455624695217272e+119}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.455624695217272e+119}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 8.263199609878108e+121}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 8): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -8.263199609878108e+121}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -8): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.243497100631985e+144}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.243497100631985e+144}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.623642243178996e+160}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.623642243178996e+160}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.758609657015292e+163}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.758609657015292e+163}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.896816288783659e+166}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.896816288783659e+166}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.183260036827614e+172}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.183260036827614e+172}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.483618076376552e+178}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.483618076376552e+178}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.386379163185535e+213}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.386379163185535e+213}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.334411546303884e+241}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.334411546303884e+241}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.150157786156811e+259}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.150157786156811e+259}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 5.282945311356653e+269}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -5.282945311356653e+269}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -5): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": 6.386688990511104e+293}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 6): finer here"}, ""]}
+{"fn": "changed_from", "args": [{"user_notes": [{"change_of": -6.386688990511104e+293}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job -6): finer here"}, ""]}

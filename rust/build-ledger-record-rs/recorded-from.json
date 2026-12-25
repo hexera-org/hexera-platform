@@ -33,8 +33,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 2193,
-  "cases_hash": "27ae7e4f70df598d",
+  "cases": 2285,
+  "cases_hash": "1c6a5b449083ff30",
   "coverage": {
     "lines": 273,
     "reached": 258,
@@ -47,7 +47,7 @@
       }
     ]
   },
-  "generated": 2193,
+  "generated": 2285,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -75,7 +75,7 @@
       "rust/build-ledger-record-rs",
       "--messages",
       "--inputs",
-      "rust/build-ledger-record-rs/inputs.jsonl"
+      "rust/build-ledger-record-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

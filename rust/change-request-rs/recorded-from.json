@@ -24,8 +24,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 229,
-  "cases_hash": "81e8bf23219df70b",
+  "cases": 321,
+  "cases_hash": "410a14a643c7ee50",
   "coverage": {
     "lines": 515,
     "reached": 106,
@@ -38,7 +38,7 @@
       }
     ]
   },
-  "generated": 229,
+  "generated": 321,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -57,7 +57,7 @@
       "rust/change-request-rs",
       "--messages",
       "--inputs",
-      "rust/change-request-rs/inputs.jsonl"
+      "rust/change-request-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

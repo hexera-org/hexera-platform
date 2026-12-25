@@ -15,6 +15,7 @@ use std::sync::LazyLock;
 use turn_rs::port::{capitalize, known_case};
 
 use regex::Regex;
+use registry_rs::port::repr_float;
 use serde_json::{Map, Value};
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
@@ -194,21 +195,6 @@ fn exp_form(s: &str) -> String {
     let (m, e) = s.split_once('e').unwrap_or((s, "0"));
     let e: i32 = e.parse().unwrap_or(0);
     format!("{m}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs())
-}
-
-/// `repr(x)` for a float: shortest round-trip digits, fixed for an exponent in -4..16.
-fn repr_float(x: f64) -> String {
-    match x {
-        _ if x.is_nan() => "nan".into(),
-        _ if x.is_infinite() => (if x > 0.0 { "inf" } else { "-inf" }).into(),
-        _ if x == 0.0 || (1e-4..1e16).contains(&x.abs()) => {
-            // a tie between two shortest spellings rounds to even, as Python's does
-            let d = format!("{x}").split_once('.').map_or(0, |(_, t)| t.len());
-            let s = format!("{x:.d$}");
-            if s.contains('.') { s } else { s + ".0" }
-        }
-        _ => exp_form(&format!("{x:e}")),
-    }
 }
 
 /// `format(x, '.{p}g')`.

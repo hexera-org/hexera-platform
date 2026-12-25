@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
+registry-rs = { path = "../registry-rs", default-features = false }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 unicode-general-category = "=0.6.0"
 

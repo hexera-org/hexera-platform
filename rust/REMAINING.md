@@ -186,9 +186,9 @@ cad 143k) stays Python by ADR-001.
 
 ## Known Rust defects to fix (found 2026-12-24)
 
-- `py_compat::repr_float`: the last digit is wrong for some powers of two (2**-44, 2**89, 2**-24, ...; 46 exponents between
-  2**-1017 and 2**976). It re-rounds with `{x:.n$e}` instead of keeping `{:e}`'s shortest digits. It reaches every port
-  that writes a float's repr, plus queue.rs's headers and stored_json's body.
+- Ports that write a float with `%g`/`format(x, "g")` (not `repr`) have not been audited against CPython at powers of
+  two and ties; the repr writers were fixed 2026-12-24 (`py_compat::shortest_e`).
+- `rust/py-compat/target/` is tracked build output; untrack and ignore it (and `rust/face-map-read/target/`) at the lift.
 - opus_turn.rs `enqueue_talk`: drop its saferepr copy and the serde re-parse; publish `queue::message`'s envelope as is
   (with talk kwargs holding half of a surrogate pair the re-parse fails).
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and

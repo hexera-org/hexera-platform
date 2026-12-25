@@ -74,8 +74,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 3253,
-  "cases_hash": "8661928beec78ef2",
+  "cases": 3345,
+  "cases_hash": "d66d0179755457cd",
   "coverage": {
     "lines": 199,
     "reached": 119,
@@ -88,7 +88,7 @@
       }
     ]
   },
-  "generated": 3253,
+  "generated": 3345,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -157,7 +157,7 @@
       "rust/capability-rs",
       "--messages",
       "--inputs",
-      "rust/capability-rs/inputs.jsonl"
+      "rust/capability-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

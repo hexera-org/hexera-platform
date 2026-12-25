@@ -24,8 +24,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 224,
-  "cases_hash": "e43692518a452774",
+  "cases": 316,
+  "cases_hash": "45725f2f7364745a",
   "coverage": {
     "lines": 201,
     "reached": 96,
@@ -38,7 +38,7 @@
       }
     ]
   },
-  "generated": 224,
+  "generated": 316,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -57,7 +57,7 @@
       "rust/decision-record-rs",
       "--messages",
       "--inputs",
-      "rust/decision-record-rs/inputs.jsonl"
+      "rust/decision-record-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

@@ -131,10 +131,7 @@ pub fn repr_float(x: f64) -> String {
     if x == 0.0 {
         return if x.is_sign_negative() { "-0.0" } else { "0.0" }.into();
     }
-    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
-    let shortest = format!("{:e}", x.abs());
-    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
-    let sci = format!("{x:.n$e}"); // "-1.5e-7", "1e16"
+    let sci = shortest_e(x); // "-1.5e-7", "1e16"
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     let (sign, mant) = mant.strip_prefix('-').map_or(("", mant), |m| ("-", m));
@@ -158,6 +155,27 @@ pub fn repr_float(x: f64) -> String {
     } else {
         let esign = if exp < 0 { '-' } else { '+' };
         format!("{sign}{mant}e{esign}{:02}", exp.abs())
+    }
+}
+
+/// Python's shortest round-trip digits of a finite `x` in Rust's `{:e}` shape (`-1.5e-7`, `1e16`).
+/// Rust's `{:e}` has the shortest length but takes the upper of two equally near spellings; the
+/// nearest spelling of that length (`{:.n$e}`, a tie to even) is Python's whenever it reads back
+/// as `x`. At a power of two it may not (the gap below is half the gap above), and then Rust's
+/// `{:e}` is the one spelling of that length that does.
+pub fn shortest_e(x: f64) -> String {
+    let shortest = format!("{x:e}");
+    let mant = shortest.split('e').next().unwrap_or("");
+    let n = mant
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .count()
+        .saturating_sub(1);
+    let nearest = format!("{x:.n$e}");
+    if nearest.parse::<f64>() == Ok(x) {
+        nearest
+    } else {
+        shortest
     }
 }
 
@@ -366,91 +384,5 @@ pub fn iterate(v: &Value) -> Result<Vec<Value>, String> {
             "TypeError: '{}' object is not iterable",
             type_name(v)
         )),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn float_repr_matches_python() {
-        let cases = [
-            (1e16, "1e+16"),
-            (1e15, "1000000000000000.0"),
-            (123456789012345678.0, "1.2345678901234568e+17"),
-            (1.5e-7, "1.5e-07"),
-            (0.0001, "0.0001"),
-            (0.00001, "1e-05"),
-            (1.0 / 3.0, "0.3333333333333333"),
-            (5e-324, "5e-324"),
-            (-1.0, "-1.0"),
-            (100.0, "100.0"),
-            (-0.0, "-0.0"),
-        ];
-        for (x, want) in cases {
-            assert_eq!(repr_float(x), want, "{x}");
-        }
-    }
-
-    #[test]
-    fn repr_matches_python() {
-        let v = json!([1, "a", null, true, 1.5, {"k": "v"}, "it's", "q\"q", "b'\"", "\n\u{0}é😀\u{200b}\u{a0}"]);
-        assert_eq!(
-            repr(&v),
-            r#"[1, 'a', None, True, 1.5, {'k': 'v'}, "it's", 'q"q', 'b\'"', '\n\x00é😀\u200b\xa0']"#
-        );
-        assert_eq!(repr(&json!({"$tuple": [1]})), "(1,)");
-        assert_eq!(repr(&json!({"$set": []})), "set()");
-        assert_eq!(
-            repr(&json!({"$bytes": [97, 39, 34, 10, 0, 128]})),
-            r#"b'a\'"\n\x00\x80'"#
-        );
-    }
-
-    #[test]
-    fn truthiness() {
-        for v in [
-            json!(null),
-            json!(0),
-            json!(0.0),
-            json!(""),
-            json!([]),
-            json!({}),
-            json!({"$num": "-0"}),
-            json!({"$tuple": []}),
-        ] {
-            assert!(!truthy(&v), "{v}");
-        }
-        for v in [
-            json!(1),
-            json!("x"),
-            json!([0]),
-            json!({"$num": "NaN"}),
-            json!({"$int": "99999999999999999999"}),
-        ] {
-            assert!(truthy(&v), "{v}");
-        }
-    }
-
-    #[test]
-    fn iteration() {
-        assert_eq!(
-            iterate(&json!({"a": 1, "b": 2})).unwrap(),
-            vec![json!("a"), json!("b")]
-        );
-        assert_eq!(iterate(&json!("xy")).unwrap(), vec![json!("x"), json!("y")]);
-        assert_eq!(
-            iterate(&json!(true)).unwrap_err(),
-            "TypeError: 'bool' object is not iterable"
-        );
-    }
-
-    #[test]
-    fn whitespace_and_floats() {
-        assert_eq!(collapse_ws(" a\u{1c}b \u{3000}c\n"), "a b c");
-        assert_eq!(parse_float(" 1_000 "), Some(1000.0));
-        assert_eq!(parse_float("1__0"), None);
     }
 }

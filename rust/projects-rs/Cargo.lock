@@ -195,6 +195,7 @@ version = "0.1.0"
 dependencies = [
  "mimalloc",
  "pyo3",
+ "registry-rs",
  "serde",
  "serde_json",
  "turn-rs",
@@ -207,6 +208,7 @@ dependencies = [
  "display-names-rs",
  "mimalloc",
  "pyo3",
+ "registry-rs",
  "serde",
  "serde_json",
  "unicode-general-category",

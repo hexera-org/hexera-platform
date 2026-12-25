@@ -41,8 +41,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 652,
-  "cases_hash": "a6c0c9038baef9a3",
+  "cases": 744,
+  "cases_hash": "21828282e8c32a87",
   "coverage": {
     "lines": 341,
     "reached": 337,
@@ -55,7 +55,7 @@
       }
     ]
   },
-  "generated": 652,
+  "generated": 744,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -91,7 +91,7 @@
       "rust/mesh-report-rs",
       "--messages",
       "--inputs",
-      "rust/mesh-report-rs/inputs.jsonl"
+      "rust/mesh-report-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

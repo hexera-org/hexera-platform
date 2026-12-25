@@ -24,8 +24,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 285,
-  "cases_hash": "724eeadc5d1367ad",
+  "cases": 377,
+  "cases_hash": "98bd14cd1f5f817f",
   "coverage": {
     "lines": 431,
     "reached": 81,
@@ -38,7 +38,7 @@
       }
     ]
   },
-  "generated": 285,
+  "generated": 377,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
@@ -57,7 +57,7 @@
       "rust/bucket-files-rs",
       "--messages",
       "--inputs",
-      "rust/bucket-files-rs/inputs.jsonl"
+      "rust/bucket-files-rs/inputs-floats.jsonl"
     ],
     "cwd": "../.."
   }

@@ -10,6 +10,7 @@
 use num_bigint::BigInt;
 use num_traits::{FromPrimitive, Signed, ToPrimitive, Zero};
 use regex::Regex;
+use registry_rs::port::repr_float;
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
 use std::sync::LazyLock;
@@ -692,37 +693,6 @@ fn repr_bytes(b: &[u8]) -> String {
     }
     out.push(char::from(quote));
     out
-}
-
-/// `repr(x)` for a `float`.
-fn repr_float(x: f64) -> String {
-    if !x.is_finite() {
-        return nonfinite(x);
-    }
-    if x == 0.0 {
-        return if x.is_sign_negative() { "-0.0" } else { "0.0" }.into();
-    }
-    // the shortest digits, a tie between two spellings rounded to even as Python does (Rust rounds it up)
-    let shortest = format!("{:e}", x.abs());
-    let n = shortest.find('e').map_or(0, |e| e.saturating_sub(2));
-    let sci = format!("{x:.n$e}");
-    let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
-    let exp: i32 = exp.parse().unwrap_or(0);
-    let (sign, mant) = mant.strip_prefix('-').map_or(("", mant), |m| ("-", m));
-    let digits: String = mant.chars().filter(char::is_ascii_digit).collect();
-    if !(-4..16).contains(&exp) {
-        let esign = if exp < 0 { '-' } else { '+' };
-        return format!("{sign}{mant}e{esign}{:02}", exp.abs());
-    }
-    let point = usize::try_from(exp + 1).unwrap_or(0);
-    let body = if exp < 0 {
-        format!("0.{}{digits}", "0".repeat(exp.unsigned_abs() as usize - 1))
-    } else if digits.len() <= point {
-        format!("{digits}{}.0", "0".repeat(point - digits.len()))
-    } else {
-        format!("{}.{}", &digits[..point], &digits[point..])
-    };
-    format!("{sign}{body}")
 }
 
 // ---------------------------------------------------------------------------------- strings
