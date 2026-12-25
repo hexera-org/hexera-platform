@@ -419,6 +419,21 @@ def _review_renders_in_this_process():
 
 
 @_pytest.fixture(autouse=True)
+def _study_rounds_admitted():
+    """A study round passes the tenant's credit gate (application/study_service._admit), which reads the database. The
+    unit tier has none, so every round is admitted unless a test sets the `admit` port (or puts the real gate back) on
+    its own: tests/unit/workspace/test_study_round_credit_gate.py. Set and put back by hand, as above."""
+    from meshpipeline.application import study_service
+
+    before = study_service._admit_with_credits
+    study_service._admit_with_credits = lambda owner, org, builds: None
+    try:
+        yield
+    finally:
+        study_service._admit_with_credits = before
+
+
+@_pytest.fixture(autouse=True)
 def _opus_tripwire_raises():
     """THE TRIPWIRE (pipeline/opus_run.never_on_opus) raises in the unit tier: an older path kept for the kept routes
     reached on an Opus part fails the test. A wire a call site's own `except Exception` swallowed is still caught: every

@@ -731,10 +731,11 @@ async def _start_study(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str
 
 
 async def _start_family(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str, Any]:
+    from meshpipeline.application import study_service as SS
     from meshpipeline.application import version_service as VS
     try:
         got = await VS.start_family(str(ask.session_id), str(row.get("ref") or ""))
-    except VS.VersionError as exc:
+    except (VS.VersionError, SS.StudyError) as exc:
         raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
     n = len(got["started"])
     line = (f"The mesh family has started: {n} meshes at once. They are shown side by side when they are done."
