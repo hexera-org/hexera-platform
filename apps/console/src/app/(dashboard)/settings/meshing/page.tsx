@@ -11,13 +11,16 @@ import { ownerIdFromSession } from "@/lib/auth/session";
 import { consoleFetch } from "@/lib/hexera-api/console-fetch";
 
 export default async function MeshingPage() {
-  const ownerId = ownerIdFromSession(await auth());
-  if (!ownerId) {
+  const session = await auth();
+  if (!session || !ownerIdFromSession(session)) {
     redirect(SIGN_IN_GATE);
   }
+  if (!session.emailVerified) {
+    redirect("/verify-email");
+  }
   const [standard, repair] = await Promise.all([
-    consoleFetch<MeshingStandard>("organization/meshing-standard", ownerId),
-    consoleFetch<RepairSettings>("organization/repair-settings", ownerId),
+    consoleFetch<MeshingStandard>("organization/meshing-standard", session),
+    consoleFetch<RepairSettings>("organization/repair-settings", session),
   ]);
 
   return (

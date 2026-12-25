@@ -27,6 +27,10 @@ export type SendOutcome =
   | { kind: "completed" }
   | { kind: "failed"; error: string };
 
+//: The first key of the per-enrollment advisory lock held while a step is sent (see sendStep).
+//: Arbitrary but fixed, so it cannot collide with another lock taken on the same id.
+const SEND_LOCK_NAMESPACE = 0x0e5e;
+
 interface StepWithTemplate extends SequenceStep {
   template: Template;
 }
@@ -219,9 +223,33 @@ export async function sendStep(item: DueItem, options: SendStepOptions = {}): Pr
   }
 
   try {
-    const result = await sendEmail(parts, { threadId: enrollment.thread_id });
+    // THE CLAIM AND THE SEND ARE ONE CRITICAL SECTION. Step 0's ledger check alone is a
+    // check-then-send: two dispatchers (a hand-triggered send and the scheduled run, or two
+    // instances) can both find no prior send and both hand the message to Gmail. A transaction-
+    // scoped advisory lock on the enrollment serialises them across processes, and the ledger is
+    // re-read under it; the loser skips. The lock is released with the transaction, which commits
+    // only once the message row is written.
+    const claimed = await transaction(async (client) => {
+      const lock = await get<{ locked: boolean }>(
+        `SELECT pg_try_advisory_xact_lock(CAST(? AS integer), CAST(? AS integer)) AS locked`,
+        [SEND_LOCK_NAMESPACE, enrollment.id],
+        client,
+      );
+      if (!lock?.locked) {
+        return { skipped: `step ${nextStepNumber} is being sent by another dispatch` } as const;
+      }
+      const raced = await get<{ id: number }>(
+        `SELECT id FROM messages
+         WHERE enrollment_id = ? AND step_number = ? AND direction = 'outbound'
+           AND status IN ('sent', 'bounced')`,
+        [enrollment.id, nextStepNumber],
+        client,
+      );
+      if (raced) {
+        return { skipped: `step ${nextStepNumber} was already sent (message ${raced.id})` } as const;
+      }
 
-    const messageId = await transaction(async (client) => {
+      const result = await sendEmail(parts, { threadId: enrollment.thread_id });
       const inserted = await run(
         `INSERT INTO messages (
            enrollment_id, contact_id, direction, step_number, template_id, status,
@@ -242,8 +270,12 @@ export async function sendStep(item: DueItem, options: SendStepOptions = {}): Pr
         contactId: contact.id,
         payload: { step: nextStepNumber, subject, to: contact.email_normalized, thread: result.gmailThreadId },
       });
-      return inserted.lastInsertRowid;
+      return { result, messageId: inserted.lastInsertRowid };
     });
+    if ("skipped" in claimed) {
+      return { kind: "skipped", reason: claimed.skipped };
+    }
+    const { result, messageId } = claimed;
 
     await advanceEnrollment(enrollment, campaign, nextStepNumber, result.gmailThreadId, result.rfc822MessageId, now);
     await recordSend(campaign, domain, now);

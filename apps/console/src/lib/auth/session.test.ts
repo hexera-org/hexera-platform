@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { ownerIdFromSession, proxyRefusal, UNVERIFIED_REFUSAL } from "./session";
+import {
+  ownerIdFromSession,
+  proxyRefusal,
+  UNVERIFIED_REFUSAL,
+  verifiedOwnerIdFromSession,
+} from "./session";
 
 test("uses verified email as the backend owner id", () => {
   assert.equal(
@@ -67,4 +72,12 @@ test("the /api/v1 route actually consults proxyRefusal before it proxies", () =>
     source.indexOf("proxyRefusal") < source.indexOf("proxyProductApiRequest(request"),
     "the refusal must be decided before the request is proxied",
   );
+});
+
+test("verifiedOwnerIdFromSession names the owner only for a verified address", () => {
+  const user = { email: "User@Example.com" };
+  assert.equal(verifiedOwnerIdFromSession({ emailVerified: true, user }), "user@example.com");
+  assert.equal(verifiedOwnerIdFromSession({ emailVerified: false, user }), null);
+  assert.equal(verifiedOwnerIdFromSession({ user }), null);
+  assert.equal(verifiedOwnerIdFromSession(null), null);
 });

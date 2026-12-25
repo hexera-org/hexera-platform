@@ -63,6 +63,24 @@ describe("authorizeFirebaseSession", () => {
     assert.equal(calls[0].url, "http://api.test/auth/session");
   });
 
+  it("forwards the caller's own address for the API's per-person sign-in limit", async () => {
+    const calls = stubFetch(200, {
+      user_id: "user-1",
+      owner_id: "person@example.com",
+      organization_id: "org-1",
+      email_verified: true,
+      name: "A Person",
+    });
+    const request = new Request("https://console.example.com/api/auth/callback/credentials", {
+      headers: { host: "console.example.com", "x-forwarded-for": "10.0.0.1, 198.51.100.7, 34.1.2.3" },
+    });
+
+    await authorizeFirebaseSession({ idToken: "good" }, ENV, request);
+
+    const headers = new Headers(calls[0].init.headers);
+    assert.equal(headers.get("x-hexera-client-ip"), "198.51.100.7");
+  });
+
   it("refuses a rejected token without throwing", async () => {
     stubFetch(401, { detail: "Invalid or expired sign-in token" });
     assert.equal(await authorizeFirebaseSession({ idToken: "forged" }, ENV), null);

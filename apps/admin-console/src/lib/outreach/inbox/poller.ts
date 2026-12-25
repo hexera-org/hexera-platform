@@ -18,6 +18,7 @@ import { suppress, domainOf } from "../core/suppression";
 import { getBoolSetting, SETTING_KEYS } from "../core/settings";
 import { listInboundMessages, fetchMessage, starMessage, type FetchedMessage } from "../mail/gmail";
 import { parseInboundHeaders, stripQuotedText } from "../mail/mime";
+import { isBounceSender, trustedFailedRecipient } from "./bounce-sender";
 import { classifyReply, type ClassificationResult } from "./classify";
 import { classifyWithLlm, isLlmClassifierAvailable } from "./classify-llm";
 import { stopSequence, transition } from "../engine/state";
@@ -44,8 +45,6 @@ interface MatchedEnrollment {
   contact: Contact;
   campaign: Campaign;
 }
-
-const BOUNCE_SENDER = /^(mailer-daemon|postmaster)@/i;
 
 /**
  * A bounce report is written by the mail system, not the recipient, so the
@@ -74,9 +73,10 @@ async function matchEnrollment(message: FetchedMessage, fromEmail: string): Prom
     // Thread broken or reply came from elsewhere — fall back to an address,
     // preferring the most recently touched live enrollment. For a bounce
     // report, the useful address is the one the mail system says failed;
-    // the From line is just the robot that wrote the report.
-    const address = BOUNCE_SENDER.test(fromEmail)
-      ? ((await failedRecipient(message)) ?? fromEmail)
+    // the From line is just the robot that wrote the report - and only a
+    // robot that could have tried that delivery may name it (bounce-sender.ts).
+    const address = isBounceSender(fromEmail)
+      ? (trustedFailedRecipient(fromEmail, await failedRecipient(message)) ?? fromEmail)
       : fromEmail;
     enrollment = await get<Enrollment>(
       `SELECT e.* FROM enrollments e
