@@ -21,12 +21,15 @@ MIN_TRIANGLE_SHARE = 0.9
 MAX_CURVED_SHARE = 0.01
 
 _CHUNK = 8 * 1024 * 1024
+# Every list below is matched as "[^)=]*", never "[^)]*": a reference list holds no "=", and each
+# match attempt starts at one, so a scan stops where the next attempt would begin - linear in the
+# text. A list that may run on to the next ")" makes an unclosed list cost the square of the file.
 _FACE = re.compile(rb"=\s*(?:ADVANCED_FACE|FACE_SURFACE)\s*\(")
 _PLANE = re.compile(rb"=\s*PLANE\s*\(")
 _CURVED = re.compile(rb"\b(?:CYLINDRICAL_SURFACE|CONICAL_SURFACE|SPHERICAL_SURFACE|TOROIDAL_SURFACE|"
                      rb"DEGENERATE_TOROIDAL_SURFACE|B_SPLINE_SURFACE|BEZIER_SURFACE|"
                      rb"SURFACE_OF_REVOLUTION|SURFACE_OF_LINEAR_EXTRUSION|OFFSET_SURFACE)\s*\(")
-_LOOP = re.compile(rb"=\s*(?:EDGE_LOOP|POLY_LOOP)\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)")
+_LOOP = re.compile(rb"=\s*(?:EDGE_LOOP|POLY_LOOP)\s*\(\s*'[^']*'\s*,\s*\(([^)=]*)\)")
 _FACETED_BREP = re.compile(rb"=\s*FACETED_BREP\s*\(")
 _ASSEMBLY = re.compile(rb"\b(?:NEXT_ASSEMBLY_USAGE_OCCURRENCE|MAPPED_ITEM|ITEM_DEFINED_TRANSFORMATION)\s*\(")
 
@@ -98,15 +101,15 @@ def is_faceted_step(path) -> StepCensus | None:
 
 # the exact reader: flat polygon faces, straight from the text
 
-_POINT = re.compile(rb"#(\d+)\s*=\s*CARTESIAN_POINT\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)\s*\)\s*;")
-_POLY_LOOP = re.compile(rb"#(\d+)\s*=\s*POLY_LOOP\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)")
-_EDGE_LOOP = re.compile(rb"#(\d+)\s*=\s*EDGE_LOOP\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)")
+_POINT = re.compile(rb"#(\d+)\s*=\s*CARTESIAN_POINT\s*\(\s*'[^']*'\s*,\s*\(([^)=]*)\)\s*\)\s*;")
+_POLY_LOOP = re.compile(rb"#(\d+)\s*=\s*POLY_LOOP\s*\(\s*'[^']*'\s*,\s*\(([^)=]*)\)")
+_EDGE_LOOP = re.compile(rb"#(\d+)\s*=\s*EDGE_LOOP\s*\(\s*'[^']*'\s*,\s*\(([^)=]*)\)")
 _ORIENTED = re.compile(rb"#(\d+)\s*=\s*ORIENTED_EDGE\s*\(\s*'[^']*'\s*,\s*\*\s*,\s*\*\s*,\s*#(\d+)\s*,"
                        rb"\s*\.([TF])\.\s*\)")
 _EDGE_CURVE = re.compile(rb"#(\d+)\s*=\s*EDGE_CURVE\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*,\s*#(\d+)")
 _VERTEX = re.compile(rb"#(\d+)\s*=\s*VERTEX_POINT\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*\)")
 _BOUND = re.compile(rb"#(\d+)\s*=\s*FACE_(OUTER_)?BOUND\s*\(\s*'[^']*'\s*,\s*#(\d+)\s*,\s*\.([TF])\.\s*\)")
-_FACES = re.compile(rb"#(\d+)\s*=\s*(?:FACE_SURFACE|ADVANCED_FACE)\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)")
+_FACES = re.compile(rb"#(\d+)\s*=\s*(?:FACE_SURFACE|ADVANCED_FACE)\s*\(\s*'[^']*'\s*,\s*\(([^)=]*)\)")
 _REF = re.compile(rb"#(\d+)")
 
 
