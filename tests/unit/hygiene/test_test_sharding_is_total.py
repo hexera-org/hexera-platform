@@ -25,7 +25,7 @@ CI = REPO / ".github/workflows/ci.yml"
 
 #: The sharded lanes, and the tree each one cuts up. Adding a lane here is what puts it under
 #: every assertion below; a sharded lane that is NOT here is the one case this file cannot see.
-SHARDED_LANES = {"unit": "tests/unit", "integration": "tests/integration"}
+SHARDED_LANES = {"unit": "tests/unit", "integration": "tests/integration", "ui": "tests/ui"}
 
 
 def _shard_tests():
@@ -74,6 +74,20 @@ def test_the_matrix_and_the_shard_count_agree(job):
     assert _declared_shard_count(job) == len(shards), (
         f"the {job} matrix runs {len(shards)} shards but the lane cuts the partition into "
         f"{_declared_shard_count(job)} - the difference is tests that no shard runs")
+
+
+#: job -> (shards, minutes a shard may take). OWNER-SET CEILINGS. The unit lane went from 4 shards to 6 and from 25
+#: minutes to 55 one raise at a time, each to fit tests nobody had looked at.
+CEILINGS = {"unit": (6, 25), "integration": (3, 60), "ui": (2, 25)}
+
+
+@pytest.mark.parametrize("job", sorted(CEILINGS))
+def test_a_slow_lane_is_pruned_and_not_given_more_room(job):
+    shards, minutes = CEILINGS[job]
+    lane = _lane(job)
+    assert len(lane["strategy"]["matrix"]["shard"]) <= shards and lane["timeout-minutes"] <= minutes, (
+        f"the {job} lane was given more shards or time than the owner set. Delete or speed up its slowest tests instead "
+        "(AGENTS.md, 'Tests and CI time'); only the owner raises CEILINGS")
 
 
 @pytest.mark.parametrize("job,tree", sorted(SHARDED_LANES.items()))

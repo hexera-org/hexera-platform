@@ -723,8 +723,7 @@ else
   # so -o, not a flag: v0.2.24 died on "unrecognized arguments") dumps the
   # stack of whatever is stuck (no healthy test in this suite runs for seven minutes) and `timeout`
   # sends INT first so pytest still prints its summary before the run is given up on.
-  # THE WALL IS 70 MINUTES, the same as ci.yml's "UI in a real browser" job: that suite needs about 50
-  # minutes on a standard runner, so the 30-minute wall #669 set would have cut a healthy run off at ~60%.
+  # THE WALL IS 15 MINUTES for a smoke that takes about one.
   # No -v anywhere: the page under test is the one baked into the image.
   docker run -d --name "${UI_C}" --label "amp-release=${STAMP}" \
     -p "${UI_PUBLISH}" \
@@ -788,12 +787,16 @@ have compared the artifact's browser against the checkout's backend"
       local log="$1"; shift
       STATIC_DIR="${WORK}/ui-static" UI_SERVE_HOST="${UI_BROWSER_HOST:-127.0.0.1}" UI_EVENT_VOCABULARY="${UI_VOCAB}" \
         CHROME_CDP_URL="${UI_CDP}" \
-        timeout --signal=INT --kill-after=60 4200 \
+        timeout --signal=INT --kill-after=60 900 \
         "${GATE_PY}" -m pytest -q -rsfE -p no:cacheprovider -o faulthandler_timeout=420 "$@" >"${log}" 2>&1
     }
     # only the suite's own result lines: captured log lines also start "ERROR", and filled the record before
     _ui_failed_ids() { grep -E '^(FAILED|ERROR) tests/ui/' "$1" | sed -E 's/^(FAILED|ERROR) //; s/ - .*$//' | sort -u; }
-    if _ui_suite "${WORK}/ui-browser.log" tests/ui; then
+    # THE SHIPPED PAGE STARTS, DRAWS AND UNDERSTANDS ITS BACKEND. Not all of tests/ui: the page was just proved
+    # byte-identical to this commit's, and CI's "UI in a real browser" ran the whole suite on that page. Running it
+    # again took 44 minutes of a release and could only repeat the answer, or flake.
+    if _ui_suite "${WORK}/ui-browser.log" tests/ui/test_browser.py tests/ui/test_event_contract.py \
+         tests/ui/test_ws_smoke.py tests/ui/test_scene_canvas.py tests/ui/test_large_mesh_loads.py; then
       record "UI behaviour + real-browser smoke (from the app image)" passed 1 \
         "$(tail -1 "${WORK}/ui-browser.log")  [Mounts=[] Binds=null] [${UI_BROWSER_NOTE}]"
     else
@@ -832,26 +835,20 @@ fi
 
 # native tiers, zero bind mounts
 NATIVE_EVIDENCE="${WORK}/native-terminal-evidence"
-BENCH_EVIDENCE="${WORK}/native-benchmark-evidence"
 TIER_SUMMARY=""; TIER_SECONDS=0
 if [ "${RELEASE_ALLOW_INCOMPLETE:-0}" = "1" ]; then
   stage "native tiers"
   warnp "RELEASE_ALLOW_INCOMPLETE=1 - the native tiers are being skipped"
   note "this yields an INCOMPLETE verdict, which is never promotable"
-  for t in smoke all terminal; do record "native ${t}" skipped 1 "RELEASE_ALLOW_INCOMPLETE=1"; done
+  for t in smoke terminal; do record "native ${t}" skipped 1 "RELEASE_ALLOW_INCOMPLETE=1"; done
 elif [ -z "${IMAGE_ID[mesh]}" ]; then
-  for t in smoke all terminal; do record "native ${t}" not_run 1 "no mesh image to run in"; done
+  for t in smoke terminal; do record "native ${t}" not_run 1 "no mesh image to run in"; done
 else
   stage "native tiers inside the image, with ZERO bind mounts"
   FIX="${WORK}/fixtures"
   git worktree add --detach "${FIX}" "${COMMIT}" >/dev/null 2>&1
   chmod -R a+rX "${FIX}/tests" "${FIX}/pyproject.toml" "${FIX}/devtools"
   mkdir -p "${WORK}/evid" && chmod 777 "${WORK}/evid"
-  # The engine benchmark lives in the `all` tier and MEASURES rather than merely asserts - repaired
-  # vs original cell counts, per-engine quality. Those numbers die with the container unless they
-  # are copied back out, and a gate that ran the benchmark but kept its measurements produces a
-  # green line where the evidence was the point.
-  mkdir -p "${WORK}/bench" && chmod 777 "${WORK}/bench"
 
   # docker create -> docker cp committed fixtures -> docker start -> docker cp evidence
   # -> docker inspect -> docker rm.  Never a host bind mount: a mounted src/ would shadow the
@@ -868,13 +865,9 @@ else
       "${create_args[@]}" --entrypoint python "${IMAGE_TAG[mesh]}" "${run_args[@]}" >/dev/null
     docker cp "${FIX}/tests" "${C}:/srv/tests"
     docker cp "${FIX}/pyproject.toml" "${C}:/srv/pyproject.toml"
-    # devtools/ too: the engine benchmark loads its orchestration seam from
-    # devtools/validation/mesh_benchmark.py, and without it the tier fails on an import rather
-    # than on anything an engine did. Copied, never mounted - and devtools/ ships in no wheel, so
-    # unlike src/ it cannot shadow the installed package the tier is meant to be testing.
+    # devtools/ too: collecting the tier imports devtools/validation. Copied, never mounted; it ships in no wheel.
     docker cp "${FIX}/devtools" "${C}:/srv/devtools"
     if [ "${name}" = "terminal" ]; then docker cp "${WORK}/evid" "${C}:/evid"; fi
-    if [ "${name}" = "all" ]; then docker cp "${WORK}/bench" "${C}:/bench"; fi
     local t0 t1; t0=$(date +%s)
     docker start -a "${C}" >"${WORK}/native-${name}.log" 2>&1
     local rc=$?; t1=$(date +%s)
@@ -882,10 +875,6 @@ else
     if [ "${name}" = "terminal" ]; then
       rm -rf "${NATIVE_EVIDENCE}"
       docker cp "${C}:/evid" "${NATIVE_EVIDENCE}" >/dev/null 2>&1
-    fi
-    if [ "${name}" = "all" ]; then
-      rm -rf "${BENCH_EVIDENCE}"
-      docker cp "${C}:/bench" "${BENCH_EVIDENCE}" >/dev/null 2>&1
     fi
     local mounts binds
     mounts="$(docker inspect "${C}" --format '{{json .Mounts}}')"
@@ -918,21 +907,9 @@ else
     record "native smoke" passed 1 "${TIER_SUMMARY}  [${TIER_SECONDS}s, Mounts=[] Binds=null]"
   else record "native smoke" failed 1 "${TIER_SUMMARY}"; _tier_failures smoke; KEEP_WORK=1; fi
 
-  if _tier all --network none -e BENCHMARK_EVIDENCE_DIR=/bench \
-       -- "${_PYTEST[@]}" -m "not native_terminal" /srv/tests/native; then
-    record "native all" passed 1 "${TIER_SUMMARY}  [${TIER_SECONDS}s, Mounts=[] Binds=null]"
-  else record "native all" failed 1 "${TIER_SUMMARY}"; _tier_failures all; KEEP_WORK=1; fi
-
-  # The benchmark's own numbers, in the gate log. The evidence files survive in the scratch
-  # directory, which dies with the runner, so what is not printed here is not readable later.
-  if [ -d "${BENCH_EVIDENCE}" ]; then
-    for _ev in "${BENCH_EVIDENCE}"/*.json; do
-      [ -f "${_ev}" ] || continue
-      record "engine benchmark evidence: $(basename "${_ev}" .json)" passed 1 \
-        "$(python3 "${FIX}/devtools/release/summarise_benchmark_evidence.py" "${_ev}" 2>/dev/null \
-           || echo 'evidence present but not summarisable')"
-    done
-  fi
+  # THE REST OF THE NATIVE TIER IS NOT RUN HERE: CI's `native` lane runs all of it on main (.github/workflows/ci.yml),
+  # and a production release starts only from a commit whose hexera/ci-gate passed. What only this artifact can prove
+  # stays: that the toolchain in the shipped image starts (smoke, above) and carries a job to its end (below).
 
   stage "native terminal: isolated release-validation services, then the five-engine matrix"
   PG="amp-rel-${STAMP}-pg"; RD="amp-rel-${STAMP}-redis"; MN="amp-rel-${STAMP}-minio"

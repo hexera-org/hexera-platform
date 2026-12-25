@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -62,10 +60,21 @@ def test_the_semantic_target_is_pinned_by_the_project_not_the_interpreter():
         "baseline would depend on whichever interpreter happened to launch mypy")
 
 
-def test_the_ratchet_runs_under_this_interpreter_and_agrees_with_the_baseline():
-    done = subprocess.run([sys.executable, str(RATCHET)], cwd=str(REPO),
-                          capture_output=True, text=True, timeout=1200)
-    if done.returncode == 2 and "CANNOT CHECK" in done.stdout:
-        pytest.skip("this checkout is read-only, so mypy cannot cache; covered by the unit above")
-    assert done.returncode == 0, f"{done.stdout[-1500:]}\n{done.stderr[-800:]}"
-    assert "0 new" in done.stdout
+# The comparison itself, on a made-up baseline: the real tree is judged once, by CI's Typecheck lane
+# (running mypy over the package here as well cost six minutes a run and could not fail differently).
+@pytest.mark.parametrize("baseline,found,code,said", [
+    (["pyproject.toml::attr-defined::a"], {"pyproject.toml::attr-defined::a"}, 0, "0 new"),
+    ([], {"pyproject.toml::attr-defined::a"}, 1, "NEW mypy error"),
+    (["pyproject.toml::attr-defined::cured"], set(), 1, "no longer occur"),
+    (["src/meshpipeline/does_not_exist.py::attr-defined::x"], set(), 1, "do not exist"),
+])
+def test_the_baseline_only_shrinks(monkeypatch, tmp_path, capsys, baseline, found, code, said):
+    mod = _module()
+    path = tmp_path / "baseline.txt"
+    path.write_text("\n".join(baseline) + ("\n" if baseline else ""))
+    monkeypatch.setattr(mod, "BASELINE", path)
+    monkeypatch.setattr(mod, "collect", lambda: found)
+    monkeypatch.setattr(mod, "_missing_canonical_deps", list)
+    monkeypatch.setattr(mod.sys, "argv", ["mypy_ratchet.py"])
+    assert mod.main() == code
+    assert said in capsys.readouterr().out

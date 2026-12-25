@@ -30,7 +30,7 @@ def _checks(**over) -> list[dict]:
              "import provenance (site-packages, not the checkout)",
              "image build (app: Dockerfile target pipeline)",
              "image build (mesh: Dockerfile target mesh)",
-             "native smoke", "native all", "native terminal",
+             "native smoke", "native terminal",
              "native terminal coverage (5 engines + 4 scenarios)",
              "artifact reports its version and schema versions"]
     return [{"check": n, "status": over.get(n, "passed"), "required": True, "detail": ""}
@@ -96,7 +96,7 @@ def test_a_complete_published_pass_is_promotable(tmp_path):
     assert okp, why
 
 
-@pytest.mark.parametrize("tier", ["native smoke", "native all", "native terminal"])
+@pytest.mark.parametrize("tier", ["native smoke", "native terminal"])
 @pytest.mark.parametrize("status", ["skipped", "not_run", "failed"])
 def test_a_mandatory_native_tier_that_did_not_pass_is_not_promotable(tmp_path, tier, status):
     okp, why = promotable(write_record(tmp_path, make_record(checks=_checks(**{tier: status}))))
@@ -184,6 +184,16 @@ def test_the_record_is_written_atomically(tmp_path):
 
 # Gate D, driven end to end
 
+def _python_without_pytest(where: Path) -> Path:
+    exe = where / "python-without-pytest"
+    exe.write_text(f'''#!/bin/sh
+[ "$2" != "import pytest" ] || exit 1
+exec "{sys.executable}" "$@"
+''')
+    exe.chmod(0o755)
+    return exe
+
+
 def _gate_d(record: Path, extra_env: dict | None = None) -> subprocess.CompletedProcess:
     env = {**os.environ, "RELEASE_RECORD": str(record)}
     env.pop("CLOUDSDK_CONFIG", None)
@@ -191,12 +201,10 @@ def _gate_d(record: Path, extra_env: dict | None = None) -> subprocess.Completed
     # deploy/gcp/generated.env, so a machine that has provisioned judges these synthetic records
     # against its real MESH_IMAGE and the suite fails for the repository having been used.
     env["DEPLOY_ENV_FILE"] = str(record.parent / "absent-generated.env")
-    # AND the interpreter, for the same reason the env file is owned here. The gate falls back to
-    # `python3`, which on this machine may be any interpreter at all; the manifest render check
-    # then cannot run and the gate reports a manifest failure that is really a missing pytest.
-    # Naming the collecting interpreter makes the check genuinely execute, so this test proves the
-    # manifest contract instead of depending on a repository .venv having been built.
-    env["PREFLIGHT_PYTHON"] = sys.executable
+    # AND the interpreter. The gate's manifest check is a nested pytest run (it loads the whole unit conftest), and a
+    # test about the RECORD has no use for one: those get an interpreter without pytest, which the gate reports as an
+    # unrun check. The one test that needs the real check passes `sys.executable`.
+    env["PREFLIGHT_PYTHON"] = str(_python_without_pytest(record.parent))
     env.update(extra_env or {})
     return subprocess.run(["bash", str(PREFLIGHT)], capture_output=True, text=True,
                           cwd=str(REPO), env=env)
@@ -266,8 +274,10 @@ def test_gate_d_accepts_a_coherent_record_and_says_cloud_is_unverified(tmp_path)
     if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=str(REPO),
                       capture_output=True, text=True).stdout.strip():
         pytest.skip("the working tree is dirty; Gate D correctly refuses, tested elsewhere")
-    r = _gate_d(write_record(tmp_path, make_record(commit=sha, tree=tree)))
+    r = _gate_d(write_record(tmp_path, make_record(commit=sha, tree=tree)),
+                extra_env={"PREFLIGHT_PYTHON": sys.executable})
     assert r.returncode == 0, r.stdout
+    assert "manifests render with the variables" in r.stdout, "the manifest check did not run"
     assert "LOCAL PREFLIGHT PASSED" in r.stdout
     assert "CLOUD READINESS UNVERIFIED" in r.stdout
     assert "DEPLOYMENT READY" not in r.stdout, "an unverified cloud must not read as ready"
@@ -278,8 +288,10 @@ def test_gate_d_is_read_only_and_idempotent(tmp_path):
     sha, tree = _head()
     rec_path = write_record(tmp_path, make_record(commit=sha, tree=tree))
     before = rec_path.read_bytes()
+    output = (REPO / "deploy" / "output").exists()
     first = _gate_d(rec_path)
     second = _gate_d(rec_path)
+    assert (REPO / "deploy" / "output").exists() == output, "Gate D left a record in the repository"
     assert rec_path.read_bytes() == before, "Gate D modified the release record"
     assert first.returncode == second.returncode
     assert ("LOCAL PREFLIGHT PASSED" in first.stdout) == ("LOCAL PREFLIGHT PASSED" in second.stdout)
@@ -711,55 +723,20 @@ def test_gate_d_reads_the_generated_environment_rather_than_skipping(tmp_path):
 
 # Gate D hermeticity: the gate's own inputs must be owned, not inherited from the machine
 
-def test_the_gate_d_helper_names_the_interpreter_it_runs_the_checks_with():
-    # The ONE property that made this suite order- and machine-dependent: without it the gate
-    # falls back to whatever `python3` is, the manifest render check cannot run, and Gate D
-    # reported a manifest FAILURE that was really a missing pytest.
-    import inspect
-    src = inspect.getsource(_gate_d)
-    assert "PREFLIGHT_PYTHON" in src, "the Gate D helper no longer owns its interpreter"
-    assert "sys.executable" in src, "the helper names an interpreter other than the collecting one"
-
-
 def test_an_interpreter_without_pytest_reports_the_manifest_check_unrun_not_failed(tmp_path):
-    # A bare virtualenv is a real interpreter that genuinely cannot run the check. The gate must
-    # say so, because "I could not verify the manifests" is not "the manifests are broken" - and
-    # an operator sent hunting a manifest bug that does not exist is the cost of conflating them.
-    bare = tmp_path / "bare"
-    subprocess.run([sys.executable, "-m", "venv", str(bare)], check=True, capture_output=True)
-    bare_py = bare / "bin" / "python"
-    assert bare_py.exists()
-    assert subprocess.run([str(bare_py), "-c", "import pytest"],
-                          capture_output=True).returncode != 0, "the bare venv has pytest"
-
+    # "I could not verify the manifests" is not "the manifests are broken": an operator sent hunting a manifest bug
+    # that does not exist is the cost of conflating them.
     sha, tree = _head()
     if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=str(REPO),
                       capture_output=True, text=True).stdout.strip():
         pytest.skip("the working tree is dirty; Gate D correctly refuses, tested elsewhere")
-    r = _gate_d(write_record(tmp_path, make_record(commit=sha, tree=tree)),
-                extra_env={"PREFLIGHT_PYTHON": str(bare_py)})
+    r = _gate_d(write_record(tmp_path, make_record(commit=sha, tree=tree)))
     assert "manifest render check failed" not in r.stdout, (
         "an interpreter without pytest was reported as a manifest failure")
     assert "manifest render check not run" in r.stdout
     assert "checks NOT run" in r.stdout
     # an unrun check still prevents the strongest verdict
     assert "DEPLOYMENT READY" not in r.stdout
-
-
-def test_gate_d_leaves_no_generated_record_in_the_repository(tmp_path):
-    before = (REPO / "deploy" / "output").exists()
-    sha, tree = _head()
-    _gate_d(write_record(tmp_path, make_record(commit=sha, tree=tree)))
-    assert (REPO / "deploy" / "output").exists() == before, (
-        "Gate D created deploy/output/ in the repository - a later run would read it")
-
-
-def test_the_gate_d_helper_owns_every_ambient_input():
-    # Both inputs the gate would otherwise read from the machine are supplied by the helper.
-    import inspect
-    src = inspect.getsource(_gate_d)
-    for owned in ("DEPLOY_ENV_FILE", "PREFLIGHT_PYTHON"):
-        assert owned in src, f"{owned} is no longer owned by the test helper"
 
 
 CONSOLE_DIGEST = "sha256:" + "e5" * 32

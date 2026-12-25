@@ -26,12 +26,12 @@ class Fake:
 
 
 def test_an_all_pass_panel_in_parallel_is_the_serial_panel_in_the_callers_order() -> None:
-    members = [Fake("gmsh_prod", 0.15), Fake("gmsh_default", 0.02), Fake("gmsh_alt", 0.10), Fake("netgen_occ", 0.05)]
+    members = [Fake("gmsh_prod", 0.8), Fake("gmsh_default", 0.5), Fake("gmsh_alt", 0.7), Fake("netgen_occ", 0.6)]
     serial = run_panel(None, "x.step", members, timeout_s=10, doomed_cap_s=60)                 # type: ignore[arg-type]
     t0 = time.monotonic()
     parallel = run_panel(None, "x.step", members, timeout_s=10, doomed_cap_s=60, panel_threads=4)  # type: ignore[arg-type]
     assert parallel == serial and [r.name for r in parallel] == ["gmsh_prod", "gmsh_default", "gmsh_alt", "netgen_occ"]
-    assert time.monotonic() - t0 < 0.15 + 0.1          # wall ~ the slowest member, not the sum
+    assert time.monotonic() - t0 < 2.0          # near the slowest member (0.8 s), not the sum (2.6 s)
 
 
 def test_after_the_first_failure_a_slow_member_is_cut_to_the_cap_and_capped() -> None:

@@ -8,17 +8,6 @@ import inspect
 
 import pytest
 
-GONE = ("FEA_AI", "FEA_MMG", "FEA_SHAPE_MEND", "FEA_SHORT_ALONG")
-
-
-def test_the_flags_are_gone_from_the_settings_and_the_code():
-    from meshpipeline.engines import fea_ai, fea_mmg
-    from meshpipeline.settings import inventory
-    src = inspect.getsource(inventory)
-    for name in GONE:
-        assert f'EnvVar("{name}"' not in src, name
-    assert not hasattr(fea_ai, "FEA_AI") and not hasattr(fea_mmg, "ENABLED")
-
 
 def test_the_panel_reads_the_words_with_the_model_even_with_the_old_switch_set(monkeypatch):
     """Before the plan step: the "Your model" panel's reading (model_spec._read_into, read_now's) never asks the
@@ -60,10 +49,3 @@ def test_the_card_s_notes_reading_asks_the_model(monkeypatch, route):
     from meshpipeline.application import part_matches as PM
     # (no switch left: the route's ask is its consumer and purpose only, and the model is asked on every route)
     assert len(PM._route_ask(PM.ROUTE_CFD if route == "cfd" else PM.ROUTE_FEA)) == 2
-
-
-def test_the_fea_ai_step_has_no_switch_left():
-    """engines/fea_ai.decide has no switch of its own left, not even an enabled= argument (wave 2 I: none in the
-    product ever passed one)."""
-    from meshpipeline.engines import fea_ai as FA
-    assert "enabled" not in inspect.signature(FA.decide).parameters

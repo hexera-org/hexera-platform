@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 from pathlib import Path
 
 REPO = Path(__file__).parents[3]
@@ -12,6 +13,7 @@ def _files() -> list[Path]:
     return [p for p in SRC.rglob("*.py") if "__pycache__" not in p.parts]
 
 
+@functools.cache
 def _imported_roots(path: Path) -> set[str]:
     roots: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text())):

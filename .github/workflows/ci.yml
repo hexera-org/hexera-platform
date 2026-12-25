@@ -64,6 +64,10 @@ jobs:
     # A DRAFT PULL REQUEST RUNS NO CI, to save Actions spend. Every lane needs this job, so
     # skipping it here skips them all; ci-gate is the one job that has to be told separately.
     if: ${{ !github.event.pull_request.draft }}
+    permissions:
+      contents: read
+      # Read: the scope step asks which commit of main last passed.
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -73,7 +77,8 @@ jobs:
       run_python: ${{ steps.scope.outputs.run_python }}
       run_images: ${{ steps.scope.outputs.run_images }}
       run_web: ${{ steps.scope.outputs.run_web }}
-      run_repair_native: ${{ steps.scope.outputs.run_repair_native }}
+      native_tiers: ${{ steps.scope.outputs.native_tiers }}
+      run_fea: ${{ steps.scope.outputs.run_fea }}
     steps:
       - name: Resolve checkout ref
         id: checkout-ref
@@ -97,14 +102,23 @@ jobs:
         id: scope
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PUSH_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           PR_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
         run: |
           set -euo pipefail
           mapfile -t changed < <(printf '%s\n' "__unknown__")
           if [ "$EVENT_NAME" = "pull_request" ] || [ "$EVENT_NAME" = "push" ]; then
             base="$PR_BASE"
-            [ "$EVENT_NAME" = "push" ] && base="$PUSH_BASE"
+            # A PUSH IS SCOPED FROM THE LAST COMMIT OF MAIN THAT PASSED, not from the push before it. A newer merge
+            # cancels the run in front of it, so a commit that changed an engine could be cancelled by one that
+            # changed a document, and the engine's lanes then ran for neither - under a green gate a release trusts.
+            # No such commit, or one this checkout does not descend from: the base stays empty and everything runs.
+            if [ "$EVENT_NAME" = "push" ]; then
+              base="$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+                        --jq '.workflow_runs[0].head_sha // empty' || true)"
+              if [ -n "$base" ] && ! git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then base=""; fi
+            fi
             if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ]; then
               git cat-file -e "${base}^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base"
               mapfile -t changed < <(git diff --name-only "$base" HEAD)
@@ -199,46 +213,25 @@ jobs:
             bash -n "$f" || { echo "::error file=$f::does not parse"; exit 1; }
           done
 
-  # 503 FILES IN ONE SESSION was 9m46s, and the lane behind it - every other python lane - finished
-  # inside three minutes. Nothing in the unit tier waits on anything; the files were simply queued
-  # behind each other on one runner. Four shards, and the tier stops being the second-longest thing
-  # in a run.
+  # THE UNIT TIER, IN SIX SHARDS, AND SIX IS THE CEILING. When it gets slow, delete or speed up tests (AGENTS.md,
+  # "Tests and CI time"); do not add a shard. tests/unit/hygiene/test_test_sharding_is_total.py holds the count.
   #
-  # THE PARTITION CANNOT DROP A FILE, which is the only real risk here: a test that never ran
-  # reports nothing at all, so a gap is invisible rather than red. devtools/quality/shard_tests.py
-  # takes its inventory from `git ls-files` and assigns every file to exactly one shard by
-  # construction, and tests/unit/hygiene/test_test_sharding_is_total.py asserts that against THIS
-  # matrix's shard count - so raising the count below without the partition still being total is
-  # itself a test failure.
+  # The partition cannot drop a file: devtools/quality/shard_tests.py takes its inventory from `git ls-files` and
+  # puts every file in exactly one shard, which that same test asserts against this matrix. It balances by measured
+  # seconds: every shard uploads its timings, and `make record-test-durations RUN=<ci run id>` checks them in.
   #
-  # ON PULL REQUESTS TOO (owner decision, 2026-11-30). Reserving it for main (#348) meant a regression was
-  # first seen AFTER the merge: about 30 red runs on main between 27 Oct and 29 Nov were unit, integration or UI
-  # failures no pull request ever ran, each followed by a "Fix main after #NNN". The unit tier is the cheap one
-  # (about 100 runner-minutes, ~20-25 min wall, on 6 shards) and runs only when Python changed; integration, UI,
-  # images, FEA accuracy and CodeQL stay reserved for full CI.
+  # ON PULL REQUESTS TOO (owner decision, 2026-11-30): reserved for main, a regression was first seen after the merge.
   unit:
     name: Unit suite (${{ matrix.shard }}/6)
     needs: [preflight]
     if: needs.preflight.outputs.run_python == 'true'
     strategy:
-      # A cancelled sibling is not an answer to "does this shard pass", and with the suite split
-      # four ways the whole point is to see ALL of the failures in one run rather than the first.
+      # Every shard reports: all the failures in one run, not the first.
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     runs-on: ubuntu-24.04
-    # A sixth of the work, and the old 40 was already generous for the whole of it. The partition is
-    # by MEASURED time (devtools/quality/test_durations.json); when it was by file size the heaviest
-    # shard ran 18m25s against ~7m for the rest, so leave cleanup and runner-variance headroom.
-    # 35, not 25: on the 2-core runners shard 3 already took 22 of 25 min on a green run, and #382
-    # timed out twice on it with no unit test changed - runner speed, not a hang.
-    # 55, not 35: #620 added a tier's worth of tests without regenerating test_durations.json, so the
-    # partition is computed from stale measurements and two shards now run past the wall. Measured on
-    # run 51243068966: shard 6 was still printing progress at 74% when it was killed 24 s after its
-    # last line, and shard 4 reached 44% in 15 min - about 34 min of work. Neither is a hang, so there
-    # is no single test to skip. Regenerating the durations would rebalance the shards and is the
-    # proper fix; this keeps the wall above the work until then.
-    timeout-minutes: 55
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -251,21 +244,41 @@ jobs:
       - name: Unit shard ${{ matrix.shard }} of 6
         env:
           SHARD: ${{ matrix.shard }}
+          PYTEST_REPORT: unit-${{ matrix.shard }}.xml
+          # the runner has four cores and pytest uses one: more speed from the same six shards
+          PYTEST_WORKERS: "4"
         run: make test-fast-shard SHARD="$SHARD" SHARDS=6
+      - name: Keep this shard's timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: unit-timings-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: unit-${{ matrix.shard }}.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   # THE FEA TEXTBOOK ACCURACY SUITE (FEA build step 7): the kept shell, surface and mixed shell + solid routes'
   # classic cases meshed by the real FEA driver and SOLVED in CalculiX, each against its closed-form answer (the solid
   # textbook cases went with the rules solid route, 20 Dec). Ubuntu's own calculix-ccx
-  # (2.21, about 10 MB with its solver libraries) is installed here and nowhere else, so no image
-  # grows. Quick on every change (about 10 minutes); Standard - about 500,000 elements a case - on
-  # the weekly and manual runs only, where its longer solves cost no pull request any time.
+  # (2.21, about 10 MB with its solver libraries) is installed here and nowhere else, so no image grows.
+  #
+  # ONLY WHEN THE GEOMETRY OR MESHING CODE CHANGED (devtools/quality/ci_scope.py `run_fea`), and on every weekly and
+  # manual run: about half an hour of solving says nothing about a change to the console or the billing code. One leg
+  # per long family, because they are independent solves and ran one after another.
   fea-accuracy:
-    name: FEA accuracy (CalculiX)
+    name: FEA accuracy (${{ matrix.leg }})
     needs: [preflight]
-    if: needs.preflight.outputs.run_python == 'true' && needs.preflight.outputs.full_ci == 'true'
+    if: needs.preflight.outputs.run_fea == 'true' && needs.preflight.outputs.full_ci == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # `families`: the mixed families this leg solves. `rows`: the fewest table rows a leg that solved has.
+        include:
+          - { leg: textbook, families: l_bracket_pad, rows: 9 }
+          - { leg: tube_flange, families: tube_flange, rows: 1 }
+          - { leg: plate_lip_block, families: plate_lip_block, rows: 1 }
     runs-on: ubuntu-24.04
-    # 100, not 45 (1 Nov): the mixed shell + solid families (below) solve about 30 minutes
-    timeout-minutes: 100
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -283,6 +296,7 @@ jobs:
           done
           exit 1
       - name: Textbook cases, meshed and solved
+        if: matrix.leg == 'textbook'
         env:
           HEXERA_CCX: /usr/bin/ccx
           FEA_ACCURACY_REQUIRE_CCX: "1"
@@ -290,8 +304,9 @@ jobs:
           FEA_ACCURACY_THREADS: "4"
         run: python -m pytest -q -p no:cacheprovider -rs tests/unit/engines/test_shell_textbook.py tests/unit/engines/test_shell_pipeline.py tests/unit/engines/test_surface_textbook.py tests/unit/engines/test_mixed_textbook.py
       - name: Mixed shell + solid families, meshed and solved against the all-solid mesh
-        timeout-minutes: 60
+        timeout-minutes: 35
         env:
+          FAMILIES: ${{ matrix.families }}
           HEXERA_CCX: /usr/bin/ccx
           FEA_ACCURACY_REQUIRE_CCX: "1"
           FEA_ACCURACY_REPORT: fea_accuracy.jsonl
@@ -299,7 +314,7 @@ jobs:
         run: |
           # one family per process (a runner has 8 GB), its rows and the memory printed as each ends
           rc=0
-          for n in l_bracket_pad tube_flange plate_lip_block; do
+          for n in ${FAMILIES}; do
             python -m pytest -q -p no:cacheprovider -rs --tb=short tests/unit/engines/test_mixed_families.py -k "$n" || rc=1
             grep "mixed_$n" fea_accuracy.jsonl || true
             free -m | head -2
@@ -308,7 +323,7 @@ jobs:
       - name: The table
         if: ${{ !cancelled() }}
         env:
-          EXPECTED: 9
+          EXPECTED: ${{ matrix.rows }}
         run: |
           set -euo pipefail
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
@@ -330,27 +345,9 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: fea-accuracy-attempt-${{ github.run_attempt }}
+          name: fea-accuracy-${{ matrix.leg }}-attempt-${{ github.run_attempt }}
           path: fea_accuracy.jsonl
           if-no-files-found: warn
-
-  boundary:
-    name: Architecture and provider contracts
-    needs: [preflight]
-    if: needs.preflight.outputs.run_python == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.preflight.outputs.checkout_ref }}
-          persist-credentials: false
-      - uses: ./.github/actions/setup-hexera
-      # Their own lane so a boundary or provider-seam regression is legible, not buried in 6900 tests.
-      - name: Architecture boundaries
-        run: python -m pytest -q -p no:cacheprovider tests/unit/hygiene
-      - name: Both backends of every declared seam
-        run: python -m pytest -q -p no:cacheprovider -rs tests/unit/platform
 
   # A WARNING EVERYWHERE (owner decision, 2026-12-22; it blocked pull requests from 2026-11-30 until then).
   # An advisory is usually published against a pin nobody touched that day, and one with no upstream fix -
@@ -714,21 +711,24 @@ jobs:
           python3 tests/integration/assert_integration_coverage.py \
             --shard-artifacts integration-reports --shards 3
 
-  # THE CAD-REPAIR NATIVE TESTS, ON THE PULL REQUEST THAT TOUCHES THE REPAIR CODE. The full native tier runs inside
-  # the mesh image only at release (`make release-validate`), and v0.2.8 found 33 repair tests that had been failing
-  # there for several merges with nobody looking. This lane runs that slice (tests/native/*repair*, `run_tier.sh
-  # repair`) whenever a change touches src/meshpipeline/cad/, a tests/native/*repair* module or the tier's own runner
-  # (devtools/quality/ci_scope.py `run_repair_native`), on pull requests too - unlike the image lanes above, which
-  # run only on main.
+  # THE NATIVE TIER: the tests that need the real OpenFOAM / gmsh / vmtk toolchain, inside the mesh image. Two halves
+  # that together are all of it except the service-backed terminal matrix (tests/native/run_tier.sh): `repair`, which
+  # also runs on a pull request that touches the repair code, and `engines`, which runs on main.
   #
-  # THE SAME MESH IMAGE THE IMAGES LANE BUILDS: the same Dockerfile target through the same Actions layer cache
-  # (scope image-mesh, read here, written by that lane), so only the layers this commit changed are rebuilt -
-  # minutes, not the cold OpenFOAM build. The build also stamps MESH_SOURCE_TREE, which the tier runner checks before
-  # it trusts an image to be this checkout's.
-  repair-native:
-    name: Native CAD-repair tests (mesh image)
+  # ON MAIN, NOT AT RELEASE. The full tier used to run only inside `make release-validate`, half an hour into a tag:
+  # v0.2.8 found 33 failures there and v0.2.28 seven, each merged long before. A release now requires this gate for
+  # its commit and re-runs only the packaging smoke and the terminal matrix on the image it ships.
+  #
+  # THE SAME MESH IMAGE THE IMAGES LANE BUILDS, through the same layer cache (scope image-mesh, read here, written by
+  # that lane), stamped with MESH_SOURCE_TREE, which the tier runner checks before it trusts the image.
+  native:
+    name: Native tests (${{ matrix.tier }})
     needs: [preflight]
-    if: needs.preflight.outputs.run_repair_native == 'true'
+    if: needs.preflight.outputs.native_tiers != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: ${{ fromJSON(needs.preflight.outputs.native_tiers) }}
     # THE HEAVY LANE, as the image targets: the mesh image plus a native test session (see `images` for why the
     # variable is unset today and falls back to the standard runner)
     runs-on: ${{ vars.HEXERA_RUNNER_HEAVY || 'ubuntu-24.04' }}
@@ -749,23 +749,22 @@ jobs:
       # lane owns the image-mesh scope, and this build differs from its by the MESH_SOURCE_TREE stamp alone.
       - name: Build the mesh image
         run: docker buildx build --load --cache-from "type=gha,scope=image-mesh" --target mesh --build-arg APP_VERSION="$APP_VERSION" --build-arg MESH_SOURCE_TREE="$MESH_SOURCE_TREE" -t meshpipeline-mesh:ci .
-      - name: CAD-repair native tests inside the mesh image
+      - name: Native tests inside the mesh image
         env:
           MESH_IMAGE: meshpipeline-mesh:ci
-        run: bash tests/native/run_tier.sh repair
+          TIER: ${{ matrix.tier }}
+        run: bash tests/native/run_tier.sh "$TIER"
 
   ui:
-    name: UI in a real browser
+    name: UI in a real browser (${{ matrix.shard }}/2)
     needs: [preflight]
     if: needs.preflight.outputs.run_python == 'true' && needs.preflight.outputs.full_ci == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
-    # 70, not 20: the suite outgrew the wall and this job was CANCELLED on every one of the last six
-    # main runs, which ci-gate counts as red. It is not hung - in run 51278292440 it was steadily
-    # passing and had reached 34% (tests/ui/test_plan_card_words.py) at about 17 minutes, so the whole
-    # suite needs roughly 50. Raising the wall is a holding measure: this tier should be sharded the
-    # way the unit tier is, which is tracked on #663. Note it runs on main only, never on a pull
-    # request, so main is the first place a change to it is ever exercised.
-    timeout-minutes: 70
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -776,7 +775,21 @@ jobs:
       # and the page's own behaviour, which no Python-level test reaches. The runner image ships
       # Chrome; the suite fails loudly rather than skipping when it cannot find one, which is the
       # property that makes this lane worth having.
-      - run: make test-ui
+      - name: UI shard ${{ matrix.shard }} of 2
+        env:
+          SHARD: ${{ matrix.shard }}
+          PYTEST_REPORT: ui-${{ matrix.shard }}.xml
+          # two browsers at once; with four, tests that wait on the page time out
+          PYTEST_WORKERS: "2"
+        run: make test-ui-shard SHARD="$SHARD" SHARDS=2
+      - name: Keep this shard's timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ui-timings-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: ui-${{ matrix.shard }}.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   web:
     name: Workspace (pnpm)
@@ -815,13 +828,12 @@ jobs:
       - contracts
       - unit
       - fea-accuracy
-      - boundary
       - dependency-scan
       - codeql
       - images
       - integration
       - integration-tier
-      - repair-native
+      - native
       - ui
       - web
     # `always()` would also fire for a run the concurrency group cancelled, posting a red required
@@ -832,7 +844,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # Write: re-running a deploy this gate held back (the last step). Nothing else here uses the token.
+      # Write: re-running a tag deploy this gate held back (the last step). Nothing else here uses the token.
       actions: write
     steps:
       - name: Verify every selected lane
@@ -853,13 +865,12 @@ jobs:
             contracts=${{ needs.contracts.result }}
             unit=${{ needs.unit.result }}
             fea-accuracy=${{ needs.fea-accuracy.result }}
-            boundary=${{ needs.boundary.result }}
             dependency-scan=${{ needs.dependency-scan.result }}
             codeql=${{ needs.codeql.result }}
             images=${{ needs.images.result }}
             integration=${{ needs.integration.result }}
             integration-tier=${{ needs.integration-tier.result }}
-            repair-native=${{ needs.repair-native.result }}
+            native=${{ needs.native.result }}
             ui=${{ needs.ui.result }}
             web=${{ needs.web.result }}
         run: |
@@ -887,13 +898,11 @@ jobs:
             esac
           done <<< "$SELECTED_RESULTS"
           exit "$failures"
-      # A VERDICT THAT CAME LATE STILL RELEASES ITS DEPLOY. deploy.yml's await-ci fails the moment this gate fails,
-      # and gives up after 68 minutes - so a lane that flaked and was re-run green, or a CI run slower than that
-      # (runners queued), left main's deploy red with nothing to re-run it: nine deploys on main stayed red after
-      # their CI went green on a re-run (e.g. 46269681661, 45930085944), six more hit the deadline (39927546173).
-      # So when this gate passes for main's head, a deploy of the same commit that stopped AT THE GATE is re-run
-      # from its failed jobs. Nothing else is: a deploy that failed later, or one for a commit main has moved past,
-      # is left alone. Best effort - it never changes this gate's verdict.
+      # A VERDICT THAT CAME LATE STILL RELEASES ITS RELEASE. A tag is usually pushed with the merge it names, and its
+      # deploy (deploy.yml, await-ci) fails the moment this gate fails, or after 68 minutes - so a lane that flaked and
+      # was re-run green left the release red with nothing to re-run it. When this gate passes for main's head, a tag
+      # deploy of the same commit that stopped AT THE GATE is re-run from its failed jobs, and nothing else is.
+      # Production's own approval still stands after it. Best effort: it never changes this gate's verdict.
       - name: Release the deploy this gate held back
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -905,11 +914,11 @@ jobs:
           set -euo pipefail
           head="$(gh api "repos/${REPO}/commits/main" --jq '.sha')"
           if [ "${head}" != "${SHA}" ]; then
-            echo "main has moved on (${head:0:7}); its own deploy covers it"; exit 0
+            echo "main has moved on (${head:0:7}); a release of ${SHA:0:7} is a person's to re-run"; exit 0
           fi
-          run="$(gh api "repos/${REPO}/actions/workflows/deploy.yml/runs?head_sha=${SHA}&event=push&per_page=1" \
-                   --jq '.workflow_runs[0] | select(.status == "completed" and .conclusion == "failure") | .id')"
-          [ -n "${run}" ] || { echo "no failed deploy of ${SHA:0:7} to release"; exit 0; }
+          run="$(gh api "repos/${REPO}/actions/workflows/deploy.yml/runs?head_sha=${SHA}&event=push&per_page=20" \
+                   --jq '[.workflow_runs[] | select(.head_branch | startswith("v"))][0] | select(.status == "completed" and .conclusion == "failure") | .id')"
+          [ -n "${run}" ] || { echo "no failed tag deploy of ${SHA:0:7} to release"; exit 0; }
           held="$(gh api "repos/${REPO}/actions/runs/${run}/jobs?per_page=100" \
                     --jq '[.jobs[] | select(.name == "Wait for CI on this commit" and .conclusion == "failure")] | length')"
           if [ "${held}" -eq 0 ]; then

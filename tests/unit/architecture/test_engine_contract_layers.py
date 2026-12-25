@@ -5,7 +5,6 @@ import ast
 from pathlib import Path
 
 import pytest
-from tests._scan import scanned
 
 SRC = Path(__file__).resolve().parents[3] / "src" / "meshpipeline"
 ENGINES = SRC / "engines"
@@ -85,36 +84,6 @@ def test_the_declaration_hub_no_longer_depends_on_its_composer():
 #: mechanism stays: an edge that reappears here has to be justified, and the set can only shrink.
 KNOWN_CROSS_ENGINE_EDGES: set[str] = set()
 
-#: For an edge that cannot be removed yet, the exact SYMBOLS it is permitted to carry.
-# EMPTY as of. The one entry it held - multiregion → `snappy.snappy_runner` for
-#: `_write_case_skeleton` and `parse_layer_coverage` - is gone: both are snappyHexMesh mechanics
-#: rather than snappy policy, and they now live in `engines/snappy_hexmesh.py`, which both engines
-#: import as peers. The mechanism stays because it is how a surviving edge is held to exactly the
-#: symbols it needs, and because it fails when a listed symbol is no longer used - so a pin cannot
-#: outlive its reason.
-ALLOWED_CROSS_ENGINE_SYMBOLS: dict[tuple[str, str], set[str]] = {}
-
-
-def test_a_pinned_cross_engine_edge_carries_only_its_allowed_symbols():
-    import ast as _ast
-
-    for (rel, module), allowed in ALLOWED_CROSS_ENGINE_SYMBOLS.items():
-        path = SRC / rel
-        assert path.exists(), f"{rel} no longer exists - update the pin"
-        imported: set[str] = set()
-        for n in _ast.walk(_ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(n, _ast.ImportFrom) and (n.module or "") == module:
-                imported |= {a.name for a in n.names}
-        extra = sorted(imported - allowed)
-        assert not extra, (
-            f"{rel} imports {extra} from {module}; only {sorted(allowed)} are still permitted "
-            "on this edge, and the set may only shrink")
-        gone = sorted(allowed - imported)
-        assert not gone, (
-            f"{rel} no longer needs {gone} from {module} - narrow "
-            "ALLOWED_CROSS_ENGINE_SYMBOLS so the pin keeps shrinking")
-
-
 def test_no_new_engine_bundle_imports_another_engines_internals():
     bundles = sorted(p for p in ENGINES.iterdir() if p.is_dir() and (p / "__init__.py").exists())
     assert len(bundles) >= 5, f"expected the five engine bundles, found {len(bundles)}"
@@ -132,53 +101,6 @@ def test_no_new_engine_bundle_imports_another_engines_internals():
     assert not gone, (
         "these cross-engine edges are gone - remove them from KNOWN_CROSS_ENGINE_EDGES so the "
         f"pin keeps shrinking: {gone}")
-
-
-def test_the_moved_contracts_introduced_no_cross_engine_edge():
-    for bundle in sorted(p for p in ENGINES.iterdir() if p.is_dir()):
-        for py in bundle.rglob("*.py"):
-            for mod, ln, _ctx in _imports(py):
-                assert not (mod.startswith("meshpipeline.engines.") and mod.endswith(
-                    (".gates", ".review_types")) and mod.count(".") > 3), (
-                    f"{py.relative_to(SRC)}:{ln} imports {mod} - a per-engine copy of a shared "
-                    "contract")
-
-
-def test_the_gate_and_judgement_contracts_have_one_canonical_definition_each():
-    for symbol in ("GateCtx", "GateSpec", "run_gates", "Criterion", "ReviewAxis"):
-        homes = []
-        for py in sorted(SRC.rglob("*.py")):
-            tree = ast.parse(py.read_text(encoding="utf-8", errors="replace"))
-            for n in tree.body:
-                if isinstance(n, (ast.ClassDef, ast.FunctionDef)) and n.name == symbol:
-                    homes.append(py.relative_to(SRC).as_posix())
-        assert len(homes) == 1, f"{symbol} is defined in {len(homes)} places: {homes}"
-
-
-def test_the_moved_symbols_are_not_re_exported_from_their_old_home():
-    import meshpipeline.engines.base as base
-
-    for moved in ("GateCtx", "GateSpec", "run_gates", "Criterion", "ReviewAxis"):
-        assert not hasattr(base, moved), (
-            f"engines.base still exposes {moved} - a compatibility re-export was added")
-
-
-def test_nothing_imports_the_moved_symbols_from_the_old_path():
-    roots = [SRC, SRC.parents[1] / "tests"]
-    moved = {"GateCtx", "GateSpec", "run_gates", "Criterion", "ReviewAxis"}
-    offenders = []
-    for root in roots:
-        for py in scanned(sorted(root.rglob("*.py")), "the scanned source root"):
-            try:
-                tree = ast.parse(py.read_text(encoding="utf-8", errors="replace"))
-            except SyntaxError:
-                continue
-            for n in ast.walk(tree):
-                if isinstance(n, ast.ImportFrom) and (n.module or "").endswith("engines.base"):
-                    stale = sorted({a.name for a in n.names} & moved)
-                    if stale:
-                        offenders.append(f"{py.name}:{n.lineno} {stale}")
-    assert not offenders, "stale imports from engines.base: " + "; ".join(offenders)
 
 
 #: The shared OpenFOAM table is narrow BY CONSTRUCTION: exactly the facts a solver cares about

@@ -125,7 +125,7 @@ async def test_the_plan_returned_is_what_the_quota_counts_against(tenant):
 
 # NO ORGANISATION TO BILL
 
-@pytest.mark.parametrize("organization_id", ["", "not-a-uuid", str(uuid.uuid4())])
+@pytest.mark.parametrize("organization_id", ["", "not-a-uuid", "7c1f5a52-3d0e-4b57-9a43-5b1f0d3c8e21"])
 @pytest.mark.asyncio
 async def test_a_caller_with_no_billable_organisation_is_admitted(tenant, organization_id):
     # Nothing would be debited at the job's end either - metering_service skips a job with no

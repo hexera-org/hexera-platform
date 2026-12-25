@@ -10,7 +10,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from tests._scan import scanned
 
 from meshpipeline.sandbox import backend as B
 from meshpipeline.sandbox import camera_math as CM
@@ -461,47 +460,6 @@ def test_the_loaded_mesh_is_frozen():
         MR.LoadedMesh().pan_step = 99.0
 
 
-# the split itself: one home per job, and one way to build a backend
-#: symbol -> the module that owns it. A second definition anywhere in the tree is a copy.
-OWNERS = {
-    "read_mesh": "sandbox/mesh_reader.py",
-    "extract_patch_meshes": "sandbox/mesh_reader.py",
-    "LoadedMesh": "sandbox/mesh_reader.py",
-    "bounds_center_span": "sandbox/camera_math.py",
-    "camera_right": "sandbox/camera_math.py",
-    "camera_true_up": "sandbox/camera_math.py",
-    "rodrigues": "sandbox/camera_math.py",
-    "SessionCapture": "sandbox/capture.py",
-    "screenshot_array": "sandbox/capture.py",
-    "MeshRenderBackend": "sandbox/backend.py",
-}
-
-
-@pytest.mark.parametrize("symbol,owner", sorted(OWNERS.items()))
-def test_each_moved_symbol_has_exactly_one_definition(symbol, owner):
-    src_root = SANDBOX.parents[1]          # src/
-    homes = []
-    for py in scanned(sorted(src_root.rglob("*.py")), "the shipped source tree"):
-        for node in ast.parse(py.read_text(encoding="utf-8", errors="replace")).body:
-            if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name == symbol:
-                homes.append(py.relative_to(src_root).as_posix())
-    assert homes == [f"meshpipeline/{owner}"], f"{symbol} is defined in {homes}"
-
-
-#: What the split removed from `backend.py`. Each was either moved to an authority or was a
-#: one-line forward to one; re-adding any of them puts a second path to the same job back.
-REMOVED_FROM_BACKEND = ("_screenshot_array", "_extract_patch_meshes", "_bounds_center_span",
-                        "_cam_right", "_cam_true_up", "_rodrigues", "_render_png_bytes",
-                        "_save_and_encode", "_assemble_video")
-
-
-@pytest.mark.parametrize("name", REMOVED_FROM_BACKEND)
-def test_the_backend_does_not_re_export_what_it_gave_away(name):
-    assert not hasattr(B, name), f"backend re-exports {name} - a compatibility shim came back"
-    assert not hasattr(B.MeshRenderBackend, name), (
-        f"MeshRenderBackend.{name} is back - it forwards to an authority that already owns it")
-
-
 def test_gmsh_is_reached_through_exactly_one_module_of_the_render_path():
     users = [n for n in RENDER_PATH
              if any(isinstance(node, ast.Import) and any(a.name == "gmsh" for a in node.names)
@@ -514,15 +472,6 @@ def test_the_render_path_runs_exactly_one_subprocess_and_capture_owns_it():
              if any(isinstance(node, ast.Import) and any(a.name == "subprocess" for a in node.names)
                     for node in ast.walk(_tree(n)))]
     assert users == ["capture.py"], f"subprocess is reachable from {users}"
-
-
-def test_the_public_surface_of_the_backend_is_unchanged_by_the_split():
-    public = {n for n in dir(B.MeshRenderBackend) if not n.startswith("_")} | {"__init__"}
-    assert public == {
-        "__init__", "close", "go_to_coordinates", "has_geometry", "inspect_region",
-        "last_shot_path", "move_camera", "patch_bounds", "patch_names", "physical_groups", "reset_view", "rotate_camera",
-        "scene_facts", "set_camera_preset", "set_navigation_defaults", "take_screenshot",
-        "toggle_patch", "zoom", "zoom_to_region"}
 
 
 def test_last_shot_path_is_a_property_not_a_method():

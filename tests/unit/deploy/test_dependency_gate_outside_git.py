@@ -71,14 +71,6 @@ def test_it_says_what_would_make_it_work(outside_git):
 
 # 5. and none of that weakened the gate where it does apply
 
-def test_the_gate_still_reaches_a_real_verdict_in_the_checkout():
-    done = subprocess.run([sys.executable, str(REPO / GATE)], cwd=str(REPO),
-                          capture_output=True, text=True, timeout=300)
-    assert done.returncode == 0, f"the tracked tree no longer passes its own gate:\n{done.stdout}"
-    assert done.stdout.startswith("OK:"), done.stdout
-    assert "CANNOT CHECK" not in done.stdout
-
-
 def test_the_two_failures_are_told_apart_by_exit_code(outside_git):
     # Distinct codes, because `make dependencies` is a gate: a caller that treats "could not check"
     # as "no drift" would ship exactly the drift this exists to catch.

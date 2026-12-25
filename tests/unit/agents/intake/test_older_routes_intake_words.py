@@ -4,7 +4,6 @@
 # Boundaries: the lines and the pre-plan readers only; the plan step itself is covered by the approval suites.
 from __future__ import annotations
 
-import importlib.util
 import re
 
 import pytest
@@ -55,14 +54,6 @@ def test_a_kept_flow_part_gets_no_scripted_plan_and_no_conditions_question(kept)
     turn = flow.ScriptedPlanTurn(exec_state=None, messages=case, model=None, mode=flow.MODE_PLAN)
     assert turn.next_call("") is None                     # nothing to plan: no 3D flow plan is written here
     assert not flow.plan_due(case, approval_live=False)
-
-
-def test_the_conditions_question_and_its_said_back_sentence_are_gone():
-    for name in ("conditions_question", "conditions_due", "conditions_ask_after_plan", "cfd_submission", "cfd_case",
-                 "cfd_plan_due", "with_conditions_sentence", "conditions_kept_at_plan", "conditions_changed_at_plan"):
-        assert not hasattr(flow, name), name
-    assert not hasattr(msg, "_settle_cfd_conditions") and not hasattr(PT, "KEPT_LINE")
-    assert importlib.util.find_spec("meshpipeline.agents.intake.conditions_reply") is None
 
 
 # --- D5: the stored conditions question ----------------------------------------------------------------------------

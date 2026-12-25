@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import json
 from pathlib import Path
 
@@ -36,6 +37,7 @@ def test_the_other_input_units_remain_valid_geometry_units():
 
 # producers
 
+@functools.lru_cache(maxsize=1)
 def _write_manifest_calls() -> dict[str, list[ast.Call]]:
     found: dict[str, list[ast.Call]] = {e: [] for e in ENGINES}
     for path in (SRC / "engines").rglob("*.py"):

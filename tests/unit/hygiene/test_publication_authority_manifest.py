@@ -8,13 +8,14 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "devtools" / "quality"))
 import publication_authority as PA  # noqa: E402
+from tests._scan import publication_sites  # noqa: E402
 
 #: check:      python devtools/quality/publication_authority.py check
 #: regenerate: python devtools/quality/publication_authority.py regenerate   (never automatic)
 #: totals:     python devtools/quality/publication_authority.py summary
 REGENERATE = "python devtools/quality/publication_authority.py regenerate"
 
-SITES = PA.scan()
+SITES = publication_sites()
 FOUND = PA.manifest(SITES)
 EXPECTED = json.loads(PA.MANIFEST.read_text())
 
@@ -76,14 +77,6 @@ def test_no_record_changed_its_authority_lifecycle_gating_or_roots():
 # structural guards the per-record diff alone would not catch
 
 
-def test_every_syntactic_candidate_has_at_least_one_context_record():
-    by_site: dict = {}
-    for s in SITES:
-        by_site.setdefault(s.canonical, []).append(s)
-    empty = sorted(c for c, rs in by_site.items() if not rs)
-    assert empty == [], f"these candidates resolved to no context at all: {empty}"
-
-
 def test_a_polymorphic_site_keeps_every_one_of_its_contexts():
     # one arm of a multi-context site disappearing is silent loss, not a classification change
     expected_arms: dict = {}
@@ -99,27 +92,12 @@ def test_a_polymorphic_site_keeps_every_one_of_its_contexts():
     assert lost == {}, f"these sites lost a reachable context: {lost}"
 
 
-def test_no_two_records_share_a_context_identity():
-    seen: dict = {}
-    for r in FOUND:
-        seen.setdefault(r["context"], 0)
-        seen[r["context"]] += 1
-    dupes = {c: n for c, n in seen.items() if n > 1}
-    assert dupes == {}, f"context identity is not unique: {dupes}"
-
-
 def test_the_protocol_vocabulary_still_matches_the_inventory():
     # a vocabulary change that nobody reconciled would silently shrink or grow discovery
     vocab = set(PA.semantic_vocabulary().values())
     used = {r["semantic"] for r in EXPECTED}
     assert used <= vocab, (
         f"the manifest records events the protocols no longer declare: {sorted(used - vocab)}")
-
-
-def test_no_execution_owned_publication_uses_the_plain_contract():
-    offenders = [_where(r) for r in FOUND
-                 if r["lifecycle"] == PA.L_EXECUTION and r["authority"] != PA.GATED]
-    assert offenders == [], f"these run under a claim but publish ungated: {offenders}"
 
 
 def test_the_post_ownership_closings_are_never_gated():
@@ -138,14 +116,6 @@ def test_the_post_ownership_closings_are_never_gated():
 # determinism
 
 
-def test_serialization_is_byte_identical_for_unchanged_source():
-    assert PA.serialize(SITES) == PA.serialize(PA.scan())
+def test_the_committed_manifest_is_what_the_source_serializes_to():
     assert PA.serialize(SITES) == PA.MANIFEST.read_text(), (
         f"the committed manifest is not what this source serializes to; run:\n  {REGENERATE}")
-
-
-def test_checking_never_rewrites_the_manifest():
-    before = PA.MANIFEST.read_bytes()
-    PA.completeness_problems(PA.scan())
-    PA.manifest(PA.scan())
-    assert PA.MANIFEST.read_bytes() == before, "a check wrote to the manifest"

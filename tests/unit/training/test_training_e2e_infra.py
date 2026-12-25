@@ -25,13 +25,6 @@ REPO_ROOT = Path(__file__).parent.parent.parent.parent
 for _mod in ["langfuse", "langfuse.decorators"]:
     sys.modules.setdefault(_mod, MagicMock())
 
-_mock_redis_client = MagicMock()
-_mock_redis_client.incr.return_value = 1
-_mock_redis_mod = MagicMock()
-_mock_redis_mod.from_url.return_value = _mock_redis_client
-sys.modules.setdefault("redis", _mock_redis_mod)
-
-
 
 class TestAPIDoesNotWriteTrainingLogger:
 

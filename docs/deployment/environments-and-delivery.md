@@ -249,7 +249,7 @@ Two oddities in dev:
                     ┌──────────────────────────────────────────────┐
   merge to main ───▶│ Deploy: components =                         │──▶ hexera-dev
                     │           images,migrate,console,admin       │
-                    │ gate: hexera/ci-gate MUST pass (blocking)    │
+                    │ gate: none - CI runs alongside (advisory)    │
                     └──────────────────────────────────────────────┘
 
                     ┌──────────────────────────────────────────────┐
@@ -283,7 +283,7 @@ commit can reach `main`; nothing on the repository side stops it.
 
 This is why the `await-ci` job in `deploy.yml` matters more than it looks: it is not duplicating a
 protection that exists, it is currently **the only thing** between a failing suite and a deployed
-artifact. A `required_status_checks` rule naming `hexera/ci-gate` would be the obvious fix and is
+production release. Shared dev deploys at the merge and does not wait for CI. A `required_status_checks` rule naming `hexera/ci-gate` would be the obvious fix and is
 an open decision (§7).
 
 ---
@@ -303,14 +303,14 @@ still refer to it, though no longer in any user-visible workflow name.
 The property that matters: **there is one image producer and one consumer of what it produced.**
 Deployment never builds. It promotes digests recorded in `deploy/output/release.json`.
 
-### CI (`ci.yml`) — 13 jobs
+### CI (`ci.yml`)
 
 `preflight` → everything else → `hexera/ci-gate`.
 
 Lanes: workflow audit (actionlint + zizmor), ruff, mypy ratchet, repository contracts, unit suite,
-architecture/provider contracts, dependency audit, CodeQL, image targets (api/pipeline/mesh),
-**integration tier** (real Postgres + Redis + MinIO, ~14 min, 878 tests), UI in real headless
-Chrome.
+dependency audit, CodeQL, image targets (api/pipeline/mesh), **integration tier** (real Postgres +
+Redis + MinIO), UI in real headless Chrome, the **native tier** in the mesh image, and FEA accuracy
+when the geometry or meshing code changed.
 
 `ci-gate` runs `if: !cancelled()` so it reports for every change, and verifies each selected lane.
 A docs-only change legitimately skips the Python and image lanes; `failure` is never legitimate.
