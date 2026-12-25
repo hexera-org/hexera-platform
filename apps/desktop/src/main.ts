@@ -9,6 +9,7 @@ import {
   isArtifactDownloadUrl,
   isInAppNavigation,
   isSafeExternalUrl,
+  isSameOriginUrl,
   resolveConsoleUrl,
   resolveDeepLink,
 } from "./config.ts";
@@ -233,8 +234,15 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
   return win;
 }
 
-function handleDeepLink(rawUrl: string): void {
+// loadURL does not raise will-navigate, so a deep-link target is checked against the console
+// origin here as well as in resolveDeepLink before it is ever loaded.
+function resolveDeepLinkTarget(rawUrl: string): string | null {
   const target = resolveDeepLink(rawUrl, consoleUrl);
+  return target && isSameOriginUrl(target, consoleUrl) ? target : null;
+}
+
+function handleDeepLink(rawUrl: string): void {
+  const target = resolveDeepLinkTarget(rawUrl);
   if (!target) {
     return;
   }
@@ -265,6 +273,9 @@ if (!gotSingleInstanceLock) {
 
   app.on("open-url", (event, url) => {
     event.preventDefault();
+    if (!url.startsWith("hexera://")) {
+      return;
+    }
     handleDeepLink(url);
   });
 
@@ -312,7 +323,7 @@ if (!gotSingleInstanceLock) {
     const argvDeepLink = process.argv.find((arg) => arg.startsWith("hexera://"));
     const resolvedStartup =
       pendingDeepLink ??
-      (argvDeepLink ? resolveDeepLink(argvDeepLink, consoleUrl) : null) ??
+      (argvDeepLink ? resolveDeepLinkTarget(argvDeepLink) : null) ??
       consoleUrl.toString();
 
     createWindow(resolvedStartup);

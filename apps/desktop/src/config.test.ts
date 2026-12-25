@@ -6,6 +6,7 @@ import {
   isArtifactDownloadUrl,
   isInAppNavigation,
   isSafeExternalUrl,
+  isSameOriginUrl,
   resolveConsoleUrl,
   resolveDeepLink,
 } from "./config.ts";
@@ -87,5 +88,51 @@ describe("resolveDeepLink", () => {
   it("ignores non-hexera URLs", () => {
     assert.equal(resolveDeepLink("https://console.hexera.ai/runs", consoleUrl), null);
     assert.equal(resolveDeepLink("not a url", consoleUrl), null);
+  });
+
+  it("keeps normal links with paths, queries and fragments on the console origin", () => {
+    assert.equal(
+      resolveDeepLink("hexera:///runs/abc?tab=logs#step-2", consoleUrl),
+      "https://console.hexera.ai/runs/abc?tab=logs#step-2",
+    );
+    assert.equal(resolveDeepLink("hexera://", consoleUrl), "https://console.hexera.ai/");
+  });
+
+  it("rejects backslash links that would switch to another host", () => {
+    assert.equal(resolveDeepLink("hexera:///\\evil.example/login", consoleUrl), null);
+    assert.equal(resolveDeepLink("hexera:\\\\evil.example/login", consoleUrl), null);
+    assert.equal(resolveDeepLink("hexera:///\\\\evil.example/login", consoleUrl), null);
+    assert.equal(resolveDeepLink("hexera://runs/\\evil", consoleUrl), null);
+  });
+
+  it("rejects percent-encoded backslashes and slashes", () => {
+    assert.equal(resolveDeepLink("hexera:///%5Cevil.example/login", consoleUrl), null);
+    assert.equal(resolveDeepLink("hexera:///%5cevil.example/login", consoleUrl), null);
+    assert.equal(resolveDeepLink("hexera:///%2F%2Fevil.example/login", consoleUrl), null);
+    assert.equal(resolveDeepLink("hexera:///%ZZ", consoleUrl), null);
+  });
+
+  it("never leaves the console origin for protocol-relative style links", () => {
+    for (const raw of [
+      "hexera:////evil.example/login",
+      "hexera://///evil.example/login",
+      "hexera:///\t//evil.example/login",
+      "hexera://evil.example/login",
+      "hexera://@evil.example/login",
+    ]) {
+      const target = resolveDeepLink(raw, consoleUrl);
+      assert.ok(target === null || new URL(target).origin === consoleUrl.origin, `${raw} -> ${target}`);
+    }
+  });
+});
+
+describe("isSameOriginUrl", () => {
+  const consoleUrl = new URL("https://console.hexera.ai");
+
+  it("matches only the console origin", () => {
+    assert.equal(isSameOriginUrl("https://console.hexera.ai/runs", consoleUrl), true);
+    assert.equal(isSameOriginUrl("https://evil.example/login", consoleUrl), false);
+    assert.equal(isSameOriginUrl("http://console.hexera.ai/runs", consoleUrl), false);
+    assert.equal(isSameOriginUrl("not a url", consoleUrl), false);
   });
 });

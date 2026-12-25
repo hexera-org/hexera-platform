@@ -71,6 +71,17 @@ export function isSafeExternalUrl(candidate: string): boolean {
   }
 }
 
+export function isSameOriginUrl(candidate: string, origin: URL): boolean {
+  try {
+    return new URL(candidate).origin === origin.origin;
+  } catch {
+    return false;
+  }
+}
+
+// A hexera:// link only ever selects a path (plus query and fragment) on the console origin.
+// The hexera: scheme keeps backslashes literally, and `/\host` or `//host` resolved against an
+// https base would switch hosts, so anything that could leave the console origin is rejected.
 export function resolveDeepLink(rawUrl: string, consoleUrl: URL): string | null {
   let parsed: URL;
   try {
@@ -81,10 +92,23 @@ export function resolveDeepLink(rawUrl: string, consoleUrl: URL): string | null 
   if (parsed.protocol !== "hexera:") {
     return null;
   }
-  const segments = [parsed.hostname, parsed.pathname.replace(/^\/+/, "")].filter(Boolean);
-  const path = segments.length > 0 ? `/${segments.join("/")}` : "/";
-  const target = new URL(path, consoleUrl.origin);
+  const rawPath = [parsed.hostname, parsed.pathname.replace(/^\/+/, "")].filter(Boolean).join("/");
+  let decodedPath: string;
+  try {
+    decodedPath = decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+  // eslint-disable-next-line no-control-regex
+  if (/[\\\u0000-\u001f\u007f]/.test(decodedPath) || decodedPath.startsWith("/")) {
+    return null;
+  }
+  const target = new URL(consoleUrl.origin);
+  target.pathname = `/${rawPath}`;
   target.search = parsed.search;
   target.hash = parsed.hash;
+  if (target.origin !== consoleUrl.origin) {
+    return null;
+  }
   return target.toString();
 }
