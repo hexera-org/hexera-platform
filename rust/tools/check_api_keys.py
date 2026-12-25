@@ -15,18 +15,21 @@ Profiles:
           place (and, in turn, the other valid keys of that owner), and every fourth one also with a refused key
           (revoked, expired, forged, malformed, wrong prefix, unknown prefix, empty bearer); keys minted, used,
           refused their own management (403) and revoked through the API
-  gated   MESH_API_KEY and USER_TOKEN_SECRET set: the management cases and the first 240 of mix (a key needs neither
-          header), 30 header callers without the signature (refused), and the credentials beyond ASCII
+  gated   MESH_API_KEY and USER_TOKEN_SECRET set: the management cases and the first 240 of mix, with mix's later ones
+          on the chat history, engineer poll, chat message, dispute and studies (a key needs neither header), 30 header callers without the signature (refused), and the credentials beyond ASCII
           (`credential_cases`, pen test C-08: compared as bytes, so a wrong credential, not a 500)
   text    MESH_API_KEY, USER_TOKEN_SECRET and ADMIN_API_KEY beyond ASCII (the admin key with a trailing \\x1f that
           str.strip strips): 120 console requests of http-inputs.jsonl, signed (their X-API-Key the setting's latin-1
           bytes), and the credentials beyond ASCII
   rawsecret  USER_TOKEN_SECRET not UTF-8 (`rawsecret_cases`): Python's 500 wherever it would make a signature
   limits  RATE_LIMIT_PER_MINUTE=5: the transport limiter's 429 and the plan's 429 (two keys of one owner share its
-          plan window), on routes Rust answers
+          plan window), on routes Rust answers; a third key of that owner (its own bucket fresh) then on the chat
+          history, the engineer poll, the studies, the chat message and the dispute
   edges   the routes whose units read a key caller with care (tenant_scope's refusals of a key and its reads before
           counting, the job socket, the cancel, the card's press and change, the reading stop, the check confirmation,
-          the review's decision and re-run, the chat message, the send-back, the face picks), each asked with the owner's plan window set one short of its rate
+          the review's decision and re-run, the chat message, the send-back, the face picks, the chat history and the
+          engineer poll, the studies; by the owner's key, its key with no organisation and a colleague's), each asked
+          with the owner's plan window set one short of its rate
           (`plan:<owner>`, before the request) and again set at its rate: a request counted twice against the plan
           (a read before counting that counted, or a hand-over to Python after the credential was resolved that did not
           give its count back) is Python's 429 on one side only, and the window's count after each request is in the
@@ -78,6 +81,8 @@ KEYS = {
     "revoked": ("ChkRevoked01", "recorder-user", ORG_A, "", None, "'2026-12-02 12:00:00+00'", None, False),
     "lim1": ("ChkLimitOne1", "limited@example.com", None, "", None, None, None, False),
     "lim2": ("ChkLimitTwo2", "limited@example.com", None, "", None, None, None, False),
+    # (a third key of the limited owner: its own transport bucket fresh while the owner's plan window is spent)
+    "lim3": ("ChkLimitThr3", "limited@example.com", None, "", None, None, None, False),
 }
 PRESENTED = {}
 for n, (name, spec) in enumerate(KEYS.items()):
@@ -106,6 +111,48 @@ REFUSED = [
 
 def psql(sql: str) -> str:
     return subprocess.run(PG, input=sql.encode(), check=True, capture_output=True).stdout.decode()
+
+
+#: the key callers a route's own live check sends in place of its header caller (check_chat_history.sh,
+#: check_opus_message.sh, check_dispute.sh, check_study_engine.sh; their KEYED share): per header owner, its keys that
+#: resolve (its organisation's, one with no organisation so owner scope alone, one expiring later), a colleague's key in
+#: the same organisation, one naming a plan whose rate is the deployment's, another tenant's key, and keys refused
+#: (revoked, expired, forged, a token not of ours). Weighted; no key whose plan sets its own rate (`team`), so no plan
+#: 429 depends on how fast the two servers answer.
+ROUTE_KEYS = {
+    "recorder-user": [("rec", 6), ("noorg", 3), ("future", 2), ("rita", 3), ("starter", 1), ("other", 1),
+                      ("revoked", 1), ("expired", 1), ("forged", 1), ("malformed", 1)],
+    "other@example.com": [("other", 4), ("rec", 1), ("revoked", 1)],
+}
+
+
+def route_keys_ready() -> None:
+    """The check's key rows on top of seed.sql (a route check calls this after db_reset.sh)."""
+    psql("DELETE FROM api_keys WHERE id::text LIKE '0d0ec000-%';\n")
+    prepare("")
+
+
+def route_caller(rng, share: float, owner: str | None) -> tuple[str, dict]:
+    """(label, credential headers) for one ask whose header caller is `owner` (None: no credential): the header caller
+    itself, or, with probability `share`, a key caller drawn from ROUTE_KEYS. `rng` is the check's own second Random,
+    so the parts it draws are the same with or without key callers."""
+    pick = rng.random()
+    if owner not in ROUTE_KEYS or pick >= share:
+        return "header", ({"X-User-Id": owner} if owner is not None else {})
+    names = [n for n, w in ROUTE_KEYS[owner] for _ in range(w)]
+    name = names[rng.randrange(len(names))]
+    refused = dict(REFUSED)
+    if name in PRESENTED and name not in refused:
+        return f"key:{name}", {"Authorization": "Bearer " + PRESENTED[name]}
+    return f"key:{name}", {"Authorization": refused[name]()}
+
+
+def caller_tally(tally: dict, label: str, by_rust: bool, status) -> None:
+    """Per key caller drawn: how many asks, and how many Rust answered (the header caller is not tallied)."""
+    if label == "header":
+        return
+    k = f"{label} {status} by {'Rust' if by_rust else 'Python'}"
+    tally[k] = tally.get(k, 0) + 1
 
 
 #: the edges profile's own rows and objects (made-up): a job of no part still running, and a part (no run) whose stored
@@ -537,6 +584,22 @@ def limits_cases():
     cases.append(("lim2-over-bad-body", "POST", "/api/v1/upload/direct", {"Authorization": two,
                   "Content-Type": "application/json"}, json.dumps({"filename": ""})))
     cases.append(("team-key", "GET", "/api/v1/credits", {"Authorization": "Bearer " + PRESENTED["team"]}, None))
+    # a key whose own bucket is fresh, its owner's plan spent: the plan's 429 on the chat history, the engineer poll,
+    # the studies, the chat message and the dispute (each read before counting reads no plan; the 429 is the count's).
+    # Five fill the key's own bucket (RATE_LIMIT_PER_MINUTE=5); the sixth is the transport limiter's 429, before any
+    # credential is read
+    three, js = "Bearer " + PRESENTED["lim3"], {"Content-Type": "application/json"}
+    gone = "0a5e0000-0000-4000-8000-0000000000ff"
+    cases += [
+        ("lim3-over-history", "GET", f"/api/v1/chat/history/{gone}", {"Authorization": three}, None),
+        ("lim3-over-engineer", "GET", f"/api/v1/chat/engineer/{gone}/k1", {"Authorization": three}, None),
+        ("lim3-over-studies", "GET", f"/api/v1/parts/{gone}/studies", {"Authorization": three}, None),
+        ("lim3-over-chat", "POST", "/api/v1/chat/message", {"Authorization": three, **js},
+         json.dumps({"session_id": gone, "content": "hi"})),
+        ("lim3-over-dispute", "POST", "/api/v1/simulation/0d0e0000-0000-4000-8000-0000000000ff/dispute",
+         {"Authorization": three, **js}, json.dumps({"comment": "finer"})),
+        ("lim3-bucket-full-history-bad-id", "GET", "/api/v1/chat/history/not-an-id", {"Authorization": three}, None),
+    ]
     return cases
 
 
@@ -626,6 +689,40 @@ def edges_cases():
          json.dumps({"point_m": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0]}), rr)
     both("faces-at-run", "POST", f"/api/v1/simulation/{J1}/faces/at", {"Authorization": rec, **js},
          json.dumps({"point_m": [0.0, 0.0, 0.0]}), rr)
+    # the chat history and the engineer poll: nothing read before counting reads the caller; a hand-over after the key
+    # resolved gives back its plan count. The owner's key, its key with no organisation (owner scope), a colleague's
+    # key (organisation scope), another tenant's part, no such part, an id FastAPI refuses (counted, then the 422)
+    noorg = "Bearer " + PRESENTED["noorg"]
+    for sid_label, sid in (("s1", S1), ("s7", S7), ("stop-part", EDGE_STOP)):
+        both(f"history-{sid_label}", "GET", f"/api/v1/chat/history/{sid}", {"Authorization": rec}, None, rr)
+        both(f"engineer-{sid_label}", "GET", f"/api/v1/chat/engineer/{sid}/k1", {"Authorization": rec}, None, rr)
+    both("history-noorg", "GET", f"/api/v1/chat/history/{S1}", {"Authorization": noorg}, None, rr)
+    both("history-colleague", "GET", f"/api/v1/chat/history/{S1}", {"Authorization": rita}, None, rw)
+    both("engineer-colleague", "GET", f"/api/v1/chat/engineer/{S7}/k1", {"Authorization": rita}, None, rw)
+    both("history-other-tenant", "GET", "/api/v1/chat/history/0b5e0000-0000-4000-8000-000000000001",
+         {"Authorization": rec}, None, rr)
+    both("history-missing", "GET", "/api/v1/chat/history/0a5e0000-0000-4000-8000-0000000000ff", {"Authorization": rec},
+         None, rr)
+    both("history-bad-id", "GET", "/api/v1/chat/history/not-an-id", {"Authorization": rec}, None, rr)
+    both("engineer-bad-id", "GET", "/api/v1/chat/engineer/not-an-id/k1", {"Authorization": rec}, None, rr)
+    both("engineer-missing", "GET", "/api/v1/chat/engineer/0a5e0000-0000-4000-8000-0000000000ff/k1",
+         {"Authorization": rec}, None, rr)
+    # the studies: the list, a study of none, and a stop of none (read before counting from the study's rows alone)
+    both("studies", "GET", f"/api/v1/parts/{S1}/studies", {"Authorization": rec}, None, rr)
+    both("studies-colleague", "GET", f"/api/v1/parts/{S1}/studies", {"Authorization": rita}, None, rw)
+    both("study-none", "GET", f"/api/v1/parts/{S1}/studies/st_none", {"Authorization": rec}, None, rr)
+    both("study-stop-none", "POST", f"/api/v1/parts/{S1}/studies/st_none/stop", {"Authorization": rec}, None, rr)
+    both("studies-other-tenant", "GET", "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/studies",
+         {"Authorization": rec}, None, rr)
+    # the chat message and the dispute by a colleague's key and by the owner's key with no organisation
+    both("chat-words-colleague", "POST", "/api/v1/chat/message", {"Authorization": rita, **js},
+         json.dumps({"session_id": S7, "content": "make it finer near the holes"}), rw)
+    both("chat-words-noorg", "POST", "/api/v1/chat/message", {"Authorization": noorg, **js},
+         json.dumps({"session_id": S7, "content": "make it finer near the holes"}), rr)
+    both("dispute-words-noorg", "POST", f"/api/v1/simulation/{J1}/dispute", {"Authorization": noorg, **js},
+         json.dumps({"comment": "finer at the fillet"}), rr)
+    both("dispute-words-colleague", "POST", f"/api/v1/simulation/{J1}/dispute", {"Authorization": rita, **js},
+         json.dumps({"comment": "finer at the fillet"}), rw)
     # the credential headers twice: counted in the last's buckets, resolved from the first
     both("twice-key-basic-stop", "POST", f"/api/v1/geometry/{S7}/check/stop", {"Authorization": [rec, basic]}, None,
          rr)
@@ -667,9 +764,14 @@ def run(profile: str, port: int, log: str, out: str) -> None:
         cases = limits_cases()
     elif profile == "gated":
         # MESH_API_KEY and USER_TOKEN_SECRET set: a key needs neither; a header caller without them is refused
-        cases = management_cases() + mix_cases()[:240]
+        mix = mix_cases()
+        cases = management_cases() + mix[:240]
         cases += [(f"unsigned-{c[0]}", c[1], c[2], {"X-User-Id": "recorder-user"}, c[4]) for c in mix_cases()[:30]]
         cases += credential_cases()
+        # and, last, every later one on the chat history, the engineer poll, the chat message, the dispute and the
+        # studies (last: a study read's reap writes the part's builds, and the account export lists them in the table's
+        # own order, which follows the order of the writes; check_study_engine.sh compares the reap's rows)
+        cases += [c for c in mix[240:] if re.search(r"/chat/(history|engineer|message)|/dispute$|/studies", c[2])]
     elif profile == "text":
         cases = console_cases()[:120] + credential_cases()
     elif profile == "rawsecret":

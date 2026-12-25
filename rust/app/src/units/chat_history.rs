@@ -15,6 +15,11 @@
 //! (`route_plan`: a part Opus hands over or a 2D case, whose keep writes the conversation or the dimensionality; the
 //! naming queued or the check run again by the bookkeeping; a turn nobody typed asked on a flow through the part; a
 //! record only Python reads).
+//!
+//! Callers with an API key are served as the header callers are: both routes read only the owner and the organisation
+//! (`owner_dep`, `org_dep`; a key's are its row's, `organization_id` NULL reading as owner scope), nothing decided
+//! before counting reads the caller, and a hand-over after the credential was resolved gives back the transport's
+//! count and the key's plan window (`auth::resolve_counted`, `auth::give_back`). Neither route writes an audit line.
 
 use std::collections::HashMap;
 
@@ -41,7 +46,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     // the `uuid.UUID` path parameter, read as FastAPI reads it before the handler runs
     let params = match crate::validation::path_uuids(&params, &["session_id"]) {
         Ok(canonical) => canonical,
-        Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
+        Err(_) if auth::left_to_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
     let Some(sid) = params
@@ -50,7 +55,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let sid_text = sid.hyphenated().to_string();
@@ -70,7 +75,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&headers).await {
+    // (what a key's plan counted is given back with the transport's count when Python answers after all)
+    let (credential, plan_count) = auth::resolve_counted(&headers).await;
+    let p = match credential {
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
@@ -92,13 +99,13 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         }
         // the part changed hands with the replies kept just now, or a turn ended meanwhile on a reopen or a route set:
         // Python answers (the replies kept are kept once: Python collects the rest). Its middleware counts the request,
-        // so the count made here is given back.
+        // and its dependency counts a key's use against the plan, so both counts made here are given back.
         Ok(None) => {
             let mut again = Request::new(axum::body::Body::empty());
             *again.method_mut() = method;
             *again.uri_mut() = uri;
             *again.headers_mut() = headers;
-            crate::rate_limit::refund(given_back).await;
+            auth::give_back(given_back, plan_count).await;
             to_python(again).await
         }
         Err(e) => python_api::server_error("chat_history", e),
@@ -1094,7 +1101,7 @@ fn py_list(v: &Value) -> R<Vec<Value>> {
 async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
     let params = match crate::validation::path_uuids(&params, &["session_id"]) {
         Ok(canonical) => canonical,
-        Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
+        Err(_) if auth::left_to_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
     let sid = params
@@ -1107,7 +1114,7 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
     let (Some(sid), Some(key)) = (sid, key.cloned()) else {
         return to_python(req).await;
     };
-    if auth::needs_python(req.headers()) {
+    if auth::left_to_python(req.headers()) {
         return to_python(req).await;
     }
     let sid_text = sid.hyphenated().to_string();
@@ -1143,7 +1150,9 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&headers).await {
+    // (what a key's plan counted is given back with the transport's count when Python answers after all)
+    let (credential, plan_count) = auth::resolve_counted(&headers).await;
+    let p = match credential {
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
@@ -1168,7 +1177,7 @@ async fn engineer(params: HashMap<String, String>, req: Request) -> Response {
             *again.method_mut() = method;
             *again.uri_mut() = uri;
             *again.headers_mut() = headers;
-            crate::rate_limit::refund(given_back).await;
+            auth::give_back(given_back, plan_count).await;
             to_python(again).await
         }
         Err(e) => python_api::server_error("chat_history", e),

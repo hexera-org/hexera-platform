@@ -38,6 +38,12 @@
 # with whether each was written, every stored object of the conversations (each side starts from none in a plain round).
 # A colleague's session on Opus's part, and words holding a NUL there (Python's 500), are Rust's too. The tally names
 # each reason Rust left an ask to Python, in the words its log gives.
+# A share of the asks (KEYED, default 0.3), send-backs and plain rounds alike, is sent by a caller with an API key in the
+# header caller's place (check_api_keys.py ROUTE_KEYS: the owner's keys with its organisation, with none, expiring later,
+# naming a plan; a colleague's; another tenant's; revoked, expired, forged and foreign tokens), every comparison above
+# kept; every ask also compares how it was counted (the rate-limit counts' change: the key's bucket and its owner's plan
+# window, or the header caller's; a hand-over after the credential resolved gives back what it counted). Tallied per
+# key: asks, status, who answered.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -88,6 +94,7 @@ from minio import Minio
 
 sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
 from seed_face_map import dumps, face_map, picked, seeded_with, split_quads  # noqa: E402
+import check_api_keys as K  # noqa: E402
 
 ROOT = os.environ["ROOT"]
 ORG_A, ORG_B = "0a000000-0000-4000-8000-000000000001", "0b000000-0000-4000-8000-000000000001"
@@ -98,6 +105,7 @@ LINKED = ["0d5e5000-0000-4000-8000-000000000011", "0d5e5000-0000-4000-8000-00000
 STATUSES = ["succeeded", "succeeded", "succeeded", "failed", "failed", "cancelled", "running", "pending", "queued",
             "pending_review"]
 r = random.Random(int(os.environ.get("SEED", "29")))
+KR, KEYED = random.Random(int(os.environ.get("SEED", "29")) + 1), float(os.environ.get("KEYED", "0.3"))
 
 # the run's kind, as run-owner-rs's recorded inputs draw it (owns' own argument)
 KINDS = []
@@ -463,12 +471,12 @@ def keys_made(sid, before):
     return sorted(set(KEY.findall(names)) - before, key=lambda k: names.index(k))
 
 
-def ask_live(port, job, body, sid):
+def ask_live(port, job, body, sid, caller):
     """The send-back asked, with what was pushed on the part's channel meanwhile."""
     sub = Q.pubsub()
     sub.subscribe(f"chat:{sid}:live")
     sub.get_message(timeout=1.0)
-    answer = ask(port, job, body, "application/json", "recorder-user")
+    answer = ask(port, job, body, "application/json", caller)
     pushed, deadline = [], time.time() + 0.4
     while time.time() < deadline:
         m = sub.get_message(timeout=0.1)
@@ -478,10 +486,10 @@ def ask_live(port, job, body, sid):
     return answer, pushed
 
 
-def ask(port, job, body, ctype, user):
+def ask(port, job, body, ctype, caller):
+    """`caller`: the credential headers (check_api_keys.route_caller: X-User-Id, a key, or none)."""
     headers = {"Content-Type": ctype} if ctype else {}
-    if user:
-        headers["X-User-Id"] = user
+    headers.update(caller)
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/simulation/{job}/dispute", data=body, method="POST",
                                  headers=headers)
     try:
@@ -545,6 +553,22 @@ async def apply(db, case):
 Q = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
 
 
+def counts():
+    return {k.decode(): int(Q.get(k) or 0) for k in Q.scan_iter(f"{os.environ.get('REDIS_KEY_PREFIX', '')}rl:*")}
+
+
+def counted_since(before):
+    """How the rate-limit counts changed since `before`, the minute's digits aside (a count given back on a late
+    hand-over must be the one taken: the key's bucket and its owner's plan window, or the header caller's)."""
+    after, out = counts(), {}
+    for k in after:  # (a key that went meanwhile is last minute's, expired)
+        d = after[k] - before.get(k, 0)
+        if d:
+            name = re.sub(r"\d{6,}", "<minute>", k)
+            out[name] = out.get(name, 0) + d
+    return out
+
+
 def queues():
     out = {}
     for k in Q.keys("*"):
@@ -577,8 +601,9 @@ async def left(db):
     return jobs, sessions
 
 
-async def sendback_round(db, rnd, e, lines, tally, rust):
+async def sendback_round(db, rnd, e, lines, tally, rust, keyed):
     """One send-back round: (asked, differ, Python twice)."""
+    caller_label, caller = K.route_caller(KR, KEYED, "recorder-user")
     job = r.choice(JOBS)
     case = sb_case(job)
     sid = case["sb"]["sid"]
@@ -620,9 +645,11 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
         await apply(db, case)
         stamped = await sb_apply(db, case)
         had, logged = len(lines()), rs_mark()
-        first, pushed0 = (await asyncio.to_thread(ask_live, port, job, body, sid)) if twice else (None, [])
+        c0 = counts()
+        first, pushed0 = (await asyncio.to_thread(ask_live, port, job, body, sid, caller)) if twice else (None, [])
         once = set(keys_made(sid, seeded))
-        (status, ctype, raw), pushed = await asyncio.to_thread(ask_live, port, job, body, sid)
+        (status, ctype, raw), pushed = await asyncio.to_thread(ask_live, port, job, body, sid, caller)
+        counted = counted_since(c0)
         pushed = pushed0 + pushed
         whys = rs_why(logged)
         keys = keys_made(sid, seeded)
@@ -630,10 +657,14 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
         got.append(((status, ctype, blank(raw.decode("utf-8", "replace"), keys, later)),
                     [blank(x, keys, later) for x in pushed], await sb_left(db, sid, keys, stamped, later),
                     await left(db), len(lines()) == had,
-                    first and (first[0], first[1], blank(first[2].decode("utf-8", "replace"), keys, later))))
-    (pa, pp, pl, pj, _, pf), (ra, rp, rl, rj, by_rust, rf) = got
+                    first and (first[0], first[1], blank(first[2].decode("utf-8", "replace"), keys, later)), counted))
+    (pa, pp, pl, pj, _, pf, pc), (ra, rp, rl, rj, by_rust, rf, rc) = got
     k = f"send-back: Rust answered {ra[0]}" if by_rust else f"send-back: Python answered {pa[0]}"
     rust[k] = rust.get(k, 0) + 1
+    K.caller_tally(keyed, "send-back " + caller_label if caller_label != "header" else "header", by_rust, pa[0])
+    if pc != rc:
+        print("DIFF counted (send-back)", rnd, job, caller_label, "\n  python", pc, "\n  rust  ", rc)
+        return 1, 0
     if fm_what:
         k2 = f"{k} with marks ({fm_what})"
         rust[k2] = rust.get(k2, 0) + 1
@@ -647,7 +678,7 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
                    + (", messages no list" if not isinstance(row["messages"], (list, type(None))) else ""))
             tally["send-back left to Python: " + why] = tally.get("send-back left to Python: " + why, 0) + 1
         if pa[0] != ra[0] or (pf and rf and pf[0] != rf[0]):
-            print("DIFF status (send-back)", rnd, job, case["status"], body[:200], "\n  python", pa[:2], pa[2][:300],
+            print("DIFF status (send-back)", rnd, job, caller_label, case["status"], body[:200], "\n  python", pa[:2], pa[2][:300],
                   "\n  rust  ", ra[:2], ra[2][:300])
             return 1, 1
         return 0, 1
@@ -673,7 +704,7 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
     # (the sessions' columns in `left` carry each side's own times: the send-back's row is compared by sb_left)
     pj, rj = pj[0], rj[0]
     if (pa, pp, pl, pj, pf) != (ra, rp, rl, rj, rf):
-        print("DIFF (send-back)", rnd, job, case["status"], case["sb"]["row"], body[:200])
+        print("DIFF (send-back)", rnd, job, caller_label, case["status"], case["sb"]["row"], body[:200])
         for what, x, y in (("answer", pa, ra), ("first answer", pf, rf), ("pushed", pp, rp), ("row", pl[0], rl[0]),
                            ("store", pl[1], rl[1]),
                            ("line", pl[2], rl[2]), ("talks", pl[3], rl[3]), ("jobs", pj, rj)):
@@ -690,32 +721,43 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/dispute" in l]
-    bad, asked, wrote, statuses, rust, tally = 0, 0, 0, {}, {}, {}
+    bad, asked, wrote, statuses, rust, tally, keyed = 0, 0, 0, {}, {}, {}, {}
+    # (KEYED) a share of the asks sent by a key caller in the header caller's place (check_api_keys.ROUTE_KEYS), drawn
+    # from a Random of its own so the runs seeded are the same with or without them
+    K.route_keys_ready()
     for rnd in range(int(e.get("ROUNDS", "400"))):
         if r.random() < float(e.get("SENDBACK", "0.5")):
-            differs, twice = await sendback_round(db, rnd, e, lines, tally, rust)
+            differs, twice = await sendback_round(db, rnd, e, lines, tally, rust, keyed)
             asked, bad, wrote = asked + 1, bad + differs, wrote + twice
             continue
         job = r.choice(JOBS * 5 + [MISSING, "0b10b000-0000-4000-8000-000000000001", JOBS[0].upper(), "not-a-uuid"])
         case = a_case(job.lower() if job != "not-a-uuid" else job)
         body, ctype, what = a_body()
         user = r.choice(["recorder-user"] * 12 + ["other@example.com", None])
+        caller_label, caller = K.route_caller(KR, KEYED, user)
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             await apply(db, case)
             q0 = queues()
             had, logged = len(lines()), rs_mark()
-            answer = await asyncio.to_thread(ask, port, job, body, ctype, user)
+            c0 = counts()
+            answer = await asyncio.to_thread(ask, port, job, body, ctype, caller)
+            counted = counted_since(c0)
             whys = rs_why(logged)
             q1 = queues()
             got.append((answer, await left(db), {k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
                                                 if q1.get(k, 0) != q0.get(k, 0)}, len(lines()) == had,
-                        await touched(db), stores()))
-        (pa, pl, pq, _, pt, ps), (ra, rl, rq, by_rust, rt, rs_) = got
+                        await touched(db), stores(), counted))
+        (pa, pl, pq, _, pt, ps, pc), (ra, rl, rq, by_rust, rt, rs_, rc) = got
         asked += 1
         statuses[pa[0]] = statuses.get(pa[0], 0) + 1
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         rust[k] = rust.get(k, 0) + 1
+        K.caller_tally(keyed, caller_label, by_rust, pa[0])
+        if pc != rc:
+            bad += 1
+            print("DIFF counted", rnd, job, caller_label, "\n  python", pc, "\n  rust  ", rc)
+            continue
         if not by_rust:
             tell(tally, "Rust left it: ", whys)
         if pa[0] in (404, 409, 422) and pa[2].startswith(b'{"detail":"'):
@@ -731,7 +773,7 @@ async def main():
             wrote += 1
             if pa[0] != ra[0]:
                 bad += 1
-                print("DIFF status", rnd, job, case, body[:300], "\n  python", pa, "\n  rust  ", ra)
+                print("DIFF status", rnd, job, caller_label, case, body[:300], "\n  python", pa, "\n  rust  ", ra)
             continue
         if by_rust:
             # (these rounds' conversations hold no part Opus owns: Rust answers the older path's outcomes that need no
@@ -750,7 +792,7 @@ async def main():
         if not (pa == ra and pl == rl and pq == rq and (ps == rs_ or not by_rust)):
             bad += 1
             if bad < 10:
-                print("DIFF", rnd, job, user, case, body[:300], ctype, "\n  python", pa, "\n  rust  ", ra)
+                print("DIFF", rnd, job, caller_label, user, case, body[:300], ctype, "\n  python", pa, "\n  rust  ", ra)
                 if pl != rl:
                     print("  left python", pl, "\n  left rust  ", rl)
                 if pq != rq:
@@ -760,6 +802,7 @@ async def main():
     await db.close()
     print(f"asked {asked}, statuses {statuses}, differ {bad}, kept conversation (Python twice, status only) {wrote}; "
           f"{rust}; {tally}")
+    print(f"key callers ({sum(keyed.values())} asks, KEYED={KEYED}): {dict(sorted(keyed.items()))}")
     return 1 if bad else 0
 
 

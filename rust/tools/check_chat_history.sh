@@ -27,6 +27,11 @@
 # cannot (ints past 64 bits, dicts that read like one of the store's markers) or saferepr cuts (names past its 1024
 # characters): the turn nobody typed after a route set carries them in its named faces and its flow (queue.rs writes
 # them as Celery does). Tallied: the talk messages Rust queued holding each.
+# A share of the asks (KEYED, default 0.3), history and poll alike, is sent by a caller with an API key in the header
+# caller's place (check_api_keys.py ROUTE_KEYS: the owner's keys with its organisation, with none, expiring later,
+# naming a plan; a colleague's; another tenant's; revoked, expired, forged and foreign tokens), every comparison above
+# kept, the counts including the key's own bucket and its owner's plan window. Tallied per key: asks, status, who
+# answered.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -72,6 +77,8 @@ import base64
 import re
 import redis
 from minio import Minio
+sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
+import check_api_keys as K  # noqa: E402
 store = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
               secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
 BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
@@ -268,14 +275,14 @@ def clear_queues():
             Q.delete(k)
 
 
-async def side(db, port, sid, canon, path):
+async def side(db, port, sid, canon, path, caller):
     """One ask and all it left: the answer, the conversation, the card kept, every object under the prefix, the
     dimensionality, the talk messages and the line, and the rate-limit counts' change (the minute's digits aside)."""
     if canon:
         Q.delete(f"{PREFIX}engineer_talk", f"{PREFIX}chat:turns:{canon}")
     clear_queues()
     before = counts()
-    got = await asyncio.to_thread(ask, port, sid, path)
+    got = await asyncio.to_thread(ask, port, sid, path, caller)
     after = counts()
     changed = {}
     for k in after:  # (a key that went meanwhile is last minute's, expired)
@@ -303,9 +310,9 @@ def card_kept(sid):
     return None if raw is None else re.sub(rb'"at": -?[0-9][0-9.e+-]*', b'"at": *', raw)
 
 
-def ask(port, sid, path="history/{sid}"):
+def ask(port, sid, path, caller):
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/" + path.format(sid=sid), method="GET",
-                                 headers={"X-User-Id": "recorder-user"})
+                                 headers=caller)
     try:
         res = urllib.request.urlopen(req, timeout=60)
     except urllib.error.HTTPError as e:
@@ -471,19 +478,28 @@ async def main():
     fb = os.environ["FALLBACKS"]
     lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
     bad, asked, seen, tally, polled, ptally = 0, 0, {}, {}, 0, {}
+    # (KEYED) a share of the asks sent by a key caller in the header caller's place (check_api_keys.ROUTE_KEYS), drawn
+    # from a Random of its own so the parts seeded are the same with or without them
+    K.route_keys_ready()
+    kr, keyed, ktally = random.Random(int(os.environ.get("SEED", "19")) + 1), float(os.environ.get("KEYED", "0.3")), {}
+    caller = ["header", {}]
+
     async def both(sid, canon, path):
         """The same ask of Python, then of Rust with the part put back between: (python, rust, by Rust, route note)."""
+        caller[:] = K.route_caller(kr, keyed, "recorder-user")
         before = await db.fetchrow("SELECT messages::text AS m, dimensionality AS d FROM chat_sessions WHERE id = $1",
                                    uuid.UUID(canon)) if canon else None
         records = records_of(canon) if canon else {}
-        py = await side(db, 18100, sid, canon, path)
+        py = await side(db, 18100, sid, canon, path, caller[1])
         if canon:
             await db.execute("UPDATE chat_sessions SET messages = $2::jsonb, dimensionality = $3 WHERE id = $1",
                              uuid.UUID(canon), before["m"], before["d"])
             put_back(canon, records)
         had = lines()
-        rs = await side(db, 18200, sid, canon, path)
+        rs = await side(db, 18200, sid, canon, path, caller[1])
         note = records.get(key(canon, "route_set.json")) if canon else None
+        K.caller_tally(ktally, ("history " if path.startswith("history") else "poll ") + caller[0]
+                       if caller[0] != "header" else "header", lines() == had, py[0][0])
         return py, rs, lines() == had, (before["m"] if before else None), note
 
     def route_tally(t, who, py, note):
@@ -519,10 +535,10 @@ async def main():
             if x != y and isinstance(x, dict) and isinstance(y, dict):
                 for k in sorted(set(x) | set(y)):
                     if x.get(k) != y.get(k):
-                        print(f"{what} DIFF", rnd, sid, n, k, "\n  python", str(x.get(k))[:1500],
+                        print(f"{what} DIFF", rnd, sid, caller[0], n, k, "\n  python", str(x.get(k))[:1500],
                               "\n  rust  ", str(y.get(k))[:1500])
             elif x != y:
-                print(f"{what} DIFF", rnd, sid, n, "\n  python", str(x)[:1500], "\n  rust  ", str(y)[:1500])
+                print(f"{what} DIFF", rnd, sid, caller[0], n, "\n  python", str(x)[:1500], "\n  rust  ", str(y)[:1500])
 
     for rnd in range(int(os.environ.get("ROUNDS", "100"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 6 == 0 else [])
@@ -588,6 +604,7 @@ async def main():
     await db.close()
     print(f"asked {asked}, statuses {seen}, differ {bad}; {tally}")
     print(f"polls {polled}: {ptally}")
+    print(f"key callers ({sum(ktally.values())} asks, KEYED={keyed}): {dict(sorted(ktally.items()))}")
     return 1 if bad else 0
 
 

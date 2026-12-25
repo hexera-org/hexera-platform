@@ -8,10 +8,13 @@ ML = Rust only when the model layer is installed (rust/app/src/models.rs). MAP.m
 API-key callers (`Authorization: Bearer <api key>`): resolved in Rust (auth.rs, bearer-rs) and served by most units
 (check_api_keys.sh: mix, gated, limits and edges profiles SAME), every unit gated with `auth::left_to_python` (tenant
 scope's 403s, the cancel, approve and change, reading stop, confirm check, review decision/run, the job socket through
-`auth::compare_raises`). Still `needs_python` (keys handed to Python before counting): chat/message (message_runs.rs),
-dispute (run_owner.rs), chat history and engineer (chat_history.rs): they need `auth::peek` before counting and
-`resolve_counted` + `give_back` on their hand-overs after resolving. studies.rs serves keys but must give the plan count
-back on its hand-over after resolving.
+`auth::compare_raises`). No unit hands key callers to Python for being key callers (2026-12-25: `auth::needs_python` removed): chat/message,
+the dispute, chat history, the engineer poll and studies decide with `left_to_python`, read the caller before counting
+only through `auth::peek`, and on every hand-over after resolving give back the transport count and the key's plan
+window (`resolve_counted` + `give_back`). check_api_keys.sh (edges, limits, gated) covers them, and check_opus_message.sh,
+check_dispute.sh, check_chat_history.sh and check_study_engine.sh send a KEYED share (default 0.3) of key callers,
+comparing the rate-limit counts. Keys still reach Python only through `auth::plan_needs_python` (upload, the card's
+press: a key naming a plan) and `left_to_python` (a USER_TOKEN_SECRET that is not UTF-8).
 
 Never answered by Rust: none (2026-12-24).
 
@@ -207,6 +210,8 @@ cad 143k) stays Python by ADR-001.
 - Fold kept_change.rs's copies onto `card_view::{front, user_notes_of}` and cancel_followup's `card_row`, `put_up`,
   `replaced`, `emit_card`, `waiting_studies`, `keep` (now `pub(in crate::units)`; open the private module chain
   projects -> cancel_read -> job_cancel -> job_end -> followup).
+- study_engine.rs's reap may write in another order than Python's (the new build inserted before the older one is
+  updated): final rows and write counts are equal; an unordered read (the account export's part_builds) shows it.
 - check_geometry_service.sh does not compare the service's `stage_of`, `draw` and `user_openings` with the in-process
   call; they are covered end to end by check_card_view.sh and check_confirm.sh.
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and

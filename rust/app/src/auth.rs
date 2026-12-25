@@ -3,9 +3,9 @@
 //! `_principal_from_key`, `api_key_service.authenticate` with its `last_used_at` stamp, and
 //! `_enforce_plan_rate`).
 //!
-//! A unit serves key callers once it decides with `left_to_python` instead of `needs_python`
-//! (which still hands every bearer credential to Python, for the units that have not been read for
-//! key callers yet), and reads the credential once, after counting, with `resolve` (a read made
+//! Every unit serves key callers: it decides with `left_to_python` (since 2026-12-24 no unit hands
+//! every bearer credential to Python; `needs_python`, which did, is gone), and reads the credential
+//! once, after counting, with `resolve` (a read made
 //! before counting, or a second read, is `peek`: no stamp, no plan count). A unit that may hand the
 //! request to Python after it resolved the credential reads it with `resolve_counted` and, before it
 //! hands over, gives back what it counted (`give_back`): Python counts the request again, and the
@@ -83,13 +83,6 @@ fn expected_user_sig(secret: &str, user_id: &str) -> String {
         .collect()
 }
 
-/// Whether a unit that has not been read for key callers hands this request to Python: any bearer
-/// credential, and a request whose credential check raises in Python (`compare_raises`). Decided from
-/// the headers alone, before anything is counted, so a request handed to Python is counted once.
-pub fn needs_python(h: &HeaderMap) -> bool {
-    key_presented(h) || left_to_python(h)
-}
-
 /// Whether a unit that serves key callers hands this request to Python: one whose credential check
 /// raises in Python (`compare_raises`: only a `USER_TOKEN_SECRET` that is not UTF-8, since pen test
 /// C-08). A credential header beyond ASCII is served: it is a wrong credential (the 401) unless its
@@ -123,7 +116,7 @@ pub fn key_presented(h: &HeaderMap) -> bool {
 /// that is not blank counts here. A route that reads the header credentials alone, whatever
 /// `Authorization` holds (the job socket: `ws._authenticate_ws` calls `verify_identity` directly),
 /// hands over on this too. Wider than Python's raise, never narrower, for the units that decide with
-/// it (`left_to_python`, `needs_python`); a unit that counts without asking it (`auth_session`, the
+/// it (`left_to_python`); a unit that counts without asking it (`auth_session`, the
 /// admin routes, a 422 counted before any credential) answers such a request itself, as it did
 /// before C-08: that setting is a misconfiguration no check runs.
 pub fn compare_raises(h: &HeaderMap) -> bool {
@@ -212,7 +205,7 @@ pub async fn key_plan(h: &HeaderMap) -> Option<String> {
 
 /// Whether a unit whose route takes `plan_dep` and reads no plan (it holds every caller to the
 /// deployment's own limits, the answer for `plan == ""`) hands this request to Python: as
-/// `needs_python` for a unit not read for key callers, else a key that names a plan.
+/// `left_to_python`, else a key that names a plan.
 pub async fn plan_needs_python(h: &HeaderMap) -> bool {
     left_to_python(h) || key_plan(h).await.is_some_and(|plan| !plan.is_empty())
 }
@@ -680,9 +673,8 @@ mod tests {
             bearer(&with_authorization(b"Bearer hx_live_A_s\xe9")),
             "hx_live_A_s\u{e9}"
         );
-        // every bearer credential still goes to Python for a unit not read for key callers
+        // a bearer credential is served (no unit hands key callers to Python for being key callers)
         let mut h = with_authorization(b"Bearer hx_live_Ab3_s");
-        assert!(needs_python(&h));
         assert!(!left_to_python(&h));
         // a second Authorization: the limiter counts the last (rate_limit.rs reads it too), the dependency
         // reads the first (`header`), so a key caller sending one twice is served as Python serves it
@@ -691,7 +683,7 @@ mod tests {
             axum::http::HeaderValue::from_static("Basic x"),
         );
         assert!(!left_to_python(&h));
-        assert!(needs_python(&h));
+        assert!(key_presented(&h));
         assert_eq!(
             bearer(&h),
             "hx_live_Ab3_s",

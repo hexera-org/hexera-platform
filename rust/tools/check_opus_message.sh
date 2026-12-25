@@ -50,6 +50,11 @@
 # 64 bits, like a marker, holding half of a surrogate pair). A share of the rounds at the plan step (FLOWS, default 0.05)
 # is a flow through the part with no plan's record yet (its record settled first: Python's).
 # Tallied: the talk messages Rust queued holding each.
+# A share of the asks (KEYED, default 0.3) is sent by a caller with an API key in the header caller's place
+# (check_api_keys.py ROUTE_KEYS: the owner's keys with its organisation, with none, expiring later, naming a plan; a
+# colleague's; another tenant's; revoked, expired, forged and foreign tokens), every comparison above kept, the counts
+# including the key's own bucket and its owner's plan window (a hand-over after the key resolved gives both back).
+# Tallied per key: asks, status and who answered.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -106,6 +111,7 @@ from minio import Minio
 
 sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
 from seed_face_map import dumps, picked, seeded as seed_map  # noqa: E402
+import check_api_keys as K  # noqa: E402
 
 e = os.environ
 store = Minio(e.get("MINIO_ENDPOINT", "localhost:9000"), access_key=e.get("MINIO_ACCESS_KEY", "minioadmin"),
@@ -616,12 +622,12 @@ def clear_queues():
             Q.delete(k)
 
 
-def ask(port, sid, body):
+def ask(port, sid, body, caller):
     sub = Q.pubsub()
     sub.subscribe(f"chat:{sid}:live")
     sub.get_message(timeout=1.0)
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/message", data=body, method="POST",
-                                 headers={"Content-Type": "application/json", "X-User-Id": ME})
+                                 headers={"Content-Type": "application/json", **caller})
     try:
         res = urllib.request.urlopen(req, timeout=180)
     except urllib.error.HTTPError as err:
@@ -691,7 +697,12 @@ async def main():
     reruns = lambda: [l for l in (open(pylog, errors="replace").read().splitlines() if os.path.exists(pylog) else [])
                       if "runs again by itself" in l]
     bad, asked, by, statuses, tally = 0, 0, {}, {}, {}
+    # (KEYED) a share of the asks sent by a key caller in the header caller's place (check_api_keys.ROUTE_KEYS), drawn
+    # from a Random of its own so the parts seeded are the same with or without them
+    K.route_keys_ready()
+    kr, keyed, ktally = random.Random(int(e.get("SEED", "41")) + 1), float(e.get("KEYED", "0.3")), {}
     for rnd in range(int(e.get("ROUNDS", "300"))):
+        caller_label, caller = K.route_caller(kr, keyed, ME)
         sid = r.choice(OWN)
         early = r.random() < float(e.get("EARLY", "0.4"))
         plan_step = not early and r.random() < 0.8
@@ -743,7 +754,7 @@ async def main():
             stamped = await apply(db, sid, row, objs)
             had, booked, reran = len(lines()), kept_books(), len(reruns())
             counted = counts()
-            answer, pushed = await asyncio.to_thread(ask, port, sid, body)
+            answer, pushed = await asyncio.to_thread(ask, port, sid, body, caller)
             counted = counted_since(counted)
             if port == int(e["PY_PORT"]):
                 # whether Python took Opus's part before the plan step (its log line), and whether it queued the naming
@@ -759,11 +770,12 @@ async def main():
         if pc != rc:
             # (a count given back on a late hand-over must be the one taken: the connection's address, no X-Forwarded-For)
             bad += 1
-            print("DIFF counted", rnd, sid, "\n  python", pc, "\n  rust  ", rc)
+            print("DIFF counted", rnd, sid, caller_label, "\n  python", pc, "\n  rust  ", rc)
         asked += 1
         statuses[pa[0]] = statuses.get(pa[0], 0) + 1
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         by[k] = by.get(k, 0) + 1
+        K.caller_tally(ktally, caller_label, by_rust, pa[0])
         if early and path:
             due = bookkeeping(objs)
             by[f"{k} before the plan step ({due}){path}"] = by.get(f"{k} before the plan step ({due}){path}", 0) + 1
@@ -788,7 +800,7 @@ async def main():
                 by[f"{k} with half of a surrogate pair"] = by.get(f"{k} with half of a surrogate pair", 0) + 1
             if pa[0] != ra[0]:
                 bad += 1
-                print("DIFF status", rnd, sid, body[:200], "\n  python", pa[:2], pa[2][:300], "\n  rust  ", ra[:2],
+                print("DIFF status", rnd, sid, caller_label, body[:200], "\n  python", pa[:2], pa[2][:300], "\n  rust  ", ra[:2],
                       ra[2][:300])
             continue
         if pa[0] == 200:
@@ -807,13 +819,14 @@ async def main():
         if (pa, pp, pl) != (ra, rp, rl):
             bad += 1
             if bad < 12:
-                print("DIFF", rnd, sid, body[:200])
+                print("DIFF", rnd, sid, caller_label, body[:200])
                 for what, x, y in (("answer", pa, ra), ("pushed", pp, rp), ("row", pl[0], rl[0]), ("store", pl[1], rl[1]),
                                    ("line", pl[2], rl[2]), ("talks", pl[3], rl[3]), ("queues", pl[4], rl[4])):
                     if x != y:
                         print(f"  {what}:\n    python {x}\n    rust   {y}")
     await db.close()
     print(f"asked {asked}, statuses {statuses}, differ {bad}; {by}; {tally}")
+    print(f"key callers ({sum(ktally.values())} asks, KEYED={keyed}): {dict(sorted(ktally.items()))}")
     return 1 if bad else 0
 
 

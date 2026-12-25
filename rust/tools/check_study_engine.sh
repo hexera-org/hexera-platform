@@ -19,8 +19,12 @@
 # moved), every object under studies/, each own part's study_lead.json and engineer folder (times and new keys aside),
 # every push on every part's channel, and each message put on `study_workers` and `engineer_talk` byte for byte (its
 # body decoded, the process's own marks aside). The tally says how many asks Rust answered itself and what it did there
-# (a read with nothing to reap, a reap that settled or restarted workers, a stop). ROUNDS (120) and SEED (41) shape the
-# run. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
+# (a read with nothing to reap, a reap that settled or restarted workers, a stop). Every ask also compares how it was
+# counted (the rate-limit counts' change). A share of the asks (KEYED, default 0.3) is sent by a caller with an API key
+# in the header caller's place (check_api_keys.py ROUTE_KEYS: the owner's keys with its organisation, with none, expiring
+# later, naming a plan; a colleague's; another tenant's; refused keys), their counts the key's bucket and its owner's
+# plan window (a hand-over after the key resolved gives both back); tallied per key. ROUNDS (120) and SEED (41) shape
+# the run. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -57,6 +61,8 @@ import asyncpg
 import redis
 from minio import Minio
 
+sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
+import check_api_keys as K  # noqa: E402
 store = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
               secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
 BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
@@ -306,24 +312,42 @@ async def seen(db, held, known):
     return sorted(out), gone, sorted((plain(k.encode(), known), plain(v, known)) for k, v in objs.items()), msgs, nulls
 
 
-def ask(port, method, path):
+def counts():
+    return {k.decode(): int(PUSH.get(k) or 0) for k in PUSH.scan_iter(f"{PREFIX}rl:*")}
+
+
+def counted_since(before):
+    """How the rate-limit counts changed since `before`, the minute's digits aside (a count given back on a late
+    hand-over must be the one taken: the key's bucket and its owner's plan window, or the header caller's)."""
+    after, out = counts(), {}
+    for k in after:  # (a key that went meanwhile is last minute's, expired)
+        d = after[k] - before.get(k, 0)
+        if d:
+            name = re.sub(r"\d{6,}", "<minute>", k)
+            out[name] = out.get(name, 0) + d
+    return out
+
+
+def ask(port, method, path, caller):
     sub = PUSH.pubsub()
     sub.psubscribe("chat:*:live")
     sub.get_message(timeout=1.0)
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method=method, data=b"" if method == "POST" else None,
-                                 headers={"X-User-Id": "recorder-user"})
+                                 headers=caller)
+    c0 = counts()
     try:
         res = urllib.request.urlopen(req, timeout=120)
     except urllib.error.HTTPError as e:
         res = e
     answer = (res.status, res.headers.get("Content-Type"), res.read())
+    counted = counted_since(c0)
     pushed, deadline = [], time.time() + 0.4
     while time.time() < deadline:
         m = sub.get_message(timeout=0.1)
         if m and m.get("type") == "pmessage":
             pushed.append(m["channel"] + b" " + m["data"])
     sub.close()
-    return answer, pushed
+    return answer, pushed, counted
 
 
 async def main():
@@ -333,8 +357,13 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     fb = e["FALLBACKS"]
     lines = lambda: len([x for x in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/studies/" in x])
-    bad, tally, did = 0, {}, {}
+    bad, tally, did, keyed = 0, {}, {}, {}
+    # (KEYED) a share of the asks sent by a key caller in the header caller's place (check_api_keys.ROUTE_KEYS), drawn
+    # from a Random of its own so the studies seeded are the same with or without them
+    K.route_keys_ready()
+    kr, share = random.Random(int(e.get("SEED", "41")) + 1), float(e.get("KEYED", "0.3"))
     for rnd in range(int(e.get("ROUNDS", "120"))):
+        caller_label, caller = K.route_caller(kr, share, "recorder-user")
         await db.execute("DELETE FROM study_rounds")
         await db.execute("DELETE FROM studies")
         await db.execute("DELETE FROM part_builds WHERE study_id IS NOT NULL")
@@ -364,7 +393,7 @@ async def main():
         known |= {x["id"].encode() for x in await db.fetch("SELECT id::text AS id FROM part_builds")}
         for raw in objs0.values():
             known |= set(UUID_RE.findall(raw or b"")) | set(HEX32_RE.findall(raw or b""))
-        py = await asyncio.to_thread(ask, 18100, method, path)
+        py = await asyncio.to_thread(ask, 18100, method, path, caller)
         pyseen = await seen(db, held, known)
         await unsnap(db)
         for k in set(await asyncio.to_thread(objects)) | set(objs0):
@@ -373,12 +402,14 @@ async def main():
             else:
                 put(k, objs0[k])
         had = lines()
-        rs = await asyncio.to_thread(ask, 18200, method, path)
+        rs = await asyncio.to_thread(ask, 18200, method, path, caller)
         rsseen = await seen(db, held, known)
         by = "Rust" if lines() == had else "Python"
         changed = bool(rsseen[0] or rsseen[1])
         k = f"{what} {by} {rs[0][0]}" + (" wrote" if changed else "")
         tally[k] = tally.get(k, 0) + 1
+        K.caller_tally(keyed, f"{what} {caller_label}" if caller_label != "header" else "header", by == "Rust",
+                       py[0][0])
         if by == "Rust" and changed:
             kinds = []
             if b'"status": "stopped"' in b"".join(rsseen[0]) and what == "stop":
@@ -393,13 +424,13 @@ async def main():
                 kinds.append("study settled")
             for kd in kinds or ["other"]:
                 did[kd] = did.get(kd, 0) + 1
-        a = (py[0][0], py[0][1], plain(py[0][2], known), [plain(p, known) for p in py[1]], pyseen)
-        b = (rs[0][0], rs[0][1], plain(rs[0][2], known), [plain(p, known) for p in rs[1]], rsseen)
+        a = (py[0][0], py[0][1], plain(py[0][2], known), [plain(p, known) for p in py[1]], pyseen, py[2])
+        b = (rs[0][0], rs[0][1], plain(rs[0][2], known), [plain(p, known) for p in rs[1]], rsseen, rs[2])
         if a != b:
             bad += 1
             if bad < 10:
-                print("DIFF", rnd, method, path)
-                for n, x, y in zip(["status", "type", "body", "pushes", "rows/objects/queues"], a, b):
+                print("DIFF", rnd, method, path, caller_label)
+                for n, x, y in zip(["status", "type", "body", "pushes", "rows/objects/queues", "counted"], a, b):
                     if x != y:
                         print("  ", n, "\n  python", x, "\n  rust  ", y)
         await unsnap(db)
@@ -416,6 +447,7 @@ async def main():
     print(f"asked {asked}, differ {bad}, answered by Rust {rust}, left to Python {asked - rust}; Rust's writes: {did}")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
+    print(f"key callers ({sum(keyed.values())} asks, KEYED={share}): {dict(sorted(keyed.items()))}")
     return 1 if bad else 0
 
 
