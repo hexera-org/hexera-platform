@@ -485,6 +485,9 @@ INVENTORY: list[Group] = [
         EnvVar("CRS_PRODUCT_TIMEOUT_S", "600", kind="float", exposure="internal", runtime_default="",
                help="CRS: seconds Hexera's own FEA mesh pass (the product_fea target member) gets per call, "
                     "before the part's budget scale"),
+        EnvVar("CRS_PRODUCT_DELIVER_TIMEOUT_S", "2400", kind="float", exposure="internal", runtime_default="",
+               help="CRS: seconds Hexera's own FEA mesh pass gets on the DELIVERED OUTPUT (the handoff), before "
+                    "the part's budget scale; the input keeps CRS_PRODUCT_TIMEOUT_S"),
         EnvVar("CRS_PRODUCT_MESH_THREADS", "8", kind="int", exposure="internal", runtime_default="",
                help="CRS: mesher threads for Hexera's own FEA mesh pass when it runs inside CRS"),
         EnvVar("CRS_FORCE_FAIL", "false", kind="bool", exposure="internal", runtime_default="",

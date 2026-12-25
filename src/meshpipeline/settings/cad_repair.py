@@ -439,6 +439,12 @@ CRS_V5_SEARCH_WALL_S: float = CRS_SEARCH_WALL_S
 #: on the geometry. Raise it in an eval, not in production, and read the wall cost in the same table.
 CRS_PRODUCT_TIMEOUT_S: float = float(optional_env("CRS_PRODUCT_TIMEOUT_S", "").strip() or "600")
 
+#: CRS: the seconds that same pass gets on the DELIVERED OUTPUT alone - the handoff, where its answer is the
+#: customer's answer and it runs once per file. Default is `limits.PRODUCT_DELIVER_TIMEOUT_S`. The input keeps the
+#: short budget above (a broken input must not eat the wall before the search starts); only the handoff is generous.
+CRS_PRODUCT_DELIVER_TIMEOUT_S: float = float(
+    optional_env("CRS_PRODUCT_DELIVER_TIMEOUT_S", "").strip() or "2400")
+
 #: CRS: mesher threads for Hexera's own FEA mesh pass inside CRS (`limits.PRODUCT_MESH_THREADS`). Production gives
 #: that mesher every core the job has; inside CRS it shares the machine with the panel, the search's candidates and,
 #: on an eval VM, the other files on the VM. Exposed so a wave can price more threads against the target's timeouts

@@ -239,7 +239,7 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
     from meshpipeline.cad.repair import verifier as V
     from meshpipeline.cad.repair.agent_entrants import AgentSource
     from meshpipeline.cad.repair.describe_ai import FileDescriber
-    from meshpipeline.cad.repair.limits import budget_scale
+    from meshpipeline.cad.repair.limits import PRODUCT_DELIVER_TIMEOUT_S, budget_scale
     from meshpipeline.cad.repair.loop import HEAL_SHARE, deliver_reserve_s, repair_loop
     from meshpipeline.cad.repair.loss import check_loss
     from meshpipeline.cad.repair.model_ledger import WaveLedger
@@ -362,7 +362,11 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
         agent = (AgentSource(pool=pool, ledger=ledger, file_id=digest, route=route, job_id=job_id,
                              file_cap_usd=search_cap, trace=trace) if rcfg.CRS_AGENT else None)
         describe = FileDescriber(ledger, digest, route, search_cap)
-        reserve = deliver_reserve_s(took_in, scale)
+        # the reserve has to hold the HANDOFF pass itself (`limits.deliver_reserve_s`), not just the delivery's
+        # bookkeeping: in `product` mode the delivered output is judged by Hexera's own pass on its own budget
+        # (`target_mode` is always product, and even a target-blind file runs the pass at the safety gate below)
+        reserve = deliver_reserve_s(took_in, scale, file_wall_s=file_wall,
+                                    target_pass_s=PRODUCT_DELIVER_TIMEOUT_S * scale)
         wall.set_file_reserve(reserve)   # lane F: a full-limit re-run of a clipped member never takes the delivery's
         outcome = repair_loop(pool, start, source, judge=judge, sites_of=judge.sites, h_mm=h_mm,
                               wall_s=float(rcfg.CRS_SEARCH_WALL_S) * scale,
@@ -377,10 +381,13 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
         # lane F: the class loop may keep a state whose last verdict was inconclusive but strictly better on the
         # members that finished; the gate ranks it by what it measured (`bound_score`), and the delivery re-judges it
         delivered = S.deliverable(stand_in, v_in, loss=loss, score_fn=bound_score)
-        out_v = v_in if delivered is None else S.final_of(judge)(pool, delivered, source)
-        if blind and delivered is not None and not getattr(out_v, "clean", False):
-            # Target-blind safety gate: never deliver an edit unless `product_fea` itself confirms it now meshes.
-            delivered, out_v = None, v_in
+        # THE HANDOFF: the delivered output's pass is the one whose answer the customer gets, so it runs on
+        # `limits.PRODUCT_DELIVER_TIMEOUT_S` rather than the input's short budget (`product_member.product_timeout_s`)
+        with wall.delivering_pass():
+            out_v = v_in if delivered is None else S.final_of(judge)(pool, delivered, source)
+            if blind and delivered is not None and not getattr(out_v, "clean", False):
+                # Target-blind safety gate: never deliver an edit unless `product_fea` itself confirms it now meshes.
+                delivered, out_v = None, v_in
         # CRS rule 3: the metric half of "still the same part" on what is delivered (the verifier decides on top of
         # it); the destroyed-part signal is one of its metrics and no longer refuses the delivery
         sp = (same_part(getattr(out_v, "faithful", None), loss, delivered.history,

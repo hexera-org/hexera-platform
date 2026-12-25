@@ -100,15 +100,47 @@ DELIVER_RESERVE_MIN_S = 600.0
 #: Hexera yet" - a conclusive answer, never an inconclusive one. Tune here (or, for one wave, through
 #: `settings.cad_repair.CRS_PRODUCT_TIMEOUT_S`), never in code.
 PRODUCT_TIMEOUT_S = float(_rcfg.CRS_PRODUCT_TIMEOUT_S)
+#: THE HANDOFF PASS'S BUDGET, the delivered output alone (`verdict.wall.delivering`). The budget above is sized by
+#: what a broken INPUT may spend before the search starts, which is the right question for the input and the wrong one
+#: for the handoff: there the pass runs ONCE, its answer IS the customer's answer, and the product itself allows one
+#: pass 13,800 s (`engines/fea_driver.ceiling_for`: MESH_JOB_LIMIT_S - JOB_MARGIN_S) or 72,000 s on a VM.
+#:
+#: MEASURED, 25 Dec, Hexera's own pass run locally on 21 files the 21 Dec blockers_109 run had timed out on: 12 passed
+#: and needed 1110-2391 s, i.e. 1.3-4.0x the 600-842 s they were given, while the mesher itself ran at a normal
+#: 2,200-3,700 order-2 cells/s. The meshes are legitimately 3.8-7.1 M cells: `fea_driver.element_limit` sizes a plan
+#: by what the largest allowed machine's memory holds and NEVER by time (PLAN-fea-13), verified here by running the
+#: pass with a planning ceiling and watching nothing coarsen. So those 12 verdicts said "did not mesh with Hexera yet"
+#: on CRS's clock while Hexera itself would have meshed them. 2400 s covers all 12 with margin.
+PRODUCT_DELIVER_TIMEOUT_S = float(_rcfg.CRS_PRODUCT_DELIVER_TIMEOUT_S)
 #: the product pass's mesher threads (the plan's `mesh.threads`). Production gives the FEA mesher every core the job
 #: has; inside CRS the pass shares the machine with the panel members, the search's candidates and, on an eval VM,
 #: other files, and an every-core HXT fill there measured slower than its budget on parts of 7-90 faces.
 PRODUCT_MESH_THREADS = int(_rcfg.CRS_PRODUCT_MESH_THREADS)
 
 
-def deliver_reserve_s(input_verdict_s: float | None, scale: float = 1.0) -> float:
-    """Seconds of the file wall kept for the delivery: max(factor x the input verdict's seconds, the floor x scale)."""
-    return max(DELIVER_RESERVE_FACTOR * float(input_verdict_s or 0.0), DELIVER_RESERVE_MIN_S * max(1.0, scale))
+#: The most of the file wall the delivery may be given. The reserve has to hold the HANDOFF PASS (now
+#: PRODUCT_DELIVER_TIMEOUT_S, not the input's short budget) plus the rest of the delivery, and on a part whose scale
+#: makes that more than the file wall the two would deadlock: the loop is fitted inside what the reserve leaves
+#: (`loop.fit_loop_wall`), so an unbounded reserve leaves it nothing. Over this share the handoff pass is clipped
+#: instead (`verdict.wall.clip_member_timeout`), which is already a conclusive "didn't mesh with Hexera yet".
+DELIVER_RESERVE_MAX_SHARE = 0.5
+
+
+def deliver_reserve_s(input_verdict_s: float | None, scale: float = 1.0, *,
+                      target_pass_s: float | None = None, file_wall_s: float | None = None) -> float:
+    """Seconds of the file wall kept for the delivery: max(factor x the input verdict's seconds, the floor x scale),
+    and never less than the handoff pass's own budget plus that floor, capped at DELIVER_RESERVE_MAX_SHARE of the
+    file wall.
+
+    WHY THE HANDOFF TERM. Without it the reserve was sized from the INPUT verdict's seconds - and that measurement is
+    itself truncated by the input's short budget, so a timed-out input sized the budget of the pass that followed it
+    and the handoff pass timed out again. `target_pass_s` None keeps the old floor (no target member will run)."""
+    floor = DELIVER_RESERVE_MIN_S * max(1.0, scale)
+    want = max(DELIVER_RESERVE_FACTOR * float(input_verdict_s or 0.0), floor)
+    if target_pass_s:
+        want = max(want, float(target_pass_s) + floor)
+    wall_s = float(file_wall_s) if file_wall_s else float(_rcfg.CRS_FILE_WALL_S)
+    return min(want, DELIVER_RESERVE_MAX_SHARE * wall_s) if wall_s > 0 else want
 
 
 #: Per-round phase budget shares of the class loop's wall (`cad/repair/loop.py`).

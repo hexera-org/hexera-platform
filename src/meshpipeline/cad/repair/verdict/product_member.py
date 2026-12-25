@@ -28,7 +28,11 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.cad.repair.kernel_calls import register
-from meshpipeline.cad.repair.limits import PRODUCT_MESH_THREADS, PRODUCT_TIMEOUT_S
+from meshpipeline.cad.repair.limits import (
+    PRODUCT_DELIVER_TIMEOUT_S,
+    PRODUCT_MESH_THREADS,
+    PRODUCT_TIMEOUT_S,
+)
 from meshpipeline.cad.repair.verdict.panel import (
     INFRASTRUCTURE_KIND,
     TIMEOUT_KIND,
@@ -38,7 +42,7 @@ from meshpipeline.cad.repair.verdict.panel import (
     signal_verdict,
 )
 from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
-from meshpipeline.cad.repair.verdict.wall import member_scale
+from meshpipeline.cad.repair.verdict.wall import delivering, member_scale
 from meshpipeline.cad.repair.worker_pool import CallResult, WorkerPool
 from meshpipeline.engines import product_mesh_check as PMC
 
@@ -199,7 +203,9 @@ class ProductFEA:
         stages at and its fixed choices (no model, assemblies bonded, no retry)."""
         return {"profile": NAME, "check_version": PMC.CHECK_VERSION, "to_metres": PMC.DEFAULT_TO_METRES,
                 "ai": None, "assembly_connection": "bonded", "retries": 0, "threads": PRODUCT_MESH_THREADS,
-                "budget_s": PRODUCT_TIMEOUT_S,
+                # the budget THIS call runs under, unscaled: a `timeout` recorded under the input's short budget is
+                # not an answer to the handoff's longer question, so the two must not share a cache key
+                "budget_s": PRODUCT_DELIVER_TIMEOUT_S if delivering() else PRODUCT_TIMEOUT_S,
                 "pass_rule": "exit 0, quality.json written, no fatal, valid is not False"}
 
     def run(self, pool: WorkerPool, step_path: str, *, timeout_s: float) -> MemberResult:
@@ -212,8 +218,15 @@ class ProductFEA:
 
 
 def product_timeout_s() -> float:
-    """The product pass's budget for the current file: `limits.PRODUCT_TIMEOUT_S` x its budget scale."""
-    return PRODUCT_TIMEOUT_S * member_scale()
+    """The product pass's budget for the current file, x its budget scale: `limits.PRODUCT_TIMEOUT_S` on the input and
+    `limits.PRODUCT_DELIVER_TIMEOUT_S` on the delivered output (`verdict.wall.delivering`).
+
+    THE TWO ARE DIFFERENT QUESTIONS. On the input the budget bounds what a BROKEN part may spend before the search has
+    started, and 600 s is what that measured. At the handoff the pass runs once, nothing follows it, and its answer is
+    the customer's answer - so the budget there is sized by what Hexera's own pass actually needs (the product allows
+    one pass 13,800 s; `limits.PRODUCT_DELIVER_TIMEOUT_S` carries the measurement). The file wall still clips it
+    (`run` takes the smaller of the panel's budget and this one), so this is a ceiling, never a promise."""
+    return (PRODUCT_DELIVER_TIMEOUT_S if delivering() else PRODUCT_TIMEOUT_S) * member_scale()
 
 
 __all__ = ["MESH_FAILED_KIND", "NAME", "PLAN_FAILED_KIND", "ProductFEA", "member_result", "product_timeout_s"]
