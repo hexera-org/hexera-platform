@@ -90,6 +90,8 @@ class _Ports:
         self.pusher: Callable[[str, str, dict[str, Any]], Any] | None = None
         self.hooks: Callable[..., list] | None = None
         self.owner: Callable[[str], tuple[str, str | None]] | None = None
+        #: (owner, organisation, builds): raises StudyError when the tenant cannot pay for that many builds
+        self.admit: Callable[[str, str | None, int], None] | None = None
         self.pool: int | None = None
         self.clock: Callable[[], datetime] = lambda: datetime.now(UTC)
 
@@ -98,7 +100,7 @@ _ports = _Ports()
 
 
 def configure(**kw: Any) -> None:
-    """Set the engine's ports (store, ledger, starter, pusher, hooks, owner, pool, clock). None = default."""
+    """Set the engine's ports (store, ledger, starter, pusher, hooks, owner, admit, pool, clock). None = default."""
     for k, v in kw.items():
         if not hasattr(_ports, k):
             raise TypeError(f"no such port: {k}")
@@ -189,6 +191,35 @@ def _owner_of(session_id: str) -> tuple[str, str | None]:
             return str(row.owner_id), (str(org) if org else None)
     with ThreadPoolExecutor(max_workers=1) as pool:
         return pool.submit(lambda: asyncio.run(read())).result(timeout=30)
+
+
+def _admit(st: Mapping[str, Any], builds: int) -> None:
+    """THE CREDIT GATE A SINGLE RUN PASSES, for every round of a study or a mesh family: a tenant whose balance does not
+    cover `builds` runs, and that no live subscription pays for, starts none of them (application/spend_gate).
+    Raises StudyError with the gate's own plain words."""
+    owner, org = str(st.get("owner_id") or ""), (str(st["organization_id"]) if st.get("organization_id") else None)
+    if _ports.admit is not None:
+        _ports.admit(owner, org, int(builds))
+        return
+    _admit_with_credits(owner, org, int(builds))
+
+
+async def credit_check(owner: str, org: str | None, builds: int) -> None:
+    """spend_gate.admit for `builds` runs on a database session of this loop's own; OutOfCredits as a StudyError."""
+    from meshpipeline.application import spend_gate
+    from meshpipeline.application.engineer_followup import _own_db
+    async with _own_db() as db:
+        try:
+            await spend_gate.admit(db, owner_id=owner, organization_id=org or "", runs=builds)
+        except spend_gate.OutOfCredits as exc:
+            raise StudyError(str(exc)) from exc
+
+
+def _admit_with_credits(owner: str, org: str | None, builds: int) -> None:
+    import asyncio
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(lambda: asyncio.run(credit_check(owner, org, builds))).result(timeout=30)
 
 
 # ================================================================================================== shapes
@@ -364,6 +395,8 @@ def start_round(study_id: str, *, why: str, briefs: list[dict]) -> Any:
         from meshpipeline.contracts import start_gate
         start_gate.require_study(str(st["session_id"]), str(st["id"]))
     take = list(briefs)[:room]
+    # EVERY ROUND IS PAID WORK: the same credit gate a single run passes, before any build number is reserved
+    _admit(st, len(take))
     if len(take) < len(briefs):
         logger.info("study %s: %d of %d briefs started - the budget has %d left", study_id, len(take), len(briefs), room)
     n = len(_store().rounds(st["id"])) + 1
@@ -828,6 +861,6 @@ def use_memory() -> MemoryStudyStore:
 
 __all__ = ["StudyError", "StudyNotFound", "cell_ceiling", "configure", "create_study", "dump", "end_study",
            "estimate", "get_study", "list_studies", "lost", "now_iso", "owns", "pick", "public_worker", "pump", "reap",
-           "reset", "attempt_of", "sweep_lost", "worker_beat",
+           "reset", "attempt_of", "sweep_lost", "worker_beat", "credit_check",
            "round_results", "start_round", "stop_study", "stopping", "study_record", "use_memory", "worker_brief",
            "worker_doing", "worker_finished", "worker_report", "worker_report_of", "worker_started"]

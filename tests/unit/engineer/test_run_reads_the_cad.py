@@ -20,10 +20,19 @@ from meshpipeline.engines import cfd_engineer as CE
 
 def _box_step(path: Path) -> Path:
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+    from OCP.Interface import Interface_Static
     from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
-    w = STEPControl_Writer()
-    w.Transfer(BRepPrimAPI_MakeBox(10.0, 20.0, 30.0).Shape(), STEPControl_AsIs)
-    w.Write(str(path))
+
+    from meshpipeline.cad.air_region import set_step_unit
+    # (the writer's unit is process-wide: a test before this one in the same worker may have left it on inches)
+    before = Interface_Static.IVal_s("write.step.unit")
+    set_step_unit("MM")
+    try:
+        w = STEPControl_Writer()
+        w.Transfer(BRepPrimAPI_MakeBox(10.0, 20.0, 30.0).Shape(), STEPControl_AsIs)
+        w.Write(str(path))
+    finally:
+        Interface_Static.SetIVal_s("write.step.unit", before)
     return path
 
 

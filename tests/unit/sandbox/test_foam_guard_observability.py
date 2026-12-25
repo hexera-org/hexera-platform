@@ -85,5 +85,5 @@ def test_guard_module_imports_no_model_or_network_dependency():
     for mod in imported:
         assert not any(mod == b or mod.startswith(b + ".") for b in banned_roots), (
             f"foam_case_guard imports {mod!r} - it must stay a pure lexical pass")
-    # concretely: it imports only stdlib re + pathlib
-    assert imported <= {"re", "pathlib", "__future__"}, imported
+    # concretely: it imports only stdlib re + pathlib (+ gzip/zlib to read compressed dictionaries)
+    assert imported <= {"re", "pathlib", "gzip", "zlib", "__future__"}, imported

@@ -8,7 +8,7 @@ import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from xml.etree import ElementTree as ET  # noqa: S405 - entity declarations are refused before parsing
+from xml.etree import ElementTree as ET  # noqa: S405 - DTDs and entities refused by file_refusal first
 
 import numpy as np
 
@@ -66,9 +66,24 @@ def _first_element_at(text: bytes) -> int | None:
     return None
 
 
+def file_refusal(path: Path) -> str:
+    """Why the COLLADA file must not be parsed; "" when it may: its head (prolog_refusal), and a
+    DTD or entity declaration as the XML parser itself sees it - whatever encoding the file
+    declares, which a byte search of the head cannot see through."""
+    from meshpipeline.cad.ingest.xml_prolog import dtd_refusal
+
+    with Path(path).open("rb") as fh:
+        said = prolog_refusal(fh.read(HEAD_BYTES))
+        if said:
+            return said
+        fh.seek(0)
+        return dtd_refusal(fh, "the COLLADA file")
+
+
 def prolog_refusal(head: bytes) -> str:
     """Why these bytes must not be parsed; "" when they may. A COLLADA document never needs a DTD,
-    and an entity declaration is how an XML file is made to expand without end."""
+    and an entity declaration is how an XML file is made to expand without end. A quick byte
+    check of the head only: file_refusal adds the parser's own check, and is what guards a read."""
     text = head.lstrip(b"\xef\xbb\xbf \t\r\n")
     at = _first_element_at(text)
     if at is None:
@@ -144,9 +159,7 @@ def frame_of(meter: float | None, up_axis: str | None) -> ColladaFrame:
 def read_frame(path: Path) -> ColladaFrame:
     """The unit and up axis the file's top-level <asset> states, read without its geometry."""
     p = Path(path)
-    with p.open("rb") as fh:
-        head = fh.read(HEAD_BYTES)
-    refusal = prolog_refusal(head)
+    refusal = file_refusal(p)
     if refusal:
         raise SurfaceError(refusal)
     meter: float | None = None

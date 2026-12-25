@@ -25,9 +25,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from meshpipeline.sandbox.bounded_output import communicate_bounded
 from meshpipeline.sandbox.picture_child import JAIL_FAILED
 
 HERE = Path(__file__).resolve().parent
+#: the most of each child stream the parent holds (it shows only the last few thousand characters)
+_OUTPUT_CAP = 64 * 1024
 CHILD = HERE / "picture_child.py"
 #: the files copied into a run's lib folder (the helper, and the close-up renderer it uses)
 LIB_FILES = (HERE / "picture_lib" / "hexera_data.py", HERE.parent / "render" / "mesh_closeup.py")
@@ -206,10 +209,10 @@ def run(code: str, data: Mapping[str, bytes], *, limits: Limits = Limits(), mesh
                                 cwd=str(work), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, close_fds=True, start_new_session=True)
         try:
-            so, se = proc.communicate(timeout=limits.wall_s)
+            # bounded: the child may print without end; the parent keeps only each stream's tail
+            so, se = communicate_bounded(proc, timeout=limits.wall_s, cap=_OUTPUT_CAP,
+                                         kill=lambda: os.killpg(proc.pid, signal.SIGKILL))
         except subprocess.TimeoutExpired:
-            os.killpg(proc.pid, signal.SIGKILL)
-            proc.communicate()
             return Run(False, error=f"the code ran past {limits.wall_s:.0f} s and was stopped", jailed=True,
                        seconds=time.monotonic() - t0)
         printed = (so or b"").decode("utf-8", "replace")[-limits.printed_chars:]

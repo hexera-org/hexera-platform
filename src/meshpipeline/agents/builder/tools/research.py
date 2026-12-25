@@ -105,6 +105,7 @@ def run_python(workspace: Path, code: str) -> dict:
                 f"run_python rejected by safety scan: {_reason}. This tool is for "
                 "local numeric computation only - no network I/O, no subprocess, and "
                 "no reading process environment variables.")}
+    from meshpipeline.sandbox.bounded_output import communicate_bounded
     from meshpipeline.sandbox.safe_exec import scrubbed_subprocess_env
     from meshpipeline.sandbox.sandbox_exec import jail_preexec, landlock_supported, seccomp_supported
     # BOTH CONTROLS OR NOTHING (pen test F-01): the network block AND filesystem confinement.
@@ -151,7 +152,7 @@ def run_python(workspace: Path, code: str) -> dict:
                               "RUN_PYTHON_REQUIRE_SANDBOX is on - refusing to run un-jailed model code.")}
         proc = subprocess.Popen(
             ["python3", "-"], cwd=str(workspace),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             env=scrubbed_subprocess_env(),
             # Own process group, so anything the snippet forked is killed in `finally` and cannot
             # outlive the call to race later parent-side writes into the workspace.
@@ -161,12 +162,11 @@ def run_python(workspace: Path, code: str) -> dict:
                                     workspace_fd=_ws_fd),
         )
         _proc_pid = proc.pid
-        try:
-            _out, _err = proc.communicate(input=code, timeout=15)
-        except subprocess.TimeoutExpired:
-            _kill_group(_proc_pid)
-            proc.communicate()
-            raise
+        # bounded: the snippet may print without end; the parent keeps only each stream's tail
+        _out_b, _err_b = communicate_bounded(proc, input=code.encode("utf-8"), timeout=15,
+                                             kill=lambda: _kill_group(_proc_pid))
+        _out = _out_b.decode("utf-8", "replace")
+        _err = _err_b.decode("utf-8", "replace")
         # Reap anything the snippet left running BEFORE the parent touches the workspace again.
         _kill_group(_proc_pid)
         _reverted = _restore_protected(workspace, _snap)

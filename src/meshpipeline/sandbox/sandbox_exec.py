@@ -29,24 +29,58 @@ _PR_SET_NO_NEW_PRIVS = 38
 _PR_SET_SECCOMP      = 22
 _SECCOMP_MODE_FILTER = 2
 _AUDIT_ARCH_X86_64   = 0xC000003E
-_NR_socket_x86_64    = 41
+_X32_SYSCALL_BIT     = 0x40000000   # x32 ABI numbers share the x86_64 audit arch - refuse them all
 _RET_ALLOW       = 0x7FFF0000
 _RET_ERRNO_EPERM = 0x00050001   # SECCOMP_RET_ERRNO | EPERM(1)
 _RET_KILL_THREAD = 0x00000000
 
+#: syscalls the jailed child gets EPERM for. Network: every way to make or use a socket endpoint
+#: (socketpair only makes a local pair, so it stays). io_uring: it can open sockets and files
+#: without passing through this filter. The rest: other processes' memory, the kernel's keys,
+#: BPF / perf, mounts and namespaces, modules - none of which numeric code needs.
+#: exec and fork stay allowed: the jail is applied before the interpreter is exec'd, and the
+#: caller reaps the child's process group.
+_DENIED_SYSCALLS = {
+    "socket": 41, "connect": 42, "accept": 43, "bind": 49, "listen": 50, "accept4": 288,
+    "io_uring_setup": 425, "io_uring_enter": 426, "io_uring_register": 427,
+    "ptrace": 101, "process_vm_readv": 310, "process_vm_writev": 311, "kcmp": 312,
+    "pidfd_getfd": 438,
+    "bpf": 321, "perf_event_open": 298, "userfaultfd": 323,
+    "keyctl": 250, "add_key": 248, "request_key": 249,
+    "mount": 165, "umount2": 166, "pivot_root": 155, "chroot": 161, "unshare": 272, "setns": 308,
+    "open_tree": 428, "move_mount": 429, "fsopen": 430, "fsconfig": 431, "fsmount": 432, "fspick": 433,
+    "init_module": 175, "finit_module": 313, "delete_module": 176, "kexec_load": 246,
+    "kexec_file_load": 320, "open_by_handle_at": 304, "name_to_handle_at": 303,
+    "personality": 135,
+}
+# kept for callers/tests that refer to the original constant
+_NR_socket_x86_64    = _DENIED_SYSCALLS["socket"]
+
+
+def _net_block_program() -> bytes:
+    """The BPF program: wrong arch → kill; x32 numbers and every denied syscall → EPERM; else allow."""
+    LD, JEQ, JGE, RET = 0x20, 0x15, 0x35, 0x06
+
+    def op(code, k, jt=0, jf=0):
+        return struct.pack("HBBI", code, jt, jf, k)
+
+    prog = [
+        op(LD, 4),                                   # A = seccomp_data.arch
+        op(JEQ, _AUDIT_ARCH_X86_64, 1, 0),           # x86_64 → skip the kill
+        op(RET, _RET_KILL_THREAD),
+        op(LD, 0),                                   # A = seccomp_data.nr
+        op(JGE, _X32_SYSCALL_BIT, 0, 1),             # x32 ABI → deny
+        op(RET, _RET_ERRNO_EPERM),
+    ]
+    for nr in sorted(set(_DENIED_SYSCALLS.values())):
+        prog.append(op(JEQ, nr, 0, 1))
+        prog.append(op(RET, _RET_ERRNO_EPERM))
+    prog.append(op(RET, _RET_ALLOW))
+    return b"".join(prog)
+
 
 def _build_net_block_fprog():
-    def stmt(code, k):        return struct.pack("HBBI", code, 0, 0, k)
-    def jmp(code, k, jt, jf): return struct.pack("HBBI", code, jt, jf, k)
-    prog = b"".join([
-        stmt(0x20, 4),                        # A = seccomp_data.arch
-        jmp(0x15, _AUDIT_ARCH_X86_64, 1, 0),  # if arch == x86_64 → skip the kill
-        stmt(0x06, _RET_KILL_THREAD),         # wrong arch → kill
-        stmt(0x20, 0),                        # A = seccomp_data.nr
-        jmp(0x15, _NR_socket_x86_64, 0, 1),   # if nr == socket → deny, else allow
-        stmt(0x06, _RET_ERRNO_EPERM),         # deny socket() with EPERM
-        stmt(0x06, _RET_ALLOW),               # allow everything else
-    ])
+    prog = _net_block_program()
     buf = ctypes.create_string_buffer(prog, len(prog))
 
     class _SockFprog(ctypes.Structure):
@@ -90,7 +124,10 @@ _FS_RO        = _FS_READ_FILE | _FS_READ_DIR | _FS_EXECUTE
 #: `.env`, whenever the application is installed under /opt rather than a home directory. The only
 #: thing under /opt this runtime needs is the isolated VMTK environment, so that is what is named.
 _VMTK_PREFIX = "/opt/vmtk-env"
-_RO_PATHS = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", _VMTK_PREFIX, "/proc")
+#: `/proc` is NOT granted: it exposes every same-user process, including the parent worker's own
+#: environment and command line. The interpreter and numpy run without it (the picture jail
+#: proves the same).
+_RO_PATHS = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", _VMTK_PREFIX)
 _RW_PATHS = ("/dev",)                               # /dev/null, /dev/urandom, …
 
 

@@ -108,14 +108,16 @@ def test_run_python_reverts_protected_mutation_end_to_end(tmp_path, monkeypatch)
     class _Proc:
         pid = None
         returncode = 0
+        args = ["python3", "-"]
+        stdin = stdout = stderr = None
 
         def __init__(self, *a, **k):
             pass
 
-        def communicate(self, input=None, timeout=None):
+        def wait(self, timeout=None):
             # simulate the jailed child overwriting an approved context file
             (tmp_path / "request.txt").write_bytes(b"HOSTILE REWRITE")
-            return "hi\n", ""
+            return 0
 
     monkeypatch.setattr(tools.research.subprocess, "Popen", _Proc)
     out = tools.research.run_python(tmp_path, "print('hi')")
