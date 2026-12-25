@@ -420,8 +420,9 @@ fn holds_back(text: &str) -> bool {
     rx!(NEVER_GO).found(&left)
 }
 
-/// `_plain_go`: every clause is a go clause or filler, and at least one is a go.
-fn plain_go(text: &str) -> bool {
+/// `_plain_go`: every clause is a go clause or filler, and at least one is a go (model_spec.only_starts_the_run
+/// asks it too).
+pub fn plain_go(text: &str) -> bool {
     if done_then_go(text) {
         return true;
     }

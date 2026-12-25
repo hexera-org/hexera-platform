@@ -55,10 +55,9 @@ Partly in Rust (the main cases still handed to Python):
 - `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
   served_for_opus would redraw, a body pydantic refuses or converts, user openings with no geometry service. (Opus's
   flow-part edits go through the service `user_openings` in Rust.)
-- `GET .../check/parts`: a reply owed to the last requirement (answer_owed -> plan_reply.say: card_now/card_read,
-  next_run_plan, the plan card, the writer's model call), a count line owed after a chat note (card_sets_nothing /
-  count_due: model_spec.view, card_read, model_plan, plan_talk.cost_line kept as a message), kept notes whose unread card
-  would owe either.
+- `GET .../check/parts`: a reply owed to the last requirement (`plan_reply.say`: the reply writer with look_up_mesh;
+  the card via `model_card::card_now`), and kept notes whose unread card would owe one. (The count line after a chat
+  note and the card's read are in Rust: units/model_card.rs, parts_check.rs.)
 - `POST /api/v1/simulation/{job_id}/cancel`: see "Multi-unit chains" below.
 - `POST /api/v1/simulation/{job_id}/dispute`: marks on a Mid_ patch or a map Rust does not read; a kept route's rebuild
   (asks_change -> _change_request/_second_look -> change_reply.written's model call: run_context.for_chat,

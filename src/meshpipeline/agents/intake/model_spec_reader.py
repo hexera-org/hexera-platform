@@ -22,6 +22,7 @@ import logging
 import re
 from collections.abc import Mapping, Sequence
 
+from meshpipeline.agents.intake.brief_spec import model_reading, rules_reading, unlabelled
 from meshpipeline.agents.intake.spec_fills import (  # noqa: F401 - re-exported: its callers read them here
     BEYOND,
     MISSED_POINT,
@@ -63,7 +64,7 @@ async def labelled(words: Sequence[Mapping], *, session_id: str = "", owner_id: 
     the code's when it gives none). A document is information: always an ask. Never raises."""
     from meshpipeline.contracts import said_kind as SK
     out = [dict(w) for w in words]
-    typed = [i for i, w in enumerate(out) if not _is_document(w) and not w.get("kind")]
+    typed = unlabelled(out)
     if typed:
         try:
             kinds = await SK.read([out[i] for i in typed], session_id=session_id, user_id=owner_id,
@@ -96,21 +97,11 @@ async def read(words: Sequence[Mapping], facts: Mapping, *, session_id: str = ""
             report["why"] = f"the reader failed ({type(exc).__name__}: {str(exc)[:120]})"
             spec = None
         if spec is not None:
-            spec = with_meshable_sizes(with_missed_treatments(spec, words, facts), facts)
-            places = _places(facts, spec)
-            if places:
-                spec["places"] = places
-            return spec
+            return model_reading(spec, words, facts)
         why = str(report.get("why") or "the model gave no reading")
         logger.warning("model spec: the model gave no reading (%s) - the simple word rules read the words", why)
     # the last resort: fixed word rules, said on the card as the simple reading - of the asks only (NOTE-53)
-    draft = with_meshable_sizes(rules_read(asks_only([w for w in words
-                                                      if not str(w.get("source") or "").startswith("document")]
-                                                     or words), facts), facts)
-    draft["by"] = "rules"
-    if why:
-        draft["by_why"] = why
-    return draft
+    return rules_reading(words, facts, why)
 
 
 def read_sync(words: Sequence[Mapping], facts: Mapping, **kw) -> dict:

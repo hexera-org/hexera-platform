@@ -21,24 +21,47 @@
 # status and body must be the same bytes, and so must what each side leaves (the session's messages, every object
 # under the part's folder, times and fresh ids aside, the Celery queues, and every message put on the geometry queue
 # byte for byte, its body decoded, the process's own `origin`, `reply_to` and `delivery_tag` aside: kept notes the card's
-# poll reads, `read_kept`). The model is out of reach (its base URLs
-# point at a closed port), so a reply owed is the reply writer's own fallback on both sides. The tally says how many
-# Rust answered itself, and why it handed the rest to Python. Needs the recording stack up and rust/app built
-# (target/debug/run_api). Exit 0 when they agree.
+# poll reads, `read_kept`). Every provider points at a fake one (rust/tools/fake_models.py): a round that scripts no answer
+# meets its 500s, so a reply owed is the reply writer's own fallback on both sides.
+# A second kind of round (NOTE_W weighs it, about two in five by default) seeds a part no Opus path owns on the FEA route
+# whose costed reading of the notes owes its count line after the user's last chat note (`plan_reply.count_owed` past
+# `_last_chat_note`): the conversation ends on the reply to that note, the plan awaits Proceed, and the "Your model" card
+# (`model_spec.json`) is fresh for the words as they stand, stale (another key), or not kept yet, its reading made from
+# rows that quote the note (applied, next best, not possible, noted; a whole size, shells, hex), now and then a go that
+# only starts the run before it (GO_W weighs it: "ok go", and plain gos that are mesh questions too, "We're set"), with now and then the
+# card's in-flight marker (done, long dead, another key's) and a parts model. A stale card is read by the round itself
+# (`card_sets_nothing` -> `reply_writer.read_card` -> `card_read.read_shared` -> `model_spec.read_now`): the provider is
+# scripted, the same queue for both sides, with the said-kind reader's answer (right, the wrong count, not JSON, a 500
+# first) and the brief reader's (rows quoting the words; not JSON then right, not JSON twice, cut off at its allowance,
+# two 500s, empty). Each word of a NOTE round carries a token of its own, so neither process's memory of the said-kind
+# readings answers for the model. Compared besides the above: the provider requests each side made (method, path, the
+# headers that matter, the body; sorted, as a section's halves are asked at once), the decision-cache records written
+# (stored_at left out; wiped between the sides) and the inference telemetry (timings left out), where Rust answered (a
+# request it hands over is Python's on both sides, whose reply writer's retries depend on each process's history). The
+# check fails when NOTE rounds were asked and Rust answered none of them. The tally says how many Rust answered itself, and why it handed the rest
+# to Python. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 PARTS_ENV="$(mktemp -p "$LOGS" parts-env.XXXX)"
-# no model is reachable: every provider's base URL is a closed local port
-{ grep -v '^OPENAI_BASE_URL=\|^ANTHROPIC_BASE_URL=\|^DEEPINFRA_BASE_URL=' "$ENV_FILE"
-  echo 'OPENAI_BASE_URL=http://127.0.0.1:9/v1'; echo 'ANTHROPIC_BASE_URL=http://127.0.0.1:9'
-  echo 'DEEPINFRA_BASE_URL=http://127.0.0.1:9/v1/openai'; } > "$PARTS_ENV"
+FAKE="${MODELS_FAKE_PORT:-18156}"
+# a made-up key, every provider at the fake one; two short attempts on the intake route (the said-kind and brief readers'
+# and the chat writer's), small backoffs, breakers that never open across rounds, the decision cache as deployed (reuse)
+{ grep -v '^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|WEB_SEARCH\)_BASE_URL=\|^\(OPENAI\|ANTHROPIC\|DEEPINFRA\|TAVILY\)_API_KEY=\|^MESH_API_KEY=\|^INTAKE_\|^CHAT_\|^CIRCUIT_\|^LANGFUSE_\|^AI_DECISION_CACHE=' "$ENV_FILE"
+  for p in OPENAI ANTHROPIC DEEPINFRA; do
+    case $p in ANTHROPIC) echo "ANTHROPIC_BASE_URL=http://127.0.0.1:$FAKE/anthropic";;
+      *) echo "${p}_BASE_URL=http://127.0.0.1:$FAKE/$(echo $p | tr A-Z a-z)/v1";; esac
+    echo "${p}_API_KEY=test-key"
+  done
+  echo "WEB_SEARCH_BASE_URL=http://127.0.0.1:$FAKE/search"; echo 'TAVILY_API_KEY='
+  echo 'INTAKE_MAX_ATTEMPTS=2'; echo 'INTAKE_TIMEOUT=2.0'; echo 'INTAKE_BACKOFF_BASE=0.05'; echo 'INTAKE_BACKOFF_MAX=0.1'
+  echo 'CIRCUIT_FAILURE_THRESHOLD=100000'; } > "$PARTS_ENV"
 set -a; . "$PARTS_ENV"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$PARTS_ENV" FALLBACKS="$LOGS/parts-fallbacks.log" ROOT CHECK_TMP="$LOGS"
+export HEXERA_RECORD_ENV="$PARTS_ENV" FALLBACKS="$LOGS/parts-fallbacks.log" ROOT CHECK_TMP="$LOGS" FAKE
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in 18100 18200; do
+for port in 18100 18200 $FAKE; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; rm -f "$PARTS_ENV"; exit 2
 done
@@ -46,11 +69,13 @@ done
 "$ROOT/rust/tools/db_reset.sh"
 rm -f "$FALLBACKS"
 cd "$ROOT"
+"$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/cp-fake.log" 2>&1 & FK=$!
 "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/cp-python.log" 2>&1 & PY=$!
 RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "$ROOT/rust/app/target/debug/run_api" >"$LOGS/cp-rust.log" 2>&1 & RS=$!
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill $PY $RS 2>/dev/null || true; rm -f "$PARTS_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'kill $PY $RS $FK 2>/dev/null || true; rm -f "$PARTS_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
+for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE") 2>/dev/null && break; sleep 0.1; done
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
 import asyncio, base64, copy, io, json, os, random, re, sys, time, urllib.error, urllib.request, uuid
@@ -117,6 +142,13 @@ logging.disable(logging.CRITICAL)
 from meshpipeline.application.part_matches_notes import key_of, notes_of, parts_seen  # noqa: E402
 from meshpipeline.application.parts_poll import own_turns  # noqa: E402
 from meshpipeline.application.engineer_owner import owns_data  # noqa: E402
+import types  # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "rust", "tools"))
+from model_scenarios import js, oa_err, r_text, response, usage_r  # noqa: E402
+from meshpipeline.agents.intake import brief_spec as BSPEC  # noqa: E402
+from meshpipeline.application import model_spec as SPEC  # noqa: E402
+from meshpipeline.application.fea_check import stage_route  # noqa: E402
+from meshpipeline.application.parts_poll import cost_owed  # noqa: E402
 
 SESSIONS = [s for s in dicts(drawn("engineer-owner-rs/inputs.jsonl", "owns_data", 0))
             if storable(s) and isinstance(s.get("messages"), list) and isinstance(s.get("intake_patches"), (list, type(None)))]
@@ -298,6 +330,136 @@ def a_case_once(sid, now):
             "broken": r.random() < float(os.environ.get("BROKEN", "0.15"))}
 
 
+#: NOTE rounds: the FEA route settled in the user's words, the requirement the count line follows, the replies said
+FEA_OPENERS = ["FEA please, static stress on the bracket", "I need a structural FEA, static stress",
+               "Static stress analysis (FEA) of this bracket please"]
+ASKS = ["2 mm on the base plate please", "use 3 mm elements everywhere", "hex mesh, 4 mm", "finer at the bolt holes, 1 mm",
+        "shell the top plate, 2 mm thick", "keep the rib solid", "about 300k elements please", "make it coarser, 6 mm",
+        "mesh the whole part at 5 mm"]
+REPLIES = ["Noted - the plan is costed with it.", "Got it.", "I will apply that."]
+COSTS = [{"rule": "NOTE-26", "status": "costed", "after": {"elements": 412000, "at_least": False},
+          "before": {"elements": 902000}},
+         {"rule": "NOTE-26", "status": "costed", "after": {"elements": 1200000, "at_least": True, "mode": "about"},
+          "before": {"elements": 300000}, "floor": True},
+         {"rule": "NOTE-26", "status": "costed", "after": {"elements": 90000}, "before": {"elements": 88000}}]
+
+
+def rows_for(quote, facts):
+    """The brief reader's rows for the note's words: applied (a whole size, a shell or hex treatment), next best, not
+    possible, noted."""
+    status = r.choice(["applied", "applied", "next_best", "not_possible", "noted"])
+    ids = [str(b.get("id")) for b in (facts or {}).get("bodies") or [] if isinstance(b, dict) and b.get("id")]
+    sets = r.choice([[{"path": "options.global_size_mm", "value": r.choice([2.0, 5, 0.001])}], [],
+                     [{"path": f"bodies.{r.choice(ids)}.treatment", "value": r.choice(["shell", "solid_hex", "solid"])}]
+                     if ids else []])
+    row = {"about": {"kind": "model", "ids": [], "name": ""}, "point": f"as asked: {quote}", "weight": "stated",
+           "quote": quote, "status": status, "why": "" if status in ("applied", "noted") else "no setting for this yet",
+           "set": sets if status == "applied" else []}
+    return [row] + ([{"about": {"kind": "general", "ids": [], "name": ""}, "point": "noted", "weight": "passing",
+                      "quote": quote.split(" ")[0], "status": "noted", "why": "", "set": []}] if r.random() < 0.3 else [])
+
+
+def a_read(words, facts, quote):
+    """A kept reading of the words, as the brief reader makes one (brief_spec.answer_kept / spec_from)."""
+    items = [dict(w) for w in words if str(w.get("text") or "").strip() or w.get("faces")]
+    done = [BSPEC.answer_kept(items, {"rows": rows_for(quote, facts), "question": ""}, facts)]
+    return BSPEC.model_reading(BSPEC.spec_from(done, items, facts, [items], []), items, facts)
+
+
+def said(text):
+    return js(response([r_text(text)]))
+
+
+def note_queue(words, facts, quote):
+    """The provider's answers to the card's read: the said-kind reader's, then the brief reader's."""
+    n = len([i for i in BSPEC.unlabelled(words) if str(words[i].get("text") or "").strip()])
+    kinds = said(json.dumps({"kinds": ["ask"] * n}))
+    sk = r.choices([[kinds], [said(json.dumps({"kinds": ["ask"] * (n + 1)}))], [said("ask, question")],
+                    [oa_err(500, "The server had an error"), kinds]], [0.6, 0.15, 0.1, 0.15])[0]
+    good = said(json.dumps({"rows": rows_for(quote, facts), "question": ""}))
+    cut = js(response([r_text(json.dumps({"rows": rows_for(quote, facts) * 2, "question": ""})[:-30])],
+                      usage=usage_r(out=12000), status="incomplete", incomplete="max_output_tokens"))
+    # (a cut answer is read again in halves, asked at once: both get the same answer, rows of none, so neither the
+    # order the two arrive in nor the order they finish in moves what is kept)
+    halves = [said(json.dumps({"rows": [], "question": ""}))] * 2
+    brief = r.choices([[good], [said("not JSON at all"), good], [said("{\"rows\": [}"), said("still not JSON")],
+                       [cut, *halves],
+                       [oa_err(500, "The server had an error")] * 2, [said("")]],
+                      [0.5, 0.12, 0.08, 0.1, 0.1, 0.1])[0]
+    return sk + brief
+
+
+def a_note_case(sid, now, rnd):
+    """A NOTE round's case (a part Opus does not own), or None when none was made."""
+    for _ in range(40):
+        case = a_note_case_once(sid, now, rnd)
+        if case is not None and not opus(case):
+            case["opus"] = False
+            return case
+    return None
+
+
+def a_note_case_once(sid, now, rnd):
+    s = copy.deepcopy(r.choice(SESSIONS))
+    tok = f"{rnd}-{r.randrange(10 ** 6):06d}"
+    reading = copy.deepcopy(r.choice(DONE))
+    if SECTIONS and r.random() < 0.8:
+        reading["section"] = copy.deepcopy(r.choice(SECTIONS))
+    quotes = quotes_in(reading.get("section"))
+    quote = f"{r.choice(quotes)} please" if quotes and r.random() < 0.6 else r.choice(ASKS)
+    ask = f"{quote} (ref {tok}b)"
+    messages = [{"role": "user", "content": f"{r.choice(FEA_OPENERS)} (ref {tok}a)"},
+                {"role": "assistant", "content": r.choice(REPLIES)}]
+    if r.random() < 0.3:
+        messages += [{"role": "user", "content": f"it is aluminium (ref {tok}c)"}, {"role": "assistant", "content": "Thanks."}]
+    messages += [{"role": "user", "content": ask}, {"role": "assistant", "content": r.choice(REPLIES)}]
+    go = None
+    if r.random() < float(os.environ.get("GO_W", "0.1")):  # a go that only starts the run: no word of the model's
+        # (some are mesh questions too - "We're set" - plan_talk._plain_go answers them)
+        go = r.choice(["ok go", "We're set", "were set", "ok we're set", "we're set, go ahead", "I'm set", "mesh time"])
+        messages[-2:-2] = [{"role": "user", "content": go}, {"role": "assistant", "content": "Waiting for Proceed."}]
+    if stage_route({}, messages) != "fea":
+        return None
+    notes = [{"id": "n1", "text": ask, "source": "chat", "turn": own_turns(messages), "at": "2026-12-22T10:00:00+00:00"}]
+    if r.random() < 0.12:  # the user said something since the note (count_due: not right after it)
+        messages += [{"role": "user", "content": f"thanks (ref {tok}e)"}, {"role": "assistant", "content": "You're welcome."}]
+    if r.random() < 0.3:
+        notes.insert(0, {"id": "n0", "text": f"the bracket is steel (ref {tok}d)", "source": "console",
+                         "at": "2026-12-22T09:00:00+00:00"})
+    if r.random() < 0.15:
+        notes.insert(0, {"id": "n2", "text": messages[0]["content"], "source": "chat", "turn": 1,
+                         "at": "2026-12-22T08:00:00+00:00"})
+    request_txt = r.choice(["FEA static stress on the bracket, 2 mm on the base plate", None])
+    seen = copy.deepcopy(r.choice(SEEN))
+    check = {"status": "done", "source": "sessions/x/upload/part.step", "facts": {"fea_measure": {"part_words": seen}}}
+    table = (parts_seen(check) or {"table": []})["table"]
+    reading.update(status="done", key=key_of(notes_of(notes, request_txt), table),
+                   cost=copy.deepcopy(r.choice(COSTS + [reading.get("cost")] if reading.get("cost") else COSTS)))
+    for k in ("cost_after_sizing", "cost_pending"):
+        reading.pop(k, None)
+    if cost_owed(parts_seen(check), reading, notes_of(notes, request_txt)) is None:
+        return None
+    ns = types.SimpleNamespace(id=sid, messages=messages, user_notes=notes)
+    words = SPEC.words_of(ns)
+    try:
+        facts = SPEC.facts_of(check, None)
+        key = SPEC.key_of(words, facts)
+    except Exception:  # noqa: BLE001 - a check whose facts Python's own read raises on: no fresh card is drawn for
+        facts = key = None  # it, and the case still asks both servers (each meets the same raise)
+    card = r.choices(["fresh", "stale", "none"], [0.35, 0.3, 0.35])[0] if key is not None else "none"
+    spec = None if card == "none" else {"key": key if card == "fresh" else "0" * 20, "read": a_read(words, facts, quote),
+                                          "edits": [], "asked": [], "at": 1766400000.5, "route": "fea"}
+    mark = r.choice([None] * 6 + [{"key": key or "2" * 20, "at": 5.0, "done": True},
+                                  {"key": key or "2" * 20, "at": 500.0, "done": False},
+                                  {"key": "1" * 20, "at": 5.0, "done": False}])
+    return {"sid": sid, "session": s, "messages": messages, "notes": notes, "gate": "live", "job": False,
+            "request_txt": request_txt, "mesh_engine": r.choice([None, "gmsh"]), "source": r.choice([None, list(SOURCES)[0]]),
+            "confirmed": {"fea_mesh_as": "shell"}, "check": check, "matches": reading,
+            "said": None if r.random() < 0.85 else {"key": "1" * 20, "at": 1.0}, "standard": None, "broken": False,
+            "spec": spec, "mark": mark, "queue": [] if card == "fresh" else note_queue(words, facts, quote),
+            "note_round": card + (" + a go before the note" if go else "")}
+
+
 def put(k, value):
     raw = value if isinstance(value, bytes) else json.dumps(value).encode("utf-8", "surrogatepass")
     store.put_object(BUCKET, k, io.BytesIO(raw), len(raw))
@@ -367,6 +529,16 @@ async def apply(db, case, now):
         put(gc + "part_matches.json", case["matches"])
     if case["said"] is not None:
         put(gc + "part_cost_said.json", case["said"])
+    # a NOTE round's "Your model" card, its in-flight marker (its time around now) and the parts model beside the check
+    if case.get("spec") is not None:
+        put(gc + "model_spec.json", case["spec"])
+    if case.get("mark") is not None:
+        mark = dict(case["mark"])
+        if isinstance(mark.get("at"), (int, float)) and mark["at"] < 1e6:
+            mark["at"] = now - mark["at"]
+        put(gc + "model_spec_reading.json", mark)
+    if case.get("model") is not None:
+        put(gc + "parts/model.json", case["model"])
     # the plan record (main #652: its analysis decides the route Opus owns the part on), now and then
     import zlib
     stage = random.Random(zlib.crc32(json.dumps(case, sort_keys=True, default=str).encode())).choice([
@@ -411,10 +583,62 @@ def message_seen(raw):
     return afresh(raw), body  # (the body holds nothing made afresh: its kwargs are compared as they are)
 
 
+def control(path, payload=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{os.environ['FAKE']}/_control/{path}",
+                                 data=None if payload is None else json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req).read() or b"{}")
+
+
+TIMING = ("started_at", "ended_at", "latency_s", "ttft_s", "queue_wait_s")
+
+
+def telemetry():
+    """The inference telemetry each side wrote (timings aside), taken off."""
+    out = {}
+    for k in sorted(Q.keys("*inference*")):
+        if Q.type(k) == b"list":
+            # (in the order the calls were made: calls made at once - a section's halves - are sorted)
+            got = [{f: v for f, v in json.loads(x).items() if f not in TIMING} for x in Q.lrange(k, 0, -1)]
+            out[k.decode()] = sorted(got, key=lambda d: json.dumps(d, sort_keys=True))
+            Q.delete(k)
+    return out
+
+
+def decisions(wipe=False):
+    """The decision-cache records written (stored_at aside); `wipe` takes them off."""
+    out = []
+    for o in store.list_objects(BUCKET, prefix="decision-cache/", recursive=True):
+        if wipe:
+            drop(o.object_name)
+            continue
+        rec = json.loads(store.get_object(BUCKET, o.object_name).read())
+        rec.pop("stored_at", None)
+        out.append((o.object_name, rec))
+    return sorted(out, key=lambda x: x[0])
+
+
+def where(x, y, path="$"):
+    """Where two values differ (paths, with both sides' values cut short)."""
+    if isinstance(x, (list, tuple)) and isinstance(y, (list, tuple)):
+        if len(x) != len(y):
+            return [f"{path}: {len(x)} items against {len(y)}"] + where(list(x)[:min(len(x), len(y))],
+                                                                       list(y)[:min(len(x), len(y))], path)
+        return [w for i, (p, q) in enumerate(zip(x, y)) for w in where(p, q, f"{path}[{i}]")]
+    if isinstance(x, dict) and isinstance(y, dict):
+        return [w for k in list(x) + [k for k in y if k not in x]
+                for w in (where(x[k], y[k], f"{path}.{k}") if k in x and k in y
+                          else [f"{path}.{k}: only on the {'Python' if k in x else 'Rust'} side"])]
+    if isinstance(x, str) and isinstance(y, str) and x != y:
+        i = next((j for j in range(min(len(x), len(y))) if x[j] != y[j]), min(len(x), len(y)))
+        return [f"{path}: ...{x[max(0, i - 80):i + 120]!r} against ...{y[max(0, i - 80):i + 120]!r}"]
+    return [] if x == y else [f"{path}: {json.dumps(x, default=repr)[:300]} against {json.dumps(y, default=repr)[:300]}"]
+
+
 def queues():
     out = {}
     for k in Q.keys("*"):
-        if b"rl:" in k or b"run_log" in k:
+        if b"rl:" in k or b"run_log" in k or b"inference" in k:
             continue
         if Q.type(k) == b"list":
             out[k] = Q.llen(k)
@@ -453,24 +677,41 @@ async def main():
     fb = e["FALLBACKS"]
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/check/parts" in l]
     bad, asked, statuses, rust, shapes = 0, 0, {}, {}, {}
+    note_w = float(e.get("NOTE_W", "0.4"))
     for rnd in range(int(e.get("ROUNDS", "60"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 5 == 0 else [])
         for sid in sids:
-            case = a_case(sid if sid in OWN else OWN[0], time.time())
+            case = a_note_case(sid, time.time(), rnd) if sid in OWN and r.random() < note_w else None
+            case = case or a_case(sid if sid in OWN else OWN[0], time.time())
             got = []
             for port in (18100, 18200):
                 await apply(db, case, time.time())
                 taken()
                 if case["broken"]:  # a queue that refuses the publish (WRONGTYPE)
                     Q.set(GEOMETRY, "not a list")
+                decisions(wipe=True)
+                telemetry()
+                control("script", {"responses": case.get("queue") or []})
+                control("log")
                 q0 = queues()
                 had = len(lines())
                 answer = await asyncio.to_thread(ask, port, sid)
                 q1 = queues()
                 sent = taken()
+                log = control("log")
+                # (sorted: a section's halves are asked at once, in no set order, in Python as here)
+                asked_ = sorted(([q["method"], q["path"], q.get("headers"), q.get("body")] for q in log["requests"]),
+                                key=lambda q: json.dumps(q, sort_keys=True))
                 got.append((answer, await left(db, sid), ({k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
-                                                           if q1.get(k, 0) != q0.get(k, 0)}, sent), len(lines()) == had))
-            (pa, pl, pq, _), (ra, rl, rq, by_rust) = got
+                                                           if q1.get(k, 0) != q0.get(k, 0)}, sent), len(lines()) == had,
+                            (asked_, log.get("unused"), decisions(), telemetry())))
+            (pa, pl, pq, _, pp), (ra, rl, rq, by_rust, rp) = got
+            if case.get("note_round"):
+                body = json.loads(pa[2]) if pa[0] == 200 else {}
+                said_ = isinstance(pl, tuple) and b"<now>" in pl[1].get("geometry_check/part_cost_said.json", b"")
+                out = "a count line" if body.get("count_line") else "the count marked as said" if said_ else "nothing"
+                k = f"NOTE {case['note_round']} card ({len(pp[0])} provider requests): {out}, by {'Rust' if by_rust else 'Python'}"
+                shapes[k] = shapes.get(k, 0) + 1
             if pq[1]:
                 k = f"{'Rust' if by_rust else 'Python'} queued a reading" + \
                     ("+notes_only" if b'"notes_only": true' in pl[1].get("geometry_check/part_matches.json", b"") else "") + \
@@ -496,7 +737,10 @@ async def main():
                             if body.get(x)) + \
                     ("+picked" if any(isinstance(x, dict) and x.get("picked") is True for x in body.get("rows") or []) else "")
                 shapes[shape] = shapes.get(shape, 0) + 1
-            if not (pa == ra and pl == rl and pq == rq):
+            # (the provider's requests, decision records and telemetry of a request Rust hands to Python are Python's on both
+            # sides - the reply writer's retries against unscripted answers depend on each process's own history: compared
+            # only where Rust answered)
+            if not (pa == ra and pl == rl and pq == rq and (pp == rp or not by_rust)):
                 bad += 1
                 if bad < 8:
                     print("DIFF", rnd, sid, json.dumps({k: v for k, v in case.items() if k != "session"}, default=repr)[:1500],
@@ -505,6 +749,10 @@ async def main():
                         print("  left python", pl, "\n  left rust  ", rl)
                     if pq != rq:
                         print("  queues", pq, rq)
+                    if pp != rp:
+                        for name, x, y in zip(("provider", "unused", "decisions", "telemetry"), pp, rp):
+                            if x != y:
+                                print(f"  {name} differs:", "; ".join(where(x, y))[:3000])
     await db.close()
     why = {}
     for line in open(os.path.join(e.get("CHECK_TMP", "/tmp"), "cp-rust.log"), errors="replace"):
@@ -514,7 +762,11 @@ async def main():
     print(f"handed to Python: {why}")
     print(f"answers: {dict(sorted(shapes.items()))}")
     print(f"asked {asked}, statuses {statuses}, differ {bad}; {rust}")
-    return 1 if bad else 0
+    # NOTE rounds Rust answered itself: none at all is a failure (the outcome this check is for was never Rust's)
+    note_rust = sum(v for k, v in shapes.items() if k.startswith("NOTE ") and k.endswith("by Rust"))
+    note_all = sum(v for k, v in shapes.items() if k.startswith("NOTE "))
+    print(f"NOTE rounds: {note_all}, answered by Rust {note_rust}")
+    return 1 if bad or (note_all and not note_rust) else 0
 
 
 sys.exit(asyncio.run(main()))

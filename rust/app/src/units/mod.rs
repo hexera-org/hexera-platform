@@ -21,6 +21,7 @@ mod confirm_scale;
 mod engineer_state;
 mod intake_formats;
 mod message_runs;
+mod model_card;
 mod pagination;
 mod parts_poll;
 mod projects;

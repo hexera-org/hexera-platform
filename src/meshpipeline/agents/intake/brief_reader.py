@@ -58,7 +58,7 @@ from meshpipeline.agents.intake.brief_rows import (  # noqa: F401 - re-exported:
     salvage,
     without_questions,
 )
-from meshpipeline.contracts import model_spec as MS
+from meshpipeline.agents.intake.brief_spec import answer_kept, asked_again, spec_from
 
 logger = logging.getLogger(__name__)
 
@@ -135,8 +135,7 @@ async def read(items: Sequence[Mapping], facts: Mapping, *, ask: Ask | None = No
         return reply_of(got), "", False
 
     def keep(sec: Sequence[Mapping], got: Mapping) -> None:
-        rows, counts = checked_rows(got.get("rows"), sec, facts)
-        done.append({"rows": rows, "counts": counts, "question": str(got.get("question") or "").strip()})
+        done.append(answer_kept(sec, got, facts))
 
     async def one(sec: list[dict], label: str, depth: int) -> None:
         msgs = messages_for(sec, facts, section=label)
@@ -145,8 +144,7 @@ async def read(items: Sequence[Mapping], facts: Mapping, *, ask: Ask | None = No
             got, err = parse(reply.text)
             if got is None:
                 logger.warning("brief reader: %s - %s; asked again once", label or "the text", err)
-                reply, why, smaller = await asked([*msgs, {"role": "assistant", "content": reply.text[:6000]},
-                                                   {"role": "user", "content": RETRY.format(err=err)}])
+                reply, why, smaller = await asked(asked_again(msgs, reply.text, err))
                 if reply is not None and not reply.cut:
                     got, err2 = parse(reply.text)
                     why = "" if got is not None else f"{err}; again after one retry: {err2}"
@@ -174,30 +172,7 @@ async def read(items: Sequence[Mapping], facts: Mapping, *, ask: Ask | None = No
         report["why"] = "; ".join(whys)
     if not done:
         return None
-    rows = without_questions(merged([a["rows"] for a in done]), items)
-    counts = {k: sum(a["counts"][k] for a in done) for k in done[0]["counts"]}
-    if counts["dropped_unquoted"]:
-        logger.info("brief reader: %d row(s) dropped - their words are not in what the user gave",
-                    counts["dropped_unquoted"])
-    rows = placed(rows)
-    rows = bound_places(rows, facts)         # NOTE-54: bolt holes and flanges, by the part's own geometry
-    rows = MS.latest_whole_size(rows)        # NOTE-56: a whole size said later replaces a body's said before
-    bodies = sorted(_ids_of(facts)[0])
-    spec = MS.fold(rows, bodies=bodies)
-    texts = [str(w.get("text") or "") for w in items]
-    # NOTE-spec16: words sent with a click are placed by the click - nothing about them is asked
-    unplaced = [r for r in rows if r["about"]["kind"] in ("part", "feature", "face") and not r["about"]["ids"]
-                and not _clicked(r, items, texts)]
-    question = question_kept(next((a["question"] for a in done if a["question"]), ""), unplaced, items)
-    if not question and unplaced:
-        question = f"Which part is “{unplaced[0]['about']['name'] or unplaced[0]['point']}”? Click it on the model."
-    spec.update(brief=rows, question=question[:240], by="model",
-                said=[{"text": r["quote"], "applied_as": r["point"] if r["status"] != "not_possible" else "",
-                       "status": r["status"], "why": r["why"]} for r in rows if r["status"] != "noted"])
-    if whys:
-        spec["by_why"] = "; ".join(whys)
-    spec["read_counts"] = {**counts, "sections": len(sections), "answered": len(done)}
-    return spec
+    return spec_from(done, items, facts, sections, whys)
 
 
 __all__ = ["ACROSS_WHY", "CLICK_WHY", "MODEL_NAME", "ModelFailed", "Reply", "SECTION_CHARS", "SYSTEM",

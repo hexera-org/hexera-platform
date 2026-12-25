@@ -1011,56 +1011,46 @@ fn names_a_place(ask: &str) -> R<bool> {
     Ok(false)
 }
 
-/// `_places`: the hole groups the spec's constraints and joins point at.
-fn places(facts: &Value, spec: &Spec) -> R<Map<String, Value>> {
-    let mut wanted = Vec::new();
-    for c in spec["constraints"].as_array().into_iter().flatten() {
-        let place = py_str(&c["at"]).map(|s| if c["at"].is_null() { String::new() } else { s })?;
-        wanted.push(
+/// `_places(facts, spec)` over Values: the hole groups the spec's constraints and joins point at, with their faces and
+/// centres - for any spec Python reads (brief-spec-rs's model reading too).
+pub fn places_of(facts: &Value, spec: &Value) -> R<Value> {
+    let mut wanted: Vec<Value> = Vec::new();
+    for c in items(&at(spec, "constraints")?)? {
+        let place = turn_rs::port::str_or_empty(&at(&c, "at")?)?;
+        wanted.push(json!(
             place
                 .split_once(':')
-                .map_or(place.clone(), |(_, rest)| rest.to_owned()),
-        );
+                .map_or(place.as_str(), |(_, rest)| rest)
+        ));
     }
-    for c in spec["connections"].as_array().into_iter().flatten() {
-        wanted.extend(
-            c["between"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|v| v.as_str().map(str::to_owned)),
-        );
+    for c in items(&at(spec, "connections")?)? {
+        for x in items(&at(&c, "between")?)? {
+            turn_rs::port::dicts::hashable(&x)?;
+            wanted.push(x);
+        }
     }
-    let keys = [
-        "name",
-        "count",
-        "diameter_mm",
-        "ring",
-        "ring_diameter_mm",
-        "centre_mm",
-        "centres_mm",
-        "faces",
-    ];
+    let wants = |id: &str| wanted.iter().any(|w| w.as_str() == Some(id));
     let mut out = Map::new();
     for b in items(&at(facts, "bodies")?)? {
-        let body_id = py_str(&at(&b, "id")?)?;
         for h in items(&at(&b, "holes")?)? {
-            if wanted.contains(&py_str(&at(&h, "id")?)?) || wanted.contains(&body_id) {
-                let mut row = Map::new();
-                for k in keys {
-                    if iterate(&h)?.contains(&json!(k)) {
-                        row.insert(k.into(), at(&h, k)?);
-                    }
-                }
-                row.insert("part".into(), json!(body_id));
-                if !iterate(&h)?.contains(&json!("id")) {
+            if wants(&py_str(&at(&h, "id")?)?) || wants(&py_str(&at(&b, "id")?)?) {
+                let own = turn_rs::port::dicts::items_of(&h).unwrap_or_default();
+                let one = |k: &str| own.iter().find(|p| p.0.as_str() == Some(k));
+                let keys =
+                    "name count diameter_mm ring ring_diameter_mm centre_mm centres_mm faces";
+                let kept = keys
+                    .split(' ')
+                    .filter_map(|k| one(k).map(|p| (k.to_owned(), p.1.clone())));
+                let mut kept: Map<String, Value> = kept.collect();
+                let Some((_, id)) = own.iter().find(|p| p.0.as_str() == Some("id")) else {
                     return Err("KeyError: 'id'".into());
-                }
-                out.insert(py_str(&at(&h, "id")?)?, Value::Object(row));
+                };
+                kept.insert("part".into(), json!(py_str(&at(&b, "id")?)?));
+                out.insert(py_str(id)?, Value::Object(kept));
             }
         }
     }
-    Ok(out)
+    Ok(Value::Object(out))
 }
 
 /// `_shell_with_kept_solid`: (the bodies to shell, the bodies kept solid) of a shell ask that keeps part of it solid.
@@ -1321,7 +1311,10 @@ pub fn rules_read(words: Value, facts: Value) -> Result<Value, String> {
         .collect();
     spec.insert("analysis".into(), json!(order));
     names(&mut spec, &b)?;
-    let places = places(&facts, &spec)?;
+    let places = match places_of(&facts, &Value::Object(spec.clone()))? {
+        Value::Object(m) => m,
+        _ => Map::new(),
+    };
     if !places.is_empty() {
         spec.insert("places".into(), Value::Object(places));
     }

@@ -338,6 +338,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "brief-prompt-rs"
+version = "0.1.0"
+dependencies = [
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "reply-rules-rs",
+ "serde",
+ "serde_json",
+ "spec-fields-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "brief-rows-rs"
 version = "0.1.0"
 dependencies = [
@@ -353,6 +370,24 @@ dependencies = [
  "serde_json",
  "spec-fields-rs",
  "spec-file-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "brief-spec-rs"
+version = "0.1.0"
+dependencies = [
+ "brief-rows-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-edits-rs",
+ "spec-fills-rs",
+ "spec-rules-rs",
  "turn-rs",
  "vocabulary-rs",
 ]
@@ -2430,6 +2465,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "model-spec-view-rs"
+version = "0.1.0"
+dependencies = [
+ "body-names-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "plan-words-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "spec-card-rs",
+ "spec-edits-rs",
+ "spec-fields-rs",
+ "spec-file-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "notes-acted-rs"
 version = "0.1.0"
 dependencies = [
@@ -3704,6 +3762,9 @@ dependencies = [
  "bearer-rs",
  "billing-service-rs",
  "body-names-rs",
+ "brief-prompt-rs",
+ "brief-rows-rs",
+ "brief-spec-rs",
  "build-check-rules-rs",
  "build-details-rs",
  "build-graph-rs",
@@ -3738,6 +3799,7 @@ dependencies = [
  "delivery-manifest-rs",
  "dispatch-build-rs",
  "dispatch-notes-rs",
+ "display-names-rs",
  "dispute-key-rs",
  "edge-health-rs",
  "engine-text-rs",
@@ -3771,6 +3833,7 @@ dependencies = [
  "message-words-rs",
  "model-inference",
  "model-spec-facts-rs",
+ "model-spec-view-rs",
  "notes-acted-rs",
  "notes-question-rs",
  "notes-said-rs",
@@ -3785,8 +3848,11 @@ dependencies = [
  "part-seen-chat-rs",
  "part-words-queue-rs",
  "parts-poll-rs",
+ "patch-names-rs",
  "payload-facts-rs",
  "percent-encoding",
+ "plan-talk-rs",
+ "plan-words-rs",
  "press-arm-rs",
  "projects-rs",
  "purpose-map-rs",
@@ -3814,11 +3880,13 @@ dependencies = [
  "run-owner-rs",
  "rustls",
  "rustls-native-certs",
+ "said-kind-rs",
  "send-back-rs",
  "serde_json",
  "sha2",
  "signoff-report-rs",
  "socket2",
+ "spec-rules-rs",
  "spread-records-rs",
  "sqlx",
  "standard-lines-rs",
@@ -4230,6 +4298,48 @@ dependencies = [
  "serde",
  "serde_json",
  "spec-fields-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "spec-fills-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "spec-edits-rs",
+ "spec-fields-rs",
+ "spec-file-rs",
+ "spec-rules-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "spec-rules-rs"
+version = "0.1.0"
+dependencies = [
+ "ask-words-rs",
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mesh-as-table-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-edits-rs",
+ "spec-fields-rs",
+ "spec-file-rs",
  "turn-rs",
  "vocabulary-rs",
 ]

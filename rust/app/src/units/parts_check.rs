@@ -21,14 +21,23 @@
 //!   must owe nothing either, which is foreseen (else the request is Python's);
 //! - the count line owed for the notes as they stand (`plan_reply.count_owed`) with no chat note of the user's to say it
 //!   after (`_last_chat_note` none, so `count_due` says no): the reading's count marked as said (`count_said`,
-//!   `part_cost_said.json`), no line.
+//!   `part_cost_said.json`), no line;
+//! - the count line owed after the user's last chat note (agent MM: `count_owed` past `_last_chat_note`, under its own
+//!   lock per session in this process, what was foreseen read again under it): `card_sets_nothing` over the "Your
+//!   model" card (units/model_card.rs: `model_spec.view`; a stale card read now, `reply_writer.read_card` ->
+//!   `card_read.read_shared` -> `model_spec.read_now`, the said-kind and brief readers' model calls over
+//!   rust/model-inference, the reading and its in-flight marker written beside the check), `count_due` (the approval,
+//!   the note's turn, `costing_not_the_plan` over `reply_writer.model_plan`: `model_spec.plan_kinds` and
+//!   `card_read.first_read_pending`), `plan_talk.mine` / `cost_mine` / `cost_line`; the line appended to the
+//!   conversation under the row lock as `count_owed` appends it (read again: none when a reply is now owed or a run
+//!   started; no tool's name in the kept message), then `count_said`, and `count_line` in the answer. Once the card's
+//!   marker is written nothing is handed over: Python's own `except` clauses decide.
 //!
 //! Python's, decided from reads before the request is counted (nothing written): a reply owed to the user's last
 //! requirement (`answer_owed`: the reply writer's model call from `plan_reply.say` - the card read with the newest
 //! words (`card_now`, a model call of its own), the next run's plan, the part's facts and check, the plan card - kept in
-//! the conversation), a count line owed after a chat note of the user's (`card_sets_nothing` and `count_due` read the
-//! "Your model" card, `model_spec.view` / `card_read`, and `reply_writer.model_plan`; the line is `plan_talk.cost_line`,
-//! kept as a message) or over notes that are no list, kept notes whose card left unread would owe either, an intake gate
+//! the conversation), a count line owed after a chat note whose words, card or line only Python reads (a card, marker or
+//! parts model only `json.loads` reads; a part check that is a list; a word a port does not carry) or over notes that are no list, kept notes whose card left unread would owe either, an intake gate
 //! that is no dict or an approval `is_live` refuses (Python's 500), a part whose owner cannot be read as data, and a
 //! stored document only Python's `json.loads` reads. Race-only: Python reads the reading back from the store after
 //! queueing it (a worker landing in between is drawn there); here the mark as written is drawn.
@@ -43,6 +52,7 @@ use serde_json::{Value, json};
 use sqlx::Row;
 
 use super::super::card_view::{self, Session};
+use super::super::model_card;
 use super::super::projects::{to_python, unreachable_proxy};
 use crate::auth::{self, Credential};
 use crate::python_api;
@@ -134,6 +144,20 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
                 return to_python(again).await;
             }
         },
+        Answer::AfterNote(body, after) => {
+            match count_after_note(&body, *after, &p, sid, &sid_text).await {
+                Ok(body) => body,
+                Err(why) => {
+                    eprintln!("geometry parts: left to Python - session={sid_text}: {why}");
+                    let mut again = Request::new(axum::body::Body::empty());
+                    *again.method_mut() = method;
+                    *again.uri_mut() = uri;
+                    *again.headers_mut() = headers;
+                    auth::give_back(given_back, plan_count).await;
+                    return to_python(again).await;
+                }
+            }
+        }
         Answer::Kept(kept) => match read_kept(*kept, &p, sid, &sid_text).await {
             Ok(body) => body,
             // what the request is answered from changed since it was foreseen: Python answers, and its middleware
@@ -247,6 +271,8 @@ enum Answer {
     Kept(Box<Kept>),
     /// the body, once the count line of the reading `key` is marked as said (no line: no chat note to say it after)
     CountSaid(Value, Value),
+    /// the body, once the count line owed after the user's last chat note is said or marked as said (`count_owed`)
+    AfterNote(Value, Box<AfterNote>),
 }
 
 /// `part_matches.read_kept` on a card that says "ready" (`finalize` -> `_view(start=True)` with no reading of the notes
@@ -292,6 +318,7 @@ async fn answer_of(sid: uuid::Uuid, sid_text: &str) -> Result<Option<Answer>, Py
         check,
         stored,
         noted: OnceLock::new(),
+        owner_id: columns.owner_id.clone(),
     };
     let got = part.view()?;
     let status = got.as_ref().map(|g| at(g, "status").unwrap_or_default());
@@ -323,13 +350,18 @@ async fn answer_of(sid: uuid::Uuid, sid_text: &str) -> Result<Option<Answer>, Py
     } else {
         part.nothing_owed().await?
     };
-    let body = match got {
+    let body = match got.clone() {
         Some(g) if truthy(&g) => g,
         _ => json!({ "status": "none" }),
     };
     Ok(Some(match owed {
         Owed::Nothing => Answer::Body(body),
         Owed::CountSaid(key) => Answer::CountSaid(body, key),
+        Owed::AfterNote(mut after) => {
+            after.view.clone_from(&got);
+            after.foresee().await?;
+            Answer::AfterNote(body, after)
+        }
     }))
 }
 
@@ -422,6 +454,353 @@ async fn count_said(
         eprintln!("plan reply: count line not said ({e}) - session={sid_text}");
     }
     Ok(())
+}
+
+/// What `count_owed` comes to after the user's last chat note: nothing said or written, the reading's count marked as
+/// said with no line (`count_said`), or the line kept in the conversation and handed back (then marked as said).
+#[derive(Clone, Debug, PartialEq)]
+enum Said {
+    Nothing,
+    Marked,
+    Line(String),
+}
+
+/// `plan_reply.count_owed` past `_last_chat_note`: what it reads, as foreseen before counting.
+#[derive(Debug, PartialEq)]
+struct AfterNote {
+    /// the reading whose count is owed (`got["key"]`) and its cost (`got["cost"]`)
+    key: Value,
+    cost: Value,
+    /// the user's last chat note
+    note: Value,
+    /// the session as `count_owed`'s `fresh` holds it
+    session: model_card::CardSession,
+    /// `part_matches.view(fresh, owner_id=...)` (None: it answers none)
+    view: Option<Value>,
+    /// the "Your model" card as it stands (`model_spec.view`)
+    card: Value,
+    /// what is said when the card has nothing to read now; None while it is stale (decided after its read)
+    outcome: Option<Said>,
+}
+
+/// One lock per session for the count line in this process (`plan_reply._LOCKS`).
+fn count_lock(sid: &str) -> std::sync::Arc<tokio::sync::Mutex<()>> {
+    static LOCKS: OnceLock<
+        std::sync::Mutex<HashMap<String, std::sync::Arc<tokio::sync::Mutex<()>>>>,
+    > = OnceLock::new();
+    let all = LOCKS.get_or_init(|| std::sync::Mutex::new(HashMap::new()));
+    let mut all = all
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    all.entry(sid.to_owned()).or_default().clone()
+}
+
+/// A step's outcome before counting: what only Python reads is its request.
+fn python_of<T>(got: model_card::F<T>) -> Result<Result<T, String>, Python> {
+    match got {
+        Ok(v) => Ok(Ok(v)),
+        Err(model_card::Fail::Raised(e)) => Ok(Err(e)),
+        Err(model_card::Fail::Python(e)) => Err(e),
+    }
+}
+
+impl AfterNote {
+    /// `UN.said(note)`: the words of the note the count line would follow.
+    fn said(&self) -> Result<String, String> {
+        turn_rs::port::py_str(&user_notes_rs::port::said(self.note.clone())?)
+    }
+
+    /// Before counting: the card as it stands, and when it has nothing to read now the whole outcome (no write); when
+    /// it is stale, whether Rust can make its read and the line after it (Err: Python's).
+    async fn foresee(&mut self) -> Result<(), Python> {
+        let Ok(said) = self.said() else {
+            self.outcome = Some(Said::Nothing); // (count_owed's own except)
+            return Ok(());
+        };
+        self.card = python_of(model_card::view(&self.session).await)?.map_err(|e| e.to_string())?;
+        if text_at(&self.card, "status").unwrap_or_default() == "stale" {
+            python_of(model_card::read_foreseen(&self.session).await)?
+                .map_err(|e| format!("the card's read foreseen: {e}"))?;
+            let _ = python_of(self.line().await)?;
+            return Ok(());
+        }
+        let nothing = match python_of(model_card::sets_nothing(&self.card, &said))? {
+            Ok(n) => n,
+            Err(_) => {
+                self.outcome = Some(Said::Nothing);
+                return Ok(());
+            }
+        };
+        self.outcome = Some(match nothing {
+            None => Said::Nothing,
+            Some(true) => Said::Marked,
+            Some(false) => match python_of(self.due().await)? {
+                Ok(false) | Err(_) => Said::Marked,
+                Ok(true) => match python_of(self.line().await)? {
+                    Ok(Some(line)) => Said::Line(line),
+                    Ok(None) => Said::Marked,
+                    Err(_) => Said::Nothing,
+                },
+            },
+        });
+        Ok(())
+    }
+
+    /// After counting, when the card was stale: its read (`card_sets_nothing` -> `read_card`, the model's calls and the
+    /// writes they make), then the rest of `count_owed` as Python decides it (nothing is handed over any more).
+    async fn read_and_decide(&self) -> Said {
+        let Ok(said) = self.said() else {
+            return Said::Nothing;
+        };
+        let nothing = match model_card::card_sets_nothing(&self.session, &said).await {
+            Ok(n) => n,
+            Err(e) => {
+                eprintln!(
+                    "plan reply: count line not said ({e:?}) - session={}",
+                    self.session.id
+                );
+                return Said::Nothing;
+            }
+        };
+        match nothing {
+            None => Said::Nothing,
+            Some(true) => Said::Marked,
+            Some(false) => match self.due().await {
+                Ok(true) => match self.line().await {
+                    Ok(Some(line)) => Said::Line(line),
+                    Ok(None) => Said::Marked,
+                    Err(e) => {
+                        eprintln!(
+                            "plan reply: count line not said ({e:?}) - session={}",
+                            self.session.id
+                        );
+                        Said::Nothing
+                    }
+                },
+                _ => Said::Marked,
+            },
+        }
+    }
+
+    /// `plan_reply.count_due(fresh, note, view)`: the user's newest message is the note, the plan awaits Proceed, and
+    /// the costing is the plan (`costing_not_the_plan` reads the "Your model" card's plan). Any exception: no.
+    async fn due(&self) -> model_card::F<bool> {
+        let s = &self.session;
+        let quick = || -> Result<bool, String> {
+            if !s.job_id.is_null() {
+                return Ok(false);
+            }
+            let approval = turn_rs::port::at_or(&s.intake_gate, "approval")?;
+            if !is_mapping(&approval)
+                || !equal(&at(&approval, "status")?, &json!("awaiting_confirmation"))
+            {
+                return Ok(false);
+            }
+            let turn = at(&self.note, "turn")?;
+            let turn = if truthy(&turn) {
+                turn_rs::port::py_int(&turn)?
+            } else {
+                num_bigint::BigInt::from(-1)
+            };
+            // `list(session.messages or [])`
+            let messages = if truthy(&s.messages) {
+                json!(
+                    turn_rs::port::dicts::iterate(&s.messages).ok_or_else(|| format!(
+                        "TypeError: '{}' object is not iterable",
+                        ground_plane_rs::port::type_name(&s.messages)
+                    ))?
+                )
+            } else {
+                json!([])
+            };
+            Ok(turn == num_bigint::BigInt::from(parts_poll_rs::port::own_turns(messages)?))
+        };
+        match quick() {
+            Ok(true) => {}
+            Ok(false) | Err(_) => return Ok(false),
+        }
+        match model_card::costing_not_the_plan(s, self.view.as_ref()).await {
+            Ok(not_plan) => Ok(!not_plan),
+            Err(model_card::Fail::Raised(_)) => Ok(false),
+            Err(f) => Err(f),
+        }
+    }
+
+    /// The count line for the note: `PT.mine`'s rows, `cost_mine` when the view's cost is the one owed, the number the
+    /// user typed, `cost_line`; None when the move is not worth saying. Raised where count_owed's `except` catches.
+    async fn line(&self) -> model_card::F<Option<String>> {
+        let port = |e: String| {
+            if e.contains("is not read by this port") {
+                model_card::Fail::Python(e)
+            } else {
+                model_card::Fail::Raised(e)
+            }
+        };
+        let view = self.view.clone().filter(truthy);
+        let nid = if truthy(&self.note) {
+            let id = part_matches_notes_rs::port::note_id(
+                self.session.user_notes.clone(),
+                self.note.clone(),
+            )
+            .map_err(port)?;
+            turn_rs::port::py_str(&id).map_err(port)?
+        } else {
+            String::new()
+        };
+        let rows = match &view {
+            Some(v) if truthy(&self.note) => {
+                let mine = plan_talk_rs::port::mine(self.note.clone(), Some(v.clone()), nid)
+                    .map_err(port)?;
+                match turn_rs::port::dicts::marker(&mine) {
+                    Some(("$tuple", Value::Array(p))) => p.first().cloned().unwrap_or_default(),
+                    _ => Value::Null,
+                }
+            }
+            _ => json!([]),
+        };
+        let cost = match &view {
+            Some(v) if equal(&at(v, "cost").map_err(port)?, &self.cost) => {
+                plan_talk_rs::port::cost_mine(Some(v.clone()), rows.clone()).map_err(port)?
+            }
+            _ => None,
+        };
+        let Some(cost) = cost.filter(truthy) else {
+            return Ok(None);
+        };
+        let mut typed = String::new();
+        for r in turn_rs::port::items(&rows).map_err(port)? {
+            let count = at(&r, "count").map_err(port)?;
+            if truthy(&count) {
+                typed = text_at(&count, "typed").map_err(port)?;
+                break;
+            }
+        }
+        plan_talk_rs::port::cost_line(cost, typed)
+            .map(Some)
+            .map_err(port)
+    }
+}
+
+/// `plan_reply.owed_note(session)`: the requirement a reply is still owed to (Err where it raises).
+fn owed_note(s: &model_card::CardSession) -> Result<Option<Value>, String> {
+    if !s.job_id.is_null() {
+        return Ok(None);
+    }
+    let approval = if !truthy(&s.intake_gate) {
+        Value::Null
+    } else if is_mapping(&s.intake_gate) {
+        at(&s.intake_gate, "approval")?
+    } else {
+        return Err("AttributeError: the intake gate is no dict".into());
+    };
+    if !approval_rs::port::is_live_at(Some(approval), now())? {
+        return Ok(None);
+    }
+    parts_poll_rs::port::owed_note_of(s.messages.clone(), s.user_notes.clone())
+}
+
+/// `count_owed`'s last write: the session read again (`get_for_owner`); unless it went, a reply is now owed or a run
+/// started, the line appended (`append_message`: no tool's name) and committed. Ok(false) when nothing was written.
+async fn appended(p: &auth::Principal, sid: uuid::Uuid, line: &str) -> Result<bool, String> {
+    if !card_view::owned(p, sid).await? {
+        return Ok(false);
+    }
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut tx = pool.begin().await.map_err(col)?;
+    let row = sqlx::query(
+        "SELECT messages::text AS messages, intake_gate::text AS intake_gate, user_notes::text AS user_notes, \
+         job_id, owner_id FROM chat_sessions WHERE chat_sessions.id = $1 FOR UPDATE",
+    )
+    .bind(sid)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(col)?;
+    let Some(row) = row else { return Ok(false) };
+    let again = model_card::CardSession::of_row(sid, &row)?;
+    if owed_note(&again)?.is_some() || !again.job_id.is_null() {
+        return Ok(false);
+    }
+    let kept = engine_text_rs::port::without_tool_names(line.to_owned())?;
+    let mut messages = if truthy(&again.messages) {
+        turn_rs::port::dicts::iterate(&again.messages)
+            .ok_or("TypeError: the session's messages are not iterable")?
+    } else {
+        Vec::new()
+    };
+    messages.push(json!({"role": "assistant", "content": kept}));
+    let written = stored_json::dumps(&stored_json::from_port(Value::Array(messages)));
+    sqlx::query(
+        "UPDATE chat_sessions SET messages = $2::jsonb, updated_at = now() WHERE chat_sessions.id = $1",
+    )
+    .bind(sid)
+    .bind(written)
+    .execute(&mut *tx)
+    .await
+    .map_err(col)?;
+    tx.commit().await.map_err(col)?;
+    Ok(true)
+}
+
+/// `part_matches.count_said(sid, key)`.
+async fn mark_said(sid_text: &str, key: &Value) -> Result<(), String> {
+    let said = json!({ "key": key, "at": now() });
+    let object = format!("sessions/{sid_text}/geometry_check/{COUNT_SAID}");
+    let written = stored_json::dumps(&stored_json::from_port(said));
+    storage::put_bytes(&object, written.into_bytes(), OCTETS).await
+}
+
+/// `plan_reply.count_owed` after the user's last chat note, once counted: what was foreseen read again (Err, nothing
+/// written, when it changed: Python's), then under the count's lock the card's read when it is stale and the rest of
+/// `count_owed`; the body with `count_line` when the line was kept.
+async fn count_after_note(
+    body: &Value,
+    after: AfterNote,
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    sid_text: &str,
+) -> Result<Value, Python> {
+    // `count_owed` takes the session's lock first and reads everything again under it: a poll that waited on another
+    // finds the count said meanwhile (`part_cost_said.json`), which no longer matches what was foreseen (Python's)
+    let lock = count_lock(sid_text);
+    let _held = lock.lock().await;
+    match answer_of(sid, sid_text).await? {
+        Some(Answer::AfterNote(b, a)) if b == *body && *a == after => {}
+        _ => return Err("the part changed since its count line was foreseen".into()),
+    }
+    // (from here nothing is handed over: Python's own branches decide)
+    let said = match &after.outcome {
+        Some(said) => said.clone(),
+        None => after.read_and_decide().await,
+    };
+    let line = match said {
+        Said::Nothing => return Ok(body.clone()),
+        Said::Marked => {
+            if let Err(e) = mark_said(sid_text, &after.key).await {
+                eprintln!("plan reply: count line not said ({e}) - session={sid_text}");
+            }
+            return Ok(body.clone());
+        }
+        Said::Line(line) => line,
+    };
+    match appended(p, sid, &line).await {
+        Ok(true) => {}
+        Ok(false) => return Ok(body.clone()),
+        Err(e) => {
+            eprintln!("plan reply: count line not said ({e}) - session={sid_text}");
+            return Ok(body.clone());
+        }
+    }
+    if let Err(e) = mark_said(sid_text, &after.key).await {
+        eprintln!("plan reply: count line not said ({e}) - session={sid_text}");
+        return Ok(body.clone());
+    }
+    eprintln!("plan reply: the count line said (NOTE-26) - session={sid_text}");
+    let mut out = body.clone();
+    if let Value::Object(m) = &mut out {
+        m.insert("count_line".into(), json!(line));
+    }
+    Ok(out)
 }
 
 /// `enqueue_reading`'s warning when nothing was queued; the card as it stands.
@@ -519,6 +898,8 @@ struct Part<'a> {
     /// what `view` read on its way: the notes' key, whether there are no parts to tie the words to (NOTES_ONLY), and
     /// whether the stored reading is of the notes as they stand (`current`)
     noted: OnceLock<(String, bool, bool)>,
+    /// the session's owner (`session.owner_id`: whose words the card's reading is made for)
+    owner_id: String,
 }
 
 /// A port's error inside `part_matches.view`: the view is None (it catches everything).
@@ -804,13 +1185,52 @@ impl Part<'_> {
             Value::Array(notes) => notes.clone(),
             _ => return Err("a count line owed (count_owed) over notes that are no list".into()),
         };
-        let chat = notes.iter().any(|n| {
-            is_mapping(n) && at(n, "source").is_ok_and(|s| equal(&s, &json!(SOURCE_CHAT)))
-        });
-        if chat {
-            return Err("a count line owed (count_owed) after a chat note".into());
+        let chat: Vec<&Value> = notes
+            .iter()
+            .filter(|n| {
+                is_mapping(n) && at(n, "source").is_ok_and(|s| equal(&s, &json!(SOURCE_CHAT)))
+            })
+            .collect();
+        if chat.is_empty() {
+            return Ok(Owed::CountSaid(key));
         }
-        Ok(Owed::CountSaid(key))
+        // `max(notes, key=lambda n: int(n.get("turn") or 0))` (the first of the highest); a turn int() refuses is
+        // count_owed's own exception: nothing said, nothing written
+        let mut last: Option<(num_bigint::BigInt, &Value)> = None;
+        for n in chat {
+            let turn = match at(n, "turn") {
+                Ok(t) if truthy(&t) => match turn_rs::port::py_int(&t) {
+                    Ok(t) => t,
+                    Err(_) => return Ok(Owed::Nothing),
+                },
+                Ok(_) => num_bigint::BigInt::from(0),
+                Err(_) => return Ok(Owed::Nothing),
+            };
+            if last.as_ref().is_none_or(|(best, _)| turn > *best) {
+                last = Some((turn, n));
+            }
+        }
+        let Some((_, note)) = last else {
+            return Ok(Owed::CountSaid(key));
+        };
+        let cost = at(&got, "cost").unwrap_or_default();
+        let session = model_card::CardSession {
+            id: self.sid.to_owned(),
+            messages: self.session.fields["messages"].clone(),
+            user_notes: self.user_notes.clone(),
+            intake_gate: self.session.fields["intake_gate"].clone(),
+            job_id: self.session.fields["job_id"].clone(),
+            owner_id: self.owner_id.clone(),
+        };
+        Ok(Owed::AfterNote(Box::new(AfterNote {
+            key,
+            cost,
+            note: (*note).clone(),
+            session,
+            view: None,
+            card: Value::Null,
+            outcome: None,
+        })))
     }
 }
 
@@ -821,4 +1241,6 @@ enum Owed {
     Nothing,
     /// no line said, the reading's count marked as said (`part_matches.count_said`): no chat note to say it after
     CountSaid(Value),
+    /// the count line owed after the user's last chat note (`count_owed` past `_last_chat_note`)
+    AfterNote(Box<AfterNote>),
 }
