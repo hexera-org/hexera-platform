@@ -1,6 +1,42 @@
-export const DEFAULT_CONSOLE_URL = "https://console.hexera.ai";
+// Replaced at build time by scripts/build.mjs; absent when the sources run unbundled (tests).
+declare const __HEXERA_DESKTOP_CHANNEL__: string | undefined;
+
+export type DesktopChannel = "prod" | "dev";
+
+export type ChannelConfig = {
+  appName: string;
+  appUserModelId: string;
+  consoleUrl: string;
+  protocolScheme: string;
+};
+
+// The dev app is a separate application, so it installs and runs beside prod. Keep the names, ids
+// and schemes in step with electron-builder.yml (prod) and electron-builder.dev.yml (dev).
+export const CHANNELS: Record<DesktopChannel, ChannelConfig> = {
+  prod: {
+    appName: "Hexera",
+    appUserModelId: "ai.hexera.desktop",
+    consoleUrl: "https://console.hexera.ai",
+    protocolScheme: "hexera",
+  },
+  dev: {
+    appName: "Hexera Dev",
+    appUserModelId: "ai.hexera.desktop.dev",
+    consoleUrl: "https://dev.console.hexera.ai",
+    protocolScheme: "hexera-dev",
+  },
+};
+
+export const CHANNEL: DesktopChannel =
+  typeof __HEXERA_DESKTOP_CHANNEL__ === "string" && __HEXERA_DESKTOP_CHANNEL__ === "dev"
+    ? "dev"
+    : "prod";
+
+export const APP_NAME = CHANNELS[CHANNEL].appName;
+export const APP_USER_MODEL_ID = CHANNELS[CHANNEL].appUserModelId;
+export const DEFAULT_CONSOLE_URL = CHANNELS[CHANNEL].consoleUrl;
+export const PROTOCOL_SCHEME = CHANNELS[CHANNEL].protocolScheme;
 export const HEXERA_WEBSITE_URL = "https://hexera.ai";
-export const APP_USER_MODEL_ID = "ai.hexera.desktop";
 export const SESSION_PARTITION = "persist:hexera";
 export const WINDOW_BACKGROUND_COLOR = "#050505";
 
@@ -9,10 +45,13 @@ const AUTH_EXACT_HOSTS = new Set(["accounts.google.com", "identitytoolkit.google
 const DOWNLOAD_EXACT_HOSTS = new Set(["storage.googleapis.com"]);
 const DOWNLOAD_HOST_SUFFIXES = [".storage.googleapis.com"];
 
-export function resolveConsoleUrl(env: NodeJS.ProcessEnv = process.env): URL {
+export function resolveConsoleUrl(
+  env: NodeJS.ProcessEnv = process.env,
+  defaultUrl: string = DEFAULT_CONSOLE_URL,
+): URL {
   const raw = env.HEXERA_DESKTOP_URL?.trim();
   if (!raw) {
-    return new URL(DEFAULT_CONSOLE_URL);
+    return new URL(defaultUrl);
   }
   const parsed = new URL(raw);
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
@@ -71,14 +110,18 @@ export function isSafeExternalUrl(candidate: string): boolean {
   }
 }
 
-export function resolveDeepLink(rawUrl: string, consoleUrl: URL): string | null {
+export function resolveDeepLink(
+  rawUrl: string,
+  consoleUrl: URL,
+  scheme: string = PROTOCOL_SCHEME,
+): string | null {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
     return null;
   }
-  if (parsed.protocol !== "hexera:") {
+  if (parsed.protocol !== `${scheme}:`) {
     return null;
   }
   const segments = [parsed.hostname, parsed.pathname.replace(/^\/+/, "")].filter(Boolean);

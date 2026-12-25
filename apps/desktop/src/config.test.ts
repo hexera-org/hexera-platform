@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
+  CHANNELS,
   DEFAULT_CONSOLE_URL,
   isArtifactDownloadUrl,
   isInAppNavigation,
@@ -10,7 +12,33 @@ import {
   resolveDeepLink,
 } from "./config.ts";
 
+describe("CHANNELS", () => {
+  it("shares no name, id, address or link scheme between dev and prod", () => {
+    for (const key of ["appName", "appUserModelId", "consoleUrl", "protocolScheme"] as const) {
+      assert.notEqual(CHANNELS.dev[key], CHANNELS.prod[key], key);
+    }
+  });
+
+  it("matches the installer configuration of each channel", () => {
+    for (const [channel, file] of [
+      ["prod", "../electron-builder.yml"],
+      ["dev", "../electron-builder.dev.yml"],
+    ] as const) {
+      const lines = readFileSync(new URL(file, import.meta.url), "utf8")
+        .split(/\r?\n/)
+        .map((line) => line.trim());
+      assert.ok(lines.includes(`appId: ${CHANNELS[channel].appUserModelId}`), `${channel} appId`);
+      assert.ok(lines.includes(`productName: ${CHANNELS[channel].appName}`), `${channel} name`);
+      assert.ok(lines.includes(`- ${CHANNELS[channel].protocolScheme}`), `${channel} scheme`);
+    }
+  });
+});
+
 describe("resolveConsoleUrl", () => {
+  it("opens the dev console by default in the dev app", () => {
+    assert.equal(resolveConsoleUrl({}, CHANNELS.dev.consoleUrl).origin, "https://dev.console.hexera.ai");
+  });
+
   it("defaults to console.hexera.ai", () => {
     assert.equal(resolveConsoleUrl({}).origin, DEFAULT_CONSOLE_URL);
   });

@@ -8,11 +8,14 @@
   "author": "Hexera",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:dev": "node scripts/build.mjs --channel dev",
     "dev": "pnpm build && electron .",
     "lint": "eslint .",
     "package:dir": "pnpm build && electron-builder --dir --publish never",
     "package:mac": "pnpm build && electron-builder --mac dmg --arm64 --x64 --publish never",
+    "package:mac:dev": "pnpm build:dev && electron-builder --config electron-builder.dev.yml --mac dmg --arm64 --x64 --publish never",
     "package:win": "pnpm build && electron-builder --win nsis --x64 --publish never",
+    "package:win:dev": "pnpm build:dev && electron-builder --config electron-builder.dev.yml --win nsis --x64 --publish never",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },

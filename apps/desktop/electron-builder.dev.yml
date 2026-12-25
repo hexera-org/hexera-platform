@@ -1,0 +1,17 @@
+# The dev app: its own id, name, profile folder and link scheme, so it installs and runs beside prod.
+# Everything not set here comes from electron-builder.yml. Keep in step with CHANNELS in src/config.ts.
+extends: ./electron-builder.yml
+appId: ai.hexera.desktop.dev
+productName: Hexera Dev
+# The package name decides the default install folder, and productName the folder for sign-ins and
+# window state. Without these two the dev app would share both with prod.
+extraMetadata:
+  name: hexera-desktop-dev
+  productName: Hexera Dev
+protocols:
+  - name: Hexera Dev
+    schemes:
+      - hexera-dev
+artifactName: Hexera-Dev-${version}-${os}-${arch}.${ext}
+dmg:
+  title: Hexera Dev ${version}

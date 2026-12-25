@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional version tag (e.g. v0.2.21). Leave empty to build a dev preview artifact."
+        description: "Optional version tag (e.g. v0.2.21). Leave empty to build the separate Hexera Dev app."
         required: false
         default: ""
         type: string
@@ -85,11 +85,15 @@ jobs:
             : (process.env.INPUT_TAG || "").trim();
           const cleaned = rawTag.replace(/^v/, "");
           const semverPattern = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/;
-          pkg.version = semverPattern.test(cleaned)
+          const isRelease = semverPattern.test(cleaned);
+          pkg.version = isRelease
             ? cleaned
             : `0.0.0-dev.${process.env.COMMIT_SHA.slice(0, 7)}`;
           fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
-          console.log("Desktop package version:", pkg.version);
+          // A build without a version tag is the Hexera Dev app, which installs beside prod.
+          const channel = isRelease ? "prod" : "dev";
+          fs.appendFileSync(process.env.GITHUB_ENV, `DESKTOP_CHANNEL=${channel}\n`, "utf8");
+          console.log("Desktop package version:", pkg.version, "channel:", channel);
           EOF
 
       - name: Verify desktop app
@@ -107,6 +111,9 @@ jobs:
           PACKAGE_SCRIPT: ${{ matrix.package_script }}
         run: |
           set -euo pipefail
+          if [ "$DESKTOP_CHANNEL" = "dev" ]; then
+            PACKAGE_SCRIPT="${PACKAGE_SCRIPT}:dev"
+          fi
           pnpm --filter @hexera/desktop run "$PACKAGE_SCRIPT"
 
       - name: Compute SHA-256 checksums

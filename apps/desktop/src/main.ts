@@ -3,7 +3,9 @@ import path from "node:path";
 import { app, BrowserWindow, Notification, screen, session, shell } from "electron";
 
 import {
+  APP_NAME,
   APP_USER_MODEL_ID,
+  PROTOCOL_SCHEME,
   SESSION_PARTITION,
   WINDOW_BACKGROUND_COLOR,
   isArtifactDownloadUrl,
@@ -101,7 +103,7 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
     minWidth: MIN_WINDOW_WIDTH,
     minHeight: MIN_WINDOW_HEIGHT,
     show: false,
-    title: "Hexera",
+    title: APP_NAME,
     backgroundColor: WINDOW_BACKGROUND_COLOR,
     ...(isMac
       ? {
@@ -261,7 +263,7 @@ const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
 } else {
-  app.setAsDefaultProtocolClient("hexera");
+  app.setAsDefaultProtocolClient(PROTOCOL_SCHEME);
 
   app.on("open-url", (event, url) => {
     event.preventDefault();
@@ -269,7 +271,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on("second-instance", (_event, argv) => {
-    const deepLinkArg = argv.find((arg) => arg.startsWith("hexera://"));
+    const deepLinkArg = argv.find((arg) => arg.startsWith(`${PROTOCOL_SCHEME}://`));
     if (deepLinkArg) {
       handleDeepLink(deepLinkArg);
       return;
@@ -309,7 +311,7 @@ if (!gotSingleInstanceLock) {
 
     installApplicationMenu({ consoleUrl, createWindow: () => createWindow() });
 
-    const argvDeepLink = process.argv.find((arg) => arg.startsWith("hexera://"));
+    const argvDeepLink = process.argv.find((arg) => arg.startsWith(`${PROTOCOL_SCHEME}://`));
     const resolvedStartup =
       pendingDeepLink ??
       (argvDeepLink ? resolveDeepLink(argvDeepLink, consoleUrl) : null) ??
