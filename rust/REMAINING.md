@@ -60,8 +60,11 @@ Partly in Rust (the main cases still handed to Python):
   count_due: model_spec.view, card_read, model_plan, plan_talk.cost_line kept as a message), kept notes whose unread card
   would owe either.
 - `POST /api/v1/simulation/{job_id}/cancel`: see "Multi-unit chains" below.
-- `POST /api/v1/simulation/{job_id}/dispute`: marks on a Mid_ patch or a map Rust does not read, parts Opus does not own (kept-route card and reply,
-  change_reply.written's model call, the child job), a colleague's session, a card that writes first.
+- `POST /api/v1/simulation/{job_id}/dispute`: marks on a Mid_ patch or a map Rust does not read; a kept route's rebuild
+  (asks_change -> _change_request/_second_look -> change_reply.written's model call: run_context.for_chat,
+  reply_writer.write with own_check) and marks on a kept route; a failed run on a kept route (viewer read); a kept card
+  that replaces another or stops a study; a card that writes first (the settle chain). (The child job starts only on the
+  card's Proceed, card_press's route.)
 
 Moving at the lift: `/`, `/ui`, `/ui/{path}`, `/static/*`, `/readyz`, `/metrics`, `/openapi.json`, `/api/docs`,
 `/api/redoc`, `/docs/oauth2-redirect`. (`/health` and both WebSockets are in Rust.)

@@ -3,8 +3,6 @@
 # Boundaries: it decides nothing about ownership, quotas, disputability or payload content - the route still owns those.
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
 import uuid
 from dataclasses import dataclass
@@ -18,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # importing here guarantees the ordering. It used to depend on the route importing `dispatch`
 # itself a few lines above the build - which stopped being true the moment dispatch moved here.
 from meshpipeline.application import pipeline_run as _run_entry_registration  # noqa: F401
+from meshpipeline.application.dispute_key import operation_key  # noqa: F401 (moved there, text unchanged)
 
 logger = logging.getLogger(__name__)
 
@@ -30,26 +29,6 @@ LAUNCH_FAILED = "launch_failed"
 class DisputeReplay:
     job_id: uuid.UUID
     launch_failed: bool
-
-
-def operation_key(owner_id: str, parent_job_id: uuid.UUID | str, user_dispute: dict) -> str:
-    # THE identity of one dispute operation: who is asking, which parent they are disputing, and
-    # what they actually said. CANONICALISATION IS STATED, NOT INFERRED - the only normalisation is
-    # the one the route has already applied when it built `user_dispute` (mode restricted to
-    # rebuild/accept, comment truncated to 2000, each flag's patch to 128 and note to 500).
-    # Nothing further is folded: whitespace, letter case and flag ORDER are all meaningful, because
-    # the comment is stored and shown verbatim and a reordered flag list is a different set of
-    # places to look. Two requests are one operation only when the intent that would be dispatched
-    # is identical. The owner is inside the digest, so no two tenants can ever collide on a key.
-    intent = {
-        "owner":   owner_id,
-        "parent":  str(parent_job_id),
-        "mode":    user_dispute.get("mode", ""),
-        "comment": user_dispute.get("comment", ""),
-        "flags":   user_dispute.get("flags", []),
-    }
-    canonical = json.dumps(intent, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 async def claim(db: AsyncSession, *, owner_id: str, key: str) -> DisputeReplay | None:

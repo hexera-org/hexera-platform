@@ -32,6 +32,12 @@
 # map, a map named whose object is gone, none, bytes cut off, a map of another dtype, a unit only Python reads): with no
 # face map kept every mark is said untied (Rust answers), with one the marks are tied by Python. Tallied by what was
 # seeded and who answered.
+# On a part no Opus path owns (the kept routes) Rust answers the older path's outcomes that need no model call: the "good
+# enough" box's second look put on the part's card, kept in the conversation and answered with the card; the 409s of a
+# run whose conversation is gone. Those are compared whole: answers with a new card's id blanked, the rows by content
+# with whether each was written, every stored object of the conversations (each side starts from none in a plain round).
+# A colleague's session on Opus's part, and words holding a NUL there (Python's 500), are Rust's too. The tally names
+# each reason Rust left an ask to Python, in the words its log gives.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -51,7 +57,8 @@ DP_ENV="$(mktemp -p "$LOGS" dispute-env.XXXX)"
   echo 'INTAKE_MAX_ATTEMPTS=1'; echo 'INTAKE_TIMEOUT=1.0'; echo 'CIRCUIT_FAILURE_THRESHOLD=100000'; } > "$DP_ENV"
 trap 'rm -f "$DP_ENV"' EXIT
 set -a; . "$DP_ENV"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$DP_ENV" FALLBACKS="$LOGS/dispute-fallbacks.log" ROOT CHECK_TMP="$LOGS" PY_PORT RS_PORT
+export HEXERA_RECORD_ENV="$DP_ENV" FALLBACKS="$LOGS/dispute-fallbacks.log" ROOT CHECK_TMP="$LOGS" PY_PORT RS_PORT \
+  RS_LOG="$LOGS/dp-rust.log"
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 for port in $PY_PORT $RS_PORT $FAKE; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
@@ -126,11 +133,19 @@ def payload():
     return p
 
 
+def gone():
+    """Now and then (GONE, default 0.15) what a finished run lost: its workspace purged (with or without the seed the
+    delivery kept, `review_seed`), the upload it was made from purged."""
+    if r.random() >= float(os.environ.get("GONE", "0.15")):
+        return {}
+    return {"purged": r.random() < 0.7, "seed": r.random() < 0.5, "upload": r.random() < 0.4}
+
+
 def a_case(job):
     return {
         "job": job, "status": r.choice(STATUSES), "org": r.choice([ORG_A] * 6 + [ORG_B, None]), "payload": payload(),
         "linked": r.choice([0] * 7 + [1, 1, 2]),
-        "named": r.choice([None] * 3 + [ORG_A, ORG_B]),
+        "named": r.choice([None] * 3 + [ORG_A, ORG_B]), "gone": gone(),
     }
 
 
@@ -350,16 +365,43 @@ def sb_case(job):
     return {"job": job, "status": r.choice(["succeeded"] * 7 + ["failed"] * 2 + ["cancelled"]), "org": ORG_A,
             "payload": payload if payload or r.random() < 0.5 else None, "linked": 1 if link == "job" else 0,
             "named": ORG_A if link == "payload" else None, "sb": {"sid": sid, "row": sb_row(job), "objs": sb_store(),
-                                                                   "times": sb_times()}}
+                                                                   "times": sb_times()}, "gone": gone()}
 
 
 KEY = re.compile(r"[0-9a-f]{32}")
+WHY = re.compile(r"dispute: (?:left to Python|the send-back is Python's) \((.*?)\) - ")
 
 
-def blank(text, keys):
-    """The turn's keys (the ones each side made) as <key>, its times as <t>."""
+def rs_mark():
+    """Where the Rust server's log ends now."""
+    try:
+        return os.path.getsize(os.environ["RS_LOG"])
+    except OSError:
+        return 0
+
+
+def rs_why(since):
+    """The reasons the Rust server logged for handing an ask to Python since `since` (its own words)."""
+    try:
+        with open(os.environ["RS_LOG"], "rb") as f:
+            f.seek(since)
+            text = f.read().decode("utf-8", "replace")
+    except OSError:
+        return []
+    return sorted(set(WHY.findall(text)))
+
+
+def tell(tally, prefix, whys):
+    for w in whys or ["(no reason logged)"]:
+        tally[prefix + w] = tally.get(prefix + w, 0) + 1
+
+
+def blank(text, keys, later=()):
+    """The turn's keys (the ones each side made) as <key> (those a second ask made as <key2>), its times as <t>, a new
+    card's random id as c_<id>."""
     for k in keys:
-        text = text.replace(k, "<key>")
+        text = text.replace(k, "<key2>" if k in later else "<key>")
+    text = re.sub(r'"c_[0-9a-f]{12}"', '"c_<id>"', text)
     return re.sub(r'("(?:since|at|ended|began)": ?)[0-9.e+-]+', r"\1<t>", text)
 
 
@@ -406,12 +448,13 @@ async def sb_apply(db, case):
     return await db.fetchval("SELECT updated_at FROM chat_sessions WHERE id = $1", uuid.UUID(sid))
 
 
-async def sb_left(db, sid, keys, stamped):
+async def sb_left(db, sid, keys, stamped, later=()):
     row = await db.fetchrow("SELECT messages::text AS m, updated_at <> $2 AS touched FROM chat_sessions WHERE id = $1",
                             uuid.UUID(sid), stamped)
-    objs = {blank(k, keys): blank(v.decode("utf-8", "replace"), keys) for k, v in objects(sid).items()}
-    line = [blank(x.decode(), keys) for x in Q.lrange(f"{PREFIX}chat:turns:{sid}", 0, -1)]
-    return (blank(row["m"], keys), row["touched"]), objs, line, [(blank(t, keys), blank(b, keys)) for t, b in talks()]
+    objs = {blank(k, keys, later): blank(v.decode("utf-8", "replace"), keys, later) for k, v in objects(sid).items()}
+    line = [blank(x.decode(), keys, later) for x in Q.lrange(f"{PREFIX}chat:turns:{sid}", 0, -1)]
+    return ((blank(row["m"], keys, later), row["touched"]), objs, line,
+            [(blank(t, keys, later), blank(b, keys, later)) for t, b in talks()])
 
 
 def keys_made(sid, before):
@@ -465,6 +508,26 @@ async def apply(db, case):
             uuid.UUID(j), (uuid.UUID(case["org"]) if case["org"] else None) if mine else uuid.UUID(ORG_A),
             case["status"] if mine else "succeeded",
             json.dumps(case["payload"]) if mine and case["payload"] is not None else None)
+    # what the run lost (`gone`): its workspace, the seed kept of it, its upload
+    lost = case.get("gone") or {}
+    purged = uuid.UUID(job) if job in JOBS and lost.get("purged") else None
+    await db.execute("UPDATE simulation_jobs SET workspace_purged = COALESCE(id = $1, false) WHERE id = ANY($2::uuid[])",
+                     purged, [uuid.UUID(j) for j in JOBS])
+    await db.execute("DELETE FROM artifacts WHERE logical_key = 'review_seed' AND job_id = ANY($1::uuid[])",
+                     [uuid.UUID(j) for j in JOBS])
+    if job in JOBS and lost.get("seed"):
+        await db.execute("INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, "
+                         "execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES "
+                         "($1, $2, 'mesh_bundle'::artifacttype, 'review_seed', 1, 0, $3, 1000, NULL, "
+                         "'2026-03-05 10:20:00+00', '2026-03-05 10:20:00+00')",
+                         uuid.UUID("0a7e0000-0000-4000-8000-000000000001"), uuid.UUID(job), f"jobs/{job}/seed.tar")
+    await db.execute("UPDATE geometry_sources SET purged_at = CASE WHEN $1 THEN timestamptz '2026-03-06 00:00:00+00' "
+                     "END WHERE id = '0a90e000-0000-4000-8000-000000000001'", bool(lost.get("upload")))
+    # (each side starts from no stored object for the conversations a round makes: a card one side put up is not the
+    # other's card in front)
+    for sid in LINKED + [SID]:
+        for name in objects(sid):
+            store.remove_object(BUCKET, name)
     if job not in JOBS:
         return
     for k in range(case["linked"]):
@@ -492,6 +555,19 @@ def queues():
     return out
 
 
+async def touched(db):
+    """The conversations as their content and whether their row was written (each side's own time)."""
+    return [tuple(x) for x in await db.fetch(
+        "SELECT id::text, job_id::text, messages::text, updated_at <> '2026-03-05 09:00:00+00' AS touched "
+        "FROM chat_sessions ORDER BY id")]
+
+
+def stores():
+    """Every object under the store prefix of the conversations a plain round makes, new card ids and times blanked."""
+    return {sid: {blank(k, []): blank(v.decode("utf-8", "replace"), []) for k, v in objects(sid).items()}
+            for sid in LINKED + [SID]}
+
+
 async def left(db):
     jobs = [tuple(x) for x in await db.fetch(
         "SELECT id::text, status::text, organization_id::text, dispatch_payload::text, updated_at, dispute_operation_key "
@@ -507,7 +583,20 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
     case = sb_case(job)
     sid = case["sb"]["sid"]
     fm_what = None
-    if r.random() < float(e.get("MARKS", "0.3")):
+    kept, twice = r.random() < float(e.get("KEPT", "0.15")), False
+    if kept:
+        # a part no Opus path owns (no upload yet on the conversation, a run whose payload names no owner): the older
+        # path, here the "good enough" box's second look
+        case["sb"]["row"]["geometry_source_id"] = None
+        case["payload"] = r.choice([None, {}])
+        case["status"] = r.choice(["succeeded"] * 9 + ["failed"])
+        tally["kept rounds"] = tally.get("kept rounds", 0) + 1
+        # (now and then the same accept sent twice on each side: the card that says it already, the pair kept once)
+        twice = r.random() < 0.3
+        if twice:
+            tally["kept rounds asked twice"] = tally.get("kept rounds asked twice", 0) + 1
+        body = json.dumps({"comment": r.choice(WORDS), "mode": "accept"}, ensure_ascii=r.random() < 0.5).encode()
+    elif r.random() < float(e.get("MARKS", "0.3")):
         # marks, and the session's face map as the product keeps it
         objs = case["sb"]["objs"]
         try:
@@ -530,18 +619,26 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
     for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
         await apply(db, case)
         stamped = await sb_apply(db, case)
-        had = len(lines())
+        had, logged = len(lines()), rs_mark()
+        first, pushed0 = (await asyncio.to_thread(ask_live, port, job, body, sid)) if twice else (None, [])
+        once = set(keys_made(sid, seeded))
         (status, ctype, raw), pushed = await asyncio.to_thread(ask_live, port, job, body, sid)
+        pushed = pushed0 + pushed
+        whys = rs_why(logged)
         keys = keys_made(sid, seeded)
-        got.append(((status, ctype, blank(raw.decode("utf-8", "replace"), keys)), pushed,
-                    await sb_left(db, sid, keys, stamped), await left(db), len(lines()) == had))
-    (pa, pp, pl, pj, _), (ra, rp, rl, rj, by_rust) = got
+        later = set(keys) - once if twice else set()
+        got.append(((status, ctype, blank(raw.decode("utf-8", "replace"), keys, later)),
+                    [blank(x, keys, later) for x in pushed], await sb_left(db, sid, keys, stamped, later),
+                    await left(db), len(lines()) == had,
+                    first and (first[0], first[1], blank(first[2].decode("utf-8", "replace"), keys, later))))
+    (pa, pp, pl, pj, _, pf), (ra, rp, rl, rj, by_rust, rf) = got
     k = f"send-back: Rust answered {ra[0]}" if by_rust else f"send-back: Python answered {pa[0]}"
     rust[k] = rust.get(k, 0) + 1
     if fm_what:
         k2 = f"{k} with marks ({fm_what})"
         rust[k2] = rust.get(k2, 0) + 1
     if not by_rust:
+        tell(tally, "send-back, Rust left it: ", whys)
         if pa[0] == 202:
             # why Python answered: the kept route's kind, marks, a colleague's conversation, messages no list, or else
             row, sent = case["sb"]["row"], json.loads(body)
@@ -549,7 +646,7 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
                    + (", a colleague's" if row["owner_id"] != "recorder-user" else "")
                    + (", messages no list" if not isinstance(row["messages"], (list, type(None))) else ""))
             tally["send-back left to Python: " + why] = tally.get("send-back left to Python: " + why, 0) + 1
-        if pa[0] != ra[0]:
+        if pa[0] != ra[0] or (pf and rf and pf[0] != rf[0]):
             print("DIFF status (send-back)", rnd, job, case["status"], body[:200], "\n  python", pa[:2], pa[2][:300],
                   "\n  rust  ", ra[:2], ra[2][:300])
             return 1, 1
@@ -561,14 +658,24 @@ async def sendback_round(db, rnd, e, lines, tally, rust):
                          ("pushed", pp), ("answer kept", any("answer-" in n for n in pl[1]) and pl[3]),
                          ("behind", any('"behind": true' in v for v in pl[1].values())), ("accept",
                          b'"mode": "accept"' in body), ("first words", any(b.count("\\n") and '"text"' in b for _, b in pl[3])),
-                         ("by payload", case["named"])):
+                         ("by payload", case["named"]),
+                         ("on a colleague's session", case["sb"]["row"]["owner_id"] != "recorder-user"),
+                         ("kept route: second look on the card", out.get("kind") == "review")):
             if on:
                 tally["send-back " + name] = tally.get("send-back " + name, 0) + 1
+    if kept and pa[0] == 409:
+        k5 = "kept route by Rust: 409 " + json.loads(pa[2])["detail"][:40]
+        tally[k5] = tally.get(k5, 0) + 1
+    if pa[0] == 500:
+        # (words holding a NUL on Opus's part: the database refuses the person's turn, nothing written)
+        k3 = "send-back 500 (NUL words)" if "\\u0000" in body.decode() or "\x00" in body.decode() else "send-back 500"
+        tally[k3] = tally.get(k3, 0) + 1
     # (the sessions' columns in `left` carry each side's own times: the send-back's row is compared by sb_left)
     pj, rj = pj[0], rj[0]
-    if (pa, pp, pl, pj) != (ra, rp, rl, rj):
+    if (pa, pp, pl, pj, pf) != (ra, rp, rl, rj, rf):
         print("DIFF (send-back)", rnd, job, case["status"], case["sb"]["row"], body[:200])
-        for what, x, y in (("answer", pa, ra), ("pushed", pp, rp), ("row", pl[0], rl[0]), ("store", pl[1], rl[1]),
+        for what, x, y in (("answer", pa, ra), ("first answer", pf, rf), ("pushed", pp, rp), ("row", pl[0], rl[0]),
+                           ("store", pl[1], rl[1]),
                            ("line", pl[2], rl[2]), ("talks", pl[3], rl[3]), ("jobs", pj, rj)):
             if x != y:
                 print(f"  {what}:\n    python {x}\n    rust   {y}")
@@ -597,16 +704,20 @@ async def main():
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             await apply(db, case)
             q0 = queues()
-            had = len(lines())
+            had, logged = len(lines()), rs_mark()
             answer = await asyncio.to_thread(ask, port, job, body, ctype, user)
+            whys = rs_why(logged)
             q1 = queues()
             got.append((answer, await left(db), {k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
-                                                if q1.get(k, 0) != q0.get(k, 0)}, len(lines()) == had))
-        (pa, pl, pq, _), (ra, rl, rq, by_rust) = got
+                                                if q1.get(k, 0) != q0.get(k, 0)}, len(lines()) == had,
+                        await touched(db), stores()))
+        (pa, pl, pq, _, pt, ps), (ra, rl, rq, by_rust, rt, rs_) = got
         asked += 1
         statuses[pa[0]] = statuses.get(pa[0], 0) + 1
         k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
         rust[k] = rust.get(k, 0) + 1
+        if not by_rust:
+            tell(tally, "Rust left it: ", whys)
         if pa[0] in (404, 409, 422) and pa[2].startswith(b'{"detail":"'):
             why = f"{pa[0]}: " + json.loads(pa[2])["detail"][:40]
             tally[why] = tally.get(why, 0) + 1
@@ -622,14 +733,21 @@ async def main():
                 bad += 1
                 print("DIFF status", rnd, job, case, body[:300], "\n  python", pa, "\n  rust  ", ra)
             continue
-        if by_rust and (case["linked"] and case["job"] in JOBS and case["status"] in ("succeeded", "failed")
-                        and pa[0] == 202):
-            # (these rounds' conversations hold no part Opus owns: the send-back on one is Python's)
-            bad += 1
-            print("RUST ANSWERED A KEPT CONVERSATION", rnd, case)
-        # (Opus's answer key is a fresh uuid4 on each side: Python asked Opus twice)
-        pa, ra = ((a[0], a[1], re.sub(rb'"engineer_reply":"[0-9a-f]{32}"', b'"engineer_reply":"<key>"', a[2])) for a in (pa, ra))
-        if not (pa == ra and pl == rl and pq == rq):
+        if by_rust:
+            # (these rounds' conversations hold no part Opus owns: Rust answers the older path's outcomes that need no
+            # model - the second look of the "good enough" box on the card, the 409s - compared whole: the rows by
+            # content with whether each was written, and every stored object of the conversations)
+            pl, rl = (pl[0], pt), (rl[0], rt)
+            if pa[0] == 202 and b'"kind":"review"' in pa[2]:
+                tally["kept route by Rust (plain round): second look on the card"] = tally.get(
+                    "kept route by Rust (plain round): second look on the card", 0) + 1
+            elif pa[0] == 409:
+                k4 = "409 by Rust: " + json.loads(pa[2])["detail"][:40]
+                tally[k4] = tally.get(k4, 0) + 1
+        # (Opus's answer key is a fresh uuid4 on each side: Python asked Opus twice; a new card's id is random)
+        pa, ra = ((a[0], a[1], blank(re.sub(rb'"engineer_reply":"[0-9a-f]{32}"', b'"engineer_reply":"<key>"', a[2])
+                                     .decode("utf-8", "replace"), [])) for a in (pa, ra))
+        if not (pa == ra and pl == rl and pq == rq and (ps == rs_ or not by_rust)):
             bad += 1
             if bad < 10:
                 print("DIFF", rnd, job, user, case, body[:300], ctype, "\n  python", pa, "\n  rust  ", ra)
@@ -637,6 +755,8 @@ async def main():
                     print("  left python", pl, "\n  left rust  ", rl)
                 if pq != rq:
                     print("  queues", pq, rq)
+                if by_rust and ps != rs_:
+                    print("  store python", ps, "\n  store rust  ", rs_)
     await db.close()
     print(f"asked {asked}, statuses {statuses}, differ {bad}, kept conversation (Python twice, status only) {wrote}; "
           f"{rust}; {tally}")

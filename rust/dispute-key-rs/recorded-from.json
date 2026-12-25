@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/application/dispute_key.py",
+  "files": 3,
+  "fingerprint": "34c822890194331d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/dispute_key.py": "72c978cfd5cd79a5a4c86a466ee7d8afd807b04ede3edd9b0aa68eb852a75614"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 492,
+  "cases_hash": "76a05f4260a9ac16",
+  "coverage": {
+    "lines": 14,
+    "reached": 14,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/dispute_key.py",
+        "lines": 14,
+        "reached": 14,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 492,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/dispute-key-rs",
+      "--messages",
+      "--inputs",
+      "rust/dispute-key-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

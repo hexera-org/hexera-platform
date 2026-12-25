@@ -2,12 +2,15 @@
 //! `_to_opus` -> `_finished_parent`), the outcomes that change nothing: a request with no mark and no words, or too
 //! many marks (422); no such run for this tenant (404); a run cancelled (409) or not finished (409); and a finished
 //! run whose conversation is no longer kept on a run that is Opus's (`_run_is_opus`, run-owner-rs): its plain 202,
-//! nothing sent and nothing written; and on a run whose conversation is kept, the send-back to Opus with words and no
-//! mark on a part Opus owns (message_runs/send_back.rs). Everything else goes to Python, decided before anything is
-//! counted: a body pydantic would refuse or convert, the send-back's cases send_back.rs leaves to Python (marks: the
-//! face map; a part Opus does not own: the kept route's card and reply, `change_reply.written`'s model call, the 409s
-//! after `_to_opus`), a run of a kept route (its change or second look), and every read this glue does not reproduce
-//! exactly.
+//! nothing sent and nothing written; on a run whose conversation is kept, on a part Opus owns, the send-back to Opus
+//! with words and with marks a kept face map ties or none, on the caller's own conversation or a colleague's
+//! (message_runs/send_back.rs), and words holding a NUL there (Python's 500, nothing written); on a part no Opus path
+//! owns (`_to_opus` answers None: kept_change.rs) the older path's outcomes that need no model call: the "good enough"
+//! box's second look put on the part's card, and the 409s of a run whose conversation is gone. Everything else goes to
+//! Python, decided before anything is counted: a body pydantic would refuse or convert, the cases send_back.rs and
+//! kept_change.rs leave to Python (marks only Python ties; a kept route's rebuild: `change_reply.written`'s model call,
+//! the change or second look `asks_change` picks; a card whose reading writes first), and every read this glue does not
+//! reproduce exactly. Each hand-over is logged with its reason ("dispute: left to Python (...)").
 
 use axum::body::Bytes;
 use axum::extract::Request;
@@ -19,6 +22,7 @@ use sqlx::Row;
 
 use crate::auth::{self, Credential, Principal};
 use crate::python_api;
+use crate::units::message_runs::send_back::kept_change::{self, Asked, Kept};
 use crate::units::message_runs::send_back::{self, RunTimes as SendBackTimes};
 use crate::units::projects::{scope, to_python};
 
@@ -208,8 +212,12 @@ enum Peek {
     /// A finished run whose conversation (this session) is kept, on a part Opus owns: the send-back with words and no
     /// mark (send_back.rs), with the run's times.
     SendBack(uuid::Uuid, SendBackTimes),
-    /// Python answers (a kept conversation, a kept route's run, a read not reproduced here).
-    Python,
+    /// The same, with words the database refuses to keep (a NUL): Python's 500, nothing written.
+    Fails(uuid::Uuid),
+    /// A part no Opus path owns: the older path's outcome (kept_change.rs).
+    Kept(Kept),
+    /// Python answers (a kept conversation, a kept route's run, a read not reproduced here): why.
+    Python(&'static str),
 }
 
 /// `_to_opus` up to its first write: `_finished_parent(needs_the_mesh=False, failed_ok=True)`, the session by the run
@@ -259,19 +267,39 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
     .fetch_all(pool)
     .await
     .map_err(|e| e.to_string())?;
-    let kept = |sid: uuid::Uuid, times: SendBackTimes| async move {
+    let asked = Asked {
+        flags: &dispute.dumped,
+        comment: &dispute.comment,
+        mode: dispute.mode,
+    };
+    let (asked, payload_ref) = (&asked, &payload);
+    let kept = |sid: uuid::Uuid, times: SendBackTimes, by_job: bool| async move {
         Ok(
-            if send_back::foresee(p, sid, &dispute.comment, &dispute.dumped).await? {
-                Peek::SendBack(sid, times)
-            } else {
-                Peek::Python
+            match send_back::foresee(sid, &dispute.comment, &dispute.dumped).await? {
+                Ok(send_back::Foreseen::SendBack) => Peek::SendBack(sid, times),
+                Ok(send_back::Foreseen::Fails) => Peek::Fails(sid),
+                // `_to_opus` answered None: the older path
+                Err("a part Opus does not own") if marked(&Value::Object(payload_ref.clone())) => {
+                    Peek::Python("a payload holding a marker")
+                }
+                Err("a part Opus does not own") => {
+                    match kept_change::with_conversation(p, job_id, sid, by_job, payload_ref, asked)
+                        .await?
+                    {
+                        Ok(k) => Peek::Kept(k),
+                        Err(why) => Peek::Python(why),
+                    }
+                }
+                Err(why) => Peek::Python(why),
             },
         )
     };
     match by_job.as_slice() {
         [] => {}
-        [one] => return kept(one.try_get("id").map_err(|e| e.to_string())?, times).await,
-        _ => return Ok(Peek::Python),
+        [one] => {
+            return kept(one.try_get("id").map_err(|e| e.to_string())?, times, true).await;
+        }
+        _ => return Ok(Peek::Python("two conversations by the run")),
     }
     if let Some(sid) = payload.get("session_id").filter(|v| truthy(v)) {
         // `uuid.UUID(str(...))`: only the hyphenated spelling both read alike is judged here
@@ -280,7 +308,7 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
             .filter(|s| s.len() == 36)
             .and_then(|s| uuid::Uuid::parse_str(s).ok())
         else {
-            return Ok(Peek::Python);
+            return Ok(Peek::Python("a payload session id spelled otherwise"));
         };
         let (where_, arg) = scope("chat_sessions", p);
         let found = sqlx::query(&format!(
@@ -292,7 +320,7 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
         .await
         .map_err(|e| e.to_string())?;
         if found.is_some() {
-            return kept(sid, times).await;
+            return kept(sid, times, false).await;
         }
     }
     // `_run_is_opus`: an empty payload is Opus's, else `opus_run.owns`. The port reads a one-key `{"$...": ...}`
@@ -301,13 +329,18 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
     if payload.is_empty() {
         return Ok(Peek::ChatGone);
     }
-    let payload = Value::Object(payload);
-    if marked(&payload) {
-        return Ok(Peek::Python);
+    let whole = Value::Object(payload.clone());
+    if marked(&whole) {
+        return Ok(Peek::Python("a payload holding a marker"));
     }
-    Ok(match run_owner_rs::port::owns(Some(payload)) {
+    Ok(match run_owner_rs::port::owns(Some(whole)) {
         Ok(true) => Peek::ChatGone,
-        Ok(false) | Err(_) => Peek::Python,
+        // `_to_opus` answered None: the older path, with no conversation
+        Ok(false) => match kept_change::without_conversation(job_id, &payload, asked).await? {
+            Ok(k) => Peek::Kept(k),
+            Err(why) => Peek::Python(why),
+        },
+        Err(_) => Peek::Python("the run's owner not read"),
     })
 }
 
@@ -378,7 +411,14 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
         // (a read before counting: no key stamp, no plan count)
         match auth::peek(&parts.headers).await {
             Credential::Resolved(p) => match peek(&p, job_id, &dispute).await {
-                Ok(Peek::Python) | Err(_) => return to_python(req_back(parts, bytes)).await,
+                Ok(Peek::Python(why)) => {
+                    eprintln!("dispute: left to Python ({why}) - job={job_id}");
+                    return to_python(req_back(parts, bytes)).await;
+                }
+                Err(e) => {
+                    eprintln!("dispute: left to Python (a read failed: {e}) - job={job_id}");
+                    return to_python(req_back(parts, bytes)).await;
+                }
                 Ok(found) => Some(found),
             },
             _ => None,
@@ -449,10 +489,16 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
                 "engineer_reply": null,
             }),
         ),
-        Peek::SendBack(sid, _) => {
+        Peek::SendBack(sid, _) | Peek::Fails(sid) => {
             sent_back(p, job_id, sid, dispute, again, (given_back, plan_count)).await
         }
-        Peek::Python => python_api::server_error("dispute_read", "a Python outcome after counting"),
+        Peek::Kept(Kept::Refused(words)) => detail(StatusCode::CONFLICT, words),
+        Peek::Kept(Kept::OnTheCard(card)) => {
+            on_the_card(p, job_id, card, dispute, again, (given_back, plan_count)).await
+        }
+        Peek::Python(_) => {
+            python_api::server_error("dispute_read", "a Python outcome after counting")
+        }
     }
 }
 
@@ -475,7 +521,15 @@ async fn sent_back(
 ) -> Response {
     let served = tokio::spawn(async move {
         // (nothing is written yet: a read that fails now is Python's to answer, the count given back)
-        match peek(&p, job_id, &dispute).await.unwrap_or(Peek::Python) {
+        match peek(&p, job_id, &dispute)
+            .await
+            .unwrap_or(Peek::Python("a read failed"))
+        {
+            // (`append_message`'s commit refused: the unhandled error's blameless 500)
+            Peek::Fails(now) if now == sid => Err(
+                "IntegrityError: the conversation's words hold a NUL the database refuses"
+                    .to_owned(),
+            ),
             Peek::SendBack(now, times) if now == sid => {
                 send_back::send_back(
                     &p,
@@ -487,6 +541,51 @@ async fn sent_back(
                     times,
                 )
                 .await
+            }
+            _ => Ok(None),
+        }
+    });
+    match served.await {
+        Ok(Ok(Some(body))) => python_api::json(StatusCode::ACCEPTED, &body),
+        Ok(Ok(None)) => {
+            let (method, uri, headers, bytes) = again;
+            let mut req = Request::new(axum::body::Body::from(bytes));
+            *req.method_mut() = method;
+            *req.uri_mut() = uri;
+            *req.headers_mut() = headers;
+            auth::give_back(given_back.0, given_back.1).await;
+            to_python(req).await
+        }
+        Ok(Err(e)) => python_api::server_error("dispute_read", e),
+        Err(e) => python_api::server_error("dispute_read", e),
+    }
+}
+
+/// The second look of the "good enough" box put on a kept route's card (kept_change.rs), run to its end even when the
+/// client goes away. The run, its conversation and the card are read again first (`peek`); when the card would not be
+/// the one foreseen, nothing was written: the count made here is given back and Python answers.
+async fn on_the_card(
+    p: Principal,
+    job_id: uuid::Uuid,
+    card: Box<kept_change::Card>,
+    dispute: Dispute,
+    again: (
+        axum::http::Method,
+        axum::http::Uri,
+        axum::http::HeaderMap,
+        Bytes,
+    ),
+    given_back: (Option<crate::rate_limit::Plan>, auth::PlanCount),
+) -> Response {
+    let served = tokio::spawn(async move {
+        match peek(&p, job_id, &dispute)
+            .await
+            .unwrap_or(Peek::Python("a read failed"))
+        {
+            Peek::Kept(Kept::OnTheCard(now)) if now == card => {
+                kept_change::on_the_card(&p, job_id, dispute.flags, &now)
+                    .await
+                    .map(Some)
             }
             _ => Ok(None),
         }

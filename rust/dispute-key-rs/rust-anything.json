@@ -1,0 +1,44 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/dispute_key.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "dispute-key-rs",
+  "exports": [
+    {
+      "name": "operation_key",
+      "file": "src/meshpipeline/application/dispute_key.py",
+      "line": 11,
+      "params": [
+        {
+          "name": "owner_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "parent_job_id",
+          "ts_type": "uuid.UUID | string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "user_dispute",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -9,14 +9,14 @@
 //! `engineer_chat.ask`, with the send-back's facts as the turn's `told`: opus_turn.rs `ask_told` writes the early
 //! marker, the kept answer, the slot and pointer, the talk_order line and the engineer_talk Celery message), and the
 //! answer carries Opus's key, the run's time and the part's live card (`_card_of` -> `card_press.current`:
-//! card_view.rs). The words and the run's time are send-back-rs (`api/v1/send_back.py`: `send_back_told`,
+//! card_view.rs; on a colleague's session of the organisation none: `_card_of` reads in the caller's own scope, while
+//! the turn is asked as the caller's, `engineer_chat.ask(owner_id=...)`). The words and the run's time are send-back-rs (`api/v1/send_back.py`: `send_back_told`,
 //! `last_run_minutes`); dispute_read.rs reads the run and finds the conversation; this file reads and writes.
 //!
 //! Python's, decided before anything is counted or written (`foresee`, reads only): a send-back with marks on a session
 //! whose check or map only Python reads, or whose tied faces' signatures JSON cannot hold; a conversation whose part Opus does not
 //! own by `engineer_chat.owns` (the kept route's card and reply, `change_reply.written`'s model call, and a run recorded
-//! as Opus's on a session that reads kept: `_brief` then builds the older card); a session held by another owner of
-//! the organisation (`_card_of` reads it in the owner's own scope); messages neither a list nor falsy; words holding a
+//! as Opus's on a session that reads kept: `_brief` then builds the older card); messages neither a list nor falsy; words holding a
 //! NUL (the database refuses them: Python's 500); a card whose reading writes first (the plan record settled, the part check
 //! drawn again: card_view::card_of); a flow through the part whose openings are read from its stage (`flow_set`); a
 //! record of Opus's only Python's `json.loads` reads; an upload `GeometrySourceRef` refuses (a 500 after the turn was
@@ -28,6 +28,10 @@
 use serde_json::{Value, json};
 
 use super::super::card_view::{self, Owner, Session};
+
+/// The dispute on a part no Opus path owns (`_to_opus` answered None): the older path's outcomes Rust answers.
+#[path = "kept_change.rs"]
+pub(in crate::units) mod kept_change;
 use super::opus_turn::{self, stored};
 use crate::auth::Principal;
 
@@ -68,40 +72,50 @@ fn with_turn(session: &Session, typed: &str) -> Option<Value> {
     Some(Value::Array(messages))
 }
 
-/// Every condition of the slice, read now (reads only): the session as `_to_opus` read it, and its owner; None when
+/// Every condition of the slice, read now (reads only): the session as `_to_opus` read it, and its owner; Err(why) when
 /// the send-back is Python's.
 /// `marked`: the send-back carries marks (with no words typed, no turn of theirs is appended).
 async fn fit(
-    p: &Principal,
     sid: uuid::Uuid,
     sid_text: &str,
     typed: &str,
     marked: bool,
-) -> R<Option<(Session, Owner)>> {
-    if typed.contains('\0') || (py_compat::strip(typed).is_empty() && !marked) {
-        return Ok(None);
+) -> R<Result<Fit, &'static str>> {
+    if py_compat::strip(typed).is_empty() && !marked {
+        return Ok(Err("no words and no mark"));
     }
     let Some(session) = card_view::session_of(sid).await? else {
-        return Ok(None);
+        return Ok(Err("a session read otherwise"));
     };
-    if owner_id(sid).await?.as_deref() != Some(p.owner_id.as_str()) {
-        return Ok(None);
+    if typed.contains('\0') {
+        // the words appended as the person's turn (`append_message`, whatever the messages' shape: `list()` of
+        // them or its TypeError) and the commit that the database refuses (jsonb holds no NUL): Python's 500, nothing
+        // written, on a part Opus owns by its session (on another, the kept route or `_run_is_opus` is Python's)
+        let owner = card_view::owner_of(&session, sid_text).await?;
+        return Ok(if owner.opus == Some(true) {
+            Ok(Fit::Fails)
+        } else {
+            Err("words holding a NUL off Opus's part")
+        });
     }
+    // (a colleague's session of the organisation is sent back the same way: Opus's turn carries the caller as its
+    // owner, as `engineer_chat.ask(owner_id=...)` does, and `_card_of` reads the session in the caller's own scope -
+    // none, so no card: `card_of` below)
     let messages = if typed.is_empty() {
         // (no turn appended: the failed line is appended as `append_assistant` reads the column, a list or none)
         if !matches!(session.fields["messages"], Value::Null | Value::Array(_)) {
-            return Ok(None);
+            return Ok(Err("messages neither a list nor none"));
         }
         session.fields["messages"].clone()
     } else {
         let Some(messages) = with_turn(&session, typed) else {
-            return Ok(None);
+            return Ok(Err("messages neither a list nor falsy"));
         };
         messages
     };
     let owner = card_view::owner_of(&session, sid_text).await?;
     if owner.opus != Some(true) {
-        return Ok(None);
+        return Ok(Err("a part Opus does not own"));
     }
     // the card is read after the turn is kept: from the row with the person's words appended
     let mut after = card_view::session_of(sid)
@@ -109,12 +123,28 @@ async fn fit(
         .ok_or("the session went away")?;
     after.fields["messages"] = messages;
     if card_view::card_of(&after, sid_text).await.is_err() {
-        return Ok(None);
+        return Ok(Err("a card whose reading writes first"));
     }
     if !turn_reads(&session, &owner, sid_text, false).await? {
-        return Ok(None);
+        return Ok(Err("a turn reading what only Python reads"));
     }
-    Ok(Some((session, owner)))
+    Ok(Ok(Fit::Turn(Box::new(session), owner)))
+}
+
+/// What `fit` finds the send-back does.
+enum Fit {
+    /// Opus's turn on this session, with its owner.
+    Turn(Box<Session>, Owner),
+    /// The person's words cannot be kept: `append_message`'s commit fails (Python's 500), nothing written.
+    Fails,
+}
+
+/// What `foresee` finds the send-back does, when it is this slice's.
+pub(in crate::units) enum Foreseen {
+    /// Opus is asked (`send_back`).
+    SendBack,
+    /// Python's 500 before anything is written (words holding a NUL).
+    Fails,
 }
 
 /// Whether Opus's turn on this session reads only what is read here (reads only; Err where a record only Python's
@@ -167,22 +197,30 @@ pub(in crate::units) async fn turn_reads(
     ))
 }
 
-/// Before counting: whether the send-back of `comment` with marks `flags` (as `model_dump(exclude_none=True)` gives
-/// them) on session `sid` is this slice's (reads only).
+/// Before counting: what the send-back of `comment` with marks `flags` (as `model_dump(exclude_none=True)` gives them)
+/// on session `sid` does when it is this slice's (reads only); Err(why) when it is Python's (logged, so a check can say
+/// why).
 pub(in crate::units) async fn foresee(
-    p: &Principal,
     sid: uuid::Uuid,
     comment: &str,
     flags: &[Value],
-) -> R<bool> {
+) -> R<Result<Foreseen, &'static str>> {
     let sid_text = sid.hyphenated().to_string();
-    if !flags.is_empty() && super::face_map::tie(&sid_text, flags).await?.is_none() {
-        return Ok(false);
+    let why = if !flags.is_empty() && super::face_map::tie(&sid_text, flags).await?.is_none() {
+        Err("marks only Python ties")
+    } else {
+        let typed = py_compat::strip(comment);
+        fit(sid, &sid_text, typed, !flags.is_empty())
+            .await?
+            .map(|f| match f {
+                Fit::Turn(..) => Foreseen::SendBack,
+                Fit::Fails => Foreseen::Fails,
+            })
+    };
+    if let Err(why) = why {
+        eprintln!("dispute: the send-back is Python's ({why}) - session={sid_text}");
     }
-    let typed = py_compat::strip(comment);
-    Ok(fit(p, sid, &sid_text, typed, !flags.is_empty())
-        .await?
-        .is_some())
+    Ok(why)
 }
 
 /// `_send_back_words(comment, flags, marks, ...)`: (the words as typed, the facts told); `marks` as `_tied_marks` tied
@@ -273,7 +311,8 @@ pub(in crate::units) async fn send_back(
         return Ok(None);
     };
     // (nothing is written yet: a read that fails now, or a record that became one only Python reads, is Python's too)
-    let Ok(Some((session, owner))) = fit(p, sid, &sid_text, &typed, !flags.is_empty()).await else {
+    let Ok(Ok(Fit::Turn(session, owner))) = fit(sid, &sid_text, &typed, !flags.is_empty()).await
+    else {
         return Ok(None);
     };
     if typed.is_empty() {

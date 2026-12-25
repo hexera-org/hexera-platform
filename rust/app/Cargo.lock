@@ -1175,6 +1175,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dispute-key-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "sha2",
+ "turn-rs",
+]
+
+[[package]]
 name = "domain-extent-gate-rs"
 version = "0.1.0"
 dependencies = [
@@ -3726,6 +3738,7 @@ dependencies = [
  "delivery-manifest-rs",
  "dispatch-build-rs",
  "dispatch-notes-rs",
+ "dispute-key-rs",
  "edge-health-rs",
  "engine-text-rs",
  "engineer-ask-rs",
