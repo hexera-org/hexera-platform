@@ -14,9 +14,11 @@
 //! `ensure_fixed_unit` writes first), a body pydantic refuses or converts (its 422 lists every error), an FEA part
 //! that is a surface file or whose surface reading is still to come (the shell settle reads the meshing standard and
 //! the workspace spec), a check not named yet that `served_for_opus` would draw again, a form re-read in the unit that
-//! pydantic would convert or refuse, a form carrying the user's edits on the part (`stage_inputs.user_openings` draws
-//! the stage again: `geometry_check.restage`, not ported), and any read or port that raises (Python answers the same
-//! request whole). The hand-overs made after the request was counted give the count back.
+//! pydantic would convert or refuse, a form carrying the user's edits on the part with no geometry service configured
+//! (`stage_inputs.user_openings` draws the stage again: `geometry_check.restage`; with one, Opus's flow part's edits
+//! are kept through it, the service's `user_openings`, after the unit is recorded - agent II), and any read or port
+//! that raises (Python answers the same request whole). The hand-overs made after the request was counted give the
+//! count back.
 
 use std::collections::HashMap;
 
@@ -80,8 +82,12 @@ enum Ty {
     Strs,
     FloatDict,
     Openings,
-    /// `list[OpeningEdit]`: only an empty one is read here.
+    /// `list[OpeningEdit]`: read here when a geometry service keeps them (`stage_inputs.user_openings`).
     Edits,
+    /// `int` with `gt=0`.
+    Id,
+    /// `OpeningEdit.add`: a dict, through `_measured_only`.
+    Add,
 }
 
 /// (name, type, takes `null`, default when left out; `None` = required)
@@ -187,6 +193,58 @@ const OPENING: &[Spec] = &[
     ("normal", Ty::Floats, true, Some(null)),
 ];
 
+/// `OpeningEdit`, field for field.
+const OPENING_EDIT: &[Spec] = &[
+    ("id", Ty::Id, false, None),
+    ("name", Ty::Str(0, Some(40)), true, Some(null)),
+    (
+        "role",
+        Ty::Lit(&["inlet", "outlet", "not_an_opening"]),
+        true,
+        Some(null),
+    ),
+    ("gone", Ty::Bool, false, Some(no)),
+    ("add", Ty::Add, true, Some(null)),
+];
+
+/// `OpeningEdit._measured_only`: the place as numbers and short words, nothing else; None for one with no centre (its
+/// `ValueError`, pydantic's 422).
+fn measured_only(v: &Value) -> Option<Value> {
+    let m = v.as_object()?;
+    // `isinstance(x, int | float) and not isinstance(x, bool) and math.isfinite(x)`
+    let fine = |x: &Value| x.as_f64().is_some_and(f64::is_finite);
+    let mut out = Map::new();
+    for k in ["shape", "kind"] {
+        if let Some(Value::String(s)) = m.get(k) {
+            out.insert(k.into(), json!(s.chars().take(20).collect::<String>()));
+        }
+    }
+    for k in [
+        "diameter_mm",
+        "width_mm",
+        "height_mm",
+        "inner_diameter_mm",
+        "flow_area_mm2",
+    ] {
+        if let Some(x) = m.get(k).filter(|x| fine(x) && x.as_f64() > Some(0.0)) {
+            out.insert(k.into(), x.clone());
+        }
+    }
+    for k in ["centroid_m", "centroid_mm", "normal"] {
+        if let Some(Value::Array(xs)) = m.get(k)
+            && xs.len() == 3
+            && xs.iter().all(fine)
+        {
+            out.insert(
+                k.into(),
+                json!(xs.iter().filter_map(Value::as_f64).collect::<Vec<_>>()),
+            );
+        }
+    }
+    out.contains_key("centroid_mm")
+        .then_some(Value::Object(out))
+}
+
 /// A JSON number as the float pydantic makes of it (an int converted exactly as `float(int)` does).
 fn float_of(v: &Value) -> Option<f64> {
     match v {
@@ -267,12 +325,19 @@ fn field(ty: Ty, nullable: bool, v: &Value, name: &str) -> Option<Value> {
         }
         Ty::Edits => {
             // (an edit on the part is kept by `stage_inputs.user_openings`, which draws the stage again -
-            // `geometry_check.restage`, not ported: a form that carries one is Python's)
-            if !v.as_array()?.is_empty() {
+            // `geometry_check.restage`: through the geometry service, else a form that carries one is Python's)
+            let items = v.as_array()?;
+            if !items.is_empty() && (items.len() > 200 || !crate::geometry::configured()) {
                 return None;
             }
-            json!([])
+            let mut out = Vec::new();
+            for e in items {
+                out.push(Value::Object(model(OPENING_EDIT, e.as_object()?)?));
+            }
+            Value::Array(out)
         }
+        Ty::Id => json!(v.as_i64().filter(|n| *n > 0)?),
+        Ty::Add => measured_only(v)?,
     };
     Some(got)
 }
@@ -471,12 +536,19 @@ async fn served(_route: &str, params: HashMap<String, String>, req: Request) -> 
         bytes: bytes.clone(),
     };
     let req = Request::from_parts(parts, axum::body::Body::from(bytes));
+    let sid_text = sid.hyphenated().to_string();
     let Some(form) = form else {
+        eprintln!(
+            "geometry confirm: left to Python - session={sid_text}: a body pydantic refuses or converts"
+        );
         return to_python(req).await;
     };
-    let sid_text = sid.hyphenated().to_string();
-    let Ok(part) = opus_part(sid, &sid_text).await else {
-        return to_python(req).await;
+    let part = match opus_part(sid, &sid_text).await {
+        Ok(part) => part,
+        Err(why) => {
+            eprintln!("geometry confirm: left to Python - session={sid_text}: {why}");
+            return to_python(req).await;
+        }
     };
     let counted = crate::rate_limit::plan(&req);
     // (a clone: on a hand-over, exactly the keys `enforce` incremented are given back)
@@ -517,18 +589,16 @@ const CONFIRM_READ_HERE: bool = true;
 /// The part, read before counting: none when there is no such session; Err when the request is Python's - the part is
 /// not Opus's, its upload's converter fixed the unit (`gh.ensure_fixed_unit` writes first), or a column holds a shape
 /// this glue does not read as Python does.
-async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner)>, ()> {
+async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner)>, String> {
     if !CONFIRM_READ_HERE {
-        return Err(());
+        return Err("the confirm is not served here".into());
     }
-    let Some(session) = card_view::session_of(sid).await.map_err(|_| ())? else {
+    let Some(session) = card_view::session_of(sid).await? else {
         return Ok(None);
     };
-    let owner = card_view::owner_of(&session, sid_text)
-        .await
-        .map_err(|_| ())?;
+    let owner = card_view::owner_of(&session, sid_text).await?;
     if owner.opus != Some(true) {
-        return Err(());
+        return Err("a part no Opus path owns".into());
     }
     // `intake_formats.unit_fixing_format(suffix)`: the formats whose converter fixes the unit are whole thermal
     // models, none of the generic check's (a superset is left to Python: the stored suffix or its last dotted part)
@@ -547,11 +617,12 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
                     .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
         });
         if !plain {
-            return Err(()); // (an empty hint too: the suffix is then read off the file's name)
+            // (an empty hint too: the suffix is then read off the file's name)
+            return Err("an upload suffix read only by Python".into());
         }
         let hint = hint.to_ascii_lowercase();
         if !intake_formats_rs::port::generic_check(hint, String::new()).unwrap_or(false) {
-            return Err(());
+            return Err("a converter that fixes the unit (ensure_fixed_unit)".into());
         }
     }
     let messages = &session.fields["messages"];
@@ -559,7 +630,7 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
     if (truthy(messages) && !messages.is_array())
         || (truthy(gate) && stored_json::dict(gate).is_none())
     {
-        return Err(());
+        return Err("a column shape read only by Python".into());
     }
     Ok(Some((session, owner)))
 }
@@ -610,9 +681,10 @@ async fn confirm(
     let interpretation = interpretation(p, session).await.map_err(Stop::Python)?;
     form["unit_fixed"] = json!(false);
     form["unit_fixed_reason"] = json!("");
+    let edits = (form["opening_edits"].clone(), form["scale_to_m"].clone());
     let (ready, cancel) =
         match settle(sid_text, form, interpretation, renamed, session, owner).await? {
-            Settled::Flow(unit) => return flow_unit(p, sid, unit).await,
+            Settled::Flow(unit) => return flow_unit(p, sid, unit, edits).await,
             Settled::Record(ready, cancel) => (*ready, cancel),
         };
     // nothing is written before here: the mid-surface stops when an FEA part was settled solid
@@ -772,7 +844,8 @@ async fn settle(
 }
 
 /// OPUS'S FLOW PART: what it is meshed for and its openings are the plan record's; the form says the unit (and the
-/// edits on the part, Python's: see `Ty::Edits`). No unit anywhere is a 409; a unit the box changed is recorded.
+/// edits on the part, kept by the geometry service: `flow_unit`). No unit anywhere is a 409; a unit the box changed is
+/// recorded.
 fn flow_part(form: &Form, interpretation: Option<&Value>) -> R<Settled> {
     // `str(interpretation.get("unit")) if interpretation else None`
     let now = match interpretation {
@@ -791,7 +864,12 @@ fn flow_part(form: &Form, interpretation: Option<&Value>) -> R<Settled> {
 
 /// Opus's flow part, answered: the corrected unit recorded in one transaction (`get_for_owner`, `gh.record_unit`, the
 /// commit), nothing stored, no patches.
-async fn flow_unit(p: &auth::Principal, sid: uuid::Uuid, unit: Option<String>) -> R<Response> {
+async fn flow_unit(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    unit: Option<String>,
+    (edits, scale): (Value, Value),
+) -> R<Response> {
     if let Some(unit) = unit
         && let Err(failed) = transaction(p, sid, Some(&unit), None).await
     {
@@ -799,6 +877,42 @@ async fn flow_unit(p: &auth::Principal, sid: uuid::Uuid, unit: Option<String>) -
             Failed::NotFound => card_view::not_found(),
             Failed::Error(e) => python_api::server_error("confirm_check", e),
         });
+    }
+    if let Some(edits) = edits.as_array().filter(|e| !e.is_empty()) {
+        // `stage_inputs.user_openings` (the geometry service's: the form was read only with one configured) with the
+        // edits as `model_dump(exclude_none=True)` gives them; its RuntimeError is the 503
+        let dumped: Vec<Value> = edits
+            .iter()
+            .map(|e| match e {
+                Value::Object(m) => Value::Object(
+                    m.iter()
+                        .filter(|(_, v)| !v.is_null())
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect(),
+                ),
+                other => other.clone(),
+            })
+            .collect();
+        let sid_text = sid.hyphenated().to_string();
+        let args = json!({ "session_id": sid_text, "edits": dumped, "scale_to_m": scale });
+        match crate::geometry::call("user_openings", &args).await {
+            Ok(got) if got.get("not_kept") == Some(&json!(true)) => {
+                return Ok(refusal(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "The change did not reach the server. Try it again.",
+                ));
+            }
+            Ok(_) => {}
+            // (no answer from the service: Python takes the request whole - the unit it finds recorded already, so it
+            // records nothing again and keeps the edits in process)
+            Err(e) => {
+                return Err(Stop::Python(format!(
+                    "the geometry service did not keep the edits: {e}"
+                )));
+            }
+        }
+        // (the card that waits shows it)
+        card_view::push_changed(&sid_text).await;
     }
     let out = json!({ "ok": true, "message": "", "patches": [], "next": null });
     Ok(python_api::json(StatusCode::OK, &out))

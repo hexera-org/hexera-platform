@@ -12,7 +12,7 @@
 # with missing, cut-off and non-dict records among them. Now and then the Python API reads the card once first, so the
 # card already holds the part as it is (no new revision). The same part is then asked of the Python API alone and of
 # the Rust front door, the card, the record and the check put back between the two: status and body must be the same
-# bytes (the reading's `seconds` may differ by the time between the two asks, at most 1), and so must the card each
+# bytes (the reading's `seconds` may differ by the time measured between the two asks), and so must the card each
 # one keeps (a waiting plan card holds the part at its next revision: card_rule.hold_part) and what each pushes. A
 # part no Opus path owns is Python's (its card sync writes), and so are a record to settle and a check to draw again;
 # the tally says how many the Rust answered itself. Then the card's repair choice, `POST .../repair` (chat_card.choose_repair): on the card and revision
@@ -25,15 +25,24 @@
 # aside) and the pushes must be the same; a Save that changes the unit or the flow is left out (it writes the session
 # row and asks Opus for a new plan, which this check does not put back). Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they
 # agree.
+# Opus's part's writes before the card is read (card_press._row; agent II): a plan record from before it kept the
+# analysis (none, {}, a record that says its flow alone) with an earlier confirmation that carries a flow, openings, a
+# scale, a kind and a typed length (`card_part.settle_record`), and part checks drawn as the scout and the naming draw
+# them (named and ready, with the pictures' answer or none, for the record kept or for another; previews not named
+# yet; thermal) so the card's read draws the stage again (`geometry_check.restage`, `served_for_opus`). The Rust front
+# door has a geometry service (runtime/geometry_service.py: `stage_of`, `draw`) unless GEOMETRY=0, when every such draw
+# is Python's (GEOMETRY=down: one configured that does not answer, the request then handed over whole). Confirmations
+# Python's json.loads reads with NaN, Infinity or long ints, and drawn checks whose facts hold a NaN, are among them. Each side's plan record (`opus_stage.json`) and stored check (`scout.json`, its `written_at` aside) are
+# compared after each ask too, and the tally says how many settles and draws Rust answered itself.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/card-view-fallbacks.log" ROOT
+export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/card-view-fallbacks.log" ROOT GEOMETRY="${GEOMETRY:-1}"
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in 18100 18200; do
+for port in 18100 18200 18300; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -42,10 +51,24 @@ done
 rm -f "$FALLBACKS"
 cd "$ROOT"
 "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/cv-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "$ROOT/rust/app/target/debug/run_api" >"$LOGS/cv-rust.log" 2>&1 & RS=$!
+GS=""
+if [ "$GEOMETRY" = 1 ]; then
+  # the geometry service (ADR-012) as the worker image serves it, dotenv blocked like every Python run here
+  GEOMETRY_SERVICE_PORT=18300 GEOMETRY_SERVICE_TOKEN=test-geometry-token "$ROOT/.venv/bin/python" -I -c \
+    'import sys, runpy; sys.modules["dotenv"] = None; runpy.run_module("meshpipeline.runtime.geometry_service", run_name="__main__")' \
+    >"$LOGS/cv-service.log" 2>&1 & GS=$!
+  export GEOMETRY_SERVICE_URL=http://127.0.0.1:18300 GEOMETRY_SERVICE_TOKEN=test-geometry-token
+elif [ "$GEOMETRY" = down ]; then
+  # a geometry service configured that does not answer: every draw is then Python's (the request handed over whole)
+  export GEOMETRY_SERVICE_URL=http://127.0.0.1:18399 GEOMETRY_SERVICE_TOKEN=test-geometry-token
+else
+  export GEOMETRY_SERVICE_URL= GEOMETRY_SERVICE_TOKEN=
+fi
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/cv-rust.log" 2>&1 & RS=$!
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'kill $PY $RS $GS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
+if [ -n "$GS" ]; then for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/18300) 2>/dev/null && break; sleep 1; done; fi
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
 import asyncio, io, json, os, random, sys, time, urllib.error, urllib.request, uuid
@@ -99,6 +122,58 @@ RECORDS = [None, {}, {"analysis": "fea", "flow": "", "said": "a bracket under lo
 SAVES = [(d["args"][0], d["args"][1], d["args"][2], d["args"][3]) for d in
          (json.loads(line) for line in open(os.path.join(ROOT, "rust", "card-form-save-rs", "inputs.jsonl")))
          if d.get("fn") == "save_step" and len(d.get("args", [])) >= 4 and isinstance(d["args"][0], dict)]
+
+
+# an earlier confirmation's fields `card_part.settle_record` takes onto a record from before it kept the analysis
+SETTLE_WAS = [w for w in drawn("card-settle-rs/inputs.jsonl", "settled_record", 4)
+              if isinstance(w, dict) and w.get("flow") and "$" not in json.dumps(w)]
+# what the scout measures of a flow part, for checks drawn as the naming draws them (geometry_check._proposal)
+PIPE = {"openings": [{"id": 1, "role": "inlet", "shape": "circle", "kind": "rim", "centroid_mm": [0.0, 0.0, 50.0],
+                      "normal": [0.0, 0.0, 1.0], "diameter_mm": 20.0, "confidence": 0.7},
+                     {"id": 2, "role": "outlet", "shape": "circle", "kind": "rim", "centroid_mm": [0.0, 0.0, -50.0],
+                      "normal": [0.0, 0.0, -1.0], "diameter_mm": 20.0, "confidence": 0.7}],
+        "size_mm": [30.0, 30.0, 100.0], "input_kind": "body-surface", "flow": "internal", "part_name": "pipe",
+        "seed_point_mm": [0.0, 0.0, 0.0], "holes": [], "faces": []}
+BODY = {"openings": [], "size_mm": [420.0, 180.0, 120.0], "input_kind": "solid-body", "flow": "external",
+        "part_name": "wing mirror", "holes": [], "faces": [{"id": 3, "normal": [0.0, 0.0, -1.0], "area_mm2": 900.0}]}
+BOX = {"openings": [{"id": 1, "role": "inlet", "shape": "rectangle", "centroid_mm": [-60.0, 0.0, 0.0],
+                     "normal": [-1.0, 0.0, 0.0], "width_mm": 40.0, "height_mm": 20.0},
+                    {"id": 2, "role": None, "shape": "circle", "centroid_mm": [60.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0],
+                     "diameter_mm": 18.0},
+                    {"id": 3, "role": "outlet", "shape": "circle", "centroid_mm": [0.0, 30.0, 0.0],
+                     "normal": [0.0, 1.0, 0.0], "diameter_mm": 9.0}],
+       "size_mm": [120.0, 60.0, 40.0], "input_kind": "fluid-domain", "flow": "internal", "part_name": "manifold"}
+VISIONS = [None, {}, {"part": "elbow", "openings": [{"id": 1, "role": "outlet", "confidence": 0.95, "name": "Exit"}]},
+           {"part": "manifold", "openings": [{"id": 2, "role": "outlet", "confidence": 0.9, "name": "Side port"}]},
+           {"error": "the pictures were not read"}]
+
+
+def drawn_check(record, now):
+    """A stored check as the scout and the naming leave it: named and ready (the pictures' answer or none), or a
+    preview not named yet, its proposal drawn by geometry_check._proposal for the record kept then (this one or
+    another); now and then a thermal model's."""
+    import copy
+
+    from meshpipeline.application import geometry_check as GC
+    facts = copy.deepcopy(r.choice([PIPE, BODY, BOX]))
+    if r.random() < 0.1:
+        facts.update(check_mode="thermal", title="Board")
+    if r.random() < 0.1:  # (a measure that came out NaN: what the stage holds and pushes carries it)
+        facts["seed_point_mm"] = [float("nan"), 0.0, 0.0]
+    vision = r.choice(VISIONS)
+    drawn_for = record if r.random() < 0.5 else r.choice(RECORDS)
+    try:
+        proposal = GC._proposal(copy.deepcopy(facts), vision, opus=drawn_for)
+    except Exception:  # noqa: BLE001 - a drawing that failed keeps a bare proposal
+        proposal = {"size_mm": facts["size_mm"]}
+    named = r.random() < 0.75
+    c = {"status": r.choice(["ready", "ready", "ready", "scouted"]), "named": named, "facts": facts,
+         "proposal": json.loads(json.dumps(proposal, default=str)), "opus_stage": drawn_for, "written_at": now - 30}
+    if vision is not None:
+        c["vision"] = vision
+    if not named and r.random() < 0.6:
+        c.pop("opus_stage")  # (a preview: drawn again for Opus's part when served, served_for_opus)
+    return c
 
 
 def changes_part(ops):
@@ -205,7 +280,16 @@ def read_card(port, sid):
         if m and m.get("type") == "message":
             pushed.append(m["data"])
     sub.close()
-    return answer, kept_of(get(key(canon, "front_card.json"))), pushed
+    return answer, kept_of(get(key(canon, "front_card.json"))), pushed, staged_of(canon)
+
+
+def staged_of(canon):
+    """The plan's record and the stored check as kept, byte for byte (the check's `written_at` aside)."""
+    import re
+    check = get(f"sessions/{canon}/geometry_check/scout.json")
+    if check is not None:
+        check = re.sub(rb'"written_at": -?[0-9][0-9.e+-]*', b'"written_at": *', check)
+    return get(f"sessions/{canon}/geometry_check/opus_stage.json"), check
 
 
 def get(k):
@@ -272,7 +356,7 @@ def post_repair(port, sid, body, ctype):
         if m and m.get("type") == "message":
             pushed.append(m["data"])
     sub.close()
-    return answer, kept_of(get(key(canon, "front_card.json"))), pushed
+    return answer, kept_of(get(key(canon, "front_card.json"))), pushed, staged_of(canon)
 
 
 def kept_of(raw):
@@ -338,10 +422,14 @@ def post_save(port, sid, body, ctype):
         if m and m.get("type") == "message":
             pushed.append(m["data"])
     sub.close()
-    return answer, kept_of(get(key(canon, "front_card.json"))), kept_of(get(key(canon, "card_changes.json"))), pushed
+    return (answer, kept_of(get(key(canon, "front_card.json"))), kept_of(get(key(canon, "card_changes.json"))), pushed,
+            staged_of(canon))
 
 
-def same(py, rs):
+def same(py, rs, window=1.0):
+    """Answers the same bytes, but for the part reading's `seconds` (time since its marker as of the ask): Rust's may
+    be later than Python's by the time measured between Python's ask and Rust's answer (`window`), never earlier (0.1
+    for the value's rounding). (Agent II: the window measured, where it was a flat second.)"""
     if py == rs:
         return True, False
     if py[:2] != rs[:2]:
@@ -352,7 +440,7 @@ def same(py, rs):
         return False, False
     ra, rb = (a or {}).get("part_reading"), (b or {}).get("part_reading")
     if isinstance(ra, dict) and isinstance(rb, dict) and isinstance(ra.get("seconds"), (int, float)) \
-            and isinstance(rb.get("seconds"), (int, float)) and abs(ra["seconds"] - rb["seconds"]) <= 1:
+            and isinstance(rb.get("seconds"), (int, float)) and -0.1 <= rb["seconds"] - ra["seconds"] <= window + 0.1:
         ra["seconds"] = rb["seconds"]
         return a == b, True
     return False, False
@@ -408,14 +496,24 @@ async def seed(db, sid):
     keep(key(sid, "preread.json"), marker if r.random() < 0.7 else None)
     keep(key(sid, "wake.json"), moved(r.choice(WAKES), now) if r.random() < 0.5 else None)
     keep(key(sid, "preread-asked.json"), moved(r.choice(ASKED), now) if r.random() < 0.5 else None)
-    keep(f"sessions/{sid}/geometry_check/scout.json",
-         {"status": "done", "facts": r.choice(FACTS),
-          **({"proposal": proposal, "opus_stage": record if r.random() < 0.85 else r.choice(RECORDS)}
-             if r.random() < (0.9 if flow else 0.5) else {})} if r.random() < (0.9 if flow else 0.7) else None)
+    if r.random() < float(os.environ.get("DRAWN", "0.4")):  # a check the naming drew (drawn again to be read)
+        keep(f"sessions/{sid}/geometry_check/scout.json", drawn_check(record, now))
+    else:
+        keep(f"sessions/{sid}/geometry_check/scout.json",
+             {"status": "done", "facts": r.choice(FACTS),
+              **({"proposal": proposal, "opus_stage": record if r.random() < 0.85 else r.choice(RECORDS)}
+                 if r.random() < (0.9 if flow else 0.5) else {})} if r.random() < (0.9 if flow else 0.7) else None)
     keep(f"sessions/{sid}/geometry_check/confirmed.json",
          {"fea_mesh_as": r.choice(["shell", "mixed", "solid", None]),
-          **({"fea_mesh_as_picked": r.choice(["shell", "shell+solid", "solid", ""])} if r.random() < 0.5 else {})}
-         if r.random() < 0.5 else None)
+          **({"fea_mesh_as_picked": r.choice(["shell", "shell+solid", "solid", ""])} if r.random() < 0.5 else {}),
+          # (what an earlier confirmation said of the flow: taken onto a record from before it kept the analysis)
+          **(r.choice(SETTLE_WAS) if SETTLE_WAS and r.random() < 0.6 else {})}
+         if r.random() < 0.6 else None)
+    if r.random() < 0.05:  # a confirmation json.dump wrote with NaN, Infinity and a long int in it
+        put(f"sessions/{sid}/geometry_check/confirmed.json",
+            b'{"flow": "internal", "scale_to_m": NaN, "input_kind": "body-surface", "reference_length_typed": true, '
+            b'"reference_length_mm": Infinity, "openings": [{"id": 1, "role": "inlet", "diameter_mm": NaN, '
+            b'"width_mm": 123456789012345678901234567890, "centroid_mm": [0.0, 0.0, 50.0]}]}')
     newest = r.choice(["k1", "k2"])
     keep(key(sid, "owed.json"), {"key": newest, "since": now - r.choice([1, 30, 600, 7200]), "asked": [newest]}
          if r.random() < 0.6 else None)
@@ -433,7 +531,7 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
     bad, asked, seen, timed, tally = 0, 0, {}, 0, {}
-    repaired, rseen, rtally, saves, stally = 0, {}, {}, 0, {}
+    repaired, rseen, rtally, saves, stally, staged = 0, {}, {}, 0, {}, {}
     for rnd in range(int(os.environ.get("ROUNDS", "120"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 6 == 0 else [])
         for sid in sids:
@@ -448,10 +546,23 @@ async def main():
             kept = [key(canon, "front_card.json"), f"sessions/{canon}/geometry_check/opus_stage.json",
                     f"sessions/{canon}/geometry_check/scout.json"]
             before = [get(k) for k in kept]
+            t0 = time.time()
             py = await asyncio.to_thread(read_card, 18100, sid)
             for k, raw in zip(kept, before):
                 restore(k, raw)
+            fb = os.environ["FALLBACKS"]
+            lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
+            had = lines()
             rs = await asyncio.to_thread(read_card, 18200, sid)
+            window = time.time() - t0
+            who = "Rust" if lines() == had else "Python"
+            import re as _re
+            blank = lambda raw: raw if raw is None else _re.sub(rb'"written_at": -?[0-9][0-9.e+-]*', b'"written_at": *', raw)
+            took = b'"state": "withdrawn"' in (py[1] or b"") and b'"state": "withdrawn"' not in (kept_of(before[0]) or b"")
+            for what, changed in (("record settled", py[3][0] != before[1]), ("check drawn", py[3][1] != blank(before[2])),
+                                  ("card taken back", took)):
+                if changed:
+                    staged[f"{what}: {who} answered"] = staged.get(f"{what}: {who} answered", 0) + 1
             if py[1:] != rs[1:]:
                 bad += 1
                 if bad < 10:
@@ -461,7 +572,7 @@ async def main():
             py, rs = py[0], rs[0]
             asked += 1
             seen[py[0]] = seen.get(py[0], 0) + 1
-            ok, near = same(py, rs)
+            ok, near = same(py, rs, window)
             if py[0] == 200:
                 body = json.loads(py[2])
                 card, reading = body.get("card"), body.get("part_reading")
@@ -480,6 +591,7 @@ async def main():
             fk = key(canon, "front_card.json")
             before = [get(k) for k in kept]
             body, ctype = repair_body(canon)
+            t0 = time.time()
             py = await asyncio.to_thread(post_repair, 18100, sid, body, ctype)
             for k, raw in zip(kept, before):
                 restore(k, raw)
@@ -492,7 +604,7 @@ async def main():
                 rtally[k] = rtally.get(k, 0) + 1
             repaired += 1
             rseen[py[0][0]] = rseen.get(py[0][0], 0) + 1
-            ok = same(py[0], rs[0])[0] and py[1:] == rs[1:]
+            ok = same(py[0], rs[0], time.time() - t0)[0] and py[1:] == rs[1:]
             if py[2]:
                 rtally["taken and pushed"] = rtally.get("taken and pushed", 0) + 1
             if py[0][0] == 409:
@@ -507,6 +619,7 @@ async def main():
             body, ctype = save_body(canon)
             logged = [*kept, key(canon, "card_changes.json")]
             before = [get(k) for k in logged]
+            t0 = time.time()
             py = await asyncio.to_thread(post_save, 18100, sid, body, ctype)
             for k, raw in zip(logged, before):
                 restore(k, raw)
@@ -519,7 +632,7 @@ async def main():
                 why = f"{py[0][0]}: " + (str(detail.get("message"))[:40] if isinstance(detail, dict) else "body refused")
                 stally[why] = stally.get(why, 0) + 1
             saves += 1
-            if not (same(py[0], rs[0])[0] and py[1:] == rs[1:]):
+            if not (same(py[0], rs[0], time.time() - t0)[0] and py[1:] == rs[1:]):
                 bad += 1
                 if bad < 10:
                     print("SAVE DIFF", rnd, sid, body[:300], "\n  python", py, "\n  rust  ", rs)
@@ -537,6 +650,14 @@ async def main():
     rleft = [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/repair" in l]
     print(f"repairs asked {repaired}, statuses {rseen}, left to Python {len(rleft)}, {rtally}")
     print(f"saves asked {saves}: {stally}")
+    print(f"card reads that settled the record or drew the check (GEOMETRY={os.environ['GEOMETRY']}): {staged}")
+    for what in ("card view", "card write"):
+        why = {}
+        for line in open(os.path.join(os.path.dirname(fb), "cv-rust.log"), errors="replace"):
+            if f"{what}: left to Python" in line:
+                w = line.split(": ", 2)[-1].strip()[:70]
+                why[w] = why.get(w, 0) + 1
+        print(f"{what} handed to Python, why: {why}")
     return 1 if bad else 0
 
 

@@ -387,7 +387,7 @@ fn held_row(sid: &str, card: &Card) -> Result<Option<Value>, String> {
         return Ok(Some(row));
     }
     let part = card.part()?;
-    if turn_rs::port::equal(&part, row.get("part").unwrap_or(&Value::Null)) {
+    if super::same_json(&part, row.get("part").unwrap_or(&Value::Null)) {
         return Ok(Some(row));
     }
     let id = row.get("id").ok_or("KeyError: 'id'")?;
@@ -427,7 +427,7 @@ async fn before_claim(
     if !vocabulary_rs::port::truthy(&is) {
         return Ok(None);
     }
-    let lacks = missing(session, sid, row, owner, card).await;
+    let lacks = missing(session, sid, row, owner, card).await?;
     if vocabulary_rs::port::truthy(&lacks) {
         return Ok(Some(lacks));
     }
@@ -528,7 +528,7 @@ async fn pressed(
     // `_row(session)`: a waiting plan card holds the part as it is now. (Only in a race - the claim below comes out
     // otherwise than `foresee` read it - can this hold be written before the press goes to Python: Python's own `_row`
     // then finds the part held and writes nothing more, so the card and its one push are what Python alone leaves.)
-    let row = row_of(sid_text, card).await?;
+    let row = row_of(session, sid_text, card).await?;
     let row = (!row.is_null()).then_some(row);
     if let Some(why) = before_claim(sid_text, &row, asked, session, owner, card).await? {
         return refused(why).await;

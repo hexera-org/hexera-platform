@@ -45,12 +45,16 @@ Partly in Rust (the main cases still handed to Python):
   where its keep writes the conversation or dimensionality (a hand-over, a 2D case taken back); without a geometry
   service also the `_part_again` reopen and a route set whose bookkeeping queues the naming or reruns the check (under GS
   both are in Rust: units/check_bookkeeping.rs).
-- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: parts Opus does not own whose older-route card sync writes (put up / taken back),
-  card_part.settle_record, stage_inputs._stage restage, a Save of `part.*` rows.
+- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: an older card that takes its plan's commands first (`EC.plan_record`:
+  needs `cancel_restore::restore` exposed with `scene/scene.json`, and `card-form-edit-rs` exporting `with_commands`); the
+  older routes' sync putting a plan's card up (`intake_brief.build_brief`), or taking one back beside any study; a draw with
+  no geometry service; a Save of `part.*` rows. (Settle, restage and served_for_opus through the service `stage_of`/`draw`,
+  the withdraw, and the writes on parts no Opus path owns are in Rust: units/card_stage.rs, card_kept.rs.)
 - `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks on a Mid_ patch or a map Rust does not read, odd map, a kept
   route's change (change_reply.written's model call).
 - `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
-  served_for_opus would redraw, user openings (geometry_check.restage).
+  served_for_opus would redraw, a body pydantic refuses or converts, user openings with no geometry service. (Opus's
+  flow-part edits go through the service `user_openings` in Rust.)
 - `GET .../check/parts`: a reply owed to the last requirement (answer_owed -> plan_reply.say: card_now/card_read,
   next_run_plan, the plan card, the writer's model call), a count line owed after a chat note (card_sets_nothing /
   count_due: model_spec.view, card_read, model_plan, plan_talk.cost_line kept as a message), kept notes whose unread card
@@ -192,6 +196,8 @@ cad 143k) stays Python by ADR-001.
 - queue.rs's publish retries only io/timeout/dropped/refused errors (3 tries). kombu 5.4 over Redis retries any connection
   or channel error, a ResponseError such as READONLY or LOADING included, once after a reconnect; the comment at
   queue.rs:163 is wrong for kombu with Redis.
+- check_geometry_service.sh does not compare the service's `stage_of`, `draw` and `user_openings` with the in-process
+  call; they are covered end to end by check_card_view.sh and check_confirm.sh.
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and
   generated inputs placed in its inputs.jsonl, which auto mode refused an agent; queue.rs is proven by check_queue.sh and
   unit tests against Celery's own output instead.

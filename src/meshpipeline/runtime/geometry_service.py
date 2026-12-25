@@ -286,6 +286,40 @@ def _queue_naming(args: dict) -> bool:
                                 args.get("interpretation")))
 
 
+def _stage_of(args: dict) -> str:
+    """`card_part.stage_of` for a card the backend reads on Opus's part, when the part check would be drawn again to read
+    it (`stage_inputs._stage`: `geometry_check.restage`, else the preview drawn for Opus's part): the part as measured,
+    for the flow that is set, {} on any failure (never raises) - as the JSON text `card_part.part_of` makes of it
+    (`json.dumps(..., default=str)`), so a NaN or half of a surrogate pair in it reaches the backend as Python wrote it."""
+    import json
+
+    from meshpipeline.application import card_part
+
+    return json.dumps(card_part.stage_of(str(args["session_id"])), default=str)
+
+
+def _draw(args: dict) -> bool:
+    """`plan_record.draw` after the backend kept the plan's record (`card_part.settle_record`): the part check's proposal
+    drawn again with what is set (`geometry_check.restage`); False when nothing was drawn (never raises)."""
+    from meshpipeline.application import plan_record
+
+    return bool(plan_record.draw(str(args["session_id"])))
+
+
+def _user_openings(args: dict) -> dict:
+    """`api/v1/geometry.confirm_check`'s changes on Opus's flow part, for a confirm the backend checked and whose unit
+    it recorded: `stage_inputs.user_openings` with the edits as `OpeningEdit.model_dump(exclude_none=True)` gives them
+    and the form's scale (the plan's record kept, the stage drawn again). {"kept": true}, or {"not_kept": true} for
+    its RuntimeError (the route's 503); anything else it raises is the route's 500."""
+    from meshpipeline.engineer.ws_tools.stage_inputs import user_openings
+
+    try:
+        user_openings(str(args["session_id"]), list(args["edits"]), args.get("scale_to_m"))
+    except RuntimeError:
+        return {"not_kept": True}
+    return {"kept": True}
+
+
 async def _upload_check(args: dict, body: Path):
     """`api/v1/upload.upload_step_file`'s checks of the uploaded file, for a form the backend read and a session it
     opened: the bytes (the request's body, staged here under the format's staged name, as the route stages them)
@@ -359,7 +393,8 @@ FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_m
              "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines,
              "upload_evidence": _upload_evidence, "start_scout": _start_scout,
              "retry_decision": _retry_decision, "retry_scout": _retry_scout, "restart_naming": _restart_naming,
-             "run_again": _run_again, "queue_naming": _queue_naming}
+             "run_again": _run_again, "queue_naming": _queue_naming, "stage_of": _stage_of, "draw": _draw,
+             "user_openings": _user_openings}
 
 
 def _token() -> str:

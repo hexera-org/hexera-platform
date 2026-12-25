@@ -3,11 +3,17 @@
 //! owns (engineer-owner-rs over the session's columns with the plan record's analysis, its upload and the stage's stored
 //! choice) the card is read and drawn here (card-rules-rs, card-view-rs, card-part-rows-rs, fea-check-rs,
 //! engineer-owner-rs `missing_of`): a waiting plan card holds the part as it is now (`card_rule.hold_part`, written
-//! here), with the part's rows and the far field's defaults beside the plan's own. Python's, decided before counting
-//! from reads only: a part no Opus path owns whose older routes' card sync writes (put up, taken back; without a write
-//! its card is read here: `kept_part`, `kept_current`), a plan record from before it
-//! kept the analysis (`card_part.settle_record` writes it), a part whose check would be drawn again to be read
-//! (`stage_inputs._stage` restages), and a Save of the part's own rows (the unit, the plan record, Opus asked again).
+//! here), with the part's rows and the far field's defaults beside the plan's own. Agent II (2026-12-24): a plan record
+//! from before it kept the analysis is settled here (`card_part.settle_record`: card-settle-rs, card_stage.rs), and a
+//! check that would be drawn again - by that settle (`plan_record.draw`) or to read the part (`stage_inputs._stage`:
+//! `restage`, `served_for_opus`) - is drawn by the geometry service (`draw`, `stage_of`); every `_opus(session)` after
+//! `_row` reads the owner again once a settle moved the record. On a part no Opus path owns the card's reads and its
+//! writes (repair choice, Save) are answered here when the older routes' sync writes nothing or takes the card back
+//! (card_kept.rs). Python's, decided before counting from reads only: the older routes' sync putting a plan's card up
+//! (intake_brief.build_brief) or taking one back beside any study, a draw with no geometry service configured, an
+//! older card that takes its plan's commands first (`EC.plan_record`: the engineer record restored), and a Save of the
+//! part's own rows (the unit, the plan record, Opus asked again); after counting (the count given back) a sync or a
+//! draw that turned Python's since it was foreseen, or a geometry service that did not answer.
 
 use std::collections::HashMap;
 
@@ -27,6 +33,12 @@ use crate::stored_json;
 #[path = "card_press.rs"]
 pub(super) mod card_press;
 
+#[path = "card_stage.rs"]
+mod card_stage;
+
+#[path = "card_kept.rs"]
+mod card_kept;
+
 /// The session's row as the card reads it.
 pub(super) struct Session {
     /// `engineer_chat.session_fields`: the columns the ownership check reads.
@@ -39,6 +51,7 @@ pub(super) struct Session {
 }
 
 /// What the ownership check reads besides the session: its upload and the stage's stored choice.
+#[derive(Clone)]
 pub(super) struct Owner {
     pub(super) source: Option<Value>,
     pub(super) choice: String,
@@ -51,12 +64,32 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     if route.ends_with("/approve") || route.ends_with("/change") {
         return card_press::handle(route, params, req).await;
     }
-    if route.ends_with("/repair") {
-        return repair(params, req).await;
+    // run to the end even when the client goes away (Python's handler is not cancelled by a disconnect): a record
+    // settled is drawn, a card taken back or holding the part is pushed, a choice or a Save is kept and pushed
+    let route = route.to_owned();
+    let served = tokio::spawn(async move {
+        if route.ends_with("/repair") {
+            repair(params, req).await
+        } else if route.ends_with("/save") {
+            save(params, req).await
+        } else {
+            read(params, req).await
+        }
+    });
+    match served.await {
+        Ok(res) => res,
+        Err(e) => python_api::server_error("card_view", e),
     }
-    if route.ends_with("/save") {
-        return save(params, req).await;
-    }
+}
+
+/// Whether a step after counting turned out to be Python's (a draw with no geometry service or its answer, the older
+/// routes' sync putting a card up): the request is then handed over whole.
+fn python_now(e: &str) -> bool {
+    e == card_stage::UNDRAWN || e == card_kept::UNSYNCED
+}
+
+/// `GET /api/v1/chat/card/{session_id}`.
+async fn read(params: HashMap<String, String>, req: Request) -> Response {
     // the `uuid.UUID` path parameter, read as FastAPI reads it before the handler runs
     let params = match crate::validation::path_uuids(&params, &["session_id"]) {
         Ok(canonical) => canonical,
@@ -73,25 +106,35 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         return to_python(req).await;
     }
     let sid_text = sid.hyphenated().to_string();
-    let part = match opus_part(sid, &sid_text).await {
+    let part = match opus_part_with(sid, &sid_text, true).await {
         Ok(part) => part.map(|(session, owner, card)| (session, owner, Some(card))),
         // a part no Opus path owns whose card sync writes nothing is read here too (`kept_part`); else the older
         // routes' card sync writes first, and on Opus's part a record to settle or a check to draw again: Python's
-        Err(()) => match kept_part(sid, &sid_text).await {
-            Some(part) => Some(part),
-            None => return to_python(req).await,
+        Err(why) => match kept_part(sid, &sid_text).await {
+            Ok(part) => Some(part),
+            Err(kept_why) => {
+                let why = if why == NOT_OPUS { kept_why } else { why };
+                eprintln!("card view: left to Python - session={sid_text}: {why}");
+                return to_python(req).await;
+            }
         },
     };
     let counted = crate::rate_limit::plan(&req);
-    let headers = req.headers().clone();
+    // (a clone: on a hand-over, exactly the keys `enforce` incremented are given back)
+    let given_back = counted.clone();
+    let (method, uri, headers) = (
+        req.method().clone(),
+        req.uri().clone(),
+        req.headers().clone(),
+    );
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let p = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => unreachable_proxy(),
+    let (p, plan_count) = match auth::resolve_counted(&headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return res,
+        (Credential::Proxy, _) => (unreachable_proxy(), auth::PlanCount::default()),
     };
     let Some((session, owner, card)) = part else {
         return not_found();
@@ -103,7 +146,11 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     }
     let read = match &card {
         Some(card) => current(&session, &sid_text, &owner, card).await,
-        None => kept_current(&session, &sid_text, &owner).await,
+        // (`_row`: the older routes' sync first)
+        None => match card_kept::sync(&session, &sid_text).await {
+            Ok(()) => kept_current(&session, &sid_text, &owner).await,
+            Err(e) => Err(e),
+        },
     };
     let got = match read {
         Ok(card) => card_out(card, &sid_text).await,
@@ -111,6 +158,17 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     };
     match got {
         Ok(body) => respond(StatusCode::OK, &body),
+        // the part moved on since it was foreseen: drawing it again is Python's here (no geometry service), and
+        // Python counts the request again
+        Err(e) if python_now(&e) => {
+            eprintln!("card view: left to Python - session={sid_text}: {e} (after counting)");
+            auth::give_back(given_back, plan_count).await;
+            let mut again = Request::new(axum::body::Body::empty());
+            *again.method_mut() = method;
+            *again.uri_mut() = uri;
+            *again.headers_mut() = headers;
+            to_python(again).await
+        }
         Err(e) => python_api::server_error("card_view", e),
     }
 }
@@ -122,24 +180,31 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
 /// A part no Opus path owns, read before counting, when its card is read without writing (`kept_reads_only`, the clock
 /// read now and a few seconds on): the session and its owner (no Opus card: `kept_current` reads it after counting).
 /// (Added by agent V.)
-async fn kept_part(sid: uuid::Uuid, sid_text: &str) -> Option<(Session, Owner, Option<Card>)> {
+/// Err with why it is Python's.
+async fn kept_part(
+    sid: uuid::Uuid,
+    sid_text: &str,
+) -> Result<(Session, Owner, Option<Card>), String> {
     if !CARD_READ_HERE {
-        return None;
+        return Err("the card is not read here".into());
     }
-    let session = session_of(sid).await.ok()??;
-    let owner = owner_of(&session, sid_text).await.ok()?;
-    if owner.opus != Some(false)
-        || !kept_reads_only(&session, sid_text, KEPT_AHEAD_S)
-            .await
-            .ok()?
-    {
-        return None;
+    let session = session_of(sid)
+        .await?
+        .ok_or("the session went between two reads")?;
+    let owner = owner_of(&session, sid_text).await?;
+    if owner.opus != Some(false) {
+        return Err("whether Opus owns the part is not read here".into());
     }
-    if dates_out(sid).await? {
-        return None;
+    // (the older routes' sync: nothing, or the card taken back - card_kept; putting a plan's card up is Python's)
+    card_kept::foresee(&session, sid_text, KEPT_AHEAD_S).await?;
+    if dates_out(sid).await.ok_or("the dates were not read")? {
+        return Err("a date the ORM cannot hold".into());
     }
-    Some((session, owner, None))
+    Ok((session, owner, None))
 }
+
+/// Why `opus_part` hands over a part no Opus path owns (`kept_part` then says why it is Python's).
+const NOT_OPUS: &str = "a part no Opus path owns";
 
 /// How long after the foresight a kept part's card is read by the GET (counting and the scope read between).
 const KEPT_AHEAD_S: f64 = 5.0;
@@ -162,18 +227,34 @@ async fn dates_out(sid: uuid::Uuid) -> Option<bool> {
     .ok()
 }
 
-async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner, Card)>, ()> {
+/// Err with why the request is Python's (`NOT_OPUS` for a part no Opus path owns). The card as `card_of` reads it.
+async fn opus_part(
+    sid: uuid::Uuid,
+    sid_text: &str,
+) -> Result<Option<(Session, Owner, Card)>, String> {
+    opus_part_with(sid, sid_text, false).await
+}
+
+/// `opus_part`; `live`: the card as `card_live` reads it (a record settled and the part drawn after counting).
+async fn opus_part_with(
+    sid: uuid::Uuid,
+    sid_text: &str,
+    live: bool,
+) -> Result<Option<(Session, Owner, Card)>, String> {
     if !CARD_READ_HERE {
-        return Err(());
+        return Err("the card is not read here".into());
     }
-    let Some(session) = session_of(sid).await.map_err(|_| ())? else {
+    let Some(session) = session_of(sid).await? else {
         return Ok(None);
     };
-    let owner = owner_of(&session, sid_text).await.map_err(|_| ())?;
-    if owner.opus != Some(true) || dates_out(sid).await != Some(false) {
-        return Err(());
+    let owner = owner_of(&session, sid_text).await?;
+    if owner.opus != Some(true) {
+        return Err(NOT_OPUS.into());
     }
-    let card = card_of(&session, sid_text).await.map_err(|_| ())?;
+    if dates_out(sid).await != Some(false) {
+        return Err("a date the ORM cannot hold".into());
+    }
+    let card = card_reads(&session, sid_text, live).await?;
     Ok(Some((session, owner, card)))
 }
 
@@ -182,6 +263,13 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
 pub(super) struct Card {
     front: Value,
     part: Option<Value>,
+    /// Read by `card_live`: the record is settled and the part read when the card is (card_stage), not before counting.
+    live: bool,
+    /// A part no Opus path owns (`kept_part`): the older routes' sync runs when the card is read (card_kept).
+    kept: bool,
+    /// `engineer_chat.owns` read again once `_row` settled the plan's record here (the analysis it reads first moved):
+    /// what every `_opus(session)` after `_row` answers. None while nothing was settled.
+    opus_after: std::sync::Mutex<Option<Option<bool>>>,
 }
 
 /// A stored JSON object as Python's `json.loads(store.get_bytes(key))` reads it.
@@ -206,6 +294,34 @@ async fn stored(key: &str) -> Result<Stored, String> {
                 _ => Err(format!("{key}: a record only Python reads")),
             },
         },
+    }
+}
+
+/// Python's `==` on two documents `json.loads` made (the card's part, a plan record): as `turn_rs::port::equal`, but a
+/// NaN inside them equals a NaN - `json.loads` gives every NaN as the one shared `float('nan')`, and a container's
+/// `==` takes an object as equal to itself.
+pub(super) fn same_json(a: &Value, b: &Value) -> bool {
+    let nan = |v: &Value| {
+        matches!(
+            stored_json::marked(v),
+            Some(stored_json::Marked::NonFinite("NaN"))
+        )
+    };
+    if nan(a) && nan(b) {
+        return true;
+    }
+    match (a, b) {
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(v, w)| same_json(v, w))
+        }
+        (Value::Object(x), Value::Object(y))
+            if stored_json::marked(a).is_none() && stored_json::marked(b).is_none() =>
+        {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(k, v)| y.get(k).is_some_and(|w| same_json(v, w)))
+        }
+        _ => turn_rs::port::equal(a, b),
     }
 }
 
@@ -312,7 +428,7 @@ async fn part_of(session: &Session, sid: &str, opus: &Option<Value>) -> Result<V
             };
             if let Some(drawn) = drawn {
                 let kept = check.get("opus_stage").cloned().unwrap_or_default();
-                if drawn != json!(flow) || !turn_rs::port::equal(&kept, &record) {
+                if drawn != json!(flow) || !same_json(&kept, &record) {
                     return Err(
                         "the part check would be drawn again (geometry_check.restage)".into(),
                     );
@@ -354,11 +470,11 @@ const STAGE: [&str; 15] = [
     "perforated_answer",
 ];
 
-/// What reading the card reads before counting: Err when it would write what is not written here - the plan's record
-/// settled (`card_part.settle_record`), or the part check drawn again to read the part a card holds (`part_of`).
-pub(super) async fn card_of(session: &Session, sid: &str) -> Result<Card, String> {
-    // a record any of these routes reads that only Python's `json.loads` reads (the check behind the part's size and
-    // the repair hint, the card in front, the reading's marker and wake): Python's, before anything is counted
+/// The records any of these routes reads (the check behind the part's size and the repair hint, the card in front,
+/// the reading's marker and wake, the plan; and Opus's turn as the card reads it: the newest message's pointer, its
+/// slot, its "nobody typed it" slot): Err for one only Python's `json.loads` reads (Python's, before anything is
+/// counted).
+pub(super) async fn records_read(sid: &str) -> Result<(), String> {
     for name in [
         "geometry_check/scout.json",
         "engineer/front_card.json",
@@ -369,7 +485,6 @@ pub(super) async fn card_of(session: &Session, sid: &str) -> Result<Card, String
     ] {
         stored(&format!("sessions/{sid}/{name}")).await?;
     }
-    // (and Opus's turn as the card reads it: the newest message's pointer, its slot, its "nobody typed it" slot)
     if let Stored::Got(pointer) = stored(&format!("sessions/{sid}/engineer/owed.json")).await? {
         let newest = pointer
             .get("key")
@@ -384,8 +499,26 @@ pub(super) async fn card_of(session: &Session, sid: &str) -> Result<Card, String
             }
         }
     }
+    Ok(())
+}
+
+/// What reading the card reads before counting: Err when it would write what is not written here - the plan's record
+/// settled (`card_part.settle_record`), or the part check drawn again to read the part a card holds (`part_of`).
+pub(super) async fn card_of(session: &Session, sid: &str) -> Result<Card, String> {
+    card_reads(session, sid, false).await
+}
+
+/// `card_of` for this route's own reads (the card, its repair choice, its Save): the plan's record settled and the
+/// part check drawn again are taken here too (card_stage), the drawing through the geometry service; Err only when
+/// one would draw and no geometry service is configured, or for what `card_of` refuses besides.
+pub(super) async fn card_live(session: &Session, sid: &str) -> Result<Card, String> {
+    card_reads(session, sid, true).await
+}
+
+async fn card_reads(session: &Session, sid: &str, live: bool) -> Result<Card, String> {
+    records_read(sid).await?;
     let opus = opus_stage(sid).await?;
-    if settles(session, opus.as_ref().unwrap_or(&json!({}))) {
+    if !live && settles(session, opus.as_ref().unwrap_or(&json!({}))) {
         return Err("the plan's record is settled first (card_part.settle_record)".into());
     }
     let front = front(sid).await?;
@@ -397,39 +530,89 @@ pub(super) async fn card_of(session: &Session, sid: &str) -> Result<Card, String
     {
         return Err("an older card takes its plan's commands first (card_press._row)".into());
     }
-    let part = part_of(session, sid, &opus).await;
     let kind = front.get("kind").and_then(Value::as_str);
     // (a waiting plan card holds the part as it is now; any other card reads it for what it lacks)
     let needed = !front.is_null()
         && (kind != Some("plan") || front.get("state").and_then(Value::as_str) == Some("waiting"));
+    if live {
+        card_stage::foresee(session, sid, needed).await?;
+        return Ok(Card {
+            front,
+            part: None,
+            live: true,
+            kept: false,
+            opus_after: Default::default(),
+        });
+    }
+    let part = part_of(session, sid, &opus).await;
     if needed && let Err(e) = &part {
         return Err(e.clone());
     }
     Ok(Card {
         front,
         part: part.ok(),
+        live: false,
+        kept: false,
+        opus_after: Default::default(),
     })
 }
 
 impl Card {
+    /// The owner as `_opus(session)` reads it after `_row`.
+    fn owner_now(&self, owner: &Owner) -> Owner {
+        let mut now = owner.clone();
+        if let Ok(after) = self.opus_after.lock()
+            && let Some(opus) = *after
+        {
+            now.opus = opus;
+        }
+        now
+    }
+
     fn part(&self) -> Result<Value, String> {
         self.part
             .clone()
             .ok_or_else(|| "the part was not read before counting".into())
     }
+
+    /// `card_part.part_of` where the card reads it: read before counting, or (`live`) now, drawn where it would be.
+    async fn part_now(&self, session: &Session, sid: &str) -> Result<Value, String> {
+        if self.live {
+            card_stage::part_of(session, sid).await
+        } else {
+            self.part()
+        }
+    }
 }
 
-/// `card_press._row` on Opus's part (its record settled already, `card_of`): the card in front; a waiting plan card
-/// whose part moved on under it holds the part as it is now, at its next revision (`card_rule.hold_part`).
-async fn row_of(sid: &str, card: &Card) -> Result<Value, String> {
+/// `card_press._row` on Opus's part: the plan's record settled (on a `card_of` card it needed none), the card in
+/// front; a waiting plan card whose part moved on under it holds the part as it is now, at its next revision
+/// (`card_rule.hold_part`).
+async fn row_of(session: &Session, sid: &str, card: &Card) -> Result<Value, String> {
+    if card.kept {
+        // (a part no Opus path owns: `sync_plan`, then the card in front as it is)
+        card_kept::sync(session, sid).await?;
+        return front(sid).await;
+    }
+    if card.live && card_stage::settle(session, sid).await? {
+        // (`_row` stays on Opus's path; every `_opus(session)` after it reads the record's analysis again)
+        let id = uuid::Uuid::parse_str(sid).map_err(|e| e.to_string())?;
+        let again = session_of(id)
+            .await?
+            .ok_or("the session went between two reads")?;
+        let opus = owner_of(&again, sid).await?.opus;
+        if let Ok(mut after) = card.opus_after.lock() {
+            *after = Some(opus);
+        }
+    }
     let row = front(sid).await?;
     let waiting = row.get("kind").and_then(Value::as_str) == Some("plan")
         && row.get("state").and_then(Value::as_str) == Some("waiting");
     if !waiting {
         return Ok(row);
     }
-    let part = card.part()?;
-    if turn_rs::port::equal(&part, row.get("part").unwrap_or(&Value::Null)) {
+    let part = card.part_now(session, sid).await?;
+    if same_json(&part, row.get("part").unwrap_or(&Value::Null)) {
         return Ok(row);
     }
     let id = row.get("id").ok_or("KeyError: 'id'")?;
@@ -525,6 +708,9 @@ pub(super) async fn session_of(sid: uuid::Uuid) -> Result<Option<Session>, Strin
                 .ok_or_else(|| format!("{name}: not JSON as stored")),
         }
     };
+    // (the plan's record, whose analysis the ownership check reads first: one only Python's `json.loads` reads - a key
+    // holding half of a surrogate pair - is Python's, never taken for no record)
+    opus_stage(&sid.hyphenated().to_string()).await?;
     let fields = json!({
         "id": sid.hyphenated().to_string(),
         "job_id": job_id.map(|j| j.hyphenated().to_string()),
@@ -799,36 +985,38 @@ async fn bound_unit(session: &Session, id: uuid::Uuid) -> Option<(String, Value)
     }
 }
 
-/// `card_press.missing`: the one thing the card still lacks, "" when nothing (or when a fact cannot be read).
+/// `card_press.missing`: the one thing the card still lacks, "" when nothing (or when a fact cannot be read). Err only
+/// with `card_stage::UNDRAWN` (a live card whose part would be drawn, with no geometry service: Python's).
 async fn missing(
     session: &Session,
     sid: &str,
     row: &Option<Value>,
     owner: &Owner,
     card: &Card,
-) -> Value {
+) -> Result<Value, String> {
     let mut facts = Map::new();
     loop {
         let got = match card_view_rs::port::missing_of(row.clone(), Value::Object(facts.clone())) {
             Ok(got) => got,
             Err(e) => {
                 eprintln!("card press: what the card lacks was not read - session={sid}: {e}");
-                return json!("");
+                return Ok(json!(""));
             }
         };
         if let Some(say) = got.get("say") {
-            return say.clone();
+            return Ok(say.clone());
         }
         let Some(name) = got.get("read").and_then(Value::as_str).map(str::to_owned) else {
-            return json!("");
+            return Ok(json!(""));
         };
         match fact(&name, session, sid, row, owner, card).await {
             Ok(f) => {
                 facts.insert(name, f);
             }
+            Err(e) if e == card_stage::UNDRAWN => return Err(e),
             Err(e) => {
                 eprintln!("card press: what the card lacks was not read - session={sid}: {e}");
-                return json!("");
+                return Ok(json!(""));
             }
         }
     }
@@ -861,7 +1049,7 @@ async fn fact(
             let plan = kind == json!("plan");
             // (a study builds the part as it is set now)
             let part = if !plan && owner.opus == Some(true) {
-                card.part()?
+                card.part_now(session, sid).await?
             } else {
                 row.get("part").cloned().unwrap_or_default()
             };
@@ -970,19 +1158,31 @@ pub(super) async fn current(
     owner: &Owner,
     card: &Card,
 ) -> Result<Value, String> {
-    let row = row_of(sid, card).await?;
+    let row = row_of(session, sid, card).await?;
     let row = (!row.is_null()).then_some(row);
+    // (`_opus(session)` from here on: the owner read again when `_row` settled the record)
+    let owner = &card.owner_now(owner);
+    let opus = owner.opus == Some(true);
     let hint = match &row {
         Some(_) => repair_hint(sid).await,
         None => json!({ "$tuple": [false, ""] }),
     };
-    let lacks = missing(session, sid, &row, owner, card).await;
+    let lacks = missing(session, sid, &row, owner, card).await?;
+    let mut extra = json!([]);
     let mut live = json!([]);
     let mut due = json!({ "$tuple": ["", ""] });
     if let Some(r) = &row
         && r.get("kind") == Some(&json!("plan"))
     {
-        let rows = live_rows(session, r)?;
+        if !opus {
+            // (Opus's card holds what it took from the words; notes left on the session are an older route's)
+            extra = said_rows(session, sid, r.get("rows").cloned().unwrap_or(Value::Null)).await;
+        }
+        let rows = if opus {
+            live_rows(session, r)?
+        } else {
+            Vec::new()
+        };
         if !rows.is_empty() {
             let form = r.get("form").cloned().ok_or("KeyError: 'form'")?;
             let shown = card_form_edit_rs::port::with_live(form, json!(rows))?;
@@ -990,13 +1190,14 @@ pub(super) async fn current(
             live = json!(rows);
         }
     }
-    // (Opus's part: `note` is `_note`'s, `changeable` is `CR.can_change(row) and not _run_going`)
-    let note = json!(note_of(sid, &row).await?);
-    let changeable = vocabulary_rs::port::truthy(&card_rules_rs::port::can_change(row.clone())?)
+    // (`note` is `_note`'s on Opus's part, `changeable` is `opus and CR.can_change(row) and not _run_going`)
+    let note = json!(if opus { note_of(sid, &row).await? } else { "" });
+    let changeable = opus
+        && vocabulary_rs::port::truthy(&card_rules_rs::port::can_change(row.clone())?)
         && !run_going(session.job_id).await?;
     Ok(stored_json::from_port(card_view_rs::port::live_card(
         row,
-        json!([]),
+        extra,
         Some(lacks),
         Some(hint),
         Some(live),
@@ -1033,30 +1234,7 @@ pub(super) async fn kept_reads_only(
     sid: &str,
     ahead: f64,
 ) -> Result<bool, String> {
-    for name in [
-        "geometry_check/scout.json",
-        "engineer/front_card.json",
-        "engineer/preread.json",
-        "engineer/wake.json",
-        "engineer/preread-asked.json",
-        "engineer/plan.json",
-    ] {
-        stored(&format!("sessions/{sid}/{name}")).await?;
-    }
-    if let Stored::Got(pointer) = stored(&format!("sessions/{sid}/engineer/owed.json")).await? {
-        let newest = pointer
-            .get("key")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        if !newest.is_empty() {
-            for name in [
-                format!("reply/{newest}.json"),
-                format!("extras/unasked-{newest}.json"),
-            ] {
-                stored(&format!("sessions/{sid}/engineer/{name}")).await?;
-            }
-        }
-    }
+    records_read(sid).await?;
     // `a = (getattr(session, "intake_gate", None) or {}).get("approval") or {}` (a gate that is no dict raises there)
     let gate = &session.fields["intake_gate"];
     let a = if !vocabulary_rs::port::truthy(gate) {
@@ -1112,8 +1290,11 @@ pub(super) async fn kept_current(
     let card = Card {
         front: row.clone().unwrap_or(Value::Null),
         part: None,
+        live: false,
+        kept: false,
+        opus_after: Default::default(),
     };
-    let lacks = missing(session, sid, &row, owner, &card).await;
+    let lacks = missing(session, sid, &row, owner, &card).await?;
     let mut extra = json!([]);
     if let Some(r) = &row
         && r.get("kind") == Some(&json!("plan"))
@@ -1263,7 +1444,7 @@ async fn write_prelude<T>(
     req: Request,
     read: impl FnOnce(Option<&str>, &[u8]) -> Option<T>,
     python_writes: impl FnOnce(&T, &Value) -> bool,
-) -> Result<(uuid::Uuid, String, T, Session, Owner, Card), Response> {
+) -> Result<(uuid::Uuid, String, T, Session, Owner, Card, Kit), Response> {
     let canonical = crate::validation::path_uuids(&params, &["session_id"]).ok();
     let Some(sid) = canonical
         .as_ref()
@@ -1292,33 +1473,118 @@ async fn write_prelude<T>(
         return Err(to_python(req).await);
     }
     let sid_text = sid.hyphenated().to_string();
-    let Ok(part) = opus_part(sid, &sid_text).await else {
-        return Err(to_python(req).await);
+    let part = match opus_part_with(sid, &sid_text, true).await {
+        Ok(part) => part,
+        // (a part no Opus path owns: its card as the GET reads it, the older routes' sync foreseen)
+        Err(why) if why == NOT_OPUS => {
+            let kept = match kept_part(sid, &sid_text).await {
+                Ok((session, owner, _)) => {
+                    front(&sid_text).await.map(|front| (session, owner, front))
+                }
+                Err(e) => Err(e),
+            };
+            match kept {
+                Ok((session, owner, front)) => Some((
+                    session,
+                    owner,
+                    Card {
+                        front,
+                        part: None,
+                        live: false,
+                        kept: true,
+                        opus_after: Default::default(),
+                    },
+                )),
+                Err(why) => {
+                    eprintln!("card write: left to Python - session={sid_text}: {why}");
+                    return Err(to_python(req).await);
+                }
+            }
+        }
+        Err(why) => {
+            eprintln!("card write: left to Python - session={sid_text}: {why}");
+            return Err(to_python(req).await);
+        }
     };
     // (a write whose own path Rust does not take, decided from the card in front)
     if let Some((_, _, card)) = &part
         && python_writes(&asked, &card.front)
     {
+        eprintln!("card write: left to Python - session={sid_text}: a Save of the part's own rows");
         return Err(to_python(req).await);
     }
     let counted = crate::rate_limit::plan(&req);
-    let headers = req.headers().clone();
-    drop(req);
+    let given_back = counted.clone();
+    let (parts, body) = req.into_parts();
+    let bytes = axum::body::to_bytes(body, usize::MAX)
+        .await
+        .unwrap_or_default();
+    let headers = parts.headers.clone();
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return Err(limited);
     }
-    let p = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return Err(res),
-        Credential::Proxy => unreachable_proxy(),
+    let (p, plan_count) = match auth::resolve_counted(&headers).await {
+        (Credential::Resolved(p), plan_count) => (p, plan_count),
+        (Credential::Refused(res), _) => return Err(res),
+        (Credential::Proxy, _) => (unreachable_proxy(), auth::PlanCount::default()),
     };
     let Some((session, owner, card)) = part else {
         return Err(not_found());
     };
+    let kit = Kit {
+        given_back,
+        plan_count,
+        parts,
+        bytes,
+    };
     match owned(&p, sid).await {
-        Ok(true) => Ok((sid, sid_text, asked, session, owner, card)),
+        Ok(true) => Ok((sid, sid_text, asked, session, owner, card, kit)),
         Ok(false) => Err(not_found()),
         Err(e) => Err(python_api::server_error("card_view", e)),
+    }
+}
+
+/// What a card write keeps to hand its request to Python after counting (the count given back), before it writes.
+struct Kit {
+    given_back: Option<crate::rate_limit::Plan>,
+    plan_count: auth::PlanCount,
+    parts: axum::http::request::Parts,
+    bytes: axum::body::Bytes,
+}
+
+/// The prefix of a write's error when the step before its own write moved on since it was foreseen (the older routes'
+/// sync, a draw with no geometry service): Python's, nothing written yet.
+const BEFORE_WRITING: &str = "left to Python before writing: ";
+
+/// `row_of` before a write's own: a step that is Python's now is said as such (`BEFORE_WRITING`).
+async fn row_before_writing(session: &Session, sid: &str, card: &Card) -> Result<Value, String> {
+    row_of(session, sid, card).await.map_err(before_writing)
+}
+
+/// A step's error where nothing of the write's own was written yet: `BEFORE_WRITING` when it is Python's now.
+fn before_writing(e: String) -> String {
+    if python_now(&e) {
+        format!("{BEFORE_WRITING}{e}")
+    } else {
+        e
+    }
+}
+
+impl Kit {
+    /// The write's answer, or its request handed to Python when the step before its write moved on.
+    async fn answer(self, sid: &str, got: Result<(StatusCode, Value), String>) -> Response {
+        match got {
+            Err(e) if e.starts_with(BEFORE_WRITING) => {
+                eprintln!("card write: left to Python - session={sid}: {e} (after counting)");
+                auth::give_back(self.given_back, self.plan_count).await;
+                to_python(Request::from_parts(
+                    self.parts,
+                    axum::body::Body::from(self.bytes),
+                ))
+                .await
+            }
+            got => answered(got),
+        }
     }
 }
 
@@ -1343,8 +1609,16 @@ fn answered(got: Result<(StatusCode, Value), String>) -> Response {
 /// reason and the card as it is now when it was not taken.
 async fn repair(params: HashMap<String, String>, req: Request) -> Response {
     match write_prelude(params, req, repair_in, |_, _| false).await {
-        Ok((sid, sid_text, (card_id, revision, choice), _, _, card)) => {
-            answered(chosen(sid, &sid_text, &card_id, revision, &choice, &card).await)
+        Ok((sid, sid_text, (card_id, revision, choice), session, _, card, kit)) => {
+            let got = chosen(
+                sid,
+                &sid_text,
+                (&card_id, revision, &choice),
+                &session,
+                &card,
+            )
+            .await;
+            kit.answer(&sid_text, got).await
         }
         Err(res) => res,
     }
@@ -1355,13 +1629,12 @@ async fn repair(params: HashMap<String, String>, req: Request) -> Response {
 async fn chosen(
     sid: uuid::Uuid,
     sid_text: &str,
-    card_id: &str,
-    revision: i64,
-    choice: &str,
+    (card_id, revision, choice): (&str, i64, &str),
+    session: &Session,
     card: &Card,
 ) -> Result<(StatusCode, Value), String> {
     // `_row(session)` first: a waiting plan card holds the part as it is now
-    row_of(sid_text, card).await?;
+    row_before_writing(session, sid_text, card).await?;
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
     // `msg.under_session_lock`: `SessionRepository.get_for_update`, the step, the commit
@@ -1374,7 +1647,11 @@ async fn chosen(
     .map_err(|e| e.to_string())?;
     let (got, row) = set_repair(sid_text, card_id, revision, choice).await?;
     tx.commit().await.map_err(|e| e.to_string())?;
-    let card = card_now(sid, sid_text).await?;
+    // (a refusal kept nothing: a card read that is Python's now hands the request over)
+    let card = match card_now(sid, sid_text).await {
+        Err(e) if got != card_rules_rs::port::OK => return Err(before_writing(e)),
+        got => got?,
+    };
     if got == card_rules_rs::port::OK {
         return Ok((StatusCode::OK, card_out(card, sid_text).await?));
     }
@@ -1454,7 +1731,7 @@ async fn set_repair(
 
 /// `CardRule.push_changed`: the page watching this part is told its card changed (`chat_push.publish_event` of
 /// `changed_push`, on the conversation's channel). Never fails: the page reads the card with every answer.
-async fn push_changed(sid: &str) {
+pub(super) async fn push_changed(sid: &str) {
     let row = match front(sid).await {
         Ok(row) if !row.is_null() => row,
         Ok(_) => json!({}),
@@ -1533,8 +1810,8 @@ async fn save(params: HashMap<String, String>, req: Request) -> Response {
         }
     }
     match write_prelude(params, req, save_in, part_saved).await {
-        Ok((sid, sid_text, (card_id, revision, ops), session, owner, card)) => answered(
-            saved(
+        Ok((sid, sid_text, (card_id, revision, ops), session, owner, card, kit)) => {
+            let got = saved(
                 sid,
                 &sid_text,
                 &card_id,
@@ -1542,8 +1819,9 @@ async fn save(params: HashMap<String, String>, req: Request) -> Response {
                 ops,
                 (&session, &owner, &card),
             )
-            .await,
-        ),
+            .await;
+            kit.answer(&sid_text, got).await
+        }
         Err(res) => res,
     }
 }
@@ -1567,7 +1845,12 @@ async fn card_now(sid: uuid::Uuid, sid_text: &str) -> Result<Value, String> {
     match session_of(sid).await? {
         Some(session) => {
             let owner = owner_of(&session, sid_text).await?;
-            let card = card_of(&session, sid_text).await?;
+            if owner.opus == Some(false) {
+                // (the older routes' sync, then the card as the GET reads it on such a part)
+                card_kept::sync(&session, sid_text).await?;
+                return kept_current(&session, sid_text, &owner).await;
+            }
+            let card = card_live(&session, sid_text).await?;
             current(&session, sid_text, &owner, &card).await
         }
         None => Ok(Value::Null),
@@ -1583,8 +1866,9 @@ async fn saved(
     ops: Value,
     (session, owner, card): (&Session, &Owner, &Card),
 ) -> Result<(StatusCode, Value), String> {
+    // (every refusal keeps nothing: a card read that is Python's now hands the request over)
     let refused = |why: Value, rows: Option<Value>| async move {
-        let card = card_now(sid, sid_text).await?;
+        let card = card_now(sid, sid_text).await.map_err(before_writing)?;
         Ok::<_, String>(match rows {
             Some(rows) if vocabulary_rs::port::truthy(&rows) => (
                 StatusCode::UNPROCESSABLE_ENTITY,
@@ -1597,7 +1881,9 @@ async fn saved(
         })
     };
     // `_row(session)`: a waiting plan card holds the part as it is now
-    let row = row_of(sid_text, card).await?;
+    let row = row_before_writing(session, sid_text, card).await?;
+    // (`_opus(session)` after `_row`: read again when it settled the record)
+    let owner = &card.owner_now(owner);
     if !row.is_null()
         && vocabulary_rs::port::truthy(&card_view_rs::port::_is(
             Some(row.clone()),
@@ -1614,7 +1900,8 @@ async fn saved(
             return refused(json!(card_view_rs::port::SAVE_WHILE_OPUS), None).await;
         }
     }
-    let live = if row.is_null() {
+    // (`_live_rows`: on Opus's plan card only)
+    let live = if row.is_null() || owner.opus != Some(true) {
         Vec::new()
     } else {
         live_rows(session, &row)?

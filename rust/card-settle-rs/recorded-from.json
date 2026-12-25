@@ -1,0 +1,90 @@
+{
+  "unit": "src/meshpipeline/application/card_settle.py",
+  "files": 16,
+  "fingerprint": "2d4bf9302e774c33",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/card_settle.py": "9c772d73220113ac9dc0df5085db0f006692218b8a1869c56d62e4abaf727d3c",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/application/plan_record.py": "34ccdfb269eabd11ca355c69b8f2bcbcc4b13298842adffcf98cd087835c4db4",
+    "src/meshpipeline/application/purpose_map.py": "4ba68d1ea0b25158fa841889ab23f4460d748e48f7574e99a6b54625f7cce611",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3",
+    "src/meshpipeline/contracts/fix_spot.py": "e57e52e86cc1c5c5221c79782250baae9754ccd1d3ec6b8809ada75a7c302076",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/acceptance.py": "7acfaf978820f1fc813256a9b6cbbc6a07ff10f40250a4a0e68b174bfa4a85c0",
+    "src/meshpipeline/engineer/controls.py": "f0c03b9c347e39065b3109d928bf3a791d508e0892ad3dfeb2893a6dccd9dce5",
+    "src/meshpipeline/engineer/tools.py": "8e17847e36c06a638f59f174376a3bebc78e216c9853ed4bb5df2180d671ef18",
+    "src/meshpipeline/engineer/ws_registry.py": "87cf6a53794bbfc49d3503a7275d81c35704eb8f8b2f77241888cc005bce4511",
+    "src/meshpipeline/engineer/ws_tools/__init__.py": "aaccda3653b55b0c9c98dbc56319af3fddbefdeb9d06d8562c1929f395883086",
+    "src/meshpipeline/engineer/ws_tools/stage_inputs.py": "900665fdfe8896008736ec2e89e55c7c186f22429e0397eacf8b1a758f77d42f"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1703,
+  "cases_hash": "bf3b0b453902271e",
+  "coverage": {
+    "lines": 44,
+    "reached": 44,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/card_settle.py",
+        "lines": 44,
+        "reached": 44,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 1703,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/mesh_as_table.py",
+    "src/meshpipeline/application/plan_record.py",
+    "src/meshpipeline/application/purpose_map.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/element_words.py",
+    "src/meshpipeline/contracts/fix_spot.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/acceptance.py",
+    "src/meshpipeline/engineer/controls.py",
+    "src/meshpipeline/engineer/tools.py",
+    "src/meshpipeline/engineer/ws_registry.py",
+    "src/meshpipeline/engineer/ws_tools/__init__.py",
+    "src/meshpipeline/engineer/ws_tools/stage_inputs.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/card-settle-rs",
+      "--messages",
+      "--inputs",
+      "rust/card-settle-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

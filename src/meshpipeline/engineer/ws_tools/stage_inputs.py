@@ -26,6 +26,12 @@ import math
 import time
 from typing import Any
 
+from meshpipeline.application.card_settle import (  # noqa: F401 - moved there; every caller reads them here
+    _GEOMETRY,
+    _across,
+    _positive,
+    place_of,
+)
 from meshpipeline.engineer import ws_registry as REG
 from meshpipeline.engineer.tools import _tool
 
@@ -53,14 +59,6 @@ USERS_OWN = ("the user {what} on the part themselves: it stands until their own 
 TOLD_KEPT = 40
 #: the most holes said in a turn's facts (the rest are counted)
 HOLES_SAID = 30
-
-
-def _positive(v: Any) -> float | None:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) and x > 0 else None
 
 
 # ----------------------------------------------------------------------------------------- applied to the proposal
@@ -124,24 +122,8 @@ def apply(proposal: dict[str, Any], opus: dict[str, Any] | None, scale: Any = No
     return proposal
 
 
-#: what an opening is, kept with the role it was given: a check drawn again (another unit, another reading) finds it by
-#: its place, and never loses it
-_GEOMETRY = ("shape", "kind", "centroid_mm", "normal", "diameter_mm", "width_mm", "height_mm", "inner_diameter_mm",
-             "flow_area_mm2")
-
-
 #: how large it is
 _SIZES = ("diameter_mm", "width_mm", "height_mm", "inner_diameter_mm")
-
-
-def place_of(o: dict[str, Any], scale_to_m: Any) -> dict[str, Any]:
-    """An opening's measured geometry with the scale its millimetres were read in."""
-    return {**{k: copy.deepcopy(o[k]) for k in _GEOMETRY if o.get(k) is not None}, "scale_to_m": _positive(scale_to_m),
-            "across_mm": o.get("across_mm") or _across(o)}
-
-
-def _across(o: dict[str, Any]) -> float:
-    return max(float(o.get(k) or 0) for k in ("diameter_mm", "width_mm", "height_mm"))
 
 
 def _same_place(a: dict[str, Any], b: dict[str, Any]) -> bool:

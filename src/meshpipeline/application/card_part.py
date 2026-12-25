@@ -52,6 +52,7 @@ from meshpipeline.application.card_run import (  # noqa: F401 - moved there; eve
     patches_of,
     run_of_at,
 )
+from meshpipeline.application.card_settle import settled_record  # (settle_record's record, moved there)
 
 logger = logging.getLogger(__name__)
 
@@ -102,36 +103,18 @@ def settle_record(session: Any) -> None:
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import geometry_check as GC
     from meshpipeline.application import plan_record as PLAN
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.engineer.ws_tools import stage_inputs as SI
     sid = str(session.id)
     try:
         record = PLAN.read(sid)
         if record.get("analysis"):
             return
         _kind, reading = EC.route_read(session)
-        to = PLAN.analysis(record) or {pm.ROUTE_FEA: PLAN.FEA, pm.ROUTE_FLOW: PLAN.OF_FLOW.get(reading.topology, "")}.get(
-            reading.route, "") or next((a for a, p in PLAN.RUN_PURPOSE.items()
-                                        if p == str(getattr(session, "purpose", "") or "")), "")
-        if not to:
+        # (the record settled: application/card_settle, text moved there)
+        settled = settled_record(record, reading.route, reading.topology, getattr(session, "purpose", ""),
+                                 _confirmed(sid))
+        if settled is None:
             return
-        inputs = dict(record.get(SI.INPUTS) or {})
-        was = _confirmed(sid)
-        if was.get("flow") and was["flow"] == PLAN.ANALYSES[to][1]:
-            scale = was.get("scale_to_m")
-            edits = {str(k): dict(v) for k, v in (inputs.get("openings") or {}).items() if isinstance(v, dict)}
-            for o in was.get("openings") or []:
-                if isinstance(o, dict) and o.get("id") is not None and o.get("role") in SI.ROLES:
-                    edits[str(o["id"])] = {**edits.get(str(o["id"]), {}), "role": o["role"], "at": SI.place_of(o, scale),
-                                           **({"name": str(o["name"])[:40]} if o.get("name") else {})}
-            if edits and to == PLAN.INTERNAL:
-                inputs["openings"] = edits
-            if was.get("input_kind"):
-                inputs.setdefault("input_kind", was["input_kind"])
-            if was.get("reference_length_typed") and _positive(was.get("reference_length_mm")):
-                inputs.setdefault("reference_length_mm", _positive(was["reference_length_mm"]))
-        if GC.keep_opus_stage(sid, {**record, "analysis": to, "flow": PLAN.ANALYSES[to][1],
-                                    **({SI.INPUTS: inputs} if inputs else {})}):
+        if GC.keep_opus_stage(sid, settled):
             PLAN.draw(sid)
     except Exception:  # noqa: BLE001 - the next read of the card does it
         logger.warning("card part: the part's record was not settled - session=%s", sid, exc_info=True)

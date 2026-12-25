@@ -69,7 +69,10 @@ step at a time through `rust/capped.sh`).
      service stays only as the fallback for Mid_ patches, odd maps and answers holding NaN, +-inf or -0. The Python API
      and worker images should set `OPENBLAS_CORETYPE=Haswell` so their fallbacks agree (a deploy step for a human); the
      pin depends on numpy 1.26.4 / OpenBLAS 0.3.23 and must be re-recorded on an upgrade. Checks: check_faces_at.sh,
-     check_face_map_read.sh), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view
+     check_face_map_read.sh), the card's restage (`stage_of`, returning Python's JSON text, and `draw`) and the
+     confirm's `user_openings` (2026-12-24, units/card_stage.rs and confirm_check.rs; with no service those requests
+     are Python's before counting, with the service down they are handed over), wall_map.payload (Thickness),
+     plan_sizes.next_payload (Sizes), model_spec.view
      ("Your model", GET .../check/model), upload finalize (upload_evidence: the stored object read back and checked
      by the service in its own staging, then start_scout; Rust keeps the intent, the store stat, the adopt transaction
      and the greeting; check_upload_finalize.sh: 25 steps with real STEP/STL files, rows, objects, markers and Celery

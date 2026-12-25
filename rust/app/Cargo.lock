@@ -648,6 +648,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "card-settle-rs"
+version = "0.1.0"
+dependencies = [
+ "b64-buffers-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "card-view-rs"
 version = "0.1.0"
 dependencies = [
@@ -3691,6 +3704,7 @@ dependencies = [
  "card-older-rs",
  "card-part-rows-rs",
  "card-rules-rs",
+ "card-settle-rs",
  "card-view-rs",
  "change-press-rs",
  "chat-attachment-rules-rs",

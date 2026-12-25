@@ -23,6 +23,10 @@
 # under the part's folder (times aside) and the Celery queues. A part no Opus path owns runs the older route's chat
 # turn in Python on both sides; its engine pick and plan read records this check does not put back, so for it only the
 # status is compared (counted apart). The tally says how many Rust answered itself, and why it handed the rest over.
+# The Rust front door has a geometry service (runtime/geometry_service.py) unless GEOMETRY=0: through it Opus's flow
+# part's edits on the part are kept (`stage_inputs.user_openings`, the service's `user_openings`; agent II), and the
+# tally says how many of those Rust answered; with GEOMETRY=0 every such form is Python's, and with GEOMETRY=down (a
+# service configured that does not answer) every one is handed to Python after the unit is recorded.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -30,9 +34,9 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/confirm-fallbacks.log" ROOT CHECK_TMP="$LOGS"
+export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/confirm-fallbacks.log" ROOT CHECK_TMP="$LOGS" GEOMETRY="${GEOMETRY:-1}"
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-for port in 18100 18200; do
+for port in 18100 18200 18300; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
   echo "port $port is already in use: stop that server first" >&2; exit 2
 done
@@ -41,10 +45,24 @@ done
 rm -f "$FALLBACKS"
 cd "$ROOT"
 "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/cc-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "$ROOT/rust/app/target/debug/run_api" >"$LOGS/cc-rust.log" 2>&1 & RS=$!
+GS=""
+if [ "$GEOMETRY" = 1 ]; then
+  # the geometry service (ADR-012) as the worker image serves it, dotenv blocked like every Python run here
+  GEOMETRY_SERVICE_PORT=18300 GEOMETRY_SERVICE_TOKEN=test-geometry-token "$ROOT/.venv/bin/python" -I -c \
+    'import sys, runpy; sys.modules["dotenv"] = None; runpy.run_module("meshpipeline.runtime.geometry_service", run_name="__main__")' \
+    >"$LOGS/cc-service.log" 2>&1 & GS=$!
+  export GEOMETRY_SERVICE_URL=http://127.0.0.1:18300 GEOMETRY_SERVICE_TOKEN=test-geometry-token
+elif [ "$GEOMETRY" = down ]; then
+  # a geometry service configured that does not answer: every edit kept through it is then Python's
+  export GEOMETRY_SERVICE_URL=http://127.0.0.1:18399 GEOMETRY_SERVICE_TOKEN=test-geometry-token
+else
+  export GEOMETRY_SERVICE_URL= GEOMETRY_SERVICE_TOKEN=
+fi
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/cc-rust.log" 2>&1 & RS=$!
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
-trap 'kill $PY $RS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
+trap 'kill $PY $RS $GS 2>/dev/null || true; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
+if [ -n "$GS" ]; then for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/18300) 2>/dev/null && break; sleep 1; done; fi
 
 "$ROOT/.venv/bin/python" -I - <<'EOF'
 import asyncio, copy, io, json, os, random, re, sys, threading, time, urllib.error, urllib.request, uuid
@@ -281,6 +299,16 @@ def a_body():
             [{"id": 4, "add": {"diameter_mm": 5}}],
             [{"id": 1, "role": "sideways"}],
             None, "inlet",
+            # (agent II: what pydantic converts or refuses, and what `_measured_only` keeps of a place)
+            [{"id": 3.0, "role": "inlet"}], [{"id": True, "role": "inlet"}], [{"id": "2", "role": "outlet"}],
+            [{"id": 3, "gone": 1}], [{"id": 3, "gone": "true"}], [{"id": 1, "name": "n" * 41}],
+            [{"id": 1, "name": "\u00e9" * 40, "role": "outlet", "gone": False}], [{"id": 1, "name": 7}],
+            [{"id": 5, "add": {"centroid_mm": [1, 2, 3], "centroid_m": [0.001, 0.002, 0.003], "shape": "s" * 25,
+                               "kind": 4, "width_mm": -3, "height_mm": True, "diameter_mm": 0, "flow_area_mm2": 12,
+                               "inner_diameter_mm": 2.5, "normal": [0, 1]}, "role": "inlet"}],
+            [{"id": 6, "add": "here"}], [{"id": 6, "add": []}], [{"id": 6, "add": {"centroid_mm": [1, "2", 3]}}],
+            [{"id": 7, "add": {"centroid_mm": [1e308, 0, 0], "diameter_mm": 2 ** 63}}],
+            [{"id": 2, "role": "outlet"}] * 3, [{"id": 1, "role": "inlet"}] * 201,
         ])
     raw = json.dumps(b).encode("utf-8", "surrogatepass")
     return raw, ("text/plain" if r.random() < 0.01 else "application/json")
@@ -434,6 +462,26 @@ def ask(port, sid, body, ctype):
     return res.status, res.headers.get("Content-Type"), res.read()
 
 
+def pushes_of(sid, during):
+    """What `during()` gives, and what was pushed on the part's channel meanwhile (the card's `live_card` push after
+    the user's edits on the part are kept)."""
+    try:
+        canon = str(uuid.UUID(sid))
+    except ValueError:
+        canon = sid
+    sub = Q.pubsub()
+    sub.subscribe(f"chat:{canon}:live")
+    sub.get_message(timeout=1.0)
+    got = during()
+    pushed, deadline = [], time.time() + 0.4
+    while time.time() < deadline:
+        m = sub.get_message(timeout=0.1)
+        if m and m.get("type") == "message":
+            pushed.append(m["data"])
+    sub.close()
+    return got, pushed
+
+
 Q = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
 
 
@@ -548,13 +596,13 @@ async def main():
                 q0 = queues()
                 t = landing(case["sid"], case["full"], 3.0) if case["full"] is not None else None
                 had = len(lines())
-                answer = await asyncio.to_thread(ask, port, sid, body, ctype)
+                answer, pushed = await asyncio.to_thread(pushes_of, sid, lambda: ask(port, sid, body, ctype))
                 if t is not None:
                     t.join()
                 q1 = queues()
                 got.append((answer, await left(db, sid), {k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
-                                                          if q1.get(k, 0) != q0.get(k, 0)}, len(lines()) == had))
-            (pa, pl, pq, _), (ra, rl, rq, by_rust) = got
+                                                          if q1.get(k, 0) != q0.get(k, 0)}, len(lines()) == had, pushed))
+            (pa, pl, pq, _, pp), (ra, rl, rq, by_rust, rp) = got
             asked += 1
             statuses[pa[0]] = statuses.get(pa[0], 0) + 1
             k = f"Rust answered {ra[0]}" if by_rust else f"Python answered {pa[0]}"
@@ -582,7 +630,9 @@ async def main():
                 # does not put back (the run's selection, the intake's caches), so only its status is compared
                 turns += 1
                 continue
-            if not (ok and pl == rl and pq == rq):
+            if pp:
+                tally[f"pushed: {k}"] = tally.get(f"pushed: {k}", 0) + 1
+            if not (ok and pl == rl and pq == rq and pp == rp):
                 bad += 1
                 if bad < 8:
                     print("DIFF", rnd, sid, body[:400], "\n  python", pa, "\n  rust  ", ra)
@@ -597,13 +647,15 @@ async def main():
                         print("  left python", pl, "\n  left rust  ", rl)
                     if pq != rq:
                         print("  queues", pq, rq)
+                    if pp != rp:
+                        print("  pushed", pp, rp)
     await db.close()
     why = {}
     for line in open(os.path.join(e.get("CHECK_TMP", "/tmp"), "cc-rust.log"), errors="replace"):
         if "geometry confirm: left to Python" in line:
             w = line.rsplit(": ", 1)[-1].strip()[:50]
             why[w] = why.get(w, 0) + 1
-    print(f"handed to Python after counting: {why}")
+    print(f"handed to Python, why (before and after counting): {why}")
     print(f"asked {asked}, statuses {statuses}, differ {bad}, held seconds one apart {near}, older route's chat turn "
           f"(Python twice, status only) {turns}; {rust}; {tally}")
     return 1 if bad else 0
