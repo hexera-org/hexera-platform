@@ -469,7 +469,7 @@ async def test_another_persons_upload_reads_as_one_that_never_existed(world, who
     assert (await _finish(upload_id)).status_code == 200
 
 
-@pytest.mark.parametrize("upload_id", ["not-a-uuid", "..%2F..%2Fsecrets", str(uuid.uuid4())])
+@pytest.mark.parametrize("upload_id", ["not-a-uuid", "..%2F..%2Fsecrets", "7c1f5a52-3d0e-4b57-9a43-5b1f0d3c8e21"])
 async def test_an_unknown_or_malformed_id_is_not_found(world, upload_id):
     resp = await _finish(upload_id)
     assert resp.status_code == 404

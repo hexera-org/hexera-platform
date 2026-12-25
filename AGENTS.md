@@ -153,6 +153,43 @@ These govern the CAD repair service (CRS). The plan behind them is
 7. Every results table reports repair gains, rule-flips, verifier rescues and verifier vetoes separately.
    Clean-control regressions must be 0.
 
+## Tests and CI time (owner, 2026-12-25)
+
+CI is slow because agents add tests and nobody removes them: about 740 unit test files were added in December
+2026 alone. Every
+test runs on every pull request and every merge, so a test has to earn its place.
+
+**Write a test only if it would fail for a bug a user or an operator would notice.** One test per behaviour, in the
+file that already covers that code. A small fix usually needs one test, often none if an existing one can be extended.
+
+Do not write:
+
+- **Tombstones.** "The old name is gone", "nothing re-exports X", "the removed flag appears nowhere". The refactor is
+  finished; delete the code and move on.
+- **Tests about source text.** Grepping the repository, `inspect.getsource`, or asserting on comments and wording. A
+  repository-wide rule belongs in ruff, mypy or one existing scan, never in a new walk over `src/`.
+- **A second run of a check that has a lane.** No pytest, mypy, ruff or `devtools/quality/*` script started from
+  inside a test. Test the script's logic on a small made-up input.
+- **Tests of tests**, of a test's own helper, or that a scan "is not vacuous" in a file of its own.
+- **The same assertion at several layers**, or a parametrised matrix where two cases show the rule.
+
+Keep them cheap:
+
+- Aim for under a second a test. Over 10 seconds needs a reason in the change description.
+- Build a mesh, a CAD part or a repository scan once per module (`scope="module"`, `functools.lru_cache`), on the
+  smallest part that shows the behaviour. Never `sleep` to wait for something you can poll or fake.
+
+When CI gets slow, **delete or speed up the slowest tests**. Do not add a shard, raise a timeout, add a lane, or skip a
+test to get green. The shard counts and time limits are held by
+`tests/unit/hygiene/test_test_sharding_is_total.py` (`CEILINGS`), and only the owner raises them. A new CI lane or a new
+step in release validation needs the owner's approval too: say what it catches that no existing lane does.
+
+If you touch a file that breaks these rules, prune it in the same change and list what you removed and why. Never
+delete a test because it fails, and never weaken tests of authentication, tenancy, billing, data loss or mesh
+correctness to save time.
+
+After a change that adds or removes much test time: `make record-test-durations RUN=<ci run id>`, so shards stay even.
+
 ## Change size
 
 Prefer small, reviewable changes. Explain verification clearly.

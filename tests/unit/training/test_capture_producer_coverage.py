@@ -4,7 +4,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import pytest
 from tests.product_modes import set_modes
 
 SRC = Path(__file__).resolve().parents[3] / "src" / "meshpipeline"
@@ -34,31 +33,6 @@ def test_every_training_producer_names_its_occurrence():
     assert not unkeyed, (
         "these producers cannot reach the durable capture authority, so their content never "
         "becomes training data:\n  " + "\n  ".join(unkeyed))
-
-
-def test_the_audit_can_actually_see_the_producers():
-    found = list(_producer_calls())
-    assert len(found) >= 12, f"only found {len(found)} producers - the walker is broken"
-
-
-@pytest.mark.parametrize("relative_path, token", [
-    ("pipeline/executor.py", "executor:"),           # scoped to the builder retry
-    ("pipeline/engine_select.py", "engine-select"),  # fires once per run
-    ("agents/builder/attempt_capture.py", "builder:"), # scoped to the attempt
-    ("application/pipeline_run.py", "intake:"),      # position in the intake stream
-])
-def test_representative_producers_scope_identity_to_the_right_thing(relative_path, token):
-    assert token in (SRC / relative_path).read_text(encoding="utf-8"), (
-        f"{relative_path} no longer scopes its capture identity to '{token}'")
-
-
-def test_no_production_code_resolves_a_corpus_file(capture_authority):
-    banned = ("_events_path", "_quarantined_ops", "CONFLICT_RECORD", "_replay_disposition")
-    offenders = [f"{p.relative_to(SRC.parent.parent)}: {name}"
-                 for p in SRC.rglob("*.py")
-                 for name in banned
-                 if name in p.read_text(encoding="utf-8")]
-    assert not offenders, offenders
 
 
 def test_a_producer_reaches_the_authority_end_to_end(capture_authority, monkeypatch, tmp_path):

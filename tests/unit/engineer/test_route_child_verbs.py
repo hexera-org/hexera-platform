@@ -7,7 +7,6 @@ import json
 
 import pytest
 
-from meshpipeline.engineer import cfd_cut
 from meshpipeline.engineer.routes import foam_cfd, hexcore, hexcore_internal, passage_cfd
 
 
@@ -23,8 +22,3 @@ def test_a_cfd_route_child_refuses_a_verb_it_does_not_own(tmp_path, mod, verb, m
     job = tmp_path / "job.json"
     job.write_text(json.dumps({"out": str(tmp_path / "out")}))
     assert mod.main([mod.__name__, verb, str(job)]) == 2
-
-
-def test_the_dead_cut_helper_and_ops_field_are_gone():
-    assert not hasattr(cfd_cut, "cut") and hasattr(cfd_cut, "Cutter")
-    assert "ops" not in vars(passage_cfd.PassageCfd)

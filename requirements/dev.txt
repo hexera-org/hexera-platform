@@ -24,5 +24,9 @@ mypy==2.1.0
 # `make test-random` runs a fixed seed matrix; CI pins one deterministic seed.
 pytest-randomly==3.16.0
 
+# Runs one CI shard on all of its runner's cores (`PYTEST_WORKERS`, Makefile test-fast-shard). Every worker collects
+# the tests itself and the lists must match, so a test's parameters may not be random or come from a set.
+pytest-xdist==3.6.1
+
 # PEP 517 frontend - builds the wheel in the Dockerfile's `wheel` stage and locally.
 build==1.2.2

@@ -62,7 +62,7 @@ PRODUCT_VERSION := $(shell sed -n 's/^__version__[[:space:]]*=[[:space:]]*"\(.*\
         shell-api shell-worker test-integration test-container test-external-fixtures \
         test-ui test-all smoke wheel dependencies deps lint typecheck wait-postgres \
         gcloud-flags \
-        test-fast-shard test-container-integration-shard \
+        test-fast-shard record-test-durations test-ui-shard test-container-integration-shard \
         check-fast gym release-validate release-publish mesh-preflight validate \
         mesh-image mesh-toolchain \
         destroy-env seed-secrets \
@@ -432,7 +432,11 @@ test-fast-shard: ##! One SHARD of SHARDS of the hermetic unit tier, as CI runs i
 	@# an empty one is refused rather than exiting 0 having run nothing. --null/-0 because a path
 	@# with a space would otherwise become two arguments and pytest would collect neither.
 	$(PY) devtools/quality/shard_tests.py tests/unit --shard $(SHARD) --of $(SHARDS) --null \
-	  | xargs -0 $(PY) -m pytest -m "not external_fixture"
+	  | xargs -0 $(PY) -m pytest -m "not external_fixture" $(if $(PYTEST_WORKERS),-n $(PYTEST_WORKERS) --dist loadfile) $(if $(PYTEST_REPORT),--junitxml=$(PYTEST_REPORT))
+record-test-durations: ##! Rebalance the unit shards from a CI run's own timings (make record-test-durations RUN=<ci run id>)
+	@test -n "$(RUN)" || { echo "set RUN=<ci run id>"; exit 2; }
+	@d="$$(mktemp -d)"; gh run download "$(RUN)" -p '*-timings-*' -D "$$d" \
+	  && $(PY) devtools/quality/shard_tests.py --record "$$d"/*/*.xml; rc=$$?; rm -rf "$$d"; exit $$rc
 test-random: ##! Unit tier under a fixed matrix of random ORDER seeds (surfaces inter-test leakage)
 	@for seed in 1 42 8675309; do \
 	  echo "── randomly-seed=$$seed ──"; \
@@ -518,6 +522,8 @@ test-native-smoke: ##! Build the mesh image and run the BOUNDED packaging capabi
 	@bash tests/native/run_tier.sh smoke
 test-native-all: ##! Build the mesh image and run the FULL native tier inside it: packaging smoke + minimal five-engine native execution + controlled native failure cases (the longer multiregion/VMTK cases included - expect minutes). NOT collected by the hermetic run; part of the blocking pre-release plan. Excludes the service-backed native-terminal matrix (see test-native-terminal).
 	@bash tests/native/run_tier.sh all
+test-native-engines: ##! The other half of the native tier: every tests/native module that is not a repair one (build the image first: make mesh-image). CI runs it on main.
+	@bash tests/native/run_tier.sh engines
 test-native-repair: ##! Run the CAD-repair slice of the native tier (tests/native/*repair*) inside the mesh image (build it first: make mesh-image). CI runs it on pull requests that touch src/meshpipeline/cad.
 	@bash tests/native/run_tier.sh repair
 benchmark-engines: ##! Run curated CAD-repair/downstream cases plus one real execution of every mesh engine; this produces evidence, not a publication claim.
@@ -535,6 +541,9 @@ test-external-fixtures: ##! Only tests needing licensed CAD (tests/fixtures/exte
 	$(PY) -m pytest tests/unit -m external_fixture -rs
 test-ui: ##! Drive the shipped UI in a REAL headless Chrome (tests/ui/). Needs Chrome/Chromium or CHROME_BIN; fails loudly without one.
 	$(PY) -m pytest tests/ui
+test-ui-shard: ##! One SHARD of SHARDS of the browser suite, as CI runs it (make test-ui-shard SHARD=1 SHARDS=2)
+	$(PY) devtools/quality/shard_tests.py tests/ui --shard $(SHARD) --of $(SHARDS) --null \
+	  | xargs -0 $(PY) -m pytest $(if $(PYTEST_WORKERS),-n $(PYTEST_WORKERS) --dist loadfile) $(if $(PYTEST_REPORT),--junitxml=$(PYTEST_REPORT))
 test-all: ##! Every tier as separate sessions (fast, ui, external-fixtures, integration)
 	$(MAKE) test-fast && $(MAKE) test-ui && $(MAKE) test-external-fixtures && $(MAKE) test-integration
 smoke: ##! Graph wiring + import sweep (no API calls, no Docker)

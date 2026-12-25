@@ -612,20 +612,6 @@ def test_a_stage_that_applied_nothing_says_what_it_looked_at(world) -> None:
     assert result.applied_ops["bodies"] == 0 and not result.rolled_back
 
 
-def test_the_solidless_workaround_is_gone_because_layer_three_no_longer_gates(monkeypatch) -> None:
-    """It existed only because score key 0 was "valid AND faithful": a solid-less original always reports
-    volume_changed/body_count_changed, so a correct heal had to be exempted by hand. Key 0 is now layer 1 alone
-    (owner decision 2026-11-24), so the exemption is dead code and the score is the plain one."""
-    import re as _re
-
-    from meshpipeline.cad.repair import stages as st
-
-    src = __import__("pathlib").Path(st.__file__).read_text()
-    assert "_SOLIDLESS_OK_REASONS" not in src
-    body = src[src.index("def _judge("):src.index("def _judged(")]
-    assert "solids == 0" not in body and _re.search(r"\(int\(gate\), \*result", body) is None
-
-
 def test_c18_p1_layer_one_is_reused_only_when_the_gate_is_unchanged(monkeypatch):
     """P1: the standing state's layer-1 report is handed to the cheap verdict only when `layer1_gate` (A17's per-solid
     key + face and free-shell counts) is the same; any other gate, or none, re-runs layer 1."""

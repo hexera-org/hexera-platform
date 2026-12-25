@@ -92,8 +92,8 @@ needs Docker; treat a CI red there as a Gate B failure.
 | **Command** | `make release-validate` |
 | **Question** | Does the distributable artifact work, independently of the source checkout? |
 | **Inputs** | a **clean** checkout (refused otherwise: the record could not identify what was built) |
-| **Checks** | wheel build; wheel inspection; clean **non-editable** install into a throwaway venv; import provenance asserted from `site-packages` and refused if it resolves into `src/`; the two **deployable** image builds; both entrypoints on the app image; OpenFOAM + vmtk on the mesh image; in-image package from `dist-packages`; **the UI served by the app image to a real browser** (the container publishes a port and mounts nothing, so the page under test is the one baked into the image); **native smoke, native all AND native terminal**, all inside the image with zero bind mounts |
-| **Excludes** | source-level unit tests (Gate B already ran them against this commit) |
+| **Checks** | wheel build; wheel inspection; clean **non-editable** install into a throwaway venv; import provenance asserted from `site-packages` and refused if it resolves into `src/`; the two **deployable** image builds; both entrypoints on the app image; OpenFOAM + vmtk on the mesh image; in-image package from `dist-packages`; **a browser smoke of the page the app image ships** (first proved byte-identical to the commit's); **native smoke AND native terminal**, inside the image with zero bind mounts |
+| **Excludes** | what CI already ran on this commit, whose `hexera/ci-gate` a production release requires: the unit and integration tiers, the full browser suite and the rest of the native tier (ci.yml `native`) |
 | **Output** | `deploy/output/release.json`, `state=validated`. Written atomically. Gitignored, like `deployment.json`. |
 | **Network** | whatever `docker build` needs; the service images are pulled if absent |
 | **Mutates** | `deploy/output/` and the containers/networks/venvs it creates and removes |
@@ -155,7 +155,7 @@ artifact, so the run **fails** if either field is non-empty.
 | **Command** | `make mesh-preflight` |
 | **Question** | May the artifact release validation passed be promoted into this environment? |
 | **Inputs** | `deploy/output/release.json`, the deployment environment (`$DEPLOY_ENV_FILE`, else `deploy/gcp/generated.env`), a gcloud session (optional) |
-| **Checks** | the record exists, parses, is schema 2, and is promotable by the same authority release validation and publish use; **native smoke, native all and native terminal are each named and passed** (a record that simply omits a mandatory tier is refused); every required check passed; record commit == HEAD and record tree == current tree; tree and index clean; every component carries a **digest-qualified** reference; the local image, if still present, still matches the recorded ID; `MESH_IMAGE` in the deployment environment is the recorded digest, not a tag; no credential values in that file; manifests render and parse, and any previously rendered manifest is digest-qualified; the alembic chain has one head, one baseline, every `down_revision` resolves; **each recorded digest resolves in the registry to the same digest**; GCP IAM preflight; a rollback target revision exists |
+| **Checks** | the record exists, parses, is schema 2, and is promotable by the same authority release validation and publish use; **native smoke and native terminal are each named and passed** (a record that simply omits a mandatory tier is refused); every required check passed; record commit == HEAD and record tree == current tree; tree and index clean; every component carries a **digest-qualified** reference; the local image, if still present, still matches the recorded ID; `MESH_IMAGE` in the deployment environment is the recorded digest, not a tag; no credential values in that file; manifests render and parse, and any previously rendered manifest is digest-qualified; the alembic chain has one head, one baseline, every `down_revision` resolves; **each recorded digest resolves in the registry to the same digest**; GCP IAM preflight; a rollback target revision exists |
 | **Excludes** | every source-level test: they gated the commit that produced the artifact; re-running them here proves nothing about the artifact and hides the checks that are specific to promotion |
 | **Output** | one of three distinct outcomes: `DEPLOYMENT READY`, `LOCAL PREFLIGHT PASSED / CLOUD READINESS UNVERIFIED`, or `GATE D FAILED`: plus **every skipped check listed by name**. The three are never collapsed: a host with no gcloud cannot produce a "ready" verdict. |
 | **Network** | read-only Google Cloud calls for the last two sections; loudly skipped if gcloud is absent or unauthenticated |
@@ -225,7 +225,7 @@ commit → validated artifact → deployed digest.
 | wheel build + inspect + clean install | | | ● | | | |
 | import provenance from site-packages | | | ● | | | |
 | image builds + entrypoints | | | ● | | | |
-| native smoke / all (zero bind mounts) | | | ● | | | |
+| native smoke (zero bind mounts) | | | ● | | | |
 | **native terminal matrix** | | | **●** | | | |
 | push validated bytes, record digest | | | | ● | | |
 | artifact identity vs release record | | | | | ● | |

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,7 @@ SYNC_AUTHORITIES = {"application/maintenance/cleanup.py", "application/terminal_
 PENDING_EXECUTION_MIGRATIONS: set[str] = set()
 
 
+@cache
 def _tree(rel: str) -> ast.AST:
     return ast.parse((SRC / rel).read_text())
 
@@ -47,7 +49,7 @@ def _all_py() -> list[Path]:
 def test_every_execution_publisher_call_is_awaited():
     offenders = []
     for path in _all_py():
-        tree = ast.parse(path.read_text())
+        tree = _tree(path.relative_to(SRC).as_posix())
         awaited = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Await)}
         for node in ast.walk(tree):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
@@ -87,7 +89,7 @@ def test_direct_publisher_construction_stays_in_composition():
         rel = path.relative_to(SRC).as_posix()
         if rel in ("runtime/composition.py", "adapters/event_stream/redis.py"):
             continue
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(_tree(rel)):
             if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
                     and node.func.id == "JobPublisher":
                 offenders.append(f"{rel}:{node.lineno}")
@@ -105,13 +107,6 @@ def test_pipeline_run_publishes_execution_events_only_through_the_async_seam():
                 and node.func.value.id not in ("_log", "_jlog")):
             bad.append(f"{node.lineno}: {node.func.value.id}.{node.func.attr}")
     assert bad == [], f"pipeline_run still emits execution events synchronously: {bad}"
-
-
-def test_the_contracts_layer_imports_no_application_implementation():
-    tree = _tree("contracts/event_stream.py")
-    for node in ast.walk(tree):
-        mod = getattr(node, "module", "") or ""
-        assert not mod.startswith("meshpipeline.application"), mod
 
 
 def test_every_sync_publisher_use_is_an_authority_or_declared_migration_debt():

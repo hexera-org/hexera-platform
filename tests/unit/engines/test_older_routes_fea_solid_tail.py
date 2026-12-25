@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -154,16 +153,3 @@ def test_a_shell_not_made_in_a_whole_drive_ends_at_opus(FD, monkeypatch, tmp_pat
     assert got == (True, "", "opus")
     assert seen["opus"][0]["fea_mesh_as"] == "solid"
     assert not (tmp_path / "fea_passes.json").exists() and not (tmp_path / "fea_plan.json").exists()
-
-
-def test_the_rules_solid_tail_is_gone(FD):
-    assert importlib.util.find_spec("meshpipeline.engines.fea_ladder") is None
-    for gone in ("_last_rung", "_rung_refine", "_deliver_pass", "ladder_words", "ladder_facts", "plan_cap_of",
-                 "shell_fallback_floor", "not_run"):
-        assert not hasattr(FD, gone), gone
-    from meshpipeline.engines import fea_tetwild as TW
-    from meshpipeline.engines import promises as PK
-    from meshpipeline.engines.gmsh import fea_adapter as A
-    assert not hasattr(PK, "keep_solid")
-    assert not hasattr(TW, "mesh_into") and not hasattr(TW, "rung_parts")
-    assert not hasattr(A, "last_rung") and not hasattr(A, "kept_for")

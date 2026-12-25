@@ -40,11 +40,6 @@ def test_there_is_no_fidelity_bound_and_the_slip_size_is_defined_once() -> None:
         assert "coincidence_tolerance" in text, rel
 
 
-def test_layer_3_has_no_deviation_reason() -> None:
-    text = (SRC / "cad/repair/verdict/faithful_kernel.py").read_text()
-    assert 'reasons.append("deviation_exceeds_bound")' not in text
-
-
 def test_the_auto_accept_threshold_stays_at_a_tenth_of_a_millimetre() -> None:
     assert limits.AUTO_ACCEPT_MM == 0.1
 

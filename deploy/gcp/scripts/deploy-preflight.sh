@@ -91,7 +91,7 @@ PY
 import json, sys
 r = json.load(open(sys.argv[1]))
 checks = {c.get("check"): c for c in (r.get("checks") or [])}
-need = ("native smoke", "native all", "native terminal")
+need = ("native smoke", "native terminal")
 problems = []
 missing = [n for n in need if n not in checks]
 if missing:
@@ -105,7 +105,7 @@ if notpassed:
     problems.append(f"required check(s) not passed: {notpassed}")
 if problems:
     print("; ".join(problems)); sys.exit(1)
-print("native smoke, native all and native terminal all passed; "
+print("native smoke and native terminal passed; "
       f"{sum(1 for c in r['checks'] if c.get('required'))} required checks, all passed")
 PY
 )"; then ok "${TIERS}"

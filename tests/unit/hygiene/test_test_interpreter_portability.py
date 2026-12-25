@@ -43,13 +43,6 @@ def _tracked_test_sources() -> list[str]:
     return [rel for rel in out if rel.endswith(".py") and rel != _SELF]
 
 
-def test_the_scan_exempts_only_its_own_definition():
-    assert _SELF == "tests/unit/hygiene/test_test_interpreter_portability.py"
-    assert _SELF not in _tracked_test_sources()
-    # and the exemption is load-bearing: this file really does carry the fragment it forbids
-    assert _interpreter_literals(Path(__file__).read_text(encoding="utf-8"))
-
-
 def test_no_test_spawns_a_repository_venv_interpreter():
     offenders = []
     for rel in scanned(_tracked_test_sources(), "tracked test sources", at_least=300):

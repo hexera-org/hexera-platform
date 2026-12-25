@@ -75,30 +75,6 @@ def test_the_full_certification_passes(m):
     assert ci.full_failures(m) == []
 
 
-def test_the_full_certification_command_exits_zero():
-    r = subprocess.run([sys.executable, str(REPO / "devtools/quality/config_inventory.py"), "--full"],
-                       cwd=str(REPO), capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "FULL CERTIFICATION: PASS" in r.stdout
-
-
-def test_the_fixed_command_exits_zero():
-    r = subprocess.run([sys.executable, str(REPO / "devtools/quality/config_inventory.py")],
-                       cwd=str(REPO), capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "FIXED-NAME CERTIFICATION: PASS" in r.stdout
-
-
-def test_the_measurement_is_machine_readable_and_deterministic():
-    def run():
-        r = subprocess.run([sys.executable, str(REPO / "devtools/quality/config_inventory.py"), "--json"],
-                           cwd=str(REPO), capture_output=True, text=True)
-        assert r.returncode == 0
-        return r.stdout
-    assert json.loads(run())["fixed_undeclared"] == []
-    assert run() == run()
-
-
 # permitted dynamic mechanisms, both structural
 
 def test_only_the_loader_reads_a_caller_supplied_name(m):
