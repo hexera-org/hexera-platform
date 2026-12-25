@@ -47,9 +47,12 @@ _KEY_CANNOT_BILL = ("API keys cannot change billing. Sign in to the console as t
 _OWNER_ONLY = "Only the organisation's owner can change its billing."
 
 
-async def _require_billing_owner(db, principal: Principal, owner_id: str, organization: uuid.UUID) -> None:
+async def _require_billing_owner(db, principal: Principal, owner_id: str, organization: uuid.UUID,
+                                 *, any_member: bool = False) -> None:
     # A CHECKOUT, A PLAN CHANGE AND THE PORTAL ALL ACT ON THE ORGANISATION'S CARD AND SUBSCRIPTION, so
     # they are the organisation owner's, from a console session - never a key, never another member.
+    # Buying credits (`any_member`) is open to every member of the organisation, still from a console
+    # session (owner decision 2026-12-25).
     if principal is None or principal.credential is Credential.api_key:
         raise HTTPException(status_code=403, detail=_KEY_CANNOT_BILL)
     view = await account_service.organization_view(db, owner_id=owner_id, organization_id=str(organization))
@@ -57,6 +60,8 @@ async def _require_billing_owner(db, principal: Principal, owner_id: str, organi
         # (the degraded view: this caller is not a member of the organisation named)
         raise HTTPException(status_code=403, detail=_OWNER_ONLY)
     role = next((m.role for m in view.members if m.email.lower() == owner_id.lower()), "")
+    if any_member and role:
+        return
     if role != BILLING_ROLE:
         raise HTTPException(status_code=403, detail=_OWNER_ONLY)
 
@@ -148,7 +153,7 @@ async def start_credit_checkout(body: CreditCheckoutRequest,
                                 principal: Principal = Depends(principal_dep)) -> dict:
     organization = _organization(organization_id)
     async with get_db() as db:
-        await _require_billing_owner(db, principal, owner_id, organization)
+        await _require_billing_owner(db, principal, owner_id, organization, any_member=True)
         try:
             url = await billing_service.start_credit_checkout(
                 db, organization_id=organization, quantity=body.quantity, email=owner_id)
