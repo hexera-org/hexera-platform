@@ -338,6 +338,60 @@ dependencies = [
 ]
 
 [[package]]
+name = "brief-card-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "geometry-declaration-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "brief-checks-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-rules-rs",
+ "display-names-rs",
+ "mimalloc",
+ "plan-words-rs",
+ "purposes-rs",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
+ "validation-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "brief-labels-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "loose-chat-rs",
+ "mimalloc",
+ "plan-words-rs",
+ "purposes-rs",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "brief-prompt-rs"
 version = "0.1.0"
 dependencies = [
@@ -758,6 +812,72 @@ dependencies = [
  "pyo3",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "change-reply-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "reply-did-rs",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "change-start-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "mimalloc",
+ "notes-acted-rs",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "change-told-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "mark-asks-rs",
+ "mimalloc",
+ "pyo3",
+ "registry-rs",
+ "reply-did-rs",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "spec-file-rs",
+ "spec-rules-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "chat-attachment-index-rs"
+version = "0.1.0"
+dependencies = [
+ "chat-attachment-rules-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -1613,6 +1733,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "followup-start-rs"
+version = "0.1.0"
+dependencies = [
+ "followup-card-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2287,6 +2421,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
+name = "mark-asks-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "engine-text-rs",
+ "fancy-regex 0.16.2",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2331,6 +2483,25 @@ dependencies = [
  "said-kind-rs",
  "serde",
  "serde_json",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "mesh-look-rs"
+version = "0.1.0"
+dependencies = [
+ "bearer-rs",
+ "display-names-rs",
+ "float-dist-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "py-floats-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "unicode-general-category",
  "vocabulary-rs",
 ]
 
@@ -2790,6 +2961,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "part-seen-views-rs"
+version = "0.1.0"
+dependencies = [
+ "bearer-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "part-words-queue-rs"
 version = "0.1.0"
 dependencies = [
@@ -2911,6 +3096,43 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+
+[[package]]
+name = "plan-look-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "fea-check-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "patch-names-rs",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "plan-reply-facts-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "plan-talk-rs",
+ "pyo3",
+ "reply-rules-rs",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
 
 [[package]]
 name = "plan-talk-rs"
@@ -3688,6 +3910,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "run-block-rs"
+version = "0.1.0"
+dependencies = [
+ "display-names-rs",
+ "final-result-rs",
+ "ground-plane-rs",
+ "mimalloc",
+ "num-bigint",
+ "pyo3",
+ "registry-rs",
+ "reply-did-rs",
+ "run-outcome-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "run-ended-rs"
 version = "0.1.0"
 dependencies = [
@@ -3764,6 +4005,9 @@ dependencies = [
  "bearer-rs",
  "billing-service-rs",
  "body-names-rs",
+ "brief-card-rs",
+ "brief-checks-rs",
+ "brief-labels-rs",
  "brief-prompt-rs",
  "brief-rows-rs",
  "brief-spec-rs",
@@ -3782,6 +4026,10 @@ dependencies = [
  "card-settle-rs",
  "card-view-rs",
  "change-press-rs",
+ "change-reply-rs",
+ "change-start-rs",
+ "change-told-rs",
+ "chat-attachment-index-rs",
  "chat-attachment-rules-rs",
  "chat-extras-view-rs",
  "chat-history-rs",
@@ -3818,7 +4066,9 @@ dependencies = [
  "flow-kind-rs",
  "flow-rs",
  "followup-card-rs",
+ "followup-start-rs",
  "futures-util",
+ "geometry-declaration-rs",
  "geometry-units-rs",
  "getrandom 0.3.4",
  "goog4-rs",
@@ -3828,7 +4078,10 @@ dependencies = [
  "hyper",
  "hyper-util",
  "intake-formats-rs",
+ "loose-chat-rs",
  "md-5",
+ "measured-setup-rs",
+ "mesh-look-rs",
  "mesh-plan-reads-rs",
  "mesh-report-rs",
  "message-runs-rs",
@@ -3848,11 +4101,14 @@ dependencies = [
  "part-matches-rows-rs",
  "part-matches-view-rs",
  "part-seen-chat-rs",
+ "part-seen-views-rs",
  "part-words-queue-rs",
  "parts-poll-rs",
  "patch-names-rs",
  "payload-facts-rs",
  "percent-encoding",
+ "plan-look-rs",
+ "plan-reply-facts-rs",
  "plan-talk-rs",
  "plan-words-rs",
  "press-arm-rs",
@@ -3874,9 +4130,11 @@ dependencies = [
  "reply-note-rs",
  "reply-plan-rs",
  "reply-reads-rs",
+ "reply-rules-rs",
  "reqwest",
  "review-rerun-rs",
  "route-set-rules-rs",
+ "run-block-rs",
  "run-ended-rs",
  "run-of-rs",
  "run-owner-rs",
@@ -3886,8 +4144,15 @@ dependencies = [
  "send-back-rs",
  "serde_json",
  "sha2",
+ "shell-elements-rs",
+ "shell-plan-count-rs",
+ "shell-thickness-rs",
  "signoff-report-rs",
+ "size-reads-rs",
+ "sizes-said-rs",
  "socket2",
+ "spec-card-rs",
+ "spec-file-rs",
  "spec-rules-rs",
  "spread-records-rs",
  "sqlx",
@@ -3898,6 +4163,7 @@ dependencies = [
  "study-reap-rs",
  "subtle",
  "surface-chat-rs",
+ "surface-lines-rs",
  "swarm-trials-rs",
  "tenant-scope-rs",
  "terminal-closing-rs",
@@ -3906,6 +4172,7 @@ dependencies = [
  "tower",
  "trace-policy-rs",
  "triage-rs",
+ "turn-outcome-rs",
  "turn-rs",
  "unit-clarification-rs",
  "unit-inference-rs",
@@ -4161,6 +4428,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "shell-elements-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "notes-rules-rs",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "shell-plan-count-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "shell-thickness-rs"
 version = "0.1.0"
 dependencies = [
@@ -4207,6 +4503,36 @@ dependencies = [
  "mimalloc",
  "pyo3",
  "serde_json",
+]
+
+[[package]]
+name = "size-reads-rs"
+version = "0.1.0"
+dependencies = [
+ "check-hold-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "spec-card-rs",
+ "spec-file-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
+name = "sizes-said-rs"
+version = "0.1.0"
+dependencies = [
+ "measured-setup-rs",
+ "mimalloc",
+ "num-bigint",
+ "num-traits",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "vocabulary-rs",
 ]
 
 [[package]]
@@ -4718,6 +5044,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "surface-lines-rs"
+version = "0.1.0"
+dependencies = [
+ "ground-plane-rs",
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "shell-thickness-rs",
+ "turn-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "swarm-trials-rs"
 version = "0.1.0"
 dependencies = [
@@ -5035,6 +5375,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "turn-outcome-rs"
+version = "0.1.0"
+dependencies = [
+ "ask-words-rs",
+ "body-names-rs",
+ "display-names-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "picked-faces-rs",
+ "pyo3",
+ "said-kind-rs",
+ "serde",
+ "serde_json",
+ "turn-rs",
+ "user-notes-rs",
+ "vocabulary-rs",
+]
+
+[[package]]
 name = "turn-rs"
 version = "0.1.0"
 dependencies = [
@@ -5229,6 +5589,25 @@ dependencies = [
  "md-5",
  "sha1_smol",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "validation-rs"
+version = "0.1.0"
+dependencies = [
+ "admission-rules-rs",
+ "capability-rs",
+ "display-names-rs",
+ "domain-extent-gate-rs",
+ "ground-plane-rs",
+ "measured-setup-rs",
+ "mimalloc",
+ "patch-names-rs",
+ "pyo3",
+ "registry-rs",
+ "serde",
+ "serde_json",
+ "vocabulary-rs",
 ]
 
 [[package]]

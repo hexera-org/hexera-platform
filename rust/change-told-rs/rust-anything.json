@@ -1,0 +1,210 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/change_told.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "change-told-rs",
+  "exports": [
+    {
+      "name": "change_told",
+      "file": "src/meshpipeline/application/change_told.py",
+      "line": 389,
+      "params": [
+        {
+          "name": "comment",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "created_us",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "started_us",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ended_us",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "review",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        },
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "marks_told",
+      "file": "src/meshpipeline/application/change_told.py",
+      "line": 409,
+      "params": [
+        {
+          "name": "flags",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "comment",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "marks",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "lost",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "payload",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "created_us",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "started_us",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ended_us",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "review",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False"
+        },
+        {
+          "name": "final_result",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asks_change_of",
+      "file": "src/meshpipeline/application/change_told.py",
+      "line": 434,
+      "params": [
+        {
+          "name": "flags",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "comment",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "asks_change_words",
+      "file": "src/meshpipeline/application/change_told.py",
+      "line": 442,
+      "params": [
+        {
+          "name": "comment",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "joined_bodies_of",
+      "file": "src/meshpipeline/application/change_told.py",
+      "line": 450,
+      "params": [
+        {
+          "name": "held",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "new",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -1,0 +1,62 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/run_block.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "run-block-rs",
+  "exports": [
+    {
+      "name": "summary_of",
+      "file": "src/meshpipeline/application/run_block.py",
+      "line": 302,
+      "params": [
+        {
+          "name": "block",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "block_of",
+      "file": "src/meshpipeline/application/run_block.py",
+      "line": 369,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "final_result",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "viewer",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

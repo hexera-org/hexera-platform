@@ -1,0 +1,100 @@
+{
+  "unit": "src/meshpipeline/application/shell_elements.py",
+  "files": 21,
+  "fingerprint": "bea0a45a4e8c3104",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/mesh_as_table.py": "a67e4bd2b94d68250cc088e93cc72929049491846d8c3f4b34adf47e0f32663e",
+    "src/meshpipeline/application/purpose_map.py": "4ba68d1ea0b25158fa841889ab23f4460d748e48f7574e99a6b54625f7cce611",
+    "src/meshpipeline/application/shell_elements.py": "3556e7549c8f1769339658da4c09cf485c441c663163cc4b13eb59fa119890d6",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
+    "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/mesh_controls.py": "eecbe784b4e80a02a51854fd424f785ee46ed293031dec810e24b985defe46f8",
+    "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b",
+    "src/meshpipeline/contracts/solver_limits.py": "d44b0571bdcbc330efeb947f3160e6f43d7a456c56391a5401d6f6ba95e7adf9",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/mesh_requirements.py": "ab9d3169e4abf12b25ee60a9c8e586c4f30885b3342863f410252c90198d77cc",
+    "src/meshpipeline/engines/meshing_standard.py": "fe87fc52fcbcf719b913a7f248512aee5a510a59e7adf0ef1d240afb3cddabc5",
+    "src/meshpipeline/engines/notes_question.py": "8cf55573ec1fdd0e86e9aff7a84487005867e739277525c5d15054ed5a1c43d2",
+    "src/meshpipeline/engines/notes_rules.py": "055d8f8a809c3cc446b6defcc058958373feb7e8a5deef56ecedeef44dc6d1ae",
+    "src/meshpipeline/engines/notes_said.py": "ee977286873e20cdbf7de7fe11847482674468493193b768ddcb1a0c4a6377d0",
+    "src/meshpipeline/engines/picked_faces.py": "b34993f9b6de9645368be4cb7c688da5d7cd761d42c622a3a1eb040ff84bbec2",
+    "src/meshpipeline/engines/standard_lines.py": "a6af52a246ffa2333265dc8cc3d395cae625b6ba0efad5c7460be9a7f5560c3e"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1214,
+  "cases_hash": "37865d8d2acecd0e",
+  "coverage": {
+    "lines": 86,
+    "reached": 75,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/shell_elements.py",
+        "lines": 86,
+        "reached": 75,
+        "missed": "145-148, 150-156"
+      }
+    ]
+  },
+  "generated": 1214,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/mesh_as_table.py",
+    "src/meshpipeline/application/purpose_map.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
+    "src/meshpipeline/contracts/element_words.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/mesh_controls.py",
+    "src/meshpipeline/contracts/run_outcome.py",
+    "src/meshpipeline/contracts/solver_limits.py",
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/mesh_requirements.py",
+    "src/meshpipeline/engines/meshing_standard.py",
+    "src/meshpipeline/engines/notes_question.py",
+    "src/meshpipeline/engines/notes_rules.py",
+    "src/meshpipeline/engines/notes_said.py",
+    "src/meshpipeline/engines/picked_faces.py",
+    "src/meshpipeline/engines/standard_lines.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "shell-elements-rs",
+      "--messages",
+      "--inputs",
+      "shell-elements-rs/inputs.jsonl"
+    ],
+    "cwd": ".."
+  }
+}

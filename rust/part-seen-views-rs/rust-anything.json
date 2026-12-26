@@ -1,0 +1,82 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/part_seen_views.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "part-seen-views-rs",
+  "exports": [
+    {
+      "name": "pick_views",
+      "file": "src/meshpipeline/application/part_seen_views.py",
+      "line": 18,
+      "params": [
+        {
+          "name": "snapshots",
+          "ts_type": "Mapping[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "MAX_VIEWS"
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "facts_text",
+      "file": "src/meshpipeline/application/part_seen_views.py",
+      "line": 24,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bodies",
+          "ts_type": "Mapping[]",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sanitized",
+      "file": "src/meshpipeline/application/part_seen_views.py",
+      "line": 59,
+      "params": [
+        {
+          "name": "answer",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

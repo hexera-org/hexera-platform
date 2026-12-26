@@ -30,6 +30,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from meshpipeline.application.chat_attachment_index import (  # noqa: F401 - moved there; every caller reads them here
+    _ID,
+    index_of,
+    resolve,
+)
 from meshpipeline.application.chat_attachment_rules import (  # noqa: F401 - moved there; every caller reads them here
     _CONTROL,
     _MARKUP,
@@ -362,10 +367,6 @@ def new_id() -> str:
     return secrets.token_hex(8)
 
 
-_ID = re.compile(r"^[0-9a-f]{16}$")
-
-
-
 def entry_for(attachment_id: str, name: str, got: Read, *, session_id: Any) -> dict:
     """The session index's entry for one kept file."""
     entry: dict[str, Any] = {
@@ -380,23 +381,6 @@ def entry_for(attachment_id: str, name: str, got: Read, *, session_id: Any) -> d
     else:
         entry.update(width=got.width, height=got.height)
     return entry
-
-
-def index_of(session: Any) -> dict:
-    raw = getattr(session, "attachments", None)
-    return dict(raw) if isinstance(raw, Mapping) else {}
-
-
-def resolve(session: Any, ids: Iterable[Any]) -> list[dict]:
-    """The public rows of the ids this session holds, in the order sent, each once; an id it does not hold is
-    dropped (never another session's file)."""
-    index, out, seen = index_of(session), [], set()
-    for raw in ids or ():
-        aid = str(raw.get("id") if isinstance(raw, Mapping) else raw or "")
-        if aid in index and aid not in seen and _ID.match(aid):
-            seen.add(aid)
-            out.append(public(aid, index[aid]))
-    return out
 
 
 def with_text(session: Any, rows: Iterable[Mapping]) -> list[dict]:

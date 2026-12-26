@@ -5,3 +5,4 @@
 mod parts_check;
 
 pub use parts_check::handle;
+pub(in crate::units) use parts_check::view_of;

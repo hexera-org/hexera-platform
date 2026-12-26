@@ -1,0 +1,123 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/mark_asks.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "mark-asks-rs",
+  "exports": [
+    {
+      "name": "plainly_doubt",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 138,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "without_cell_words",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 324,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "uses_shared",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 374,
+      "params": [
+        {
+          "name": "flags",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "for_flags_data",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 415,
+      "params": [
+        {
+          "name": "flags",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "comment",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "MarkAsk",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 168,
+      "reason": "class: decorated with `@dataclass`, public class attribute `also`, public class attribute `factor`, public class attribute `first_factor`, public class attribute `first_mm`, public class attribute `kind`, public class attribute `layers_more`, public class attribute `layers`, public class attribute `metric`, public class attribute `size_mm`, public class attribute `source`, public class attribute `words`"
+    },
+    {
+      "name": "read",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 258,
+      "reason": "returns a MarkAsk (reached through for_flags_data)"
+    },
+    {
+      "name": "asks_of",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 349,
+      "reason": "gated through change-told-rs"
+    },
+    {
+      "name": "for_flags",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 358,
+      "reason": "returns MarkAsk objects (for_flags_data is its plain form)"
+    },
+    {
+      "name": "plain",
+      "file": "src/meshpipeline/application/mark_asks.py",
+      "line": 379,
+      "reason": "gated through change-told-rs, whose facts say each ask in its words"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}

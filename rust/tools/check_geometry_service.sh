@@ -6,6 +6,8 @@
 # (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
 # s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
 # identical, and the front door may leave to Python only the bodies pydantic judges (a short point, strings).
+# The service's `served_proposal` (the confirm's proposal drawn again for Opus's part) is asked directly against the
+# in-process `served_for_opus` over 160 stored checks of every shape (agent AE).
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -160,6 +162,80 @@ for sid, body in CASES:
     print("SAME" if same else "DIFF", rs[0], sid[-2:], json.dumps(body)[:60], rs[1][:80])
     if not same:
         print("   python", py[1][:200])
+# (agent AE) `served_proposal` (confirm_check's read of what the stage showed on Opus's part) asked of the service
+# directly against `served_for_opus(sid, record).get("proposal")` in process, as JSON text, over stored checks of every
+# shape the confirm meets: not named yet (drawn again with what Opus set: none, {}, a flow through it, an FEA solid),
+# named, thermal, drawn for Opus already, facts or proposal of no dict shape, NaN and a lone surrogate inside
+sys.modules["dotenv"] = None
+sys.path.insert(0, "src")
+import io, random
+from minio import Minio
+from meshpipeline.runtime.composition import install_adapters
+install_adapters()
+from meshpipeline.application.geometry_check import check_object_key, served_for_opus
+store = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
+              secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False,
+              region=os.environ.get("MINIO_REGION", "us-east-1"))
+BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
+rnd = random.Random(7)
+FACTS = []
+for line in open("rust/fea-check-rs/inputs.jsonl"):
+    d = json.loads(line)
+    if d.get("fn") in ("blocker", "stage_route", "assembly_view") and d.get("args") and isinstance(d["args"][0], dict):
+        FACTS.append(d["args"][0].get("facts", d["args"][0]) if d["fn"] == "stage_route" else d["args"][0])
+FACTS = [f for f in FACTS if isinstance(f, dict) and "$" not in json.dumps(f)][:400]
+OPUS_STAGES = [None, {}, {"analysis": "internal_cfd", "flow": "internal"}, {"analysis": "fea", "flow": ""},
+               {"analysis": "external_cfd", "flow": "external"}, b"{cut", [1]]
+def served_by_service(sid, record_text):
+    req = urllib.request.Request("http://127.0.0.1:18300/v1/served_proposal", method="POST",
+                                 data=json.dumps({"session_id": sid, "record": record_text}).encode(),
+                                 headers={"X-Geometry-Token": "test-geometry-token", "Content-Type": "application/json"})
+    try:
+        r = urllib.request.urlopen(req)
+    except urllib.error.HTTPError as e:
+        r = e
+    return r.status, json.loads(r.read())
+served_bad = served_asked = 0
+for n in range(160):
+    sid = "0a5e0000-0000-4000-8000-00000000000" + rnd.choice("12345678")
+    f = json.loads(json.dumps(rnd.choice(FACTS)))
+    f.setdefault("openings", [])
+    f.setdefault("size_mm", [120.0, 80.5, 40.0])
+    record = {"status": rnd.choice(["ready", "scouted", "pending"]), "named": rnd.random() < 0.2, "facts": f,
+              "proposal": {"size_mm": [120, 80.5, 40], "up_axis": "+z", "flow": "internal"}}
+    pick = rnd.random()
+    if pick < 0.08:
+        record["facts"]["check_mode"] = "thermal"
+    elif pick < 0.14:
+        record["opus_stage"] = {"route": "fea"}
+    elif pick < 0.2:
+        record[rnd.choice(["facts", "proposal"])] = rnd.choice(["drawn", [1, 2], 7, None])
+    elif pick < 0.24:
+        record["facts"]["openings"] = "not a list"
+    elif pick < 0.28:
+        record["proposal"]["note"] = float("nan")
+        record["facts"]["part_name"] = "\ud83d half"
+    stage = rnd.choice(OPUS_STAGES)
+    key = check_object_key(sid, "opus_stage.json")
+    try:
+        store.remove_object(BUCKET, key)
+    except Exception:  # noqa: BLE001 - not there
+        pass
+    if stage is not None:
+        raw = stage if isinstance(stage, bytes) else json.dumps(stage).encode()
+        store.put_object(BUCKET, key, io.BytesIO(raw), len(raw))
+    text = json.dumps(record)
+    try:
+        want = (200, {"result": json.dumps(served_for_opus(sid, json.loads(text)).get("proposal"))})
+    except Exception as exc:  # noqa: BLE001 - what json.dumps refuses is the service's 500
+        want = (500, {"error": {"type": type(exc).__name__, "message": str(exc)[:500]}})
+    got = served_by_service(sid, text)
+    served_asked += 1
+    if got != want:
+        served_bad += 1
+        print("DIFF served_proposal", n, text[:200], "\n   service", str(got)[:300], "\n   in process", str(want)[:300])
+print(f"{'SAME' if not served_bad else 'DIFF'} served_proposal: {served_asked} asked of the service, {served_bad} differ")
+bad += served_bad
 log = open(os.environ["FALLBACKS"]).read().splitlines() if os.path.exists(os.environ["FALLBACKS"]) else []
 if len(log) != LEFT:
     bad += 1

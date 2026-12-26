@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/plan_talk.py",
   "files": 85,
-  "fingerprint": "b87a6506e361b7de",
+  "fingerprint": "c42b4651d015a670",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -18,7 +18,7 @@
     "src/meshpipeline/application/part_matches_view.py": "99b8a10cd5b3dec748334cd071e26e3778ca9992cad5a06b9912548bae5c5763",
     "src/meshpipeline/application/part_words_queue.py": "66a50ad897d54ce1706f6ab780f23b47d996df7f30b1df8169b97b0ea01f907e",
     "src/meshpipeline/application/parts_poll.py": "7ae2397f91e7c8f978ca452fc07c53003e5aff086d064ee5fce14b498d937990",
-    "src/meshpipeline/application/plan_cost.py": "973f2f4f53617ceb1f27a3866fbc7c99aa8695cbdbef79ab0d21e5282e39ad4e",
+    "src/meshpipeline/application/plan_cost.py": "604fa0d06a8d424fc121cd9dc5a4836f6b8b8cae3a577e5ead6e1372f0b3f4c2",
     "src/meshpipeline/application/purpose_map.py": "4ba68d1ea0b25158fa841889ab23f4460d748e48f7574e99a6b54625f7cce611",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
     "src/meshpipeline/cad/bolt_places.py": "b89f381f5ee11243e02ffc733656cf0385f30a3f43e417cb863d05f5a11edb45",

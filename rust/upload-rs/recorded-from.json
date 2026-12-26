@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/api/v1/upload.py",
   "files": 37,
-  "fingerprint": "74cacc1fb326d221",
+  "fingerprint": "e9968a0c3aa6b184",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/api/__init__.py": "c2a4ba353236ba3096d58bd2e25c8951c83a598639bc4b39f4ede268adb57fc6",
@@ -20,7 +20,7 @@
     "src/meshpipeline/contracts/element_words.py": "f1522c4d13c0b476953c2921d888190504f9bbfd112fb4da8ac996cb345281e3",
     "src/meshpipeline/contracts/firebase_token.py": "478e27d9aa7594850346e04751d05e784dfed3389b18a0bd598680a884ece5bb",
     "src/meshpipeline/contracts/identity.py": "24b0a4118d8b85ca7dfac9ef495a2cc8be9530b0f6fbedcc80173074b2d25cd6",
-    "src/meshpipeline/contracts/intake_formats.py": "6306cf94e3c4755aec2cb98c1c094bae8f19a79a9607064d3932df400ebb6b48",
+    "src/meshpipeline/contracts/intake_formats.py": "a602099eec8c28cc347feb0f3e247613cd2e96976e6f8096900897b79a9631b6",
     "src/meshpipeline/contracts/rate_limit.py": "ea9e6471a8236d24717733be69210d3edd2657e08cf2ab977032c21c0a84ebbd",
     "src/meshpipeline/persistence/__init__.py": "d55cd182edfb64a02cd14bad881d84f4b06f4a3406fd6c33dab8cb718d337d48",
     "src/meshpipeline/persistence/models.py": "6071972b24725b6a761d2cf374423f1a1e58943d01b55d75cf70c220c430e0b2",

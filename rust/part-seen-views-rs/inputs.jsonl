@@ -1,0 +1,89 @@
+{"fn": "pick_views", "args": [[{"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}, {"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}]]}
+{"fn": "pick_views", "args": [[{"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}]]}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": ""}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}]]}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "iso", "object_key": "other.png", "w": 2}]], "kwargs": {"limit": 1}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}]], "kwargs": {"limit": -1}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}]], "kwargs": {"limit": 0}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}]], "kwargs": {"limit": -5}}
+{"fn": "pick_views", "args": [null]}
+{"fn": "pick_views", "args": [[]]}
+{"fn": "pick_views", "args": ["iso"]}
+{"fn": "pick_views", "args": [{"iso": {"object_key": "x"}}]}
+{"fn": "pick_views", "args": [5]}
+{"fn": "pick_views", "args": [true]}
+{"fn": "pick_views", "args": [[5, "iso", null, [1], {"name": null, "object_key": "k"}, {"object_key": "k"}, {"name": "ISO", "object_key": "k"}]]}
+{"fn": "pick_views", "args": [[{"name": "top", "object_key": 1}, {"name": "front", "object_key": [0]}, {"name": "side", "object_key": {"a": 1}}]]}
+{"fn": "pick_views", "args": [[{"name": ["iso"], "object_key": "k"}, {"name": "iso ", "object_key": "k"}]]}
+{"fn": "pick_views", "args": [[{"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}, {"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}, {"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}]], "kwargs": {"limit": 10}}
+{"fn": "facts_text", "args": [{"size_mm": [76.2, 74.0, 42.123456]}]}
+{"fn": "facts_text", "args": [{"size_mm": [1e-07, 123456789.0, 0]}]}
+{"fn": "facts_text", "args": [{"size_mm": ["12", "3.5", "x"]}]}
+{"fn": "facts_text", "args": [{"size_mm": [1, 2]}]}
+{"fn": "facts_text", "args": [{"size_mm": "123"}]}
+{"fn": "facts_text", "args": [{"size_mm": [null, 1, 2]}]}
+{"fn": "facts_text", "args": [{"size_mm": [1.5, 2.25, -0.0]}]}
+{"fn": "facts_text", "args": [{"read_as": "mesh"}]}
+{"fn": "facts_text", "args": [{"read_as": "Mesh"}]}
+{"fn": "facts_text", "args": [{"openings": [{"id": 1}, {"id": 2}, "x"]}]}
+{"fn": "facts_text", "args": [{"openings": "ab"}]}
+{"fn": "facts_text", "args": [{"openings": []}]}
+{"fn": "facts_text", "args": [{"part_name": "Bracket-Assembly v3 with a really long name that goes on past eighty characters for sure"}]}
+{"fn": "facts_text", "args": [{"part_name": 12}]}
+{"fn": "facts_text", "args": [{"part_name": ""}]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30], "read_as": "mesh", "openings": [{}], "part_name": "elbow"}]}
+{"fn": "facts_text", "args": [{}]}
+{"fn": "facts_text", "args": [{"size_mm": {"a": 1, "b": 2, "c": 3}}]}
+{"fn": "facts_text", "args": [{"size_mm": [true, false, 1]}]}
+{"fn": "facts_text", "args": [{"size_mm": [99999999999, 1, 2]}]}
+{"fn": "facts_text", "args": [{"part_name": "\u00dcn\u00efc\u00f6d\u00e9 \u2713 part"}]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "elbow", "size_mm": [76, 74, 42.5], "holes": [{"diameter_mm": 8.0, "count": 4}, {"diameter_mm": 12.345}]}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "", "size_mm": null}, "not a body", {"name": "plate", "size_mm": "12"}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "a", "holes": [{"diameter_mm": "x"}, {"diameter_mm": 3}]}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "b", "size_mm": [1, "y", 3], "holes": [{"diameter_mm": 5}]}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "c", "holes": "ab"}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "d", "holes": 5}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "e", "size_mm": 5}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "f", "holes": [{"diameter_mm": 1}, {"diameter_mm": 2}, {"diameter_mm": 3}, {"diameter_mm": 4}, {"diameter_mm": 5}]}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "b0", "size_mm": [0, 1, 2]}, {"name": "b1", "size_mm": [1, 2, 3]}, {"name": "b2", "size_mm": [2, 3, 4]}, {"name": "b3", "size_mm": [3, 4, 5]}, {"name": "b4", "size_mm": [4, 5, 6]}, {"name": "b5", "size_mm": [5, 6, 7]}, {"name": "b6", "size_mm": [6, 7, 8]}, {"name": "b7", "size_mm": [7, 8, 9]}, {"name": "b8", "size_mm": [8, 9, 10]}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "g", "holes": [{"diameter_mm": 0}, {"count": 0, "diameter_mm": 2.5}, {"count": "two", "diameter_mm": 1e-05}]}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": null, "holes": [null, {"diameter_mm": [1]}]}]]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, []]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, null]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, "xy"]}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": 12.5, "size_mm": [1.23456789, 2, 3]}]]}
+{"fn": "facts_text", "args": [[1, 2]]}
+{"fn": "facts_text", "args": [null]}
+{"fn": "facts_text", "args": [{"openings": 5}]}
+{"fn": "facts_text", "args": [{}, 5]}
+{"fn": "sanitized", "args": [{"summary": " A 90-degree pipe elbow with flanges. ", "features": ["two flanges", " 8 bolt holes ", "", "  "], "likely_use": ["CFD internal flow", "FEA stress"], "confidence": 0.876}]}
+{"fn": "sanitized", "args": [{"summary": "", "features": []}]}
+{"fn": "sanitized", "args": [{"summary": null}]}
+{"fn": "sanitized", "args": [{"summary": "   "}]}
+{"fn": "sanitized", "args": [{}]}
+{"fn": "sanitized", "args": [null]}
+{"fn": "sanitized", "args": ["text"]}
+{"fn": "sanitized", "args": [[1]]}
+{"fn": "sanitized", "args": [{"summary": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "features": ["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"], "likely_use": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], "confidence": 1.7}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": -0.4}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "0.555"}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "high"}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": null}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": [0.5]}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": true}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 0.125}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 0.675}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 0.005}]}
+{"fn": "sanitized", "args": [{"summary": 12, "features": "abc", "likely_use": {"a": 1}}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "features": [1, 2.5, null, true, {"a": 1}, [1]]}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "1e400"}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "-inf"}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "nan"}]}
+{"fn": "sanitized", "args": [{"summary": "\u3000wide space\u3000", "features": ["\u00a0nbsp\u00a0"]}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 99999999999}]}
+{"fn": "facts_text", "args": [{"size_mm": {"$tuple": [1.5, 2, 3]}}, {"$tuple": [{"name": "t", "size_mm": {"$tuple": [4, 5, 6]}}]}]}
+{"fn": "facts_text", "args": [{"size_mm": [{"$int": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}, 1, 2]}]}
+{"fn": "facts_text", "args": [{}, [{"name": "h", "holes": [{"diameter_mm": {"$int": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}]}]]}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": {"$int": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}]}
+{"fn": "sanitized", "args": [{"summary": "ok", "features": {"$tuple": ["a", " b "]}, "likely_use": {"$tuple": []}}]}
+{"fn": "facts_text", "args": [{"part_name": {"$utf16": [104, 55357, 105]}}]}
+{"fn": "sanitized", "args": [{"summary": {"$utf16": [55357, 32, 104]}, "features": [{"$utf16": [55357]}]}]}

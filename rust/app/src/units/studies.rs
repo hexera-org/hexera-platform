@@ -3,9 +3,10 @@
 //! `study_rounds` rows), one study, the stop of a study already over, and a study build's picture.
 //! A read of a running study reaps its workers (`get_study`) and a stop of a live one ends it (`stop_study`): both
 //! are made here by units/study_engine.rs where it foresees them exactly (a reap with nothing to settle is a plain
-//! read), decided before counting from the study's rows and decided again after; the rest goes to Python (with the
-//! count given back when only the second reading finds it so): shapes read otherwise there, a launcher other than
-//! Celery, and a hook that would act (the lead woken, a started family's set saved) or would reap again.
+//! read), its hooks included (the lead woken in its chat, a hook's read that reaps the study again: units/
+//! study_wake.rs), decided before counting from the study's rows and decided again after; the rest goes to Python
+//! (with the count given back when only the second reading finds it so): shapes read otherwise there, a launcher other
+//! than Celery, a started family's set saved, and a wake whose chat records or turn only Python reads.
 
 use std::collections::HashMap;
 

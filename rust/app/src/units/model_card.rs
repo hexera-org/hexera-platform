@@ -48,7 +48,7 @@ pub(in crate::units) enum Fail {
 pub(in crate::units) type F<T> = Result<T, Fail>;
 
 /// A port's refusal of a value it does not carry (turn-rs `carry`) is Python's; any other error is the exception.
-fn port<T>(got: Result<T, String>) -> F<T> {
+pub(in crate::units) fn port<T>(got: Result<T, String>) -> F<T> {
     got.map_err(|e| {
         if e.contains("is not read by this port") {
             Fail::Python(e)
@@ -86,7 +86,7 @@ fn head(s: &str, n: usize) -> String {
 }
 
 /// `geometry_check.check_object_key`.
-fn check_key(sid: &str, name: &str) -> String {
+pub(in crate::units) fn check_key(sid: &str, name: &str) -> String {
     format!("sessions/{sid}/geometry_check/{name}")
 }
 
@@ -97,10 +97,6 @@ const MARK: &str = "model_spec_reading.json";
 const MARK_STALE_S: f64 = 90.0;
 const WAIT_POLL_S: f64 = 0.5;
 /// reply_writer.CARD_READ_CAP_S, CARD_STALE.
-#[expect(
-    dead_code,
-    reason = "for plan_reply.say's card (reply_writer.card_now), wired by the owed reply's agent"
-)]
 pub(in crate::units) const CARD_READ_CAP_S: f64 = 25.0;
 const CARD_STALE: &str = "stale";
 /// model_spec.ROUTE_FEA, ROUTE_FLOW (fea_check.STAGE_FEA, STAGE_FLOW).
@@ -181,7 +177,7 @@ impl CardSession {
 // ------------------------------------------------------------------------------------------------ the store
 
 /// A stored object as `json.loads(get_bytes(key))` meets it.
-enum Doc {
+pub(in crate::units) enum Doc {
     /// `ObjectNotFound`
     Missing,
     /// any other failure: the store's, or bytes `json.loads` refuses
@@ -189,7 +185,7 @@ enum Doc {
     Got(Value),
 }
 
-async fn doc(key: &str) -> F<Doc> {
+pub(in crate::units) async fn doc(key: &str) -> F<Doc> {
     match storage::read_object(key).await {
         Err(ReadError::NotFound) => Ok(Doc::Missing),
         Err(ReadError::Storage) => Ok(Doc::Raises),
@@ -204,7 +200,7 @@ async fn doc(key: &str) -> F<Doc> {
 }
 
 /// `geometry_check.read_check`: None when there is none; a store or JSON failure raises.
-async fn read_check(sid: &str) -> F<Option<Value>> {
+pub(in crate::units) async fn read_check(sid: &str) -> F<Option<Value>> {
     match doc(&check_key(sid, "scout.json")).await? {
         Doc::Missing => Ok(None),
         Doc::Raises => Err(Fail::Raised(
@@ -1163,10 +1159,6 @@ pub(in crate::units) async fn read_card(session: &CardSession) -> F<Value> {
 /// `reply_writer.card_now(session, cap_s=...)`: the card with this message - read when it is stale, within `cap_s`
 /// (`CARD_READ_CAP_S` by default); a read past the cap carries on (as Python's thread does) and the card as it stands is
 /// answered.
-#[expect(
-    dead_code,
-    reason = "for plan_reply.say's card (reply_writer.card_now), wired by the owed reply's agent"
-)]
 pub(in crate::units) async fn card_now(session: &CardSession, cap_s: Option<f64>) -> F<Value> {
     let got = view(session).await?;
     if status_of(&got) != CARD_STALE {

@@ -32,41 +32,67 @@ Partly in Rust (the main cases still handed to Python):
   odd stored JSON, or a payload queue.rs's saferepr would misrepresent. `POST /api/v1/admin/repair/jobs/{id}/standalone`:
   Rust in every posture; live mode hands Python a non-Celery launcher, an id or body only Python parses (pydantic
   conversions, NaN, an integer -0), and a stored payload that is truthy but not a dict, deep, or holding a store marker.
-- `GET .../studies/{id}` and `/graph`, `POST .../stop`: Rust bar a hook that would act (the lead's wake -> Opus turn; a
-  started family's set save, versions.finish_family), a read a hook would reap again, odd worker or pool shapes, a
-  non-Celery launcher.
-- `POST /api/v1/chat/message`: attachments (and faces sent with them); parts Opus does not own, except a typed message
-  while its run goes, or with no run while the file's unit holds the part check (STAGE_UNIT), while the check is drawn
-  (STAGE_CHECKING when the words are owed an answer, the wait line alone when not), or when the hold says "failed" (the
-  check-failed line, or a step run again under GS) or "queue" (the naming queued under GS, with a typed answer to the purpose question said back by the intake model,
-  CFDREQ-37), each with the note owed when the unit is left to the stage (units/message_runs/
-  intake_turn.rs, intake_settle.rs; Python's when the note would carry the model spec or part views, the card sync
-  writes, a reading of the notes waits for the sizing, the check would move on within 90 s, the user carried on past a failed check, or a hold write has no
-  geometry service; the plan step's turns stay Python's); the part check's bookkeeping without a geometry service
-  (under GS it is in Rust: units/check_bookkeeping.rs); a card or plan record that writes first.
-- `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: parts Opus does not own, `_route_set`'s apply
-  where its keep writes the conversation or dimensionality (a hand-over, a 2D case taken back); without a geometry
-  service also the `_part_again` reopen and a route set whose bookkeeping queues the naming or reruns the check (under GS
-  both are in Rust: units/check_bookkeeping.rs).
-- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: the older routes' sync putting a plan's card up
-  (`intake_brief.build_brief`), or taking one back beside any study; a draw with no geometry service; a Save of `part.*`
-  rows; an older card whose record cancel_restore.rs leaves to Python. (Settle, restage and served_for_opus through the
-  service `stage_of`/`draw`, the withdraw, the writes on parts no Opus path owns, and an older card taking its plan's
-  commands are in Rust: units/card_stage.rs, card_kept.rs, card_commands.rs.)
-- `POST .../card/approve` and `/change`: parts Opus does not own, a study whose read reaps a worker, a plan that leaves Opus once armed, a non-Celery launcher, odd payloads, change-card marks on a Mid_ patch or a map Rust does not read, odd map, a kept
-  route's change (change_reply.written's model call).
-- `POST .../check/confirm`: parts Opus does not own, ECXML ensure_fixed_unit, the FEA surface/shell settle, a check
-  served_for_opus would redraw, a body pydantic refuses or converts, user openings with no geometry service. (Opus's
-  flow-part edits go through the service `user_openings` in Rust.)
-- `GET .../check/parts`: a reply owed to the last requirement (`plan_reply.say`: the reply writer with look_up_mesh;
-  the card via `model_card::card_now`), and kept notes whose unread card would owe one. (The count line after a chat
-  note and the card's read are in Rust: units/model_card.rs, parts_check.rs.)
+- `GET .../studies/{id}` and `/graph`, `POST .../stop`: Rust, including the lead's wake, a hook's read that reaps again,
+  and a family end with no version to write (units/study_wake.rs, family_end.rs). Python keeps a family end that writes a
+  member's version or meets an unsynced job of the part, a wake whose chat records or turn only Python reads, odd
+  woken/pending/worker/pool shapes, and a non-Celery launcher.
+- `POST /api/v1/chat/message`: attachments only where units/chat_message_files.rs leaves them (an index only json.loads
+  reads, an entry public raises on, a read text with a NUL or a code point from U+10F800 up, a store failure other than
+  a missing object while reading a text, ids holding half of a surrogate pair; otherwise attachments, with or without
+  faces, are in Rust on every Opus path); parts Opus does not own, except a typed message while its run goes, or with no
+  run while the file's unit holds the part check (STAGE_UNIT), while the check is drawn (STAGE_CHECKING when the words
+  are owed an answer, the wait line alone when not), or when the hold says "failed" (the check-failed line, or a step
+  run again under GS) or "queue" (the naming queued under GS, with a typed answer to the purpose question said back by
+  the intake model, CFDREQ-37), each with the note owed when the unit is left to the stage (units/message_runs/
+  intake_turn.rs, intake_settle.rs; Python's when the note would carry the model spec or part views, the card sync after
+  the turn beside a study of the part's, replacing a waiting study/family/version/change card, changing within 90 s, or
+  over a brief only Python builds, a reading of the notes waits for the sizing, the check would move on within 90 s, the
+  user carried on past a failed check, or a hold write has no geometry service; the plan step's turns stay Python's);
+  the part check's bookkeeping without a geometry service (under GS it is in Rust: units/check_bookkeeping.rs); a card
+  or plan record that writes first.
+- `GET /api/v1/chat/history/{s}` and `GET /api/v1/chat/engineer/{s}/{key}`: the history on a part no Opus path owns only for
+  a reply to keep, a card sync beside a study or one card_kept.rs leaves to Python, and a brief only Python builds (the
+  older routes' history is otherwise in Rust: units/chat_history.rs `kept_part`); the engineer poll on parts Opus does not
+  own; `_route_set`'s apply where its keep writes the conversation or dimensionality (a hand-over, a 2D case taken back);
+  without a geometry service also the `_part_again` reopen and a route set whose bookkeeping queues the naming or reruns
+  the check (under GS both are in Rust: units/check_bookkeeping.rs). There is no GET /api/v1/chat/brief (FastAPI declares
+  none); `_brief` is reached through the history and the plan-step turns (`_requirement_reply`, `_question_reply`), which
+  stay Python's on a kept part. shell-plan-count-rs leaves a shell count with requirements or a target typed to Python
+  (`shell_side`, the worker).
+- `GET /api/v1/chat/card/{s}`, `/repair`, `/save`: the older routes' sync putting a plan's card up where it would
+  replace a waiting study, family, version or change card, or beside any study, or whose brief carries a whole thermal
+  model's job sheet (`thermal_wording.job_sheet`, not ported) or JSON only Python reads or half a surrogate pair (the
+  put-up itself and build_brief are in Rust: units/card_kept.rs, plan_brief.rs); a take-back beside any study; a draw
+  with no geometry service; a Save of `part.*` rows; an older card whose record cancel_restore.rs leaves to Python.
+  (Settle, restage and served_for_opus through the service `stage_of`/`draw`, the withdraw, the writes on parts no Opus
+  path owns, and an older card taking its plan's commands are in Rust: units/card_stage.rs, card_kept.rs,
+  card_commands.rs.)
+- `POST .../card/approve` and `/change`: on a part no Opus path owns, cards other than a change card and a press whose
+  older-route sync writes first; a kept change card with marks, on a failed run, on another conversation's run or an Opus
+  run on a kept conversation, a `_rerun_base` that reads a scale, odd intake fields or payload markers (the rest of a kept
+  change card's start is in Rust: units/press_kept.rs). Also a study whose read reaps a worker, a plan that leaves Opus
+  once armed, a non-Celery launcher, odd payloads, change-card marks on a Mid_ patch or a map Rust does not read.
+- `POST .../check/confirm`: parts Opus does not own, bodies holding a lone surrogate / NaN / an int past 64 bits, a form
+  re-read in the unit that pydantic converts, a check not named yet off an FEA part with no geometry service (with one:
+  the service's `served_proposal`), user openings with no geometry service. (The body's validation, its 422s and
+  conversions, the interpretation-refusal 500, ECXML ensure_fixed_unit, the FEA surface/shell settle and the handler's
+  AttributeError 500s are in Rust: validation.rs, confirm_check.rs, confirm_shell.rs. Opus's flow-part edits go through
+  the service `user_openings` in Rust.)
+- `GET .../check/parts`: a reply owed that owed_reply.rs leaves to Python: a plan card plan_brief.rs leaves to Python
+  (thermal job sheet, JSON only Python reads, surrogate halves; a stale card on an FEA made plan whose body names hold
+  halves); a delivered study build whose view is remade on reading (or holds NaN, an infinity or a text past U+10F800); a
+  look at the part's pictures whose view key is not text or whose owner's cache entry only Python reads; a stale card only
+  Python reads; blank notes; odd face maps; any document only Python reads; and kept notes whose unread card would owe
+  one. (In Rust: the count line after a chat note and the card's read, units/model_card.rs, parts_check.rs; the owed
+  reply, units/owed_reply.rs, with a made plan's card (plan_brief.rs), faces picked, the look at the part's pictures
+  (part_look.rs), a study build's view in look_up_mesh (study_look.rs) and the check's sizing (sizes_said.rs).)
 - `POST /api/v1/simulation/{job_id}/cancel`: see "Multi-unit chains" below.
-- `POST /api/v1/simulation/{job_id}/dispute`: marks on a Mid_ patch or a map Rust does not read; a kept route's rebuild
-  (asks_change -> _change_request/_second_look -> change_reply.written's model call: run_context.for_chat,
-  reply_writer.write with own_check) and marks on a kept route; a failed run on a kept route (viewer read); a kept card
-  that replaces another or stops a study; a card that writes first (the settle chain). (The child job starts only on the
-  card's Proceed, card_press's route.)
+- `POST /api/v1/simulation/{job_id}/dispute`: marks on a Mid_ patch or a map Rust does not read; on a kept route, a run
+  whose viewer holds a place index, a part with pictures (the vision look) or a model spec record (change_reply.rs); a
+  failed run whose viewer payload only Python reads (two rows, bytes only its json.loads reads, no dict, past 32 MiB);
+  marks on a run with no conversation that start nothing (kind cannot: the reply with no session); payloads whose
+  intake_patches or user_notes list() refuses (Python's 500); a kept card that replaces another or stops a study; a card
+  that writes first (the settle chain). (The child job starts only on the card's Proceed, card_press's route.)
 
 Moving at the lift: `/`, `/ui`, `/ui/{path}`, `/static/*`, `/readyz`, `/metrics`, `/openapi.json`, `/api/docs`,
 `/api/redoc`, `/docs/oauth2-redirect`. (`/health` and both WebSockets are in Rust.)
@@ -172,7 +198,7 @@ cad 143k) stays Python by ADR-001.
   of a part Opus is asked about whose turn reads what only Python reads (a flow through the part on the plan's record:
   flow_set; an upload GeometrySourceRef refuses; records only json.loads reads) or whose owner cannot be read as data,
   whose new card would stop a waiting
-  study whose stop wakes the lead or saves a started family; a viewer payload past
+  study whose family end writes a member's version or meets an unsynced job of the part; a viewer payload past
   the grid cap with no grid kept and no geometry service (grid_of's thinning: an exact port needs scipy's cKDTree tie
   order); a record archive that is not plain or that safe_extract_tar refuses, a build path climbing out with ..; a step log
   of a line past 200 brackets, or of 64+ steps with a time that is no finite number; the odd stored files and values listed
@@ -185,11 +211,12 @@ cad 143k) stays Python by ADR-001.
 - The card's Proceed: the plan card's run, the version card's save, the study card's first round and the family card's round
   (first, or adding) and the change card's start on a part Opus owns are in Rust (units/press_start.rs, press_version.rs,
   press_study.rs, press_family.rs, press_change.rs). Python keeps a study whose read reaps a worker,
-  a kept route's change press (the change run, change_reply.written's model call, the child job), a change card with marks
+  a kept route's change press with marks or on a failed run (the rest is in Rust: units/press_kept.rs), a change card with marks
   on a Mid_ patch or of odd shapes, a plan whose part is not Opus's once armed,
   family payloads of odd shapes or that fail only after a write, and a launcher other than Celery.
 - `POST /api/v1/simulation/{job_id}/dispute` (the outcomes that change nothing and the send-back with words on Opus's part
-  are in Rust, and marks tied by a kept map or with none; the kept routes' card and reply wait on the model layer). (`/review/run` is in Rust with review on and off: units/review_run.rs, the enqueue of the parked job; Python keeps a
+  are in Rust, and marks tied by a kept map or with none; a kept route's rebuild, with or without marks, and its failed runs are in Rust too: units/change_reply.rs,
+  kept_change.rs). (`/review/run` is in Rust with review on and off: units/review_run.rs, the enqueue of the parked job; Python keeps a
   non-Celery launcher, unreadable stored JSON, a non-dict payload and a held-repair check the store failed.) `/review/decision` is in Rust with review on and off
   (units/review_decision.rs, the redirect's interpreter on rust/model-inference).
 
@@ -211,8 +238,21 @@ cad 143k) stays Python by ADR-001.
   does not. No case reaches a rendered difference; port it or prove it unreachable.
 - Re-run check_api_keys gated with mix's study cases ahead of the account export, to confirm build_ledger_record's
   flush order (UPDATEs before INSERTs, as SQLAlchemy's save_obj).
-- check_geometry_service.sh does not compare the service's `stage_of`, `draw` and `user_openings` with the in-process
-  call; they are covered end to end by check_card_view.sh and check_confirm.sh.
+- check_geometry_service.sh does not compare the service's `stage_of` and `draw` with the in-process call; they are
+  covered end to end by check_card_view.sh and check_confirm.sh. (It compares `served_proposal`, 160 cases SAME.)
+- Copies to fold (2026-12-25): plan-look-rs repeats mesh-plan-reads-rs `_zone_row`/`_zone_size` (make them `pub` there);
+  owed_reply.rs repeats about 80 lines of `reply_writer.part_facts` from intake_settle.rs (`pub(super)` inside
+  intake_turn's private module); change-told-rs copies send-back-rs `minutes_of`/`true_div_million` and a 12-line
+  `plain_label`; change_reply.rs repeats about 80 lines of intake_turn.rs's write (fold once it is
+  `pub(in crate::units)`); `meshing_standard` is copied in 3 units and `plan_mix` in 2 (confirm_shell's ports); press_kept.rs repeats
+  kept_change.rs's private `run_of`, and change-start-rs has its own `delivered_engine` like change-told-rs's.
+- check_models.sh no longer replays a chat round: `dc_every_kept_kind`'s second chat call has no tools, so since the
+  decision cache keys chat records with their tools it misses on both sides. Give it the same `tools` in
+  rust/tools/model_scenarios.py.
+- brief-card-rs, brief-checks-rs and brief-labels-rs fail their gates' `size` (and brief-labels-rs `literals`) only on
+  dependencies whose gate stamps went stale after d5ac20b3b; re-gate the dependencies bottom-up and gate the three again.
+  `map` also shows change-request-rs, send-back-rs, face-reads-rs, build-ledger-record-rs, brief-checks-rs and
+  brief-labels-rs stale (seen 2026-12-25 by agent AF).
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and
   generated inputs placed in its inputs.jsonl, which auto mode refused an agent; queue.rs is proven by check_queue.sh and
   unit tests against Celery's own output instead.

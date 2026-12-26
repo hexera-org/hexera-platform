@@ -75,7 +75,14 @@
 #     kept, early, named but gone, none, cut off, another dtype, a unit only Python reads).
 #     Compared besides: every object under the conversation's engineer folder (Opus's slot and pointer, the early marker,
 #     the turns nobody typed; new keys and write times blanked), each engineer_talk message byte for byte (its body
-#     decoded, the process's own marks aside) and the conversation's turn line.
+#     decoded, the process's own marks aside) and the conversation's turn line. A share of the change cards
+#     (KEPT_CHANGE, 0.3) is pressed on a kept route (the part's upload taken off: no Opus path owns it), where the press
+#     is the older path's: the messages' change run (`engineer_followup.start_change`) or the send-back's
+#     (`simulation.send_change(pressed=True)`: the change run or the second look started as a child job), each a new
+#     job, its payload and its Celery message compared byte for byte (a new note's time blanked); a share of those
+#     (WHOLE, 0.5, drawn from a Random of its own) has the part's finished run keep its own payload whole (now and then
+#     with its conversation's id spelled otherwise, an earlier dispute, an engine, a key the run contract refuses or a
+#     value only Python reads), the rest start from `_rerun_base`; the tally names those presses "on a kept route".
 # The tally says how many asks Rust answered itself. Needs the recording stack up and
 # rust/app built with `CARD_READ_HERE` on (target/debug/run_api). Exit 0 when they agree. ROUNDS (80), SEED (23),
 # READY (the share of Proceeds on a card that would start, 0.5), VERSION (the share of those on a version card, 0.3),
@@ -330,7 +337,10 @@ def ids_hold(answer, jobs, row, msgs):
     if len(jobs) != 1:
         return len(jobs) == 0 and not msgs
     jid = jobs[0]["id"]
-    ok = row is None or str(row["job_id"]) in (jid, "None")
+    # (a change card's run on a kept route is a child of the run it changes - simulation._change_request /
+    # _second_look, its `dispute_operation_key` set: the conversation keeps its own run, launched or not)
+    child = jobs[0].get("dispute_operation_key") is not None
+    ok = row is None or str(row["job_id"]) in (jid, "None") or child
     if answer[0] == 200:
         ok = ok and json.loads(answer[2]).get("job_id") == jid
     for m in msgs:
@@ -351,6 +361,9 @@ def plain(raw, known):
         return None
     raw = re.sub(rb'"(at|pressed_at|approved_at|confirmed_at|created_at|expires_at|dispatched_at|invalidated_at|started)": '
                  rb'-?[0-9][0-9.e+-]*', rb'"\1": *', raw)
+    # (a note's time as user_notes.make writes it, also inside a payload kept as text: a change run's new note)
+    raw = re.sub(rb'(\\?"at\\?": \\?"|\'at\': \')[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00', rb'\1*',
+                 raw)  # (and as the Celery message's kwargsrepr writes it)
     raw = CARD_ID_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"c_NEW", raw)
     raw = HEX32_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"NEW-HEX", raw)
     return UUID_RE.sub(lambda m: m.group(0) if m.group(0) in known else b"NEW-UUID", raw)
@@ -635,6 +648,86 @@ def grounded(card):
 LAST_CHANGE = {"kind": "", "marks": ""}  # what the newest ready_change put up: the messages left by a run, or a send-back
 #: the share of the send-back cards holding marks, with the part's face map seeded (CHANGE_MARKS)
 CHANGE_MARKS = float(os.environ.get("CHANGE_MARKS", "0.35"))
+#: the share of the change cards pressed on a kept route (KEPT_CHANGE)
+KEPT_CHANGE = float(os.environ.get("KEPT_CHANGE", "0.3"))
+#: the share of those whose part's finished run keeps its own payload whole (WHOLE: `job_id` and `owner_id` in it, so the
+#: change run starts from it rather than from `_rerun_base`), drawn from a Random of its own so the seeds stay as they were
+WHOLE = float(os.environ.get("WHOLE", "0.5"))
+RW = random.Random(int(os.environ.get("SEED", "23")) * 7919 + 1)
+
+
+def whole_payload(sid, jid):
+    """A finished run's own dispatch payload as the approval dispatched it (job_id, owner_id and the intake fields),
+    now and then its conversation's id in another spelling or another part's, earlier notes, an engine, an earlier
+    dispute (a change drops it), a mark only Python reads, or a key the run contract refuses."""
+    pay = {"schema_version": 2, "job_id": jid, "owner_id": "recorder-user",
+           "session_id": RW.choice([sid] * 6 + [sid.upper(), RW.choice(OWN)]),
+           "purpose": RW.choice(["structural", "internal_cfd", "external_cfd", "", "conjugate_heat_transfer"]),
+           "domain": RW.choice(["bracket", ""]),
+           # (a 2D case or the multi-region thermal run is a kept route's run: the older path; else the run is Opus's)
+           "dimensionality": RW.choice(["2D", "2D", "3d", ""]), "input_kind": RW.choice(["solid", ""]),
+           "intake_patches": RW.choice([[], [{"name": "inlet", "role": "inlet"}]]),
+           "review_brief_txt": RW.choice(["", "Check the fillets.", "naïve façade ✓"]),
+           "request_txt": "", "geometry_source": None, "geometry_interpretation": None,
+           "user_notes": RW.choice([[], [{"text": "3 mm global cell size", "source": "console", "turn": None,
+                                         "at": "2026-12-01T10:00:00+00:00"}]])}
+    if RW.random() < 0.3:
+        pay["mesh_engine"] = RW.choice(["gmsh", "netgen", "nonsense"])
+    if RW.random() < 0.15:
+        pay["user_dispute"] = {"of_job_id": jid, "mode": "rebuild"}
+    if RW.random() < 0.12:
+        pay["not_a_run_key"] = 1
+    if RW.random() < 0.04:
+        pay["purpose"] = {"$x": 1}
+    if RW.random() < 0.1:  # (no conversation named: found by the session's run, or none - the older path alone)
+        pay.pop("session_id")
+    return pay
+
+
+#: the share of the kept send-back presses whose operation a child already made (REPLAY: launched, or never launched),
+#: and of the kept presses whose run's workspace was purged (PURGED: with the delivery's kept seed now and then)
+REPLAY = float(os.environ.get("REPLAY", "0.15"))
+PURGED = float(os.environ.get("PURGED", "0.15"))
+CHILDREN = [f"0a10c000-0000-4000-8000-0000000000{i:02d}" for i in range(1, 3)]
+
+
+async def kept_extras(db, sid, own, data):
+    """On a kept route: the tenant's credits topped up now and then (a change run is charged as any run), the run's
+    workspace purged (with or without its kept seed), and a child the card's operation made already."""
+    if RW.random() < 0.7:
+        await balance_to(db, ORG, 1000)
+    if RW.random() < PURGED:
+        await db.execute("UPDATE simulation_jobs SET workspace_purged = true WHERE id = $1", uuid.UUID(own))
+        LAST_CHANGE["kind"] += ", its workspace purged"
+        if RW.random() < 0.5:
+            await db.execute("INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, "
+                             "execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES "
+                             "($1, $2, 'mesh'::artifacttype, 'review_seed', 1, 0, $3, 10, NULL, now(), now())",
+                             uuid.uuid4(), uuid.UUID(own), f"jobs/{own}/seed.tar")
+            LAST_CHANGE["kind"] += " (its seed kept)"
+    body = data.get("body") if isinstance(data, dict) else None
+    if isinstance(body, dict) and not body.get("flags") and isinstance(body.get("comment"), str) \
+            and data.get("of_job") == own and RW.random() < REPLAY:
+        from meshpipeline.application.dispute_key import operation_key
+        mode = body.get("mode") if body.get("mode") in ("rebuild", "accept") else "rebuild"
+        key = operation_key("recorder-user", own, {"mode": mode, "comment": body["comment"][:2000], "flags": []})
+        failed = RW.random() < 0.4
+        await db.execute("INSERT INTO simulation_jobs SELECT (jsonb_populate_record(NULL::simulation_jobs, to_jsonb(j) || "
+                         "jsonb_build_object('id', $1::text, 'status', 'failed', 'dispute_operation_key', $2::text, "
+                         "'pipeline_dispatch_state', $3::text))).* FROM simulation_jobs j "
+                         "WHERE j.id = '0a10b000-0000-4000-8000-000000000001'",
+                         CHILDREN[0], key, "launch_failed" if failed else "submitted")
+        LAST_CHANGE["kind"] += ", its child made already" + (" (never launched)" if failed else "")
+
+
+async def wholes_back(db):
+    """Each own part's finished run with the payload and workspace the seed gave it, no seed kept, no child seeded."""
+    for sid, jid in zip(OWN, VJOBS):
+        await db.execute("UPDATE simulation_jobs SET dispatch_payload = jsonb_build_object('session_id', $2::text), "
+                         "workspace_purged = false WHERE id = $1", uuid.UUID(jid), sid)
+    await db.execute("DELETE FROM artifacts WHERE logical_key = 'review_seed' AND job_id = ANY($1::uuid[])",
+                     [uuid.UUID(j) for j in VJOBS])
+    await db.execute("DELETE FROM simulation_jobs WHERE id = ANY($1::uuid[])", [uuid.UUID(c) for c in CHILDREN])
 CHANGE_WORDS = ["make the fillets finer please", "coarser near the bolt holes, it is too slow", "", "   ",
                 "add four layers on the inlet wall", "the {said} braces stay", "naïve façade — refine it",
                 "細かくしてください", "100% finer at the leading edge", "x" * 300, "line one\nline two"]
@@ -703,6 +796,14 @@ async def ready_change(db, sid, card):
         await db.execute("UPDATE chat_sessions SET messages = '{}'::jsonb WHERE id = $1", uuid.UUID(sid))
     if r.random() < 0.3:  # the turns nobody typed so far
         keep(key(sid, "extras/unasked.json"), [uuid.uuid4().hex for _ in range(r.choice([1, 3, 200]))])
+    if r.random() < KEPT_CHANGE:  # (a kept route: no upload on the conversation, so no Opus path owns the part)
+        await db.execute("UPDATE chat_sessions SET geometry_source_id = NULL WHERE id = $1", uuid.UUID(sid))
+        LAST_CHANGE["kind"] += " on a kept route"
+        if RW.random() < WHOLE:  # (its finished run's own payload whole: the change run starts from it)
+            await db.execute("UPDATE simulation_jobs SET dispatch_payload = $2::jsonb WHERE id = $1", uuid.UUID(own),
+                             json.dumps(whole_payload(sid, own)))
+            LAST_CHANGE["kind"] += ", its run's payload whole"
+        await kept_extras(db, sid, own, data)
     card = {**card, "kind": "change", "ref": str(of_job), "card_title": "Change the delivered mesh", "rows": rows,
             "data": data}
     for gone in ("form", "part", "repair"):
@@ -1433,6 +1534,7 @@ async def main():
                         await db.execute("UPDATE simulation_jobs SET final_result = $2::jsonb WHERE id = $1",
                                          uuid.UUID(jid), fr)
                     await seed(db, sid)
+                    await wholes_back(db)
                     ready = await ready_plan(db, sid, time.time()) \
                         if what == "approve" and r.random() < float(os.environ.get("READY", "0.5")) else None
                     marked_plan = ready is not None and PLAN_MARKED[0]

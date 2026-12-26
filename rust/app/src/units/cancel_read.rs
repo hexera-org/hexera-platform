@@ -17,7 +17,7 @@ use crate::auth::{self, Credential, Principal};
 use crate::python_api;
 
 #[path = "job_cancel.rs"]
-mod job_cancel;
+pub(in crate::units) mod job_cancel;
 
 /// `CancelIn | None` as FastAPI reads it: no body, or an object whose `reason` is absent or a string
 /// of at most 500 characters. Anything else is Python's to judge.

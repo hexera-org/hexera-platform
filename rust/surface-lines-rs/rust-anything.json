@@ -1,0 +1,50 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/surface_lines.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "surface-lines-rs",
+  "exports": [
+    {
+      "name": "line",
+      "file": "src/meshpipeline/engines/surface_lines.py",
+      "line": 18,
+      "params": [
+        {
+          "name": "thickness_mm",
+          "ts_type": "number | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "skins_line",
+      "file": "src/meshpipeline/engines/surface_lines.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

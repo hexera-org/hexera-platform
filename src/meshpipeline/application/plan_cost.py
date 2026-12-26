@@ -342,17 +342,13 @@ def shell_planned(session_id: str, requirements: Mapping | None = None, target: 
     .plan_inputs_of) - so the check card, the plan card and the plan step can never say three numbers. {"elements",
     "size_mm" (a size typed for the whole part), "user_size"} or None: the inputs are not kept, or this build has no
     such function (said as no count, never the solid's). Never raises."""
-    try:
+    from meshpipeline.application.shell_plan_count import shell_count
+
+    def inputs():
         from meshpipeline.application import shell_check as SC
-        from meshpipeline.engines.gmsh import shell_adapter as SA
-        inputs_of, count = getattr(SC, "plan_inputs_of", None), getattr(SA, "planned_elements", None)
-        inputs = inputs_of(session_id) if callable(inputs_of) and callable(count) else None
-        got = count(inputs, requirements=dict(requirements) if requirements else None,
-                    target=dict(target) if target else None) if inputs and callable(count) else None
-        return dict(got) if isinstance(got, Mapping) and int(got.get("elements") or 0) > 0 else None
-    except Exception as exc:  # noqa: BLE001 - no shell count said
-        logger.warning("plan cost: no shell count (%s) - session=%s", type(exc).__name__, session_id)
-        return None
+        inputs_of = getattr(SC, "plan_inputs_of", None)
+        return inputs_of(session_id) if callable(inputs_of) else None
+    return shell_count(session_id, inputs, requirements, target)
 
 
 def shell_facts(planned: Mapping | None, asked: Mapping | None = None) -> dict:
@@ -401,20 +397,12 @@ def mix_of(session_id: str) -> dict[str, list[str]] | None:
     """NOTE-57: the bodies' treatments (engines/body_treatment.plan: {"shell", "solid", "out"}) when the model spec
     the run obeys shells some bodies and keeps at least one solid ("I want this to be solid, everything else a shell":
     the card says "Shell: 5 parts; solid: Block"); None otherwise. Never raises."""
-    try:
-        from meshpipeline.application import model_spec as AMS
-        from meshpipeline.contracts import model_spec as MSC
-        from meshpipeline.engines import body_treatment as BT
+    from meshpipeline.application.size_reads import mix_in
 
-        spec = AMS.for_run(session_id)
-        if MSC.mesh_as(spec) != "shell":
-            return None
-        ids = AMS.body_ids(session_id)
-        p = BT.plan(spec, ids) if len(ids) > 1 else None
-        return p if p and p["shell"] and p["solid"] else None
-    except Exception as exc:  # noqa: BLE001 - not known: costed as before
-        logger.info("plan cost: the bodies' treatments not read (%s) - session=%s", type(exc).__name__, session_id)
-        return None
+    def ams():
+        from meshpipeline.application import model_spec as AMS
+        return AMS
+    return mix_in(session_id, lambda: ams().for_run(session_id), lambda: ams().body_ids(session_id))
 
 
 def mix_counts(cad: Path, mm_per_unit: float, mix: Mapping, work: Path, *, requirements: Mapping | None = None,

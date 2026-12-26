@@ -1,5 +1,5 @@
-//! `POST /api/v1/chat/message` on a part Opus owns at the plan step, with no run, typed words (no faces, no
-//! attachments), with or without a context: `_chat_turn` -> `msg.accept` (the message appended under the row lock; Opus
+//! `POST /api/v1/chat/message` on a part Opus owns at the plan step, with no run, typed words (with the faces and the
+//! files it carries: `turn_with`, units/chat_message_files.rs), with or without a context: `_chat_turn` -> `msg.accept` (the message appended under the row lock; Opus
 //! reads it: `opus_reads`, `_settle` -> `_to_engineer`) -> `_opus_turn` -> `_engineer_reply` -> `engineer_chat.ask` (the
 //! turn's slot and the latest pointer, with the context the message was sent with, the early marker, the answer to the
 //! last turn's question, its place in the conversation's line and the Celery talk task) -> `chat_extras.keep_context`
@@ -27,6 +27,7 @@ use serde_json::{Map, Value, json};
 use sqlx::Row;
 
 use super::super::card_view::{self, Owner, Session, card_press};
+use super::chat_message_files as files;
 use crate::auth::Principal;
 use crate::python_api::optional_env;
 use crate::storage::ReadError;
@@ -171,7 +172,7 @@ pub(super) async fn no_card_yet(session: &Session, sid: &str, opus: bool) -> boo
 }
 
 /// The geometry source row as `GeometrySourceRef.from_row(row).to_payload()` gives it, None for no upload.
-pub(super) async fn source_payload(source_id: Option<uuid::Uuid>) -> R<Value> {
+pub(in crate::units) async fn source_payload(source_id: Option<uuid::Uuid>) -> R<Value> {
     let Some(id) = source_id else {
         return Ok(Value::Null);
     };
@@ -203,7 +204,7 @@ pub(super) async fn source_payload(source_id: Option<uuid::Uuid>) -> R<Value> {
 
 /// `GeometrySourceRef.__post_init__`: a payload `from_row` builds without raising (`_HEX64` is `^[0-9a-f]{64}$`, whose
 /// `$` also takes one trailing newline; the ids and the key not blank by `str.strip`; a positive size).
-pub(super) fn source_ok(payload: &Value) -> bool {
+pub(in crate::units) fn source_ok(payload: &Value) -> bool {
     if payload.is_null() {
         return true;
     }
@@ -311,6 +312,7 @@ async fn fit(
     content: &str,
     context: Option<&Value>,
     faces: &Value,
+    attachments: &[String],
 ) -> R<Option<Fit>> {
     if content.contains('\0') {
         return Ok(None); // (the database refuses the text: Python's 500)
@@ -329,10 +331,10 @@ async fn fit(
     }
     // (read for a record only Python reads; the ended turns' replies are kept before the message, once)
     unasked_done(sid_text).await?;
-    // `_carried_here(locked, (), faces)`: the faces as kept (`user_notes.carried`; an attached file is Python's)
-    let extra = match user_notes_rs::port::carried(json!({"attachments": [], "faces": faces})) {
-        Ok(Value::Object(extra)) => extra,
-        _ => return Ok(None),
+    // `_with_text(locked, _carried_here(locked, attachments, faces))`: the files and faces as kept
+    // (units/chat_message_files.rs; one only Python keeps is Python's)
+    let Some(extra) = files::extra(sid, attachments, faces).await? else {
+        return Ok(None);
     };
     let Some(mut session) = with_message(session, content, &extra) else {
         return Ok(None);
@@ -434,9 +436,14 @@ async fn fit(
         words.push(said);
     }
     let running = run.as_ref().filter(|r| r.live).map(|r| r.id.as_str());
+    // (the pictures `_engineer_reply` asks with, read again after the message was kept)
+    let Some(images) = files::images(sid, attachments).await? else {
+        return Ok(None);
+    };
     let asked = Asked {
         owner_id: &p.owner_id,
         faces,
+        images: &images,
         source: &source,
         purpose: &purpose,
         named: &named,
@@ -466,54 +473,39 @@ async fn owner_is(sid: uuid::Uuid, owner: &str) -> R<bool> {
     Ok(got.as_deref() == Some(owner))
 }
 
-/// Before counting: whether the message is this slice's (reads only).
-pub(super) async fn foresee(
-    p: &Principal,
-    sid: uuid::Uuid,
-    content: &str,
-    context: Option<&Value>,
-) -> R<bool> {
-    foresee_with(p, sid, content, context, &json!([])).await
-}
-
-/// `foresee` for a message carrying `faces`: the faces as `_picked_faces` kept them (face_pick.verify's rows).
+/// Before counting: whether the message is this slice's (reads only), for a message carrying `faces` (as
+/// `_picked_faces` kept them: face_pick.verify's rows; none: `[]`) and `attachments` (the ids as sent).
 pub(in crate::units) async fn foresee_with(
     p: &Principal,
     sid: uuid::Uuid,
     content: &str,
     context: Option<&Value>,
     faces: &Value,
+    attachments: &[String],
 ) -> R<bool> {
     let sid_text = sid.hyphenated().to_string();
-    Ok(fit(p, sid, &sid_text, content, context, faces)
+    Ok(fit(p, sid, &sid_text, content, context, faces, attachments)
         .await?
         .is_some())
 }
 
 /// The turn after counting. None, with nothing written, when the reads under the row lock found the message is
-/// Python's after all; else the answer's body.
-pub(super) async fn turn(
-    p: &Principal,
-    sid: uuid::Uuid,
-    content: &str,
-    context: Option<&Value>,
-) -> R<Option<Value>> {
-    turn_with(p, sid, content, context, &json!([])).await
-}
-
-/// `turn` for a message carrying `faces` (as kept by `_picked_faces`): appended with them (`_carried_here`) and asked
-/// with them (`_engineer_reply(faces=...)` -> the talk task's `faces`).
+/// Python's after all; else the answer's body. For a message carrying `faces` (as kept by `_picked_faces`; none: `[]`)
+/// and `attachments` (the ids as sent): appended
+/// with them (`_carried_here`, `_with_text`) and asked with them (`_engineer_reply(faces=..., attachments=...)` -> the
+/// talk task's `faces` and `images`).
 pub(in crate::units) async fn turn_with(
     p: &Principal,
     sid: uuid::Uuid,
     content: &str,
     context: Option<&Value>,
     faces: &Value,
+    attachments: &[String],
 ) -> R<Option<Value>> {
     let sid_text = sid.hyphenated().to_string();
     let ctx = kept_context(context)?;
     keep_unasked_before(p, sid, &sid_text).await;
-    let Some(fit) = accept(p, sid, &sid_text, content, context, faces).await? else {
+    let Some(fit) = accept(p, sid, &sid_text, content, context, faces, attachments).await? else {
         return Ok(None);
     };
     let running = fit.running();
@@ -525,6 +517,10 @@ pub(in crate::units) async fn turn_with(
     if owner.opus != Some(true) {
         return Err("the part changed hands while the message was taken".into());
     }
+    // `_engineer_reply`'s pictures: `ca.resolve` over the session as read now (raising there is Python's 500 too)
+    let images = files::images(sid, attachments)
+        .await?
+        .ok_or("the session's attachment index reads only in Python")?;
     let reply = engineer_reply(
         p,
         sid,
@@ -535,6 +531,7 @@ pub(in crate::units) async fn turn_with(
         ctx.as_ref(),
         running.as_deref(),
         faces,
+        &images,
     )
     .await?;
     if let Some(ctx) = &ctx {
@@ -625,7 +622,7 @@ async fn keep_context(p: &Principal, sid: uuid::Uuid, sid_text: &str, ctx: &Valu
 /// The session's columns every condition reads, as one digest: the same digest under the row lock means the row the
 /// conditions were read from is the row locked.
 const ROW_DIGEST: &str = "SELECT md5(ROW(owner_id, organization_id, job_id, purpose, dimensionality, input_kind, \
-     messages, intake_gate, intake_patches, geometry_source_id, geometry_interpretation_id)::text) \
+     messages, intake_gate, intake_patches, geometry_source_id, geometry_interpretation_id, attachments)::text) \
      FROM chat_sessions WHERE id = $1";
 
 /// `msg.accept` on this slice: the slice's conditions read again (the row's digest taken first), then, under the row
@@ -641,6 +638,7 @@ async fn accept(
     content: &str,
     context: Option<&Value>,
     faces: &Value,
+    attachments: &[String],
 ) -> R<Option<Fit>> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let col = |e: sqlx::Error| e.to_string();
@@ -650,7 +648,7 @@ async fn accept(
         .await
         .map_err(col)?;
     // (nothing is written yet: a record that became one only Python reads since the foresight is Python's too)
-    let Ok(Some(fit)) = fit(p, sid, sid_text, content, context, faces).await else {
+    let Ok(Some(fit)) = fit(p, sid, sid_text, content, context, faces, attachments).await else {
         return Ok(None);
     };
     let mut tx = pool.begin().await.map_err(col)?;
@@ -723,7 +721,8 @@ struct Reply {
 
 /// `chat._engineer_reply` for a typed message: the text Opus reads (with no run going: every word said so far when its
 /// first plan never came), `ask` once more when the turn could not be queued, the plain line when it still could not.
-/// `running`: the run going, which the turn is asked with (`job_id`); `faces`: the faces the message carries.
+/// `running`: the run going, which the turn is asked with (`job_id`); `faces`: the faces the message carries; `images`:
+/// the pictures among its files (`_image_rows`).
 #[expect(clippy::too_many_arguments, reason = "_engineer_reply's own keywords")]
 async fn engineer_reply(
     p: &Principal,
@@ -735,6 +734,7 @@ async fn engineer_reply(
     ctx: Option<&Value>,
     running: Option<&str>,
     faces: &Value,
+    images: &Value,
 ) -> R<Reply> {
     let mut text = content.to_owned();
     if running.is_none() && no_card_yet(session, sid_text, true).await {
@@ -749,8 +749,8 @@ async fn engineer_reply(
     }
     let mut key = String::new();
     for _ in 0..2 {
-        key = ask_with(
-            p, sid_text, session, owner, &text, ctx, "", false, running, faces,
+        key = ask_carrying(
+            p, sid_text, session, owner, &text, ctx, "", false, running, faces, images,
         )
         .await?;
         if !key.is_empty() {
@@ -828,6 +828,31 @@ pub(in crate::units) async fn ask_with(
     running: Option<&str>,
     faces: &Value,
 ) -> R<String> {
+    let images = engineer_state_rs::port::image_rows(json!([]))?;
+    ask_carrying(
+        p, sid, session, owner, text, ctx, told, pressed, running, faces, &images,
+    )
+    .await
+}
+
+/// `ask_with` with the pictures sent with the message (`images`: `_image_rows` of them, sent with the talk task).
+#[expect(
+    clippy::too_many_arguments,
+    reason = "engineer_chat.ask's own keywords"
+)]
+async fn ask_carrying(
+    p: &Principal,
+    sid: &str,
+    session: &Session,
+    owner: &Owner,
+    text: &str,
+    ctx: Option<&Value>,
+    told: &str,
+    pressed: bool,
+    running: Option<&str>,
+    faces: &Value,
+    images: &Value,
+) -> R<String> {
     let source = source_payload(session.source_id).await?;
     if !source_ok(&source) {
         return Err("GeometrySourceError: the session's upload is no valid geometry source".into());
@@ -892,7 +917,7 @@ pub(in crate::units) async fn ask_with(
             json!(purpose),
             named,
             flow,
-            engineer_state_rs::port::image_rows(json!([]))?,
+            images.clone(),
             running.is_some(),
             json!(running.unwrap_or_default()),
         )?;
@@ -1172,6 +1197,7 @@ fn talk_send(sid: &str, key: &str, kwargs: Value) -> R<crate::queue::Send<'stati
 struct Asked<'a> {
     owner_id: &'a str,
     faces: &'a Value,
+    images: &'a Value,
     source: &'a Value,
     purpose: &'a str,
     named: &'a Value,
@@ -1184,10 +1210,6 @@ struct Asked<'a> {
 /// (`talk_send`: `queue::writes_exactly`). Read in `fit`, before counting. (The turn's key is made later: any key of
 /// its form writes alike.)
 fn talk_foreseen(sid: &str, words: &str, asked: &Asked) -> bool {
-    let images = match engineer_state_rs::port::image_rows(json!([])) {
-        Ok(images) => images,
-        Err(_) => return false,
-    };
     let kwargs = engineer_ask_rs::port::talk_kwargs(
         json!(sid),
         json!(asked.owner_id),
@@ -1198,7 +1220,7 @@ fn talk_foreseen(sid: &str, words: &str, asked: &Asked) -> bool {
         json!(asked.purpose),
         asked.named.clone(),
         asked.flow.clone(),
-        images,
+        asked.images.clone(),
         asked.running.is_some(),
         json!(asked.running.unwrap_or_default()),
     );
@@ -1417,6 +1439,7 @@ mod tests {
             let a = Asked {
                 owner_id: "recorder-user",
                 faces,
+                images: &json!([]),
                 source: &source,
                 purpose: "cfd",
                 named: &json!([]),
@@ -1439,6 +1462,7 @@ mod tests {
         let a = Asked {
             owner_id: "recorder-user",
             faces: &json!([]),
+            images: &json!([]),
             source: &source,
             purpose: "fea",
             named: &json!([]),

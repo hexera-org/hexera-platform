@@ -1,0 +1,44 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/sizes_said.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "sizes-said-rs",
+  "exports": [
+    {
+      "name": "planned_sizes_of",
+      "file": "src/meshpipeline/application/sizes_said.py",
+      "line": 20,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mix",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "plans",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

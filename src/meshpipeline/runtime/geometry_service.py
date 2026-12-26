@@ -320,6 +320,19 @@ def _user_openings(args: dict) -> dict:
     return {"kept": True}
 
 
+def _served_proposal(args: dict) -> str:
+    """`api/v1/geometry.confirm_check`'s read of what the stage showed on Opus's part, for a confirm the backend checked
+    whose stored check is not named yet: `geometry_check.served_for_opus(session_id, record)["proposal"]` (the proposal
+    drawn again from its facts with what Opus set; never raises, nothing stored), with `record` the stored check the
+    backend read, as its JSON text. Returned as `json.dumps` text, so a NaN or half of a surrogate pair reaches the
+    backend as Python holds it; a value JSON cannot hold raises (the backend leaves the confirm to Python)."""
+    import json
+
+    from meshpipeline.application.geometry_check import served_for_opus
+
+    return json.dumps(served_for_opus(str(args["session_id"]), json.loads(args["record"])).get("proposal"))
+
+
 async def _upload_check(args: dict, body: Path):
     """`api/v1/upload.upload_step_file`'s checks of the uploaded file, for a form the backend read and a session it
     opened: the bytes (the request's body, staged here under the format's staged name, as the route stages them)
@@ -394,7 +407,7 @@ FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_m
              "upload_evidence": _upload_evidence, "start_scout": _start_scout,
              "retry_decision": _retry_decision, "retry_scout": _retry_scout, "restart_naming": _restart_naming,
              "run_again": _run_again, "queue_naming": _queue_naming, "stage_of": _stage_of, "draw": _draw,
-             "user_openings": _user_openings}
+             "user_openings": _user_openings, "served_proposal": _served_proposal}
 
 
 def _token() -> str:

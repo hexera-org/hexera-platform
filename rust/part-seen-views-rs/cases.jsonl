@@ -1,0 +1,505 @@
+{"fn": "pick_views", "args": [["a", 1]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, [], 0], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, -1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, 0], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, [], {"a": "b"}], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [null, 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, null], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, null, {"a": "b"}], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], 0], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], -100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null, [], {}], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{}, 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, {"a": {"b": "c"}}], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[]]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, "x"], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, null], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": {"b": "c"}}, 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, true, 0], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x"], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": "b"}, -100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, {"a": "b"}, true], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, ["a", 1]], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": {"b": "c"}}, -100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1]], 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1]], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": "b"}, 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [0, 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["a", 1], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, -100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, ["a", 1]], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, true], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [null, 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1]]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, {"a": "b"}, 0], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], true]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null, "x"], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, null, null], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [null, 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, 0, 0], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], {"a": {"b": "c"}}], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"$undefined": true}, 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], true, {}], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1]], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], ["a", 1]], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": ["x", 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], true, []], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], {"a": {"b": "c"}}], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], -1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": "b"}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null, {}], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [null, {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], true, {"a": {"b": "c"}}]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, null, {}], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, {}, {}]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, true, []], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, {}, "x"], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": ["x", {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x", "x"]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, true, {}], -100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, ["a", 1]]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [0, 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [0, 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, null], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, [], 0], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, 0], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, {"a": {"b": "c"}}, []], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[]], -100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, "x", true]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], ["a", 1], []], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["a", 1], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": "b"}, 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, ["a", 1]], -1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], {}, 0], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x", 0], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["a", 1], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x", null, []], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": ["x", -1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [true, {"$undefined": true}], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "pick_views", "args": [["x", ["a", 1], null], -100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, ["a", 1], {"a": "b"}], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, null], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x"], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], {"a": "b"}], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, true, {}], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "pick_views", "args": [["x", []], 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], {"a": {"b": "c"}}], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1]], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [0, 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{}, 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], []], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, 0, {"a": "b"}], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, null], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, null], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, true], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, 0], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["a", 1], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [true, 7], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "pick_views", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], "x"], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], [], []], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1]], -1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], {}], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [null], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x"], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[]], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, null, []], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": ["x", 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, 0, {}], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1]], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["a", 1], 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, 0], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{}, -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, {"a": "b"}, true], 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null, ["a", 1]], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, 0, 0], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, ["a", 1], 0], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [null, 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [null, 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, "x"], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[]], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{}, 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[]], 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": ["x", 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [0, 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [true, -2147483648], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "pick_views", "args": [[0, {}], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, ["a", 1], []], -1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, {"a": "b"}], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, {"a": "b"}, []], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], ["a", 1]], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}], 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null, "x"], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": {"b": "c"}}, ["a", 1]], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null, ["a", 1], {"a": "b"}], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x", {"a": {"b": "c"}}, true], 2147483647], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, {"a": {"b": "c"}}, []], 9223372036854775807], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}, {"a": "b"}, {"a": {"b": "c"}}], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[null, ["a", 1], true], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[[], {"a": "b"}, "x"], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[["a", 1], {"a": {"b": "c"}}, {"a": {"b": "c"}}], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": "b"}, 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": "b"}, 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, null, "x"], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0]], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[0, true], 255], "ok": [], "post": true}
+{"fn": "pick_views", "args": ["x", 0], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x"], -2147483648], "ok": [], "post": true}
+{"fn": "pick_views", "args": [["x", true, []], 7], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{"a": "b"}, null, "x"], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}], 2], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[{}], {"$undefined": true}], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": {"b": "c"}}, 1], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, {}, {"a": {"b": "c"}}], 100], "ok": [], "post": true}
+{"fn": "pick_views", "args": [[true, {"a": "b"}, 0], 42], "ok": [], "post": true}
+{"fn": "pick_views", "args": [{"a": "b"}, {"$undefined": true}], "ok": [], "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, []], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [null, null, {"a": {"b": "c"}}]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [true, {"a": "b"}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{}, [0, {"a": "b"}, []]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, {"$undefined": true}], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{}, {}]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [{"a": {"b": "c"}}]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], "x"], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], {"$undefined": true}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [{}, 0, []]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{}, []], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", []], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, "x"], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, {"a": "b"}], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, []], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [["a", 1], null, 0]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [0]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [[], "x", {"a": "b"}]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, ["x", true]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [["a", 1], {}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [[], null]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", [{"a": "b"}, 0]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "facts_text", "args": ["x", [null, "x", {"a": "b"}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [["a", 1]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [null, ["a", 1], {"a": "b"}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [null, null, []]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, []], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [0, ["a", 1]]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [{"a": {"b": "c"}}, ["a", 1]]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, []], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], null], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [{}]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [0, ["a", 1]]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [[], ["x"]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [null, 0, 0]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [0, [["a", 1], true]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, {}], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, [["a", 1], true, ["a", 1]]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [["a", 1], "x"]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [0, true, ["a", 1]]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [[], [], {"a": {"b": "c"}}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [["a", 1]]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [true, "x", {}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, ["x"]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [["a", 1], {"a": {"b": "c"}}, "x"]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", [null, null, {"a": {"b": "c"}}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [{"a": "b"}, ["a", 1]]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", ["a", 1]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, {"a": {"b": "c"}}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [["a", 1], ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [{}]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{}, null, {}]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [{"a": {"b": "c"}}, [], ["a", 1]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, ["x", null, null]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [0, null]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, null], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [0, [["a", 1], {}]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], []], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, [["a", 1], 0]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [[], {}, ["a", 1]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, ["x"]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, ["x", "x", {"a": {"b": "c"}}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [{"a": {"b": "c"}}, 0]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [["a", 1], []]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [{"a": "b"}, {"a": {"b": "c"}}, {"a": "b"}]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [true, {"a": {"b": "c"}}, {}]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [[], []]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [{"a": {"b": "c"}}, 0, "x"]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{}, [true]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [{"a": "b"}, ["a", 1]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, {}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [["a", 1], true]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [[], ["a", 1], null]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, ["x"]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", ["x"]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [true, null, null]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [null]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [0, [true]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [null, null]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, []], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [0, [null, {"a": {"b": "c"}}]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, {"$undefined": true}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, [{}, 0]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{}, {}, "x"]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [{"a": {"b": "c"}}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [null, true]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [null, {}, 0]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [0, ["x", [], true]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, {"$undefined": true}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, ["x", 0]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [null, null]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, ["x"]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, {"$undefined": true}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", [{"a": "b"}, null, {"a": {"b": "c"}}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [{"a": "b"}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [{"a": {"b": "c"}}, true]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", [["a", 1]]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [[], {"a": "b"}, true]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, [{}]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [{}, ["a", 1]]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [[]]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [true]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [{"a": "b"}, 0, true]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, "x"], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [{"a": {"b": "c"}}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [0, "x", ["a", 1]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, ["x", {"a": "b"}]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [null, true, []]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{}, [[], ["a", 1]]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [[], 0], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], null], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [{"a": {"b": "c"}}, {"a": "b"}, {"a": {"b": "c"}}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [["a", 1], "x"]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", {"$undefined": true}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [0, []]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, [{}, {"a": {"b": "c"}}, null]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [{}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [[], {}, ["a", 1]]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", [[]]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [true]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [{}, []]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [{"a": {"b": "c"}}, 0, []]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{}, [{}, "x", true]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", {"a": {"b": "c"}}], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{"a": {"b": "c"}}, true, {"a": {"b": "c"}}]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [{"a": "b"}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [0, null]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{}, [], {"a": "b"}]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [[]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, 0], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [null, {}, []]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [{"a": "b"}]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, ["x", 0]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [{"a": "b"}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{}, [true, {"a": "b"}, {"a": "b"}]], "ok": "Bodies: 2.\n  - a body\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, {"a": "b"}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [[], {"a": "b"}], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [0]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], ["x", true]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{"a": "b"}, ["a", 1], true]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [{}, null]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [{"a": "b"}, 0]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [0]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [0, true]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{}, [{}]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, [null]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, ["a", 1]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, ["a", 1]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, [null, {"a": "b"}, {"a": "b"}]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [null, ["a", 1]]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [["a", 1], "x"]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": ["x", true], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", "x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [true, 0, ["a", 1]]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, {"a": {"b": "c"}}], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, [true]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [["a", 1], {"a": "b"}, {"a": "b"}]], "ok": "Bodies: 2.\n  - a body\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, [{}, null]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, [["a", 1]]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, [[], "x"]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [{"a": {"b": "c"}}, {"a": {"b": "c"}}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, {"$undefined": true}], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{}, "x"], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [{"a": {"b": "c"}}, true]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [0]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, 0], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, [{"a": {"b": "c"}}, ["a", 1]]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{"a": {"b": "c"}}]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [{}, "x"]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [0, {"a": {"b": "c"}}], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", null], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [null, {"a": "b"}, "x"]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [{}, 0, true]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [[], [null, [], {"a": {"b": "c"}}]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [true, {"a": {"b": "c"}}, {"a": {"b": "c"}}]], "ok": "Bodies: 2.\n  - a body\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [null, [{"a": "b"}, {"a": {"b": "c"}}]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [true, [{}]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [["a", 1], null, 0]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [{"a": "b"}, {"a": {"b": "c"}}]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [null, [{"a": {"b": "c"}}, null, {"a": "b"}]], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": ["x", [true, "x", {}]], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, [{}, []]], "ok": "Bodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [{"a": "b"}, {}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [true, [[], null]], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [{"a": {"b": "c"}}, [0]], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true}
+{"fn": "facts_text", "args": [0, [null, "x", ["a", 1]]], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "facts_text", "args": [["a", 1], [{"a": {"b": "c"}}]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "sanitized", "args": [true], "ok": null, "post": true}
+{"fn": "sanitized", "args": ["x"], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"a": {"b": "c"}}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [[]], "ok": null, "post": true}
+{"fn": "sanitized", "args": [["a", 1]], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"a": "b"}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [null], "ok": null, "post": true}
+{"fn": "sanitized", "args": [0], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"extra": {"keep": "v1"}}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": null, "post": true}
+{"fn": "sanitized", "args": [[3, 1, 2]], "ok": null, "post": true}
+{"fn": "pick_views", "args": [[{"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}, {"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}]], "ok": [{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}], "post": true,"from":{"source":"inputs","line":1,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}]], "ok": [{"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}, {"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}], "post": true,"from":{"source":"inputs","line":2,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": ""}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}]], "ok": [{"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}], "post": true,"from":{"source":"inputs","line":3,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "iso", "object_key": "other.png", "w": 2}]], "kwargs": {"limit": 1}, "ok": [{"name": "iso", "object_key": "other.png", "w": 2}], "post": true,"from":{"source":"inputs","line":4,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}]], "kwargs": {"limit": -1}, "ok": [{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}], "post": true,"from":{"source":"inputs","line":5,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}]], "kwargs": {"limit": 0}, "ok": [], "post": true,"from":{"source":"inputs","line":6,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}]], "kwargs": {"limit": -5}, "ok": [], "post": true,"from":{"source":"inputs","line":7,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [null], "ok": [], "post": true,"from":{"source":"inputs","line":8,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[]], "ok": [], "post": true,"from":{"source":"inputs","line":9,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": ["iso"], "ok": [], "post": true,"from":{"source":"inputs","line":10,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [{"iso": {"object_key": "x"}}], "ok": [], "post": true,"from":{"source":"inputs","line":11,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":12,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true,"from":{"source":"inputs","line":13,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[5, "iso", null, [1], {"name": null, "object_key": "k"}, {"object_key": "k"}, {"name": "ISO", "object_key": "k"}]], "ok": [], "post": true,"from":{"source":"inputs","line":14,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "top", "object_key": 1}, {"name": "front", "object_key": [0]}, {"name": "side", "object_key": {"a": 1}}]], "ok": [{"name": "front", "object_key": [0]}, {"name": "side", "object_key": {"a": 1}}, {"name": "top", "object_key": 1}], "post": true,"from":{"source":"inputs","line":15,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": ["iso"], "object_key": "k"}, {"name": "iso ", "object_key": "k"}]], "ok": [], "post": true,"from":{"source":"inputs","line":16,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "pick_views", "args": [[{"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}, {"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}, {"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}]], "kwargs": {"limit": 10}, "ok": [{"name": "iso", "object_key": "sessions/s/geometry_check/snapshots/iso.png"}, {"name": "front", "object_key": "sessions/s/geometry_check/snapshots/front.png"}, {"name": "side", "object_key": "sessions/s/geometry_check/snapshots/side.png"}, {"name": "top", "object_key": "sessions/s/geometry_check/snapshots/top.png"}, {"name": "overview", "object_key": "sessions/s/geometry_check/snapshots/overview.png"}], "post": true,"from":{"source":"inputs","line":17,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [76.2, 74.0, 42.123456]}], "ok": "Overall size: 76.2 x 74 x 42.12 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":18,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [1e-07, 123456789.0, 0]}], "ok": "Overall size: 1e-07 x 1.235e+08 x 0 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":19,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": ["12", "3.5", "x"]}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":20,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [1, 2]}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":21,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": "123"}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":22,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [null, 1, 2]}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":23,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [1.5, 2.25, -0.0]}], "ok": "Overall size: 1.5 x 2.25 x -0 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":24,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"read_as": "mesh"}], "ok": "The file is a triangle mesh, so the measurements are close, not exact.\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":25,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"read_as": "Mesh"}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":26,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"openings": [{"id": 1}, {"id": 2}, "x"]}], "ok": "The measuring step found 2 opening(s) (numbered stickers in the pictures).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":27,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"openings": "ab"}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":28,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"openings": []}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":29,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"part_name": "Bracket-Assembly v3 with a really long name that goes on past eighty characters for sure"}], "ok": "The file names the part: Bracket-Assembly v3 with a really long name that goes on past eighty characters .\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":30,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"part_name": 12}], "ok": "The file names the part: 12.\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":31,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"part_name": ""}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":32,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30], "read_as": "mesh", "openings": [{}], "part_name": "elbow"}], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nThe file is a triangle mesh, so the measurements are close, not exact.\nThe measuring step found 1 opening(s) (numbered stickers in the pictures).\nThe file names the part: elbow.\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":33,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":34,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": {"a": 1, "b": 2, "c": 3}}], "ok": "Axis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":35,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [true, false, 1]}], "ok": "Overall size: 1 x 0 x 1 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":36,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [99999999999, 1, 2]}], "ok": "Overall size: 1e+11 x 1 x 2 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":37,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"part_name": "Ünïcödé ✓ part"}], "ok": "The file names the part: Ünïcödé ✓ part.\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":38,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "elbow", "size_mm": [76, 74, 42.5], "holes": [{"diameter_mm": 8.0, "count": 4}, {"diameter_mm": 12.345}]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - elbow, size 76 x 74 x 42.5 mm, 4 hole(s) of 8 mm, 1 hole(s) of 12.3 mm\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":39,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "", "size_mm": null}, "not a body", {"name": "plate", "size_mm": "12"}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 2.\n  - a body\n  - plate, size 1 x 2 mm\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":40,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "a", "holes": [{"diameter_mm": "x"}, {"diameter_mm": 3}]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - a\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":41,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "b", "size_mm": [1, "y", 3], "holes": [{"diameter_mm": 5}]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - b\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":42,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "c", "holes": "ab"}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - c\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":43,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "d", "holes": 5}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - d\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":44,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "e", "size_mm": 5}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - e\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":45,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "f", "holes": [{"diameter_mm": 1}, {"diameter_mm": 2}, {"diameter_mm": 3}, {"diameter_mm": 4}, {"diameter_mm": 5}]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - f, 1 hole(s) of 1 mm, 1 hole(s) of 2 mm, 1 hole(s) of 3 mm, 1 hole(s) of 4 mm\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":46,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "b0", "size_mm": [0, 1, 2]}, {"name": "b1", "size_mm": [1, 2, 3]}, {"name": "b2", "size_mm": [2, 3, 4]}, {"name": "b3", "size_mm": [3, 4, 5]}, {"name": "b4", "size_mm": [4, 5, 6]}, {"name": "b5", "size_mm": [5, 6, 7]}, {"name": "b6", "size_mm": [6, 7, 8]}, {"name": "b7", "size_mm": [7, 8, 9]}, {"name": "b8", "size_mm": [8, 9, 10]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 9.\n  - b0, size 0 x 1 x 2 mm\n  - b1, size 1 x 2 x 3 mm\n  - b2, size 2 x 3 x 4 mm\n  - b3, size 3 x 4 x 5 mm\n  - b4, size 4 x 5 x 6 mm\n  - b5, size 5 x 6 x 7 mm\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":47,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": "g", "holes": [{"diameter_mm": 0}, {"count": 0, "diameter_mm": 2.5}, {"count": "two", "diameter_mm": 1e-05}]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - g, 1 hole(s) of 2.5 mm, two hole(s) of 1e-05 mm\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":48,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": null, "holes": [null, {"diameter_mm": [1]}]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - a body\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":49,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, []], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":50,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, null], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":51,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, "xy"], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":52,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [10, 20, 30]}, [{"name": 12.5, "size_mm": [1.23456789, 2, 3]}]], "ok": "Overall size: 10 x 20 x 30 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - 12.5, size 1.235 x 2 x 3 mm\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":53,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [[1, 2]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":54,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true,"from":{"source":"inputs","line":55,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"openings": 5}], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":56,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{}, 5], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":57,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": " A 90-degree pipe elbow with flanges. ", "features": ["two flanges", " 8 bolt holes ", "", "  "], "likely_use": ["CFD internal flow", "FEA stress"], "confidence": 0.876}], "ok": {"summary": "A 90-degree pipe elbow with flanges.", "features": ["two flanges", "8 bolt holes"], "likely_use": ["CFD internal flow", "FEA stress"], "confidence": 0.88}, "post": true,"from":{"source":"inputs","line":58,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "", "features": []}], "ok": null, "post": true,"from":{"source":"inputs","line":59,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": null}], "ok": null, "post": true,"from":{"source":"inputs","line":60,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "   "}], "ok": null, "post": true,"from":{"source":"inputs","line":61,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{}], "ok": null, "post": true,"from":{"source":"inputs","line":62,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [null], "ok": null, "post": true,"from":{"source":"inputs","line":63,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": ["text"], "ok": null, "post": true,"from":{"source":"inputs","line":64,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [[1]], "ok": null, "post": true,"from":{"source":"inputs","line":65,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "features": ["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"], "likely_use": ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], "confidence": 1.7}], "ok": {"summary": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "features": ["ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"], "likely_use": ["0", "1", "2", "3", "4", "5"], "confidence": {"$float": "1.0"}}, "post": true,"from":{"source":"inputs","line":66,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": -0.4}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":67,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "0.555"}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": 0.56}, "post": true,"from":{"source":"inputs","line":68,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "high"}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":69,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": null}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":70,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": [0.5]}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":71,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": true}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "1.0"}}, "post": true,"from":{"source":"inputs","line":72,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 0.125}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": 0.12}, "post": true,"from":{"source":"inputs","line":73,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 0.675}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": 0.68}, "post": true,"from":{"source":"inputs","line":74,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 0.005}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": 0.01}, "post": true,"from":{"source":"inputs","line":75,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": 12, "features": "abc", "likely_use": {"a": 1}}], "ok": {"summary": "12", "features": [], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":76,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "features": [1, 2.5, null, true, {"a": 1}, [1]]}], "ok": {"summary": "ok", "features": ["1", "2.5", "None", "True", "{'a': 1}", "[1]"], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":77,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "1e400"}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "1.0"}}, "post": true,"from":{"source":"inputs","line":78,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "-inf"}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":79,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": "nan"}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":80,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "　wide space　", "features": [" nbsp "]}], "ok": {"summary": "wide space", "features": ["nbsp"], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":81,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": 99999999999}], "ok": {"summary": "ok", "features": [], "likely_use": [], "confidence": {"$float": "1.0"}}, "post": true,"from":{"source":"inputs","line":82,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": {"$tuple": [1.5, 2, 3]}}, {"$tuple": [{"name": "t", "size_mm": {"$tuple": [4, 5, 6]}}]}], "ok": "Overall size: 1.5 x 2 x 3 mm (in the unit the file declares; sometimes that unit is wrong).\nBodies: 1.\n  - t, size 4 x 5 x 6 mm\nAxis marker in every picture: red +X, green +Y, blue +Z.", "post": true,"from":{"source":"inputs","line":83,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"size_mm": [{"$int": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}, 1, 2]}], "error": "OverflowError: int too large to convert to float", "post": true,"from":{"source":"inputs","line":84,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{}, [{"name": "h", "holes": [{"diameter_mm": {"$int": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}]}]], "error": "OverflowError: int too large to convert to float", "post": true,"from":{"source":"inputs","line":85,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "confidence": {"$int": "1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}], "error": "OverflowError: int too large to convert to float", "post": true,"from":{"source":"inputs","line":86,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": "ok", "features": {"$tuple": ["a", " b "]}, "likely_use": {"$tuple": []}}], "ok": {"summary": "ok", "features": ["a", "b"], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":87,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "facts_text", "args": [{"part_name": {"$utf16": [104, 55357, 105]}}], "ok": {"$utf16": [84, 104, 101, 32, 102, 105, 108, 101, 32, 110, 97, 109, 101, 115, 32, 116, 104, 101, 32, 112, 97, 114, 116, 58, 32, 104, 55357, 105, 46, 10, 65, 120, 105, 115, 32, 109, 97, 114, 107, 101, 114, 32, 105, 110, 32, 101, 118, 101, 114, 121, 32, 112, 105, 99, 116, 117, 114, 101, 58, 32, 114, 101, 100, 32, 43, 88, 44, 32, 103, 114, 101, 101, 110, 32, 43, 89, 44, 32, 98, 108, 117, 101, 32, 43, 90, 46]}, "post": true,"from":{"source":"inputs","line":88,"file":"rust/part-seen-views-rs/inputs.jsonl"}}
+{"fn": "sanitized", "args": [{"summary": {"$utf16": [55357, 32, 104]}, "features": [{"$utf16": [55357]}]}], "ok": {"summary": {"$utf16": [55357, 32, 104]}, "features": [{"$utf16": [55357]}], "likely_use": [], "confidence": {"$float": "0.0"}}, "post": true,"from":{"source":"inputs","line":89,"file":"rust/part-seen-views-rs/inputs.jsonl"}}

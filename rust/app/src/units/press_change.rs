@@ -1,5 +1,7 @@
-//! The change card's Proceed on a part Opus owns (application/card_press._start_change): a change card an older route
-//! put up before the part was Opus's. Nothing is started by code here; what the card holds goes to Opus.
+//! The change card's Proceed (application/card_press._start_change): on a part Opus owns, a change card an older route
+//! put up before the part was Opus's - nothing is started by code here, what the card holds goes to Opus; where no Opus
+//! path takes it (a part no Opus path owns, or a send-back whose run is not Opus's), the change run or the second look
+//! started as a child job of the run it changes (units/press_kept.rs, agent AJ).
 //!
 //! - The card holding the messages sent while a run was going (`data.notes`, engineer_followup's card):
 //!   `_change_to_opus` - the turn nobody typed (`engineer_chat.ask(kind=CHANGE_PRESSED_KIND)` -> `_ask_unasked`:
@@ -18,10 +20,9 @@
 //! notes that are not a list or whose words `change_words` cannot make; a body pydantic converts or refuses, or one with
 //! marks on a session whose check or map only Python reads (`_tied_marks`); a run id not in its plain form (`uuid.UUID` reads
 //! it, `PressOut.change_of` converts it) or one only `uuid.UUID` reads; a run with two conversations, or whose
-//! conversation is another part's (the turn would go there), or whose part Opus does not own (the kept route's change
-//! or second look: `change_reply.written`'s model call, the operation key, the child job and its dispatch), or whose
-//! payload reads through the recording's markers; and every turn whose reads `send_back::turn_reads` leaves to Python.
-//! A part no Opus path owns never reaches here (the whole press is Python's: card_press.rs `took`).
+//! conversation is another part's (the turn would go there), or whose payload reads through the recording's markers;
+//! a run of Opus's on a conversation that reads kept (`_to_opus` asks Opus there); every turn whose reads
+//! `send_back::turn_reads` leaves to Python; and what press_kept.rs leaves to Python on the older path.
 //!
 //! Race-only: a session or record that reads otherwise under the row lock than before counting, found before any write
 //! but after the claim, is handed to Python with the claim given back (the card is written claimed, waiting, then
@@ -69,6 +70,18 @@ enum Plan {
         flags: Vec<Value>,
         mode: &'static str,
     },
+    /// No Opus path takes it: the kept change run, or the send-back's older path (press_kept.rs).
+    Kept(super::press_kept::Start),
+}
+
+/// press_kept.rs's foresight as this start's plan.
+fn kept_plan(start: super::press_kept::Start) -> Plan {
+    use super::press_kept::Start;
+    match start {
+        Start::Handover => Plan::Handover,
+        Start::Refused(why) => Plan::Refused(why),
+        start => Plan::Kept(start),
+    }
 }
 
 fn failed(detail: &str) -> R<Value> {
@@ -120,12 +133,7 @@ async fn plan(
         return Ok(Plan::Handover);
     };
     if data.get("body").is_some_and(|b| !b.is_null()) {
-        return sent_back(sid, &data, p).await;
-    }
-    // `_opus(session)`: else the kept change run (`engineer_followup.start_change`)
-    let owner = owner_of(session, sid_text).await?;
-    if owner.opus != Some(true) {
-        return Ok(Plan::Handover);
+        return sent_back(sid, session, &data, p).await;
     }
     // `list(data.get("notes") or [])`
     let notes = match data.get("notes") {
@@ -134,6 +142,19 @@ async fn plan(
         Some(v @ Value::Array(_)) => v.clone(),
         Some(_) => return Ok(Plan::Handover),
     };
+    // `_opus(session)`: else the kept change run (`engineer_followup.start_change`, press_kept.rs)
+    let owner = owner_of(session, sid_text).await?;
+    if owner.opus == Some(false) {
+        let Some(of_job) = of_job_of(&data) else {
+            return Ok(Plan::Handover);
+        };
+        return Ok(kept_plan(
+            super::press_kept::notes(p, &of_job, notes).await?,
+        ));
+    }
+    if owner.opus != Some(true) {
+        return Ok(Plan::Handover);
+    }
     let Ok(words) = change_press_rs::port::change_words(notes) else {
         return Ok(Plan::Handover);
     };
@@ -159,16 +180,12 @@ async fn plan(
 /// the run or by the payload's `session_id`, `_run_is_opus` when neither is kept).
 async fn sent_back(
     sid: uuid::Uuid,
+    session: &Session,
     data: &serde_json::Map<String, Value>,
     p: &Principal,
 ) -> R<Plan> {
-    // `str(data.get("of_job") or "")`
-    let of_job = match data.get("of_job") {
-        Some(v) if vocabulary_rs::port::truthy(v) => match turn_rs::port::py_str(v) {
-            Ok(s) => s,
-            Err(_) => return Ok(Plan::Handover),
-        },
-        _ => String::new(),
+    let Some(of_job) = of_job_of(data) else {
+        return Ok(Plan::Handover);
     };
     if !plain_uuid(&of_job) {
         // (`uuid.UUID` refuses it: the press fails in plain words; a spelling it reads is converted by `PressOut`)
@@ -264,9 +281,9 @@ async fn sent_back(
             _ => None,
         },
     };
-    let Some(kept) = kept else {
+    let Some(found) = kept else {
         // `_run_is_opus`: an empty payload is Opus's, else `opus_run.owns` (a payload holding the recording's markers
-        // is not read here); the kept route's run is Python's
+        // is not read here); a run that is not Opus's goes on to the older path (press_kept.rs)
         if payload.is_empty() {
             return Ok(Plan::Gone { of_job });
         }
@@ -276,12 +293,34 @@ async fn sent_back(
         }
         return Ok(match run_owner_rs::port::owns(Some(payload)) {
             Ok(true) => Plan::Gone { of_job },
-            Ok(false) | Err(_) => Plan::Handover,
+            Ok(false) => kept_plan(
+                super::press_kept::older(p, sid, job_id, &of_job, &comment, mode, &flags, None)
+                    .await?,
+            ),
+            Err(_) => Plan::Handover,
         });
     };
     // (the turn goes to the run's own conversation: another part's is Python's)
     let sid_text = sid.hyphenated().to_string();
-    if kept != sid || send_back::press_fits(sid, &sid_text).await?.is_none() {
+    if found != sid {
+        return Ok(Plan::Handover);
+    }
+    // `_to_opus`' older path: the run's conversation reads kept, and the run is not recorded as Opus's
+    if owner_of(session, &sid_text).await?.opus == Some(false) {
+        let payload = Value::Object(payload);
+        if marked(&payload) {
+            return Ok(Plan::Handover);
+        }
+        let empty = payload.as_object().is_some_and(serde_json::Map::is_empty);
+        if !empty && !matches!(run_owner_rs::port::owns(Some(payload)), Ok(false)) {
+            return Ok(Plan::Handover);
+        }
+        let by = Some(!by_job.is_empty());
+        return Ok(kept_plan(
+            super::press_kept::older(p, sid, job_id, &of_job, &comment, mode, &flags, by).await?,
+        ));
+    }
+    if send_back::press_fits(sid, &sid_text).await?.is_none() {
         return Ok(Plan::Handover);
     }
     // (`_tied_marks`: marks tied here, by the faces they picked or where they are; what only Python ties is Python's)
@@ -294,6 +333,14 @@ async fn sent_back(
         flags,
         mode,
     })
+}
+
+/// `str(data.get("of_job") or "")`; None where `str()` is not read here.
+fn of_job_of(data: &serde_json::Map<String, Value>) -> Option<String> {
+    match data.get("of_job") {
+        Some(v) if vocabulary_rs::port::truthy(v) => turn_rs::port::py_str(v).ok(),
+        _ => Some(String::new()),
+    }
 }
 
 /// Whether a value holds an object of one key starting with `$` anywhere (the recording's markers).
@@ -354,6 +401,21 @@ pub(super) async fn start(
             }
         }
         Plan::Gone { of_job } => json!({"reply": CHAT_GONE, "job_id": null, "change_of": of_job}),
+        Plan::Kept(start) => {
+            use super::press_kept::Started;
+            match super::press_kept::start(sid, p, start).await {
+                Ok(Started::What(what)) => what,
+                Ok(Started::Refused(why)) => return Ok(Outcome::Refused(why)),
+                Ok(Started::Handover) => return Ok(Outcome::Handover),
+                Err(e) => {
+                    eprintln!(
+                        "card press: card {} revision {} did not start - session={sid_text}: {e}",
+                        asked.id, asked.revision
+                    );
+                    return Ok(Outcome::Refused(failed("")?));
+                }
+            }
+        }
         Plan::SendBack {
             of_job,
             comment,

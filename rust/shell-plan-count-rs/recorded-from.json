@@ -1,0 +1,124 @@
+{
+  "unit": "src/meshpipeline/application/shell_plan_count.py",
+  "files": 33,
+  "fingerprint": "07e8ba8ad6f61335",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/shell_plan_count.py": "32370ac77f97d9a47352b58eedd5e3711ceb3dd44497dd0d1f223cf6a62fd35f",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/ask_words.py": "a5fe3cd60c4ceeba7f709a6f1ced26ff0a4a3527c353b7a7ce3d5122c0a06865",
+    "src/meshpipeline/contracts/event_stream.py": "16c9a3e5dc3b5f8991c8b12cb93a3ff1ef2c6c0f955526b0872c8ddfb412e27b",
+    "src/meshpipeline/contracts/fix_spot.py": "e57e52e86cc1c5c5221c79782250baae9754ccd1d3ec6b8809ada75a7c302076",
+    "src/meshpipeline/contracts/mesh_controls.py": "eecbe784b4e80a02a51854fd424f785ee46ed293031dec810e24b985defe46f8",
+    "src/meshpipeline/contracts/run_outcome.py": "323de814cd5d7d03b1b2caa9327bc9d1ad3d38e7dc7459717024f30abe70b32b",
+    "src/meshpipeline/contracts/solver_limits.py": "d44b0571bdcbc330efeb947f3160e6f43d7a456c56391a5401d6f6ba95e7adf9",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/gmsh/__init__.py": "90a306bc4fc6ffa43e17a469f12c0e028fd3166612b6957d7ce1bbf0665eb75f",
+    "src/meshpipeline/engines/gmsh/shell_adapter.py": "0e5316e14715f770c9e7ed1599b163524fa743a5807a15efdaaff092fd90b654",
+    "src/meshpipeline/engines/gmsh/shell_by_part.py": "460f25fa4b2193130a3a771d55e365c8dd744cc0d5c465e02c888d22f315dd2d",
+    "src/meshpipeline/engines/gmsh/shell_features.py": "d9b7fff66553c9c4fb0badf2e0d672f2ef8869305090b19cb35a3a68a9a44a32",
+    "src/meshpipeline/engines/gmsh/shell_join.py": "8e9d4bd3a089f470eced3816f55a533a8a5fcea11828460d054187d09a0d18ea",
+    "src/meshpipeline/engines/gmsh/shell_quadqs.py": "24a751b135c7581726b0c021de91041cb997c2d087039a3c6c647ef3f6e9c653",
+    "src/meshpipeline/engines/gmsh/shell_structured.py": "8ef40edc3ba885f0862eb4d13d7c1dbf0e95b4d750401df5be2869ea3cd029fd",
+    "src/meshpipeline/engines/mesh_requirements.py": "ab9d3169e4abf12b25ee60a9c8e586c4f30885b3342863f410252c90198d77cc",
+    "src/meshpipeline/engines/notes_question.py": "8cf55573ec1fdd0e86e9aff7a84487005867e739277525c5d15054ed5a1c43d2",
+    "src/meshpipeline/engines/notes_rules.py": "055d8f8a809c3cc446b6defcc058958373feb7e8a5deef56ecedeef44dc6d1ae",
+    "src/meshpipeline/engines/notes_said.py": "ee977286873e20cdbf7de7fe11847482674468493193b768ddcb1a0c4a6377d0",
+    "src/meshpipeline/engines/picked_faces.py": "b34993f9b6de9645368be4cb7c688da5d7cd761d42c622a3a1eb040ff84bbec2",
+    "src/meshpipeline/engines/shell_mesh.py": "abf2406d2a49192b7c24fcbcb3cb242c338e52d06d38271e23cf83d9109b209e",
+    "src/meshpipeline/engines/shell_plan.py": "757dfdaaad04aa3098c831822f9688c4f4d584e94aa4520db1b4ec2fbbc8018a",
+    "src/meshpipeline/engines/shell_progress.py": "2d1d144a704e668d9e004c331c43a7e63d642e03b703872db33c9d813b5e67a4",
+    "src/meshpipeline/engines/shell_quality.py": "8bf5f3b6e19aa3213802633fc3f00c4e4d186a152318870ddf6a5b3dcaf98742",
+    "src/meshpipeline/engines/shell_repair.py": "e945c5b777f11c3cd2bd960efc54f752bd7d01022b7927dc1de130b04a07b99b",
+    "src/meshpipeline/engines/shell_requirements.py": "488af7c4d26c8f51ff1c96bd58cf9ea828fa592dc812d7a8bd996b90f8d3b129",
+    "src/meshpipeline/engines/shell_spot.py": "947ac560b61fea583907050a310db70a54062c084ccaf0e235a00a61a1d27b35",
+    "src/meshpipeline/engines/shell_structure.py": "fb2c9f8349a7e08ada4aa174c9a8c583c0e07e988c163ad061497edc5b146242",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 924,
+  "cases_hash": "6529c3e0a0bfcae8",
+  "coverage": {
+    "lines": 20,
+    "reached": 20,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/shell_plan_count.py",
+        "lines": 20,
+        "reached": 20,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 924,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/ask_words.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/fix_spot.py",
+    "src/meshpipeline/contracts/mesh_controls.py",
+    "src/meshpipeline/contracts/run_outcome.py",
+    "src/meshpipeline/contracts/solver_limits.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/gmsh/__init__.py",
+    "src/meshpipeline/engines/gmsh/shell_adapter.py",
+    "src/meshpipeline/engines/gmsh/shell_by_part.py",
+    "src/meshpipeline/engines/gmsh/shell_features.py",
+    "src/meshpipeline/engines/gmsh/shell_join.py",
+    "src/meshpipeline/engines/gmsh/shell_quadqs.py",
+    "src/meshpipeline/engines/gmsh/shell_structured.py",
+    "src/meshpipeline/engines/mesh_requirements.py",
+    "src/meshpipeline/engines/notes_question.py",
+    "src/meshpipeline/engines/notes_rules.py",
+    "src/meshpipeline/engines/notes_said.py",
+    "src/meshpipeline/engines/picked_faces.py",
+    "src/meshpipeline/engines/shell_mesh.py",
+    "src/meshpipeline/engines/shell_plan.py",
+    "src/meshpipeline/engines/shell_progress.py",
+    "src/meshpipeline/engines/shell_quality.py",
+    "src/meshpipeline/engines/shell_repair.py",
+    "src/meshpipeline/engines/shell_requirements.py",
+    "src/meshpipeline/engines/shell_spot.py",
+    "src/meshpipeline/engines/shell_structure.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/env.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/shell-plan-count-rs",
+      "--messages",
+      "--inputs",
+      "rust/shell-plan-count-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

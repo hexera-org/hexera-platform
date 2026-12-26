@@ -1,0 +1,100 @@
+{
+  "unit": "src/meshpipeline/application/size_reads.py",
+  "files": 21,
+  "fingerprint": "e52448c176e6f323",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/check_hold.py": "4f1b42a16d02ca376a4c597b6d0e7d7f1d34fe86b6ef6c9744cab35326531050",
+    "src/meshpipeline/application/confirm_scale.py": "272d3d132bd60c20dd09627acb6247080541bd1602a6e5e94feff0551f5db6a4",
+    "src/meshpipeline/application/fea_check.py": "86da039ad625611eff9b5e826769c27b1db7c0c0fc26fdc53fb507c129578072",
+    "src/meshpipeline/application/geometry_check.py": "d2ca5d78d6d99ff9cf564730caef5a13dca942b75921ee63a3526f6bc071763c",
+    "src/meshpipeline/application/geometry_progress.py": "c62744460dc8fc09e6ec5f8b3abbc74f78dac5471232e5e02a92472f03fe42fb",
+    "src/meshpipeline/application/reading_stop_rules.py": "2048d13446699c3a812672f10d03111e496f2de97ef3f4f896c7d2f820ff3819",
+    "src/meshpipeline/application/size_reads.py": "cf0588fe5434fc50e9f25373f324e8a2055e2c686603c1f7a69ef73381bbc908",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/fea_pairs.py": "591024499e795b75f36258ba1775527a0b3b1b6fef95e684e358d9d437fb5f12",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2",
+    "src/meshpipeline/contracts/model_spec.py": "9b589902c41030368119f20dddc16a13db737a88fe9a170f996bb77251e612cb",
+    "src/meshpipeline/contracts/spec_card.py": "b42612f76bb88ea184ca5af5dbf43670b28e85205dd5408076e90735249160ae",
+    "src/meshpipeline/contracts/spec_edits.py": "24d53de14777d148984c1b707621ac15d62c5b1351d4f10f3030e6089132e6f9",
+    "src/meshpipeline/contracts/spec_fields.py": "ba33d86d3340223db060530d3664cbb54333f4d038a87e8f025427f68a24fa1f",
+    "src/meshpipeline/contracts/spec_file.py": "27ffaefbbb076c1fc7c742b358134f8941aae9079ece36a3a627f6a707fcd4e9",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/body_treatment.py": "8e0e7c6a6ddb842920a5bd200d75bb1cc9b10f1b15d7545fd1dadf7177536004",
+    "src/meshpipeline/engines/fea_plan_options.py": "54f2ffe666af1a1407ea88b60cd8d8965d58fad663d47ba9778b594550502736"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2265,
+  "cases_hash": "e242b36d277759b7",
+  "coverage": {
+    "lines": 31,
+    "reached": 31,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/size_reads.py",
+        "lines": 31,
+        "reached": 31,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 2265,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/check_hold.py",
+    "src/meshpipeline/application/confirm_scale.py",
+    "src/meshpipeline/application/fea_check.py",
+    "src/meshpipeline/application/geometry_check.py",
+    "src/meshpipeline/application/geometry_progress.py",
+    "src/meshpipeline/application/reading_stop_rules.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/fea_pairs.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/body_names.py",
+    "src/meshpipeline/contracts/model_spec.py",
+    "src/meshpipeline/contracts/spec_card.py",
+    "src/meshpipeline/contracts/spec_edits.py",
+    "src/meshpipeline/contracts/spec_fields.py",
+    "src/meshpipeline/contracts/spec_file.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/body_treatment.py",
+    "src/meshpipeline/engines/fea_plan_options.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/size-reads-rs",
+      "--messages",
+      "--inputs",
+      "rust/size-reads-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

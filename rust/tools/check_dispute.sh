@@ -38,13 +38,29 @@
 # with whether each was written, every stored object of the conversations (each side starts from none in a plain round).
 # A colleague's session on Opus's part, and words holding a NUL there (Python's 500), are Rust's too. The tally names
 # each reason Rust left an ask to Python, in the words its log gives.
+# A share of those kept rounds (REBUILD, default 0.6) sends a rebuild (words that ask a change, or doubt the mesh and
+# ask a second look; now and then marks, Python's): change_request.asks_change picks the change (_change_request) or
+# the second look (_second_look), the card goes up (joined to a waiting change card of the same run) and the reply is
+# change_reply.written's model call, the provider's answers scripted (words, a claim the truth checks name, a leak,
+# empty, failures): the run's final result and viewer payload seeded (none, measured fields, a reviewer's verdict, a
+# place index or bytes only Python reads), the session's runs log (chat_runs.json) as kept, a waiting change card in
+# front now and then. Compared besides: every provider request (method, path, headers, body) and the decision-cache
+# records each side wrote (each side starts with none).
 # A share of the asks (KEYED, default 0.3), send-backs and plain rounds alike, is sent by a caller with an API key in the
 # header caller's place (check_api_keys.py ROUTE_KEYS: the owner's keys with its organisation, with none, expiring later,
 # naming a plan; a colleague's; another tenant's; revoked, expired, forged and foreign tokens), every comparison above
 # kept; every ask also compares how it was counted (the rate-limit counts' change: the key's bucket and its owner's plan
 # window, or the header caller's; a hand-over after the credential resolved gives back what it counted). Tallied per
 # key: asks, status, who answered.
-# Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
+# A share of the KEPT rebuilds (KEPT_MARKS, default 0) carries marks (each with what the screen puts on it: words, a
+# button, a size, its normal, faces picked) with the session's face map seeded as the product keeps it (as MARKS seeds
+# it): change_request.asks_change over user_dispute's marks picks the change or the second look, _change_facts ties
+# the marks (resolve_marks) and reads their asks (mark_asks), the kinds ask (no mark on the part) and cannot (only what
+# this mesh cannot make at a spot: no card, the reply alone) included; the run's final result names its engine now and
+# then, the payload its purpose, engine and mesh_as. A share of the kept rounds (FAILED, default 0) is a failed run
+# whose viewer payload is seeded as _finished_parent reads it (mesh_available and review, either, neither, bytes json
+# refuses or only Python reads, a list). Both draw from a Random of their own, so the default runs are the same.
+# Needs the recording stack up and rust/app built (target/debug/run_api, or RUN_API). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -63,7 +79,7 @@ DP_ENV="$(mktemp -p "$LOGS" dispute-env.XXXX)"
   echo 'INTAKE_MAX_ATTEMPTS=1'; echo 'INTAKE_TIMEOUT=1.0'; echo 'CIRCUIT_FAILURE_THRESHOLD=100000'; } > "$DP_ENV"
 trap 'rm -f "$DP_ENV"' EXIT
 set -a; . "$DP_ENV"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$DP_ENV" FALLBACKS="$LOGS/dispute-fallbacks.log" ROOT CHECK_TMP="$LOGS" PY_PORT RS_PORT \
+export HEXERA_RECORD_ENV="$DP_ENV" FALLBACKS="$LOGS/dispute-fallbacks.log" ROOT CHECK_TMP="$LOGS" PY_PORT RS_PORT FAKE \
   RS_LOG="$LOGS/dp-rust.log"
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 for port in $PY_PORT $RS_PORT $FAKE; do
@@ -81,7 +97,7 @@ trap 'kill $FK $PY $RS 2>/dev/null || true; rm -f "$DP_ENV"; "$ROOT/rust/tools/d
 "$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/dp-fake.log" 2>&1 & FK=$!
 # (the face pick's reference: numpy over OpenBLAS's Haswell kernel, rust/RULES.md - marks are tied through face_at)
 OPENBLAS_CORETYPE=Haswell "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/dp-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" "$ROOT/rust/app/target/debug/run_api" >"$LOGS/dp-rust.log" 2>&1 & RS=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/dp-rust.log" 2>&1 & RS=$!
 wait_ready "http://127.0.0.1:$PY_PORT/health"; wait_ready "http://127.0.0.1:$RS_PORT/health"
 for _ in $(seq 1 50); do (exec 3<>/dev/tcp/127.0.0.1/"$FAKE") 2>/dev/null && break; sleep 0.1; done
 
@@ -95,6 +111,7 @@ from minio import Minio
 sys.path.insert(0, os.path.join(os.environ["ROOT"], "rust", "tools"))
 from seed_face_map import dumps, face_map, picked, seeded_with, split_quads  # noqa: E402
 import check_api_keys as K  # noqa: E402
+from model_scenarios import js, oa_err, r_text, response  # noqa: E402
 
 ROOT = os.environ["ROOT"]
 ORG_A, ORG_B = "0a000000-0000-4000-8000-000000000001", "0b000000-0000-4000-8000-000000000001"
@@ -106,6 +123,9 @@ STATUSES = ["succeeded", "succeeded", "succeeded", "failed", "failed", "cancelle
             "pending_review"]
 r = random.Random(int(os.environ.get("SEED", "29")))
 KR, KEYED = random.Random(int(os.environ.get("SEED", "29")) + 1), float(os.environ.get("KEYED", "0.3"))
+# (KEPT_MARKS, FAILED) their own Random: the rounds the default draws stay the same with or without them
+MR, KEPT_MARKS = random.Random(int(os.environ.get("SEED", "29")) + 2), float(os.environ.get("KEPT_MARKS", "0"))
+FR, FAILED = random.Random(int(os.environ.get("SEED", "29")) + 3), float(os.environ.get("FAILED", "0"))
 
 # the run's kind, as run-owner-rs's recorded inputs draw it (owns' own argument)
 KINDS = []
@@ -413,6 +433,198 @@ def blank(text, keys, later=()):
     return re.sub(r'("(?:since|at|ended|began)": ?)[0-9.e+-]+', r"\1<t>", text)
 
 
+def control(path, payload=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{os.environ['FAKE']}/_control/{path}",
+                                 data=None if payload is None else json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json"})
+    return json.loads(urllib.request.urlopen(req).read() or b"{}")
+
+
+def decisions(wipe=False):
+    """The decision-cache records written (stored_at aside); `wipe` takes them off."""
+    out = []
+    for o in store.list_objects(BUCKET, prefix="decision-cache/", recursive=True):
+        if wipe:
+            store.remove_object(BUCKET, o.object_name)
+            continue
+        rec = json.loads(store.get_object(BUCKET, o.object_name).read())
+        rec.pop("stored_at", None)
+        out.append((o.object_name, rec))
+    return sorted(out, key=lambda x: x[0])
+
+
+def said(text):
+    return js(response([r_text(text)]))
+
+
+#: KEPT rebuilds: the words (a change, or a doubt that asks a second look) and the change reply's scripted answers
+REBUILD_WORDS = WORDS + ["this looks wrong", "look again please", "is this ok?", "why is it so coarse here?",
+                         "make it a shell", "use second order elements", "finer near the holes", "the wake looks wrong",
+                         "please check it", "fix the base and load the top with 500 N", "coarser please",
+                         "make the mesh smoother here", "hmm not sure about this area"]
+KEPT_LINES = ["Got it - the change is on the card; press Proceed to start the new run.",
+              "That second look is on the card: Proceed starts it.", "Noted ✓ - finer near the fillet once you press Proceed.",
+              "Sure.\n\nIt's on the card; the last run took a while, so expect the same."]
+KEPT_CLAIMS = ["The new run starts now with your change.", "Rebuilding the mesh right away.",
+               "Done - everything else stays exactly as it was."]
+KEPT_LEAKS = ["Your part's input_kind is solid-body, and the plan holds it."]
+
+
+def kept_answers():
+    roll, table = r.random(), [
+        (0.35, lambda: [said(r.choice(KEPT_LINES))]),
+        (0.12, lambda: [said(r.choice(KEPT_CLAIMS)), said(r.choice(KEPT_LINES))]),
+        (0.06, lambda: [said(r.choice(KEPT_CLAIMS)), said(r.choice(KEPT_CLAIMS))]),
+        (0.06, lambda: [said(""), said(r.choice(KEPT_LINES))]),
+        (0.05, lambda: [said(r.choice(KEPT_LEAKS))]),
+        (0.04, lambda: [said(r.choice(KEPT_CLAIMS)), said(r.choice(KEPT_LEAKS))]),
+        (0.08, lambda: [oa_err(500, "The server had an error"), said(r.choice(KEPT_LINES))]),
+        (0.06, lambda: [oa_err(500, "The server had an error")] * 4),
+        (0.04, lambda: [{"status": 200, "raw": "{not json"}] * 4),
+    ]
+    for p, make in table:
+        if roll < p:
+            return make()
+        roll -= p
+    return [said(r.choice(KEPT_LINES))]
+
+
+def b64f(vals):
+    import struct
+    return base64.b64encode(struct.pack("<%df" % len(vals), *vals)).decode()
+
+
+VIEWERS = [
+    None, None,
+    {"quality": {"cell_count": 41234, "mesh_units": "m", "rows": [{"name": "skewness", "value": 0.83, "ok": True}]},
+     "surface": {"fea": {"check": {"rows": [{"label": "Size on the base", "asked": "2 mm", "met": True,
+                                             "measured": 1.934567, "places": [[1, 2, 3]]}]},
+                         "through_wall": {"min": 2.1}, "target": {"size_mm": 2.0}},
+                 "quality_fields": {"metrics": {"skewness": {"label": "Skewness", "limit": 0.9, "max": 0.97, "n_over": 3,
+                                                             "spread": {"noun": "element", "edges": [0, 0.25, 0.5, 0.75, 1.0],
+                                                                        "counts": [100, 50, 7, 3], "past": 3, "n": 160}}},
+                                    "hotspots": [{"metric": "skewness", "value": 0.97, "x": 0.01, "y": 0.02, "z": 0.003,
+                                                  "patch": "Face_3"}],
+                                    "patches": {"Face_3": {"skewness_b64": b64f([0.2, 0.97])},
+                                                "Face_7": {"skewness_b64": b64f([0.5])}}}},
+     "review": {"verdict": "pass", "reasoning": "Looks fine near the holes."}},
+    {"quality": {"cell_count": 900}, "review": {"verdict": "", "reasoning": "none"}, "layers": 5},
+    {"surface": {"place_index": {"faces": {"Face_1": {}}}}},
+    "{not json", '{"quality": {"cell_count": NaN}}',
+]
+FINALS = [None, {"engine": "gmsh"},
+          {"engine_ladder": {"delivered_by": "netgen"}, "status": "succeeded",
+           "requirement_caveats": [{"kind": "measured_verdict", "not_reviewed": "Nobody looked at this mesh."}]},
+          {"engine": "calculix", "requirement_caveats": [{"rule": "LOOSE-1", "area_share": 0.0234, "loose_faces": 12,
+                                                          "solids": 2, "kind": "note", "words": "12 faces were in no solid"}]},
+          {"lead_by": "mesh_engineer", "engine": "gmsh"}]
+
+
+def kept_rebuild(case, job):
+    """What a KEPT rebuild round seeds: the run's final result and viewer payload, the session's runs log, a waiting
+    change card of this run in front now and then; and the body."""
+    sb = case["sb"]
+    sb["viewer"] = r.choice(VIEWERS)
+    sb["final"] = r.choice(FINALS)
+    runs = r.choice([None, None, {"runs": [{"job_id": "0d15e000-0000-4000-8000-0000000000aa", "status": "succeeded",
+                                            "engine": "Gmsh", "elements_or_cells": 1200, "ended_at": "2026-03-01 09:00"}]},
+                     {"runs": [{"job_id": job, "status": "succeeded"}]}, "{broken", {"runs": "abc"}, [1, 2]])
+    if runs is not None:
+        sb["objs"]["chat_runs.json"] = (runs if isinstance(runs, str) else json.dumps(runs)).encode()
+    if r.random() < 0.25:
+        sb["objs"]["engineer/front_card.json"] = json.dumps({
+            "id": "c_5a5a5a5a5a5a", "kind": "change", "revision": 1, "state": r.choice(["waiting"] * 3 + ["done"]),
+            "title": "Change: the delivered mesh", "ref": r.choice([job, job, "0d15e000-0000-4000-8000-0000000000aa"]),
+            "rows": [["Change", "make it finer"], ["Last run", "20 min"]], "what": "f" * 20, "at": time.time() - 30,
+            "data": {"of_job": job, "body": {"flags": [], "comment": "make it finer", "mode": "rebuild"}}}).encode()
+    b = {"comment": r.choice(REBUILD_WORDS)}
+    if r.random() < 0.7:
+        b["mode"] = r.choice(["rebuild", "rebuild", "other", ""])
+    if r.random() < 0.1:
+        b["flags"] = [{"x": 1.5, "y": 0, "z": 2}]
+    return json.dumps(b, ensure_ascii=r.random() < 0.5).encode()
+
+
+# (payloads of kept routes: a shell or shell + solid FEA, a 2D flow, a multi-region conjugate heat transfer; a run
+# whose payload run_owner reads as Opus's is Opus's whatever its session says)
+KEPT_PAYLOADS = [{"purpose": "structural", "fea_mesh_as": "shell", "mesh_as": "shell"},
+                 {"purpose": "structural", "fea_mesh_as": "mixed", "mesh_as": "mixed", "mesh_engine": "gmsh"},
+                 {"purpose": "structural", "fea_mesh_as": "shell", "mesh_as": "Shell", "mesh_engine": "calculix"},
+                 {"purpose": "external_cfd", "dimensionality": "2D", "mesh_engine": "gmsh"},
+                 {"purpose": "internal_cfd", "dimensionality": "2D", "mesh_engine": "cfmesh"},
+                 {"purpose": "external_cfd", "dimensionality": "2D", "mesh_engine": "bodyfit"},
+                 {"purpose": "conjugate_heat_transfer", "flow_topology": "multi-region", "mesh_engine": "cfmesh"},
+                 {"purpose": "conjugate_heat_transfer", "flow_topology": "multi-region", "mesh_engine": "gmsh"},
+                 {"purpose": "structural", "dimensionality": "2D"}, {}]
+KEPT_FINALS = [None, {"engine": "gmsh"}, {"engine": "netgen"}, {"summary": {"engine": "cfmesh"}}, {"engine": " Snappy "},
+               {"engine": "unknown-engine"}]
+KEPT_NOTES = ["", "", "finer here", "a bit finer", "2 mm here", "coarser please", "three more layers",
+              "thinner first layer", "fix the skewness", "make it even with the cells around it", "smoother here",
+              "this looks wrong", "make this part a shell", "finer everywhere", "is this ok?", "layers here", "é ✓ \u3000"]
+
+
+def kept_marks(case, objs):
+    """KEPT_MARKS: marks on a kept rebuild with the session's face map seeded (MR, its own Random): the new body, and
+    what was seeded."""
+    global r
+    saved, r = r, MR
+    try:
+        try:
+            check = json.loads(objs["geometry_check/scout.json"])
+        except (KeyError, ValueError):
+            check = None
+        if r.random() < 0.4:
+            fm, names, edges = split_quads(r, r.choice([1, 3]))
+        else:
+            (fm, names), edges = face_map(r), []
+        check, fobjs, names, fm_what = seeded_with(r, check if isinstance(check, dict) else None, fm, names)
+        objs["geometry_check/scout.json"] = dumps(check)
+        objs.update({f"geometry_check/{k}": v for k, v in fobjs.items() if v is not None})
+        flags = [a_mark(names, fm, edges) for _ in range(r.choice([1, 1, 2, 3, 21]))]
+        for f in flags:
+            if r.random() < 0.6:
+                f["note"] = r.choice(KEPT_NOTES)
+        if r.random() < 0.7:
+            case["payload"] = dict(r.choice(KEPT_PAYLOADS))
+            if r.random() < 0.3:
+                case["payload"]["job_id"], case["payload"]["owner_id"] = case["job"], "recorder-user"
+        case["sb"]["final"] = r.choice(KEPT_FINALS)
+        comment = r.choice(REBUILD_WORDS + ["", "", " "] + KEPT_NOTES)
+        if r.random() < 0.25:
+            # (a 2D flow mesh by an engine with no step for it, asked only for layers or better cells at the marks:
+            # kind cannot, nothing starts)
+            case["payload"] = {"purpose": r.choice(["external_cfd", "internal_cfd"]), "dimensionality": "2D",
+                               "mesh_engine": r.choice(["gmsh", "gmsh", "calculix"])}
+            case["sb"]["final"] = r.choice([None, {"engine": "gmsh"}])
+            for f in flags:
+                f["note"] = r.choice(["three more layers", "thinner first layer", "fix the skewness", "layers here", ""])
+                if r.random() < 0.3:
+                    f["ask"] = r.choice(["layers", "quality"])
+            comment = r.choice(["", "", "this looks wrong", "make it finer"])
+        body = {"flags": flags, "comment": comment}
+        if r.random() < 0.5:
+            body["mode"] = r.choice(["rebuild", "other"])
+        return json.dumps(body, ensure_ascii=r.random() < 0.5).encode(), fm_what
+    finally:
+        r = saved
+
+
+FAILED_VIEWERS = [{"mesh_available": True, "review": {"verdict": "fail", "reasoning": "too coarse at the holes"}},
+                  {"mesh_available": True, "review": {"verdict": "fail"}, "quality": {"cell_count": 900}},
+                  {"mesh_available": True}, {"review": {"verdict": "pass"}}, {"mesh_available": False, "review": {"x": 1}},
+                  {"mesh_available": 1, "review": "seen"}, {"mesh_available": True, "review": {}}, [1, 2], "{not json",
+                  '{"mesh_available": true, "review": {"v": NaN}}', None, "<no object>"]
+
+
+def failed_run(case):
+    """FAILED: a failed kept run with its viewer payload as _finished_parent reads it (FR, its own Random)."""
+    case["status"] = "failed"
+    v = FR.choice(FAILED_VIEWERS)
+    case["sb"]["viewer"] = v if isinstance(v, str) or v is None else json.dumps(v)
+    return "viewer " + (v[:12] if isinstance(v, str) else "none" if v is None else
+                        ",".join(sorted(v)) if isinstance(v, dict) else "list")
+
+
 def objects(sid):
     out = {}
     for o in store.list_objects(BUCKET, prefix=f"sessions/{sid}/", recursive=True):
@@ -453,6 +665,22 @@ async def sb_apply(db, case):
     for name, raw in sb["objs"].items():
         store.put_object(BUCKET, f"sessions/{sid}/{name}", io.BytesIO(raw), len(raw))
     Q.delete(f"{PREFIX}engineer_talk", f"{PREFIX}chat:turns:{sid}")
+    if sb.get("final") is not None:
+        await db.execute("UPDATE simulation_jobs SET final_result = $2::jsonb WHERE id = $1", uuid.UUID(case["job"]),
+                         json.dumps(sb["final"]))
+    if sb.get("viewer") is not None:
+        raw = (sb["viewer"] if isinstance(sb["viewer"], str) else json.dumps(sb["viewer"])).encode()
+        key = f"jobs/{case['job']}/viewer_data.json"
+        if sb["viewer"] == "<no object>":
+            # (FAILED: the payload's row with no object behind it - the store's failure, read as {})
+            store.remove_object(BUCKET, key)
+        else:
+            store.put_object(BUCKET, key, io.BytesIO(raw), len(raw))
+        await db.execute("INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, "
+                         "execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES "
+                         "($1, $2, 'mesh_bundle'::artifacttype, 'viewer_data', 1, 0, $3, $4, NULL, "
+                         "'2026-03-05 10:20:00+00', '2026-03-05 10:20:00+00')",
+                         uuid.UUID("0a7e0000-0000-4000-8000-000000000002"), uuid.UUID(case["job"]), key, len(raw))
     return await db.fetchval("SELECT updated_at FROM chat_sessions WHERE id = $1", uuid.UUID(sid))
 
 
@@ -521,8 +749,9 @@ async def apply(db, case):
     purged = uuid.UUID(job) if job in JOBS and lost.get("purged") else None
     await db.execute("UPDATE simulation_jobs SET workspace_purged = COALESCE(id = $1, false) WHERE id = ANY($2::uuid[])",
                      purged, [uuid.UUID(j) for j in JOBS])
-    await db.execute("DELETE FROM artifacts WHERE logical_key = 'review_seed' AND job_id = ANY($1::uuid[])",
+    await db.execute("DELETE FROM artifacts WHERE logical_key IN ('review_seed', 'viewer_data') AND job_id = ANY($1::uuid[])",
                      [uuid.UUID(j) for j in JOBS])
+    await db.execute("UPDATE simulation_jobs SET final_result = NULL WHERE id = ANY($1::uuid[])", [uuid.UUID(j) for j in JOBS])
     if job in JOBS and lost.get("seed"):
         await db.execute("INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, "
                          "execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES "
@@ -607,8 +836,8 @@ async def sendback_round(db, rnd, e, lines, tally, rust, keyed):
     job = r.choice(JOBS)
     case = sb_case(job)
     sid = case["sb"]["sid"]
-    fm_what = None
-    kept, twice = r.random() < float(e.get("KEPT", "0.15")), False
+    fm_what = failed_what = None
+    kept, twice, queue = r.random() < float(e.get("KEPT", "0.15")), False, []
     if kept:
         # a part no Opus path owns (no upload yet on the conversation, a run whose payload names no owner): the older
         # path, here the "good enough" box's second look
@@ -620,7 +849,18 @@ async def sendback_round(db, rnd, e, lines, tally, rust, keyed):
         twice = r.random() < 0.3
         if twice:
             tally["kept rounds asked twice"] = tally.get("kept rounds asked twice", 0) + 1
-        body = json.dumps({"comment": r.choice(WORDS), "mode": "accept"}, ensure_ascii=r.random() < 0.5).encode()
+        if r.random() < float(e.get("REBUILD", "0.6")):
+            body = kept_rebuild(case, job)
+            queue = kept_answers() * (2 if twice else 1)
+            tally["kept rebuild rounds"] = tally.get("kept rebuild rounds", 0) + 1
+            if MR.random() < KEPT_MARKS:
+                body, fm_what = kept_marks(case, case["sb"]["objs"])
+                tally["kept rebuild rounds with marks"] = tally.get("kept rebuild rounds with marks", 0) + 1
+        else:
+            body = json.dumps({"comment": r.choice(WORDS), "mode": "accept"}, ensure_ascii=r.random() < 0.5).encode()
+        if FR.random() < FAILED:
+            failed_what = failed_run(case)
+            tally["kept failed rounds"] = tally.get("kept failed rounds", 0) + 1
     elif r.random() < float(e.get("MARKS", "0.3")):
         # marks, and the session's face map as the product keeps it
         objs = case["sb"]["objs"]
@@ -646,6 +886,9 @@ async def sendback_round(db, rnd, e, lines, tally, rust, keyed):
         stamped = await sb_apply(db, case)
         had, logged = len(lines()), rs_mark()
         c0 = counts()
+        decisions(wipe=True)
+        control("script", {"responses": queue})
+        control("log")
         first, pushed0 = (await asyncio.to_thread(ask_live, port, job, body, sid, caller)) if twice else (None, [])
         once = set(keys_made(sid, seeded))
         (status, ctype, raw), pushed = await asyncio.to_thread(ask_live, port, job, body, sid, caller)
@@ -654,16 +897,36 @@ async def sendback_round(db, rnd, e, lines, tally, rust, keyed):
         whys = rs_why(logged)
         keys = keys_made(sid, seeded)
         later = set(keys) - once if twice else set()
+        log = control("log")
+        asked_ = [[q["method"], q["path"], q.get("headers"), q.get("body")] for q in log["requests"]]
         got.append(((status, ctype, blank(raw.decode("utf-8", "replace"), keys, later)),
                     [blank(x, keys, later) for x in pushed], await sb_left(db, sid, keys, stamped, later),
                     await left(db), len(lines()) == had,
-                    first and (first[0], first[1], blank(first[2].decode("utf-8", "replace"), keys, later)), counted))
-    (pa, pp, pl, pj, _, pf, pc), (ra, rp, rl, rj, by_rust, rf, rc) = got
+                    first and (first[0], first[1], blank(first[2].decode("utf-8", "replace"), keys, later)), counted,
+                    (asked_, log.get("unused"), decisions())))
+    (pa, pp, pl, pj, _, pf, pc, pm), (ra, rp, rl, rj, by_rust, rf, rc, rm) = got
+    if kept and queue:
+        out_ = json.loads(pa[2]) if pa[0] == 202 else {}
+        k6 = (f"kept rebuild by {'Rust' if by_rust else 'Python'}: {pa[0]}"
+              + (f" kind {out_.get('kind')}" if out_ else "") + f", {len(pm[0])} provider requests")
+        tally[k6] = tally.get(k6, 0) + 1
+        if fm_what:
+            k7 = (f"kept marks ({fm_what}) by {'Rust' if by_rust else 'Python'}: {pa[0]}"
+                  + (f" kind {out_.get('kind')}" if out_ else ""))
+            tally[k7] = tally.get(k7, 0) + 1
+            pl_ = case["payload"] if isinstance(case["payload"], dict) else {}
+            k9 = (f"kept marks payload {pl_.get('purpose') or '-'}/{pl_.get('mesh_engine') or '-'} by "
+                  f"{'Rust' if by_rust else 'Python'}")
+            tally[k9] = tally.get(k9, 0) + 1
+    if kept and failed_what:
+        k8 = f"kept failed run ({failed_what}) by {'Rust' if by_rust else 'Python'}: {pa[0]}"
+        tally[k8] = tally.get(k8, 0) + 1
     k = f"send-back: Rust answered {ra[0]}" if by_rust else f"send-back: Python answered {pa[0]}"
     rust[k] = rust.get(k, 0) + 1
     K.caller_tally(keyed, "send-back " + caller_label if caller_label != "header" else "header", by_rust, pa[0])
     if pc != rc:
-        print("DIFF counted (send-back)", rnd, job, caller_label, "\n  python", pc, "\n  rust  ", rc)
+        print("DIFF counted (send-back)", rnd, job, caller_label, pa[0], ra[0], by_rust, body[:200], "\n  python", pc,
+              "\n  rust  ", rc)
         return 1, 0
     if fm_what:
         k2 = f"{k} with marks ({fm_what})"
@@ -703,11 +966,12 @@ async def sendback_round(db, rnd, e, lines, tally, rust, keyed):
         tally[k3] = tally.get(k3, 0) + 1
     # (the sessions' columns in `left` carry each side's own times: the send-back's row is compared by sb_left)
     pj, rj = pj[0], rj[0]
-    if (pa, pp, pl, pj, pf) != (ra, rp, rl, rj, rf):
+    if (pa, pp, pl, pj, pf, pm) != (ra, rp, rl, rj, rf, rm):
         print("DIFF (send-back)", rnd, job, caller_label, case["status"], case["sb"]["row"], body[:200])
         for what, x, y in (("answer", pa, ra), ("first answer", pf, rf), ("pushed", pp, rp), ("row", pl[0], rl[0]),
                            ("store", pl[1], rl[1]),
-                           ("line", pl[2], rl[2]), ("talks", pl[3], rl[3]), ("jobs", pj, rj)):
+                           ("line", pl[2], rl[2]), ("talks", pl[3], rl[3]), ("jobs", pj, rj),
+                           ("provider", pm, rm)):
             if x != y:
                 print(f"  {what}:\n    python {x}\n    rust   {y}")
         return 1, 0
@@ -738,6 +1002,7 @@ async def main():
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             await apply(db, case)
+            control("script", {"responses": []})
             q0 = queues()
             had, logged = len(lines()), rs_mark()
             c0 = counts()

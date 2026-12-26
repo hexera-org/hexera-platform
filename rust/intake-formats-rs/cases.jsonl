@@ -911,6 +911,229 @@
 {"fn": "generic_check", "args": ["  padded  key_name-1", "aⅠb Ⅻ"], "ok": true, "post": true}
 {"fn": "generic_check", "args": ["  padded  key_name-1", "a𐐀b 𝐀bc"], "ok": true, "post": true}
 {"fn": "generic_check", "args": ["  padded  key_name-1", "कि ٣٤"], "ok": true, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} items"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["İstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing."], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLO"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ünïcödé"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["İstanbulstraße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ΣΊΣΥΦΟΣ😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLOa"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a:b:c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straßeİstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [":./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["  padded  "], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀line1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [""], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ab"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} itemskey_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLOa😀b😀c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [":a..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["tab\tseparatedHello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leading"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} items./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["line1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["abc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["absrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["  padded  a..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} itemsΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadinga"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["abca:b:c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [":"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["tab\tseparated"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a😀b😀cİstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["é"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a😀b😀c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.c.leading"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["key_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} items.leading"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a😀b😀ckey_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.jsonİstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ΣΊΣΥΦΟΣabc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["tab\tseparated﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["aba.b.c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLOstraße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ns:key.path"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ab😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.ts"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀abc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["helloİstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello world日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [":straße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["tab\tseparatedkey_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["key_name-1abc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["éé"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello worldstraße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.leading"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.tsemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["abcab"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ünïcödéé"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLO./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["abchello"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello Worldhello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.tsns:key.path"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello Worlda😀b😀c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straßesrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [":src/a/b.ts"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["éemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a:"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.tab\tseparated"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀{name} has {count} items"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["  padded  key_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["日本語のテキストstraße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["İstanbula.b.c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀Hello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.jsonabc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.tsünïcödé"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a:b:cHello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.tsHello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ünïcödékey_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["helloline1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straßeline1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.chello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.:"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["line1\nline2hello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a:b:cline1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿bomİstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿bomstraße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀hello"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLOhello"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["İstanbul日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["  padded  hello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.tsa..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [":  padded  "], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straßeabc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ns:key.path﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a:b:cns:key.path"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLO日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straßea:b:c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿boma.b.c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.json日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.a:b:c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["astraße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadinghello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.HELLO"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straße﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.ns:key.path"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["helloa.b.c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["tab\tseparateda..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.ctrailing."], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["é日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.ctab\tseparated"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.ca:b:c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.cHELLO"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} itemsa..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ΣΊΣΥΦΟΣ./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} itemsİstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello World./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿bomab"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.jsona..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.hello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["helloabc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.jsoné"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["😀ns:key.path"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLOHello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a..b.leading"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello World﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.jsonHELLO"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadinga..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.ca"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a:b:chello"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.tsa😀b😀c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["helloHELLO"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadingabc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a日本語のテキスト"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello Worldns:key.path"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿boma..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["  padded  ﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ns:key.pathtab\tseparated"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿bom😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a.b.cHello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["İstanbul﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["./x/**/*.json😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello Worldab"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straßetab\tseparated"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["HELLOünïcödé"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello Worldline1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["aemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadinghello"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadingline1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["key_name-1a"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadingkey_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["日本語のテキストΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leadingtrailing."], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} itemsstraße"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["  padded  line1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["emoji 👍🏽 mixabc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["İstanbul.leading"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["emoji 👍🏽 mix﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["aHello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hellohello world"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello world{name} has {count} items"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello worldHELLO"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.ts😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["{name} has {count} itemsline1\nline2"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a..ba.b.c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["key_name-1a..b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["﻿bomtab\tseparated"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ns:key.pathtrailing."], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": [".leading😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["étab\tseparated"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["İstanbul./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ahello"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Hello Worlda"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["src/a/b.tsİstanbul"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["straßeHELLO"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["trailing.a😀b😀c"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello world./x/**/*.json"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ns:key.pathkey_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["hello world😀"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ab﻿bom"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a..bHello World"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["abkey_name-1"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["::"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["héllo wörld"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["👍🏽 thumbs"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["日本語"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ılık ırmak"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["👨‍👩‍👧 family"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a😀b"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a²b x½ y①"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["aⅠb Ⅻ"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a𐐀b 𝐀bc"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["कि ٣٤"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["Iı İi"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["K K k"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ſ s S"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["x‍y 👨‍👩‍👧"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["a b c　d"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["١٢٣ ٤٥"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["𝟘𝟙 ²³"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["snake_case foo-bar o'neil"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ǅungla Ǆ"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["one\r\ntwo threefour"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["café café"], "ok": null, "post": true}
+{"fn": "unit_fixing_data", "args": ["ΣΑΣ σας ς"], "ok": null, "post": true}
 {"fn": "is_cad", "args": [0], "ok": false, "post": true}
 {"fn": "is_cad", "args": [true], "ok": false, "post": true}
 {"fn": "is_cad", "args": [[]], "ok": false, "post": true}
@@ -1791,3 +2014,40 @@
 {"fn": "generic_check", "args": [".pdf", "a.ECXML "], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":399,"file":"rust/intake-formats-rs/inputs.jsonl"}}
 {"fn": "generic_check", "args": [".pdf", "a..xml"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":400,"file":"rust/intake-formats-rs/inputs.jsonl"}}
 {"fn": "generic_check", "args": [".pdf", "K.xKl"], "kwargs": {}, "ok": true, "post": true,"from":{"source":"inputs","line":401,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".ecxml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":402,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".xml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":403,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["ECXML"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":404,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["ecxml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":405,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".XML"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":406,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["xml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":407,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["model.ecxml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":408,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["a/b/Board.ECXML"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":409,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [" .ecxml "], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":410,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["\t.xml\n"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":411,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".step"], "ok": null, "post": true,"from":{"source":"inputs","line":412,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [""], "ok": null, "post": true,"from":{"source":"inputs","line":413,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["a.b.ecxml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":414,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".ecxml."], "ok": null, "post": true,"from":{"source":"inputs","line":415,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["x\\y\\z.xml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":416,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["dir\\Board.ecxml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":417,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".stl"], "ok": null, "post": true,"from":{"source":"inputs","line":418,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["dir.xml/part"], "ok": null, "post": true,"from":{"source":"inputs","line":419,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["..ecxml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":420,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["ec xml"], "ok": null, "post": true,"from":{"source":"inputs","line":421,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".ecxmlx"], "ok": null, "post": true,"from":{"source":"inputs","line":422,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".xml "], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":423,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["\u001c.ecxml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":424,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["Board.ECXML "], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":425,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["/abs/path/thermal.xml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":426,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["no_suffix"], "ok": null, "post": true,"from":{"source":"inputs","line":427,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["."], "ok": null, "post": true,"from":{"source":"inputs","line":428,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".STEP"], "ok": null, "post": true,"from":{"source":"inputs","line":429,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["part.step"], "ok": null, "post": true,"from":{"source":"inputs","line":430,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["C:\\models\\Board.xml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":431,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["sessions/x/Board.ecxml.bak"], "ok": null, "post": true,"from":{"source":"inputs","line":432,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["é.xml"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":433,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".İcxml"], "ok": null, "post": true,"from":{"source":"inputs","line":434,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["Board.ecxml/"], "ok": {"$tuple": ["mm", "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was converted exactly into millimetres"]}, "post": true,"from":{"source":"inputs","line":435,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": [".ecxml/"], "ok": null, "post": true,"from":{"source":"inputs","line":436,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["a/.ecxml"], "ok": null, "post": true,"from":{"source":"inputs","line":437,"file":"rust/intake-formats-rs/inputs.jsonl"}}
+{"fn": "unit_fixing_data", "args": ["a/b/.xml"], "ok": null, "post": true,"from":{"source":"inputs","line":438,"file":"rust/intake-formats-rs/inputs.jsonl"}}

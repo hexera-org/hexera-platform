@@ -1,0 +1,222 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/mesh_look.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "mesh-look-rs",
+  "exports": [
+    {
+      "name": "index_of",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 77,
+      "params": [
+        {
+          "name": "viewer",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "built_at",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 192,
+      "params": [
+        {
+          "name": "index",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "picks",
+          "ts_type": "unknown[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "held_said",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 254,
+      "params": [
+        {
+          "name": "held",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "overview",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 263,
+      "params": [
+        {
+          "name": "index",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "OVERVIEW_N"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "near_point",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 390,
+      "params": [
+        {
+          "name": "index",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "at_mm",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "radius_mm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "4"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "by_kind",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 426,
+      "params": [
+        {
+          "name": "index",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "kind",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "6"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "worst_by",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 451,
+      "params": [
+        {
+          "name": "index",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "measure",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "3"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "look",
+      "file": "src/meshpipeline/application/mesh_look.py",
+      "line": 460,
+      "params": [
+        {
+          "name": "index",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "where",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

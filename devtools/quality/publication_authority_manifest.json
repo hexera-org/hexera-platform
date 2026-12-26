@@ -4141,6 +4141,19 @@
   "roots": []
  },
  {
+  "context": "application/brief_checks.py::user_detail::search#1|NotAPublisher|not-a-publisher|",
+  "path": "application/brief_checks.py",
+  "qualname": "user_detail",
+  "semantic": "search",
+  "method": "search",
+  "ordinal": 1,
+  "receiver": "_INTERNAL",
+  "authority": "NotAPublisher",
+  "lifecycle": "not-a-publisher",
+  "gated_required": false,
+  "roots": []
+ },
+ {
   "context": "application/change_request.py::one_place_words::search#1|NotAPublisher|not-a-publisher|",
   "path": "application/change_request.py",
   "qualname": "one_place_words",
@@ -5068,19 +5081,6 @@
   "roots": []
  },
  {
-  "context": "application/intake_brief.py::user_detail::search#1|NotAPublisher|not-a-publisher|",
-  "path": "application/intake_brief.py",
-  "qualname": "user_detail",
-  "semantic": "search",
-  "method": "search",
-  "ordinal": 1,
-  "receiver": "_INTERNAL",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": []
- },
- {
   "context": "application/lead_promises.py::need_a_build::search#1|NotAPublisher|not-a-publisher|",
   "path": "application/lead_promises.py",
   "qualname": "need_a_build",
@@ -5879,8 +5879,8 @@
   ]
  },
  {
-  "context": "application/mesh_lookup.py::_nearest_name::search#1|NotAPublisher|not-a-publisher|",
-  "path": "application/mesh_lookup.py",
+  "context": "application/mesh_look.py::_nearest_name::search#1|NotAPublisher|not-a-publisher|",
+  "path": "application/mesh_look.py",
   "qualname": "_nearest_name",
   "semantic": "search",
   "method": "search",
@@ -5892,8 +5892,8 @@
   "roots": []
  },
  {
-  "context": "application/mesh_lookup.py::_nearest_name::search#2|NotAPublisher|not-a-publisher|",
-  "path": "application/mesh_lookup.py",
+  "context": "application/mesh_look.py::_nearest_name::search#2|NotAPublisher|not-a-publisher|",
+  "path": "application/mesh_look.py",
   "qualname": "_nearest_name",
   "semantic": "search",
   "method": "search",
@@ -5905,8 +5905,8 @@
   "roots": []
  },
  {
-  "context": "application/mesh_lookup.py::_nearest_name::search#3|NotAPublisher|not-a-publisher|",
-  "path": "application/mesh_lookup.py",
+  "context": "application/mesh_look.py::_nearest_name::search#3|NotAPublisher|not-a-publisher|",
+  "path": "application/mesh_look.py",
   "qualname": "_nearest_name",
   "semantic": "search",
   "method": "search",

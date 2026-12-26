@@ -55,6 +55,15 @@
 # colleague's; another tenant's; revoked, expired, forged and foreign tokens), every comparison above kept, the counts
 # including the key's own bucket and its owner's plan window (a hand-over after the key resolved gives both back).
 # Tallied per key: asks, status and who answered.
+# A share of the rounds (ATTACH, default 0.15, drawn from a Random of its own so the rounds seeded are the same with or
+# without it) carries files attached earlier (POST /api/v1/chat/attachments): the session's attachment index seeded as
+# chat_attachments.entry_for writes it (pictures and text files, a PDF's, a Word file's or an email's read text kept
+# under its text_key: plain, non-ASCII, past MAX_CHARS, blank, bytes that are no UTF-8, a NUL, gone; a text_key that is
+# empty, no str, or another file's; a missing mime or one set to null; an entry that is no dict; an index that is no
+# dict; a key ending in a line feed), and the message sends ids from it (each once or twice, upper case, unknown, a line
+# feed added, six of them, half of a surrogate pair), with words or none, now and then with faces too. Compared as
+# above: the message as kept (each file's public row, its read text), Opus's talk task (its images). Tallied: rounds
+# with files and who answered them, texts kept, pictures sent with the talk task.
 # Needs the recording stack up. Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -91,7 +100,7 @@ cd "$ROOT"
 # each server in a process group of its own (run_api.sh starts Python as a child): the trap ends the whole group
 setsid "$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/om-fake.log" 2>&1 & FK=$!
 setsid "$ROOT/rust/tools/run_api.sh" "$PY_PORT" >"$LOGS/om-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" setsid "$ROOT/rust/app/target/debug/run_api" >"$LOGS/om-rust.log" 2>&1 & RS=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT="$RS_PORT" setsid "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/om-rust.log" 2>&1 & RS=$!
 GSP=$FK
 if [ "$GS" = 1 ]; then
   GEOMETRY_SERVICE_PORT="$GS_PORT" setsid "$ROOT/.venv/bin/python" -m meshpipeline.runtime.geometry_service >"$LOGS/om-service.log" 2>&1 & GSP=$!
@@ -133,6 +142,8 @@ ENDED_JOBS = ["0a10b000-0000-4000-8000-000000000001", "0a10b000-0000-4000-8000-0
 NO_RUN = "0a10b000-0000-4000-8000-0000000000aa"   # an id no run has
 UNIT_MM, UNIT_BAD = "0a61e000-0000-4000-8000-0000000000b1", "0a61e000-0000-4000-8000-000000000002"
 r = random.Random(int(e.get("SEED", "41")))
+#: (ATTACH) the files a message carries, drawn from a Random of their own: the rounds `r` seeds are the same without them
+ar = random.Random(int(e.get("SEED", "41")) + 2)
 SEEDED_AT = "2026-03-05 09:00:00+00"
 
 WORDS = ["Mesh this bracket for a static load, 2 mm near the holes", "make it finer near the fillet", "yes", "go ahead",
@@ -450,7 +461,97 @@ CONTEXTS = [{"build": 3, "step": "mesh"}, {"build": 3, "step": "mesh"},
 HALF_WORDS = ["a\udc80b", LONE, "\ud800 " * 600, "Bolt \udcff holes, 2 mm"]
 
 
-def body_of(sid, faces=None):
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+ATT_NAMES = ["bracket view.png", "Spec sheet.pdf", "notes.md", "W\u00e4rme \u2713 \U0001f600.txt", "load case.docx",
+             "RE: mesh.eml", "screenshot 2026-12-24 at 10.02.11.png", "a" * 120]
+ATT_TEXTS = [b"Fix the base, 2 kN on the top face, 2 mm elements near the holes.\n",
+             "Gro\u00dfe Last \u2713 auf der Oberseite \U0001f600\n".encode(), b"   \n\t  ", "\u3000\x1c\x1f".encode(),
+             b"", b"bytes \xff\xfe that \xed\xa0\x80 are \xf0\x80\x80 no UTF-8 \xe2\x82", b"a NUL \x00 inside",
+             ("\u00e9" * 39990 + "tail of the text \U0001f600").encode(), b"x" * 40000 + b"  cut here",
+             b"From: ana@example.com\nSubject: mesh\n\nPlease mesh it finer.\n", b"\xef\xbb\xbfwith a BOM",
+             "a plane-16 point \U0010f801 the ported readers take for half a pair".encode()]
+
+
+def attach_seed(sid):
+    """(ATTACH) The session's attachment index, the objects its text files keep ({name under sessions/sid/: bytes}),
+    the ids the message sends, whether one holds half of a surrogate pair, and what was seeded."""
+    made = [f"{ar.getrandbits(64):016x}" for _ in range(ar.choice([1, 1, 2, 3, 5]))]
+    index, objs, what = {}, {}, []
+    for aid in made:
+        base = {"name": ar.choice(ATT_NAMES), "bytes": ar.choice([10, 48213, 912345, 2 ** 40]),
+                "object_key": f"sessions/{sid}/attachments/{aid}/file", "sha256": f"{ar.getrandbits(256):064x}",
+                "at": "2026-12-24T10:00:00+00:00"}
+        if ar.random() < 0.45:
+            e = {"kind": "image", "name": base.pop("name"), "mime": ar.choice(["image/png", "image/jpeg", "image/webp"]),
+                 **base, "width": ar.choice([1568, 640, 1]), "height": ar.choice([882, 480, 1568])}
+            if ar.random() < 0.1:
+                e[ar.choice(["mime", "name", "width"])] = None
+                what.append("a picture with a null")
+            if ar.random() < 0.05:
+                e.pop("mime")
+                what.append("a picture with no mime")
+        else:
+            tk = f"sessions/{sid}/attachments/{aid}/text.txt"
+            mime = ar.choice(["text/plain", "application/pdf", DOCX, "message/rfc822"])
+            e = {"kind": "text", "name": base.pop("name"), "mime": mime, **base, "text_key": tk,
+                 "chars": ar.choice([0, 66, 18234, 40000]), "cut": ar.random() < 0.2}
+            if mime == "application/pdf":
+                e["pages"] = ar.choice([1, 7, 50])
+            pick = ar.random()
+            if pick < 0.06:
+                what.append("a text gone")
+            else:
+                text = ar.choice(ATT_TEXTS * 2 + ATT_TEXTS[:2] * 6)
+                objs[f"attachments/{aid}/text.txt"] = text
+                what.append("a NUL in a text" if b"\x00" in text else "a text past MAX_CHARS" if len(text) > 40000
+                            else "a text")
+            if ar.random() < 0.1:
+                e["text_key"] = ar.choice(["", None, 5, True, {"a": 1}, [1], "/abs/text.txt", "c:/x",
+                                           f"sessions/{sid}/attachments/{made[0]}/text.txt",
+                                           f"sessions/{sid}/attachments/{aid}/text.txt/"])
+                what.append("an odd text_key")
+            elif ar.random() < 0.04:
+                e.pop("text_key")
+                what.append("a text with no text_key")
+        if ar.random() < 0.06:
+            # values a stored document holds and serde cannot (an int past 64 bits, a dict that reads like a marker)
+            e.update(ar.choice([{"bytes": 10 ** 22}, {"name": {"$int": "5"}}, {"width": {"$object": {"a": 1}}},
+                                {"name": "x" * 1500, "bytes": -2 ** 70}]))
+            what.append("values serde cannot hold")
+        index[aid] = e
+    if ar.random() < 0.05:
+        index[made[-1]] = ar.choice(["not an entry", [1], 7, None])
+        what.append("an entry that is no dict")
+    if ar.random() < 0.05:
+        index[f"{ar.getrandbits(64):016x}\n"] = {"kind": "image", "name": "lf.png", "mime": "image/png"}
+        what.append("a key ending in a line feed")
+    if ar.random() < 0.04:
+        index = ar.choice([[1], "index", None])
+        what.append("an index that is no dict")
+    sent = [x for x in made if ar.random() < 0.85] or made[:1]
+    ar.shuffle(sent)
+    lone = False
+    for _ in range(ar.choice([0, 0, 0, 1, 2])):
+        k = ar.random()
+        if k < 0.25:
+            sent.append(ar.choice(made))
+        elif k < 0.4:
+            sent.append(ar.choice(made).upper())
+        elif k < 0.55:
+            sent.append(f"{ar.getrandbits(64):016x}")
+        elif k < 0.7:
+            sent.append(ar.choice(list(index) if isinstance(index, dict) and index else made) + "\n")
+        elif k < 0.8:
+            sent.append(ar.choice(["", "../../x", "0123456789abcdef"]))
+        elif k < 0.9:
+            sent.append("\ud800" + made[0])
+            lone = True
+        else:
+            sent += made * 3   # past the five a message carries
+    return index, objs, sent[:7], lone, what
+
+
+def body_of(sid, faces=None, attached=None, lone=False):
     words = r.choice(WORDS + ["x" * 1500, ("long words " * 120).strip(), "a\u0000b", "quote ' and \\ backslash"])
     half = r.random() < float(e.get("HALVES", "0.05"))
     if half:
@@ -460,7 +561,9 @@ def body_of(sid, faces=None):
         b["faces"] = faces
         if r.random() < 0.3:
             b["content"] = r.choice(["", " "])
-        return json.dumps(b, ensure_ascii=half or r.random() < 0.5).encode()
+        if attached is not None:
+            b["attachments"] = attached
+        return json.dumps(b, ensure_ascii=half or r.random() < 0.5 or lone).encode()
     pick = r.random()
     if pick < 0.08:
         b["context"] = {}
@@ -472,7 +575,11 @@ def body_of(sid, faces=None):
         b["context"] = r.choice(CONTEXTS)
     elif pick < 0.45:
         b["context"] = None
-    raw = json.dumps(b, ensure_ascii=half or r.random() < 0.5)
+    if attached is not None:
+        b["attachments"] = attached
+        if ar.random() < 0.2:
+            b["content"] = ar.choice(["", " ", "see the attached file"])
+    raw = json.dumps(b, ensure_ascii=half or r.random() < 0.5 or lone)
     if b.get("context") and r.random() < 0.1:  # the key twice: json.loads keeps the last value
         raw = '{"context": {"step": "first"}, ' + raw[1:]
     return raw.encode()
@@ -533,7 +640,9 @@ def marked_talk(talks):
 
 
 def counts():
-    return {k.decode(): int(Q.get(k) or 0) for k in Q.scan_iter(f"{PREFIX}rl:*")}
+    # (a window that expires between the scan and its read is gone, not 0: else it reads as a count given back)
+    got = {k.decode(): Q.get(k) for k in Q.scan_iter(f"{PREFIX}rl:*")}
+    return {k: int(v) for k, v in got.items() if v is not None}
 
 
 def counted_since(before):
@@ -652,6 +761,9 @@ async def apply(db, sid, row, objs):
         j(row["intake_patches"]), uuid.UUID(row["geometry_source_id"]) if row["geometry_source_id"] else None,
         uuid.UUID(row["job_id"]) if row["job_id"] else None, __import__("datetime").datetime.fromisoformat(SEEDED_AT),
         uuid.UUID(row["unit"]) if row.get("unit") else None)
+    if "attachments" in row:
+        await db.execute("UPDATE chat_sessions SET attachments = $2::jsonb WHERE id = $1", uuid.UUID(sid),
+                         j(row["attachments"]))
     wipe(sid)
     for name, raw in objs.items():
         store.put_object(BUCKET, f"sessions/{sid}/{name}", io.BytesIO(raw), len(raw))
@@ -725,6 +837,11 @@ async def main():
             objs.pop("geometry_check/opus_stage.json", None)
             objs.pop("geometry_check/scout.json", None)
         part_table = None
+        att = attach_seed(sid) if ar.random() < float(e.get("ATTACH", "0.15")) else None
+        attached, lone = (att[2], att[3]) if att else (None, False)
+        if att:
+            row["attachments"] = att[0]
+            objs.update(att[1])
         if r.random() < float(e.get("FACES", "0.2")):
             # faces picked on the model, and the session's face map as the product keeps it
             try:
@@ -739,9 +856,9 @@ async def main():
                 fm_what += ", parts named"
             objs["geometry_check/scout.json"] = dumps(check)
             objs.update({f"geometry_check/{k}": v for k, v in fobjs.items() if v is not None})
-            body = body_of(sid, picked(r, names))
+            body = body_of(sid, picked(r, names), attached, lone)
         else:
-            body = body_of(sid)
+            body = body_of(sid, None, attached, lone)
         owed = objs.pop("\0owed")
         half_round = halves(json.loads(body)) or halves(part_table)
         if owed and r.random() < 0.3:  # one of them kept in the conversation already
@@ -791,6 +908,20 @@ async def main():
             by[f"{k} with {what}"] = by.get(f"{k} with {what}", 0) + 1
         if pa[0] == 200 and any(f'"reply_key": "{u}"' in pl[0][0] for u in owed):
             by[f"{k} with unasked replies kept"] = by.get(f"{k} with unasked replies kept", 0) + 1
+        if att:
+            files = f"{k} with files" + (" and faces" if fm_what else "")
+            by[files] = by.get(files, 0) + 1
+            for w in sorted(set(att[4])):
+                by[f"{files} ({w})"] = by.get(f"{files} ({w})", 0) + 1
+            if by_rust and pa[0] == 200:
+                users = [m for m in json.loads(rl[0][0]) if isinstance(m, dict) and m.get("role") == "user"]
+                kept = (users[-1].get("attachments") or []) if users else []
+                if kept:
+                    tally["files: rows kept"] = tally.get("files: rows kept", 0) + 1
+                if any("text" in a for a in kept):
+                    tally["files: a text kept"] = tally.get("files: a text kept", 0) + 1
+                if any(json.loads(b)[1].get("images") for _, b in rl[3]):
+                    tally["files: pictures sent"] = tally.get("files: pictures sent", 0) + 1
         if fm_what:
             by[f"{k} with faces ({fm_what})"] = by.get(f"{k} with faces ({fm_what})", 0) + 1
         if flowing:

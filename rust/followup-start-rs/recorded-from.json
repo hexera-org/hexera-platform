@@ -1,0 +1,76 @@
+{
+  "unit": "src/meshpipeline/application/followup_start.py",
+  "files": 9,
+  "fingerprint": "a3cd9ed6d8b46d42",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
+    "src/meshpipeline/application/followup_card.py": "b54e4210b27b1f8ca00d21a3d01755715b0141f9c335027e61c6a90d9e621b3f",
+    "src/meshpipeline/application/followup_start.py": "a3889e488b86cd54c697ae37a809e1cc4df77ef4d10c3764800c66e9208cd21c",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/user_notes.py": "4968d5acdbd4fe0bde0ca055a0ba101fd2f1bedde4334d988099608744e999c2",
+    "src/meshpipeline/engineer/__init__.py": "3ac1c0c6b81b1421b68714e4e52205082a8a5efdbd28ba9951a72519f05d09b5",
+    "src/meshpipeline/engineer/record.py": "f6f7501d6b912c6c78c6eb4e644148b1c691375371ea019a62c8266b5eaf3c41",
+    "src/meshpipeline/engineer/record_merge.py": "4969dc55e39373fb061722c23b4b149380231f8ca2975516eb6b039787ce8086"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 873,
+  "cases_hash": "c067fe301ca04185",
+  "coverage": {
+    "lines": 12,
+    "reached": 12,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/followup_start.py",
+        "lines": 12,
+        "reached": 12,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 873,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/followup_card.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/user_notes.py",
+    "src/meshpipeline/engineer/__init__.py",
+    "src/meshpipeline/engineer/record.py",
+    "src/meshpipeline/engineer/record_merge.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/followup-start-rs",
+      "--messages",
+      "--inputs",
+      "rust/followup-start-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

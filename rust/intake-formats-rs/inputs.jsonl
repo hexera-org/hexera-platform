@@ -399,3 +399,40 @@
 {"fn": "generic_check", "args": [".pdf", "a.ECXML "], "kwargs": {}}
 {"fn": "generic_check", "args": [".pdf", "a..xml"], "kwargs": {}}
 {"fn": "generic_check", "args": [".pdf", "K.x\u212al"], "kwargs": {}}
+{"fn": "unit_fixing_data", "args": [".ecxml"]}
+{"fn": "unit_fixing_data", "args": [".xml"]}
+{"fn": "unit_fixing_data", "args": ["ECXML"]}
+{"fn": "unit_fixing_data", "args": ["ecxml"]}
+{"fn": "unit_fixing_data", "args": [".XML"]}
+{"fn": "unit_fixing_data", "args": ["xml"]}
+{"fn": "unit_fixing_data", "args": ["model.ecxml"]}
+{"fn": "unit_fixing_data", "args": ["a/b/Board.ECXML"]}
+{"fn": "unit_fixing_data", "args": [" .ecxml "]}
+{"fn": "unit_fixing_data", "args": ["\t.xml\n"]}
+{"fn": "unit_fixing_data", "args": [".step"]}
+{"fn": "unit_fixing_data", "args": [""]}
+{"fn": "unit_fixing_data", "args": ["a.b.ecxml"]}
+{"fn": "unit_fixing_data", "args": [".ecxml."]}
+{"fn": "unit_fixing_data", "args": ["x\\y\\z.xml"]}
+{"fn": "unit_fixing_data", "args": ["dir\\Board.ecxml"]}
+{"fn": "unit_fixing_data", "args": [".stl"]}
+{"fn": "unit_fixing_data", "args": ["dir.xml/part"]}
+{"fn": "unit_fixing_data", "args": ["..ecxml"]}
+{"fn": "unit_fixing_data", "args": ["ec xml"]}
+{"fn": "unit_fixing_data", "args": [".ecxmlx"]}
+{"fn": "unit_fixing_data", "args": [".xml "]}
+{"fn": "unit_fixing_data", "args": ["\u001c.ecxml"]}
+{"fn": "unit_fixing_data", "args": ["Board.ECXML "]}
+{"fn": "unit_fixing_data", "args": ["/abs/path/thermal.xml"]}
+{"fn": "unit_fixing_data", "args": ["no_suffix"]}
+{"fn": "unit_fixing_data", "args": ["."]}
+{"fn": "unit_fixing_data", "args": [".STEP"]}
+{"fn": "unit_fixing_data", "args": ["part.step"]}
+{"fn": "unit_fixing_data", "args": ["C:\\models\\Board.xml"]}
+{"fn": "unit_fixing_data", "args": ["sessions/x/Board.ecxml.bak"]}
+{"fn": "unit_fixing_data", "args": ["\u00e9.xml"]}
+{"fn": "unit_fixing_data", "args": [".\u0130cxml"]}
+{"fn": "unit_fixing_data", "args": ["Board.ecxml/"]}
+{"fn": "unit_fixing_data", "args": [".ecxml/"]}
+{"fn": "unit_fixing_data", "args": ["a/.ecxml"]}
+{"fn": "unit_fixing_data", "args": ["a/b/.xml"]}

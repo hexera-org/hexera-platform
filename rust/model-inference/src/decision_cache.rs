@@ -933,9 +933,10 @@ impl ModelRouter for CachingModelRouter {
         &self,
         mut r: RoundRequest,
     ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
-        // CHAT-llm7: kept under its own step. Python's wrapper takes no tools, so the contract
-        // offers none through it (accepts_tools): they are dropped here the same way.
-        r.tools = None;
+        // CHAT-llm7: kept under its own step. The tools (CHAT-llm13: look_up_mesh) are passed on
+        // only when this turn has any (`kw = {"tools": tools} if tools else {}`); the record is keyed
+        // with them as given, where none and an empty list hash alike (`tools or []`).
+        r.tools = r.tools.filter(|t| !t.is_empty());
         let name = r.name.clone().unwrap_or_else(|| "ChatReply".to_owned());
         Box::pin(self.round(keyed("chat", json!(name)), fwd_chat, r))
     }
@@ -1010,6 +1011,143 @@ pub fn caching_router(router: Arc<Router>) -> Result<CachingModelRouter, ConfigE
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A router that answers every chat round in words and remembers the tools each was offered.
+    #[derive(Default)]
+    struct ChatTools(Mutex<Vec<Option<Vec<Value>>>>);
+
+    impl ChatTools {
+        fn answer(&self) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            Box::pin(async { Err(CallError::other("NotInTest", "not asked in this test")) })
+        }
+    }
+
+    impl ModelRouter for ChatTools {
+        fn call_builder_model(
+            &self,
+            _: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.answer()
+        }
+        fn call_planner_model(
+            &self,
+            _: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.answer()
+        }
+        fn call_reviewer_with_tools(
+            &self,
+            _: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.answer()
+        }
+        fn call_shell_fixer(
+            &self,
+            _: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.answer()
+        }
+        fn call_intake_model(
+            &self,
+            _: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.answer()
+        }
+        fn call_chat_model(
+            &self,
+            r: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.0
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(r.tools);
+            Box::pin(async {
+                Ok(ModelRoundResult {
+                    assistant_text: "Noted.".into(),
+                    finish_reason: "stop".into(),
+                    ..Default::default()
+                })
+            })
+        }
+        fn call_repair_review_model(
+            &self,
+            _: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.answer()
+        }
+        fn call_summarizer_model(
+            &self,
+            _: RoundRequest,
+        ) -> BoxFuture<'_, Result<ModelRoundResult, CallError>> {
+            self.answer()
+        }
+        fn call_repair_v4_propose(
+            &self,
+            _: ProposeRequest,
+        ) -> BoxFuture<'_, Result<ProposeReply, CallError>> {
+            Box::pin(async { Err(CallError::other("NotInTest", "not asked in this test")) })
+        }
+        fn repair_v4_prices(&self, _: &str) -> Result<(f64, f64, f64), CallError> {
+            Err(CallError::other("NotInTest", "not asked in this test"))
+        }
+    }
+
+    /// The keys a round was kept under.
+    #[derive(Default)]
+    struct Kept(Mutex<Vec<String>>);
+
+    impl DecisionStore for Kept {
+        fn get<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Option<Value>, String>> {
+            Box::pin(async { Ok(None) })
+        }
+        fn put<'a>(&'a self, key: &'a str, _: &'a Value) -> BoxFuture<'a, Result<(), String>> {
+            self.0
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(key.to_owned());
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    #[tokio::test]
+    async fn chat_passes_tools_on_only_when_there_are_some_and_keys_them_as_python_does() {
+        // contracts/decision_cache.CachingModelRouter.call_chat_model and decision_key on CPython 3.12, same inputs
+        let inner = Arc::new(ChatTools::default());
+        let kept = Arc::new(Kept::default());
+        let router = CachingModelRouter {
+            inner: inner.clone(),
+            model_of: Arc::new(|_| "openai:gpt-5.6-terra".to_owned()),
+            store: kept.clone(),
+            mode: "reuse".into(),
+            wall: Arc::new(|| 1.0),
+        };
+        let tool = json!({"type": "function", "function": {"name": "look_up_mesh",
+            "description": "Look up the mesh at a place.", "parameters": {"type": "object",
+            "properties": {"faces": {"type": "array", "items": {"type": "string"}}}, "additionalProperties": false}}});
+        let msgs = vec![
+            json!({"role": "system", "content": "You write the chat's replies."}),
+            json!({"role": "user", "content": "2 mm on the base plate please"}),
+        ];
+        for tools in [None, Some(vec![]), Some(vec![tool.clone()])] {
+            let mut r = RoundRequest::new(msgs.clone());
+            r.user_id = "u1".into();
+            r.tools = tools;
+            let got = router
+                .call_chat_model(r)
+                .await
+                .unwrap_or_else(|e| panic!("{}", e.class));
+            assert_eq!(got.assistant_text, "Noted.");
+        }
+        let offered = inner.0.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        assert_eq!(offered, vec![None, None, Some(vec![tool])]);
+        let keys = kept.0.lock().unwrap_or_else(|p| p.into_inner()).clone();
+        let none = "80830d647815757017335f250d2427906643f29749e4ea3e23b017878be1584d";
+        let with = "803726cf32471f63e995272b56235cb8be96dd4ab65a2d864f840cf8e650cb1c";
+        assert_eq!(
+            keys,
+            vec![none.to_owned(), none.to_owned(), with.to_owned()]
+        );
+    }
 
     fn hexs(b: &[u8]) -> String {
         b.iter().map(|x| format!("{x:02x}")).collect()

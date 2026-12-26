@@ -280,7 +280,26 @@ pub enum Kind {
     Uuid,
     /// `Literal["a", "b", ...]` of strings: the input must be one of them, exactly.
     Literal(&'static [&'static str]),
+    /// `float`, with `gt=0` or `ge=0` when set (the confirm form's lengths).
+    Float {
+        gt0: bool,
+        ge0: bool,
+    },
+    /// `list[X]`, with `max_length` in items.
+    List(&'static Kind, Option<usize>),
+    /// `dict[str, X]`.
+    Dict(&'static Kind),
+    /// `dict`: any object, as it came.
+    AnyDict,
+    /// A nested model, read as FastAPI reads a body (`from_attributes`).
+    Model(&'static [Field]),
+    /// An `after` field validator over a kind: run only on a value the kind accepted.
+    After(&'static Kind, After),
 }
+
+/// A field validator: the value it returns, or `Err(Some(text))` for its `ValueError` (pydantic's
+/// `value_error` item), `Err(None)` for anything this model does not hold (Python's).
+pub type After = fn(Val) -> Result<Val, Option<String>>;
 
 /// A field's default. `Null` is `X | None = None`: the field also takes an explicit `null`.
 #[derive(Clone, Copy)]
@@ -290,6 +309,8 @@ pub enum Default {
     Str(&'static str),
     Bool(bool),
     Int(i64),
+    /// `= []`.
+    EmptyList,
 }
 
 pub struct Field {
@@ -326,6 +347,42 @@ pub enum Val {
     /// and its decimal text.
     Int(Option<i64>, String),
     Uuid(uuid::Uuid),
+    Float(f64),
+    List(Vec<Val>),
+    /// A nested model's fields, in declaration order.
+    Model(Vec<(&'static str, Val)>),
+    Dict(Vec<(String, Val)>),
+    /// A value as a validator returned it (or a `dict` as it came).
+    Json(Value),
+}
+
+impl Val {
+    /// The value as `model_dump()` gives it; `None` for one serde does not hold as Python does (an
+    /// `int` past 64 bits, a float that is not finite).
+    pub fn dumped(&self) -> Option<Value> {
+        Some(match self {
+            Val::Null => Value::Null,
+            Val::Str(s) => json!(s),
+            Val::Bool(b) => json!(b),
+            Val::Int(n, _) => json!((*n)?),
+            Val::Uuid(u) => json!(u.hyphenated().to_string()),
+            Val::Float(x) => Value::Number(serde_json::Number::from_f64(*x)?),
+            Val::List(items) => Value::Array(items.iter().map(Val::dumped).collect::<Option<_>>()?),
+            Val::Model(fields) => Value::Object(
+                fields
+                    .iter()
+                    .map(|(k, v)| Some(((*k).to_owned(), v.dumped()?)))
+                    .collect::<Option<_>>()?,
+            ),
+            Val::Dict(pairs) => Value::Object(
+                pairs
+                    .iter()
+                    .map(|(k, v)| Some((k.clone(), v.dumped()?)))
+                    .collect::<Option<_>>()?,
+            ),
+            Val::Json(v) => v.clone(),
+        })
+    }
 }
 
 #[derive(Debug, Default)]
@@ -365,10 +422,16 @@ impl Values {
 
     /// Every `int` field within `i64` (a larger one is Python's to handle).
     pub fn ints_fit(&self) -> bool {
-        self.params
-            .iter()
-            .chain(&self.body)
-            .all(|(_, v)| !matches!(v, Val::Int(None, _)))
+        fn fits(v: &Val) -> bool {
+            match v {
+                Val::Int(None, _) => false,
+                Val::List(items) => items.iter().all(fits),
+                Val::Model(fields) => fields.iter().all(|(_, v)| fits(v)),
+                Val::Dict(pairs) => pairs.iter().all(|(_, v)| fits(v)),
+                _ => true,
+            }
+        }
+        self.params.iter().chain(&self.body).all(|(_, v)| fits(v))
     }
 
     pub fn uuid(&self, name: &str) -> Option<uuid::Uuid> {
@@ -376,6 +439,15 @@ impl Values {
             Some(Val::Uuid(u)) => Some(*u),
             _ => None,
         }
+    }
+
+    /// The body model as `model_dump()` gives it, every field in declaration order; `None` when a
+    /// value is one serde does not hold as Python does.
+    pub fn body_dumped(&self) -> Option<Map<String, Value>> {
+        self.body
+            .iter()
+            .map(|(k, v)| Some(((*k).to_owned(), v.dumped()?)))
+            .collect()
     }
 }
 
@@ -434,11 +506,17 @@ fn to_json(v: &Py) -> Option<Value> {
     })
 }
 
-/// A field's verdict: the value, the refusal item, or `Err(())` when this model cannot render it.
-type Judged = Result<Result<Val, Value>, ()>;
+/// A field's verdict: the value, the refusal items, or `Err(())` when this model cannot render it.
+type Judged = Result<Result<Val, Vec<Value>>, ()>;
 
 fn refuse(kind: &str, loc: &Value, msg: &str, input: &Py, ctx: Option<Value>) -> Judged {
-    Ok(Err(item(kind, loc, msg, to_json(input).ok_or(())?, ctx)))
+    Ok(Err(vec![item(
+        kind,
+        loc,
+        msg,
+        to_json(input).ok_or(())?,
+        ctx,
+    )]))
 }
 
 /// An accepted `int` (`None` past i64, and its decimal text), or a refusal's type and message.
@@ -540,7 +618,11 @@ fn judge(f: &Field, input: &Py, loc: &Value) -> Judged {
     if matches!(f.default, Default::Null) && *input == Py::None {
         return Ok(Ok(Val::Null));
     }
-    match f.kind {
+    judge_kind(&f.kind, input, loc)
+}
+
+fn judge_kind(kind: &Kind, input: &Py, loc: &Value) -> Judged {
+    match *kind {
         Kind::Literal(options) => {
             if let Py::Str(s) = input
                 && options.contains(&s.as_str())
@@ -673,7 +755,7 @@ fn judge(f: &Field, input: &Py, loc: &Value) -> Judged {
         Kind::Uuid => match input {
             Py::Str(s) => match parse_uuid_1_16(s) {
                 Ok(u) => Ok(Ok(Val::Uuid(u))),
-                Err(e) => Ok(Err(uuid_item(loc.clone(), json!(s), &e))),
+                Err(e) => Ok(Err(vec![uuid_item(loc.clone(), json!(s), &e)])),
             },
             _ => refuse(
                 "uuid_type",
@@ -683,7 +765,195 @@ fn judge(f: &Field, input: &Py, loc: &Value) -> Judged {
                 None,
             ),
         },
+        Kind::Float { gt0, ge0 } => {
+            let x = match lax_float(input)? {
+                Ok(x) => x,
+                Err((kind, msg)) => return refuse(kind, loc, msg, input, None),
+            };
+            // (`not x > 0`: a NaN fails the bound too)
+            if gt0 && x.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+                let ctx = json!({ "gt": 0.0 });
+                return refuse(
+                    "greater_than",
+                    loc,
+                    "Input should be greater than 0",
+                    input,
+                    Some(ctx),
+                );
+            }
+            if ge0
+                && !matches!(
+                    x.partial_cmp(&0.0),
+                    Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
+                )
+            {
+                let ctx = json!({ "ge": 0.0 });
+                let msg = "Input should be greater than or equal to 0";
+                return refuse("greater_than_equal", loc, msg, input, Some(ctx));
+            }
+            Ok(Ok(Val::Float(x)))
+        }
+        Kind::List(each, most) => {
+            let Py::List(items) = input else {
+                return refuse(
+                    "list_type",
+                    loc,
+                    "Input should be a valid list",
+                    input,
+                    None,
+                );
+            };
+            let (mut out, mut errors) = (Vec::new(), Vec::new());
+            for (i, x) in items.iter().enumerate() {
+                match judge_kind(each, x, &at(loc, json!(i)))? {
+                    Ok(v) => out.push(v),
+                    Err(e) => errors.extend(e),
+                }
+                // pydantic-core counts each item judged, refused or not, and stops at the first one
+                // past `max_length` with that error alone
+                if let Some(most) = most.filter(|&m| i + 1 > m) {
+                    let n = items.len();
+                    let s = if most == 1 { "" } else { "s" };
+                    let msg = format!(
+                        "List should have at most {most} item{s} after validation, not {n}"
+                    );
+                    let ctx =
+                        json!({ "field_type": "List", "max_length": most, "actual_length": n });
+                    return refuse("too_long", loc, &msg, input, Some(ctx));
+                }
+            }
+            Ok(if errors.is_empty() {
+                Ok(Val::List(out))
+            } else {
+                Err(errors)
+            })
+        }
+        Kind::Dict(each) => {
+            let Py::Dict(pairs) = input else {
+                return refuse(
+                    "dict_type",
+                    loc,
+                    "Input should be a valid dictionary",
+                    input,
+                    None,
+                );
+            };
+            let (mut out, mut errors) = (Vec::new(), Vec::new());
+            for (k, x) in pairs {
+                match judge_kind(each, x, &at(loc, json!(k)))? {
+                    Ok(v) => out.push((k.clone(), v)),
+                    Err(e) => errors.extend(e),
+                }
+            }
+            Ok(if errors.is_empty() {
+                Ok(Val::Dict(out))
+            } else {
+                Err(errors)
+            })
+        }
+        Kind::AnyDict => match input {
+            Py::Dict(_) => Ok(Ok(Val::Json(to_json(input).ok_or(())?))),
+            _ => refuse(
+                "dict_type",
+                loc,
+                "Input should be a valid dictionary",
+                input,
+                None,
+            ),
+        },
+        Kind::Model(fields) => {
+            let Py::Dict(pairs) = input else {
+                let msg = "Input should be a valid dictionary or object to extract fields from";
+                return refuse("model_attributes_type", loc, msg, input, None);
+            };
+            let (mut out, mut errors) = (Vec::new(), Vec::new());
+            for f in fields {
+                let here = at(loc, json!(f.name));
+                let judged = match pairs.iter().find(|(k, _)| k == f.name) {
+                    Some((_, v)) => judge(f, v, &here)?,
+                    None => match default_of(f.default) {
+                        Some(v) => Ok(v),
+                        None => Err(vec![missing(&here, to_json(input).ok_or(())?)]),
+                    },
+                };
+                match judged {
+                    Ok(v) => out.push((f.name, v)),
+                    Err(e) => errors.extend(e),
+                }
+            }
+            Ok(if errors.is_empty() {
+                Ok(Val::Model(out))
+            } else {
+                Err(errors)
+            })
+        }
+        Kind::After(inner, check) => match judge_kind(inner, input, loc)? {
+            Ok(v) => match check(v) {
+                Ok(v) => Ok(Ok(v)),
+                Err(Some(text)) => {
+                    // `jsonable_encoder` renders the exception in `ctx` as `{}`
+                    let msg = format!("Value error, {text}");
+                    refuse(
+                        "value_error",
+                        loc,
+                        &msg,
+                        input,
+                        Some(json!({ "error": {} })),
+                    )
+                }
+                Err(None) => Err(()),
+            },
+            Err(e) => Ok(Err(e)),
+        },
     }
+}
+
+/// `loc` with one more step.
+fn at(loc: &Value, step: Value) -> Value {
+    let mut out = loc.as_array().cloned().unwrap_or_default();
+    out.push(step);
+    Value::Array(out)
+}
+
+/// A float, or a refusal's type and message.
+type LaxFloat = Result<f64, (&'static str, &'static str)>;
+
+/// `float` in lax python mode (pydantic-core 2.33.2): a float as it is, a bool as 0.0 / 1.0, an int
+/// as `float(int)` does (correctly rounded; one past the float range is `float_type`, as
+/// `PyFloat_AsDouble`'s OverflowError is), and a str as `str_as_float` reads it: Rust's own `f64`
+/// parse of the str trimmed of white space, else of the untrimmed str with single `_` between
+/// characters taken out. `inf` and `nan` are accepted (`allow_inf_nan`).
+fn lax_float(input: &Py) -> Result<LaxFloat, ()> {
+    const TYPE: (&str, &str) = ("float_type", "Input should be a valid number");
+    const PARSING: (&str, &str) = (
+        "float_parsing",
+        "Input should be a valid number, unable to parse string as a number",
+    );
+    Ok(match input {
+        Py::Float(x) => Ok(*x),
+        Py::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
+        Py::Int(t) => match t.parse::<f64>() {
+            Ok(x) if x.is_finite() => Ok(x),
+            _ => Err(TYPE),
+        },
+        Py::Str(s) => match s.trim().parse::<f64>() {
+            Ok(x) => Ok(x),
+            Err(_) => match strip_underscores(s).and_then(|t| t.parse::<f64>().ok()) {
+                Some(x) => Ok(x),
+                None => Err(PARSING),
+            },
+        },
+        Py::Wide(_) => return Err(()),
+        Py::None | Py::List(_) | Py::Dict(_) => Err(TYPE),
+    })
+}
+
+/// pydantic-core's `strip_underscores`: no `_` first or last, none doubled, each taken out.
+fn strip_underscores(s: &str) -> Option<String> {
+    if s.starts_with('_') || s.ends_with('_') || s.contains("__") {
+        return None;
+    }
+    Some(s.replace('_', ""))
 }
 
 fn default_of(d: Default) -> Option<Val> {
@@ -693,6 +963,7 @@ fn default_of(d: Default) -> Option<Val> {
         Default::Str(s) => Some(Val::Str(s.to_owned())),
         Default::Bool(b) => Some(Val::Bool(b)),
         Default::Int(n) => Some(Val::Int(Some(n), n.to_string())),
+        Default::EmptyList => Some(Val::List(Vec::new())),
     }
 }
 
@@ -814,7 +1085,7 @@ fn judge_all(
         match judged? {
             Ok(v) if into_body => values.body.push((name, v)),
             Ok(v) => values.params.push((name, v)),
-            Err(i) => items.push(i),
+            Err(i) => items.extend(i),
         }
         Ok(())
     }
@@ -833,7 +1104,7 @@ fn judge_all(
         // `QueryParams.get`: the last value of a repeated name
         let judged = match pairs.iter().rev().find(|(k, _)| k == f.name) {
             Some((_, v)) => judge(f, &Py::Str(v.clone()), &loc),
-            None => Ok(default_of(f.default).ok_or_else(|| missing(&loc, Value::Null))),
+            None => Ok(default_of(f.default).ok_or_else(|| vec![missing(&loc, Value::Null)])),
         };
         take((&mut values, &mut items), judged, f.name, false)?;
     }
@@ -847,10 +1118,10 @@ fn judge_all(
                     Some((_, v)) => judge(f, v, &loc),
                     None => match default_of(f.default) {
                         Some(v) => Ok(Ok(v)),
-                        None => Ok(Err(missing(
+                        None => Ok(Err(vec![missing(
                             &loc,
                             to_json(doc.as_ref().ok_or(())?).ok_or(())?,
-                        ))),
+                        )])),
                     },
                 };
                 take((&mut values, &mut items), judged, f.name, true)?;
@@ -882,7 +1153,9 @@ fn judge_all(
                 };
                 let judged = match found {
                     Some(v) => judge(f, v, &loc),
-                    None => Ok(default_of(f.default).ok_or_else(|| missing(&loc, Value::Null))),
+                    None => {
+                        Ok(default_of(f.default).ok_or_else(|| vec![missing(&loc, Value::Null)]))
+                    }
                 };
                 take((&mut values, &mut items), judged, f.name, false)?;
             }
@@ -1050,7 +1323,307 @@ const ORGANIZATION_PATH: &[Field] = &[field("organization_id", TEXT, Default::Re
 const JOB_PATH: &[Field] = &[field("job_id", TEXT, Default::Required)];
 const PLAN: &[Field] = &[field("plan", TEXT, Default::Required)];
 
+// ---- `ConfirmIn` (api/v1/geometry.py), with `ConfirmedOpening` and `OpeningEdit` and their field validators
+
+const FLOAT: Kind = Kind::Float {
+    gt0: false,
+    ge0: false,
+};
+const FLOATS: Kind = Kind::List(&FLOAT, None);
+const ROLE: Kind = Kind::Literal(&["inlet", "outlet", "not_an_opening"]);
+
+/// `confirm_scale.positive_size` (ConfirmedOpening._a_positive_size).
+fn positive_size(v: Val) -> Result<Val, Option<String>> {
+    let Val::Float(x) = v else { return Err(None) };
+    match confirm_scale_rs::port::positive_size(Some(x)) {
+        Ok(Some(y)) => Ok(Val::Float(y)),
+        Ok(None) => Ok(Val::Null),
+        Err(_) => Err(None),
+    }
+}
+
+/// `confirm_scale.normal_direction` (ConfirmedOpening._normal_is_a_direction).
+fn normal_direction(v: Val) -> Result<Val, Option<String>> {
+    let Val::List(items) = v else {
+        return Err(None);
+    };
+    let xs = items
+        .iter()
+        .map(|x| match x {
+            Val::Float(x) => Some(*x),
+            _ => None,
+        })
+        .collect::<Option<Vec<f64>>>()
+        .ok_or(None)?;
+    match confirm_scale_rs::port::normal_direction(Some(xs)) {
+        Ok(Some(ys)) => Ok(Val::List(ys.into_iter().map(Val::Float).collect())),
+        Ok(None) => Ok(Val::Null),
+        Err(_) => Err(None),
+    }
+}
+
+/// `confirm_scale.extents_checked` (ConfirmIn._extents_are_positive_lengths): its `ValueError` is the
+/// 422's. A margin that is no finite number is left to Python.
+fn extents_checked(v: Val) -> Result<Val, Option<String>> {
+    let Val::Dict(pairs) = v else {
+        return Err(None);
+    };
+    let mut m = Map::new();
+    for (k, x) in pairs {
+        let Val::Float(x) = x else { return Err(None) };
+        m.insert(
+            k,
+            Value::Number(serde_json::Number::from_f64(x).ok_or(None)?),
+        );
+    }
+    match confirm_scale_rs::port::extents_checked(Some(Value::Object(m))) {
+        Ok(Some(got)) => Ok(Val::Json(got)),
+        Ok(None) => Ok(Val::Null),
+        Err(e) => Err(e.strip_prefix("ValueError: ").map(str::to_owned)),
+    }
+}
+
+/// `OpeningEdit._measured_only`: the place as numbers and short words, nothing else; one with no
+/// centre is its `ValueError`.
+fn measured_only(v: Val) -> Result<Val, Option<String>> {
+    let Val::Json(Value::Object(m)) = v else {
+        return Err(None);
+    };
+    // `isinstance(x, int | float) and not isinstance(x, bool) and math.isfinite(x)` (serde holds no
+    // float that is not finite; an int past 64 bits never reaches here)
+    let fine = |x: &Value| x.as_f64().is_some_and(f64::is_finite);
+    let mut out = Map::new();
+    for k in ["shape", "kind"] {
+        if let Some(Value::String(s)) = m.get(k) {
+            out.insert(k.into(), json!(s.chars().take(20).collect::<String>()));
+        }
+    }
+    for k in [
+        "diameter_mm",
+        "width_mm",
+        "height_mm",
+        "inner_diameter_mm",
+        "flow_area_mm2",
+    ] {
+        if let Some(x) = m.get(k).filter(|x| fine(x) && x.as_f64() > Some(0.0)) {
+            out.insert(k.into(), x.clone());
+        }
+    }
+    for k in ["centroid_m", "centroid_mm", "normal"] {
+        if let Some(Value::Array(xs)) = m.get(k)
+            && xs.len() == 3
+            && xs.iter().all(fine)
+        {
+            out.insert(
+                k.into(),
+                json!(xs.iter().filter_map(Value::as_f64).collect::<Vec<_>>()),
+            );
+        }
+    }
+    if !out.contains_key("centroid_mm") {
+        return Err(Some("an added opening needs its centre".into()));
+    }
+    Ok(Val::Json(Value::Object(out)))
+}
+
+const CONFIRMED_OPENING: &[Field] = &[
+    field("id", INT, Default::Required),
+    field("name", text(1, 40), Default::Required),
+    field("role", ROLE, Default::Required),
+    field("centroid_mm", FLOATS, Default::Null),
+    field("diameter_mm", FLOAT, Default::Null),
+    field("width_mm", FLOAT, Default::Null),
+    field("height_mm", FLOAT, Default::Null),
+    field(
+        "inner_diameter_mm",
+        Kind::After(&FLOAT, positive_size),
+        Default::Null,
+    ),
+    field(
+        "flow_area_mm2",
+        Kind::After(&FLOAT, positive_size),
+        Default::Null,
+    ),
+    field(
+        "normal",
+        Kind::After(&FLOATS, normal_direction),
+        Default::Null,
+    ),
+];
+
+const OPENING_EDIT: &[Field] = &[
+    field(
+        "id",
+        Kind::Int {
+            gt: Some(0),
+            ge: None,
+            le: None,
+        },
+        Default::Required,
+    ),
+    field(
+        "name",
+        Kind::Str {
+            min: 0,
+            max: Some(40),
+        },
+        Default::Null,
+    ),
+    field("role", ROLE, Default::Null),
+    field("gone", Kind::Bool, Default::Bool(false)),
+    field(
+        "add",
+        Kind::After(&Kind::AnyDict, measured_only),
+        Default::Null,
+    ),
+];
+
+const fn said(name: &'static str) -> Field {
+    field(name, TEXT, Default::Str(""))
+}
+const fn no(name: &'static str) -> Field {
+    field(name, Kind::Bool, Default::Bool(false))
+}
+const fn length(name: &'static str, gt0: bool, ge0: bool) -> Field {
+    field(name, Kind::Float { gt0, ge0 }, Default::Null)
+}
+
+/// `ConfirmIn`, field for field.
+pub(crate) const CONFIRM_IN: &[Field] = &[
+    field(
+        "input_kind",
+        Kind::Literal(&[
+            "body-surface",
+            "fluid-domain",
+            "solid-body",
+            "solid-assembly",
+        ]),
+        Default::Null,
+    ),
+    // (typing's `_tp_cache` keeps `X | None` aliases, and Literal aliases compare equal in any order:
+    // contracts/workspace.py makes `Literal["external", "internal"] | None` before the app imports this
+    // model, so pydantic reads that one; check_validation.sh catches a change of import order)
+    field(
+        "flow",
+        Kind::Literal(&["external", "internal"]),
+        Default::Null,
+    ),
+    field(
+        "detail",
+        Kind::Literal(&["draft", "standard", "max"]),
+        Default::Null,
+    ),
+    field(
+        "openings",
+        Kind::List(&Kind::Model(CONFIRMED_OPENING), None),
+        Default::EmptyList,
+    ),
+    field(
+        "opening_edits",
+        Kind::List(&Kind::Model(OPENING_EDIT), Some(200)),
+        Default::EmptyList,
+    ),
+    field("seed_point_mm", FLOATS, Default::Null),
+    field("size_mm", FLOATS, Default::Null),
+    field("part", text(0, 80), Default::Str("")),
+    field(
+        "flow_axis",
+        Kind::Literal(&["+x", "-x", "+y", "-y", "+z", "-z", "unknown"]),
+        Default::Null,
+    ),
+    length("reference_length_mm", true, false),
+    no("reference_length_typed"),
+    field(
+        "extents",
+        Kind::After(&Kind::Dict(&FLOAT), extents_checked),
+        Default::Null,
+    ),
+    no("grounded"),
+    field("air_region", Kind::Bool, Default::Null),
+    said("setup_said"),
+    said("check_said"),
+    field(
+        "up_axis",
+        Kind::Literal(&["+z", "-z", "+y", "-y", "+x", "-x"]),
+        Default::Null,
+    ),
+    length("scale_to_m", true, false),
+    field(
+        "unit",
+        Kind::Literal(&["mm", "cm", "m", "in"]),
+        Default::Null,
+    ),
+    no("unit_fixed"),
+    said("unit_fixed_reason"),
+    field("regions", Kind::List(&TEXT, None), Default::Null),
+    said("openings_reason"),
+    said("check_mode"),
+    field("bodies", INT, Default::Null),
+    said("clean_summary"),
+    said("parts_summary"),
+    said("joints_summary"),
+    no("parts_apart"),
+    no("joined_by_rule"),
+    said("gap_summary"),
+    said("fea_mesh_as"),
+    said("fea_mesh_as_picked"),
+    said("mesh_as_summary"),
+    said("fea_mix_summary"),
+    length("fea_shell_thickness_mm", false, false),
+    length("close_leaks_mm", false, true),
+    said("leaks_summary"),
+    field(
+        "repair_goal",
+        Kind::Literal(&["meshing", "standalone", "off"]),
+        Default::Null,
+    ),
+    no("repair_auto_accept"),
+    no("amend"),
+];
+
+/// A model built again from Python values (`Model(**plain)`, as a handler does after `model_dump()`):
+/// the fields as `model_dump()` gives them, or `None` for anything but a model built exactly as here
+/// (Python raises, or holds a value serde does not).
+pub(crate) fn model_again(
+    fields: &'static [Field],
+    plain: &Map<String, Value>,
+) -> Option<Map<String, Value>> {
+    fn py(v: &Value) -> Option<Py> {
+        Some(match v {
+            Value::Null => Py::None,
+            Value::Bool(b) => Py::Bool(*b),
+            Value::Number(n) if n.is_f64() => Py::Float(n.as_f64()?),
+            Value::Number(n) => Py::Int(n.to_string()),
+            Value::String(s) => Py::Str(s.clone()),
+            Value::Array(items) => Py::List(items.iter().map(py).collect::<Option<_>>()?),
+            Value::Object(m) => Py::Dict(
+                m.iter()
+                    .map(|(k, v)| Some((k.clone(), py(v)?)))
+                    .collect::<Option<_>>()?,
+            ),
+        })
+    }
+    match judge_kind(
+        &Kind::Model(fields),
+        &py(&Value::Object(plain.clone()))?,
+        &json!([]),
+    ) {
+        Ok(Ok(v)) => match v.dumped()? {
+            Value::Object(m) => Some(m),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 const SPECS: &[(&str, Spec)] = &[
+    (
+        "POST /api/v1/geometry/{session_id}/check/confirm",
+        model(
+            &[field("session_id", Kind::Uuid, Default::Required)],
+            CONFIRM_IN,
+        ),
+    ),
     (
         "POST /auth/session",
         Spec {
@@ -1250,7 +1823,7 @@ const SPECS: &[(&str, Spec)] = &[
                 "vs",
                 Kind::Str {
                     min: 0,
-                    max: Some(200),
+                    max: Some(4000),
                 },
                 Default::Null,
             )],
@@ -1652,6 +2225,42 @@ mod tests {
             Val::Bool(b) => json!({ "bool": b }),
             Val::Int(_, text) => json!({ "int": text }),
             Val::Uuid(u) => json!({ "uuid": u.hyphenated().to_string() }),
+            Val::Float(x) => json!({ "float": py_compat::repr_float(*x) }),
+            Val::List(items) => json!({ "list": items.iter().map(tag).collect::<Vec<_>>() }),
+            Val::Model(fields) => {
+                let m: Map<String, Value> = fields
+                    .iter()
+                    .map(|(k, v)| ((*k).to_owned(), tag(v)))
+                    .collect();
+                json!({ "model": m })
+            }
+            Val::Dict(pairs) => {
+                let m: Map<String, Value> =
+                    pairs.iter().map(|(k, v)| (k.clone(), tag(v))).collect();
+                json!({ "dict": m })
+            }
+            Val::Json(v) => tag_json(v),
+        }
+    }
+
+    /// A Python value as check_validation.py's `tag` gives it.
+    fn tag_json(v: &Value) -> Value {
+        match v {
+            Value::Null => Value::Null,
+            Value::Bool(b) => json!({ "bool": b }),
+            Value::Number(n) if n.is_f64() => {
+                json!({ "float": py_compat::repr_float(n.as_f64().unwrap_or(f64::NAN)) })
+            }
+            Value::Number(n) => json!({ "int": n.to_string() }),
+            Value::String(s) => json!({ "str": s }),
+            Value::Array(items) => {
+                json!({ "list": items.iter().map(tag_json).collect::<Vec<_>>() })
+            }
+            Value::Object(m) => {
+                let m: Map<String, Value> =
+                    m.iter().map(|(k, v)| (k.clone(), tag_json(v))).collect();
+                json!({ "dict": m })
+            }
         }
     }
 
@@ -1704,6 +2313,13 @@ mod tests {
                     c["body"].as_str().expect("body").as_bytes(),
                 )
             };
+            let here = match &got {
+                Checked::Python => json!("python"),
+                Checked::Refused(r) => {
+                    json!(crate::python_api::dumps(&json!({ "detail": r.items })))
+                }
+                Checked::Valid(v) => Value::Object(tagged(spec, v)),
+            };
             let same = match (c["status"].as_u64(), got) {
                 (_, Checked::Python) => {
                     left += 1;
@@ -1727,13 +2343,19 @@ mod tests {
                 _ => false,
             };
             if !same {
-                wrong.push(c.clone());
+                let mut seen = c.clone();
+                seen["rust"] = here;
+                wrong.push(seen);
             }
         }
         println!(
             "{} cases: {refused} refused and {accepted} accepted as FastAPI does, {left} left to Python",
             cases.len()
         );
+        if let Ok(dest) = std::env::var("VALIDATION_WRONG") {
+            std::fs::write(dest, serde_json::to_string(&wrong).unwrap_or_default())
+                .expect("written");
+        }
         assert!(
             wrong.is_empty(),
             "{} of {} differ, e.g. {}",

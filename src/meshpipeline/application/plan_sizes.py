@@ -18,6 +18,17 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.application.plan_look import (  # noqa: F401 - moved there unchanged; read here as before
+    _in_typed,
+    _mm,
+    _moved_by_the_user,
+    _typed,
+    length,
+    line,
+    plain_lengths,
+    why_words,
+)
+
 RULE = "VIEW-2"
 VERSION = 1
 #: the most triangles the stage is sent; a bigger face map is merged on a grid, every triangle keeping its face
@@ -65,103 +76,6 @@ def face_sizes(plan: Mapping | None, face_ids: Iterable[str]) -> dict[str, dict]
         elif base:
             out[pid] = {"size_mm": round(base, 4), "zone": None}
     return out
-
-
-def length(v_mm: float) -> str:
-    """A length in the stage's words, as a token the stage says in the unit and rounding of the panel's own lengths
-    ("{mm:4.5}" -> "4.5 mm", "0.177 in": apps/console/public/static/js/render/fea_form.lengthsIn). One reading, rounded once, on the screen:
-    the server never picks the unit the words are said in. Pure."""
-    v = float(v_mm)
-    return "{mm:%s}" % (f"{v:.6g}" if math.isfinite(v) and v > 0 else "0")
-
-
-def _typed(plan: Mapping) -> str:
-    """The size the user typed for the whole part, held by the plan with their notes ("5 mm", "2-5 mm"), or ""."""
-    whole = plan.get("whole_mm") if plan.get("with_your_notes") else None
-    if not isinstance(whole, (list, tuple)) or len(whole) != 2:
-        return ""
-    try:
-        lo, hi = float(whole[0]), float(whole[1])
-    except (TypeError, ValueError):
-        return ""
-    return length(lo) if abs(hi - lo) <= 1e-9 * max(hi, 1.0) else f"{length(lo)} to {length(hi)}"
-
-
-def plain_lengths(text: str) -> str:
-    """The words with their length tokens said in mm ("{mm:4.5} hole" -> "4.5 mm hole"), for a reader with no stage
-    unit (the chat's facts). Pure."""
-    import re
-
-    return re.sub(r"\{mm:([-+0-9.eE]+)\}", lambda m: f"{_mm(float(m.group(1)))} mm", str(text or ""))
-
-
-def _mm(v: float) -> str:
-    """A length in mm as the chat has always been told it: three significant figures, no trailing zeros ("1.18",
-    "12", "0.05", "1234"). Pure."""
-    v = float(v)
-    if v <= 0 or not math.isfinite(v):
-        return "0"
-    digits = max(0, 2 - int(math.floor(math.log10(v))))
-    return f"{round(v, digits):.{digits}f}".rstrip("0").rstrip(".")
-
-
-def _moved_by_the_user(zone: Mapping) -> bool:
-    """A zone a size of the user's changed (engines/fea_plan: `user` with the rules' own size kept beside it) - one
-    their range left as the rules sized it is still the rules'. Pure."""
-    try:
-        size, rule = float(zone.get("size_m") or 0.0), float(zone.get("rule_size_m") or 0.0)
-    except (TypeError, ValueError):
-        return False
-    return bool(zone.get("user")) and rule > 0 and abs(rule - size) > 1e-9 * max(size, rule)
-
-
-def _in_typed(zone: Mapping, plan: Mapping) -> bool:
-    whole: Any = plan.get("whole_mm")             # (anything else than two numbers: the except below)
-    try:
-        return float(whole[0]) - 1e-6 <= float(zone["size_m"]) * 1e3 <= float(whole[1]) + 1e-6
-    except (TypeError, ValueError, KeyError, IndexError):
-        return False
-
-
-def why_words(zone: Mapping | None, plan: Mapping) -> str:
-    """Why a face has its size, in plain words: "set by the 4.5 mm hole", "the size you typed for the
-    whole part", "finer than your 2 mm: the 4.5 mm hole needs it to mesh validly", "the part's overall size" (lengths
-    as `length` tokens). Never a zone id or a rule. Pure."""
-    typed = _typed(plan)
-    if zone is None or str(zone.get("kind") or "") == "part":
-        return "the size you typed for the whole part" if typed else "the part's overall size"
-    kind = str(zone.get("kind") or "")
-    if kind in ("area", "mark_spot"):
-        return "the size you asked for here"
-    if not zone.get("valid_held") and _moved_by_the_user(zone):
-        return "the size you typed for the whole part" if typed and _in_typed(zone, plan) else "the size you asked for here"
-    r = float(zone["radius_m"]) * 1e3 if zone.get("radius_m") else None
-    t = float(zone["thickness_m"]) * 1e3 if zone.get("thickness_m") else None
-    where = {
-        "hole": f"the {length(2 * r)} hole" if r else "a hole",
-        "fillet": f"the {length(r)} fillet" if r else "a fillet",
-        "round": f"the {length(r)} round" if r else "a round",
-        "relief": f"the {length(r)} relief" if r else "a relief",
-        "wall": f"the {length(t)} wall" if t else "a thin wall",
-        "wall_spot": f"a {length(t)} thin spot" if t else "a thin spot",
-        "taper": f"a wall tapering to {length(t)}" if t else "a tapering wall",
-        "notch": "a notch", "corner": "a sharp corner", "edge": "a sharp edge",
-        "junction": "where parts meet", "section": "a thin section",
-    }.get(kind, "")
-    if zone.get("valid_held"):
-        # the user's size holds everywhere but where the elements would not build valid: said as theirs, and why not
-        needs = f"{where} needs it to mesh validly" if where else "needed here to mesh validly"
-        return f"finer than your {typed}: {needs}" if typed else needs
-    # dev 14 Dec: "5 mm - finest zone here, from the 10 mm wall" read as the part's finest size (its holes were 1.05 mm)
-    return f"set by {where}" if where else "a finer zone here"
-
-
-def line(size_mm: float, zone: Mapping | None, plan: Mapping, *, tokens: bool = False) -> str:
-    """The one line for a face: its size and why, "1.18 mm - set by the 4.5 mm hole". In plain mm for
-    every reader with no stage unit (the chat: application/mesh_lookup's size_and_why); with `tokens` the lengths are
-    `length` tokens the stage says in the panel's unit ("{mm:1.18} - ... the {mm:4.5} hole"). Pure."""
-    said = f"{length(size_mm)} - {why_words(zone, plan)}"
-    return said if tokens else plain_lengths(said)
 
 
 def _b64(a: np.ndarray) -> str:

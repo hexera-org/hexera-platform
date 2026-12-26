@@ -27,6 +27,20 @@ import sys
 import time
 from pathlib import Path
 
+# the surface file's one-line words live in engines/surface_lines.py (rust/surface-lines-rs ports them); imported
+# back so every caller keeps its address
+from meshpipeline.engines.surface_lines import (  # noqa: F401
+    ROUTE_MIDS,
+    ROUTE_SOLID,
+    SAME_THICKNESS,
+    SURFACE_LINE,
+    THICKNESS_VARIES,
+    _mm,
+    _thick_words,
+    line,
+    skins_line,
+)
+
 logger = logging.getLogger(__name__)
 
 #: the surface run's own record of what the file is (beside shell_run.json, which a made shell also writes)
@@ -62,24 +76,12 @@ def run_limits(left_s: float | None) -> tuple[float, float]:
         limit = max(120.0, min(limit, 0.8 * left_s))
         cap = min(cap, 0.8 * left_s)
     return limit, max(limit, cap)
-SURFACE_LINE = "This file is a surface, not a solid. It is meshed as a shell"
 #: with no thickness given: what the stage says before the run, and what the result says after it
 #: (plain facts: no typed phrase to send, no "add it to your notes" - re-audit 8 fea D5)
 NO_THICKNESS_YET = ("No thickness given yet: none is set in the solver files until one is given, and it can be set "
                     "later on the property line in the file.")
 NO_THICKNESS = ("No thickness was given, so none is set in the files: it can be set on the property line in the "
                 "file.")
-
-
-def _mm(v: float) -> str:
-    from meshpipeline.contracts.shell_thickness import words
-
-    return words(v)
-
-
-def line(thickness_mm: float | None) -> str:
-    """SURF-6: THE ONE LINE the user reads, on the stage and on the result."""
-    return f"{SURFACE_LINE}, {_mm(thickness_mm)} thick." if thickness_mm else f"{SURFACE_LINE}."
 
 
 def words(rec: dict) -> str:
@@ -547,14 +549,8 @@ BETWEEN_ROUTES_WHY = ("its faces close, but no solid could be made of them, and 
 #: a sheet's volume, the mid-faces of the paired skins are meshed as a surface (SURF-20b: sewn, cleaned and closed
 #: as any surface). The thickness is the measured distance between the two sides, unless the user gave one.
 TWO_SKINS = True
-ROUTE_SOLID, ROUTE_MIDS = "sewn into a solid", "mid-faces of the pairs"
 #: the solid file SURF-20a writes into the workspace (the shell run reads it)
 SKINS_SOLID = "two_skins_solid.brep"
-#: a user's thickness this close to the measured one is the same thickness (SURF-20a keeps the measured walls);
-#: farther, the user's is used on the mid-faces (SURF-20b) and both are told
-SAME_THICKNESS = 0.05
-#: the measured thickness is said as one number when the pairs agree within this share, else as a range
-THICKNESS_VARIES = 0.05
 #: the faces left out named one by one up to this many
 SKINS_NAMED = 6
 #: SURF-20b: THE SURFACES ARE MADE TO MEET ACROSS AT LEAST THIS SHARE OF THE WALL. Mid-faces of two plates meeting at a
@@ -688,28 +684,6 @@ def skins_record(skins, *, route: str, user_mm: float | None, solid=None) -> dic
         got.update(sew_mm=round(float(solid.tol_mm), 4), tiny_faces=len(solid.left),
                    tiny_area_mm2=round(float(solid.left_area_mm2), 4), volume_mm3=round(float(solid.volume_mm3), 1))
     return got
-
-
-def _thick_words(two: dict) -> str:
-    t, lo, hi = (float(two.get(k) or 0.0) for k in ("thickness_mm", "thickness_lo_mm", "thickness_hi_mm"))
-    if hi > lo * (1.0 + THICKNESS_VARIES):
-        return f"{_mm(lo)} to {_mm(hi)}"
-    return _mm(t)
-
-
-def skins_line(surface: dict) -> str:
-    """SURF-20's ONE LINE: "This file is both sides of a 3 mm sheet, so its mid-surface is meshed as a shell,
-    3 mm thick." """
-    two = surface.get("two_skins") or {}
-    apart = _thick_words(two)
-    user = two.get("user_mm")
-    if user and abs(float(user) - float(two.get("thickness_mm") or 0.0)) > SAME_THICKNESS * float(user):
-        return (f"This file is both sides of a {apart} sheet, so its mid-surface is meshed as a shell, at the "
-                f"{_mm(float(user))} you gave.")
-    lo, hi = float(two.get("thickness_lo_mm") or 0.0), float(two.get("thickness_hi_mm") or 0.0)
-    thick = ("each region at its own measured thickness" if two.get("route") == ROUTE_SOLID and
-             hi > lo * (1.0 + THICKNESS_VARIES) else f"{_mm(float(surface.get('thickness_mm') or two['thickness_mm']))} thick")
-    return f"This file is both sides of a {apart} sheet, so its mid-surface is meshed as a shell, {thick}."
 
 
 def skins_words(surface: dict) -> list[str]:

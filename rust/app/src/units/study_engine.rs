@@ -5,12 +5,15 @@
 //! lost ones started again from the start; study-reap-rs `reaped` decides which), the user's Stop (`stop_study`) and a
 //! waiting study retired by a newer card (`study_lead.retire`), with the `study_round_done` and `study_ended` hooks.
 //!
-//! The hooks (study_lead's `on_round_done` and `on_study_ended`, versions' `on_study_ended`) are run here only where
-//! they change nothing: the lead woken (Opus's turn) and a started family's set saved are Python's, so `foresee`
-//! simulates a reap or a stop from the rows before anything is counted, and a case where a hook would act, where a
-//! hook's own read of the study would reap it again, or where the rows hold shapes read otherwise there, is handed to
-//! Python. Each hook runs in Python in the request's own thread (`asyncio.to_thread`), in module order (study_lead,
-//! then versions), synchronously: here they are the same reads, done in the same place of the sequence.
+//! The hooks (study_lead's `on_round_done` and `on_study_ended`, versions' `on_study_ended`) run here as they run in
+//! Python, at the same place of the sequence (units/study_wake.rs): the lead woken in its chat (Opus's turn nobody
+//! typed), and a hook's own read of the study (`get_study`), which reaps it again when workers of it are still gone -
+//! their own hooks first. `foresee_read` and `foresee_stop` simulate the whole sequence from the rows before anything is
+//! counted (`Sim`: every reap, settle and hook in Python's order, the lead's state as the hooks read and write it), and
+//! a case where a step is not one made here is handed to Python: a started family's set saved (versions'
+//! `finish_family`), a wake whose chat records or turn only Python reads (study_wake.rs `wake_foreseen`), rows of
+//! shapes read otherwise there, a launcher other than Celery. Each hook runs in Python in the request's own thread
+//! (`asyncio.to_thread`), in module order (study_lead, then versions), synchronously.
 
 use chrono::{DateTime, Utc};
 use serde_json::{Map, Value, json};
@@ -685,9 +688,10 @@ pub(in crate::units) async fn finish_ledger(
 }
 
 /// `study_service.worker_finished(ok=False, status="not_delivered", reason=words)`: the worker failed and pushed, its
-/// round settled (`_settle_round`), its study settled (`_settle_study`), the pool given out again. The hooks a settled
-/// round or study runs are run here only where `foresee` found they change nothing (see the module's head); reached
-/// from a worker the queue refused (unforeseen), a hook that would act is Python's and is not run (logged).
+/// round settled (`_settle_round`), its study settled (`_settle_study`), the pool given out again, with the hooks a
+/// settled round or study runs (units/study_wake.rs). Reached from a worker the queue refused, the hooks were not
+/// foreseen: a step of theirs only Python makes (a chat state only Python reads, a family member's version written)
+/// is logged and left undone, before anything of that hook is written.
 pub(in crate::units) async fn worker_failed(sid: &str, build: i64, words: &str) -> R<()> {
     let mut conn = pool()?.acquire().await.map_err(col)?;
     if study_row(&mut conn, sid, false).await?.is_none() {
@@ -772,9 +776,7 @@ pub(in crate::units) async fn settle_round(sid: &str, n: i64) -> R<()> {
             drop(conn);
             push_study(&st, &rounds).await;
         }
-        eprintln!(
-            "study {sid}: round {n} settled; its study_round_done hook runs here only where it changes nothing (foreseen)"
-        );
+        super::study_wake::round_done(sid, n).await;
     }
     Ok(())
 }
@@ -802,9 +804,7 @@ pub(in crate::units) async fn settle_study(sid: &str) -> R<()> {
     write_study(&mut tx, &d).await?;
     tx.commit().await.map_err(col)?;
     if fire {
-        eprintln!(
-            "study {sid}: ended; its study_ended hooks run here only where they change nothing (foreseen)"
-        );
+        super::study_wake::study_ended(sid).await;
     }
     Ok(())
 }
@@ -838,6 +838,16 @@ pub(in crate::units) async fn update_round<T>(
     n: i64,
     change: impl FnOnce(&mut Value) -> T,
 ) -> R<Option<T>> {
+    update_round_or(sid, n, |r| Ok(change(r))).await
+}
+
+/// `update_round` whose change may raise: Err leaves the round as it was (Python's `edit` raising rolls the write
+/// back) and is returned.
+async fn update_round_or<T>(
+    sid: &str,
+    n: i64,
+    change: impl FnOnce(&mut Value) -> R<T>,
+) -> R<Option<T>> {
     let mut tx = pool()?.begin().await.map_err(col)?;
     let row = sqlx::query(
         "SELECT study_id, n, why, workers::text AS workers, done_hook FROM study_rounds \
@@ -850,7 +860,7 @@ pub(in crate::units) async fn update_round<T>(
     .map_err(col)?;
     let Some(row) = row else { return Ok(None) };
     let mut d = round_dict(&row)?.ok_or("a round's workers are no list")?;
-    let got = change(&mut d);
+    let got = change(&mut d)?;
     sqlx::query(
         "UPDATE study_rounds SET why = $3, workers = $4::jsonb, done_hook = $5, updated_at = $6 \
          WHERE study_rounds.study_id = $1 AND study_rounds.n = $2",
@@ -936,10 +946,12 @@ fn readable(w: &Value) -> bool {
         w.get(k)
             .is_none_or(|v| v.is_null() || plain_i64(v).is_some())
     };
+    // (`public_worker`, which every worker push reads outside the push's own `try`, must not raise either)
     w.is_object()
         && w.get("build").and_then(plain_i64).is_some()
         && none_or_int("attempt")
         && none_or_int("lost")
+        && study_pool_rs::port::public_worker(w.clone()).is_ok()
 }
 
 /// `reaped(rounds, now_s, restart=restart)` (study-reap-rs): None when it raises (Python's: the read fails there).
@@ -973,7 +985,7 @@ fn lead_key(id: &str) -> String {
 
 /// What a read or a stop of a study does, foreseen from the rows.
 pub(in crate::units) enum Foreseen {
-    /// Python's: a shape read otherwise there, a launcher other than Celery, or a hook that would act.
+    /// Python's: a shape read otherwise there, a launcher other than Celery, or a hook step not made here.
     Python,
     /// Nothing is written: no reap (`get_study` of a study at rest or one whose workers are all alive), or the stop
     /// of a study already over.
@@ -984,79 +996,50 @@ pub(in crate::units) enum Foreseen {
     Stop,
 }
 
-/// The study as the hooks' reads see it while the steps run (the rows' states only).
-struct Sim<'a> {
+fn state_of(w: &Value) -> Option<&str> {
+    w.get("state").and_then(Value::as_str)
+}
+
+/// The study as the engine's steps and its hooks see it while a read or a stop runs: the rows' states, the study's
+/// status and end mark, the lead's state as the hooks read and write it. Each step mirrors the engine's own
+/// (`get_study` with its reap, `worker_finished`, `_machine_lost`, `_settle_round`, `_settle_study`, the hooks in
+/// module order); a step that is not one made here answers None (the whole ask is then Python's).
+struct Sim {
     rounds: Vec<Value>,
     status: String,
     ended_hook: bool,
-    family_started: bool,
-    meta: &'a Map<String, Value>,
+    /// versions' hook at the study's end: None when it saves nothing, else whether the family's end is made here
+    /// (units/family_end.rs).
+    family: Option<bool>,
+    meta: Map<String, Value>,
+    /// The lead's wake in the chat its state names is made here (and the study reads as the contract's Study).
+    wake: bool,
+    restart: bool,
+    now: f64,
 }
 
 fn truthy_at(m: &Map<String, Value>, k: &str) -> bool {
     m.get(k).is_some_and(vocabulary_rs::port::truthy)
 }
 
-impl Sim<'_> {
-    /// `study_lead.on_round_done(study, n)` changes nothing: no part known, the round woken already, the study closed,
-    /// or (its own `get_study` reaping nothing: nothing `remaining`) a study no longer running. None: Python's.
-    fn round_done(&self, n: i64, remaining: bool) -> Option<()> {
-        if !truthy_at(self.meta, "session_id") {
+impl Sim {
+    /// `get_study`: a running study, or one with a worker working, is reaped - each silent worker finished, then each
+    /// lost one restarted or finished.
+    fn get_study(&mut self) -> Option<()> {
+        let working = self
+            .rounds
+            .iter()
+            .flat_map(workers)
+            .any(|w| state_of(w) == Some("working"));
+        if self.status != "running" && !working {
             return Some(());
         }
-        let woken: Vec<i64> = match self.meta.get("woken") {
-            None => Vec::new(),
-            Some(v) if !vocabulary_rs::port::truthy(v) => Vec::new(),
-            Some(Value::Array(xs)) => xs.iter().map(plain_i64).collect::<Option<_>>()?,
-            Some(_) => return None,
-        };
-        if woken.contains(&n) || truthy_at(self.meta, "closed") {
-            return Some(());
+        let plan = reap_plan(&self.rounds, self.now, self.restart).ok()??;
+        for b in &plan.stale {
+            self.finish(*b)?;
         }
-        if remaining || matches!(self.status.as_str(), "running" | "waiting_proceed") {
-            return None;
-        }
-        Some(())
-    }
-
-    /// The `study_ended` hooks change nothing: the lead's (no part known, replaced, closed), then versions' (its own
-    /// `get_study` reaping nothing, and the study no family with a started proposal). None: Python's.
-    fn study_ended(&self, remaining: bool) -> Option<()> {
-        if truthy_at(self.meta, "session_id")
-            && !truthy_at(self.meta, "replaced")
-            && !truthy_at(self.meta, "closed")
-        {
-            return None;
-        }
-        if remaining || self.family_started {
-            return None;
-        }
-        Some(())
-    }
-
-    fn settle_round(&mut self, i: usize, remaining: bool) -> Option<()> {
-        let r = &mut self.rounds[i];
-        let settled = workers(r).iter().all(|w| {
-            matches!(
-                w.get("state").and_then(Value::as_str),
-                Some("done" | "failed")
-            )
-        });
-        if settled && !r.get("done_hook").is_some_and(vocabulary_rs::port::truthy) {
-            r["done_hook"] = json!(true);
-            let n = r.get("n").and_then(Value::as_i64)?;
-            return self.round_done(n, remaining);
-        }
-        Some(())
-    }
-
-    fn settle_study(&mut self, remaining: bool) -> Option<()> {
-        if self.rounds.iter().flat_map(workers).any(out) {
-            return Some(());
-        }
-        if matches!(self.status.as_str(), "ended" | "stopped") && !self.ended_hook {
-            self.ended_hook = true;
-            return self.study_ended(remaining);
+        for (n, seen) in &plan.gone {
+            self.machine_lost(*n, seen)?;
         }
         Some(())
     }
@@ -1071,19 +1054,124 @@ impl Sim<'_> {
         })
     }
 
-    /// `worker_finished(ok=False)`: the worker failed, its round and study settled.
-    fn finish(&mut self, build: i64, remaining: bool) -> Option<()> {
+    /// `worker_finished(ok=False)`: the worker failed (unless it is settled already), its round and its study settled.
+    fn finish(&mut self, build: i64) -> Option<()> {
         if let Some((i, j)) = self.place(build) {
             let w = &mut self.rounds[i]["workers"][j];
-            if !matches!(
-                w.get("state").and_then(Value::as_str),
-                Some("done" | "failed")
-            ) {
+            if !matches!(state_of(w), Some("done" | "failed")) {
                 w["state"] = json!("failed");
             }
-            self.settle_round(i, remaining)?;
+            self.settle_round(i)?;
         }
-        self.settle_study(remaining)
+        self.settle_study()
+    }
+
+    /// `_machine_lost(st, n, seen)`: the compare-and-set on the worker as seen (same state, attempt and beat), then
+    /// restarted (a running study, not lost before) or finished.
+    fn machine_lost(&mut self, n: i64, seen: &Value) -> Option<()> {
+        let build = seen.get("build").and_then(Value::as_i64)?;
+        let restarts = seen.get("lost").and_then(Value::as_i64).unwrap_or(0);
+        let again = restarts < MAX_LOSS_RESTARTS && self.status == "running";
+        let seen_attempt = attempt(seen).ok()?;
+        let Some(i) = self
+            .rounds
+            .iter()
+            .position(|r| r.get("n").and_then(Value::as_i64) == Some(n))
+        else {
+            return Some(());
+        };
+        let Some(w) = found(&mut self.rounds[i], build) else {
+            return Some(());
+        };
+        if state_of(w) != Some("working")
+            || attempt(w).ok()? != seen_attempt
+            || !turn_rs::port::equal(
+                w.get("beat").unwrap_or(&Value::Null),
+                seen.get("beat").unwrap_or(&Value::Null),
+            )
+        {
+            return Some(());
+        }
+        if !again {
+            return self.finish(build);
+        }
+        let next = attempt(w).ok()? + 1;
+        let m = w.as_object_mut()?;
+        for k in ["report", "beat", "beat_s", "step", "of"] {
+            m.shift_remove(k);
+        }
+        m.insert("state".into(), json!("waiting"));
+        m.insert("dispatched".into(), json!(false));
+        m.insert("attempt".into(), json!(next));
+        m.insert("lost".into(), json!(restarts + 1));
+        Some(())
+    }
+
+    fn settle_round(&mut self, i: usize) -> Option<()> {
+        let r = &mut self.rounds[i];
+        let settled = workers(r)
+            .iter()
+            .all(|w| matches!(state_of(w), Some("done" | "failed")));
+        if settled && !r.get("done_hook").is_some_and(vocabulary_rs::port::truthy) {
+            r["done_hook"] = json!(true);
+            let n = r.get("n").and_then(Value::as_i64)?;
+            return self.round_done(n);
+        }
+        Some(())
+    }
+
+    fn settle_study(&mut self) -> Option<()> {
+        if self.rounds.iter().flat_map(workers).any(out) {
+            return Some(());
+        }
+        if matches!(self.status.as_str(), "ended" | "stopped") && !self.ended_hook {
+            self.ended_hook = true;
+            return self.study_ended();
+        }
+        Some(())
+    }
+
+    /// `study_lead.on_round_done(study, n)`: nothing without a part known, a round woken already or a study closed;
+    /// else the study read again (its reap), and a study still going woken - from the lead's state as it was read
+    /// before that read (what the read's own hooks wrote to it is written over, as in Python).
+    fn round_done(&mut self, n: i64) -> Option<()> {
+        if !truthy_at(&self.meta, "session_id") {
+            return Some(());
+        }
+        let woken = super::study_wake::woken_of(&self.meta)?;
+        if woken.contains(&n) || truthy_at(&self.meta, "closed") {
+            return Some(());
+        }
+        let mut meta = self.meta.clone();
+        self.get_study()?;
+        if !matches!(self.status.as_str(), "running" | "waiting_proceed") {
+            return Some(());
+        }
+        match meta.get_mut("woken") {
+            None => {
+                meta.insert("woken".into(), json!([n]));
+            }
+            Some(Value::Array(xs)) => xs.push(json!(n)),
+            Some(_) => return None,
+        }
+        self.meta = meta;
+        self.wake.then_some(())
+    }
+
+    /// The `study_ended` hooks: the lead's (a study the lead did not close wakes it: its state closed as stopped by
+    /// the user), then versions' (a family whose proposal was started saves its set: family_end.rs, or Python's).
+    fn study_ended(&mut self) -> Option<()> {
+        if truthy_at(&self.meta, "session_id")
+            && !truthy_at(&self.meta, "replaced")
+            && !truthy_at(&self.meta, "closed")
+        {
+            if !self.wake {
+                return None;
+            }
+            self.meta.insert("closed".into(), json!(true));
+            self.meta.insert("stopped_by_user".into(), json!(true));
+        }
+        (self.family != Some(false)).then_some(())
     }
 }
 
@@ -1100,19 +1188,45 @@ fn text<'a>(st: &'a Map<String, Value>, k: &str) -> &'a str {
     st.get(k).and_then(Value::as_str).unwrap_or_default()
 }
 
-/// Whether the study is a family whose proposal was started (versions' `study_ended` saves its set: Python's).
-async fn family_started(conn: &mut sqlx::PgConnection, st: &Map<String, Value>) -> R<bool> {
+/// versions' `study_ended` of the study: None for a study that is no family with a started proposal (nothing saved),
+/// else whether its end is made here (units/family_end.rs `foreseen`).
+async fn family_of_study(
+    conn: &mut sqlx::PgConnection,
+    st: &Map<String, Value>,
+) -> R<Option<bool>> {
     if text(st, "kind") != "family" {
-        return Ok(false);
+        return Ok(None);
     }
-    sqlx::query_scalar(
-        "SELECT EXISTS (SELECT 1 FROM version_proposals WHERE version_proposals.study_id = $1 \
-         AND version_proposals.kind = 'family' AND version_proposals.status = 'started')",
-    )
-    .bind(text(st, "id"))
-    .fetch_one(&mut *conn)
-    .await
-    .map_err(col)
+    super::study_wake::family_end::foreseen(conn, text(st, "id")).await
+}
+
+/// The sim of the study as read, with the lead's state `meta` its hooks will read, and whether a wake there is made
+/// here (decided only where a hook could wake: a part named, the study not closed).
+async fn sim_of(
+    conn: &mut sqlx::PgConnection,
+    st: &Map<String, Value>,
+    rounds: &[Value],
+    meta: Map<String, Value>,
+    status: &str,
+    now: f64,
+) -> R<Sim> {
+    let wake = if truthy_at(&meta, "session_id") && !truthy_at(&meta, "closed") {
+        study_dump(st, rounds).is_ok()
+            && super::study_wake::wake_foreseen(meta.get("session_id").unwrap_or(&Value::Null))
+                .await?
+    } else {
+        false
+    };
+    Ok(Sim {
+        rounds: rounds.to_vec(),
+        status: status.to_owned(),
+        ended_hook: truthy_at(st, "ended_hook"),
+        family: family_of_study(conn, st).await?,
+        meta,
+        wake,
+        restart: celery(),
+        now,
+    })
 }
 
 /// `get_study`'s reap of the study as read (`st`, `rounds`): nothing, made here, or Python's.
@@ -1125,13 +1239,12 @@ pub(in crate::units) async fn foresee_read(
     if !all.iter().all(|w| w.is_object()) {
         return Ok(Foreseen::Python);
     }
-    let working = all
-        .iter()
-        .any(|w| w.get("state").and_then(Value::as_str) == Some("working"));
+    let working = all.iter().any(|w| state_of(w) == Some("working"));
     if text(st, "status") != "running" && !working {
         return Ok(Foreseen::Quiet);
     }
-    let Some(plan) = reap_plan(rounds, now_s(), celery())? else {
+    let now = now_s();
+    let Some(plan) = reap_plan(rounds, now, celery())? else {
         return Ok(Foreseen::Python);
     };
     if plan.is_empty() {
@@ -1147,37 +1260,9 @@ pub(in crate::units) async fn foresee_read(
     let Some(meta) = read_lead(text(st, "id")).await else {
         return Ok(Foreseen::Python);
     };
-    let mut sim = Sim {
-        rounds: rounds.to_vec(),
-        status: text(st, "status").to_owned(),
-        ended_hook: truthy_at(st, "ended_hook"),
-        family_started: family_started(conn, st).await?,
-        meta: &meta,
-    };
-    let total = plan.stale.len() + plan.gone.len();
-    let mut i = 0;
-    for b in &plan.stale {
-        i += 1;
-        if sim.finish(*b, i < total).is_none() {
-            return Ok(Foreseen::Python);
-        }
-    }
-    for (_, seen) in &plan.gone {
-        i += 1;
-        let build = seen
-            .get("build")
-            .and_then(Value::as_i64)
-            .unwrap_or_default();
-        let restarts = seen.get("lost").and_then(Value::as_i64).unwrap_or(0);
-        if restarts < MAX_LOSS_RESTARTS && sim.status == "running" {
-            if let Some((r, j)) = sim.place(build) {
-                let w = &mut sim.rounds[r]["workers"][j];
-                w["state"] = json!("waiting");
-                w["dispatched"] = json!(false);
-            }
-        } else if sim.finish(build, i < total).is_none() {
-            return Ok(Foreseen::Python);
-        }
+    let mut sim = sim_of(conn, st, rounds, meta, text(st, "status"), now).await?;
+    if sim.get_study().is_none() {
+        return Ok(Foreseen::Python);
     }
     Ok(Foreseen::Reap(plan))
 }
@@ -1193,25 +1278,18 @@ pub(in crate::units) async fn foresee_stop(
     if matches!(text(st, "status"), "stopped" | "ended") {
         return Ok(Foreseen::Quiet);
     }
-    if !celery() || !rounds.iter().flat_map(workers).all(readable) || !pool_readable(conn).await {
+    if !celery()
+        || !rounds.iter().flat_map(workers).all(readable)
+        || !numbers_hashable(st)
+        || !pool_readable(conn).await
+    {
         return Ok(Foreseen::Python);
     }
-    // (a hook's own `get_study` would reap a worker gone silent or lost: Python's)
-    match reap_plan(rounds, now_s(), celery())? {
-        Some(plan) if plan.is_empty() => {}
-        _ => return Ok(Foreseen::Python),
-    }
-    let mut sim = Sim {
-        rounds: rounds.to_vec(),
-        status: "stopped".to_owned(),
-        ended_hook: truthy_at(st, "ended_hook"),
-        family_started: family_started(conn, st).await?,
-        meta,
-    };
+    let mut sim = sim_of(conn, st, rounds, meta.clone(), "stopped", now_s()).await?;
     for r in &mut sim.rounds {
         if let Some(ws) = r.get_mut("workers").and_then(Value::as_array_mut) {
             for w in ws {
-                if w.get("state").and_then(Value::as_str) == Some("waiting")
+                if state_of(w) == Some("waiting")
                     && !w.get("dispatched").is_some_and(vocabulary_rs::port::truthy)
                 {
                     w["state"] = json!("done");
@@ -1220,11 +1298,11 @@ pub(in crate::units) async fn foresee_stop(
         }
     }
     for i in 0..sim.rounds.len() {
-        if sim.settle_round(i, false).is_none() {
+        if sim.settle_round(i).is_none() {
             return Ok(Foreseen::Python);
         }
     }
-    if sim.settle_study(false).is_none() {
+    if sim.settle_study().is_none() {
         return Ok(Foreseen::Python);
     }
     Ok(Foreseen::Stop)
@@ -1243,6 +1321,48 @@ fn attempt(w: &Value) -> R<i64> {
     let a = study_pool_rs::port::attempt_of(w.clone())?;
     a.as_i64()
         .ok_or_else(|| format!("an attempt past i64: {a}"))
+}
+
+/// A study read as a hook reads it.
+pub(in crate::units) type Read =
+    std::pin::Pin<Box<dyn std::future::Future<Output = R<Value>> + Send>>;
+
+/// `study_service.get_study(id)` (as `study_lead.get_study` and versions' hook read a study): the study, reaped when it
+/// is running or a worker of it works (the workers it settles run their own hooks, which may read it again), then read
+/// again and given as the contract's Study. Err where Python raises (no such study, a shape the model refuses).
+pub(in crate::units) fn get_study(id: &str) -> Read {
+    let id = id.to_owned();
+    Box::pin(async move {
+        let mut conn = pool()?.acquire().await.map_err(col)?;
+        let Some(st) = study_row(&mut conn, &id, false).await? else {
+            return Err("StudyNotFound: That study was not found.".into());
+        };
+        let rounds = rounds_of(&mut conn, &id)
+            .await?
+            .ok_or("a round's workers are no list")?;
+        drop(conn);
+        let working = rounds
+            .iter()
+            .flat_map(workers)
+            .any(|w| state_of(w) == Some("working"));
+        if text(&st, "status") != "running" && !working {
+            return study_dump(&st, &rounds);
+        }
+        let plan = reap_plan(&rounds, now_s(), celery())?.ok_or("reaped raised")?;
+        if plan.is_empty() {
+            return study_dump(&st, &rounds);
+        }
+        eprintln!("study {id}: a hook's read of the study reaps it again");
+        reap(&st, &plan).await?;
+        let mut conn = pool()?.acquire().await.map_err(col)?;
+        let st = study_row(&mut conn, &id, false)
+            .await?
+            .ok_or("StudyNotFound: That study was not found.")?;
+        let rounds = rounds_of(&mut conn, &id)
+            .await?
+            .ok_or("a round's workers are no list")?;
+        study_dump(&st, &rounds)
+    })
 }
 
 /// `study_service.reap(st, rounds)` past its choice (`reaped`, foreseen): each silent worker recorded as not
@@ -1287,7 +1407,7 @@ async fn machine_lost(st: &Map<String, Value>, n: i64, seen: &Value) -> R<bool> 
     let when = stamp();
     let seen_attempt = attempt(seen)?;
     let seen_beat = seen.get("beat").cloned().unwrap_or_default();
-    let took = update_round(id, n, |r| -> R<bool> {
+    let took = update_round_or(id, n, |r| -> R<bool> {
         let Some(w) = found(r, build) else {
             return Ok(false);
         };
@@ -1315,7 +1435,6 @@ async fn machine_lost(st: &Map<String, Value>, n: i64, seen: &Value) -> R<bool> 
         Ok(true)
     })
     .await?
-    .transpose()?
     .unwrap_or(false);
     if !took {
         return Ok(false);

@@ -35,7 +35,7 @@ use crate::stored_json;
 
 /// The follow-up and the `job_end` hooks of a job of a part.
 #[path = "job_end.rs"]
-mod job_end;
+pub(in crate::units) mod job_end;
 
 /// What became of the request: answered here, or handed back (nothing counted, nothing written) for Python.
 pub(super) enum Ran {

@@ -1,17 +1,25 @@
 {
   "unit": "src/meshpipeline/application/face_reads.py",
-  "files": 9,
-  "fingerprint": "2024a5eebff44a5d",
+  "files": 17,
+  "fingerprint": "a6cecba0f7dcef0e",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/change_request.py": "bc4b2e56d7fa724fc3403f14dee85636f5279555f43c6b71dad0b516e22eea06",
+    "src/meshpipeline/application/change_request.py": "b87258d1729d4bfa9008f1537d6cd5e93e776e0bc85788835639b62a6c4a5858",
+    "src/meshpipeline/application/change_start.py": "b8567029f3d1717843e5171fb47204c91cb0ae5de9605fbae1b714f3b9a538bd",
+    "src/meshpipeline/application/change_told.py": "aad6e995c1e4624c23c948564d6e5c1e151665bcdb199f7485b311a5a246bdd8",
     "src/meshpipeline/application/face_reads.py": "ac6749e07eb3a52681071442ef33a122f9eaff995e6d8325c625419fd0ce26f8",
     "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
     "src/meshpipeline/cad/face_hits.py": "ba682449c317efd66b185d1a68551453bd782161404d5d9670993240336c0f11",
     "src/meshpipeline/cad/face_map.py": "e8d4c101dffb999fe4625fa0feb6389d1b61f6c86ab1ee3c173ae4804ba98cac",
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
-    "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2"
+    "src/meshpipeline/contracts/body_names.py": "3d9b579e7f0a5edea8391dc98392d871b3c763fdc494d1bdee0ae6e2f55003a2",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b",
+    "src/meshpipeline/settings/inventory.py": "5b97316c25d2388ef962317f5bc2a5af3800d85f10ef28ec341f83b5527e027f",
+    "src/meshpipeline/settings/modes.py": "5d895bc8122dfa536157fbe24f581e55c1575e317e22509fb17990b2d53ea5b9",
+    "src/meshpipeline/settings/observability.py": "3520c694facbf244cc01e1aa6a78146d4a6065b6fb9e92a0b122fa6a3b90da35",
+    "src/meshpipeline/settings/policy.py": "d6df011445f01058c5ba6c5320697d23d620dce11af82f27b1c28ba24c7c786d"
   },
   "closure": 2,
   "loosened": {
@@ -53,11 +61,19 @@
     "src/meshpipeline/__init__.py",
     "src/meshpipeline/application/__init__.py",
     "src/meshpipeline/application/change_request.py",
+    "src/meshpipeline/application/change_start.py",
+    "src/meshpipeline/application/change_told.py",
     "src/meshpipeline/cad/__init__.py",
     "src/meshpipeline/cad/face_hits.py",
     "src/meshpipeline/cad/face_map.py",
     "src/meshpipeline/contracts/__init__.py",
-    "src/meshpipeline/contracts/body_names.py"
+    "src/meshpipeline/contracts/body_names.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/env.py",
+    "src/meshpipeline/settings/inventory.py",
+    "src/meshpipeline/settings/modes.py",
+    "src/meshpipeline/settings/observability.py",
+    "src/meshpipeline/settings/policy.py"
   ],
   "runtime": {
     "program": "python3",

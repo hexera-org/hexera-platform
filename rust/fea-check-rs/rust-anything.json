@@ -393,7 +393,7 @@
     {
       "name": "assembly_view",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 726,
+      "line": 688,
       "params": [
         {
           "name": "facts",
@@ -419,7 +419,7 @@
     {
       "name": "pair_rows",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 800,
+      "line": 762,
       "params": [
         {
           "name": "rec",
@@ -437,7 +437,7 @@
     {
       "name": "gap_words",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 824,
+      "line": 786,
       "params": [
         {
           "name": "a",
@@ -475,7 +475,7 @@
     {
       "name": "without_flow_openings",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 845,
+      "line": 807,
       "params": [
         {
           "name": "proposal",
@@ -493,7 +493,7 @@
     {
       "name": "joint_counts",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 854,
+      "line": 816,
       "params": [
         {
           "name": "interfaces",
@@ -511,7 +511,7 @@
     {
       "name": "joint_phrases",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 870,
+      "line": 832,
       "params": [
         {
           "name": "interfaces",
@@ -529,7 +529,7 @@
     {
       "name": "joints_words",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 884,
+      "line": 846,
       "params": [
         {
           "name": "interfaces",
@@ -547,7 +547,7 @@
     {
       "name": "parts_words",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 892,
+      "line": 854,
       "params": [
         {
           "name": "asm",
@@ -565,7 +565,7 @@
     {
       "name": "measure_view",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 916,
+      "line": 878,
       "params": [
         {
           "name": "facts",
@@ -583,7 +583,7 @@
     {
       "name": "hot_spot_words",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 944,
+      "line": 906,
       "params": [
         {
           "name": "counts",
@@ -601,7 +601,7 @@
     {
       "name": "in_unit",
       "file": "src/meshpipeline/application/fea_check.py",
-      "line": 952,
+      "line": 914,
       "params": [
         {
           "name": "record",

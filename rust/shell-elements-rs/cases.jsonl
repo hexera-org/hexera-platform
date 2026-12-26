@@ -1,0 +1,1214 @@
+{"fn": "pick_of", "args": [{"a": "b"}], "ok": "", "post": true}
+{"fn": "pick_of", "args": ["x"], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [["a", 1]], "ok": "", "post": true}
+{"fn": "pick_of", "args": [null], "ok": "", "post": true}
+{"fn": "pick_of", "args": [[]], "ok": "", "post": true}
+{"fn": "pick_of", "args": [0], "ok": "", "post": true}
+{"fn": "pick_of", "args": [true], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{"extra": {"keep": "v1"}}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": "", "post": true}
+{"fn": "pick_of", "args": [[3, 1, 2]], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.path"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": [""], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.path./x/**/*.json"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leading"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Hello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["trailing."], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straßeab"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.json"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["é"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ab"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.ts"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["line1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["日本語のテキスト"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["😀"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:ca:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a.b.ca..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["HELLO﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["﻿bomtab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":a:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abc"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.path.leading"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.pathstraße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello worldab"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["trailing.emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["  padded  "], "ok": "", "post": true}
+{"fn": "said_in", "args": ["tab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abca"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a😀b😀c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["helloΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":a😀b😀c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.pathΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["日本語のテキスト日本語のテキスト"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hellostraße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.tsHELLO"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["{name} has {count} itemsa:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Hello World﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straße  padded  "], "ok": "", "post": true}
+{"fn": "said_in", "args": ["İstanbul"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abcHELLO"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["HELLO😀"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.jsonns:key.path"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["  padded  line1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["  padded  a:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["emoji 👍🏽 mixa"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ΣΊΣΥΦΟΣa.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["😀line1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["HELLO"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["emoji 👍🏽 mixİstanbul"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abline1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello worlda..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a..bstraße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["{name} has {count} itemsemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a.b.c./x/**/*.json"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a..b{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straße{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.tsa..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["line1\nline2  padded  "], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.json{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a😀b😀cé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1a.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Hello Worldhello"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:c﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leadingHello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abtrailing."], "ok": "", "post": true}
+{"fn": "said_in", "args": ["{name} has {count} itemsİstanbul"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello world.leading"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leadingemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["helloé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["HELLO{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a.leading"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":tab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straßeemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["  padded  ünïcödé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Hello World😀"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ab﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:c:"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a..bkey_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a..ba..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.ts{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["line1\nline2a😀b😀c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["﻿bomHello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Hello Worldİstanbul"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["{name} has {count} itemshello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["tab\tseparatedabc"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["é😀"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["😀ünïcödé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["﻿bomünïcödé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéa.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["İstanbulstraße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.pathtrailing."], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.tsünïcödé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["emoji 👍🏽 mixns:key.path"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéhello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hellotab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.tsHello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a日本語のテキスト"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["日本語のテキストtab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straße﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a😀b😀ca:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["tab\tseparatedΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["  padded  a.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["emoji 👍🏽 mixHello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":hello"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.json😀"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["helloa..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abhello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1hello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leadinga..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéline1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödé:"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["  padded  {name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straßeé"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":Hello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1Hello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ΣΊΣΥΦΟΣtrailing."], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Hello World{name} has {count} items"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hellosrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "said_in", "args": [":abc"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leadinga.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abchello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hellons:key.path"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1key_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:cline1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéns:key.path"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.jsonkey_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["日本語のテキストa"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a..bhello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leadinga😀b😀c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello😀"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["{name} has {count} itemsa..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straße:"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.json日本語のテキスト"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödé﻿bom"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leadingstraße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:ctab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["éstraße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.patha:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["{name} has {count} itemsline1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.pathhello"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéünïcödé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.pathİstanbul"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["İstanbultab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["﻿boma.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.jsonΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéHello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.tskey_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1straße"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödékey_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["éa:b:c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a..bline1\nline2"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["aba"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["helloemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["key_name-1😀"], "ok": "", "post": true}
+{"fn": "said_in", "args": [".leadingtab\tseparated"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ésrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["日本語のテキストa.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["./x/**/*.jsona..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a.b.c  padded  "], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abns:key.path"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ünïcödéhello"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["abcünïcödé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["aa.b.c"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["﻿bomé"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a😀b😀cΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["src/a/b.tsemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["line1\nline2key_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:cHello World"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ΣΊΣΥΦΟΣHELLO"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straßehello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["emoji 👍🏽 mixab"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["😀ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ab  padded  "], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ababc"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["hello worldhello"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ns:key.patha..b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["aa"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["straßekey_name-1"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a.b.c日本語のテキスト"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a:b:chello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Hello Worldhello world"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["héllo wörld"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["👍🏽 thumbs"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["日本語"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ılık ırmak"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["👨‍👩‍👧 family"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a😀b"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a²b x½ y①"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["aⅠb Ⅻ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a𐐀b 𝐀bc"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["कि ٣٤"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["Iı İi"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["K K k"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ſ s S"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["x‍y 👨‍👩‍👧"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["a b c　d"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["١٢٣ ٤٥"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["𝟘𝟙 ²³"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["snake_case foo-bar o'neil"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ǅungla Ǆ"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["one\r\ntwo threefour"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["café café"], "ok": "", "post": true}
+{"fn": "said_in", "args": ["ΣΑΣ σας ς"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [[], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": ["x", "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [[], {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [[]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [[], ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [true, {"a": {"b": "c"}}], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [[], "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [[], []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [null, {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [true, {"$undefined": true}], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [0, null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [[], {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [[], null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [true, 0], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [true, null], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [0, []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [true, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [true, "x"], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [[], {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [{}, 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [[], 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, "x"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [0, {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [true, ["a", 1]], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [null, null], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{}, {}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [true, {"a": "b"}], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [{}, {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, []], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1], ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [true, []], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", {"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": "b"}, 0], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": [true, {}], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "notes_kind", "args": ["x", {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [{"a": {"b": "c"}}, ["a", 1]], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [null, {"$undefined": true}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": [[], {"a": "b"}], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["x", "X"], "ok": "", "post": true}
+{"fn": "notes_kind", "args": ["X", "x"], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [true], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [{"a": "b"}], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [{"$undefined": true}], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [0], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [null], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [{"a": {"b": "c"}}], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [{}], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [["a", 1]], "ok": "", "post": true}
+{"fn": "settings_kind", "args": ["x"], "ok": "", "post": true}
+{"fn": "settings_kind", "args": [[]], "ok": "", "post": true}
+{"fn": "confirm_words", "args": [[]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "confirm_words", "args": [{"a": {"b": "c"}}], "ok": {}, "post": true}
+{"fn": "confirm_words", "args": [true], "error": "AttributeError: 'bool' object has no attribute 'get'", "post": true}
+{"fn": "confirm_words", "args": [0], "error": "AttributeError: 'int' object has no attribute 'get'", "post": true}
+{"fn": "confirm_words", "args": [["a", 1]], "error": "AttributeError: 'list' object has no attribute 'get'", "post": true}
+{"fn": "confirm_words", "args": ["x"], "error": "AttributeError: 'str' object has no attribute 'get'", "post": true}
+{"fn": "confirm_words", "args": [null], "error": "AttributeError: 'NoneType' object has no attribute 'get'", "post": true}
+{"fn": "confirm_words", "args": [{}], "ok": {}, "post": true}
+{"fn": "confirm_words", "args": [{"a": "b"}], "ok": {}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": true, "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": "x", "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": {"a": "b"}, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"notes": {}}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": null, "notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": true, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": {"a": "b"}, "notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": true, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"a": {"b": "c"}}, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {}, "notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": 0, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": {"a": {"b": "c"}}, "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": [], "notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": [], "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": "x", "notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": true}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": {}, "notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": 0, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": "x", "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": [], "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": [], "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": {}, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": ["a", 1], "notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"standard": 0, "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": {}, "notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"notes": {"a": {"b": "c"}}}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": ["a", 1], "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": true, "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"a": {"b": "c"}}, "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": true, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": "x", "notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"standard": null, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"a": {"b": "c"}}, "notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": "x", "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": {"a": {"b": "c"}}, "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": [], "notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": null, "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": {}, "notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": {}, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": null, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": 0, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": 0, "notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"standard": 0, "notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": ["a", 1], "notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": "x", "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": null, "notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": {}, "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": 0, "notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": "x", "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": null, "notes": ["a", 1]}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"standard": "x", "notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": true, "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": {"a": "b"}, "notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": ["a", 1], "notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": null, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": "x", "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": "x", "notes": ["a", 1]}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"standard": 0, "notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"notes": null}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": {}, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": [], "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": null, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": [], "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": 0, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": {}}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {}, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": [], "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": ["a", 1], "notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"notes": []}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": "x", "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": 0, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": true, "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"notes": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": ["a", 1], "notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": null, "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": ["a", 1]}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": "x", "notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"standard": {"a": "b"}, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": "x", "notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [[]], "kwargs": {"standard": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": {"a": "b"}, "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{"a": "b"}], "kwargs": {"notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": [], "notes": {}}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [null], "kwargs": {"notes": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": true, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"notes": "x"}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": [], "notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": 0, "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [["a", 1]], "kwargs": {"standard": true, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": ["a", 1], "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": {"a": {"b": "c"}}, "notes": "x"}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": ["a", 1], "notes": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": null, "notes": true}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [0], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": ["a", 1], "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": true, "notes": {"a": "b"}}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": {"a": {"b": "c"}}, "notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [true], "kwargs": {"standard": ["a", 1], "notes": 0}, "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "start", "args": [{}], "kwargs": {"standard": 0, "notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"notes": {"a": "b"}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"$undefined": true}], "kwargs": {"standard": {}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"a": "b"}, "notes": []}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [0], "kwargs": {"standard": [], "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [], "kwargs": {}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": ["x"], "kwargs": {"notes": {"a": {"b": "c"}}}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [{"a": {"b": "c"}}], "kwargs": {"standard": 0}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"a": "b"}, "notes": "x"}, "ok": {"value": "quads", "from": "default"}, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", []], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, ["a", 1]], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], []], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, {}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], {}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, ["a", 1]], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [[], null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", 0], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {}], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], {"a": {"b": "c"}}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": "b"}], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [0, 0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"a": {"b": "c"}}], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [[], true], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, ["a", 1]], "kwargs": {"standard": true}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], {"a": "b"}], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, {"$undefined": true}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"$undefined": true}], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [[], true], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {"$undefined": true}], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, 0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, {}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], {"a": {"b": "c"}}], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [[]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, true], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [[], "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, true], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, []], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"$undefined": true}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [true, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, []], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [[], {"a": "b"}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [[], "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, "x"], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [true, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], 0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, null], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [true, ["a", 1]], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, {}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [null, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [[], {"$undefined": true}], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [[], true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, []], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, {}], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [[], {"$undefined": true}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": "b"}], "kwargs": {"standard": true}, "ok": null, "post": true}
+{"fn": "view", "args": [0, {"a": "b"}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [0, {"$undefined": true}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, {}], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, []], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {}], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, []], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, {"$undefined": true}], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, []], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [null, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"a": {"b": "c"}}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, null], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], {"$undefined": true}], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [[], 0], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [true, "x"], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, true], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [0, {"$undefined": true}], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, {"a": "b"}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, []], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, []], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {"standard": true}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [true, true], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": "b"}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, []], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, ["a", 1]], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [true, 0], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, true], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [true, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [[], null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"$undefined": true}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [[], {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, {}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, null], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [0, ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {"$undefined": true}], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", {"$undefined": true}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [true, 0], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, "x"], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", ["a", 1]], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, null], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, "x"], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [0, true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, ["a", 1]], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, []], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, 0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], {}], "kwargs": {"standard": true}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"$undefined": true}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, {}], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [[], {"$undefined": true}], "kwargs": {"standard": "x"}, "ok": null, "post": true}
+{"fn": "view", "args": [0, "x"], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": {"b": "c"}}], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, {}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [0], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"$undefined": true}], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, true], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [0, true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, 0], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [0, "x"], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {}], "kwargs": {"standard": true}, "ok": null, "post": true}
+{"fn": "view", "args": [true, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, ["a", 1]], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [null, 0], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [null, {"a": "b"}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [true, {"$undefined": true}], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, {"$undefined": true}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [["a", 1], []], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"$undefined": true}], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [null, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, {"a": "b"}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [true, {}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "kwargs": {"standard": true}, "ok": null, "post": true}
+{"fn": "view", "args": [null, ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, null], "kwargs": {"standard": 0}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, "x"], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [true, {"a": {"b": "c"}}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, []], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", []], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {"a": "b"}], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [{}, "x"], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, true], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [true, []], "kwargs": {"standard": true}, "ok": null, "post": true}
+{"fn": "view", "args": [null, null], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [0, {}], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": ["x", null], "kwargs": {"standard": {}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, true], "kwargs": {"standard": ["a", 1]}, "ok": null, "post": true}
+{"fn": "view", "args": [[], ["a", 1]], "kwargs": {"standard": {"a": "b"}}, "ok": null, "post": true}
+{"fn": "view", "args": [{"a": "b"}, true], "kwargs": {"standard": []}, "ok": null, "post": true}
+{"fn": "view", "args": [[], ["a", 1]], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {}], "kwargs": {"standard": null}, "ok": null, "post": true}
+{"fn": "view", "args": [[], {"$undefined": true}], "kwargs": {}, "ok": null, "post": true}
+{"fn": "view", "args": [{"$undefined": true}, {}], "kwargs": {"standard": {"a": {"b": "c"}}}, "ok": null, "post": true}
+{"fn": "view", "args": [true, true], "kwargs": {}, "ok": null, "post": true}
+{"fn": "settle", "args": [{"$undefined": true}], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true}
+{"fn": "settle", "args": [null], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true}
+{"fn": "settle", "args": [["a", 1]], "error": "ValueError: dictionary update sequence element #0 has length 1; 2 is required", "post": true}
+{"fn": "settle", "args": [0], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true}
+{"fn": "settle", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "settle", "args": [[]], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true}
+{"fn": "settle", "args": ["x"], "error": "ValueError: dictionary update sequence element #0 has length 1; 2 is required", "post": true}
+{"fn": "settle", "args": [{"a": "b"}], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true}
+{"fn": "settle", "args": [{}], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true}
+{"fn": "settle", "args": [{"a": {"b": "c"}}], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["  padded  ", "ns:key.path"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["./x/**/*.json", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["key_name-1", "ame"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tsepara", "tab\tseparated"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ab", "éline1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [" WOR", "Hello World"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["{name} has {count} itemsé", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [":b", "a:b:c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leading", "a😀b😀c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello world", "😀"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tseparated", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["Υ", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [":", "a..b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["", "HELLO"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "ab"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mixtrailing.", "key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "日本語のテキスト"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leading", "tab\tseparated:"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["S:KEY.PA", "ns:key.path"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["trailing.a..b", "trailing."], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "hello world"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["  padded  ", "a.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["HELLO", "Hello World"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["src/a/b.ts", ":"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["./x/**/*.json", "n"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["  padded  ", "hello"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["日本語のテキスト", "ünïcödé"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straße", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a:b:c", ""], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straße", "a"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΊΣΥΦΟΣ😀", "key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a:b:c", ":b:c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["{name} has {count} items", "} i"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a.b.c", "key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["trailing.", "src/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["src/a/b.tsHello World", "a"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["😀", "emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a", "a..b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a.b.c", "straße"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ab", "  padded  "], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leading", "  padded  "], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a..bline1\nline2", "src/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leading", "a:b:c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["./x/**/*.json", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["İstanbultrailing.", "a..ba.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["İstanbul", "  padded  key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a:b:c", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["﻿bom", "om"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello world", "﻿bomHELLO"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["trailing.", ":"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["W", "Hello World"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello world", "o w"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["{name} has {count} itemsab", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tseparated", "hello world"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a😀b😀c", "ab"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "a😀b😀c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tseparated", "  padded  "], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["😀a:b:c", "日本語のテキスト"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["src/a/b.ts", "tab\tseparated"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["{name} has {count} items", "a"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["key_name-1", "y_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["LLO", "Hello World"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["{name} has {count} items", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["src/a/b.ts", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leadingsrc/a/b.ts", "c/a"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "straße"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tseparatedstraße", "abc"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["日本語のテキスト", ""], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΊΣΥΦΟΣ", "straße"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["abc", ""], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ns:key.patha.b.c", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["key_name-1", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["O", "﻿bom"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["trailing.", "a.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΊΣ", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["é", "́"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ns:key.path", "😀"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["Hello World", "d"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["EAD", ".leading"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "  padded  "], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a😀b😀c", "hello world"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["trailing.", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["  padded  ", "a"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΊΣΥΦΟΣ", "HELLO"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["abc", "a..bsrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["line1\nline2", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a.b.c", "a.b.ca..b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leading", "😀"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straße", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["eparated日本語のテキス", "tab\tseparated日本語のテキスト"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tseparated", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tseparated", "tab\tseparated"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [":KEY.PATH", "ns:key.path"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["é", "key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["/*.J", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["😀ünïcödé", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["tab\tseparatedünïcödé", "a.b.cemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leadingtab\tseparated", "﻿bomhello"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["﻿bom", "a..b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["  padded  ", ":"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [":", "a日本語のテキスト"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".leadingtrailing.", "src/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello world", "key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ab", "./x/**/*.jsona😀b😀c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello world", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a.b.c", "日本語のテキスト"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ünïcödé", "cödé"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ns:key.path", "straße"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["A", "a..b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["日本語のテキスト", ":"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ünïcödéa", "trailing."], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["﻿bomabc", "ns:key.pathline1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["/a/", "src/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straße", "a.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["HELLOa", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["B", "a:b:c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["İstanbul", "hello world"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [":", "a.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΊΣΥΦΟΣ", "a..b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ünïcödé", "ab"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a😀b😀c", "Hello World./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["line1\nline2", "HELLO"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ünïcödé", ".leading"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "ünïcödétab\tseparated"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["line1\nline2", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["", "abc{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["abc", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a..b", ".."], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["日本語のテキスト", "straße"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΊΣΥΦΟΣ", "ns:key.path"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["é", "emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a", "hello world"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["sr", "src/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["İstanbula..b", "hello world"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["aΣΊΣΥΦΟΣ", ":"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [":a😀b😀c", "a"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["key_name-1", "trailing."], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["b", "src/a/b.tsab"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["Hello Worldtab\tseparated", "straße  padded  "], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["nïcö", "ünïcödé"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straßehello world", "tab\tseparated"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ünïcödé", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["p", "ns:key.path"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "i 👍🏽 mi"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straßeab", "ns:key.patha"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a", "ab"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["abc", "😀"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "a:b:c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["./x/**/*.jsona:b:c", "tab\tseparated"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["line1\nline2﻿bom", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [" Wor", "Hello World"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ab", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["./x/**/*.json", "ab"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a..b", "a"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ns:key.path﻿bom", "ey.pat"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a😀b😀c", "key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["﻿bom", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["S:KE", "ns:key.path"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": [".le", ".leading"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["abc", "  padded  "], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["src/a/b.ts", "{name} has {count} itemsemoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["{name} has {count} items日本語のテキスト", "日本語のテキスト"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ab", "HELLO"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a😀b😀c😀", "HELLO"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["HELLO", "line1\nline2hello world"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["src/a/b.tstrailing.", "line1\nline2"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["HELLO", "asrc/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["key_name-1", "ab"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["raß", "straße"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["i", "ünïcödétrailing."], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["./x/**/*.json", "key_name-1"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["é", "İstanbul"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["l", "İstanbul"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["line1\nline2", "a:b:c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["key_name-1", "-"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["hello", "a.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a😀b😀c", ".leading"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["line1\nline2a.b.c", "İstanbulns:key.path"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a:b:c", "a.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["İstanbul", "src/a/b.ts"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["é", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["eadi", ".leading"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a..b.leading", "HELLOabc"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["😀", "{name} has {count} items"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["./x/**/*.json", ":"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["İstanbul", "a😀b😀c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "hello"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["abc", "emoji 👍🏽 mix"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straße", "e"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a..bkey_name-1", "HELLO"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["Hello World", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["﻿bom", "a.b.c"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ns:key.path", "./x/**/*.json"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["héllo wörld", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["👍🏽 thumbs", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["日本語", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["İstanbul", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["straße", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ılık ırmak", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["👨‍👩‍👧 family", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a b", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΊΣΥΦΟΣ", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a😀b", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["﻿bom", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a²b x½ y①", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["aⅠb Ⅻ", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a𐐀b 𝐀bc", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["कि ٣٤", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["Iı İi", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["K K k", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ſ s S", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["x‍y 👨‍👩‍👧", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["a b c　d", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["١٢٣ ٤٥", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["𝟘𝟙 ²³", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["snake_case foo-bar o'neil", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ǅungla Ǆ", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["one\r\ntwo threefour", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["café café", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["ΣΑΣ σας ς", "é"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "héllo wörld"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "👍🏽 thumbs"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "日本語"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", ""], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "İstanbul"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "straße"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "ılık ırmak"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "👨‍👩‍👧 family"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "a b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "ΣΊΣΥΦΟΣ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "a😀b"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "﻿bom"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "a²b x½ y①"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "aⅠb Ⅻ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "a𐐀b 𝐀bc"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "कि ٣٤"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "Iı İi"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "K K k"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "ſ s S"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "x‍y 👨‍👩‍👧"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "a b c　d"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "١٢٣ ٤٥"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "𝟘𝟙 ²³"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "snake_case foo-bar o'neil"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "ǅungla Ǆ"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "one\r\ntwo threefour"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "café café"], "ok": "", "post": true}
+{"fn": "declaration_words", "args": ["emoji 👍🏽 mix", "ΣΑΣ σας ς"], "ok": "", "post": true}
+{"fn": "pick_of", "args": ["quads"], "ok": "quads", "post": true,"from":{"source":"inputs","line":1,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [" Quads "], "ok": "quads", "post": true,"from":{"source":"inputs","line":2,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": ["TRIANGLES"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":3,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": ["tri"], "ok": "", "post": true,"from":{"source":"inputs","line":4,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [null], "ok": "", "post": true,"from":{"source":"inputs","line":5,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [0], "ok": "", "post": true,"from":{"source":"inputs","line":6,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [1], "ok": "", "post": true,"from":{"source":"inputs","line":7,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [[]], "ok": "", "post": true,"from":{"source":"inputs","line":8,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [""], "ok": "", "post": true,"from":{"source":"inputs","line":9,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": ["QUADS\n"], "ok": "quads", "post": true,"from":{"source":"inputs","line":10,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [true], "ok": "", "post": true,"from":{"source":"inputs","line":11,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": ["triangles "], "ok": "triangles", "post": true,"from":{"source":"inputs","line":12,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": ["quad"], "ok": "", "post": true,"from":{"source":"inputs","line":13,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": [" quads "], "ok": "quads", "post": true,"from":{"source":"inputs","line":14,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": ["İ"], "ok": "", "post": true,"from":{"source":"inputs","line":15,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "pick_of", "args": ["Triangles\u001c"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":16,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["quads only"], "ok": "quads", "post": true,"from":{"source":"inputs","line":17,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["tria mesh only"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":18,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["all triangles"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":19,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["quad dominant shells please"], "ok": "quads", "post": true,"from":{"source":"inputs","line":20,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most 5% trias"], "ok": "quads", "post": true,"from":{"source":"inputs","line":21,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["max 10 % of triangles"], "ok": "quads", "post": true,"from":{"source":"inputs","line":22,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["maximum 3.5% tris"], "ok": "quads", "post": true,"from":{"source":"inputs","line":23,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["under 2% tria"], "ok": "quads", "post": true,"from":{"source":"inputs","line":24,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["less  than 1% triangles"], "ok": "quads", "post": true,"from":{"source":"inputs","line":25,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["below 7 %triangle"], "ok": "quads", "post": true,"from":{"source":"inputs","line":26,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["AT MOST 2.5% TRIANGLES"], "ok": "quads", "post": true,"from":{"source":"inputs","line":27,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most ５% trias"], "ok": "quads", "post": true,"from":{"source":"inputs","line":28,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most 5% trias"], "ok": "quads", "post": true,"from":{"source":"inputs","line":29,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at\u001cmost 5% trias"], "ok": "quads", "post": true,"from":{"source":"inputs","line":30,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most 5% of trias"], "ok": "quads", "post": true,"from":{"source":"inputs","line":31,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["atmost 5% trias"], "ok": "", "post": true,"from":{"source":"inputs","line":32,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most 5% triangular"], "ok": "", "post": true,"from":{"source":"inputs","line":33,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most 5.% trias"], "ok": "", "post": true,"from":{"source":"inputs","line":34,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["Max 5% Tris."], "ok": "quads", "post": true,"from":{"source":"inputs","line":35,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["xat most 5% trias"], "ok": "", "post": true,"from":{"source":"inputs","line":36,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most 5% tris_"], "ok": "", "post": true,"from":{"source":"inputs","line":37,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["under 10% of\ntriangles"], "ok": "quads", "post": true,"from":{"source":"inputs","line":38,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["Global size 10 mm."], "ok": "", "post": true,"from":{"source":"inputs","line":39,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["Aspect ratio under 4."], "ok": "", "post": true,"from":{"source":"inputs","line":40,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": [""], "ok": "", "post": true,"from":{"source":"inputs","line":41,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": [null], "ok": "", "post": true,"from":{"source":"inputs","line":42,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": [5], "ok": "", "post": true,"from":{"source":"inputs","line":43,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["use triangles"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":44,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["Use quad-dominant shells"], "ok": "quads", "post": true,"from":{"source":"inputs","line":45,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["less than 0.5% of tris and quads only"], "ok": "quads", "post": true,"from":{"source":"inputs","line":46,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["ſhell at most 5% tria"], "ok": "quads", "post": true,"from":{"source":"inputs","line":47,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["maximum 12% trias, tria mesh only"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":48,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["tri mesh"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":49,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["triangle elements only"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":50,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["QUAD ELEMENTS"], "ok": "", "post": true,"from":{"source":"inputs","line":51,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["no triangles"], "ok": "quads", "post": true,"from":{"source":"inputs","line":52,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "said_in", "args": ["at most 5 % triangles; triangles only"], "ok": "triangles", "post": true,"from":{"source":"inputs","line":53,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [null], "ok": "", "post": true,"from":{"source":"inputs","line":54,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[]], "ok": "", "post": true,"from":{"source":"inputs","line":55,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "tria mesh only"}]], "ok": "triangles", "post": true,"from":{"source":"inputs","line":56,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "assistant", "content": "quads only"}]], "ok": "", "post": true,"from":{"source":"inputs","line":57,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "hello"}, {"role": "user", "content": "at most 5% trias"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":58,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part, tria mesh only"}]], "ok": "", "post": true,"from":{"source":"inputs","line":59,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": null}, {"role": "user", "content": "quads only"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":60,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [["text", {"role": "user"}]], "ok": "", "post": true,"from":{"source":"inputs","line":61,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "Global size 5 mm"}, {"role": "user", "content": "all triangles please"}]], "ok": "triangles", "post": true,"from":{"source":"inputs","line":62,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [null, null], "ok": "", "post": true,"from":{"source":"inputs","line":63,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], null], "ok": "quads", "post": true,"from":{"source":"inputs","line":64,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [null, []], "ok": "", "post": true,"from":{"source":"inputs","line":65,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], []], "ok": "quads", "post": true,"from":{"source":"inputs","line":66,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [null, [{"text": "tria mesh only"}]], "ok": "triangles", "post": true,"from":{"source":"inputs","line":67,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], [{"text": "tria mesh only"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":68,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [null, [{"text": null}, {"text": "quads only"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":69,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], [{"text": null}, {"text": "quads only"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":70,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [null, ["x", {"text": "at most 3% tris"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":71,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], ["x", {"text": "at most 3% tris"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":72,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [null, [{"note": "quads"}]], "ok": "", "post": true,"from":{"source":"inputs","line":73,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], [{"note": "quads"}]], "ok": "quads", "post": true,"from":{"source":"inputs","line":74,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [null], "ok": "", "post": true,"from":{"source":"inputs","line":75,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{}], "ok": "", "post": true,"from":{"source":"inputs","line":76,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"shell_elements": "triangles"}], "ok": "triangles", "post": true,"from":{"source":"inputs","line":77,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"shell_elements": "Triangles "}], "ok": "triangles", "post": true,"from":{"source":"inputs","line":78,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"shell_elements": "quads", "shell_elements_set": true}], "ok": "quads", "post": true,"from":{"source":"inputs","line":79,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"shell_elements": "quads", "shell_elements_set": 1}], "ok": "", "post": true,"from":{"source":"inputs","line":80,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"shell_elements": "quads"}], "ok": "", "post": true,"from":{"source":"inputs","line":81,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"text": "tria mesh only"}], "ok": "triangles", "post": true,"from":{"source":"inputs","line":82,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"text": null}], "ok": "", "post": true,"from":{"source":"inputs","line":83,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [[1]], "ok": "", "post": true,"from":{"source":"inputs","line":84,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"text": 5}], "ok": "", "post": true,"from":{"source":"inputs","line":85,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"text": "at most 5% trias", "shell_elements": "quads", "shell_elements_set": false}], "ok": "quads", "post": true,"from":{"source":"inputs","line":86,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"text": "quads only", "shell_elements": "triangles"}], "ok": "triangles", "post": true,"from":{"source":"inputs","line":87,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": [{"text": "Global size 10 mm.\n", "shell_elements": "", "shell_elements_set": true}], "ok": "", "post": true,"from":{"source":"inputs","line":88,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settings_kind", "args": ["standard"], "ok": "", "post": true,"from":{"source":"inputs","line":89,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": null, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true,"from":{"source":"inputs","line":90,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": null, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":91,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": null}, "ok": {"value": "triangles", "from": "settings"}, "post": true,"from":{"source":"inputs","line":92,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":93,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": null}, "ok": {"value": "quads", "from": "settings"}, "post": true,"from":{"source":"inputs","line":94,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":95,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {}, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true,"from":{"source":"inputs","line":96,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":97,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": null, "notes": null}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":98,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": null, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":99,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": null}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":100,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":101,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": null}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":102,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":103,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {}, "notes": null}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":104,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "quads", "from": "notes"}, "post": true,"from":{"source":"inputs","line":105,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": null, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true,"from":{"source":"inputs","line":106,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": null, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":107,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": null}, "ok": {"value": "triangles", "from": "settings"}, "post": true,"from":{"source":"inputs","line":108,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":109,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": null}, "ok": {"value": "quads", "from": "settings"}, "post": true,"from":{"source":"inputs","line":110,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":111,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {}, "notes": null}, "ok": {"value": "quads", "from": "default"}, "post": true,"from":{"source":"inputs","line":112,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {}, "notes": [{"text": "tria mesh only"}]}, "ok": {"value": "triangles", "from": "notes"}, "post": true,"from":{"source":"inputs","line":113,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [], "ok": {"value": "quads", "from": "default"}, "post": true,"from":{"source":"inputs","line":114,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "start", "args": [null], "ok": {"value": "quads", "from": "default"}, "post": true,"from":{"source":"inputs","line":115,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [null, null], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":116,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [null, null], "ok": null, "post": true,"from":{"source":"inputs","line":117,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [null, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":118,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [null, [{"role": "user", "content": "tria mesh only"}]], "ok": null, "post": true,"from":{"source":"inputs","line":119,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": {"question": "Elements", "options": [{"key": "quads", "label": "Quads", "words": "Mostly 4-node quads (CQUAD4, S4, SHELL181); a few triangles only where a quad cannot be well shaped."}, {"key": "triangles", "label": "Triangles", "words": "All 3-node triangles (CTRIA3, S3, SHELL181 triangles), at the same element sizes."}], "value": "triangles", "from": "settings", "from_words": "from your settings", "confirm": {"quads": "Your settings say Triangles. Use Quads for this run?"}}, "post": true,"from":{"source":"inputs","line":120,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, null], "ok": {"question": "Elements", "options": [{"key": "quads", "label": "Quads", "words": "Mostly 4-node quads (CQUAD4, S4, SHELL181); a few triangles only where a quad cannot be well shaped."}, {"key": "triangles", "label": "Triangles", "words": "All 3-node triangles (CTRIA3, S3, SHELL181 triangles), at the same element sizes."}], "value": "quads", "from": "default", "from_words": "the default", "confirm": {}}, "post": true,"from":{"source":"inputs","line":121,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": {"question": "Elements", "options": [{"key": "quads", "label": "Quads", "words": "Mostly 4-node quads (CQUAD4, S4, SHELL181); a few triangles only where a quad cannot be well shaped."}, {"key": "triangles", "label": "Triangles", "words": "All 3-node triangles (CTRIA3, S3, SHELL181 triangles), at the same element sizes."}], "value": "triangles", "from": "notes", "from_words": "from your notes", "confirm": {"quads": "Your notes say Triangles. Use Quads for this run?"}}, "post": true,"from":{"source":"inputs","line":122,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, [{"role": "user", "content": "tria mesh only"}]], "ok": {"question": "Elements", "options": [{"key": "quads", "label": "Quads", "words": "Mostly 4-node quads (CQUAD4, S4, SHELL181); a few triangles only where a quad cannot be well shaped."}, {"key": "triangles", "label": "Triangles", "words": "All 3-node triangles (CTRIA3, S3, SHELL181 triangles), at the same element sizes."}], "value": "triangles", "from": "notes", "from_words": "from your notes", "confirm": {"quads": "Your notes say Triangles. Use Quads for this run?"}}, "post": true,"from":{"source":"inputs","line":123,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "solid"}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":124,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "solid"}, null], "ok": null, "post": true,"from":{"source":"inputs","line":125,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "solid"}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":126,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "solid"}, [{"role": "user", "content": "tria mesh only"}]], "ok": null, "post": true,"from":{"source":"inputs","line":127,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":128,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, null], "ok": null, "post": true,"from":{"source":"inputs","line":129,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":130,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, [{"role": "user", "content": "tria mesh only"}]], "ok": null, "post": true,"from":{"source":"inputs","line":131,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [[1], null], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":132,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [[1], null], "ok": null, "post": true,"from":{"source":"inputs","line":133,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [[1], [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":134,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [[1], [{"role": "user", "content": "tria mesh only"}]], "ok": null, "post": true,"from":{"source":"inputs","line":135,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": ["shell", null], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":136,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": ["shell", null], "ok": null, "post": true,"from":{"source":"inputs","line":137,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": ["shell", [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":138,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": ["shell", [{"role": "user", "content": "tria mesh only"}]], "ok": null, "post": true,"from":{"source":"inputs","line":139,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":140,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{}, null], "ok": null, "post": true,"from":{"source":"inputs","line":141,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": null, "post": true,"from":{"source":"inputs","line":142,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{}, [{"role": "user", "content": "tria mesh only"}]], "ok": null, "post": true,"from":{"source":"inputs","line":143,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "shell"}], "kwargs": {"standard": {"shell_elements": "quads", "shell_elements_set": true}}, "ok": {"question": "Elements", "options": [{"key": "quads", "label": "Quads", "words": "Mostly 4-node quads (CQUAD4, S4, SHELL181); a few triangles only where a quad cannot be well shaped."}, {"key": "triangles", "label": "Triangles", "words": "All 3-node triangles (CTRIA3, S3, SHELL181 triangles), at the same element sizes."}], "value": "quads", "from": "settings", "from_words": "from your settings", "confirm": {"triangles": "Your settings say Quads. Use Triangles for this run?"}}, "post": true,"from":{"source":"inputs","line":144,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, [{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}, "ok": {"question": "Elements", "options": [{"key": "quads", "label": "Quads", "words": "Mostly 4-node quads (CQUAD4, S4, SHELL181); a few triangles only where a quad cannot be well shaped."}, {"key": "triangles", "label": "Triangles", "words": "All 3-node triangles (CTRIA3, S3, SHELL181 triangles), at the same element sizes."}], "value": "quads", "from": "notes", "from_words": "from your notes", "confirm": {"triangles": "Your notes say Quads. Use Triangles for this run?"}}, "post": true,"from":{"source":"inputs","line":145,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [null], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true,"from":{"source":"inputs","line":146,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{}], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true,"from":{"source":"inputs","line":147,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": "triangles", "from": "settings"}], "ok": {"by": "settings", "value": "triangles", "words": "Elements: triangles, from your settings."}, "post": true,"from":{"source":"inputs","line":148,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": "x", "from": "notes"}], "ok": {"by": "notes", "value": "quads", "words": "Elements: quads, from your notes."}, "post": true,"from":{"source":"inputs","line":149,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"from": null}], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true,"from":{"source":"inputs","line":150,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": " QUADS", "from": "default"}], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true,"from":{"source":"inputs","line":151,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": "quads", "from": "notes"}], "ok": {"by": "notes", "value": "quads", "words": "Elements: quads, from your notes."}, "post": true,"from":{"source":"inputs","line":152,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": "triangles", "from": "stage"}], "ok": {"by": "stage", "value": "triangles", "words": "Elements: triangles, chosen on the stage."}, "post": true,"from":{"source":"inputs","line":153,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": "triangles", "from": "weird"}], "ok": {"by": "weird", "value": "triangles", "words": "Elements: triangles, the default."}, "post": true,"from":{"source":"inputs","line":154,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [[["value", "triangles"], ["from", "settings"]]], "ok": {"by": "settings", "value": "triangles", "words": "Elements: triangles, from your settings."}, "post": true,"from":{"source":"inputs","line":155,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [["ab"]], "ok": {"by": "default", "value": "quads", "words": ""}, "post": true,"from":{"source":"inputs","line":156,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [[1]], "error": "TypeError: cannot convert dictionary update sequence element #0 to a sequence", "post": true,"from":{"source":"inputs","line":157,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": ["ab"], "error": "ValueError: dictionary update sequence element #0 has length 1; 2 is required", "post": true,"from":{"source":"inputs","line":158,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": null, "from": "settings"}], "ok": {"by": "settings", "value": "quads", "words": "Elements: quads, from your settings."}, "post": true,"from":{"source":"inputs","line":159,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "settle", "args": [{"value": "Triangles", "from": ""}], "ok": {"by": "default", "value": "triangles", "words": ""}, "post": true,"from":{"source":"inputs","line":160,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": ["quads", "settings"], "ok": "Elements: quads, from your settings.", "post": true,"from":{"source":"inputs","line":161,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": ["x", "notes"], "ok": "", "post": true,"from":{"source":"inputs","line":162,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": ["triangles", "weird"], "ok": "Elements: triangles, the default.", "post": true,"from":{"source":"inputs","line":163,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": [null, "stage"], "ok": "", "post": true,"from":{"source":"inputs","line":164,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": ["TRIANGLES", "default"], "ok": "Elements: triangles, the default.", "post": true,"from":{"source":"inputs","line":165,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": ["quads", null], "ok": "Elements: quads, the default.", "post": true,"from":{"source":"inputs","line":166,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": [" quads ", "notes"], "ok": "Elements: quads, from your notes.", "post": true,"from":{"source":"inputs","line":167,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "declaration_words", "args": [5, "stage"], "ok": "", "post": true,"from":{"source":"inputs","line":168,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": "settings", "value": "quads"}], "ok": {"triangles": "Your settings say Quads. Use Triangles for this run?"}, "post": true,"from":{"source":"inputs","line":169,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": "notes", "value": "triangles"}], "ok": {"quads": "Your notes say Triangles. Use Quads for this run?"}, "post": true,"from":{"source":"inputs","line":170,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": "default", "value": "quads"}], "ok": {}, "post": true,"from":{"source":"inputs","line":171,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": "settings", "value": ""}], "ok": {}, "post": true,"from":{"source":"inputs","line":172,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{}], "ok": {}, "post": true,"from":{"source":"inputs","line":173,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": null}], "ok": {}, "post": true,"from":{"source":"inputs","line":174,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": "stage", "value": "quads"}], "ok": {}, "post": true,"from":{"source":"inputs","line":175,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": "notes", "value": " Quads "}], "ok": {"triangles": "Your notes say Quads. Use Triangles for this run?"}, "post": true,"from":{"source":"inputs","line":176,"file":"shell-elements-rs/inputs.jsonl"}}
+{"fn": "confirm_words", "args": [{"from": "settings", "value": "bricks"}], "ok": {}, "post": true,"from":{"source":"inputs","line":177,"file":"shell-elements-rs/inputs.jsonl"}}

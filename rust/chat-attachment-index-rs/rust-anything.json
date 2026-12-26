@@ -1,0 +1,38 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/chat_attachment_index.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "chat-attachment-index-rs",
+  "exports": [
+    {
+      "name": "resolved",
+      "file": "src/meshpipeline/application/chat_attachment_index.py",
+      "line": 36,
+      "params": [
+        {
+          "name": "attachments",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ids",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

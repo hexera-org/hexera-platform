@@ -32,6 +32,15 @@
 # naming a plan; a colleague's; another tenant's; revoked, expired, forged and foreign tokens), every comparison above
 # kept, the counts including the key's own bucket and its owner's plan window. Tallied per key: asks, status, who
 # answered.
+# A share of the parts with no study (KEPT, default 0.6 of them) is one no Opus path owns, on the older routes (agent AF): an FEA conversation
+# whose last reply may be the application's fixed question (its buttons), the shell kept route confirmed, the request
+# card's columns drawn from rust/brief-card-rs inputs (a plan typed or not), an approval waiting or dispatched with its
+# card, a card in front or none (the older routes' sync puts the plan's card up, takes one back or does nothing), and
+# the check with the stage's sizing now and then (SIZED: sized, still sizing, settled; the kept plans, the worker's
+# record, a model that shells some bodies and keeps one solid), the parts reading and the shell plan's kept inputs (drawn
+# from rust/sizes-said-rs inputs); now and then a reply to keep (Python's). Tallied: kept parts, their plan card, the
+# stage's sizes or the shell count on it, the Proceed line, the buttons, the card, by who answered; the check fails when
+# kept parts were asked and Rust drew none with the plan card and the stage's sizes on it.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -275,7 +284,16 @@ def clear_queues():
             Q.delete(k)
 
 
-async def side(db, port, sid, canon, path, caller):
+def fresh_ids(raw, held):
+    """A card id put up by the ask itself (card_rule.put_up: c_ and 12 random hex digits) as c_*; seeded ones kept."""
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        return re.sub(r"c_[0-9a-f]{12}", lambda m: m.group(0) if m.group(0).encode() in held else "c_*", raw)
+    return re.sub(rb"c_[0-9a-f]{12}", lambda m: m.group(0) if m.group(0) in held else b"c_*", raw)
+
+
+async def side(db, port, sid, canon, path, caller, held=frozenset()):
     """One ask and all it left: the answer, the conversation, the card kept, every object under the prefix, the
     dimensionality, the talk messages and the line, and the rate-limit counts' change (the minute's digits aside)."""
     if canon:
@@ -283,6 +301,7 @@ async def side(db, port, sid, canon, path, caller):
     clear_queues()
     before = counts()
     got = await asyncio.to_thread(ask, port, sid, path, caller)
+    got = (got[0], got[1], fresh_ids(got[2], held))
     after = counts()
     changed = {}
     for k in after:  # (a key that went meanwhile is last minute's, expired)
@@ -299,8 +318,8 @@ async def side(db, port, sid, canon, path, caller):
     grouped = {}
     for k, v in records_of(canon).items():
         grouped.setdefault(blank(k), []).append(blank((v or b"").decode("utf-8", "replace")))
-    objs = {k: " | ".join(sorted(vs)) for k, vs in grouped.items()}
-    return got, row["m"], card_kept(canon), objs, row["d"], (talks(canon), other_queues()), changed
+    objs = {k: fresh_ids(" | ".join(sorted(vs)), held) for k, vs in grouped.items()}
+    return got, row["m"], fresh_ids(card_kept(canon), held), objs, row["d"], (talks(canon), other_queues()), changed
 
 
 def card_kept(sid):
@@ -451,6 +470,135 @@ async def seed(db, sid):
     return note["key"] if note else (again["key"] if again and again["state"] == "asked" else None)
 
 
+# KEPT (default 0.35): a part no Opus path owns - the older routes' history (its card read after their sync, the fixed
+# question's buttons, the plan card a reload draws with the stage's sizing and the shell plan's count)
+def dicts(xs):
+    return [x for x in xs if isinstance(x, dict)]
+
+
+def plain(v):
+    return "$" not in json.dumps(v)
+
+
+BRIEF_COLUMNS = {"request_txt": str, "review_brief_txt": str, "mesh_engine": str, "requested_mesh_fidelity": str,
+                 "domain": str, "engine_params": dict, "intake_submitted": bool, "intake_patches": list}
+BRIEFS = [f for f in drawn("brief-card-rs/inputs.jsonl", "brief_of", 0) if isinstance(f, dict) and plain(f)
+          and isinstance(f.get("request_txt"), str)]
+SEEN = [t for t in dicts(drawn("part-matches-view-rs/inputs.jsonl", "shown", 1)) + dicts(drawn("parts-poll-rs/inputs.jsonl",
+        "cost_owed", 0)) if t.get("table") and plain(t)]
+READINGS = [x for x in dicts(drawn("part-matches-view-rs/inputs.jsonl", "shown", 3)) if plain(x)]
+NOTES_K = [n for n in drawn("part-matches-view-rs/inputs.jsonl", "shown", 0) if isinstance(n, list) and n and plain(n)]
+SIZE_PLANS = [a for a in dicts(drawn("plan-look-rs/inputs.jsonl", "planned_look_at", 0)) if a.get("zones")][:200]
+SHELL_INPUTS = [a for a in dicts(drawn("shell-plan-count-rs/inputs.jsonl", "shell_count", 1)) if a.get("version") == 1 and plain(a)]
+SIZE_ROWS = [{"elements": 412000, "minutes": 3}, {"elements": 883835, "minutes": 7, "usual_minutes": 4},
+             {"elements": 8300000, "at_least": True, "minutes": 65, "usual_minutes": 40}, {"elements": 1100000, "minutes": 95},
+             {"elements": 24000, "minutes": 1}, {"elements": "412000", "minutes": "3"}, {"minutes": 12}, {}]
+KEPT_OPENERS = ["I need a static stress mesh of this bracket", "FEA of the mount, steel, fixed at the bolt holes",
+                "Mesh it for a stress check under 2 kN", "static structural, aluminium, 3 mm elements please"]
+KEPT_LINES = ["Is this about a fluid flowing through or around the part (CFD), or about the part's own strength, stress or "
+              "vibration (FEA)?", "Is this about cooling something with air or liquid, or about heat moving through a solid "
+              "part?", "Got it. What is it made of?", "Here's the plan. Press Proceed on the card to start it.", "Thanks."]
+print(f"KEPT: {len(BRIEFS)} briefs, {len(SEEN)} parts tables, {len(SIZE_PLANS)} kept plans, {len(SHELL_INPUTS)} shell inputs")
+
+
+def a_sizing(now):
+    """The check's sizing (fea_check.planned_sizes through the check's time box): (what, the fact, the objects)."""
+    roll, objects = r.random(), {}
+    if roll < 0.5:
+        return "sized", {"sized": True, "full": dict(r.choice(SIZE_ROWS))}, objects
+    if roll < 0.85:
+        fact = {"sizing": True, **({"until": now + r.choice([3600, -3600])} if r.random() < 0.7 else {})}
+        if r.random() < 0.2:
+            fact["where"] = "vm"
+        if r.random() < 0.6:
+            objects["progress.json"] = {"naming": r.choice([{"picked_at": now - 50, "beat_at": now - 2},
+                                                            {"picked_at": now - 900, "beat_at": now - 800},
+                                                            {"picked_at": now - 50, "ended_at": now - 400}])}
+        return "under way", fact, objects
+    return "not sized", {"sized": False, "why": "The worker sizing the mesh stopped before it finished"}, objects
+
+
+async def seed_kept(db, sid):
+    """A part no Opus path owns: an FEA conversation on the older routes (the shell kept route confirmed), its plan
+    typed or not, its approval waiting or dispatched with the card it was approved with, its check with the stage's
+    sizing now and then, the parts reading, the kept plans and the shell plan's inputs; a card in front or none;
+    nothing of Opus's (now and then a reply to keep, which is Python's). (what of the sizing was seeded, or None)"""
+    now = time.time()
+    s = r.choice(SESSIONS)
+    f = r.choice(BRIEFS)
+    got = {k: (f.get(k) if isinstance(f.get(k), t) else None) for k, t in BRIEF_COLUMNS.items()}
+    msgs = [{"role": "user", "content": r.choice(KEPT_OPENERS)}, {"role": "assistant", "content": r.choice(KEPT_LINES)}]
+    if r.random() < 0.3:
+        msgs += [{"role": "user", "content": "it is aluminium"}, {"role": "assistant", "content": r.choice(KEPT_LINES)}]
+    request_txt = r.choices([got["request_txt"], None, "  "], [0.75, 0.2, 0.05])[0]
+    purpose = "structural" if r.random() < 0.75 else (f.get("purpose") if isinstance(f.get("purpose"), str) else None)
+    approval = {"status": r.choice(["awaiting_confirmation"] * 3 + ["dispatched"]),
+                "payload": {"purpose": purpose, "engine": got["mesh_engine"],
+                            **({"repair_goal": r.choice(["meshing", "standalone"])} if r.random() < 0.3 else {})}}
+    if approval["status"] == "dispatched" and r.random() < 0.8:
+        approval.update(card={"title": "Plan · Bracket", "engine": "gmsh", "rows": [["Elements", "about 412,000"]]},
+                        job_id=r.choice(JOBS))
+    j = lambda v: None if v is None else json.dumps(v)
+    await db.execute(
+        "UPDATE chat_sessions SET purpose = $2, dimensionality = $3, input_kind = $4, messages = $5::jsonb, "
+        "intake_gate = $6::jsonb, intake_patches = $7::jsonb, geometry_source_id = $8, job_id = $9, "
+        "geometry_interpretation_id = NULL, request_txt = $10, review_brief_txt = $11, mesh_engine = $12, "
+        "requested_mesh_fidelity = $13, domain = $14, engine_params = $15::jsonb, intake_submitted = $16, "
+        "user_notes = $17::jsonb WHERE id = $1", uuid.UUID(sid), purpose,
+        s.get("dimensionality") if isinstance(s.get("dimensionality"), str) else None,
+        s.get("input_kind") if isinstance(s.get("input_kind"), str) else None, json.dumps(msgs),
+        j({"approval": approval}), j(got["intake_patches"]),
+        uuid.UUID(r.choice(SOURCES)) if r.random() < 0.7 else None,
+        uuid.UUID(r.choice(JOBS)) if r.random() < 0.2 else None,
+        request_txt, got["review_brief_txt"], got["mesh_engine"], got["requested_mesh_fidelity"], got["domain"],
+        j(got["engine_params"]), bool(got["intake_submitted"]), j(r.choice(NOTES_K)) if NOTES_K and r.random() < 0.5 else None)
+    for name in ("turns.json", "owed.json", "plan.json", "extras/unasked.json", "route_set.json", "part_again.json",
+                 "doing.json", "extras/contexts.json", "extras/loose.json"):
+        keep(key(sid, name), None)
+    if r.random() < 0.08:  # a reply to keep (an owed turn): Python's
+        keep(key(sid, "owed.json"), {"key": "k1", "since": now - 30, "asked": ["k1"]})
+        keep(key(sid, "reply/k1.json"), {"key": "k1", "status": "done", "since": now - 30, "ended": now - 5, "reply": "Done."})
+    gc = f"sessions/{sid}/geometry_check/"
+    keep(gc + "opus_stage.json", None)
+    keep(gc + "confirmed.json", {"fea_mesh_as": "shell"} if r.random() < 0.5 else None)
+    table = r.choice(SEEN) if SEEN and r.random() < 0.8 else None
+    facts = {"fea_measure": {"part_words": table}} if table else {}
+    sizing, objects = None, {}
+    if r.random() < float(os.environ.get("SIZED", "0.6")):
+        sizing, facts["fea_plan"], objects = a_sizing(now)
+    # the check through its time box: ready, done, or still drawn or named (scouted, now and then a preview; pending), its
+    # marker's time around now, the naming's marker now and then
+    status = r.choice(["ready"] * 6 + ["done", "scouted", "pending"])
+    check = {"status": status, "source": "sessions/x/upload/part.step", "facts": facts,
+             "written_at": now - r.choice([30, 5000])}
+    if status == "scouted" and r.random() < 0.4:
+        check["preview"] = "running"
+    keep(gc + "scout.json", check if r.random() < 0.92 else None)
+    keep(gc + "part_matches.json", r.choice(READINGS) if READINGS and r.random() < 0.4 else None)
+    keep(gc + "fea_plans.json", {"full": r.choice(SIZE_PLANS)} if SIZE_PLANS and r.random() < 0.6 else None)
+    keep(gc + "shell/plan_inputs.json", r.choice(SHELL_INPUTS) if SHELL_INPUTS and r.random() < 0.4 else None)
+    keep(gc + "progress.json", objects.get("progress.json"))
+    keep(gc + "naming.json", {"session_id": sid, "purpose_text": "FEA", "requested_at": now - r.choice([30, 3000])}
+         if r.random() < 0.3 else None)
+    rows = (table or {}).get("table") or []
+    spec = None
+    if sizing == "sized" and len(rows) > 1 and r.random() < 0.4:  # a model that shells some bodies, keeps one solid
+        spec = {"key": "0" * 20, "read": {"bodies": {"Part_1": {"treatment": "solid"},
+                                                     **{f"Part_{k}": {"treatment": "shell"} for k in range(2, len(rows) + 1)}}},
+                "edits": [], "asked": [], "at": 1766400000.5, "route": "fea"}
+        sizing = "sized, a mix"
+    keep(gc + "model_spec.json", spec)
+    keep(gc + "model_spec_reading.json", None)
+    card = None
+    if CARDS and r.random() < 0.6:
+        card = {**moved(r.choice(CARDS), now, 1766300060.75), "form": None}
+        card.pop("part", None)
+        if r.random() < 0.6:
+            card = {**card, "kind": "plan", "state": r.choice(["waiting", "waiting", "approved", "withdrawn"])}
+    keep(key(sid, "front_card.json"), card)
+    return sizing or "no sizing"
+
+
 def route_note(keys, ago):
     """route_set.json as set_route leaves it (route_set.keep), for one of the part's turns."""
     analysis = r.choice(["fea", "fea", "external_cfd", "internal_cfd", "cfd"])
@@ -490,13 +638,14 @@ async def main():
         before = await db.fetchrow("SELECT messages::text AS m, dimensionality AS d FROM chat_sessions WHERE id = $1",
                                    uuid.UUID(canon)) if canon else None
         records = records_of(canon) if canon else {}
-        py = await side(db, 18100, sid, canon, path, caller[1])
+        held = set(re.findall(rb"c_[0-9a-f]{12}", b" ".join(v or b"" for v in records.values())))
+        py = await side(db, 18100, sid, canon, path, caller[1], held)
         if canon:
             await db.execute("UPDATE chat_sessions SET messages = $2::jsonb, dimensionality = $3 WHERE id = $1",
                              uuid.UUID(canon), before["m"], before["d"])
             put_back(canon, records)
         had = lines()
-        rs = await side(db, 18200, sid, canon, path, caller[1])
+        rs = await side(db, 18200, sid, canon, path, caller[1], held)
         note = records.get(key(canon, "route_set.json")) if canon else None
         K.caller_tally(ktally, ("history " if path.startswith("history") else "poll ") + caller[0]
                        if caller[0] != "header" else "header", lines() == had, py[0][0])
@@ -543,9 +692,13 @@ async def main():
     for rnd in range(int(os.environ.get("ROUNDS", "100"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 6 == 0 else [])
         for sid in sids:
-            canon = None
+            canon, kept_seed = None, None
             if sid in OWN:
-                await seed(db, sid)
+                # (on the parts with no study of their own: beside a study the older routes' sync is Python's)
+                if sid in OWN[1::2] and r.random() < float(os.environ.get("KEPT", "0.6")):
+                    kept_seed = await seed_kept(db, sid)
+                else:
+                    await seed(db, sid)
                 canon = sid
             seeded = records_of(canon) if canon else {}
             py_sid[0] = canon
@@ -567,6 +720,19 @@ async def main():
                                  ("brief", body.get("brief")), ("last run", body.get("last_job_id"))):
                     if on:
                         tally[name] = tally.get(name, 0) + 1
+            if py[0][0] == 200 and json.loads(py[0][2]).get("opus") is False:
+                body = json.loads(py[0][2])
+                mesh = (body.get("brief") or {}).get("mesh_plan") or {} if isinstance(body.get("brief"), dict) else {}
+                for name, on in (("kept part", True), ("kept: the plan card", body.get("brief")),
+                                 ("kept: the stage's sizes on it", "planned" in mesh or "base_size_mm" in mesh),
+                                 ("kept: the shell plan's count on it", mesh.get("noun") == "shell elements" and "planned" in mesh),
+                                 ("kept: its Proceed line", (body.get("brief") or {}).get("proceed_ask")
+                                  if isinstance(body.get("brief"), dict) else None),
+                                 ("kept: the buttons", body.get("choices")), ("kept: a card", body.get("card"))):
+                    if on:
+                        tally[f"{name}, by {who}"] = tally.get(f"{name}, by {who}", 0) + 1
+                if kept_seed:
+                    tally[f"kept: sizing {kept_seed}, by {who}"] = tally.get(f"kept: sizing {kept_seed}, by {who}", 0) + 1
             if py != rs:
                 bad += 1
                 if bad < 8:
@@ -603,6 +769,14 @@ async def main():
                     differs("POLL", rnd, sid + " " + k, py, rs)
     await db.close()
     print(f"asked {asked}, statuses {seen}, differ {bad}; {tally}")
+    kept_all = sum(v for k, v in tally.items() if k.startswith("kept part,"))
+    kept_rust = tally.get("kept part, by Rust", 0)
+    kept_brief = tally.get("kept: the plan card, by Rust", 0)
+    kept_sized = tally.get("kept: the stage's sizes on it, by Rust", 0)
+    print(f"kept parts: {kept_all}, answered by Rust {kept_rust} ({kept_brief} with the plan card, {kept_sized} with the "
+          f"stage's sizes on it)")
+    if kept_all and not (kept_rust and kept_brief and kept_sized):
+        bad += 1
     print(f"polls {polled}: {ptally}")
     print(f"key callers ({sum(ktally.values())} asks, KEYED={keyed}): {dict(sorted(ktally.items()))}")
     return 1 if bad else 0

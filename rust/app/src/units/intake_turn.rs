@@ -32,15 +32,17 @@
 //! bodies' names, the one-body facts of a check with no parts table, the run's state), model-spec-facts-rs
 //! (`facts_seen`), reply-note-rs (`wants_views`, `with_part_names`, `messages_for`), reply-plan-rs (`part_check_of`,
 //! `one_story`), reply-guard-rs (`check`, `leaks`, `without_internal`), part-matches-notes-rs (`parts_seen`),
-//! check-again-rs (`asks_check_again`, `carried_on`), card-view-rs through card_view.rs (`kept_reads_only`,
-//! `kept_current`); this file reads, writes and asks.
+//! check-again-rs (`asks_check_again`, `carried_on`), card-view-rs through card_view.rs (`kept_foresee`,
+//! `kept_synced`: the older routes' card sync when the card is read after the reply - nothing, the card taken back, or
+//! the plan's card put up, card_kept.rs over units/plan_brief.rs - then `kept_current`); this file reads, writes and asks.
 //!
 //! Everything else is Python's, foreseen before counting from reads only (`fit`): the model layer not installed; a
 //! session not the caller's own in scope; turns nobody typed that ended (their replies are kept first); no run going,
 //! or a run Python's reads raise on; a date the ORM cannot hold on the session, its upload, the run or its artifacts
 //! (`accept` raises); a part Opus owns (opus_turn.rs) or whose owner is not read as data; a card whose `sync_plan`
-//! writes now or would by the time the card is read after the reply (`CARD_AHEAD_S`: a starting card's window closing),
-//! or whose records only Python reads; for the writer's turns: a model spec record (`parts_as_set` reads the user's
+//! does what card_kept.rs leaves to Python, now or by the time the card is read after the reply (`CARD_AHEAD_S`: a
+//! starting card's window closing; a put that would replace the card in front, a part with a study, a brief only
+//! Python builds), or whose records only Python reads; for the writer's turns: a model spec record (`parts_as_set` reads the user's
 //! model: the treatments, the spec), a parts model only Python's `json.loads` reads (its `RecursionError` escapes
 //! `_facts`), a value the ports do not carry (a str holding U+10F800..U+10FFFF), words that want the part's views
 //! (`with_part_seen` / `part_views`: pictures and the vision look); a check record only Python reads; with no run,
@@ -49,7 +51,8 @@
 //! part is sized (`waits_for_sizing`); an ended run (`release_job` writes). The same reads are made again under the row
 //! lock (`accept`); when the row differs, nothing is written: the count is given back and Python answers.
 //! Race-only differences: the store records the note is made from are read before the lock (Python reads them while
-//! writing the reply), and the card is read without `sync_plan` when a plan changed between the two; a part check that
+//! writing the reply); a card whose sync turned Python's between the foresight and the card's read after the reply (a
+//! study or a card to replace appearing meanwhile) is answered as no card (Python puts it up); a part check that
 //! lands or is confirmed by another request while the checking reply is written (`_after_the_check` then writes it again
 //! from the plan step's facts in Python; the clock alone moving it on is foreseen: Python's). Timing-only: the
 //! note's `seconds_this_message_has_waited` is read on each side's own clock from when the message reached the app
@@ -258,9 +261,12 @@ async fn fit(p: &Principal, sid: uuid::Uuid, sid_text: &str, content: &str) -> R
     }
     // `_opus_turn`: not Opus's part
     let owner = card_view::owner_of(&session, sid_text).await?;
-    if owner.opus != Some(false)
-        || !card_view::kept_reads_only(&session, sid_text, CARD_AHEAD_S).await?
-    {
+    if owner.opus != Some(false) {
+        return Ok(None);
+    }
+    // the card read after the reply: its sync (nothing, taken back, or the plan's card put up) must be Rust's
+    if let Err(why) = card_view::kept_foresee(&session, sid_text, CARD_AHEAD_S).await {
+        eprintln!("chat: the card's sync after the turn is Python's ({why}) - session={sid_text}");
         return Ok(None);
     }
     let checked = stored(&check_key(sid_text, "scout.json")).await?;
@@ -600,7 +606,7 @@ async fn sentence(f: &Value, sid: &str, user: &str) -> String {
 
 /// `purpose_map.choices_for(reply)`: the buttons under the application's own question (`own_choices`), the check-failed
 /// line's two (`geometry_hold.CHECK_FAILED_CHOICES`), else none.
-fn choices_for(reply: &str) -> Value {
+pub(in crate::units) fn choices_for(reply: &str) -> Value {
     if let Ok(Some(own)) = purpose_map_rs::port::own_choices(reply.to_owned()) {
         return Value::Array(own);
     }
@@ -959,7 +965,9 @@ async fn answered(
         };
         let owner = card_view::owner_of(&session, sid_text).await?;
         match owner.opus {
-            Some(false) => card_view::kept_current(&session, sid_text, &owner).await,
+            // (`_row`: the older routes' sync first, foreseen as Rust's; one that turned Python's since is the
+            // exception `_live_card` catches - race-only)
+            Some(false) => card_view::kept_synced(&session, sid_text, &owner).await,
             _ => {
                 let read = card_view::card_of(&session, sid_text).await?;
                 card_view::current(&session, sid_text, &owner, &read).await

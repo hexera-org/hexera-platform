@@ -1,0 +1,85 @@
+{"fn": "line", "args": [null]}
+{"fn": "line", "args": [0]}
+{"fn": "line", "args": [0.0]}
+{"fn": "line", "args": [3]}
+{"fn": "line", "args": [1.2]}
+{"fn": "line", "args": [0.05]}
+{"fn": "line", "args": [12.345678]}
+{"fn": "line", "args": [1e-07]}
+{"fn": "line", "args": [123456.0]}
+{"fn": "line", "args": [-2.5]}
+{"fn": "line", "args": ["1.5"]}
+{"fn": "line", "args": [" 2 "]}
+{"fn": "line", "args": ["x"]}
+{"fn": "line", "args": [[1]]}
+{"fn": "line", "args": [true]}
+{"fn": "line", "args": [false]}
+{"fn": "line", "args": [{"$num": "NaN"}]}
+{"fn": "line", "args": [{"$num": "Infinity"}]}
+{"fn": "line", "args": [{"$int": "1000000000000000000000000000000"}]}
+{"fn": "line", "args": [0.00012345]}
+{"fn": "line", "args": [99999.5]}
+{"fn": "line", "args": [1.23456789]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3.0, "thickness_lo_mm": 2.95, "thickness_hi_mm": 3.05, "route": "sewn into a solid"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3.0, "thickness_lo_mm": 2.95, "thickness_hi_mm": 3.05, "route": "sewn into a solid"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0, "route": "sewn into a solid"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0, "route": "sewn into a solid"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0, "route": "mid-faces of the pairs"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0, "route": "mid-faces of the pairs"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 0.123456, "thickness_lo_mm": 0, "thickness_hi_mm": 0}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 0.123456, "thickness_lo_mm": 0, "thickness_hi_mm": 0}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": "1.5", "thickness_lo_mm": " 1.4 ", "thickness_hi_mm": "1.6"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": "1.5", "thickness_lo_mm": " 1.4 ", "thickness_hi_mm": "1.6"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_lo_mm": 1.0, "thickness_hi_mm": 1.01}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_lo_mm": 1.0, "thickness_hi_mm": 1.01}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": null}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": null}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": "thick"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": "thick"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": [1]}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": [1]}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {}}]}
+{"fn": "skins_line", "args": [{"two_skins": {}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3.0, "thickness_lo_mm": 3.0, "thickness_hi_mm": 3.15, "route": "sewn into a solid"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3.0, "thickness_lo_mm": 3.0, "thickness_hi_mm": 3.15, "route": "sewn into a solid"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3.0, "thickness_lo_mm": 3.0, "thickness_hi_mm": 3.16, "route": "sewn into a solid"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3.0, "thickness_lo_mm": 3.0, "thickness_hi_mm": 3.16, "route": "sewn into a solid"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "thickness_lo_mm": 2, "thickness_hi_mm": 5, "user_mm": 3.1}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "thickness_lo_mm": 2, "thickness_hi_mm": 5, "user_mm": 3.1}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "thickness_lo_mm": 2, "thickness_hi_mm": 5, "user_mm": 4}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "thickness_lo_mm": 2, "thickness_hi_mm": 5, "user_mm": 4}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": "4.5"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": "4.5"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": 0}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": 0}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": null}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": null}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": "x"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": "x"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": 2.85}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": 2.85}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": 2.8}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 3, "user_mm": 2.8}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 0, "user_mm": 1}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 0, "user_mm": 1}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": {"$num": "NaN"}, "thickness_lo_mm": 1, "thickness_hi_mm": 2}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": {"$num": "NaN"}, "thickness_lo_mm": 1, "thickness_hi_mm": 2}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 1e-09, "thickness_lo_mm": 1e-09, "thickness_hi_mm": 1e-09}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 1e-09, "thickness_lo_mm": 1e-09, "thickness_hi_mm": 1e-09}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": true}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": true}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2, "thickness_lo_mm": -1, "thickness_hi_mm": -2, "route": "sewn into a solid"}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2, "thickness_lo_mm": -1, "thickness_hi_mm": -2, "route": "sewn into a solid"}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2, "thickness_lo_mm": {"a": 1}}}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 2, "thickness_lo_mm": {"a": 1}}, "thickness_mm": 4.25}]}
+{"fn": "skins_line", "args": [{}]}
+{"fn": "skins_line", "args": [{"two_skins": null}]}
+{"fn": "skins_line", "args": [{"two_skins": [1]}]}
+{"fn": "skins_line", "args": [{"two_skins": "both"}]}
+{"fn": "skins_line", "args": [{"thickness_mm": 2}]}
+{"fn": "skins_line", "args": [{"two_skins": {}, "thickness_mm": "7"}]}
+{"fn": "skins_line", "args": [[1]]}
+{"fn": "skins_line", "args": ["x"]}
+{"fn": "skins_line", "args": [null]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 5}, "thickness_mm": 0}]}
+{"fn": "skins_line", "args": [{"two_skins": {"thickness_mm": 5, "route": "sewn into a solid", "thickness_lo_mm": 1, "thickness_hi_mm": 2}, "thickness_mm": 9}]}

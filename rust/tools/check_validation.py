@@ -87,6 +87,7 @@ ROUTES = {
     "POST /api/v1/simulation/{job_id}/review/decision": "/api/v1/simulation/{u}/review/decision",
     "POST /api/v1/simulation/{job_id}/review/run": "/api/v1/simulation/{u}/review/run",
     "POST /api/v1/geometry/{session_id}/check/retry": "/api/v1/geometry/{u}/check/retry",
+    "POST /api/v1/geometry/{session_id}/check/confirm": "/api/v1/geometry/{u}/check/confirm",
     # a multipart form: its cases go to their own file (`multipart_cases`), judged by upload_step_file.rs's test
     "POST /api/v1/upload/step-file": "/api/v1/upload/step-file",
 }
@@ -156,6 +157,8 @@ def tag(v):
         return {"file": {"filename": v.filename, "sha256": hashlib.sha256(v.file.read()).hexdigest()}}
     if isinstance(v, list):
         return {"list": [tag(x) for x in v]}
+    if isinstance(v, dict):
+        return {"dict": {k: tag(x) for k, x in v.items()}}
     raise TypeError(type(v))
 
 
@@ -554,6 +557,198 @@ def multipart_cases():
     return cases
 
 
+CR = random.Random(20261225)  # the confirm form's own stream: the other routes' cases stay as they were
+CONFIRM = "POST /api/v1/geometry/{session_id}/check/confirm"
+FLOAT_TEXT = ["", "0", "1.5", " 2 ", "\u00a03", "1_0", "1__0", "_1", "1_", "1_e5", "1e_5", "1._5", "0x1", "inf", "-inf",
+              "+inf", "Infinity", "INF", "nan", "NaN", "-nan", "+nan", "1e400", "-1e400", "-0", "-0.0", ".5", "5.", ".", "e5",
+              "1e", "1e+", "1,5", "\u0661", "\uff15", "1 0", "\t1\n", "\x1c1", "\u20281", "1\x00", "+1", "++1", "1e-400",
+              "4.9e-324", "123456789012345678901234567890", "0.1", "1_000.000_1", "infinity", "inFinity", "nanx", "true",
+              "None", " 1_0 ", "1_0.5", "0.000_1", "-1", "-0.5", "1e5", "+.5", "5_", "1.5e3_0", "0b1", "1j", "\u30001"]
+JSON_FLOATS = ["0", "1", "-1", "2", "1.5", "-2.5", "1e308", "-1e308", "1E2", "0.0", "-0.0", "123456789012345678901234567890",
+               "1" * 309, "1" * 330, "-" + "1" * 330, "4.9e-324", "2.5e-7", "1e16", "9007199254740993", "0.1", "100",
+               "true", "false", "null", "[]", "{}", "[1]", '{"a":1}', "18446744073709551616", "9223372036854775808"]
+
+
+def float_values():
+    return JSON_FLOATS + [json.dumps(t) for t in FLOAT_TEXT]
+
+
+def float_list_values():
+    out = ["[]", "[1, 2, 3]", "[1.5, -2, 0]", '["1", " 2", "3_0"]', "[true, false, 1]", "[null]", '[1, "x", 3]',
+           '[[1]]', '[{"a":1}]', '"1,2,3"', '{"0": 1}', "5", "null", '[1, "nan", 3]', '["inf", 0, 0]', "[0, 0, 0]",
+           "[3, 4, 0]", "[1e308, 1e308, 0]", '[1, "0x1", "y"]', "[" + "1," * 400 + "1]"]
+    for _ in range(40):
+        out.append("[" + ", ".join(CR.choice(float_values()) for _ in range(CR.randint(0, 4))) + "]")
+    return out
+
+
+OPENING_POOL = {
+    "id": ["0", "1", "-3", "2.0", "2.5", '"4"', '" 5 "', "true", "null", '"x"', "[]", "123456789012345678901234567890"],
+    "name": ['"inlet"', '"a"', '""', '"' + "x" * 40 + '"', '"' + "x" * 41 + '"', '"' + "\u00e9" * 41 + '"', "5", "null",
+             '"in\u0000let"', '"Outlet A"', "[]"],
+    "role": ['"inlet"', '"outlet"', '"not_an_opening"', '"Inlet"', '"door"', "null", "1", '""'],
+    "centroid_mm": None, "normal": None,
+    "diameter_mm": None, "width_mm": None, "height_mm": None, "inner_diameter_mm": None, "flow_area_mm2": None,
+}
+ADD_POOL = ['{"centroid_mm": [12.5, 0, 40], "normal": [0, 0, 1], "shape": "circle", "diameter_mm": 18, "kind": "hole"}',
+            '{"centroid_mm": [1, 2, 3], "centroid_m": [0.001, 0.002, 0.003], "shape": "' + "s" * 25 + '", "kind": 4, '
+            '"width_mm": -3, "height_mm": true, "diameter_mm": 0, "flow_area_mm2": 12, "inner_diameter_mm": 2.5, "normal": [0, 1]}',
+            '{"diameter_mm": 5}', '{}', '{"centroid_mm": [1, "2", 3]}', '{"centroid_mm": [1e308, 0, 0], "diameter_mm": 9223372036854775808}',
+            '{"centroid_mm": [1, 2, 3], "diameter_mm": 18446744073709551616}', '{"centroid_mm": [true, 2, 3]}',
+            '{"centroid_mm": [1, 2]}', '{"centroid_mm": [1, 2, 3, 4]}', '{"centroid_mm": [0, 0, 0], "shape": "\u00e9' + "x" * 30 + '"}',
+            '{"centroid_mm": [1.5, -2, 3], "width_mm": 2.5, "height_mm": 1e-300, "colour": "red", "$num": 3}',
+            '{"centroid_mm": [1, 2, 3], "shape": null, "kind": ["a"]}', '"here"', "[]", "null", "5",
+            '{"centroid_mm": [1, 2, 3], "normal": [1, 2, 123456789012345678901234567890]}']
+EDIT_POOL = {
+    "id": ["1", "0", "-1", "3.0", "3.5", '"2"', "true", "false", "null", '"x"', "9223372036854775808"],
+    "name": ['"vent"', '""', "null", '"' + "n" * 41 + '"', '"' + "\u00e9" * 40 + '"', "7", '" Outlet A "'],
+    "role": ['"inlet"', '"outlet"', '"not_an_opening"', '"sideways"', "null", "1"],
+    "gone": ["true", "false", "1", "0", '"true"', '"no"', "2", "null", "1.0"],
+    "add": ADD_POOL,
+}
+
+
+def obj(pool, extra_values):
+    pairs = []
+    for k in CR.sample(list(pool), CR.randint(0, len(pool))):
+        vals = pool[k]
+        pairs.append((k, CR.choice(vals if vals is not None else extra_values(k))))
+    if CR.random() < 0.15:
+        pairs.append((CR.choice(["extra", "$x", "_sa"]), CR.choice(JSON_OTHERS)))
+    CR.shuffle(pairs)
+    return "{" + ", ".join(f"{json.dumps(k)}: {v}" for k, v in pairs) + "}"
+
+
+def opening():
+    if CR.random() < 0.4:
+        good = {"id": str(CR.randint(0, 5)), "name": json.dumps(f"port {CR.randint(0, 9)}"), "role": '"inlet"'}
+        for k in CR.sample(["centroid_mm", "normal", "diameter_mm", "inner_diameter_mm", "flow_area_mm2"], CR.randint(0, 3)):
+            good[k] = CR.choice(float_list_values()) if k in ("centroid_mm", "normal") else CR.choice(float_values())
+        return "{" + ", ".join(f'"{k}": {v}' for k, v in good.items()) + "}"
+    if CR.random() < 0.1:
+        return CR.choice(["1", '"a"', "[1]", "null", "true"])
+    return obj(OPENING_POOL, lambda k: float_list_values() if k in ("centroid_mm", "normal") else float_values())
+
+
+def edit():
+    if CR.random() < 0.4:
+        e = {"id": str(CR.randint(1, 9))}
+        for k in CR.sample(["name", "role", "gone", "add"], CR.randint(0, 3)):
+            e[k] = CR.choice(EDIT_POOL[k])
+        return "{" + ", ".join(f'"{k}": {v}' for k, v in e.items()) + "}"
+    if CR.random() < 0.1:
+        return CR.choice(["1", '"a"', "[]", "null"])
+    return obj(EDIT_POOL, lambda k: [])
+
+
+def listed(make, lo=0, hi=4):
+    return "[" + ", ".join(make() for _ in range(CR.randint(lo, hi))) + "]"
+
+
+EXTENTS = ['{"upstream": 5, "downstream": 10}', '{"upstream": "5", "lateral": 1.5}', '{"up": 1}', '{"upstream": -1}',
+           '{"upstream": 0}', '{"upstream": "x", "zz": 1}', '{"upstream": -1, "zz": 1}', '{"zz": 1, "10": 2, "\u00e9": 3}',
+           '{"upstream": "nan"}', '{"upstream": "inf"}', '{"upstream": true}', '{"upstream": null}', '{}', "[]", '"x"',
+           "5", "null", '{"vertical": 1e308, "downstream": "1e309"}', '{"lateral": 123456789012345678901234567890}',
+           '{"upstream": 1, "upstream": -2}', '{"downstream": [1]}']
+LITERALS = {
+    "input_kind": ["body-surface", "fluid-domain", "solid-body", "solid-assembly"], "flow": ["internal", "external"],
+    "detail": ["draft", "standard", "max"], "flow_axis": ["+x", "-x", "+y", "-y", "+z", "-z", "unknown"],
+    "up_axis": ["+z", "-z", "+y", "-y", "+x", "-x"], "unit": ["mm", "cm", "m", "in"],
+    "repair_goal": ["meshing", "standalone", "off"],
+}
+TEXTS = ["part", "setup_said", "check_said", "unit_fixed_reason", "openings_reason", "check_mode", "clean_summary",
+         "parts_summary", "joints_summary", "gap_summary", "fea_mesh_as", "fea_mesh_as_picked", "mesh_as_summary",
+         "fea_mix_summary", "leaks_summary"]
+BOOLS = ["reference_length_typed", "grounded", "air_region", "unit_fixed", "parts_apart", "joined_by_rule",
+         "repair_auto_accept", "amend"]
+FLOATS_ONE = ["reference_length_mm", "scale_to_m", "fea_shell_thickness_mm", "close_leaks_mm"]
+
+
+def confirm_values(name):
+    if name in LITERALS:
+        o = LITERALS[name]
+        return [json.dumps(x) for x in o] + [json.dumps(o[0].upper()), json.dumps(" " + o[0]), '""', "5", "null", "[]",
+                                             "true", json.dumps(o[-1] + o[0])]
+    if name in TEXTS:
+        cap = 80 if name == "part" else 4000
+        return [json.dumps(t, ensure_ascii=CR.random() < 0.5) for t in TEXT] + [json.dumps("x" * cap), json.dumps("x" * (cap + 1)),
+                                               json.dumps("\u00e9" * (cap + 1)), "5", "null", "true", "[]"]
+    if name in BOOLS:
+        return JSON_BOOLS
+    if name in FLOATS_ONE:
+        return float_values()
+    if name in ("seed_point_mm", "size_mm"):
+        return float_list_values()
+    if name == "regions":
+        return ['["a", "b"]', "[]", '["a", 1]', '[null]', '"a"', "null", '[" "]', '["\u00e9", ""]', '[["a"]]', "{}"]
+    if name == "bodies":
+        return JSON_INTS
+    if name == "extents":
+        return EXTENTS
+    if name == "openings":
+        return ["[]", "null", '"x"', "{}", "5"] + [listed(opening) for _ in range(40)]
+    if name == "opening_edits":
+        out = ["[]", "null", '"inlet"', "{}"] + [listed(edit) for _ in range(40)]
+        for n in (199, 200, 201, 250):
+            out.append("[" + ", ".join(['{"id": 1, "role": "inlet"}'] * n) + "]")
+            out.append("[" + ", ".join(['{"id": 0}'] * n) + "]")
+        out.append("[" + ", ".join(['{"id": 1}'] * 150 + ['{"id": 2, "add": {"centroid_mm": [1, 2, 3], '
+                                                         '"diameter_mm": 18446744073709551616}}'] * 60) + "]")
+        out.append("[" + ", ".join(['{"id": 1}'] * 205 + ['{"id": 2, "add": {"centroid_mm": [1, 2, 3], '
+                                                         '"diameter_mm": 18446744073709551616}}']) + "]")
+        return out
+    raise KeyError(name)
+
+
+CONFIRM_FIELDS = ["input_kind", "flow", "detail", "openings", "opening_edits", "seed_point_mm", "size_mm", "part",
+                  "flow_axis", "reference_length_mm", "reference_length_typed", "extents", "grounded", "air_region",
+                  "setup_said", "check_said", "up_axis", "scale_to_m", "unit", "unit_fixed", "unit_fixed_reason",
+                  "regions", "openings_reason", "check_mode", "bodies", "clean_summary", "parts_summary",
+                  "joints_summary", "parts_apart", "joined_by_rule", "gap_summary", "fea_mesh_as", "fea_mesh_as_picked",
+                  "mesh_as_summary", "fea_mix_summary", "fea_shell_thickness_mm", "close_leaks_mm", "leaks_summary",
+                  "repair_goal", "repair_auto_accept", "amend"]
+
+
+def drawn_bodies():
+    """The confirmation ports' own form inputs (as rust/tools/check_confirm.sh draws them), as JSON text."""
+    out = []
+    for path, fn in (("rust/confirm-scale-rs/inputs.jsonl", "confirmed_unit_form"),
+                     ("rust/confirmation-words-rs/inputs.jsonl", "confirmation_message_data")):
+        for line in open(path):
+            d = json.loads(line)
+            if d.get("fn") == fn and d.get("args") and isinstance(d["args"][0], dict):
+                text = json.dumps(d["args"][0])
+                if "$" not in text:
+                    out.append(text)
+    return out
+
+
+def confirm_cases():
+    cases = []
+    for name in CONFIRM_FIELDS:
+        for v in confirm_values(name):
+            cases.append("{" + f'"{name}": {v}' + "}")
+    for _ in range(600):
+        names = CR.sample(CONFIRM_FIELDS, CR.randint(0, 8))
+        cases.append("{" + ", ".join(f'"{n}": {CR.choice(confirm_values(n))}' for n in names) + "}")
+    bodies = drawn_bodies()
+    for b in CR.sample(bodies, min(len(bodies), 400)):
+        cases.append(b)
+        d = json.loads(b)
+        for n in CR.sample(CONFIRM_FIELDS, CR.randint(1, 3)):
+            d[n] = "__V__" + n
+        t = json.dumps(d)
+        for n in CONFIRM_FIELDS:
+            t = t.replace(f'"__V__{n}"', CR.choice(confirm_values(n)))
+        cases.append(t)
+    cases += JSON_OTHERS + ["", "{}", "[]", '"x"', "null", "{bad", '{"openings": [1], "flow": "x"}']
+    out = [(c, "application/json") for c in cases]
+    for ct in CONTENT_TYPES:
+        out.append(('{"flow": "internal"}', ct))
+        out.append(("", ct))
+    return out
+
+
 def path_for(route, i="1"):
     return ROUTES[route].replace("{u}", U).replace("{j}", "job-1").replace("{i}", i)
 
@@ -606,7 +801,7 @@ async def main(dest):
             await judge(route, path_for(route, raw), "x=1&n=2", None, "")
     # the builds' text queries, around each one's max_length (counted in code points)
     for route, name, cap in (("GET /api/v1/parts/{sid}/builds/{n}/histogram", "measure", 64),
-                             ("GET /api/v1/parts/{sid}/builds/{n}/details", "vs", 200),
+                             ("GET /api/v1/parts/{sid}/builds/{n}/details", "vs", 4000),
                              ("GET /api/v1/parts/{sid}/builds/{n}/quality", "metric", 64)):
         for q in query_cases([], [], [name]):
             await judge(route, path_for(route), q, None, "")
@@ -627,6 +822,13 @@ async def main(dest):
                                  (f'{{"{name}":"x"}}', "application/json"), ("", None), ("null", "application/json"),
                                  ("[1]", "application/json"), ("{}", "application/json")):
                     await judge(route, path_for(route).replace(U, bad_id), "", ct, body)
+    for body, ct in confirm_cases():
+        await judge(CONFIRM, path_for(CONFIRM), "", ct, body)
+    for bad_id in ("nope", U[:-1], U.upper(), "{" + U + "}", "%20" + U):
+        for body, ct in (('{"flow": 5}', "application/json"), ("{bad", "application/json"), ('{"flow": "internal"}',
+                         "application/json"), ("", None), ("null", "application/json"), ('{"openings": [{}]}',
+                         "application/json")):
+            await judge(CONFIRM, path_for(CONFIRM).replace(U, bad_id), "", ct, body)
     run = "POST /api/v1/simulation/{job_id}/review/run"
     for bad_id in (U, "nope", U[:-1], U.upper(), U.replace("-", ""), "{" + U + "}", "urn:uuid:" + U, "%20" + U):
         for body, ct in (("", None), ("{bad", "application/json"), ('{"a":1}', "application/json"), ("x", "text/plain")):

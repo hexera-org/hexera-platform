@@ -28,13 +28,18 @@
 # are no unit, a unit, an ok, a unit left to us, a go, a flow, or owed no answer. The same message
 # is then asked of the Python API alone and of the Rust front door, the session, the jobs, the store and the decision
 # cache written again between the two. Compared: status and body; the session's messages and whether it was updated;
-# every object under the session's store prefix; the provider requests both sides made (method, path, the headers that
-# matter, the body); the decision-cache records written (stored_at left out); the inference telemetry (timings left
+# every object under the session's store prefix; what was pushed on the part's channel; the provider requests both sides
+# made (method, path, the headers that matter, the body); the decision-cache records written (stored_at left out); the inference telemetry (timings left
 # out); the net rate-limit count. A message Rust leaves to Python is answered by Python on both sides: only its status
 # is compared, and it is counted apart.
-# Each round also reads the part's card first (`GET /api/v1/chat/card/{sid}`, card_press.current: on a kept part the
-# older routes' card sync, writing nothing or putting the plan's card up or taking it back): status, body and the store
-# compared when Rust answered, the status alone when Python did.
+# Most rounds (CARD_FIRST weighs them, half by default) also read the part's card first (`GET /api/v1/chat/card/{sid}`,
+# card_press.current: on a kept part the older routes' card sync, writing nothing or putting the plan's card up or taking
+# it back): status, body and the store compared when Rust answered, the status alone when Python did. The other rounds
+# leave that sync to the card the turn's answer carries (`_live_card` after the reply): the plan's card put up from the
+# request card intake_brief.build_brief makes (the session's plan, `request_txt`, and its engine, `mesh_engine`, now and
+# then; PUT_P weighs a plan awaiting Proceed beside a run; the seed's studies on the caller's parts moved away unless
+# STUDIES_AWAY=0, STUDY_P seeding one now and then), or a waiting plan card taken back; the tally says what the
+# turn's own sync did on the rounds Rust answered.
 # Both kinds of round carry, now and then (PARTS weighs it), a real parts table in the check's facts (`part_words`, or
 # inside the FEA measure; plates, blocks, hole groups, bores and flanges, now and then an odd stored value) with the parts
 # model the real producer makes of it beside it (render/part_model.model_payload; or none, cut off, without its spots,
@@ -217,6 +222,12 @@ def session_row(kind):
     row = {"purpose": "structural", "dimensionality": "3D", "input_kind": None, "messages": messages(),
            "intake_gate": None, "intake_patches": r.choice([None, [], [{"name": "Base", "type": "fixed"}]]),
            "geometry_source_id": STEP, "job_id": None,
+           # the plan (the request card's), now and then, with its engine
+           "request_txt": r.choice([None, None, None, "Static stress on the bracket, 2 mm shells", "  ",
+                                    "Mesh it for CFD around the part"]),
+           "mesh_engine": r.choice([None, "gmsh", "netgen", "snappy"]),
+           # a study of the part's, stopped, now and then (the card's sync reads them all: card_kept leaves it to Python)
+           "study": r.random() < float(e.get("STUDY_P", "0.06")),
            "user_notes": r.choice([None, [], [{"text": "2 mm near the holes", "at": 1.0}],
                                    [{"text": "keep the fillets", "at": 2.0, "faces": [{"id": "Face_3", "label": "fillet"}]}]])}
     confirmed = None
@@ -259,6 +270,15 @@ def with_run(row):
     job = r.choice(LIVE_JOBS)
     if r.random() < 0.7:
         row["job_id"] = job
+        if r.random() < float(e.get("PUT_P", "0.3")):
+            # a plan awaiting Proceed beside the run (the card's sync puts its card up unless the card in front holds it)
+            gate = dict(row["intake_gate"] or {})
+            gate["approval"] = {"status": "awaiting_confirmation", "expires_at": 4e9,
+                                "payload": r.choice([{"mesh_engine": "gmsh", "purpose": "structural"},
+                                                     {"mesh_engine": "netgen"}, {"repair_goal": "standalone"}])}
+            row["intake_gate"] = gate
+            if r.random() < 0.7:  # (the request card's plan, so the card goes up with its rows)
+                row["request_txt"] = r.choice(["Static stress on the bracket, 2 mm shells", "Shell mesh, 3 mm, for modal"])
     else:
         gate = dict(row["intake_gate"] or {})
         gate["approval"] = {**(gate.get("approval") or {}), "status": "dispatched", "job_id": job}
@@ -462,7 +482,8 @@ def store_seed(confirmed):
         put("geometry_check/scout.json", check)
     put("geometry_check/model_spec.json", r.choice([{"route": "fea", "edits": {}}, {}, [1]]), 0.08)
     put("geometry_check/parts/model.json", {"order": ["Part_1"], "points_b64": ""}, 0.04)
-    put("engineer/front_card.json", {"id": "c_3f9a1b2c4d5e", "kind": "plan", "revision": 2,
+    put("engineer/front_card.json", {"id": "c_3f9a1b2c4d5e", "kind": r.choice(["plan"] * 8 + ["study", "family"]),
+                                     "revision": 2,
                                      "state": r.choice(["waiting", "approved", "approved", "approved", "withdrawn",
                                                         "starting"]),
                                      "title": "Mesh plan", "rows": [["Size", "2 mm"]], "at": now - 30,
@@ -808,12 +829,16 @@ def cache():
 
 
 KEY = re.compile(r"\b[0-9a-f]{32}\b")
+FRESH_CARD = re.compile(r"\bc_(?!3f9a1b2c4d5e\b)[0-9a-f]{12}\b")
 
 
 def blank(text):
     """The turn keys (uuid4 hex: an Opus part's turn, which another check compares) as <key>, the times they write as
     <t>."""
     text = KEY.sub("<key>", text)
+    # a plan card put up anew by the card read (card_rule.put_up's `c_` + 12 random hex): the seeded card keeps its id
+    # (agent UU)
+    text = FRESH_CARD.sub("c_<new>", text)
     return re.sub(r'("(?:since|at|ended|requested_at|written_at|auto_rerun|withdrawn_at)": )[0-9.e+-]+', r"\1<t>", text)
 
 
@@ -830,14 +855,26 @@ def timeless(side):
     return row, objs, asked, unused, cached, tele, celery
 
 
-def ask(port, body):
+def ask(port, body, sid):
+    """(status, content type, body, what was pushed on the part's channel: the card's sync after the turn tells the
+    page of a card put up or taken back)."""
+    sub = Q.pubsub()
+    sub.subscribe(f"chat:{sid}:live")
+    sub.get_message(timeout=1.0)
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/chat/message", data=body, method="POST",
                                  headers={"Content-Type": "application/json", "X-User-Id": ME})
     try:
         res = urllib.request.urlopen(req, timeout=180)
     except urllib.error.HTTPError as err:
         res = err
-    return res.status, res.headers.get("Content-Type"), blank(res.read().decode("utf-8", "replace"))
+    answer = (res.status, res.headers.get("Content-Type"), blank(res.read().decode("utf-8", "replace")))
+    pushed, deadline = [], time.time() + 0.4
+    while time.time() < deadline:
+        m = sub.get_message(timeout=0.1)
+        if m and m.get("type") == "message":
+            pushed.append(blank(m["data"].decode("utf-8", "replace")))
+    sub.close()
+    return answer + (pushed,)
 
 
 def ask_card(port, sid):
@@ -855,11 +892,22 @@ async def apply(db, sid, row, objs, times):
     await db.execute(
         "UPDATE chat_sessions SET purpose = $2, dimensionality = $3, input_kind = $4, messages = $5::jsonb, "
         "intake_gate = $6::jsonb, intake_patches = $7::jsonb, geometry_source_id = $8, job_id = $9, user_notes = $10::jsonb, "
-        "geometry_interpretation_id = $12, updated_at = $11 WHERE id = $1", uuid.UUID(sid), row["purpose"],
+        "geometry_interpretation_id = $12, request_txt = $13, mesh_engine = $14, updated_at = $11 WHERE id = $1",
+        uuid.UUID(sid), row["purpose"],
         row["dimensionality"], row["input_kind"], json.dumps(row["messages"]), j(row["intake_gate"]),
         j(row["intake_patches"]), uuid.UUID(row["geometry_source_id"]) if row["geometry_source_id"] else None,
         uuid.UUID(row["job_id"]) if row["job_id"] else None, j(row["user_notes"]),
-        datetime.datetime.fromisoformat(SEEDED_AT), uuid.UUID(row["interpretation"]) if row.get("interpretation") else None)
+        datetime.datetime.fromisoformat(SEEDED_AT), uuid.UUID(row["interpretation"]) if row.get("interpretation") else None,
+        row.get("request_txt"), row.get("mesh_engine"))
+    stid = f"st_it{uuid.uuid5(uuid.NAMESPACE_URL, sid).hex[:12]}"
+    await db.execute("DELETE FROM study_rounds WHERE study_id = $1", stid)
+    await db.execute("DELETE FROM studies WHERE id = $1", stid)
+    if row.get("study"):
+        await db.execute("INSERT INTO studies (id, session_id, owner_id, organization_id, kind, name, status, aim, limits, "
+                         "vary, worker_mode, plan, budget_builds, used_builds, estimate, card_numbers, best, user_cells, "
+                         "ended_hook, started_at, ended_at, created_at, updated_at) VALUES ($1, $2, 'recorder-user', $3, "
+                         "'study', 'Sweep', 'stopped', 'null', '[]', '[]', 'fix', '', 40, 0, 'null', '[]', 'null', NULL, "
+                         "true, now(), now(), now(), now())", stid, uuid.UUID(sid), uuid.UUID(ORG))
     # the runs' times a whole number of minutes before now (Python and Rust each read their own now)
     for job, (started, created, attempt) in times.items():
         await db.execute("UPDATE simulation_jobs SET started_at = CASE WHEN $2::int IS NULL THEN NULL ELSE "
@@ -889,6 +937,11 @@ async def main():
     db = await asyncpg.connect(host=e.get("POSTGRES_HOST", "localhost"), port=int(e.get("POSTGRES_PORT", "5432")),
                                user=e.get("POSTGRES_USER", "meshpipeline"), password=e.get("POSTGRES_PASSWORD", ""),
                                database=e.get("POSTGRES_DB", "meshpipeline"))
+    if e.get("STUDIES_AWAY", "1") == "1":
+        # the seed's studies on two of the caller's parts would leave every card sync there to Python: they are moved to
+        # a part this check does not ask about (STUDY_P seeds a study of the part's now and then instead)
+        await db.execute("UPDATE studies SET session_id = '0a5e0000-0000-4000-8000-000000000005' WHERE session_id = ANY($1::uuid[]) "
+                         "AND id NOT LIKE 'st_it%'", [uuid.UUID(x) for x in OWN])
     # uploads Opus has no path for: a whole thermal model and a drawing
     for sid_, name, suffix in ((ECXML, "Board.ecxml", ".ecxml"), (DXF, "Plate.dxf", ".dxf")):
         await db.execute("INSERT INTO geometry_sources (id, owner_id, organization_id, original_filename, suffix_hint, "
@@ -930,23 +983,31 @@ async def main():
                  for j in LIVE_JOBS}
         body = body_of(sid, mode, row)
         queue = answers(mode)
+        card_first = r.random() < float(e.get("CARD_FIRST", "0.5"))
+        front0 = objs.get("engineer/front_card.json")
         got = []
         for port in (int(e["PY_PORT"]), int(e["RS_PORT"])):
             stamped = await apply(db, sid, row, objs, times)
             control("script", {"responses": queue})
             # the part's card read first (GET /chat/card/{sid}: card_press.current on a kept part), then the message
-            ch = len(card_lines())
-            card_answer = await asyncio.to_thread(ask_card, port, sid)
-            card_store = {k: v.decode("utf-8", "replace") for k, v in objects(f"sessions/{sid}/").items()}
-            cards[port] = (card_answer, card_store, len(card_lines()) == ch)
+            if card_first:
+                ch = len(card_lines())
+                card_answer = await asyncio.to_thread(ask_card, port, sid)
+                # (a card put up anew: its random id and the time it went up blanked, as the turn's own objects are)
+                card_answer = (card_answer[0], blank(card_answer[1]))
+                card_store = {blank(k): blank(v.decode("utf-8", "replace")) for k, v in objects(f"sessions/{sid}/").items()}
+                cards[port] = (card_answer, card_store, len(card_lines()) == ch)
+            else:
+                cards[port] = ((0, ""), {}, True)
             had = len(lines())
             c0 = counts()
-            answer = await asyncio.to_thread(ask, port, body)
+            answer = await asyncio.to_thread(ask, port, body, sid)
             await asyncio.sleep(0.2)
             got.append((answer, await left(db, sid, stamped), len(lines()) == had, counted_since(c0)))
         (pa, pl, _, pc), (ra, rl, by_rust, rc) = got
         (pca, pcs, _), (rca, rcs, card_rust) = cards[int(e["PY_PORT"])], cards[int(e["RS_PORT"])]
-        ck = f"card read: Rust answered {rca[0]}" if card_rust else f"card read: Python answered {pca[0]}"
+        ck = ("card not read first" if not card_first else
+              f"card read: Rust answered {rca[0]}" if card_rust else f"card read: Python answered {pca[0]}")
         by[ck] = by.get(ck, 0) + 1
         if (pca[0], pca[1], pcs) != (rca[0], rca[1], rcs) if card_rust else pca[0] != rca[0]:
             bad += 1
@@ -985,6 +1046,24 @@ async def main():
             if e.get("SHOW_LEFT") and not by_rust and ("said back" in cls or "note" in cls):
                 print("LEFT", rnd, kind, row["geometry_source_id"], row.get("interpretation"), row["intake_gate"],
                       sorted(objs), body[:100], "->", said[:200])
+        if not card_first and pa[0] == 200:
+            # what the card's sync after the turn did (the front card before and after, on the Python side)
+            after = pl[1].get(f"sessions/{sid}/engineer/front_card.json")
+            def card_of(raw):
+                try:
+                    got = json.loads(raw.replace("<t>", "0")) if raw else None
+                except ValueError:
+                    return None
+                return got if isinstance(got, dict) else None
+            was, now_ = card_of(front0.decode("utf-8", "replace") if front0 else None), card_of(after)
+            sync = ("put up" if now_ and now_.get("kind") == "plan" and (not was or now_.get("revision") != was.get("revision"))
+                    and now_.get("state") == "waiting" else
+                    "taken back" if now_ and was and now_.get("state") == "withdrawn" and was.get("state") != "withdrawn"
+                    else "nothing")
+            if sync == "put up":
+                sync += " with rows" if now_.get("rows") else " (no rows)"
+            sk = f"the turn's card sync: {sync}, {'Rust' if by_rust else 'Python'} answered"
+            tally[sk] = tally.get(sk, 0) + 1
         if not by_rust:
             if pa[0] != ra[0]:
                 bad += 1

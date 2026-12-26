@@ -195,6 +195,14 @@ def unit_fixing_format(suffix: str) -> IntakeFormat | None:
     return fmt if fmt is not None and fmt.fixed_unit else None
 
 
+def unit_fixing_data(suffix: str) -> tuple[str, str] | None:
+    """unit_fixing_format as plain data: (fixed_unit, fixed_unit_reason) of an upload whose converter fixes the unit of
+    its geometry, or None (rust/intake-formats-rs ports this; the format itself would cross as plain data, not as the
+    class)."""
+    fmt = unit_fixing_format(suffix)
+    return (fmt.fixed_unit, fmt.fixed_unit_reason) if fmt is not None else None
+
+
 def check_mode_of(key: str) -> str:
     """How the geometry check reads a format, by its key ("" for the generic check, also for a
     key this product does not know)."""

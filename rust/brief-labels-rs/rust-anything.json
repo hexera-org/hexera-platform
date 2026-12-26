@@ -1,0 +1,50 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/brief_labels.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "brief-labels-rs",
+  "exports": [
+    {
+      "name": "labelled",
+      "file": "src/meshpipeline/application/brief_labels.py",
+      "line": 49,
+      "params": [
+        {
+          "name": "brief",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "loose_said",
+      "file": "src/meshpipeline/application/brief_labels.py",
+      "line": 56,
+      "params": [
+        {
+          "name": "brief",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

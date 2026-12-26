@@ -12,7 +12,8 @@
 //! (card_kept.rs). Agent QQ: a waiting plan card from before it held its plan's commands takes them from the plan's
 //! record (`EC.plan_record`, `CF.with_commands`, `CR.hold_form`: card_commands.rs over cancel_restore.rs) on these
 //! three routes. Python's, decided before counting from reads only: the older routes' sync putting a plan's card up
-//! (intake_brief.build_brief) or taking one back beside any study, a draw with no geometry service configured, an
+//! where card_kept.rs leaves it to Python (a card in front it would replace, a study, a brief plan_brief.rs leaves to
+//! Python) or taking one back beside any study, a draw with no geometry service configured, an
 //! older card whose plan record only Python reads (card_commands.rs says which), and a Save of the part's own rows
 //! (the unit, the plan record, Opus asked again); after counting (the count given back) a sync, a draw or a plan record
 //! that turned Python's since it was foreseen, or a geometry service that did not answer.
@@ -187,14 +188,25 @@ async fn read(params: HashMap<String, String>, req: Request) -> Response {
 /// none when there is no such session; Err when the part is not Opus's (or its row cannot be read): Python's, whose
 /// older routes sync their plan card first; and Python's too when reading the card would write what is not written
 /// here (`card_of`).
-/// A part no Opus path owns, read before counting, when its card is read without writing (`kept_reads_only`, the clock
-/// read now and a few seconds on): the session and its owner (no Opus card: `kept_current` reads it after counting).
+/// A part no Opus path owns, read before counting, when what its card's sync does is Rust's (card_kept `foresee`, the
+/// clock read now and a few seconds on): the session and its owner (no Opus card: `kept_current` reads it after counting).
 /// (Added by agent V.)
 /// Err with why it is Python's.
 async fn kept_part(
     sid: uuid::Uuid,
     sid_text: &str,
 ) -> Result<(Session, Owner, Option<Card>), String> {
+    kept_synced_part(sid, sid_text)
+        .await
+        .map(|(session, owner, _)| (session, owner, None))
+}
+
+/// `kept_part`, with what the older routes' sync was foreseen to do (card_kept `foresee`). (Agent AJ: the card's
+/// Proceed on such a part takes it only when the sync writes nothing, `kept_press_part`.)
+async fn kept_synced_part(
+    sid: uuid::Uuid,
+    sid_text: &str,
+) -> Result<(Session, Owner, card_kept::Sync), String> {
     if !CARD_READ_HERE {
         return Err("the card is not read here".into());
     }
@@ -206,11 +218,44 @@ async fn kept_part(
         return Err("whether Opus owns the part is not read here".into());
     }
     // (the older routes' sync: nothing, or the card taken back - card_kept; putting a plan's card up is Python's)
-    card_kept::foresee(&session, sid_text, KEPT_AHEAD_S).await?;
+    let sync = card_kept::foresee(&session, sid_text, KEPT_AHEAD_S).await?;
     if dates_out(sid).await.ok_or("the dates were not read")? {
         return Err("a date the ORM cannot hold".into());
     }
-    Ok((session, owner, None))
+    Ok((session, owner, sync))
+}
+
+/// A part no Opus path owns, read before counting for the card's Proceed and its Change (card_press.rs; agent AJ):
+/// `kept_part` with the card in front as a kept card (`row_of` runs the older routes' sync first). For the Proceed
+/// (`still`) the sync must be foreseen to write nothing, so that the card `_row` leaves in front is the one read now:
+/// a card the sync would put up or take back is Python's. Err with why it is Python's.
+pub(super) async fn kept_press_part(
+    sid: uuid::Uuid,
+    sid_text: &str,
+    still: bool,
+) -> Result<(Session, Owner, Card), String> {
+    let (session, owner, sync) = kept_synced_part(sid, sid_text).await?;
+    if still && sync != card_kept::Sync::Nothing {
+        return Err(card_kept::UNSYNCED.into());
+    }
+    let front = front(sid_text).await?;
+    Ok((
+        session,
+        owner,
+        Card {
+            front,
+            part: None,
+            live: false,
+            kept: true,
+            older: false,
+            opus_after: Default::default(),
+        },
+    ))
+}
+
+/// Why `opus_part` hands over a part no Opus path owns, as card_press.rs compares it (`kept_press_part` then reads it).
+pub(super) fn not_opus(why: &str) -> bool {
+    why == NOT_OPUS
 }
 
 /// Why `opus_part` hands over a part no Opus path owns (`kept_part` then says why it is Python's).
@@ -1282,57 +1327,28 @@ pub(in crate::units) async fn user_notes_of(sid: &str) -> Result<Value, String> 
     }
 }
 
-/// Whether `card_press.current` on a part no Opus path owns (`_row`: `sync_plan`, then the card in front) reads the
-/// card without writing: every record it reads readable as Python reads it (Err otherwise), and `sync_plan` neither
-/// puts the plan's card up nor takes it back (`card_view.plan_step` over the approval, the card in front, the notes
-/// and the clock, now and `ahead` seconds on; a failure there is `sync_plan`'s own `except`: nothing written). Reads
-/// only. (Added by agent V for the kept routes' chat turn, units/message_runs/intake_turn.rs.)
-pub(super) async fn kept_reads_only(
-    session: &Session,
-    sid: &str,
-    ahead: f64,
-) -> Result<bool, String> {
-    records_read(sid).await?;
-    // `a = (getattr(session, "intake_gate", None) or {}).get("approval") or {}` (a gate that is no dict raises there)
-    let gate = &session.fields["intake_gate"];
-    let a = if !vocabulary_rs::port::truthy(gate) {
-        json!({})
-    } else if let Some(m) = stored_json::dict(gate) {
-        m.get("approval")
-            .filter(|v| vocabulary_rs::port::truthy(v))
-            .cloned()
-            .unwrap_or_else(|| json!({}))
-    } else {
-        return Ok(true);
-    };
-    let row = front(sid).await?;
-    let row = (!row.is_null()).then_some(row);
-    let notes = user_notes_of(sid).await?;
-    // (the clock enters only through a starting card's window: read now and `ahead` seconds on, when the card is read
-    // after the turn, it must write nothing at either)
-    let at = now();
-    for when in [at, at + ahead] {
-        let step =
-            match card_view_rs::port::plan_step(a.clone(), row.clone(), notes.clone(), json!(when))
-            {
-                Ok(step) => step,
-                Err(_) => continue,
-            };
-        let first = step
-            .get("$tuple")
-            .and_then(|t| t.get(0))
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
-        if !first.is_empty() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
+/// Before counting, for a turn after which the card of a part no Opus path owns is read (`card_press.current`: `_row`'s
+/// `sync_plan`, then the card in front): Ok when what the sync does then is Rust's - nothing, the card taken back, or
+/// the plan's card put up (card_kept.rs `foresee`, the clock read now and `ahead` seconds on) - every record it reads
+/// readable as Python reads it; Err with why it is Python's. Reads only. (Agent V for the kept routes' chat turn,
+/// units/message_runs/intake_turn.rs; the put up by agent AB.)
+pub(super) async fn kept_foresee(session: &Session, sid: &str, ahead: f64) -> Result<(), String> {
+    card_kept::foresee(session, sid, ahead).await.map(|_| ())
 }
 
-/// `card_press.current` on a part no Opus path owns, read after `kept_reads_only` found that `sync_plan` writes
-/// nothing: the card in front, the repair hint, what it lacks, and on a plan card the user's notes and the part's unit
+/// `card_press.current` after a turn on a part no Opus path owns: `sync_plan` (card_kept.rs `sync`: nothing, the card
+/// taken back or the plan's card put up, kept and pushed), then the card as `kept_current` reads it. Err with
+/// card_kept's `UNSYNCED` when the sync turned Python's since `kept_foresee` (nothing written).
+pub(super) async fn kept_synced(
+    session: &Session,
+    sid: &str,
+    owner: &Owner,
+) -> Result<Value, String> {
+    card_kept::sync(session, sid).await?;
+    kept_current(session, sid, owner).await
+}
+
+/// `card_press.current` on a part no Opus path owns, read once `sync_plan` has run (or found it writes nothing): the card in front, the repair hint, what it lacks, and on a plan card the user's notes and the part's unit
 /// beside its rows (`said_rows`); no live rows, no note, never changeable (those are Opus's). Null with no card.
 pub(super) async fn kept_current(
     session: &Session,

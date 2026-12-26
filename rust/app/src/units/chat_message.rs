@@ -12,16 +12,20 @@
 //!   typed has ended (`_keep_unasked_before` keeps nothing) and the map is read here as Python reads it (face_map.rs:
 //!   the check, the map it names, rust/face-map-read; face-reads-rs `dropped_data`, `refused_line`).
 //!
-//! A typed message (no faces or attachments; with or without a context) on the caller's own session, on a part Opus
-//! owns at the plan step with no run, is answered here as Python answers it (`opus_turn.rs`: the message appended under
-//! the row lock, Opus's turn queued with the context the message was sent with, the context kept beside it, the reply
-//! with Opus's brief and the card), foreseen before counting; and so is a message whose picked faces are all on the
-//! session's face map (no attachments): the faces as `face_pick.verify` keeps them (face-reads-rs `kept_on`: the map's
-//! label and signature, face-hits-rs) go with the message and with Opus's turn (opus_turn.rs `turn_with`).
+//! A typed message (with or without a context) on the caller's own session, on a part Opus owns at the plan step with
+//! no run, is answered here as Python answers it (`opus_turn.rs`: the message appended under the row lock, Opus's turn
+//! queued with the context the message was sent with, the context kept beside it, the reply with Opus's brief and the
+//! card), foreseen before counting; and so is a message whose picked faces are all on the session's face map: the faces
+//! as `face_pick.verify` keeps them (face-reads-rs `kept_on`: the map's label and signature, face-hits-rs) go with the
+//! message and with Opus's turn (opus_turn.rs `turn_with`). Either may carry attachments (the ids from
+//! `POST /api/v1/chat/attachments`): the files the session holds are kept with the message, a text file's read text on
+//! its row, and its pictures go with Opus's turn (units/chat_message_files.rs; nothing of a file is read but its text
+//! kept in the store when it was attached).
 //!
 //! Everything else goes to Python, decided before anything is counted: a body whose `attachments`, `faces` or
-//! `context` pydantic would refuse or convert (their items come first in its list), a face pick on a session in scope
-//! carrying attachments with them, whose map only Python reads, whose faces' signatures JSON cannot hold, or whose
+//! `context` pydantic would refuse or convert (their items come first in its list), attachment ids holding half of a
+//! surrogate pair, a session index only Python reads or with an entry `public` raises on, a read text holding a NUL,
+//! a face pick on a session in scope whose map only Python reads, whose faces' signatures JSON cannot hold, or whose
 //! refusal comes after a turn nobody typed ended (its reply is kept first), a body holding a key `jsonable_encoder` drops from a 422's `input` (`_sa...`), a 422 of
 //! the gzip size when the relay asks for the encoding by name (`x-relay-encoding`), and every turn (the message is
 //! appended under the row lock; Opus's turn or the intake's).
@@ -125,6 +129,28 @@ fn carried_ok(doc: &Py) -> Option<(bool, bool)> {
         Some(_) => return None,
     }
     Some((faces > 0, attachments > 0 || faces > 0))
+}
+
+/// The attachment ids a body carries as pydantic takes them (`list[str]`, judged by `carried_ok`), in the order sent;
+/// None when one holds half of a surrogate pair (not read here).
+fn attached_of(doc: &Py) -> Option<Vec<String>> {
+    let Py::Dict(pairs) = doc else {
+        return Some(Vec::new());
+    };
+    match pairs
+        .iter()
+        .find(|(n, _)| n == "attachments")
+        .map(|(_, v)| v)
+    {
+        Some(Py::List(items)) => items
+            .iter()
+            .map(|x| match x {
+                Py::Str(s) => Some(s.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => Some(Vec::new()),
+    }
 }
 
 /// The context a message carries, as `_engineer_reply` reads it.
@@ -313,7 +339,7 @@ fn picked_of(body: &[u8]) -> Option<Value> {
 /// `_keep_unasked_before`, `_picked_faces` and `accept` up to their first write: the row (`get_for_update` compares
 /// the owner alone) and whether it is in the caller's tenant scope (`get_for_owner`).
 /// `faces`: the faces picked (`picked_of`; a body whose faces are not read here never reaches this); `plain`: the
-/// words of a message that carries no faces or attachments; `context`: the context it carries.
+/// words of a message that carries no faces; `context`: the context it carries; `attachments`: the ids it carries.
 async fn peek(
     p: &Principal,
     session_id: uuid::Uuid,
@@ -321,6 +347,7 @@ async fn peek(
     plain: Option<&str>,
     with_faces: Option<&str>,
     context: Option<&Value>,
+    attachments: &[String],
 ) -> Result<Peek, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let (where_, arg) = scope("chat_sessions", p);
@@ -356,7 +383,12 @@ async fn peek(
                     Some(content)
                         if owner == p.owner_id
                             && super::opus_turn::foresee_with(
-                                p, session_id, content, context, &kept,
+                                p,
+                                session_id,
+                                content,
+                                context,
+                                &kept,
+                                attachments,
                             )
                             .await? =>
                     {
@@ -371,12 +403,14 @@ async fn peek(
     if let Some(content) = plain
         && scoped
         && owner == p.owner_id
-        && super::opus_turn::foresee(p, session_id, content, context).await?
+        && super::opus_turn::foresee_with(p, session_id, content, context, &json!([]), attachments)
+            .await?
     {
         return Ok(Peek::Opus);
     }
-    // a part no Opus path owns, meeting a run still going (agent V: units/message_runs/intake_turn.rs)
+    // a part no Opus path owns, meeting a run still going (agent V: units/message_runs/intake_turn.rs), with no files
     if let Some(content) = plain
+        && attachments.is_empty()
         && scoped
         && owner == p.owner_id
         && super::intake_turn::foresee(p, session_id, content).await?
@@ -437,12 +471,17 @@ pub async fn handle(req: Request) -> Response {
         &bytes,
     );
     // what the body carries beside its words; a value pydantic would refuse there comes first in its list: Python's
-    let (carried, context) = match py_json::loads(&bytes) {
-        Loaded::Value(doc) if held_whole(&doc) => (carried_ok(&doc), context_of(&doc, &bytes)),
-        Loaded::Value(_) => (None, Context::Python),
-        _ => (Some((false, false)), Context::None),
+    // (and the attachment ids as sent, `list[str]`: one holding half of a surrogate pair is Python's)
+    let (carried, context, attached) = match py_json::loads(&bytes) {
+        Loaded::Value(doc) if held_whole(&doc) => (
+            carried_ok(&doc),
+            context_of(&doc, &bytes),
+            attached_of(&doc),
+        ),
+        Loaded::Value(_) => (None, Context::Python, None),
+        _ => (Some((false, false)), Context::None, Some(Vec::new())),
     };
-    let (values, faces, carries) = match (checked, carried) {
+    let (values, faces) = match (checked, carried) {
         (Checked::Python, _) | (_, None) => return to_python(back(parts, bytes)).await,
         (Checked::Refused(r), Some(_)) => {
             if relay_gzip_size(&parts.headers, &r.items).await {
@@ -461,7 +500,7 @@ pub async fn handle(req: Request) -> Response {
                 }
                 return validation::refused_for_owner(back(parts, bytes), vec![item]).await;
             }
-            (v, faces, carries)
+            (v, faces)
         }
     };
     let Some(session_id) = values.uuid("session_id") else {
@@ -476,18 +515,13 @@ pub async fn handle(req: Request) -> Response {
         },
         false => None,
     };
-    let plain = (!carries && !matches!(context, Context::Python)).then_some(words.as_str());
-    // a message whose only carried things are faces: its words go with them to Opus's turn (attachments are Python's)
-    let attached = serde_json::from_slice::<Value>(&bytes)
-        .ok()
-        .and_then(|d| {
-            d.get("attachments")
-                .and_then(Value::as_array)
-                .map(|a| !a.is_empty())
-        })
-        .unwrap_or(false);
-    let with_faces = (picked.is_some() && !attached && !matches!(context, Context::Python))
-        .then_some(words.as_str());
+    let Some(attachments) = attached else {
+        return to_python(back(parts, bytes)).await;
+    };
+    // a message with no faces picked, its files with it or none; or one whose faces go with its words to Opus's turn
+    let plain = (picked.is_none() && !matches!(context, Context::Python)).then_some(words.as_str());
+    let with_faces =
+        (picked.is_some() && !matches!(context, Context::Python)).then_some(words.as_str());
     let context = match context {
         Context::Given(ctx) => Some(ctx),
         Context::None | Context::Python => None,
@@ -503,6 +537,7 @@ pub async fn handle(req: Request) -> Response {
                 plain,
                 with_faces,
                 context.as_ref(),
+                &attachments,
             )
             .await
             {
@@ -543,7 +578,7 @@ pub async fn handle(req: Request) -> Response {
             opus(
                 p,
                 session_id,
-                words,
+                (words, attachments),
                 context,
                 again,
                 (given_back, plan_count),
@@ -555,7 +590,7 @@ pub async fn handle(req: Request) -> Response {
             opus(
                 p,
                 session_id,
-                words,
+                (words, attachments),
                 context,
                 again,
                 (given_back, plan_count),
@@ -625,13 +660,13 @@ async fn picked_now(session_id: uuid::Uuid, kept: &Value) -> bool {
              Ok(Picked::Kept(now)) if now == *kept)
 }
 
-/// The turn on Opus's part (`opus_turn::turn`), run to its end even when the client goes away (Python's handler is
-/// not cancelled by a disconnect). When the reads under the row lock find the message is Python's after all, nothing
-/// was written: the count made here is given back and Python answers.
+/// The turn on Opus's part (`opus_turn::turn_with`: the words and the attachment ids as sent), run to its end even when
+/// the client goes away (Python's handler is not cancelled by a disconnect). When the reads under the row lock find the
+/// message is Python's after all, nothing was written: the count made here is given back and Python answers.
 async fn opus(
     p: Principal,
     session_id: uuid::Uuid,
-    words: String,
+    (words, attachments): (String, Vec<String>),
     context: Option<Value>,
     again: (
         axum::http::Method,
@@ -643,12 +678,16 @@ async fn opus(
     faces: Option<Value>,
 ) -> Response {
     let served = tokio::spawn(async move {
+        let ctx = context.as_ref();
         match faces {
-            None => super::opus_turn::turn(&p, session_id, &words, context.as_ref()).await,
+            None => {
+                super::opus_turn::turn_with(&p, session_id, &words, ctx, &json!([]), &attachments)
+                    .await
+            }
             // (the faces read again under the turn: a map kept since is Python's)
             Some(kept) => match picked_now(session_id, &kept).await {
                 true => {
-                    super::opus_turn::turn_with(&p, session_id, &words, context.as_ref(), &kept)
+                    super::opus_turn::turn_with(&p, session_id, &words, ctx, &kept, &attachments)
                         .await
                 }
                 false => Ok(None),

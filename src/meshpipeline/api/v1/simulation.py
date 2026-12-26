@@ -27,6 +27,8 @@ from meshpipeline.api.schemas.job import (
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.api.v1.send_back import _run_start, _send_back_words  # (moved there, text unchanged)
 from meshpipeline.application import spend_gate
+from meshpipeline.application.change_start import _amended_brief  # (moved there, text unchanged)
+from meshpipeline.application.change_told import _change_facts  # (moved there, text unchanged)
 from meshpipeline.application.job_service import JobService
 from meshpipeline.contracts import engineering_text
 from meshpipeline.contracts.failure_cause import GO_AGAIN
@@ -37,15 +39,6 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 svc = JobService()
-
-
-def _amended_brief(parent_session, mode: str, comment: str) -> str:
-    base = (parent_session.review_brief_txt or "") if parent_session else ""
-    if mode != "accept" or not (comment or "").strip():
-        return base
-    return (base + "\n\nUSER ACCEPTANCE (authoritative - the engineer who owns this "
-            "study has inspected the mesh and stated what is acceptable for it):\n"
-            + comment.strip()[:2000])
 
 
 @dataclass(frozen=True)
@@ -822,70 +815,6 @@ async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id
         from meshpipeline.application.job_service import DISPUTE_MESH_GONE
         raise HTTPException(409, DISPUTE_MESH_GONE)
     return parent
-
-
-def _change_facts(flags: list[dict], comment: str, *, session_id: str, payload: dict, started, ended,
-                  review: bool = False, engine: str = ""):
-    """VER-10: the marks tied to the upload's own faces, and what will be said about it (application/change_request):
-    (the facts, the marks). `review`: a second look (VER-11, VER-18), which starts whatever the marks tie. Reads the
-    session's face map from the object store - call it off the event loop."""
-    from meshpipeline.application import change_request as CR
-    from meshpipeline.application import face_pick
-    from meshpipeline.engines import mesh_requirements as MR
-    from meshpipeline.engines.fea_review import FEA_PURPOSE
-
-    fm, scale = face_pick.current(session_id) if session_id and flags else (None, 1.0)
-    marks = CR.resolve_marks(fm, flags, scale=scale, span_factor=polcfg.VIEWER_FLAG_SPAN_FACTOR)
-    faces = CR.faces_of(marks)
-    # VER-17: the upload's face list no longer kept - the marks cannot be tied, which is no reason to stop a
-    # change the words still ask: it goes ahead from the words, and the reply says the marks were not used
-    marks_lost = bool(flags) and fm is None
-    if review:
-        return CR.ChangeFacts(
-            kind=CR.KIND_REVIEW, words=" ".join(str(comment or "").split())[:600], faces=faces, marks=len(flags),
-            untied=[m.ordinal for m in marks if not m.tied] if not marks_lost else [],
-            spots=CR.separate_spots(marks), last_run_minutes=CR.minutes_of(started, ended),
-            marks_lost=marks_lost), marks
-    from meshpipeline.application import mark_asks as MA
-
-    # (a list of Mappings for for_flags, which only reads it)
-    asks = MA.for_flags(list(flags), comment) if flags else []
-    # marks on no face of the part start nothing: the reply asks for the spot (VER-10)
-    kind = CR.KIND_ASK if flags and not faces and not marks_lost else CR.KIND_CHANGE
-    flow = str(payload.get("purpose") or "") != FEA_PURPOSE
-    # VER-mark25: a layer or cell-shape ask this kind of mesh cannot make at a spot is said BEFORE the run; when it is
-    # all that was asked, nothing is rebuilt
-    cannot = CR.cannot_here(asks, engine=engine or str(payload.get("mesh_engine") or ""), flow=flow)
-    if kind == CR.KIND_CHANGE and CR.nothing_else_asked(flags, asks, cannot, comment):
-        kind = CR.KIND_CANNOT
-    cannot_marks = {c["mark"] for c in cannot}
-    # VER-mark1: the reply goes mark by mark only when the marks ask different things or carry words or a button of
-    # their own; one shared ask over every mark keeps the one sentence for all of them
-    own = any(isinstance(f, dict) and (f.get("note") or f.get("ask") or f.get("size_mm")) for f in flags)
-    differ = len({MA.plain(a) for a in asks if a is not None}) > 1
-    each = [{"mark": m.ordinal, "asked": MA.plain(a),
-             "where": ", ".join(CR._plain(f) for f in m.faces[:3])}
-            for m, a in zip(marks, asks, strict=False) if a is not None
-            and not (m.ordinal in cannot_marks and all(s.get("kind") in CR.BUILT_MESH_KINDS for s in MA.asks_of(a)))
-            ] if (own or differ) else []
-    whole = CR.spot_whole_face(flags, marks, asks, payload={**payload, **({"mesh_engine": engine} if engine else {})})
-    from meshpipeline.application.change_spec import asks_more_than_sizes
-    said = " ".join([str(comment or ""), *(str(f.get("note") or "") for f in flags if isinstance(f, dict))])
-    # VER-any1 / VER-any2: words the quick rules do not read go to the run's reader, which may change how the part is
-    # meshed - the reply says so, and promises nothing of the rest
-    read_by_run = kind == CR.KIND_CHANGE and (any(s.get("kind") == "words" for a in asks for s in MA.asks_of(a))
-                                              or asks_more_than_sizes(said))
-    facts = CR.ChangeFacts(each_mark=each, whole_face_only=whole, cannot=cannot,
-        kind=kind, words=" ".join(str(comment or "").split())[:600], faces=faces, marks=len(flags),
-        untied=[m.ordinal for m in marks if not m.tied] if faces else [],
-        spots=CR.separate_spots(marks), one_place=CR.one_place_words(comment),
-        flow_cannot_size_a_face=(bool(faces) and flow and bool(payload.get("mesh_engine"))
-                                 and not MR.flow_sizes_picked_faces(str(payload.get("mesh_engine")))),
-        last_run_minutes=CR.minutes_of(started, ended), marks_lost=marks_lost, read_by_run=read_by_run,
-        # PLAN-fea-36 on a change request: "finer" halves what the delivered mesh had at the marked faces (the FEA
-        # solid and shell routes); a flow mesh refines by its own levels, said by the result
-        size_change=CR.size_step(comment) if faces and not flow else "")
-    return facts, marks
 
 
 async def _rerun_base(db, parent, intake: _ParentIntake, payload: dict, *, owner_id: str,

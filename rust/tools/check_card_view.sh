@@ -42,6 +42,14 @@
 # in its slot): `card_press._row` takes the commands onto the card (`EC.plan_record`, `CF.with_commands`,
 # `CR.hold_form`) on the GET, the repair choice (the older card put back first) and the Save (a waiting plan card made
 # older, its revision now and then the one after the hold). OLDER (default 0.3) is the share of parts seeded so.
+# The older routes' plan card put up (agent UU): PLAN (default 0.3) is the share of parts seeded with a plan waiting
+# for its approval (`intake_gate.approval` awaiting, with a payload; now and then reopened, or another status) and the
+# session's columns the request card reads (request_txt, review_brief_txt, mesh_engine, requested_mesh_fidelity, domain,
+# engine_params, intake_submitted, intake_patches: drawn from rust/brief-card-rs/inputs.jsonl), mostly on an upload Opus
+# has no path for, with the card in front dropped, a plan card, or as drawn: `sync_plan` puts the plan's card up
+# (`card_rule.put_up`, its rows `brief_rows(approved_card(session))` over intake_brief.build_brief) on the GET, the
+# repair choice and the Save. A card put up anew carries a random id on each side: an id the seeded card did not hold is
+# blanked in the answers, the cards kept and the pushes. The tally says how many put-ups Rust answered itself.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -132,6 +140,11 @@ WITH = [(d["args"][0], d["args"][1], d["args"][2]) for d in
         (json.loads(line) for line in open(os.path.join(ROOT, "rust", "card-form-edit-rs", "inputs.jsonl")))
         if d.get("fn") == "with_commands" and len(d.get("args", [])) >= 3 and isinstance(d["args"][0], dict)
         and isinstance(d["args"][1], dict) and "$" not in json.dumps(d["args"])]
+# the session's columns the request card reads (intake_brief.build_brief), as rust/brief-card-rs records them
+BRIEF_COLUMNS = {"request_txt": str, "review_brief_txt": str, "mesh_engine": str, "requested_mesh_fidelity": str,
+                 "domain": str, "engine_params": dict, "intake_submitted": bool, "intake_patches": list}
+BRIEFS = [f for f in drawn("brief-card-rs/inputs.jsonl", "brief_of", 0) if isinstance(f, dict)
+          and "$" not in json.dumps(f) and isinstance(f.get("request_txt"), str)]
 SAVES = [(d["args"][0], d["args"][1], d["args"][2], d["args"][3]) for d in
          (json.loads(line) for line in open(os.path.join(ROOT, "rust", "card-form-save-rs", "inputs.jsonl")))
          if d.get("fn") == "save_step" and len(d.get("args", [])) >= 4 and isinstance(d["args"][0], dict)]
@@ -532,6 +545,27 @@ def post_save(port, sid, body, ctype):
             staged_of(canon))
 
 
+def fresh(result, seeded):
+    """A result with each card id the seeded card did not hold blanked (a card put up anew: a random id on each side)."""
+    import re
+    held = set(re.findall(rb"c_[0-9a-f]{12}", seeded or b""))
+    blank = lambda raw: raw if not isinstance(raw, bytes) else re.sub(
+        rb"c_[0-9a-f]{12}", lambda m: m.group(0) if m.group(0) in held else b"c_*", raw)
+    def walk(v):
+        if isinstance(v, bytes):
+            return blank(v)
+        if isinstance(v, (list, tuple)):
+            return type(v)(walk(x) for x in v)
+        return v
+    return walk(result)
+
+
+def put_up(kept, seeded):
+    """Whether the card kept is the older routes' plan card put up anew or changed (no form: not Opus's)."""
+    return bool(kept) and b'"kind": "plan"' in kept and b'"state": "waiting"' in kept and b'"form": null' in kept \
+        and kept != kept_of(seeded)
+
+
 def same(py, rs, window=1.0):
     """Answers the same bytes, but for the part reading's `seconds` (time since its marker as of the ask): Rust's may
     be later than Python's by the time measured between Python's ask and Rust's answer (`window`), never earlier (0.1
@@ -563,6 +597,37 @@ async def seed_rows(db):
                          "'', now(), $5)", uuid.UUID(iid), uuid.UUID(SOURCES[0]), unit, basis, uuid.UUID(ORG))
 
 
+async def seed_plan(db, sid, planned):
+    """The session's columns the request card reads: drawn with an approval waiting (`planned`), else left without a
+    requirement (none, as seeded)."""
+    if not planned:
+        await db.execute("UPDATE chat_sessions SET request_txt = NULL, review_brief_txt = NULL, mesh_engine = NULL, "
+                         "requested_mesh_fidelity = NULL, engine_params = NULL WHERE id = $1", uuid.UUID(sid))
+        return
+    f = r.choice(BRIEFS)
+    got = {k: (f.get(k) if isinstance(f.get(k), t) else None) for k, t in BRIEF_COLUMNS.items()}
+    payload = {"purpose": f.get("purpose"), "engine": f.get("mesh_engine"),
+               **({"repair_goal": r.choice(["meshing", "standalone", "off", " Standalone"])} if r.random() < 0.4 else {})}
+    approval = {"status": "awaiting_confirmation", "payload": payload}
+    pick = r.random()
+    if pick < 0.08:
+        approval["part_reopened"] = True
+    elif pick < 0.14:
+        approval["status"] = r.choice(["dispatched", "approved"])
+    elif pick < 0.18:
+        approval["payload"] = {}
+    gate = {"approval": approval}
+    j = lambda v: None if v is None else json.dumps(v)
+    await db.execute(
+        "UPDATE chat_sessions SET request_txt = $2, review_brief_txt = $3, mesh_engine = $4, requested_mesh_fidelity = $5, "
+        "domain = $6, engine_params = $7::jsonb, intake_submitted = $8, intake_patches = $9::jsonb, intake_gate = $10::jsonb, "
+        "purpose = $11, geometry_source_id = $12 WHERE id = $1", uuid.UUID(sid),
+        got["request_txt"] if r.random() < 0.9 else None, got["review_brief_txt"], got["mesh_engine"],
+        got["requested_mesh_fidelity"], got["domain"], j(got["engine_params"]), bool(got["intake_submitted"]),
+        j(got["intake_patches"]), j(gate), f.get("purpose") if isinstance(f.get("purpose"), str) else None,
+        uuid.UUID(SOURCES[-1]) if r.random() < 0.6 else (None if r.random() < 0.5 else uuid.UUID(r.choice(SOURCES))))
+
+
 async def seed(db, sid):
     now = time.time()
     s = r.choice(SESSIONS)
@@ -580,6 +645,8 @@ async def seed(db, sid):
         uuid.UUID(r.choice(JOBS)) if r.random() < 0.4 else None,
         j(r.choice(NOTES)) if r.random() < 0.6 else None,
         uuid.UUID(r.choice(UNITS)) if r.random() < 0.5 else None)
+    planned = BRIEFS and r.random() < float(os.environ.get("PLAN", "0.3"))
+    await seed_plan(db, sid, planned)
     card = moved(r.choice(CARDS), now)
     if r.random() < 0.6:  # a card waiting for its Proceed, whose repair choice the page can change
         card = {**card, "state": "waiting", **({"kind": "plan"} if r.random() < 0.5 else {})}
@@ -597,6 +664,13 @@ async def seed(db, sid):
         drop(key(sid, "record.tar.gz"))
         drop(key(sid, "midrun/slot/000000.json"))
         keep(key(sid, "front_card.json"), card if r.random() < 0.85 else None)
+        if planned and r.random() < 0.6:  # (the plan's card goes up anew, or changes the plan card in front)
+            pick = r.random()
+            if pick < 0.5:
+                drop(key(sid, "front_card.json"))
+            else:
+                put(key(sid, "front_card.json"), {**card, "kind": "plan", "form": None,
+                                                  "state": r.choice(["waiting", "waiting", "approved", "withdrawn"])})
     # the plan's one record, and the part check drawn for it (or for another record: drawn again first)
     record = r.choice(RECORDS[2:6] if r.random() < 0.5 else RECORDS)  # (mostly a record that says the analysis)
     keep(f"sessions/{sid}/geometry_check/opus_stage.json", record)
@@ -646,7 +720,7 @@ async def main():
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
     bad, asked, seen, timed, tally = 0, 0, {}, 0, {}
-    repaired, rseen, rtally, saves, stally, staged, otally = 0, {}, {}, 0, {}, {}, {}
+    repaired, rseen, rtally, saves, stally, staged, otally, ptally = 0, {}, {}, 0, {}, {}, {}, {}
     for rnd in range(int(os.environ.get("ROUNDS", "120"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 6 == 0 else [])
         for sid in sids:
@@ -672,7 +746,10 @@ async def main():
             had = lines()
             rs = await asyncio.to_thread(read_card, 18200, sid)
             window = time.time() - t0
+            py, rs = fresh(py, seeded), fresh(rs, seeded)
             who = "Rust" if lines() == had else "Python"
+            if put_up(py[1], seeded):
+                ptally[f"GET: {who} answered"] = ptally.get(f"GET: {who} answered", 0) + 1
             import re as _re
             blank = lambda raw: raw if raw is None else _re.sub(rb'"written_at": -?[0-9][0-9.e+-]*', b'"written_at": *', raw)
             took = b'"state": "withdrawn"' in (py[1] or b"") and b'"state": "withdrawn"' not in (kept_of(before[0]) or b"")
@@ -694,6 +771,11 @@ async def main():
             asked += 1
             seen[py[0]] = seen.get(py[0], 0) + 1
             ok, near = same(py, rs, window)
+            timed += near
+            if not ok:  # (the GET's answer itself; agent UU: it was overwritten by the repair's before being counted)
+                bad += 1
+                if bad < 10:
+                    print("DIFF", rnd, sid, "\n  python", py, "\n  rust  ", rs)
             if py[0] == 200:
                 body = json.loads(py[2])
                 card, reading = body.get("card"), body.get("part_reading")
@@ -722,6 +804,10 @@ async def main():
             lines = lambda: len(open(fb).read().splitlines()) if os.path.exists(fb) else 0
             had = lines()
             rs = await asyncio.to_thread(post_repair, 18200, sid, body, ctype)
+            py, rs = fresh(py, before[0]), fresh(rs, before[0])
+            if put_up(py[1], before[0]):
+                k = f"repair: {'Rust' if lines() == had else 'Python'} answered"
+                ptally[k] = ptally.get(k, 0) + 1
             if lines() == had:  # answered by Rust itself
                 k = f"Rust answered {rs[0][0]}"
                 rtally[k] = rtally.get(k, 0) + 1
@@ -751,6 +837,10 @@ async def main():
                 restore(k, raw)
             had = lines()
             rs = await asyncio.to_thread(post_save, 18200, sid, body, ctype)
+            py, rs = fresh(py, before[0]), fresh(rs, before[0])
+            if put_up(py[1], before[0]):
+                k = f"save: {'Rust' if lines() == had else 'Python'} answered"
+                ptally[k] = ptally.get(k, 0) + 1
             k = f"Rust answered {rs[0][0]}" if lines() == had else f"Python answered {py[0][0]}"
             stally[k] = stally.get(k, 0) + 1
             if b'"commands": null' in (before[0] or b"") and b'"commands": null' not in (py[1] or b""):
@@ -765,11 +855,6 @@ async def main():
                 bad += 1
                 if bad < 10:
                     print("SAVE DIFF", rnd, sid, body[:300], "\n  python", py, "\n  rust  ", rs)
-            timed += near
-            if not ok:
-                bad += 1
-                if bad < 10:
-                    print("DIFF", rnd, sid, "\n  python", py, "\n  rust  ", rs)
     await db.close()
     fb = os.environ["FALLBACKS"]
     left = [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/chat/card/" in l
@@ -781,6 +866,10 @@ async def main():
     print(f"saves asked {saves}: {stally}")
     print(f"card reads that settled the record or drew the check (GEOMETRY={os.environ['GEOMETRY']}): {staged}")
     print(f"older plan cards read (OLDER={os.environ.get('OLDER', '0.3')}): {otally}")
+    print(f"the older routes' plan card put up (PLAN={os.environ.get('PLAN', '0.3')}): {ptally}")
+    if sum(ptally.values()) >= 20 and not any("Rust" in k for k in ptally):
+        print("FAIL: no plan card was put up by Rust")  # (a regression handing every put-up to Python must not pass)
+        bad += 1
     took = sum(n for k, n in otally.items() if "commands taken: Rust" in k)
     if sum(otally.values()) >= 20 and not took:  # (a regression handing every older card to Python must not pass)
         print("FAIL: no older card's commands were taken by Rust")

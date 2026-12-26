@@ -38,7 +38,35 @@
 # headers that matter, the body; sorted, as a section's halves are asked at once), the decision-cache records written
 # (stored_at left out; wiped between the sides) and the inference telemetry (timings left out), where Rust answered (a
 # request it hands over is Python's on both sides, whose reply writer's retries depend on each process's history). The
-# check fails when NOTE rounds were asked and Rust answered none of them. The tally says how many Rust answered itself, and why it handed the rest
+# check fails when NOTE rounds were asked and Rust answered none of them.
+# A third kind of round (OWE_W weighs it, about three in ten by default) seeds a reply owed to the user's last requirement
+# or question (`plan_reply.answer_owed`) on a part no Opus path owns on the FEA route: the conversation ends on the
+# user's message kept as their chat note, the plan awaits Proceed, the plan made or not (MADE_P weighs it; a made plan's
+# card, `reply_writer.plan_card_said` over intake_brief.build_brief, names its engine - several session engines, the FEA
+# purpose with the model's reads, the ranking's fits in the gate's selection with each rule's words, reasons and
+# heads-ups, now and then fits that are no list), the reading of the notes costed, not costed, still costing or of older
+# notes, the "Your model" card fresh, stale or not kept (its read scripted as in NOTE rounds), now and then (PARTS weighs
+# it) a real parts table with the parts model render/part_model.model_payload makes of it beside it (as made, cut off,
+# another table's, no dict), the check's kept plans now and then, and the reply writer's answers scripted
+# (words, a claim the truth check names then its correction, a leak, empty, failures, look_up_mesh calls - one, two at
+# once, past the limit, an unknown tool, arguments that are no JSON); now and then words that want the part's views,
+# faces picked with the note (said as the plan puts them: mesh_lookup.at_plan_step). Often (SIZED weighs it) the check holds its own sizing, which the reply says
+# (fea_check.planned_sizes, units/sizes_said.rs): sized (its count, time and machine, with the kept plans' base size, parts
+# and finest zone), still sizing (its clock on or past, sized away), settled, or a mark whose naming worker ended or went
+# quiet, now and then on a model that shells some bodies and keeps one solid (plan_cost.mix_of). The reply, the count line after it, the
+# conversation and gate as kept and the provider requests (the writer's brief) are compared as above. The check fails
+# when OWE rounds were asked and Rust kept no reply in any of them, or made-plan OWE rounds were asked and Rust kept none
+# whose plan card named its engine. Knobs added later draw from a Random of their own (the default seeds keep their
+# rounds): VIEWS_W (about 0.15) makes the words ones that want the part's views, FACES_W (0.15) picks faces with them,
+# PICTURES_W (0.5) gives the check pictures of the part (snapshots kept in the store; a view now and then missing or
+# keyless), now and then the upload's sha256 and the owner's cached look (under geometry_index/, compared too), and
+# scripts the reviewer's answer to the look `with_part_seen` takes when one is foreseen (part_seen.look_now ->
+# after_scout: described, arguments that are no JSON, no tool call, a refusal); `seconds` in a stored look is the
+# call's own time and is blanked (a float only). STUDY_W (0.25) puts a study's delivered build in the part's ledger
+# (passed, notes, concerns or still building; now and then a newer build) with its kept 3D view (a place index drawn
+# from rust/mesh-look-rs inputs, none, not JSON, never kept), and makes the writer call look_up_mesh; the part's
+# ledger rows are compared too. The check fails when such rounds were asked and Rust kept none of their replies.
+# The tally says how many Rust answered itself, and why it handed the rest
 # to Python. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -71,7 +99,7 @@ rm -f "$FALLBACKS"
 cd "$ROOT"
 "$ROOT/.venv/bin/python" -I "$ROOT/rust/tools/fake_models.py" "$FAKE" >"$LOGS/cp-fake.log" 2>&1 & FK=$!
 "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/cp-python.log" 2>&1 & PY=$!
-RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "$ROOT/rust/app/target/debug/run_api" >"$LOGS/cp-rust.log" 2>&1 & RS=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "${RUN_API:-$ROOT/rust/app/target/debug/run_api}" >"$LOGS/cp-rust.log" 2>&1 & RS=$!
 # the database and the store go back to the seed afterwards: what this check wrote must not reach the next check
 trap 'kill $PY $RS $FK 2>/dev/null || true; rm -f "$PARTS_ENV"; "$ROOT/rust/tools/db_reset.sh" >/dev/null 2>&1 || true' EXIT
 wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
@@ -96,6 +124,8 @@ SOURCES = {"0a90e000-0000-4000-8000-000000000001": ".step", "0a90e000-0000-4000-
 JOB = "0a10b000-0000-4000-8000-000000000001"
 ORG = "0a000000-0000-4000-8000-000000000001"
 r = random.Random(int(os.environ.get("SEED", "29")))
+#: the knobs added later draw from their own Random, so the default seeds give the rounds they gave before
+r2 = random.Random(int(os.environ.get("SEED", "29")) * 7919 + 1)
 
 
 def py(v):
@@ -143,8 +173,13 @@ from meshpipeline.application.part_matches_notes import key_of, notes_of, parts_
 from meshpipeline.application.parts_poll import own_turns  # noqa: E402
 from meshpipeline.application.engineer_owner import owns_data  # noqa: E402
 import types  # noqa: E402
+import math  # noqa: E402
+import numpy as np  # noqa: E402
+from meshpipeline.render.part_model import model_payload  # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "rust", "tools"))
-from model_scenarios import js, oa_err, r_text, response, usage_r  # noqa: E402
+from model_scenarios import js, oa_err, r_call, r_stream, r_text, response, usage_r  # noqa: E402
+from meshpipeline.agents.intake.reply_note import wants_views  # noqa: E402
+import hashlib  # noqa: E402
 from meshpipeline.agents.intake import brief_spec as BSPEC  # noqa: E402
 from meshpipeline.application import model_spec as SPEC  # noqa: E402
 from meshpipeline.application.fea_check import stage_route  # noqa: E402
@@ -437,7 +472,11 @@ def a_note_case_once(sid, now, rnd):
                    cost=copy.deepcopy(r.choice(COSTS + [reading.get("cost")] if reading.get("cost") else COSTS)))
     for k in ("cost_after_sizing", "cost_pending"):
         reading.pop(k, None)
-    if cost_owed(parts_seen(check), reading, notes_of(notes, request_txt)) is None:
+    try:
+        owed = cost_owed(parts_seen(check), reading, notes_of(notes, request_txt))
+    except Exception:  # noqa: BLE001 - a drawn cost that is no dict: not a NOTE round
+        owed = None
+    if owed is None:
         return None
     ns = types.SimpleNamespace(id=sid, messages=messages, user_notes=notes)
     words = SPEC.words_of(ns)
@@ -458,6 +497,427 @@ def a_note_case_once(sid, now, rnd):
             "said": None if r.random() < 0.85 else {"key": "1" * 20, "at": 1.0}, "standard": None, "broken": False,
             "spec": spec, "mark": mark, "queue": [] if card == "fresh" else note_queue(words, facts, quote),
             "note_round": card + (" + a go before the note" if go else "")}
+
+
+#: OWE rounds: a reply owed to the user's last requirement or question (plan_reply.answer_owed), the reply writer's
+#: answers scripted (words, a claim the truth check names, a leak, empty, look_up_mesh calls, failures)
+OWE_ASKS = ASKS + ["how many elements will it have?", "what size is planned at the holes?", "is 2 mm fine for the base plate?",
+                   "make the ribs 1.5 mm", "use quads on the plates please", "thanks!", "what is planned at Face_7?",
+                   "how fine will it be at the thinnest wall?", "coarser please"]
+#: words that want the part's views (with_part_seen / part_views: Python's)
+VIEW_ASKS = ["what does the part look like?", "can you see the holes in the part?"]
+OWE_LINES = ["Got it - 2 mm on the base plate; the plan card shows it once the count is in.",
+             "The plan holds about 412,000 elements; the holes are planned finer.",
+             "That isn't placed on the part yet - a click on the faces places it.", "Thanks - nothing changes in the plan.",
+             "Le maillage suivra votre demande ✓.", "Sure.\n\nThe size is being worked out with what you typed."]
+OWE_CLAIMS = ["I've set the element size to 2 mm on the whole part.", "Done - I changed the mesh to quads.",
+              "The mesh has 1,250,000 elements."]
+OWE_LEAKS = ["Your part's input_kind is solid-body, and the plan holds it.",
+             "GEOMETRY CHECK (confirmed by the user): the part is a shell."]
+LOOKS = [{}, {"faces": ["Face_7"]}, {"kind": "hole"}, {"kind": "thin wall", "n": 2}, {"body": "Part_1"}, {"faces": ["Part_1"], "all_zones": True},
+         {"point_mm": [1, 2, 3]}, {"kind": "fillet"}, {"faces": ["Face_999"]}, {"n": "x"}, {"faces": "Face_3"},
+         {"point_mm": [12, 30]}]
+#: what the app's look at the part's pictures kept (part_seen.load), drawn from rust/part-seen-chat-rs inputs
+SEEN_LOOKS = [a["args"][0] for a in (json.loads(l) for l in open(os.path.join(ROOT, "rust/part-seen-chat-rs/inputs.jsonl")))
+              if a.get("fn") == "loaded" and a.get("args") and isinstance(a["args"][0], dict)][:100]
+PLANS = [a["args"][0] for a in (json.loads(l) for l in open(os.path.join(ROOT, "rust/plan-look-rs/inputs.jsonl")))
+         if a.get("fn") == "planned_look_at" and isinstance(a["args"][0], dict) and a["args"][0].get("zones")][:200]
+
+
+def g4(x):
+    return float(f"{x:.4g}")
+
+
+def box_mesh(lo, hi):
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    p = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
+    faces = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6),
+             (3, 0, 4), (3, 4, 7)]
+    return p, faces, [k // 2 for k in range(12)]
+
+
+def hole_mesh(c, rad, axis, h, n=12):
+    pts, tris = [], []
+    for k in range(n):
+        a = 2 * math.pi * k / n
+        u, v = rad * math.cos(a), rad * math.sin(a)
+        for z in (-h / 2, h / 2):
+            q = [0.0, 0.0, 0.0]
+            o = [i for i in range(3) if i != axis]
+            q[o[0]], q[o[1]], q[axis] = c[o[0]] + u, c[o[1]] + v, c[axis] + z
+            pts.append(tuple(q))
+    for k in range(n):
+        a, b, c2, d = 2 * k, 2 * k + 1, (2 * k + 2) % (2 * n), (2 * k + 3) % (2 * n)
+        tris += [(a, c2, b), (b, c2, d)]
+    return pts, tris
+
+
+def parts_case(rr):
+    """A parts table as cad/part_words and cad/part_features write it (plates and blocks with hole groups, bores,
+    flanges) and the parts model the real producer makes of it (render/part_model.model_payload over boxes with the
+    holes meshed through them); as rust/tools/check_intake_turn.sh makes them."""
+    nb = rr.choice([1, 1, 2, 2, 3, 4])
+    thin = rr.randrange(3)
+    xyz, tris, names, label, table, feats, inside = [], [], [], [], [], [], {}
+    cursor = [rr.uniform(-200, 200) for _ in range(3)]
+    fk = 0
+    for b in range(1, nb + 1):
+        pid = f"Part_{b}"
+        size = [rr.uniform(20, 400), rr.uniform(20, 300), rr.uniform(2, 30)]
+        ax = rr.choice([thin, thin, rr.randrange(3)])
+        size[2], size[ax] = size[ax], size[2]
+        lo = list(cursor)
+        hi = [lo[i] + size[i] for i in range(3)]
+        step = rr.randrange(3)
+        cursor[step] = hi[step] + rr.choice([0.0, 0.0, 0.5, 3.5, 50.0])
+        p, f, lab = box_mesh(lo, hi)
+        base = len(xyz)
+        xyz += p
+        for t, l in zip(f, lab):
+            tris.append(tuple(base + i for i in t))
+            label.append(len(names) + l)
+        names += [f"{pid}_Face_{j}" for j in range(1, 7)]
+        thick = min(size)
+        row = {"id": pid, "name": rr.choice(["Plate", "Bracket", "Base plate", "Flange", "Lid", "", "Body1",
+                                             f"Plate_{b}", "Br\u00fccke", "  Mounting   plate "]),
+               "size_mm": [g4(x) for x in sorted(size, reverse=True)], "diag_mm": g4(math.dist([0, 0, 0], size)),
+               "volume_mm3": g4(size[0] * size[1] * size[2]),
+               "area_mm2": g4(2 * (size[0] * size[1] + size[1] * size[2] + size[0] * size[2])),
+               "box_fill": 1.0, "faces": 6, "face_kinds": {"plane": 6}, "alike": 1}
+        if rr.random() < 0.7:
+            row["typical_wall_mm"], row["thinnest_wall_mm"] = g4(thick), g4(thick * 0.9)
+        table.append(row)
+        for _ in range(rr.choice([0, 1, 1, 2])):
+            fk += 1
+            fid = f"Feature_{fk}"
+            n = rr.choice([1, 2, 4, 4, 6, 8])
+            d = rr.choice([5.5, 6.6, 8.0, 11.0, 17.0])
+            centre = [(lo[i] + hi[i]) / 2 for i in range(3)]
+            rad = min(x for i, x in enumerate(size) if i != ax) * rr.uniform(0.15, 0.4)
+            for k in range(n):
+                a = 2 * math.pi * k / n
+                o = [i for i in range(3) if i != ax]
+                c = list(centre)
+                c[o[0]] += rad * math.cos(a)
+                c[o[1]] += rad * math.sin(a)
+                hp, ht = hole_mesh(c, d / 2, ax, size[ax])
+                base = len(xyz)
+                xyz += hp
+                for t in ht:
+                    tris.append(tuple(base + i for i in t))
+                    label.append(len(names))
+                names.append(f"{fid}_Face_{k + 1}")
+            kind = rr.choice(["hole group", "hole group", "hole", "bore", "flange"])
+            nm = f"{n} holes, {d:g} mm across" if n > 1 else f"a hole, {d:g} mm across"
+            if kind == "flange":
+                nm = f"a flange with {n} bolt holes"
+            frow = {"id": fid, "feature": True, "kind": kind, "name": nm, "count": n, "in_part": pid, "faces": n}
+            if kind == "flange":
+                frow.update(thickness_mm=g4(thick), holes=n)
+            feats.append(frow)
+            inside[fid] = pid
+    order = [x["id"] for x in table] + [x["id"] for x in feats]
+    surface = types.SimpleNamespace(xyz=np.asarray(xyz, float), tris=np.asarray(tris, np.int64), names=names,
+                                    label=np.asarray(label, np.int64))
+    return table + feats, model_payload(surface, order, inside=inside)
+
+
+#: real parts tables and their parts models, made once (the same SEED makes the same pool)
+PARTS_POOL = [parts_case(random.Random(int(os.environ.get("SEED", "29")) * 1000 + k)) for k in range(24)]
+#: the ranking's rules as engines/fitness.RULE_WORDS names them, and some it does not
+FIT_RULES = ["ENG-1", "ENG-2", "ENG-3", "ENG-4", "ENG-12", "ENG-13", "ENG-16", "ENG-17", "ENG-99", "", None]
+FIT_REASONS = ["closest match on 14 similar parts", "  shells the plates  ", "", "Schnell \u2713", None, 0, "x" * 300]
+FIT_HEADS = ["", "  ", "\u3000slow on thin walls\u3000", "check the fillets", None, ["a"]]
+
+
+def a_selection(engine):
+    """The gate's kept selection with the ranking's recommendation (agents/intake/executor keeps it): fits for the plan's
+    engine and others, now and then none for it, or fits that are no list."""
+    fit = lambda eng: {"engine": eng, "rule": r.choice(FIT_RULES), "reason": r.choice(FIT_REASONS),
+                       "heads_up": r.choice(FIT_HEADS), "rank": 1, "score": 0.8}
+    fits = [fit(r.choice(["netgen", "bodyfit", "snappy"]))]
+    if r.random() < 0.85:
+        fits.insert(r.randrange(2), fit(engine))
+    roll = r.random()
+    if roll < 0.04:
+        fits = 5  # (ranking_reasons raises: the plain sentence)
+    elif roll < 0.07:
+        fits = {"gmsh": 1}
+    return {"engine": engine, "recommendation": {"engine": engine, "reason": "the home engine", "fits": fits}}
+
+
+def owe_answers():
+    """The reply writer's answers (the Responses API's JSON body: the route does not stream)."""
+    look = lambda args, cid="call_1": {"type": "function_call", "id": "fc_" + cid, "call_id": cid, "name": "look_up_mesh",
+                                       "arguments": json.dumps(args), "status": "completed"}
+    roll, table = r.random(), [
+        (0.25, lambda: [said(r.choice(OWE_LINES))]),
+        (0.10, lambda: [js(response([look(r.choice(LOOKS))])), said(r.choice(OWE_LINES))]),
+        (0.06, lambda: [js(response([look(r.choice(LOOKS)), look(r.choice(LOOKS), "call_2")])), said(r.choice(OWE_LINES))]),
+        (0.04, lambda: [js(response([look(r.choice(LOOKS))]))] * 5 + [said(r.choice(OWE_LINES))]),
+        (0.03, lambda: [js(response([{**look({}), "name": "send_back_change"}])), said(r.choice(OWE_LINES))]),
+        (0.03, lambda: [js(response([{**look({}), "arguments": "{not json"}])), said(r.choice(OWE_LINES))]),
+        (0.08, lambda: [said(r.choice(OWE_CLAIMS)), said(r.choice(OWE_LINES))]),
+        (0.04, lambda: [said(r.choice(OWE_CLAIMS)), said(r.choice(OWE_CLAIMS))]),
+        (0.04, lambda: [said(""), said(r.choice(OWE_LINES))]),
+        (0.03, lambda: [said(r.choice(OWE_LEAKS))]),
+        (0.03, lambda: [said(r.choice(OWE_CLAIMS)), said(r.choice(OWE_LEAKS))]),
+        (0.06, lambda: [oa_err(500, "The server had an error"), said(r.choice(OWE_LINES))]),
+        (0.05, lambda: [oa_err(500, "The server had an error")] * 4),
+        (0.03, lambda: [{"status": 200, "raw": "{not json"}] * 4),
+    ]
+    for p, make in table:
+        if roll < p:
+            return make()
+        roll -= p
+    return [said(r.choice(OWE_LINES))]
+
+
+#: the check's sizing rows (fea_check.planned_sizes' `full`): counts, times, the machine
+SIZE_ROWS = [{"elements": 412000, "minutes": 3}, {"elements": 883835, "minutes": 7, "usual_minutes": 4},
+             {"elements": 8300000, "at_least": True, "minutes": 65, "usual_minutes": 40, "cpus": 32, "standard": False},
+             {"elements": 1100000, "minutes": 95, "usual_minutes": 120}, {"elements": 24000, "minutes": 1},
+             {"elements": 0, "minutes": 2}, {"elements": "412000", "minutes": "3"}, {"minutes": 12}, {},
+             {"elements": 1049999, "at_least": 1, "minutes": 89}, {"elements": -5, "minutes": None}]
+
+
+def a_sizing(now):
+    """The check's sizing as planned_sizes reads it through the check's time box: sized (its row; the kept plans are
+    drawn beside it), still sizing (its own clock on or past, sized away from the naming task), settled as not sized,
+    or a mark whose naming worker ended or went quiet (progress.json), with the naming's marker now and then.
+    (what, the fact, the objects beside the check)"""
+    roll, objects = r.random(), {}
+    if roll < 0.5:
+        return "sized", {"sized": True, "full": copy.deepcopy(r.choice(SIZE_ROWS))}, objects
+    if roll < 0.85:
+        fact = {"sizing": True, **({"until": r.choice(["+", "-"])} if r.random() < 0.7 else {})}
+        if r.random() < 0.2:
+            fact["where"] = "vm"
+        what = "under way"
+        if r.random() < 0.6:
+            naming = r.choice([{"picked_at": now - 50, "beat_at": now - 2}, {"picked_at": now - 900, "beat_at": now - 800},
+                               {"picked_at": now - 50, "ended_at": now - 400}, {"picked_at": now - 50, "ended_at": now - 3},
+                               {"picked_at": now - 50, "beat_at": "soon"}])
+            objects["progress.json"] = {"naming": naming}
+            what = "under way, a worker's record"
+        if r.random() < 0.3:
+            objects["naming.json"] = {"session_id": "s", "purpose_text": "FEA", "requested_at": now - 60}
+        return what, fact, objects
+    return "not sized", {"sized": False, "why": r.choice(["The worker sizing the mesh stopped before it finished", ""])}, \
+        objects
+
+
+#: the look at the part's pictures (part_seen.look_now -> after_scout): the reviewer's describe_part answers
+DESCRIBED = [{"summary": "A flanged bracket with two bolt holes", "features": ["two bolt holes", " a rib ", ""],
+              "likely_use": ["static stress"], "confidence": 0.8125},
+             {"summary": "  ", "features": []}, {"summary": "Un support coudé ✓", "confidence": "0.333"},
+             {"summary": "x" * 320, "features": ["f" * 200] * 14, "likely_use": list("abcdefg"), "confidence": 7}]
+OWNER = "recorder-user"
+
+
+def cache_key(sha):
+    return f"geometry_index/{hashlib.sha256(OWNER.encode()).hexdigest()[:32]}/{sha}.understanding.v1.json"
+
+
+def pictures(sid, check, objects, messages, ask):
+    """PICTURES_W: the check holds pictures of the part (its snapshots, kept in the store) and now and then the upload's
+    sha256 and the owner's cached look; the reviewer's answer to the look scripted when one is foreseen. The check
+    and objects are changed in place; (the scripted answers, what the look does)."""
+    if r2.random() >= float(os.environ.get("PICTURES_W", "0.5")):
+        return [], ""
+    gc = f"sessions/{sid}/geometry_check/"
+    names = r2.choice([["iso", "front", "side", "top", "overview"], ["overview"], ["top", "iso"], ["side", "plan"]])
+    snaps = [{"name": n, "object_key": f"{gc}snapshots/{n}.png", "w": 640} for n in names]
+    if r2.random() < 0.1:
+        snaps[0]["object_key"] = ""
+    check["snapshots"] = snaps
+    for n in names:
+        if r2.random() < 0.9:  # (a view now and then missing from the store: one view fewer)
+            objects[f"snapshots/{n}.png"] = b"\x89PNG\r\n\x1a\n" + bytes(r2.randrange(256) for _ in range(r2.randint(8, 40)))
+    sha, roll = "", r2.random()
+    if roll < 0.6:
+        sha = f"{r2.getrandbits(128):032x}"
+        check["source"] = {"id": "0a90e000-0000-4000-8000-000000000001", "sha256": sha, "size_bytes": 1234}
+    elif roll < 0.75:  # an upload with no sha256 said: the look is taken, kept beside the check only
+        check["source"] = r2.choice([{"id": "0a90e000-0000-4000-8000-000000000001"}, {"sha256": ""}])
+    elif roll < 0.85:
+        check.pop("source", None)
+    cached = None
+    if sha and r2.random() < 0.25:
+        cached = r2.choice([{"summary": "a cached bracket", "features": ["holes"], "likely_use": [], "confidence": 0.5,
+                             "views_used": ["iso"], "from": "pictures", "version": 1, "seconds": 3.2},
+                            {"summary": "", "version": 1}, {"summary": "old", "version": 0}, {"summary": "t", "version": True}])
+        check["_cache"] = cached  # (put under the owner's index by apply, never into scout.json)
+    seen = objects.get("part_understanding.json")
+    if not wants_views(ask, messages) or (isinstance(seen, dict) and seen.get("summary")):
+        return [], "not taken"
+    if not any(s["object_key"] and s["name"] in ("iso", "front", "side", "top", "overview") for s in snaps):
+        return [], "no pictures"
+    if isinstance(check.get("source"), str):
+        return [], "no upload sha"
+    if cached and cached.get("version") == 1 and cached.get("summary"):
+        return [], "from the cache"
+    roll = r2.random()
+    if roll < 0.6:
+        answer = r_stream(response([r_call("describe_part", json.dumps(r2.choice(DESCRIBED)))]))
+        return [answer], "described"
+    if roll < 0.75:
+        return [r_stream(response([r_call("describe_part", "{not json")]))], "not JSON"
+    if roll < 0.85:
+        return [r_stream(response([r_text("It looks like a bracket.")]))], "no tool call"
+    return [oa_err(400, "bad image")], "refused"
+
+
+#: STUDY_W: the place indexes of rust/mesh-look-rs's inputs, kept in a study build's 3D view
+PLACES = [a["args"][0] for a in (json.loads(l) for l in open(os.path.join(ROOT, "rust/mesh-look-rs/inputs.jsonl")))
+          if a.get("fn") == "look" and isinstance(a["args"][0], dict) and isinstance(a["args"][0].get("faces"), dict)][:80]
+
+
+def a_study(case):
+    """STUDY_W: the part's ledger holds a study's delivered build (no job) whose kept view the reply's look_up_mesh reads
+    (build_mesh.adelivered_ref, mesh_lookup.delivered_index): its view with a place index, with none, not JSON, or never
+    kept (Python's: the read asks for a remake), now and then a newer build of a job or one still building; the
+    writer's answers then call look_up_mesh."""
+    if r2.random() >= float(os.environ.get("STUDY_W", "0.25")):
+        return
+    view = r2.choices(["index", "no index", "not JSON", "never kept"], [0.6, 0.15, 0.1, 0.15])[0]
+    case["study"] = {"status": r2.choice(["passed", "passed", "notes", "concerns", "building"]), "view": view,
+                     "index": copy.deepcopy(r2.choice(PLACES)) if PLACES else {"faces": {}},
+                     "newer": r2.choice([None, None, None, "building", "job"])}
+    if r2.random() < 0.7:
+        looks = [r2.choice(LOOKS) for _ in range(r2.randint(1, 2))]
+        call = lambda args, cid: {"type": "function_call", "id": "fc_" + cid, "call_id": cid, "name": "look_up_mesh",
+                                  "arguments": json.dumps(args), "status": "completed"}
+        writer = [js(response([call(a, f"call_{i}") for i, a in enumerate(looks)])), said(r2.choice(OWE_LINES))]
+        # (the writer's answers are the queue's last; the card's read and the look come before them)
+        n = len(case["queue"]) - len(owe_tail(case))
+        case["queue"] = case["queue"][:n] + writer
+    case["extra"] += f", study build {case['study']['status']} view {view}"
+
+
+def owe_tail(case):
+    return case.get("_owe", [])
+
+
+def a_owe_case(sid, now, rnd):
+    """An OWE round's case (a part Opus does not own), or None when none was made."""
+    for _ in range(40):
+        case = a_owe_case_once(sid, now, rnd)
+        if case is not None and not opus(case):
+            case["opus"] = False
+            a_study(case)
+            return case
+    return None
+
+
+def a_owe_case_once(sid, now, rnd):
+    s = copy.deepcopy(r.choice(SESSIONS))
+    tok = f"{rnd}-{r.randrange(10 ** 6):06d}"
+    reading = copy.deepcopy(r.choice(DONE))
+    if SECTIONS and r.random() < 0.8:
+        reading["section"] = copy.deepcopy(r.choice(SECTIONS))
+    quotes = quotes_in(reading.get("section"))
+    roll = r.random()
+    ask = (f"{r.choice(quotes)} please" if quotes and roll < 0.35 else r.choice(VIEW_ASKS) if roll < 0.4 else r.choice(OWE_ASKS))
+    if r2.random() < float(os.environ.get("VIEWS_W", "0.15")):  # words that want the part's views (with_part_seen)
+        ask = r2.choice(VIEW_ASKS + ["what kind of part is this?", "describe the part's shape"])
+    ask = f"{ask} (ref {tok}b)"
+    messages = [{"role": "user", "content": f"{r.choice(FEA_OPENERS)} (ref {tok}a)"},
+                {"role": "assistant", "content": r.choice(REPLIES)}]
+    if r.random() < 0.3:
+        messages += [{"role": "user", "content": f"it is aluminium (ref {tok}c)"}, {"role": "assistant", "content": "Thanks."}]
+    messages += [{"role": "user", "content": ask}]
+    if stage_route({}, messages) != "fea":
+        return None
+    note = {"id": "n1", "text": ask, "source": "chat", "turn": own_turns(messages), "at": "2026-12-22T10:00:00+00:00"}
+    if r.random() < 0.08:  # faces picked with the words (mesh_lookup.at_plan_step)
+        note["faces"] = r.sample(FACES, 1)
+    elif r2.random() < float(os.environ.get("FACES_W", "0.15")):
+        note["faces"] = r2.choice([r2.sample(FACES, r2.randint(1, 3)), ["Face_5"], ["Part_1"], "Face_7", [None, "F3"], [5]])
+    notes = [note]
+    if r.random() < 0.3:
+        notes.insert(0, {"id": "n0", "text": f"the bracket is steel (ref {tok}d)", "source": "console",
+                         "at": "2026-12-22T09:00:00+00:00"})
+    made_p = float(os.environ.get("MADE_P", "0.45"))
+    request_txt = r.choices([None, "", "  ", "FEA static stress on the bracket, 2 mm on the base plate",
+                             "Static stress, steel, fixed at the bolt holes"],
+                            [0.9 - made_p, 0.05, 0.05, made_p * 0.6, made_p * 0.4])[0]
+    made = bool((request_txt or "").strip())
+    mesh_engine = r.choice([None, "gmsh", "gmsh", "netgen", "bodyfit", "snappy", "cfmesh"] if made else [None, "gmsh"])
+    selection = a_selection(mesh_engine or "gmsh") if made and r.random() < 0.7 else None
+    if made and r.random() < 0.6:
+        s["purpose"] = "structural"  # (the card's FEA reads: the model's mix, kinds, sizes and first reading)
+    seen = copy.deepcopy(r.choice(SEEN))
+    model = None
+    if r.random() < float(os.environ.get("PARTS", "0.3")):
+        rows, payload = copy.deepcopy(r.choice(PARTS_POOL))
+        seen = {"table": rows, "pictures": ["parts/model.png"], "key": f"{r.getrandbits(24):06x}", "notes": ""}
+        roll = r.random()
+        model = (payload if roll < 0.75 else json.dumps(payload).encode()[:-3] if roll < 0.82
+                 else r.choice(PARTS_POOL)[1] if roll < 0.92 else r.choice([[1], "model", {}]))
+    facts = {"fea_measure": {"part_words": seen}}
+    sizing, sized_objects = None, {}
+    if r.random() < float(os.environ.get("SIZED", "0.4")):  # the check's sizing (fea_check.planned_sizes, sizes_said.rs)
+        sizing, facts["fea_plan"], sized_objects = a_sizing(now)
+    check = {"status": r.choice(["ready"] * 4 + ["done", "scouted", "pending"]) if sizing else "done",
+             "source": "sessions/x/upload/part.step", "facts": facts, **({"written_at": now - r.choice([30, 5000])}
+                                                                      if sizing else {})}
+    if sizing and check["status"] == "scouted" and r.random() < 0.4:
+        check["preview"] = "running"
+    if r.random() < 0.15:
+        check["progress"] = {"current": "Checked: 3 parts, 41 faces"}
+    table = (parts_seen(check) or {"table": []})["table"]
+    state = r.choices(["costed", "no cost", "cost pending", "older", "failed"], [0.5, 0.2, 0.05, 0.2, 0.05])[0]
+    key = key_of(notes_of(notes, request_txt), table)
+    reading.update(status="failed" if state == "failed" else "done", key=key if state != "older" else "0" * 20)
+    for k in ("cost_after_sizing", "cost_pending", "cost"):
+        reading.pop(k, None)
+    if state == "costed":
+        reading["cost"] = copy.deepcopy(r.choice(COSTS))
+    elif state == "cost pending":
+        reading["cost_pending"] = True
+    ns = types.SimpleNamespace(id=sid, messages=messages, user_notes=notes)
+    words = SPEC.words_of(ns)
+    try:
+        # (the parts model as `model_spec._facts` reads it: bytes json.loads refuses are none)
+        sfacts = SPEC.facts_of(check, model if isinstance(model, (dict, list, str)) else None)
+        skey = SPEC.key_of(words, sfacts)
+    except Exception:  # noqa: BLE001 - a check whose facts Python's own read raises on: no card is drawn for it,
+        sfacts = skey = None  # and the case still asks both servers (each meets the same raise)
+    quote = ask.rsplit(" (ref", 1)[0]
+    card = r.choices(["fresh", "stale", "none"], [0.4, 0.3, 0.3])[0] if skey is not None else "none"
+    spec = None if card == "none" else {"key": skey if card == "fresh" else "0" * 20, "read": a_read(words, sfacts, quote),
+                                          "edits": [], "asked": [], "at": 1766400000.5, "route": "fea"}
+    ids = [str(b.get("id")) for b in (sfacts or {}).get("bodies") or [] if isinstance(b, dict)]
+    if sizing == "sized" and spec is not None and len(ids) > 1 and r.random() < 0.35:
+        # a model that shells some bodies and keeps one solid (plan_cost.mix_of): the check's count is not said
+        spec["read"] = {**spec["read"], "bodies": {**{i: {"treatment": "shell"} for i in ids[1:]},
+                                                    ids[0]: {"treatment": r.choice(["solid", "solid_hex"])}}}
+        sizing = "sized, a mix"
+    mark = r.choice([None] * 6 + [{"key": skey or "2" * 20, "at": 5.0, "done": True}, {"key": "1" * 20, "at": 5.0, "done": False}])
+    objects = {}
+    if PLANS and r.random() < 0.6:
+        objects["fea_plans.json"] = {"full": copy.deepcopy(r.choice(PLANS))}
+    if PLANS and r.random() < 0.3:  # the plan with the notes, kept for this reading or an older one
+        objects["fea_plan_with_notes.json"] = {**copy.deepcopy(r.choice(PLANS)), "at": r.choice([2e9, 1.0])}
+    if SEEN_LOOKS and r.random() < 0.2:
+        objects["part_understanding.json"] = copy.deepcopy(r.choice(SEEN_LOOKS))
+    if r.random() < 0.1:
+        objects["confirmed.json"] = {"fea_mesh_as": "shell"}
+    objects.update(sized_objects)
+    look, looked = pictures(sid, check, objects, messages, ask)
+    owe = owe_answers()
+    queue = ([] if card == "fresh" else note_queue(words, sfacts, quote)) + look + owe
+    label = ("a question" if "?" in ask or ask.startswith("thanks") else "a requirement") + f", card {card}, reading {state}" + \
+        (f", sizing {sizing}" if sizing else "") + (", plan made" if made else "")
+    # (what the later knobs add is said apart from the label: the case's own fields pick the round's stage record)
+    extra = (", faces picked" if note.get("faces") else "") + (f", look {looked}" if looked else "")
+    return {"sid": sid, "session": s, "messages": messages, "notes": notes, "gate": "live", "job": False,
+            "selection": selection, "model": model,
+            "request_txt": request_txt, "mesh_engine": mesh_engine, "source": r.choice([None, list(SOURCES)[0]]),
+            "confirmed": {"fea_mesh_as": "shell"}, "check": check, "matches": reading,
+            "said": None if r.random() < 0.85 else {"key": reading["key"], "at": 1.0}, "standard": None, "broken": False,
+            "spec": spec, "mark": mark, "queue": queue, "objects": objects, "owe_round": label, "_owe": owe, "extra": extra}
 
 
 def put(k, value):
@@ -502,6 +962,8 @@ def timed(check, now):
 async def apply(db, case, now):
     sid, s = case["sid"], case["session"]
     gate = GATES(case["gate"], s, now)
+    if case.get("selection") is not None and isinstance(gate, dict):
+        gate["selection"] = case["selection"]  # (an OWE round's: the ranking's fits the plan card says why from)
     j = lambda v: None if v is None else json.dumps(v)
     await db.execute(
         "UPDATE chat_sessions SET purpose = $2, dimensionality = $3, input_kind = $4, messages = $5::jsonb, "
@@ -513,6 +975,31 @@ async def apply(db, case, now):
         json.dumps(case["messages"]), j(gate), j(s.get("intake_patches")),
         uuid.UUID(case["source"]) if case["source"] else None, uuid.UUID(JOB) if case["job"] else None,
         j(case["notes"]), case["request_txt"], case["mesh_engine"])
+    await db.execute("DELETE FROM part_builds WHERE session_id = $1", uuid.UUID(sid))
+    study_key = f"studies/st_ak_{sid[:8]}/b3/viewer_data.json"
+    for o in store.list_objects(BUCKET, prefix=f"studies/st_ak_{sid[:8]}/", recursive=True):
+        drop(o.object_name)  # (the view, and the remake's mark a side handed to Python leaves: viewer_data.asked.json)
+    if case.get("study"):
+        st = case["study"]
+        await db.execute(
+            "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, study_id, round, status, "
+            "engine, started_by, facts, checks, summary, final, created_at, updated_at) VALUES ($1, $2, 'recorder-user', $3, "
+            "3, NULL, $4, 1, $5, 'gmsh', 'opus', '{}'::jsonb, '[]'::jsonb, '', false, '2026-03-05 10:00:00+00', "
+            "'2026-03-05 10:20:00+00')", uuid.uuid5(uuid.NAMESPACE_URL, sid + "/3"), uuid.UUID(sid), uuid.UUID(ORG),
+            f"st_ak_{sid[:8]}", st["status"])
+        if st["newer"]:
+            await db.execute(
+                "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, status, engine, "
+                "started_by, facts, checks, summary, final, created_at, updated_at) VALUES ($1, $2, 'recorder-user', $3, 4, "
+                "NULL, $4, 'gmsh', 'user', '{}'::jsonb, '[]'::jsonb, '', false, '2026-03-05 11:00:00+00', "
+                "'2026-03-05 11:20:00+00')", uuid.uuid5(uuid.NAMESPACE_URL, sid + "/4"), uuid.UUID(sid), uuid.UUID(ORG),
+                "building" if st["newer"] == "building" else "passed")
+        if st["view"] == "index":
+            put(study_key, {"engine": "gmsh", "surface": {"place_index": st["index"]}})
+        elif st["view"] == "no index":
+            put(study_key, {"engine": "gmsh", "surface": {"vertices": []}})
+        elif st["view"] == "not JSON":
+            put(study_key, b"{not json")
     await db.execute("DELETE FROM organization_meshing_standards WHERE organization_id = $1", uuid.UUID(ORG))
     if case["standard"] is not None:
         text, shell, shell_set, reading, by, when = case["standard"]
@@ -523,8 +1010,14 @@ async def apply(db, case, now):
     gc = f"sessions/{sid}/geometry_check/"
     if case["confirmed"] is not None:
         put(gc + "confirmed.json", case["confirmed"])
-    if case["check"] is not None:
-        put(gc + "scout.json", timed(case["check"], now))
+    check = case["check"]
+    if isinstance(check, dict) and isinstance(check.get("source"), dict):
+        drop(cache_key(check["source"].get("sha256")))
+    if isinstance(check, dict) and "_cache" in check:
+        check = {k: v for k, v in check.items() if k != "_cache"}
+        put(cache_key(check["source"]["sha256"]), case["check"]["_cache"])
+    if check is not None:
+        put(gc + "scout.json", timed(check, now))
     if case["matches"] is not None:
         put(gc + "part_matches.json", case["matches"])
     if case["said"] is not None:
@@ -538,10 +1031,13 @@ async def apply(db, case, now):
             mark["at"] = now - mark["at"]
         put(gc + "model_spec_reading.json", mark)
     if case.get("model") is not None:
-        put(gc + "parts/model.json", case["model"])
+        put(gc + "parts/model.json", case["model"])  # (bytes as they are: a model cut off)
+    for name, value in (case.get("objects") or {}).items():
+        put(gc + name, value)
     # the plan record (main #652: its analysis decides the route Opus owns the part on), now and then
     import zlib
-    stage = random.Random(zlib.crc32(json.dumps(case, sort_keys=True, default=str).encode())).choice([
+    basis = {k: v for k, v in case.items() if k not in ("_owe", "study", "extra")}
+    stage = random.Random(zlib.crc32(json.dumps(basis, sort_keys=True, default=str).encode())).choice([
         None, None, {"analysis": "fea"}, {"analysis": "external_cfd"}, {"analysis": "internal_cfd"},
         {"analysis": "cfd"}, {"flow": "external"}, {"flow": "internal"}, {"analysis": "shell"}, {"analysis": 5}, [1]])
     if stage is not None:
@@ -645,7 +1141,7 @@ def queues():
     return out
 
 
-AFRESH = [(rb"[0-9a-f]{32}", b"<key>"), (rb"17[0-9]{8}\.[0-9]+", b"<now>"), (rb"17[0-9]{8}", b"<now>"),
+AFRESH = [(rb'"seconds": [0-9]+\.[0-9]+', b'"seconds": <s>'), (rb"(study-view-[^\"]*-b[0-9]+)-[0-9a-f]{6}", rb"\1-<id>"), (rb"[0-9a-f]{32}", b"<key>"), (rb"17[0-9]{8}\.[0-9]+", b"<now>"), (rb"17[0-9]{8}", b"<now>"),
           (rb"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(\+00:00|Z)?", b"<time>")]
 
 
@@ -656,8 +1152,9 @@ def afresh(raw):
     return raw
 
 
-async def left(db, sid):
-    """What a side leaves: the session's messages and gate, the objects under the part's folder."""
+async def left(db, sid, case=None):
+    """What a side leaves: the session's messages and gate, the objects under the part's folder (and the owner's cached
+    look at the part's pictures, when the case's upload has a sha256)."""
     try:
         canon = str(uuid.UUID(sid))
     except ValueError:
@@ -666,7 +1163,19 @@ async def left(db, sid):
                             "updated_at FROM chat_sessions WHERE id = $1", uuid.UUID(canon))
     cols = None if row is None else (afresh(row["m"].encode()), afresh((row["g"] or "").encode()),
                                      afresh((row["n"] or "").encode()), str(row["updated_at"]) != "2026-01-01 00:00:00+00:00")
-    return cols, {name: afresh(raw) for name, raw in objects(canon).items()}
+    kept = {name: afresh(raw) for name, raw in objects(canon).items()}
+    builds = await db.fetch("SELECT number, job_id::text AS job, study_id, status, engine, started_by, final FROM "
+                            "part_builds WHERE session_id = $1 ORDER BY number", uuid.UUID(canon))
+    kept["<part_builds>"] = json.dumps([dict(b) for b in builds]).encode()
+    for o in store.list_objects(BUCKET, prefix=f"studies/st_ak_{canon[:8]}/", recursive=True):
+        kept["<study> " + o.object_name.rsplit("/", 1)[-1]] = afresh(store.get_object(BUCKET, o.object_name).read())
+    check = (case or {}).get("check")
+    if isinstance(check, dict) and isinstance(check.get("source"), dict):
+        try:
+            kept["<owner's cache>"] = afresh(store.get_object(BUCKET, cache_key(check["source"].get("sha256"))).read())
+        except Exception:  # noqa: BLE001 - none kept
+            pass
+    return cols, kept
 
 
 async def main():
@@ -678,10 +1187,16 @@ async def main():
     lines = lambda: [l for l in (open(fb).read().splitlines() if os.path.exists(fb) else []) if "/check/parts" in l]
     bad, asked, statuses, rust, shapes = 0, 0, {}, {}, {}
     note_w = float(e.get("NOTE_W", "0.4"))
+    owe_w = float(e.get("OWE_W", "0.3"))
     for rnd in range(int(e.get("ROUNDS", "60"))):
         sids = OWN + ([r.choice(OTHERS)] if rnd % 5 == 0 else [])
         for sid in sids:
-            case = a_note_case(sid, time.time(), rnd) if sid in OWN and r.random() < note_w else None
+            # the other sessions (another owner's, malformed, upper-case) are asked with a plain case on OWN[0] only:
+            # the folder wiped between the two servers is the one the case names, so they never take OWE or NOTE
+            pick = r.random() if sid in OWN else None
+            case = a_owe_case(sid, time.time(), rnd) if pick is not None and pick < owe_w else None
+            case = case or (a_note_case(sid, time.time(), rnd)
+                            if pick is not None and owe_w <= pick < owe_w + note_w else None)
             case = case or a_case(sid if sid in OWN else OWN[0], time.time())
             got = []
             for port in (18100, 18200):
@@ -702,7 +1217,7 @@ async def main():
                 # (sorted: a section's halves are asked at once, in no set order, in Python as here)
                 asked_ = sorted(([q["method"], q["path"], q.get("headers"), q.get("body")] for q in log["requests"]),
                                 key=lambda q: json.dumps(q, sort_keys=True))
-                got.append((answer, await left(db, sid), ({k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
+                got.append((answer, await left(db, sid, case), ({k: q1.get(k, 0) - q0.get(k, 0) for k in set(q0) | set(q1)
                                                            if q1.get(k, 0) != q0.get(k, 0)}, sent), len(lines()) == had,
                             (asked_, log.get("unused"), decisions(), telemetry())))
             (pa, pl, pq, _, pp), (ra, rl, rq, by_rust, rp) = got
@@ -712,6 +1227,19 @@ async def main():
                 out = "a count line" if body.get("count_line") else "the count marked as said" if said_ else "nothing"
                 k = f"NOTE {case['note_round']} card ({len(pp[0])} provider requests): {out}, by {'Rust' if by_rust else 'Python'}"
                 shapes[k] = shapes.get(k, 0) + 1
+            if case.get("owe_round"):
+                body = json.loads(pa[2]) if pa[0] == 200 else {}
+                out = ("a reply" + (" and a count line" if body.get("count_line") else "")) if body.get("reply") else "no reply"
+                k = f"OWE {case['owe_round']}{case.get('extra', '')} ({len(pp[0])} provider requests): {out}, by {'Rust' if by_rust else 'Python'}"
+                shapes[k] = shapes.get(k, 0) + 1
+                if case["owe_round"].endswith("plan made"):
+                    # the plan card as the writer was told it (`the_plan_card_on_screen` in the brief sent)
+                    sent_ = json.dumps(pp[0])
+                    card_ = ("no writer asked" if not pp[0] else "engine not chosen" if "not chosen yet: the app picks it" in sent_
+                             else "its engine named" + (", why" if "why_this_engine" in sent_ else "")
+                             + (", checked" if "checked_line" in sent_ else ""))
+                    k = f"OWE made plan, card {card_}: {out}, by {'Rust' if by_rust else 'Python'}"
+                    shapes[k] = shapes.get(k, 0) + 1
             if pq[1]:
                 k = f"{'Rust' if by_rust else 'Python'} queued a reading" + \
                     ("+notes_only" if b'"notes_only": true' in pl[1].get("geometry_check/part_matches.json", b"") else "") + \
@@ -766,7 +1294,46 @@ async def main():
     note_rust = sum(v for k, v in shapes.items() if k.startswith("NOTE ") and k.endswith("by Rust"))
     note_all = sum(v for k, v in shapes.items() if k.startswith("NOTE "))
     print(f"NOTE rounds: {note_all}, answered by Rust {note_rust}")
-    return 1 if bad or (note_all and not note_rust) else 0
+    owe_rust = sum(v for k, v in shapes.items() if k.startswith("OWE ") and k.endswith("by Rust"))
+    owe_all = sum(v for k, v in shapes.items() if k.startswith("OWE "))
+    owe_said = sum(v for k, v in shapes.items() if k.startswith("OWE ") and k.endswith("by Rust") and ": a reply" in k)
+    print(f"OWE rounds: {owe_all}, answered by Rust {owe_rust} ({owe_said} with the reply kept)")
+    sized_all = sum(v for k, v in shapes.items() if k.startswith("OWE ") and ", sizing " in k)
+    sized_rust = {}
+    for k, v in shapes.items():
+        if k.startswith("OWE ") and ", sizing " in k and k.endswith("by Rust") and ": a reply" in k:
+            what = k.split(", sizing ", 1)[1].split(", plan made")[0].split(", faces")[0].split(", look")[0].split(", study")[0].split(" (")[0]
+            sized_rust[what] = sized_rust.get(what, 0) + v
+    print(f"OWE rounds with the check's sizing: {sized_all}, answered by Rust with the reply kept: {sized_rust}")
+    made_all = sum(v for k, v in shapes.items() if k.startswith("OWE made plan"))
+    made_named = sum(v for k, v in shapes.items() if k.startswith("OWE made plan, card its engine named")
+                     and k.endswith("by Rust") and ": a reply" in k)
+    print(f"OWE made-plan rounds: {made_all}, answered by Rust with the card's engine named and the reply kept {made_named}")
+    faces_all = sum(v for k, v in shapes.items() if k.startswith("OWE ") and ", faces picked" in k)
+    faces_rust = sum(v for k, v in shapes.items() if k.startswith("OWE ") and ", faces picked" in k
+                     and k.endswith("by Rust") and ": a reply" in k)
+    print(f"OWE rounds with faces picked: {faces_all}, answered by Rust with the reply kept {faces_rust}")
+    looks, looks_rust = {}, {}
+    for k, v in shapes.items():
+        if k.startswith("OWE ") and ", look " in k:
+            what = k.split(", look ", 1)[1].split(" (")[0].split(",")[0]
+            looks[what] = looks.get(what, 0) + v
+            if k.endswith("by Rust") and ": a reply" in k:
+                looks_rust[what] = looks_rust.get(what, 0) + v
+    print(f"OWE rounds with the part's pictures: {looks}, answered by Rust with the reply kept: {looks_rust}")
+    studies, studies_rust = {}, {}
+    for k, v in shapes.items():
+        if k.startswith("OWE ") and ", study build " in k:
+            what = k.split(", study build ", 1)[1].split(" (")[0]
+            studies[what] = studies.get(what, 0) + v
+            if k.endswith("by Rust") and ": a reply" in k:
+                studies_rust[what] = studies_rust.get(what, 0) + v
+    print(f"OWE rounds with a study's delivered build: {studies}, answered by Rust with the reply kept: {studies_rust}")
+    index_all = sum(v for k, v in studies.items() if k.endswith("view index") and not k.startswith("building"))
+    index_rust = sum(v for k, v in studies_rust.items() if k.endswith("view index") and not k.startswith("building"))
+    return 1 if bad or (note_all and not note_rust) or (owe_all and not owe_said) or (made_all and not made_named) \
+        or (sized_all and not sized_rust.get("sized")) or (faces_all and not faces_rust) \
+        or (looks.get("described") and not looks_rust.get("described")) or (index_all and not index_rust) else 0
 
 
 sys.exit(asyncio.run(main()))

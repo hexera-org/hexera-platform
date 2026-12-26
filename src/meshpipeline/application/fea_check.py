@@ -668,59 +668,21 @@ def planned_sizes(session_id: str, facts: dict | None = None) -> dict:
     the estimate as a number and the plan's element order (`planned`, `element_order`: the plan card's, NOTE-xx);
     `step`: the one step "finer" / "coarser" with no number takes (PLAN-fea-36). Nothing estimated here. When none is
     held, `known` is False and `why` says in one sentence what is not known yet and when it will be. Never raises."""
-    from meshpipeline.engines.fea_part_sizes import SCALES
-    out: dict = {"known": False, "step": {"finer": SCALES["refine"], "coarser": SCALES["coarsen"]},
-                 "why": SIZES_AT_RUN}
-    try:
-        if facts is None:
-            # read as every reader reads the check (TIME-11): a sizing that will never end is not "still sizing"
-            from meshpipeline.application import geometry_progress as gp
-            from meshpipeline.application.geometry_check import naming_requested, read_check, time_boxed
-            stored = time_boxed(read_check(session_id), naming_requested(session_id),
-                                progress=gp.read_progress(session_id) or {})
-            facts = (stored or {}).get("facts") or {}
-        got = (facts or {}).get(PLAN_FACT_KEY)
-        if not isinstance(got, dict) or not got.get("sized"):
-            if isinstance(got, dict) and got.get("sizing"):
-                out["why"] = SIZES_BEING_PLANNED
-            return out
+    from meshpipeline.application.sizes_said import planned_sizes_of
+
+    def boxed():
+        from meshpipeline.application import geometry_check as gc
+        from meshpipeline.application import geometry_progress as gp
+        from meshpipeline.application.size_reads import boxed_facts
+        return boxed_facts(lambda: gc.read_check(session_id), lambda: gc.naming_requested(session_id),
+                           lambda: gp.read_progress(session_id) or {}, None)
+
+    def mix():
         from meshpipeline.application.plan_cost import mix_of
-        if mix_of(session_id) is not None:
-            # NOTE-57: the stage sized every body as a solid (panels.step: "at least 8.3 million elements, about 65
-            # minutes, down to about 1 mm at the thin walls") - never said for a model of shells and a solid; its
-            # count is the reading's cost (application/plan_cost.mix_side)
-            out["why"] = SIZES_FOR_THE_MIX
-            return out
-        full = got.get(PLAN_FULL)
-        row: dict = full if isinstance(full, dict) else {}
-        plan = _kept_plans(session_id).get(PLAN_FULL)
-        plan = plan if isinstance(plan, dict) else {}
-        n = int(row.get("elements") or 0)
-        if n:
-            out["elements"] = _elements_words(n, bool(row.get("at_least")))
-            out["planned"] = n                 # NOTE-xx: the number itself, for the plan card (intake_brief.mesh_plan_of)
-        order = (plan.get("element") or {}).get("order") if isinstance(plan.get("element"), dict) else None
-        if order:
-            out["element_order"] = int(order)
-        t = _time_words(row.get("minutes"), row.get("usual_minutes"))
-        if t:
-            out["time"] = t
-        if plan.get("base_size_m"):
-            out["coarsest_mm"] = _g(float(plan["base_size_m"]) * 1e3)
-        zones = [z for z in plan.get("zones") or [] if isinstance(z, dict) and z.get("size_m")]
-        parts = sorted(_g(float(z["size_m"]) * 1e3) for z in zones if z.get("kind") == "part")
-        if len(parts) > 1:
-            out["parts_mm"] = [parts[0], parts[-1]]
-        fine = min((z for z in zones if z.get("kind") != "part"), key=lambda z: float(z["size_m"]), default=None)
-        if fine is not None:
-            out["finest_mm"] = _g(float(fine["size_m"]) * 1e3)
-            out["finest_where"] = _ZONE_WORDS.get(str(fine.get("kind") or ""), f"the {fine.get('kind')}s")
-        if any(k in out for k in ("elements", "coarsest_mm")):
-            out.update(known=True, before_requirements=True)
-            out.pop("why", None)
-    except Exception:  # noqa: BLE001 - not known: said as not known yet, never a made-up number
-        return {"known": False, "step": out["step"], "why": SIZES_AT_RUN}
-    return out
+        return mix_of(session_id)
+
+    # (the reads in planned_sizes' order, each made where it read them; the clock read by the time box itself)
+    return planned_sizes_of(boxed() if facts is None else facts, mix, lambda: _kept_plans(session_id))
 
 
 def assembly_view(facts: dict | None, *, opus: bool = False) -> dict | None:

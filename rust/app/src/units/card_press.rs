@@ -1,5 +1,9 @@
 //! `POST /api/v1/chat/card/{session_id}/approve` (api/v1/chat_card.approve_card, application/card_press.press) and
-//! `POST /api/v1/chat/card/{session_id}/change` (chat_card.change_card, card_press.change_again), on a part Opus owns.
+//! `POST /api/v1/chat/card/{session_id}/change` (chat_card.change_card, card_press.change_again), on a part Opus owns,
+//! and (agent AJ) on a part no Opus path owns: there the card is the older routes' (`_row`: their sync, which the press
+//! takes only when it writes nothing; no `_note`, no `_unread`), only a change card's start is made here (press_change.rs
+//! -> press_kept.rs: the kept change run or second look as a child job), every other kind's start is Python's, and the
+//! Change answers `NO_CARD` with the card as it is (`change_again`: `_opus` is false).
 //!
 //! The press: what it answers without starting anything is answered here - the card it names lacks something or
 //! carries a note the page did not show (refused before its claim), an older card or none (refused by the claim), a
@@ -31,6 +35,8 @@ use sqlx::Row;
 mod press_change;
 #[path = "press_family.rs"]
 mod press_family;
+#[path = "press_kept.rs"]
+mod press_kept;
 #[path = "press_start.rs"]
 mod press_start;
 #[path = "press_study.rs"]
@@ -147,8 +153,20 @@ async fn took<T>(
         return Err(to_python(req).await);
     }
     let sid_text = sid.hyphenated().to_string();
-    let Ok(part) = opus_part(sid, &sid_text).await else {
-        return Err(to_python(req).await);
+    let part = match opus_part(sid, &sid_text).await {
+        Ok(part) => part,
+        // (a part no Opus path owns: its card as the GET reads it - for the press, only when the older routes' sync
+        // writes nothing first; agent AJ)
+        Err(why) if super::not_opus(&why) => {
+            match super::kept_press_part(sid, &sid_text, plan_dep).await {
+                Ok(part) => Some(part),
+                Err(why) => {
+                    eprintln!("card press: left to Python - session={sid_text}: {why}");
+                    return Err(to_python(req).await);
+                }
+            }
+        }
+        Err(_) => return Err(to_python(req).await),
     };
     Ok(Took {
         sid,
@@ -313,7 +331,8 @@ async fn foresee(
     }
     let (got, row, keep) = claim_of(row.unwrap_or(Value::Null), asked)?;
     if keep {
-        if !matches!(unread(sid, &row).await, Ok("")) {
+        // (`_unread` is read on Opus's part only)
+        if !card.kept && !matches!(unread(sid, &row).await, Ok("")) {
             return Ok(true);
         }
         // (a plan card's run, a version, a study's first round, a family's round and a change card's start are made
@@ -328,7 +347,7 @@ async fn foresee(
         };
         let pool = crate::db::pool().ok_or("database settings unreadable")?;
         let mut conn = pool.acquire().await.map_err(|e| e.to_string())?;
-        return start_foreseen(sid, &row, session, &mut conn, p.as_ref()).await;
+        return start_foreseen(sid, &row, session, &mut conn, p.as_ref(), card.kept).await;
     }
     if got == card_rules_rs::port::AGAIN {
         return Ok(again_answer(row)?.is_some());
@@ -339,14 +358,19 @@ async fn foresee(
 /// Whether the start of the claimed card (`_STARTS[kind]`) is made here, read only: a plan's run (press_start.rs), a
 /// version (press_version.rs), a study's first round (press_study.rs), a family's round (press_family.rs) and a change
 /// card's start (press_change.rs: Opus asked, or the press refused; `p` the caller, for the run's tenant scope); every
-/// other kind is Python's.
+/// other kind is Python's. On a part no Opus path owns (`kept`) only a change card's start is made here (press_change.rs
+/// and press_kept.rs: the kept change run or second look).
 async fn start_foreseen(
     sid: &str,
     row: &Value,
     session: &Session,
     conn: &mut sqlx::PgConnection,
     p: Option<&auth::Principal>,
+    kept: bool,
 ) -> Result<bool, String> {
+    if kept && row.get("kind").and_then(Value::as_str) != Some("change") {
+        return Ok(false);
+    }
     match row.get("kind").and_then(Value::as_str) {
         Some("change") => press_change::foreseen(sid, row, session, p).await,
         Some("version") => press_version::foreseen(sid, row, session, conn).await,
@@ -431,7 +455,8 @@ async fn before_claim(
     if vocabulary_rs::port::truthy(&lacks) {
         return Ok(Some(lacks));
     }
-    if asked.noted {
+    // (`_note` is read on Opus's part only)
+    if asked.noted || card.kept {
         return Ok(None);
     }
     let note = note_of(sid, row).await?;
@@ -531,6 +556,8 @@ async fn pressed(
     let row = match row_of(session, sid_text, card).await {
         // (an older card met here after `foresee` read none: its commands are Python's to take, nothing written yet)
         Err(e) if e == super::card_commands::UNREAD => return Ok(None),
+        // (a part no Opus path owns whose older routes' sync turned Python's since it was foreseen: nothing written)
+        Err(e) if card.kept && super::python_now(&e) => return Ok(None),
         got => got?,
     };
     let row = (!row.is_null()).then_some(row);
@@ -552,11 +579,16 @@ async fn pressed(
     let mut held_back = Ok("");
     let mut starts = false;
     if keeps {
-        held_back = unread(sid_text, &row).await;
+        // (`_unread` is read on Opus's part only)
+        held_back = if card.kept {
+            Ok("")
+        } else {
+            unread(sid_text, &row).await
+        };
         if matches!(held_back, Ok("")) {
             // a start: the plan card's run is started here (as foreseen), every other one is Python's
             // (read in this transaction; anything it cannot read is Python's, nothing written)
-            starts = start_foreseen(sid_text, &row, session, &mut tx, Some(p))
+            starts = start_foreseen(sid_text, &row, session, &mut tx, Some(p), card.kept)
                 .await
                 .unwrap_or(false);
             if !starts {
@@ -691,6 +723,7 @@ async fn change_card(params: HashMap<String, String>, req: Request) -> Response 
         Err(res) => return res,
     };
     if let Some((session, _, card)) = &t.part
+        && !card.kept
         && let Err(why) = change_here(&t.sid_text, &t.asked, session, card)
     {
         eprintln!(
@@ -703,6 +736,26 @@ async fn change_card(params: HashMap<String, String>, req: Request) -> Response 
         Ok(got) => got,
         Err(res) => return res,
     };
+    if card.kept {
+        // `change_again` on a part no Opus path owns (agent AJ): `_opus` is false, so nothing changes - the card as it
+        // is now (`current`: the older routes' sync, then the card) with `NO_CARD`; a sync Python's since it was
+        // foreseen hands the request over, the count given back
+        return match card_now(t.sid, &t.sid_text).await {
+            Ok(card) => answered(Ok((
+                StatusCode::CONFLICT,
+                json!({ "detail": { "message": card_view_rs::port::NO_CARD, "card": card } }),
+            ))),
+            Err(e) if super::python_now(&e) => {
+                eprintln!(
+                    "card change: left to Python - session={}: {e} (after counting)",
+                    t.sid_text
+                );
+                given_back.give_back().await;
+                to_python(t.again.request()).await
+            }
+            Err(e) => python_api::server_error("card_press", e),
+        };
+    }
     match changed(t.sid, &t.sid_text, &t.asked, &p, &card).await {
         Ok(Some(answer)) => answered(Ok(answer)),
         Ok(None) => {

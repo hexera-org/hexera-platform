@@ -1,11 +1,19 @@
 {
   "unit": "src/meshpipeline/application/change_request.py",
-  "files": 3,
-  "fingerprint": "6fb7e44617262139",
+  "files": 11,
+  "fingerprint": "13f53ef34e1d8072",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
-    "src/meshpipeline/application/change_request.py": "bc4b2e56d7fa724fc3403f14dee85636f5279555f43c6b71dad0b516e22eea06"
+    "src/meshpipeline/application/change_request.py": "b87258d1729d4bfa9008f1537d6cd5e93e776e0bc85788835639b62a6c4a5858",
+    "src/meshpipeline/application/change_start.py": "b8567029f3d1717843e5171fb47204c91cb0ae5de9605fbae1b714f3b9a538bd",
+    "src/meshpipeline/application/change_told.py": "aad6e995c1e4624c23c948564d6e5c1e151665bcdb199f7485b311a5a246bdd8",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b",
+    "src/meshpipeline/settings/inventory.py": "5b97316c25d2388ef962317f5bc2a5af3800d85f10ef28ec341f83b5527e027f",
+    "src/meshpipeline/settings/modes.py": "5d895bc8122dfa536157fbe24f581e55c1575e317e22509fb17990b2d53ea5b9",
+    "src/meshpipeline/settings/observability.py": "3520c694facbf244cc01e1aa6a78146d4a6065b6fb9e92a0b122fa6a3b90da35",
+    "src/meshpipeline/settings/policy.py": "d6df011445f01058c5ba6c5320697d23d620dce11af82f27b1c28ba24c7c786d"
   },
   "closure": 2,
   "loosened": {
@@ -27,14 +35,14 @@
   "cases": 321,
   "cases_hash": "410a14a643c7ee50",
   "coverage": {
-    "lines": 515,
-    "reached": 106,
+    "lines": 278,
+    "reached": 61,
     "files": [
       {
         "file": "src/meshpipeline/application/change_request.py",
-        "lines": 515,
-        "reached": 106,
-        "missed": "69, 78, 80-81, 96-103, 108, 123, 127-131, 137-143, 148, 150, 152-169, 180, 182-188, 190-200, 203-215, 225-251, 261, 263-275, 280-287, 293-303, 311, 313-314, 340-343, 355-356, 358-366, 373, 375-378, 384, 386-393, 401-402, 404-406, 408-420, 429, 431-435, 442, 444-447, 449, 456, 458-465, 472, 474-483, 492, 494-501, 507, 513, 518-522, 568, 574-575, 578-584, 587-589, 591-592, 594, 596, 601-602, 604-608, 610-613, 615-621, 624-625, 627-628, 631-632, 636-638, 640-642, 644-647, 649-655, 657-658, 660-665, 669-670, 682-697, 702-703, 705-709, 711-717, 719-725, 727-729, 731-738, 740-745, 750-753, 760-774, 778-780, 785-786, 788-795, 800-804, 806, 808-809, 811-816, 822-826"
+        "lines": 278,
+        "reached": 61,
+        "missed": "99, 101-102, 115-122, 127, 142, 146-150, 156-162, 167, 169, 171-188, 199, 201-207, 209-219, 222-234, 244-270, 280, 282-294, 299-306, 312-322, 350, 352, 360-361, 363-365, 367-379, 388, 390, 397, 399-402, 404, 411, 413-420, 427, 429-438, 447, 449-456, 462, 468, 473-477, 493-508"
       }
     ]
   },
@@ -45,7 +53,15 @@
   "sources": true,
   "ran": [
     "src/meshpipeline/__init__.py",
-    "src/meshpipeline/application/__init__.py"
+    "src/meshpipeline/application/__init__.py",
+    "src/meshpipeline/application/change_start.py",
+    "src/meshpipeline/application/change_told.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/env.py",
+    "src/meshpipeline/settings/inventory.py",
+    "src/meshpipeline/settings/modes.py",
+    "src/meshpipeline/settings/observability.py",
+    "src/meshpipeline/settings/policy.py"
   ],
   "runtime": {
     "program": "python3",

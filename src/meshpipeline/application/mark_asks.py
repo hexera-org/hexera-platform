@@ -412,5 +412,12 @@ def plain(ask: Mapping | MarkAsk | None) -> str:
     return "a closer look"
 
 
+def for_flags_data(flags: list, comment: Any) -> list:
+    """for_flags(flags, comment) as plain data: each mark's ask as its as_dict() (its further asks in `also`), None
+    where nothing is asked there."""
+    return [a.as_dict() if a is not None else None for a in for_flags(flags, comment)]
+
+
 __all__ = ["BUTTONS", "KINDS", "METRICS", "MORE_LAYERS", "STEP", "STEP_BIT", "STEP_MUCH", "THINNER_FIRST", "MarkAsk",
-           "asks_of", "for_flags", "plain", "plainly_doubt", "read"]
+           "asks_of", "for_flags", "for_flags_data", "plain", "plainly_doubt", "read", "uses_shared",
+           "without_cell_words"]

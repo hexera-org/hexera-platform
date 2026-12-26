@@ -5,12 +5,13 @@
 //! nothing sent and nothing written; on a run whose conversation is kept, on a part Opus owns, the send-back to Opus
 //! with words and with marks a kept face map ties or none, on the caller's own conversation or a colleague's
 //! (message_runs/send_back.rs), and words holding a NUL there (Python's 500, nothing written); on a part no Opus path
-//! owns (`_to_opus` answers None: kept_change.rs) the older path's outcomes that need no model call: the "good enough"
-//! box's second look put on the part's card, and the 409s of a run whose conversation is gone. Everything else goes to
-//! Python, decided before anything is counted: a body pydantic would refuse or convert, the cases send_back.rs and
-//! kept_change.rs leave to Python (marks only Python ties; a kept route's rebuild: `change_reply.written`'s model call,
-//! the change or second look `asks_change` picks; a card whose reading writes first), and every read this glue does not
-//! reproduce exactly. Each hand-over is logged with its reason ("dispute: left to Python (...)").
+//! owns (`_to_opus` answers None: kept_change.rs) the older path's outcomes: the "good enough" box's second look put on
+//! the part's card, a rebuild with or without marks (the change or the second look `asks_change` picks, on the card,
+//! or a change that starts nothing - its marks on no face, or asking only what the mesh cannot make at a spot - with
+//! `change_reply.written`'s model call: units/change_reply.rs), a failed run's `_finished_parent` (its viewer read), and
+//! the 409s of a run whose conversation is gone. Everything else goes to Python, decided before anything is counted: a
+//! body pydantic would refuse or convert, the cases send_back.rs and kept_change.rs leave to Python (marks only Python
+//! ties; a card whose reading writes first), and every read this glue does not reproduce exactly. Each hand-over is logged with its reason ("dispute: left to Python (...)").
 
 use axum::body::Bytes;
 use axum::extract::Request;
@@ -45,6 +46,10 @@ struct Dispute {
     comment: String,
     /// `body.mode if body.mode in ("rebuild", "accept") else "rebuild"`
     mode: &'static str,
+    /// `body.mode` as sent ("rebuild" when absent)
+    sent_mode: String,
+    /// `polcfg.DISPUTE_MAX_FLAGS`
+    max_flags: i64,
 }
 
 fn number(v: &Value) -> Option<f64> {
@@ -181,11 +186,18 @@ fn dispute_of(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<Dispute> {
         Some("accept") => "accept",
         _ => "rebuild",
     };
+    let sent_mode = m
+        .get("mode")
+        .and_then(Value::as_str)
+        .unwrap_or("rebuild")
+        .to_owned();
     Some(Dispute {
         flags,
         dumped,
         comment,
         mode,
+        sent_mode,
+        max_flags: 20,
     })
 }
 
@@ -228,8 +240,9 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
     let (where_, arg) = scope("simulation_jobs", p);
     let row = sqlx::query(&format!(
         "SELECT simulation_jobs.status::text AS status, simulation_jobs.dispatch_payload, \
-         simulation_jobs.created_at, simulation_jobs.started_at, simulation_jobs.ended_at FROM simulation_jobs \
-         WHERE simulation_jobs.id = $2::uuid AND {where_}"
+         simulation_jobs.created_at, simulation_jobs.started_at, simulation_jobs.ended_at, {} AS dates_out \
+         FROM simulation_jobs WHERE simulation_jobs.id = $2::uuid AND {where_}",
+        crate::units::trace_policy::job_dates_out()
     ))
     .bind(&arg)
     .bind(job_id)
@@ -239,6 +252,13 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
     let Some(row) = row else {
         return Ok(Peek::NoJob);
     };
+    // (`svc.get_job` loads the row with its artifacts and upload: a date it cannot hold is Python's 500)
+    if row
+        .try_get::<bool, _>("dates_out")
+        .map_err(|e| e.to_string())?
+    {
+        return Ok(Peek::Python("a run's date the ORM cannot hold"));
+    }
     let status: String = row.try_get("status").map_err(|e| e.to_string())?;
     if !matches!(status.as_str(), "succeeded" | "failed") {
         return Ok(Peek::Unfinished(status));
@@ -271,6 +291,8 @@ async fn peek(p: &Principal, job_id: uuid::Uuid, dispute: &Dispute) -> Result<Pe
         flags: &dispute.dumped,
         comment: &dispute.comment,
         mode: dispute.mode,
+        sent_mode: &dispute.sent_mode,
+        max_flags: dispute.max_flags,
     };
     let (asked, payload_ref) = (&asked, &payload);
     let kept = |sid: uuid::Uuid, times: SendBackTimes, by_job: bool| async move {
@@ -395,13 +417,14 @@ pub async fn handle(job_id: uuid::Uuid, req: Request) -> Response {
         Err(whole) => return to_python(Request::from_parts(parts, whole)).await,
     };
     let req_back = |parts, bytes| Request::from_parts(parts, axum::body::Body::from(bytes));
-    let Some(dispute) = dispute_of(&parts.headers, &bytes) else {
+    let Some(mut dispute) = dispute_of(&parts.headers, &bytes) else {
         return to_python(req_back(parts, bytes)).await;
     };
     // `polcfg.DISPUTE_MAX_FLAGS`, read at import: a value int() refuses stops Python's start, so it is Python's
     let Ok(max_flags) = python_api::int_env("DISPUTE_MAX_FLAGS", "20") else {
         return to_python(req_back(parts, bytes)).await;
     };
+    dispute.max_flags = max_flags;
     let empty = dispute.flags == 0 && py_compat::strip(&dispute.comment).is_empty();
     let too_many = i64::try_from(dispute.flags).unwrap_or(i64::MAX) > max_flags;
     // decided before counting: what writes (or reads past this glue) is Python's

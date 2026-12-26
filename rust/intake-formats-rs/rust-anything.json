@@ -45,7 +45,7 @@
     {
       "name": "check_mode_of",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 198,
+      "line": 206,
       "params": [
         {
           "name": "key",
@@ -63,7 +63,7 @@
     {
       "name": "generic_check",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 205,
+      "line": 213,
       "params": [
         {
           "name": "suffix",
@@ -86,9 +86,27 @@
       "uses_instanceof": false
     },
     {
+      "name": "unit_fixing_data",
+      "file": "src/meshpipeline/contracts/intake_formats.py",
+      "line": 198,
+      "params": [
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "is_cad",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 232,
+      "line": 240,
       "params": [
         {
           "name": "path_or_suffix",
@@ -106,7 +124,7 @@
     {
       "name": "is_surface",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 236,
+      "line": 244,
       "params": [
         {
           "name": "path_or_suffix",
@@ -124,7 +142,7 @@
     {
       "name": "refusal_suffix",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 312,
+      "line": 320,
       "params": [
         {
           "name": "filename",
@@ -142,7 +160,7 @@
     {
       "name": "unsupported_message",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 319,
+      "line": 327,
       "params": [
         {
           "name": "suffix",
@@ -160,7 +178,7 @@
     {
       "name": "capability_payload",
       "file": "src/meshpipeline/contracts/intake_formats.py",
-      "line": 332,
+      "line": 340,
       "params": [],
       "returns": "dict",
       "is_async": false,

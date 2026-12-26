@@ -17,19 +17,6 @@ futures-util = { version = "0.3", default-features = false }
 intake-formats-rs = { path = "../intake-formats-rs", default-features = false }
 serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtrip"] }
 redis = { version = "0.32", features = ["tokio-comp", "aio", "disable-client-setinfo"] }
-redis-connection-rs = { path = "../redis-connection-rs", default-features = false }
-card-settle-rs = { path = "../card-settle-rs", default-features = false }
-dispute-key-rs = { path = "../dispute-key-rs", default-features = false }
-model-spec-view-rs = { path = "../model-spec-view-rs", default-features = false }
-brief-spec-rs = { path = "../brief-spec-rs", default-features = false }
-plan-talk-rs = { path = "../plan-talk-rs", default-features = false }
-plan-words-rs = { path = "../plan-words-rs", default-features = false }
-said-kind-rs = { path = "../said-kind-rs", default-features = false }
-brief-prompt-rs = { path = "../brief-prompt-rs", default-features = false }
-brief-rows-rs = { path = "../brief-rows-rs", default-features = false }
-spec-rules-rs = { path = "../spec-rules-rs", default-features = false }
-patch-names-rs = { path = "../patch-names-rs", default-features = false }
-display-names-rs = { path = "../display-names-rs", default-features = false }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio-rustls = { version = "0.26", default-features = false }
 rustls-native-certs = "0.8"
@@ -46,6 +33,7 @@ percent-encoding = "2"
 uuid = { version = "1", features = ["v3", "v4", "v5"] }
 pagination-rs = { path = "../pagination-rs", default-features = false }
 api-key-rs = { path = "../api-key-rs", default-features = false }
+bearer-rs = { path = "../bearer-rs", default-features = false }
 getrandom = "0.3"
 tenant-scope-rs = { path = "../tenant-scope-rs", default-features = false }
 upload-rs = { path = "../upload-rs", default-features = false }
@@ -90,11 +78,14 @@ card-older-rs = { path = "../card-older-rs", default-features = false }
 engineer-owner-rs = { path = "../engineer-owner-rs", default-features = false }
 check-hold-rs = { path = "../check-hold-rs", default-features = false }
 check-retry-rs = { path = "../check-retry-rs", default-features = false }
+chat-attachment-rules-rs = { path = "../chat-attachment-rules-rs", default-features = false }
+chat-attachment-index-rs = { path = "../chat-attachment-index-rs", default-features = false }
 user-notes-rs = { path = "../user-notes-rs", default-features = false }
 chat-push-payloads-rs = { path = "../chat-push-payloads-rs", default-features = false }
 card-form-save-rs = { path = "../card-form-save-rs", default-features = false }
 card-form-edit-rs = { path = "../card-form-edit-rs", default-features = false }
 card-part-rows-rs = { path = "../card-part-rows-rs", default-features = false }
+card-settle-rs = { path = "../card-settle-rs", default-features = false }
 chat-history-rs = { path = "../chat-history-rs", default-features = false }
 route-set-rules-rs = { path = "../route-set-rules-rs", default-features = false }
 flow-rs = { path = "../flow-rs", default-features = false }
@@ -106,11 +97,16 @@ confirmation-openings-rs = { path = "../confirmation-openings-rs", default-featu
 confirmation-holds-rs = { path = "../confirmation-holds-rs", default-features = false }
 confirmation-records-rs = { path = "../confirmation-records-rs", default-features = false }
 confirmation-words-rs = { path = "../confirmation-words-rs", default-features = false }
+shell-elements-rs = { path = "../shell-elements-rs", default-features = false }
+shell-thickness-rs = { path = "../shell-thickness-rs", default-features = false }
+surface-lines-rs = { path = "../surface-lines-rs", default-features = false }
 geometry-units-rs = { path = "../geometry-units-rs", default-features = false }
 part-matches-notes-rs = { path = "../part-matches-notes-rs", default-features = false }
 reply-reads-rs = { path = "../reply-reads-rs", default-features = false }
 reply-note-rs = { path = "../reply-note-rs", default-features = false }
 part-facts-rs = { path = "../part-facts-rs", default-features = false }
+model-spec-facts-rs = { path = "../model-spec-facts-rs", default-features = false }
+check-again-rs = { path = "../check-again-rs", default-features = false }
 check-facts-rs = { path = "../check-facts-rs", default-features = false }
 mesh-plan-reads-rs = { path = "../mesh-plan-reads-rs", default-features = false }
 part-seen-chat-rs = { path = "../part-seen-chat-rs", default-features = false }
@@ -120,10 +116,6 @@ unit-leave-rs = { path = "../unit-leave-rs", default-features = false }
 unit-inference-rs = { path = "../unit-inference-rs", default-features = false }
 flow-kind-rs = { path = "../flow-kind-rs", default-features = false }
 reply-did-rs = { path = "../reply-did-rs", default-features = false }
-model-spec-facts-rs = { path = "../model-spec-facts-rs", default-features = false }
-check-again-rs = { path = "../check-again-rs", default-features = false }
-step-ack-rs = { path = "../step-ack-rs", default-features = false }
-surface-chat-rs = { path = "../surface-chat-rs", default-features = false }
 reply-plan-rs = { path = "../reply-plan-rs", default-features = false }
 reply-guard-rs = { path = "../reply-guard-rs", default-features = false }
 part-matches-rows-rs = { path = "../part-matches-rows-rs", default-features = false }
@@ -138,13 +130,28 @@ acted-facts-rs = { path = "../acted-facts-rs", default-features = false }
 held-payload-rs = { path = "../held-payload-rs", default-features = false }
 reading-stop-rules-rs = { path = "../reading-stop-rules-rs", default-features = false }
 run-owner-rs = { path = "../run-owner-rs", default-features = false }
+send-back-rs = { path = "../send-back-rs", default-features = false }
+change-told-rs = { path = "../change-told-rs", default-features = false }
+run-block-rs = { path = "../run-block-rs", default-features = false }
+change-reply-rs = { path = "../change-reply-rs", default-features = false }
+dispute-key-rs = { path = "../dispute-key-rs", default-features = false }
 message-runs-rs = { path = "../message-runs-rs", default-features = false }
 model-inference = { path = "../model-inference" }
+notes-question-rs = { path = "../notes-question-rs", default-features = false }
+standard-lines-rs = { path = "../standard-lines-rs", default-features = false }
 repair-redirect-rs = { path = "../repair-redirect-rs", default-features = false }
 review-rerun-rs = { path = "../review-rerun-rs", default-features = false }
+redis-connection-rs = { path = "../redis-connection-rs", default-features = false }
 cancel-record-rs = { path = "../cancel-record-rs", default-features = false }
 build-check-rules-rs = { path = "../build-check-rules-rs", default-features = false }
 payload-facts-rs = { path = "../payload-facts-rs", default-features = false }
+step-times-rs = { path = "../step-times-rs", default-features = false }
+followup-card-rs = { path = "../followup-card-rs", default-features = false }
+record-merge-rs = { path = "../record-merge-rs", default-features = false }
+change-press-rs = { path = "../change-press-rs", default-features = false }
+run-ended-rs = { path = "../run-ended-rs", default-features = false }
+goog4-rs = { path = "../goog4-rs", default-features = false }
+md-5 = "0.10"
 engineer-ask-rs = { path = "../engineer-ask-rs", default-features = false }
 run-of-rs = { path = "../run-of-rs", default-features = false }
 press-arm-rs = { path = "../press-arm-rs", default-features = false }
@@ -154,23 +161,42 @@ study-pool-rs = { path = "../study-pool-rs", default-features = false }
 study-reap-rs = { path = "../study-reap-rs", default-features = false }
 swarm-trials-rs = { path = "../swarm-trials-rs", default-features = false }
 chat-push-frame-rs = { path = "../chat-push-frame-rs", default-features = false }
-send-back-rs = { path = "../send-back-rs", default-features = false }
-notes-question-rs = { path = "../notes-question-rs", default-features = false }
-standard-lines-rs = { path = "../standard-lines-rs", default-features = false }
-step-times-rs = { path = "../step-times-rs", default-features = false }
-followup-card-rs = { path = "../followup-card-rs", default-features = false }
-record-merge-rs = { path = "../record-merge-rs", default-features = false }
-change-press-rs = { path = "../change-press-rs", default-features = false }
-run-ended-rs = { path = "../run-ended-rs", default-features = false }
-bearer-rs = { path = "../bearer-rs", default-features = false }
-goog4-rs = { path = "../goog4-rs", default-features = false }
-md-5 = "0.10"
 base64 = "0.22"
 face-reads-rs = { path = "../face-reads-rs", default-features = false }
 face-map-read = { path = "../face-map-read" }
-chat-attachment-rules-rs = { path = "../chat-attachment-rules-rs", default-features = false }
 face-hits-rs = { path = "../face-hits-rs", default-features = false }
 body-names-rs = { path = "../body-names-rs", default-features = false }
+step-ack-rs = { path = "../step-ack-rs", default-features = false }
+surface-chat-rs = { path = "../surface-chat-rs", default-features = false }
+model-spec-view-rs = { path = "../model-spec-view-rs", default-features = false }
+brief-spec-rs = { path = "../brief-spec-rs", default-features = false }
+plan-talk-rs = { path = "../plan-talk-rs", default-features = false }
+plan-words-rs = { path = "../plan-words-rs", default-features = false }
+said-kind-rs = { path = "../said-kind-rs", default-features = false }
+brief-prompt-rs = { path = "../brief-prompt-rs", default-features = false }
+brief-rows-rs = { path = "../brief-rows-rs", default-features = false }
+spec-rules-rs = { path = "../spec-rules-rs", default-features = false }
+patch-names-rs = { path = "../patch-names-rs", default-features = false }
+display-names-rs = { path = "../display-names-rs", default-features = false }
+plan-look-rs = { path = "../plan-look-rs", default-features = false }
+turn-outcome-rs = { path = "../turn-outcome-rs", default-features = false }
+spec-card-rs = { path = "../spec-card-rs", default-features = false }
+spec-file-rs = { path = "../spec-file-rs", default-features = false }
+sizes-said-rs = { path = "../sizes-said-rs", default-features = false }
+part-seen-views-rs = { path = "../part-seen-views-rs", default-features = false }
+mesh-look-rs = { path = "../mesh-look-rs", default-features = false }
+size-reads-rs = { path = "../size-reads-rs", default-features = false }
+shell-plan-count-rs = { path = "../shell-plan-count-rs", default-features = false }
+plan-reply-facts-rs = { path = "../plan-reply-facts-rs", default-features = false }
+reply-rules-rs = { path = "../reply-rules-rs", default-features = false }
+brief-card-rs = { path = "../brief-card-rs", default-features = false }
+brief-checks-rs = { path = "../brief-checks-rs", default-features = false }
+brief-labels-rs = { path = "../brief-labels-rs", default-features = false }
+geometry-declaration-rs = { path = "../geometry-declaration-rs", default-features = false }
+loose-chat-rs = { path = "../loose-chat-rs", default-features = false }
+measured-setup-rs = { path = "../measured-setup-rs", default-features = false }
+change-start-rs = { path = "../change-start-rs", default-features = false }
+followup-start-rs = { path = "../followup-start-rs", default-features = false }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

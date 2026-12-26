@@ -16,8 +16,9 @@
 # and a `ConfirmIn` body drawn from the confirmation ports' own inputs (confirm-scale-rs, confirmation-words-rs) and
 # varied: flows, openings named alike, units on the box, scales, typed lengths, repair choices, amend, leak sizes, a
 # kind or flow left out, the user's edits on the part (`opening_edits`: roles, names, removals, an opening added; none;
-# ones pydantic refuses), bodies pydantic refuses or converts, and an opening name the database refuses (the stored copy
-# taken back). The same request is asked of the Python API alone and of the Rust front door, the part put back between
+# ones pydantic refuses), bodies pydantic refuses or converts (CONVERTED, default 0.3: numbers spelt as strings, ints as
+# floats, bools as words - rust/app/src/validation.rs judges `ConfirmIn` itself), and an opening name the database
+# refuses (the stored copy taken back). The same request is asked of the Python API alone and of the Rust front door, the part put back between
 # the two: status and body must be the same bytes (a held preview's seconds may differ by one), and so must what each
 # side leaves: the session's columns (and whether updated_at moved), the interpretations it recorded, every object
 # under the part's folder (times aside) and the Celery queues. A part no Opus path owns runs the older route's chat
@@ -27,6 +28,8 @@
 # part's edits on the part are kept (`stage_inputs.user_openings`, the service's `user_openings`; agent II), and the
 # tally says how many of those Rust answered; with GEOMETRY=0 every such form is Python's, and with GEOMETRY=down (a
 # service configured that does not answer) every one is handed to Python after the unit is recorded.
+# FOCUS=surface (agent AE) makes most asks Opus's FEA part whose file is a surface, or whose surface reading is still
+# to come (the shell settle: the surface's line, its elements from the team's meshing standard, the declaration).
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
@@ -82,6 +85,8 @@ ORG = "0a000000-0000-4000-8000-000000000001"
 SOURCES = {"0a90e000-0000-4000-8000-000000000001": ".step", "0a90e000-0000-4000-8000-000000000002": ".stp",
            "0a90e000-0000-4000-8000-000000000003": ".stl", "0a90e000-0000-4000-8000-000000000005": ".step"}
 ECXML = "0a90e000-0000-4000-8000-0000000000ec"
+# (agent AE) a second ECXML upload with no file-declared millimetres recorded: `ensure_fixed_unit` records one
+ECXML_NEW = "0a90e000-0000-4000-8000-0000000000ed"
 JOB = "0a10b000-0000-4000-8000-000000000001"
 r = random.Random(int(os.environ.get("SEED", "23")))
 
@@ -175,7 +180,7 @@ def stored_check(now):
             c["named"] = True
     elif pick < 0.75:
         f = copy.deepcopy(r.choice(FACTS))
-        c = {"status": r.choice(["ready", "ready", "scouted", "pending"]), "named": r.random() < 0.85, "facts": f,
+        c = {"status": r.choice(["ready", "ready", "scouted", "pending"]), "named": r.random() < 0.65, "facts": f,
              "proposal": {"size_mm": f.get("size_mm") or [120, 80.5, 40], "up_axis": r.choice(["+z", "-y", None]),
                           "scale_to_m": r.choice([0.001, 0.001, None])}}
     elif pick < 0.82:
@@ -207,6 +212,33 @@ def stored_check(now):
         c["facts"]["source_regions"] = ["Valve body", "Seat", ""]
     if r.random() < 0.1 and isinstance(c.get("facts"), dict):
         c["facts"]["openings_declared"] = {"reason": "the file names its inlet and outlet"}
+    if r.random() < 0.12 and isinstance(c, dict) and isinstance(c.get("facts"), dict):
+        # (agent AE) an FEA part that is a surface file (SURF-6): read as one, both sides of a sheet (SURF-20) - with
+        # measured walls that agree, that vary, sewn into a solid or not, a wall missing or unreadable (Python raises)
+        # - or a B-rep with no solid whose reading is still to come (SURF-18)
+        f = c["facts"]
+        f.setdefault("solids", 0)
+        f["source_format"] = r.choice(["step", "STEP", "iges", "3dm"])
+        pick = r.random()
+        if pick < 0.25:
+            f.pop("fea_measure", None)
+            c["status"] = r.choice(["pending", "scouted"])
+            f["solids"] = 0
+        else:
+            reading = {"kind": "surface", "why": "", "faces": 12, "sheets": r.choice([1, 2])}
+            if pick < 0.75:
+                reading["two_skins"] = r.choice([
+                    {"thickness_mm": 3.0, "thickness_lo_mm": 2.95, "thickness_hi_mm": 3.05, "route": "sewn into a solid"},
+                    {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0, "route": "sewn into a solid"},
+                    {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0, "route": "mid-faces of the pairs"},
+                    {"thickness_mm": 0.123456, "thickness_lo_mm": 0, "thickness_hi_mm": 0},
+                    {"thickness_mm": "1.5", "thickness_lo_mm": " 1.4 ", "thickness_hi_mm": "1.6"},
+                    {"thickness_lo_mm": 1.0, "thickness_hi_mm": 1.01}, {"thickness_mm": None},
+                    {"thickness_mm": "thick"}, {"thickness_mm": [1]}, {}, [1], "both"])
+            f["fea_measure"] = {"surface_model": reading, "scale_to_m": 0.001}
+    if r.random() < 0.06 and isinstance(c, dict):
+        # (agent AE) a proposal or facts of a shape Python reads with `.get` and raises on: its blameless 500
+        c[r.choice(["proposal", "proposal", "facts"])] = r.choice(["drawn", [1, 2], 7])
     return c, None
 
 
@@ -235,6 +267,37 @@ def repaired(b):
                 elif loc:
                     b.pop(loc[0], None)
     return None
+
+
+def converted(b):
+    """Values pydantic converts rather than refuses (agent AD: validation.rs judges ConfirmIn itself): numbers as
+    strings, ints as floats or strings, bools as words or 0/1."""
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool)  # noqa: E731
+    spelt = lambda x: r.choice([str(x), f" {x} ", repr(float(x)), str(x).replace("0.", "0.0_0", 1) if "0." in str(x) else str(x)])  # noqa: E731
+    yes = lambda v: r.choice(["yes", "true", "1", "on", "t", "y", 1, "TRUE"] if v else ["no", "false", "0", "off", "n", "f", 0, "False"])  # noqa: E731
+    for k in ("scale_to_m", "reference_length_mm", "close_leaks_mm", "fea_shell_thickness_mm"):
+        if num(b.get(k)) and r.random() < 0.5:
+            b[k] = spelt(b[k])
+    for k in ("size_mm", "seed_point_mm"):
+        if isinstance(b.get(k), list) and r.random() < 0.5:
+            b[k] = [spelt(x) if num(x) and r.random() < 0.5 else x for x in b[k]]
+    for k in ("grounded", "reference_length_typed", "amend", "repair_auto_accept", "air_region", "parts_apart"):
+        if isinstance(b.get(k), bool) and r.random() < 0.4:
+            b[k] = yes(b[k])
+    if isinstance(b.get("extents"), dict) and r.random() < 0.5:
+        b["extents"] = {k: spelt(x) if num(x) else x for k, x in b["extents"].items()}
+    for o in b.get("openings") or []:
+        if isinstance(o, dict):
+            if isinstance(o.get("id"), int) and not isinstance(o.get("id"), bool) and r.random() < 0.4:
+                o["id"] = r.choice([str(o["id"]), float(o["id"]), f" {o['id']} "])
+            for k in ("diameter_mm", "width_mm", "inner_diameter_mm", "flow_area_mm2"):
+                if num(o.get(k)) and r.random() < 0.4:
+                    o[k] = spelt(o[k])
+            if isinstance(o.get("centroid_mm"), list) and r.random() < 0.3:
+                o["centroid_mm"] = [spelt(x) if num(x) else x for x in o["centroid_mm"]]
+            if isinstance(o.get("normal"), list) and r.random() < 0.3:
+                o["normal"] = [x * 3 if num(x) else x for x in o["normal"]]
+    return b
 
 
 def a_body():
@@ -310,6 +373,15 @@ def a_body():
             [{"id": 7, "add": {"centroid_mm": [1e308, 0, 0], "diameter_mm": 2 ** 63}}],
             [{"id": 2, "role": "outlet"}] * 3, [{"id": 1, "role": "inlet"}] * 201,
         ])
+    if r.random() < float(os.environ.get("CONVERTED", "0.3")):
+        b = converted(b)
+    if r.random() < 0.15 and isinstance(b.get("opening_edits"), list) and b["opening_edits"]:
+        # (an edit pydantic converts: an id as a string or a float, `gone` as a word)
+        e = b["opening_edits"][0]
+        if isinstance(e, dict) and isinstance(e.get("id"), int) and not isinstance(e.get("id"), bool):
+            e["id"] = r.choice([str(e["id"]), float(e["id"])])
+            if "gone" in e and isinstance(e["gone"], bool):
+                e["gone"] = r.choice(["true", "no", 1, 0])
     raw = json.dumps(b).encode("utf-8", "surrogatepass")
     return raw, ("text/plain" if r.random() < 0.01 else "application/json")
 
@@ -350,8 +422,22 @@ def a_case(sid, now):
         s = copy.deepcopy(r.choice(OLDER))
     if ROUTES and r.random() < 0.3:
         s["messages"] = copy.deepcopy(r.choice(ROUTES))
-    source = r.choice(list(SOURCES)) if r.random() < 0.95 else ECXML
+    source = r.choice(list(SOURCES)) if r.random() < 0.85 else r.choice([ECXML, ECXML_NEW])
     check, full = stored_check(now)
+    ecxml_gate = None
+    if source in (ECXML, ECXML_NEW):
+        # (agent AE) an ECXML thermal model is Opus's only at the plan step or after (engineer_owner.applies_data: an
+        # FEA solid with a plan's payload in the gate): its converter fixed the unit (`gh.ensure_fixed_unit`)
+        if r.random() < 0.8:
+            s["purpose"], s["dimensionality"] = "structural", "3D"
+        if r.random() < 0.8:
+            ecxml_gate = {"status": "awaiting_confirmation", "expires_in": r.choice([3600, 3600, -30]),
+                          "payload": {"engine": "fea", "plan": "p-1"}, "owner": "recorder-user", "session": sid}
+        if r.random() < 0.6 and isinstance(check, dict):
+            check = copy.deepcopy(r.choice(THERMAL))
+            check["facts"] = {"size_mm": [180.0, 120.0, 40.0], **check["facts"], "check_mode": "thermal"}
+            check["proposal"] = check.get("proposal") or {"part": "Board", "size_mm": [180, 120, 40], "scale_to_m": 0.001}
+            check["named"], check["check_mode"] = True, "thermal"
     gate_pick = r.random()
     shell = r.choice([None, None, {"status": "measuring", "run": "r-41"}, {"status": "measuring"},
                       {"status": "ready", "run": "r-1"}, b"{cut"])
@@ -359,12 +445,44 @@ def a_case(sid, now):
     if r.random() < 0.3:
         earlier = {"confirmed_at": now - 60, "owner_id": "recorder-user", "message": "earlier", "patches": [],
                    "input_kind": "solid-body", "fea_mesh_as": r.choice(["solid", "solid", "", "shell"]), "scale_to_m": 0.001}
+    if os.environ.get("FOCUS") == "surface" and r.random() < 0.7:
+        # (agent AE, FOCUS=surface) Opus's FEA part whose file is a surface, or whose surface reading is still to come:
+        # the plan's record says FEA, the stored check is a named FEA reading of a B-rep with no solid
+        s = copy.deepcopy(r.choice(OPUS))
+        s["purpose"], s["dimensionality"] = "structural", "3D"   # (the FEA route, whatever the drawn columns said)
+        source, ecxml_gate = r.choice(list(SOURCES)), None
+        f = copy.deepcopy(r.choice(FACTS))
+        f.update({"solids": 0, "source_format": "step"})
+        f.pop("validity", None)
+        status = "ready"
+        if r.random() < 0.25:
+            f.pop("fea_measure", None)
+            status = r.choice(["pending", "scouted"])
+        else:
+            reading = {"kind": "surface", "why": "", "faces": 12, "sheets": 1}
+            if r.random() < 0.6:
+                reading["two_skins"] = r.choice([
+                    {"thickness_mm": 3.0, "thickness_lo_mm": 2.95, "thickness_hi_mm": 3.05, "route": "sewn into a solid"},
+                    {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0, "route": "sewn into a solid"},
+                    {"thickness_mm": 2.5, "thickness_lo_mm": 1.2, "thickness_hi_mm": 4.0},
+                    {"thickness_mm": "1.5", "thickness_lo_mm": " 1.4 ", "thickness_hi_mm": "1.6"},
+                    {"thickness_lo_mm": 1.0, "thickness_hi_mm": 1.01}, {"thickness_mm": "thick"}, {}])
+            f["fea_measure"] = {"surface_model": reading, "scale_to_m": 0.001}
+        check, full = {"status": status, "named": r.random() < 0.8, "facts": f,
+                       "proposal": {"size_mm": [120, 80.5, 40], "up_axis": "+z", "scale_to_m": 0.001}}, None
     return {
-        "sid": sid, "session": s, "source": source, "job": JOB if r.random() < 0.04 else None,
+        "sid": sid, "session": s, "source": source, "job": JOB if r.random() < 0.04 else None, "ecxml_gate": ecxml_gate,
         "interp": r.choice([None, None, "mm", "mm", "m", "in"]) if r.random() < 0.95 else "bad", "gate_pick": gate_pick,
         "check": check, "full": full, "shell": shell, "earlier": earlier, "allowed": r.random() < 0.5,
+        "standard": r.choice([None, ("  Global size 10 mm.\n", "Triangles ", False), ("tria mesh only", "quads", False),
+                              ("at most 5 % of trias", "", False), ("Quads only, 4 mm", "quads", True),
+                              ("AT MOST 2.5% TRIANGLES", "quads", False), ("", "triangles", False), ("Aspect ratio under 4.", "", True),
+                              ("Use quad-dominant shells", "QUADS", True)]),
         "body": a_body(),
-        "plan": r.choice([None, None, {}, {"analysis": "fea", "flow": "", "said": "a stress check", "why": "", "at": now},
+        "plan": {"analysis": "fea", "flow": "", "said": "a stress check", "why": "", "at": now}
+        if os.environ.get("FOCUS") == "surface" and isinstance(check, dict) and isinstance(check.get("facts"), dict)
+        and "solids" in check["facts"]
+        and r.random() < 0.8 else r.choice([None, None, {}, {"analysis": "fea", "flow": "", "said": "a stress check", "why": "", "at": now},
                           {"analysis": "external_cfd", "flow": "external", "said": "air round it", "why": "", "at": now},
                           {"analysis": "internal_cfd", "flow": "internal", "said": "water through it", "why": "",
                            "at": now},
@@ -387,6 +505,9 @@ async def apply(db, case, interps, now):
         gate = s.get("intake_gate") if isinstance(s.get("intake_gate"), dict) else None
     else:
         gate = None
+    if case.get("ecxml_gate") is not None:
+        a = {k: v for k, v in case["ecxml_gate"].items() if k != "expires_in"}
+        gate = {"approval": {**a, "expires_at": now + case["ecxml_gate"]["expires_in"]}, "selection": {"id": "sel-2"}}
     j = lambda v: None if v is None else json.dumps(v)
     iid = None
     if case["interp"] and case["source"] in interps:
@@ -409,6 +530,13 @@ async def apply(db, case, interps, now):
     BASE[sid] = await db.fetchval("SELECT updated_at FROM chat_sessions WHERE id = $1", uuid.UUID(sid))
     await db.execute("UPDATE organizations SET repair_auto_accept_allowed = $2 WHERE id = $1", uuid.UUID(ORG),
                      case["allowed"])
+    # (agent AE) the team's meshing standard: where a surface's shell elements start (shell_elements.start)
+    await db.execute("DELETE FROM organization_meshing_standards WHERE organization_id = $1", uuid.UUID(ORG))
+    if case["standard"] is not None:
+        text, shell, shell_set = case["standard"]
+        await db.execute("INSERT INTO organization_meshing_standards (organization_id, text, reading, updated_by, updated_at, "
+                         "shell_elements, shell_elements_set) VALUES ($1, $2, NULL, 'recorder@example.com', now(), $3, $4)",
+                         uuid.UUID(ORG), text, shell, shell_set)
     clear(sid)
     gc = f"sessions/{sid}/geometry_check/"
     check = case["check"]
@@ -435,12 +563,17 @@ async def seed_rows(db):
     await db.execute("INSERT INTO geometry_sources (id, owner_id, organization_id, original_filename, suffix_hint, object_key, "
                      "sha256, size_bytes, created_at) VALUES ($1, 'recorder-user', $2, 'Board.ecxml', '.ecxml', "
                      "'sources/x/Board.ecxml', repeat('e', 64), 1024, now())", uuid.UUID(ECXML), uuid.UUID(ORG))
+    await db.execute("INSERT INTO geometry_sources (id, owner_id, organization_id, original_filename, suffix_hint, object_key, "
+                     "sha256, size_bytes, created_at) VALUES ($1, 'recorder-user', $2, 'Rack.xml', ' .XML ', "
+                     "'sources/x/Rack.xml', repeat('d', 64), 2048, now())", uuid.UUID(ECXML_NEW), uuid.UUID(ORG))
     interps = {}
-    for n, src in enumerate([*SOURCES, ECXML]):
+    for n, src in enumerate([*SOURCES, ECXML, ECXML_NEW]):
         mine = {}
         for k, (name, unit, scale, basis) in enumerate((("mm", "mm", 0.001, "file_declared"), ("m", "m", 1.0, "user_confirmed"),
                                                         ("in", "in", 0.0254, "user_confirmed"),
                                                         ("bad", "in", 0.001, "file_declared"))):
+            if src == ECXML_NEW and name == "mm":
+                continue
             iid = f"0c61e000-0000-4000-8000-0000000{n:02d}{k:03d}"
             await db.execute("INSERT INTO geometry_interpretations (id, owner_id, geometry_source_id, unit, scale_to_metres, "
                              "basis, evidence, created_at, organization_id) VALUES ($1, 'recorder-user', $2, $3, $4, $5, "
@@ -615,8 +748,17 @@ async def main():
             if pa[0] == 200 and pl and pl[0] and isinstance(pl[0][2], dict) and \
                     (pl[0][2].get("approval") or {}).get("status") == "invalidated":
                 tally["proposal withdrawn"] = tally.get("proposal withdrawn", 0) + 1
-            if pl and "shell/cancel.json" in pl[2]:
+            if pa[0] == 200 and pl and b'"fea_mesh_as": "shell"' in pl[2].get("geometry_check/confirmed.json", b""):
+                tally[f"settled a shell: {k}"] = tally.get(f"settled a shell: {k}", 0) + 1
+            if pl and "geometry_check/shell/cancel.json" in pl[2]:
                 tally["mid-surface stopped"] = tally.get("mid-surface stopped", 0) + 1
+            if case["source"] in (ECXML, ECXML_NEW):
+                tally[f"ECXML: {k}"] = tally.get(f"ECXML: {k}", 0) + 1
+            if case["source"] in (ECXML, ECXML_NEW) and case["interp"] != "mm" and pl and pl[0] and \
+                    pl[0][3] in (interps[ECXML]["mm"], "new:mm"):
+                tally[f"fixed unit bound: {k}"] = tally.get(f"fixed unit bound: {k}", 0) + 1
+            if pa[0] == 500:
+                tally[f"500: {k}"] = tally.get(f"500: {k}", 0) + 1
             if pa[0] == 500 and case["earlier"] is not None:
                 tally["500 with an earlier copy"] = tally.get("500 with an earlier copy", 0) + 1
             if b'"opening_edits": [{' in body:

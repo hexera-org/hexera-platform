@@ -1049,7 +1049,7 @@ fn keys(names: &[&str]) -> Value {
 }
 
 /// `f"{type(exc).__name__}: {exc}"` of a port's error (its class without the module), cut at 2000 characters.
-fn python_error(e: &str) -> String {
+pub(super) fn python_error(e: &str) -> String {
     let (class, rest) = e.split_once(": ").unwrap_or(("Exception", e));
     let class = class.rsplit('.').next().unwrap_or(class);
     format!("{class}: {rest}").chars().take(2000).collect()
@@ -1371,7 +1371,7 @@ pub(super) async fn admit_runs(
 }
 
 /// `JobService.check_quotas(db, owner_id, plan=plan)`: the words of the limit reached, None when there is room.
-async fn quota_refusal(
+pub(super) async fn quota_refusal(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     owner_id: &str,
     plan: &str,
@@ -1452,7 +1452,7 @@ async fn bypass_allowed(org: &str) -> bool {
 }
 
 /// `JobRepository.mark_launch_failed`: failed (from a state that may fail) with the launch error, else only the error.
-async fn mark_launch_failed(job_id: uuid::Uuid, error: &str) -> R<()> {
+pub(super) async fn mark_launch_failed(job_id: uuid::Uuid, error: &str) -> R<()> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let error: String = error.chars().take(2000).collect();
     let mut tx = pool.begin().await.map_err(col)?;

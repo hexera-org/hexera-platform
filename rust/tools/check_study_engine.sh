@@ -7,9 +7,13 @@
 #     heartbeat, lost (a heartbeat three periods old; lost once already or not, on its first attempt or a later one),
 #     silent without a heartbeat (past the 40-minute stall rule), fresh without one, waiting to be sent, sent, done or
 #     failed; rounds settled already or not, its end hook run or not, card numbers to keep (now and then one a set cannot
-#     hold), the ledger's row of each build (building, ended, or none);
+#     hold), the ledger's row of each build (building, ended, delivered with the numbers a family card shows, or none);
+#     a family's proposal (started, waiting or done) with its members over the study's builds (a try or two each), the
+#     roles saved before, its dimension, mode and shared fix, now and then of another shape;
 #   - the lead's state (`studies/{id}/lead.json`): none, this part's (woken for some rounds or none, closed, replaced),
-#     another part's, odd `woken` entries, or not JSON; and the chat's `study_lead.json` now and then;
+#     another part's, odd `woken` entries, or not JSON; and the chat's `study_lead.json` now and then (pending wakes:
+#     older ones waiting, started or ended, now and then of odd shapes), and now and then a turn going in the chat (the
+#     latest view queued, or the worker on a turn), so the lead's wake waits;
 #   - studies of the other parts building now (workers out holding the pool's places, workers waiting that a pump may
 #     start), and now and then rows of shapes the engine reads otherwise (a worker that is no dict, a build that is text,
 #     a heartbeat period that is no number);
@@ -19,19 +23,22 @@
 # moved), every object under studies/, each own part's study_lead.json and engineer folder (times and new keys aside),
 # every push on every part's channel, and each message put on `study_workers` and `engineer_talk` byte for byte (its
 # body decoded, the process's own marks aside). The tally says how many asks Rust answered itself and what it did there
-# (a read with nothing to reap, a reap that settled or restarted workers, a stop). Every ask also compares how it was
+# (a read with nothing to reap, a reap that settled or restarted workers, a stop, the lead woken - a turn on
+# engineer_talk -, a hook's read that reaped the study again, a family's end with its card; the last three read from
+# the Rust log). Every ask also compares how it was
 # counted (the rate-limit counts' change). A share of the asks (KEYED, default 0.3) is sent by a caller with an API key
 # in the header caller's place (check_api_keys.py ROUTE_KEYS: the owner's keys with its organisation, with none, expiring
 # later, naming a plan; a colleague's; another tenant's; refused keys), their counts the key's bucket and its owner's
-# plan window (a hand-over after the key resolved gives both back); tallied per key. ROUNDS (120) and SEED (41) shape
-# the run. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
+# plan window (a hand-over after the key resolved gives both back); tallied per key. ROUNDS (120), SEED (41) and
+# FAMILY (0: a share of the studies asked about made families) and SETTLED (0: a share of a family's workers made
+# done, failed, waiting, silent or lost, so its end and its family's set come in the ask) shape the run. Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fresh_run_api.sh" || exit 1  # (never a stale binary)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
-export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/study-engine-fallbacks.log" ROOT
+export HEXERA_RECORD_ENV="$ENV_FILE" FALLBACKS="$LOGS/study-engine-fallbacks.log" ROOT LOGS
 wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
 for port in 18100 18200; do
   for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
@@ -69,6 +76,9 @@ BUCKET = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
 OWN = [f"0a5e0000-0000-4000-8000-00000000000{i}" for i in range(1, 5)]
 ORG = "0a000000-0000-4000-8000-000000000001"
 r = random.Random(int(os.environ.get("SEED", "41")))
+# (FAMILY: a share of the studies asked about made families, drawn apart so the default run's seeds stay as they are)
+FR, FAMILY = random.Random(int(os.environ.get("SEED", "41")) + 2), float(os.environ.get("FAMILY", "0"))
+SETTLED = float(os.environ.get("SETTLED", "0"))
 PUSH = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
 PREFIX = os.environ.get("REDIS_KEY_PREFIX", "")
 QUEUES = [f"{PREFIX}study_workers", f"{PREFIX}engineer_talk"]
@@ -193,10 +203,13 @@ async def seed(db, sid, now):
     await pool_seed(db, sid, now)
     stid = f"st_chk{uuid.uuid4().hex[:12]}"
     status = r.choice(["running"] * 7 + ["stopped", "ended", "waiting_proceed"])
-    kind = r.choice(["study"] * 6 + ["family", "family", "region_swarm"])
+    kind = "family" if FR.random() < FAMILY else r.choice(["study"] * 6 + ["family", "family", "region_swarm"])
     rounds, builds = [], []
     for n in range(1, (0 if status == "waiting_proceed" and r.random() < 0.7 else r.choice([1, 1, 2, 3])) + 1):
-        ws = [worker(100 + 10 * n + i, now, r.choice(KINDS)) for i in range(r.choice([1, 2, 2, 3, 4]))]
+        # (SETTLED: a family's workers now and then all at an end or about to be, so its stop or reap ends it)
+        ws = [worker(100 + 10 * n + i, now, FR.choice(["done", "failed", "waiting", "stale", "lost"])
+                     if kind == "family" and FR.random() < SETTLED else r.choice(KINDS))
+              for i in range(r.choice([1, 2, 2, 3, 4]))]
         settled = all(isinstance(w, dict) and w.get("state") in ("done", "failed") for w in ws)
         rounds.append((n, ws, settled and r.random() < 0.8))
         builds += [w["build"] for w in ws if isinstance(w, dict) and isinstance(w.get("build"), int)
@@ -208,18 +221,28 @@ async def seed(db, sid, now):
         await db.execute("INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) VALUES "
                          "($1, $2, $3, 'Sizes', $4::jsonb, $5, now(), now())", uuid.uuid4(), stid, n, json.dumps(ws),
                          hooked)
+    delivered = {}
     for b in builds:
         if r.random() < 0.9:
             ended = r.random() < 0.15
+            # (a family's members now and then delivered, with the numbers its card shows)
+            if kind == "family" and r.random() < 0.35:
+                delivered[b] = r.choice(["passed", "notes", "not_reviewed"])
             await db.execute(
                 "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, parent_build_id, study_id, "
                 "round, status, engine, started_by, worker_mode, started_at, ended_at, facts, checks, steps, tries, pictures, "
                 "summary, final, created_at, updated_at) VALUES ($1, $2, 'recorder-user', $3, $4, NULL, NULL, $5, 1, $6, 'gmsh', "
                 "'opus', 'fix', now(), $7, '{}'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, $8, $9, now(), "
                 "'2026-12-01 10:00:00+00')", uuid.uuid4(), uuid.UUID(sid), uuid.UUID(ORG), b, stid,
-                "not_delivered" if ended else "building",
-                datetime.datetime.fromtimestamp(now - 300, datetime.UTC) if ended else None,
-                r.choice(["", "The machine running this build was taken back; restarting it."]), ended)
+                delivered.get(b) or ("not_delivered" if ended else "building"),
+                datetime.datetime.fromtimestamp(now - 300, datetime.UTC) if ended or b in delivered else None,
+                r.choice(["", "The machine running this build was taken back; restarting it."]), ended or b in delivered)
+            if b in delivered or (kind == "family" and r.random() < 0.3):
+                facts = {"cells": r.choice([812000, 2400000.0, 0]), "worst_shape": r.choice([0.21, None, 0.0333]),
+                         "mesh_volume_mm3": r.choice([12000.0, 0, None]), **({"under_floor": r.choice([3, 0.0])}
+                                                                             if r.random() < 0.5 else {})}
+                await db.execute("UPDATE part_builds SET facts = $3::jsonb WHERE session_id = $1 AND number = $2",
+                                 uuid.UUID(sid), b, json.dumps({k: v for k, v in facts.items() if v is not None}))
     pick = r.random()
     lead = f"studies/{stid}/lead.json"
     base = {"session_id": sid, "kind": kind, "woken": [], "closed": False, "rounds": [n for n, _, _ in rounds]}
@@ -241,16 +264,60 @@ async def seed(db, sid, now):
         put(lead, {**base, "woken": r.choice([["1"], [1.0], "x", [None]])})
     else:
         put(lead, r.choice([b"{not json", b"[1, 2]", b"null"]))
-    if r.random() < 0.3:
-        put(f"sessions/{sid}/engineer/study_lead.json", {"studies": [stid], "pending": []})
+    # the chat's lead state (pending wakes: older ones waiting, started or ended, now and then of odd shapes), and now
+    # and then a turn going in the chat (the latest view still queued, or the worker on a turn): the wake then waits
+    if r.random() < 0.45:
+        state, roll = {"studies": [stid], "pending": []}, r.random()
+        if roll < 0.3:
+            state["pending"].append({"study": "st_older", "round": 2, "name": "Older sweep", "at": now - 500})
+        elif roll < 0.45:
+            state["pending"].append({"study": "st_older", "round": 1, "name": "Older sweep", "at": now - 500,
+                                     "started": now - 400})
+        elif roll < 0.55:
+            state["pending"].append({"study": "st_older", "round": None, "ended": True, "name": "Wärme ✓",
+                                     "at": now - 300})
+        elif roll < 0.6:
+            state = r.choice([{"pending": {"a": 1}}, {"pending": ["x"]}, {"pending": [{"round": 1.5, "name": "x"}]},
+                              {"studies": [stid]}])
+        put(f"sessions/{sid}/engineer/study_lead.json", state)
+    busy = r.random()
+    if busy < 0.1:
+        put(f"sessions/{sid}/engineer/owed.json", {"key": "ab" * 16, "status": "queued", "since": now - 5})
+    elif busy < 0.16:
+        put(f"sessions/{sid}/engineer/turns.json", {"turns": [], "running": {"key": "cd" * 16, "at": now - 5}})
     if kind == "family" and r.random() < 0.6:
         await db.execute("INSERT INTO version_proposals (id, session_id, kind, status, study_id, build_number, payload, "
                          "version_id, created_at, updated_at) VALUES ($1, $2, 'family', $3, $4, NULL, $5::jsonb, NULL, now(), "
                          "now())", f"vp_{uuid.uuid4().hex[:12]}", uuid.UUID(sid), r.choice(["started", "proposed", "done"]),
-                         stid, json.dumps({"name": "Fam", "set": "Fam set", "plan": []}))
+                         stid, json.dumps(family_pay(builds)))
     return stid
 
 
+
+
+def family_pay(builds):
+    """A family proposal's payload: its members over the study's builds (a try or two each, an earlier one now and
+    then), the roles saved before, the dimension, the mode and the shared fix its card says."""
+    pool = list(builds)
+    plan = []
+    for role in r.choice([[], ["coarse", "medium", "fine"], ["coarse", "fine"]]):
+        m = {"role": role, "build": pool.pop(r.randrange(len(pool))) if pool and r.random() < 0.85 else None}
+        if pool and r.random() < 0.3:
+            m["earlier"] = [pool.pop(r.randrange(len(pool)))]
+        plan.append(m)
+    pay = {"name": r.choice(["Fam", "Wärme ✓"]), "set": "Fam set", "plan": plan, "ratio": 1.5}
+    if plan and r.random() < 0.4:
+        pay["saved"] = r.sample([m["role"] for m in plan], r.randint(1, len(plan)))
+    if r.random() < 0.5:
+        pay["dims"] = r.choice([2, 3])
+    pick = r.random()
+    if pick < 0.2:
+        pay["mode"] = "as_set"
+    elif pick < 0.45:
+        pay["shared_fix"] = [{"op": "mesh_faces_as_one", "faces": ["F9", "F10"]}, {"op": "optimise", "method": "netgen"}]
+    if r.random() < 0.04:
+        pay = r.choice([{"name": "Fam", "plan": []}, {"name": "Fam", "set": "S", "plan": [{"role": "coarse", "build": "7"}]}])
+    return pay
 
 
 # ------------------------------------------------------------------------------------------------------- comparing
@@ -310,6 +377,15 @@ async def seen(db, held, known):
         msgs.append([message_seen(m, known) for m in (PUSH.lrange(q, 0, n - 1)[::-1] if n else [])])
         PUSH.delete(q)
     return sorted(out), gone, sorted((plain(k.encode(), known), plain(v, known)) for k, v in objs.items()), msgs, nulls
+
+
+def rust_log():
+    """The Rust front door's log as written so far (what Rust says it did: a wake, a reap a hook's read made again)."""
+    try:
+        with open(os.path.join(os.environ["LOGS"], "se-rust.log"), "rb") as f:
+            return f.read()
+    except OSError:
+        return b""
 
 
 def counts():
@@ -373,7 +449,8 @@ async def main():
         for o in await asyncio.to_thread(lambda: list(store.list_objects(BUCKET, prefix="studies/", recursive=True))):
             drop(o.object_name)
         for sid in OWN:
-            drop(f"sessions/{sid}/engineer/study_lead.json")
+            for name in ("study_lead.json", "owed.json", "turns.json"):
+                drop(f"sessions/{sid}/engineer/{name}")
         sid = r.choice(OWN)
         now = time.time()
         stid = await seed(db, sid, now)
@@ -402,6 +479,7 @@ async def main():
             else:
                 put(k, objs0[k])
         had = lines()
+        logged = rust_log()
         rs = await asyncio.to_thread(ask, 18200, method, path, caller)
         rsseen = await seen(db, held, known)
         by = "Rust" if lines() == had else "Python"
@@ -422,6 +500,15 @@ async def main():
                 kinds.append("round settled")
             if any(b'"ended_hook": true' in x for x in rsseen[0]):
                 kinds.append("study settled")
+            said = rust_log()[len(logged):]
+            if b"study lead: woke the lead" in said:
+                kinds.append("woke the lead")
+            if b"reaps it again" in said:
+                kinds.append("reaped again")
+            if b'"stopped_by_user": true' in b"".join(x for _, x in rsseen[2] if x):
+                kinds.append("stopped by the user")
+            if b"finished here, its card put up" in said:
+                kinds.append("family finished")
             for kd in kinds or ["other"]:
                 did[kd] = did.get(kd, 0) + 1
         a = (py[0][0], py[0][1], plain(py[0][2], known), [plain(p, known) for p in py[1]], pyseen, py[2])

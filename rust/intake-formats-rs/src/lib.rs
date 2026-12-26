@@ -634,6 +634,23 @@ fn generic_check_py(
     generic_check_inner(suffix, filename).map_err(crate::error)
 }
 
+fn unit_fixing_data_inner(suffix: String) -> Result<Option<serde_json::Value>, String> {
+    let out = port::unit_fixing_data(suffix)?;
+    Ok(out)
+}
+
+/// `unit_fixing_data`.
+#[pyfunction]
+#[pyo3(name = "unit_fixing_data", signature = (suffix))]
+fn unit_fixing_data_py(
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_suffix)] suffix: String,
+) -> PyResult<Py<PyAny>> {
+    unit_fixing_data_inner(suffix)
+        .map_err(crate::error)
+        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+}
+
 fn is_cad_inner(path_or_suffix: Bound<'_, PyAny>) -> Result<bool, String> {
     let path_or_suffix: serde_json::Value = crate::pyconv::FromPy::from_py(&path_or_suffix)?;
     let out = port::is_cad(path_or_suffix)?;
@@ -713,6 +730,7 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::declares_units_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::check_mode_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::generic_check_py, m)?)?;
+    m.add_function(wrap_pyfunction!(crate::unit_fixing_data_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_cad_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::is_surface_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::refusal_suffix_py, m)?)?;

@@ -1,0 +1,57 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/turn_outcome.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "turn-outcome-rs",
+  "exports": [
+    {
+      "name": "from_pick",
+      "file": "src/meshpipeline/engines/turn_outcome.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "note",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "turn_outcome",
+      "file": "src/meshpipeline/engines/turn_outcome.py",
+      "line": 63,
+      "params": [
+        {
+          "name": "note",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "spec",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

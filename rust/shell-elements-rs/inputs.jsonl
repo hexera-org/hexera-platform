@@ -1,0 +1,177 @@
+{"fn": "pick_of", "args": ["quads"]}
+{"fn": "pick_of", "args": [" Quads "]}
+{"fn": "pick_of", "args": ["TRIANGLES"]}
+{"fn": "pick_of", "args": ["tri"]}
+{"fn": "pick_of", "args": [null]}
+{"fn": "pick_of", "args": [0]}
+{"fn": "pick_of", "args": [1]}
+{"fn": "pick_of", "args": [[]]}
+{"fn": "pick_of", "args": [""]}
+{"fn": "pick_of", "args": ["QUADS\n"]}
+{"fn": "pick_of", "args": [true]}
+{"fn": "pick_of", "args": ["triangles "]}
+{"fn": "pick_of", "args": ["quad"]}
+{"fn": "pick_of", "args": ["\u00a0quads\u2028"]}
+{"fn": "pick_of", "args": ["\u0130"]}
+{"fn": "pick_of", "args": ["Triangles\u001c"]}
+{"fn": "said_in", "args": ["quads only"]}
+{"fn": "said_in", "args": ["tria mesh only"]}
+{"fn": "said_in", "args": ["all triangles"]}
+{"fn": "said_in", "args": ["quad dominant shells please"]}
+{"fn": "said_in", "args": ["at most 5% trias"]}
+{"fn": "said_in", "args": ["max 10 % of triangles"]}
+{"fn": "said_in", "args": ["maximum 3.5% tris"]}
+{"fn": "said_in", "args": ["under 2% tria"]}
+{"fn": "said_in", "args": ["less  than 1% triangles"]}
+{"fn": "said_in", "args": ["below 7 %triangle"]}
+{"fn": "said_in", "args": ["AT MOST 2.5% TRIANGLES"]}
+{"fn": "said_in", "args": ["at most \uff15% trias"]}
+{"fn": "said_in", "args": ["at\u00a0most 5% trias"]}
+{"fn": "said_in", "args": ["at\u001cmost 5% trias"]}
+{"fn": "said_in", "args": ["at most 5%\u2003of trias"]}
+{"fn": "said_in", "args": ["atmost 5% trias"]}
+{"fn": "said_in", "args": ["at most 5% triangular"]}
+{"fn": "said_in", "args": ["at most 5.% trias"]}
+{"fn": "said_in", "args": ["Max 5% Tris."]}
+{"fn": "said_in", "args": ["xat most 5% trias"]}
+{"fn": "said_in", "args": ["at most 5% tris_"]}
+{"fn": "said_in", "args": ["under 10% of\ntriangles"]}
+{"fn": "said_in", "args": ["Global size 10 mm."]}
+{"fn": "said_in", "args": ["Aspect ratio under 4."]}
+{"fn": "said_in", "args": [""]}
+{"fn": "said_in", "args": [null]}
+{"fn": "said_in", "args": [5]}
+{"fn": "said_in", "args": ["use triangles"]}
+{"fn": "said_in", "args": ["Use quad-dominant shells"]}
+{"fn": "said_in", "args": ["less than 0.5% of tris and quads only"]}
+{"fn": "said_in", "args": ["\u017fhell at most 5% tria"]}
+{"fn": "said_in", "args": ["maximum 12% trias, tria mesh only"]}
+{"fn": "said_in", "args": ["tri mesh"]}
+{"fn": "said_in", "args": ["triangle elements only"]}
+{"fn": "said_in", "args": ["QUAD ELEMENTS"]}
+{"fn": "said_in", "args": ["no triangles"]}
+{"fn": "said_in", "args": ["at most 5 % triangles; triangles only"]}
+{"fn": "notes_kind", "args": [null]}
+{"fn": "notes_kind", "args": [[]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "notes_kind", "args": [[{"role": "assistant", "content": "quads only"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "hello"}, {"role": "user", "content": "at most 5% trias"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "GEOMETRY CHECK (confirmed by the user): a solid part, tria mesh only"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": null}, {"role": "user", "content": "quads only"}]]}
+{"fn": "notes_kind", "args": [["text", {"role": "user"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "Global size 5 mm"}, {"role": "user", "content": "all triangles please"}]]}
+{"fn": "notes_kind", "args": [null, null]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], null]}
+{"fn": "notes_kind", "args": [null, []]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], []]}
+{"fn": "notes_kind", "args": [null, [{"text": "tria mesh only"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], [{"text": "tria mesh only"}]]}
+{"fn": "notes_kind", "args": [null, [{"text": null}, {"text": "quads only"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], [{"text": null}, {"text": "quads only"}]]}
+{"fn": "notes_kind", "args": [null, ["x", {"text": "at most 3% tris"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], ["x", {"text": "at most 3% tris"}]]}
+{"fn": "notes_kind", "args": [null, [{"note": "quads"}]]}
+{"fn": "notes_kind", "args": [[{"role": "user", "content": "quads only"}], [{"note": "quads"}]]}
+{"fn": "settings_kind", "args": [null]}
+{"fn": "settings_kind", "args": [{}]}
+{"fn": "settings_kind", "args": [{"shell_elements": "triangles"}]}
+{"fn": "settings_kind", "args": [{"shell_elements": "Triangles "}]}
+{"fn": "settings_kind", "args": [{"shell_elements": "quads", "shell_elements_set": true}]}
+{"fn": "settings_kind", "args": [{"shell_elements": "quads", "shell_elements_set": 1}]}
+{"fn": "settings_kind", "args": [{"shell_elements": "quads"}]}
+{"fn": "settings_kind", "args": [{"text": "tria mesh only"}]}
+{"fn": "settings_kind", "args": [{"text": null}]}
+{"fn": "settings_kind", "args": [[1]]}
+{"fn": "settings_kind", "args": [{"text": 5}]}
+{"fn": "settings_kind", "args": [{"text": "at most 5% trias", "shell_elements": "quads", "shell_elements_set": false}]}
+{"fn": "settings_kind", "args": [{"text": "quads only", "shell_elements": "triangles"}]}
+{"fn": "settings_kind", "args": [{"text": "Global size 10 mm.\n", "shell_elements": "", "shell_elements_set": true}]}
+{"fn": "settings_kind", "args": ["standard"]}
+{"fn": "start", "args": [null], "kwargs": {"standard": null, "notes": null}}
+{"fn": "start", "args": [null], "kwargs": {"standard": null, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": null}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": null}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {}, "notes": null}}
+{"fn": "start", "args": [null], "kwargs": {"standard": {}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": null, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": null, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {}, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": null, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": null, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"shell_elements": "triangles"}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {"text": "at most 5% trias"}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {}, "notes": null}}
+{"fn": "start", "args": [[{"role": "user", "content": "hi"}]], "kwargs": {"standard": {}, "notes": [{"text": "tria mesh only"}]}}
+{"fn": "start", "args": []}
+{"fn": "start", "args": [null]}
+{"fn": "view", "args": [null, null], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [null, null]}
+{"fn": "view", "args": [null, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [null, [{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "view", "args": [{"mesh_as": "shell"}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, null]}
+{"fn": "view", "args": [{"mesh_as": "shell"}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, [{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "view", "args": [{"mesh_as": "solid"}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{"mesh_as": "solid"}, null]}
+{"fn": "view", "args": [{"mesh_as": "solid"}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{"mesh_as": "solid"}, [{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, null]}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{"mesh_as": "mixed"}, [{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "view", "args": [[1], null], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [[1], null]}
+{"fn": "view", "args": [[1], [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [[1], [{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "view", "args": ["shell", null], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": ["shell", null]}
+{"fn": "view", "args": ["shell", [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": ["shell", [{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "view", "args": [{}, null], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{}, null]}
+{"fn": "view", "args": [{}, [{"role": "user", "content": "tria mesh only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "view", "args": [{}, [{"role": "user", "content": "tria mesh only"}]]}
+{"fn": "view", "args": [{"mesh_as": "shell"}], "kwargs": {"standard": {"shell_elements": "quads", "shell_elements_set": true}}}
+{"fn": "view", "args": [{"mesh_as": "shell"}, [{"role": "user", "content": "quads only"}]], "kwargs": {"standard": {"shell_elements": "triangles"}}}
+{"fn": "settle", "args": [null]}
+{"fn": "settle", "args": [{}]}
+{"fn": "settle", "args": [{"value": "triangles", "from": "settings"}]}
+{"fn": "settle", "args": [{"value": "x", "from": "notes"}]}
+{"fn": "settle", "args": [{"from": null}]}
+{"fn": "settle", "args": [{"value": " QUADS", "from": "default"}]}
+{"fn": "settle", "args": [{"value": "quads", "from": "notes"}]}
+{"fn": "settle", "args": [{"value": "triangles", "from": "stage"}]}
+{"fn": "settle", "args": [{"value": "triangles", "from": "weird"}]}
+{"fn": "settle", "args": [[["value", "triangles"], ["from", "settings"]]]}
+{"fn": "settle", "args": [["ab"]]}
+{"fn": "settle", "args": [[1]]}
+{"fn": "settle", "args": ["ab"]}
+{"fn": "settle", "args": [{"value": null, "from": "settings"}]}
+{"fn": "settle", "args": [{"value": "Triangles", "from": ""}]}
+{"fn": "declaration_words", "args": ["quads", "settings"]}
+{"fn": "declaration_words", "args": ["x", "notes"]}
+{"fn": "declaration_words", "args": ["triangles", "weird"]}
+{"fn": "declaration_words", "args": [null, "stage"]}
+{"fn": "declaration_words", "args": ["TRIANGLES", "default"]}
+{"fn": "declaration_words", "args": ["quads", null]}
+{"fn": "declaration_words", "args": [" quads ", "notes"]}
+{"fn": "declaration_words", "args": [5, "stage"]}
+{"fn": "confirm_words", "args": [{"from": "settings", "value": "quads"}]}
+{"fn": "confirm_words", "args": [{"from": "notes", "value": "triangles"}]}
+{"fn": "confirm_words", "args": [{"from": "default", "value": "quads"}]}
+{"fn": "confirm_words", "args": [{"from": "settings", "value": ""}]}
+{"fn": "confirm_words", "args": [{}]}
+{"fn": "confirm_words", "args": [{"from": null}]}
+{"fn": "confirm_words", "args": [{"from": "stage", "value": "quads"}]}
+{"fn": "confirm_words", "args": [{"from": "notes", "value": " Quads "}]}
+{"fn": "confirm_words", "args": [{"from": "settings", "value": "bricks"}]}

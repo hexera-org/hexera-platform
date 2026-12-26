@@ -3,5 +3,7 @@
 
 #[path = "confirm_check.rs"]
 mod confirm_check;
+#[path = "confirm_shell.rs"]
+mod confirm_shell;
 
 pub use confirm_check::handle;

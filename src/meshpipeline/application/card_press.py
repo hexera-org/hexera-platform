@@ -728,7 +728,8 @@ async def _start_change(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
             new = await FU.start_change(db, job, notes)
     except ValueError as exc:
         raise Refused(not_started_why(str(exc))) from exc
-    line = FU.CHANGING + FU.quoted(notes) + "."
+    from meshpipeline.application.followup_start import changing_line
+    line = changing_line(notes)
     await _say(ask, line, job_id=new, also={"change_of": of_job})
     return {"reply": line, "job_id": new, "change_of": of_job}
 

@@ -29,7 +29,7 @@ use crate::units::version_service::py_eq;
 
 /// `after_run`'s leftover messages: claimed, and put on the card of a route with no Opus path, or Opus asked about them.
 #[path = "cancel_followup.rs"]
-mod followup;
+pub(in crate::units) mod followup;
 /// `measure_build`'s measures from the job's viewer payload.
 #[path = "cancel_measures.rs"]
 mod measures;

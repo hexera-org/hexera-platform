@@ -1,0 +1,250 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/plan_look.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "plan-look-rs",
+  "exports": [
+    {
+      "name": "pick_ids",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 31,
+      "params": [
+        {
+          "name": "picks",
+          "ts_type": "unknown[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "picked_named",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 46,
+      "params": [
+        {
+          "name": "picks",
+          "ts_type": "unknown[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "planned_at",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "plan",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "picks",
+          "ts_type": "unknown[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rows",
+          "ts_type": "Mapping[]",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        },
+        {
+          "name": "all_zones",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "length",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 218,
+      "params": [
+        {
+          "name": "v_mm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "plain_lengths",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 238,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "why_words",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 274,
+      "params": [
+        {
+          "name": "zone",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "plan",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "line",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 307,
+      "params": [
+        {
+          "name": "size_mm",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "zone",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "plan",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tokens",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "look_point",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 315,
+      "params": [
+        {
+          "name": "where",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number[] | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "planned_look_at",
+      "file": "src/meshpipeline/application/plan_look.py",
+      "line": 325,
+      "params": [
+        {
+          "name": "plan",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "where",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rows",
+          "ts_type": "Mapping[]",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        },
+        {
+          "name": "names",
+          "ts_type": "Record<string, string> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "hit",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

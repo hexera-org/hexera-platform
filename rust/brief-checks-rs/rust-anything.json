@@ -1,0 +1,57 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/brief_checks.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "brief-checks-rs",
+  "exports": [
+    {
+      "name": "user_detail",
+      "file": "src/meshpipeline/application/brief_checks.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "detail",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "checks_of",
+      "file": "src/meshpipeline/application/brief_checks.py",
+      "line": 42,
+      "params": [
+        {
+          "name": "brief",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "loose_said",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

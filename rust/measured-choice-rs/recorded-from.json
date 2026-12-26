@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/agents/intake/choice_facts.py",
   "files": 68,
-  "fingerprint": "22f9c5767070824d",
+  "fingerprint": "3bd46756ce54a81c",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/agents/__init__.py": "5cd9206ff2bfd4e01a7364758d798e890014445ffc8bafc3ae94f0c0a44c2d42",
@@ -15,7 +15,7 @@
     "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
     "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
     "src/meshpipeline/contracts/failure_cause.py": "5be10995fac282a7494f633b0e1e9b0fac820fd47de4f83b455e8d38f4fcf7a3",
-    "src/meshpipeline/contracts/intake_formats.py": "6306cf94e3c4755aec2cb98c1c094bae8f19a79a9607064d3932df400ebb6b48",
+    "src/meshpipeline/contracts/intake_formats.py": "a602099eec8c28cc347feb0f3e247613cd2e96976e6f8096900897b79a9631b6",
     "src/meshpipeline/contracts/patch_names.py": "887bf9bcc292a2dcf98c629e9cfe4f8c0cf6e4272d437ac59328a639d3b751b8",
     "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
     "src/meshpipeline/contracts/review_evidence.py": "a7be2ccadadf15a94e030475151d6032ddd323674da15de6b1066edcd78e0d5b",

@@ -9,8 +9,17 @@
 //! when its keep writes no column and the part check's bookkeeping writes nothing (`_route_set`: the note settled, then
 //! the one turn nobody typed asked when it is due, opus_turn.rs `ask_unasked`; decisions route-set-rules-rs).
 //!
-//! Python's, decided before counting from reads only: a part no Opus path owns (the older routes sync their plan card,
-//! build their brief and ask their fixed question's buttons), a turn whose collected reply would open the part check
+//! On a part no Opus path owns (agent AF) the older routes' history is drawn here too: nothing to keep (foreseen), the
+//! card read after the older routes' sync (`_live_card` -> `card_press._row`: card_view `kept_foresee` /
+//! `kept_synced`, card_kept.rs: nothing, the card taken back, or the plan's card put up), the fixed question's buttons
+//! under the last reply (`_last_choices`, `purpose_map.choices_for`) and the plan card a reload draws
+//! (`_history_brief` -> `_brief`: `intake_brief.build_brief` over the parts checklist's view, parts_check `view_of`,
+//! and on an FEA part the stage's sizing and the shell plan's count, units/sizes_said.rs; its Proceed line when the
+//! card waits, `CR.title("plan")`; else the card the last run was approved with, `approval.dispatched_card`).
+//!
+//! Python's, decided before counting from reads only: on a part no Opus path owns, a reply to keep (an owed turn, a
+//! turn nobody typed), a card sync card_kept.rs leaves to Python (now or a moment on), a brief only Python builds or
+//! one `build_brief` raises on (Python's 500); a turn whose collected reply would open the part check
 //! again (`_part_again`: `reopen_part_check`, the check's own run again), and a route set Rust does not apply exactly
 //! (`route_plan`: a part Opus hands over or a 2D case, whose keep writes the conversation or the dimensionality; the
 //! naming queued or the check run again by the bookkeeping; a turn nobody typed asked on a flow through the part; a
@@ -29,10 +38,11 @@ use axum::response::Response;
 use serde_json::{Map, Value, json};
 use sqlx::Row;
 
-use super::card_view::{self, Card, Owner, Session};
+use super::card_view::{self, Owner, Session};
 use super::check_bookkeeping;
 use super::message_runs::{self, opus_turn};
 use super::projects::{to_python, unreachable_proxy};
+use super::{model_card, plan_brief, sizes_said};
 use crate::auth::{self, Credential};
 use crate::python_api;
 use crate::stored_json;
@@ -59,7 +69,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         return to_python(req).await;
     }
     let sid_text = sid.hyphenated().to_string();
-    let Ok(part) = opus_part(sid, &sid_text).await else {
+    let Ok(part) = found(sid, &sid_text).await else {
         return to_python(req).await;
     };
     let (method, uri, headers) = (
@@ -82,15 +92,22 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
-    let Some((session, _, _)) = part else {
+    if matches!(part, Found::None) {
         return card_view::not_found();
-    };
+    }
     match card_view::owned(&p, sid).await {
         Ok(true) => {}
         Ok(false) => return card_view::not_found(),
         Err(e) => return python_api::server_error("chat_history", e),
     }
-    match history(&p, sid, &sid_text, session).await {
+    let answered = match part {
+        Found::None => return card_view::not_found(),
+        Found::Opus(session) => history(&p, sid, &sid_text, session).await,
+        Found::Kept(session, owner, brief) => {
+            kept_history(sid, &sid_text, session, owner, brief).await
+        }
+    };
+    match answered {
         Ok(Some(body)) if !stored_json::unsendable(&body, false) => {
             python_api::json_dumps(StatusCode::OK, &body)
         }
@@ -112,28 +129,53 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     }
 }
 
-/// The session, when the part is Opus's and no owed turn's reply would set the part check or the route going; none when
-/// there is no such session; Err when the request is Python's.
-async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, Owner, Card)>, ()> {
+/// The part as the history finds it before counting.
+enum Found {
+    /// no such session (the 404 once counted)
+    None,
+    /// a part Opus owns whose owed turns set nothing going that is Python's
+    Opus(Session),
+    /// a part no Opus path owns, every step of its history foreseen as Rust's: its owner and the plan card a reload
+    /// draws as far as it is decided before the card is read (`KeptBrief`)
+    Kept(Session, Owner, KeptBrief),
+}
+
+/// The part, when its history is Rust's to answer; Err when the request is Python's.
+async fn found(sid: uuid::Uuid, sid_text: &str) -> Result<Found, ()> {
     if !card_view::CARD_READ_HERE {
         return Err(()); // (the history draws the card)
     }
     let Some(session) = card_view::session_of(sid).await.map_err(|_| ())? else {
-        return Ok(None);
+        return Ok(Found::None);
     };
     let owner = card_view::owner_of(&session, sid_text)
         .await
         .map_err(|_| ())?;
-    if owner.opus != Some(true) {
-        return Err(());
+    match owner.opus {
+        Some(true) => opus_part(sid, sid_text, &session)
+            .await
+            .map(|()| Found::Opus(session)),
+        Some(false) => kept_part(sid, sid_text, &session)
+            .await
+            .map_err(|why| {
+                eprintln!(
+                    "chat history: the kept part's history is Python's ({why}) - session={sid_text}"
+                );
+            })
+            .map(|brief| Found::Kept(session, owner, brief)),
+        None => Err(()),
     }
+}
+
+/// Ok when no owed turn's reply on Opus's part would set the part check or the route going in a way that is Python's.
+async fn opus_part(sid: uuid::Uuid, sid_text: &str, session: &Session) -> Result<(), ()> {
     // (reading the card would settle the plan's record or draw the part check again: Python's)
-    let card = card_view::card_of(&session, sid_text)
+    card_view::card_of(session, sid_text)
         .await
         .map_err(|_| ())?;
     // `_after_reply` for each owed turn: a reopen of the part check, or a route set not applied here, waiting for it is
     // Python's (every owed turn is looked at, whatever its reply's state: a superset of the ones collected as done)
-    let keys = owed_keys(sid_text, &messages_of(&session))
+    let keys = owed_keys(sid_text, &messages_of(session))
         .await
         .map_err(|_| ())?;
     for key in keys.as_array().into_iter().flatten() {
@@ -141,7 +183,7 @@ async fn opus_part(sid: uuid::Uuid, sid_text: &str) -> Result<Option<(Session, O
             return Err(());
         }
     }
-    Ok(Some((session, owner, card)))
+    Ok(())
 }
 
 /// Whether turn `key`'s reply, once collected, has something for `_after_reply` to do that is Python's: the part check
@@ -739,14 +781,225 @@ async fn history(
     Ok(Some(stored_json::from_port(body)))
 }
 
-/// `engineer_chat.keep_unasked`: each ended turn nobody typed whose reply the conversation does not hold yet, kept now
-/// in the order they ended. How many were kept.
-pub(in crate::units) async fn keep_unasked(
+// ------------------------------------------------------------------------------------------------ a kept part
+
+/// agents/intake/approval.PROCEED_ASK, REPAIR_PROCEED_ASK: the line that points at the card's Proceed.
+const PROCEED_ASK: &str = "Here's the plan. Press Proceed on the card to start it.";
+const REPAIR_PROCEED_ASK: &str = "Here's the repair plan. Press Proceed on the card to start it.";
+/// How far on the card's sync is foreseen (the history asks no model: the card is read a moment after counting).
+const KEPT_AHEAD_S: f64 = 5.0;
+
+/// `_history_brief` on a part no Opus path owns, as far as it is decided before the card is read.
+pub(super) struct KeptBrief {
+    /// `build_brief(session, part_matches=PM.view(session), stage_plan=...)` before a run (None: no brief built, or a
+    /// run is linked)
+    built: Option<Value>,
+    /// whether `_brief` reads the card itself when the history's own read found none (`card or _live_card(session)`:
+    /// no run linked and a plan typed)
+    reads_card: bool,
+}
+
+/// Before counting, on a part no Opus path owns (the older routes' history): what `_history_brief` builds before the
+/// card is read; Err (Python's, with why) for a reply to keep (`_keep_unasked`, `_keep_owed`), a card sync
+/// card_kept.rs leaves to Python now or a moment on (`_live_card` -> `card_press._row`'s `sync_plan`), and a brief
+/// only Python builds (units/plan_brief.rs, the parts checklist's view, units/sizes_said.rs) or one build_brief
+/// raises on (Python's 500). Reads only.
+async fn kept_part(sid: uuid::Uuid, sid_text: &str, session: &Session) -> R<KeptBrief> {
+    let messages = messages_of(session);
+    if vocabulary_rs::port::truthy(&owed_keys(sid_text, &messages).await?) {
+        return Err("an owed turn's reply to keep (_keep_owed)".into());
+    }
+    if vocabulary_rs::port::truthy(&unasked_to_keep(sid_text, &messages).await?) {
+        return Err("a reply of a turn nobody typed to keep (_keep_unasked)".into());
+    }
+    card_view::kept_foresee(session, sid_text, KEPT_AHEAD_S).await?;
+    kept_brief(sid, sid_text, session).await
+}
+
+/// `_history_brief`'s brief as far as it is decided before the card is read: what `build_brief` makes before a run
+/// (with the parts checklist's view and, on an FEA part, the stage's sizing and the shell plan's count). Err (with why)
+/// where only Python builds it or `build_brief` raises.
+async fn kept_brief(sid: uuid::Uuid, sid_text: &str, session: &Session) -> R<KeptBrief> {
+    if session.job_id.is_some() {
+        return Ok(KeptBrief {
+            built: None,
+            reads_card: false,
+        });
+    }
+    let brief = plan_brief::BriefSession::read(sid)
+        .await?
+        .ok_or("the session went between two reads")?;
+    let built = |got: model_card::F<Option<Value>>| -> R<Option<Value>> {
+        match got {
+            Ok(b) => Ok(b),
+            Err(model_card::Fail::Python(e)) => Err(e),
+            Err(model_card::Fail::Raised(e)) => {
+                Err(format!("build_brief raises ({e}): Python's 500"))
+            }
+        }
+    };
+    let python = |f: model_card::Fail| match f {
+        model_card::Fail::Python(e) | model_card::Fail::Raised(e) => e,
+    };
+    // `if not getattr(session, "request_txt", None): return build_brief(session)`
+    if !vocabulary_rs::port::truthy(&brief.fields["request_txt"]) {
+        return Ok(KeptBrief {
+            built: built(plan_brief::build_brief(&brief, None, None).await)?,
+            reads_card: false,
+        });
+    }
+    let matches = super::parts_poll::view_of(session, sid, sid_text).await?;
+    let stage_plan = if plan_brief::fea_purpose(&brief.fields["purpose"]) {
+        // the stage's own sizing, and a shell's own count with nothing typed
+        let mut plan = sizes_said::planned_sizes(sid_text).await.map_err(python)?;
+        let shell = sizes_said::shell_planned(sid_text).await.map_err(python)?;
+        if let (Some(shell), Some(m)) = (
+            shell.filter(vocabulary_rs::port::truthy),
+            plan.as_object_mut(),
+        ) {
+            m.insert("shell".into(), shell);
+        }
+        Some(plan)
+    } else {
+        None
+    };
+    Ok(KeptBrief {
+        built: built(plan_brief::build_brief(&brief, matches, stage_plan).await)?,
+        reads_card: true,
+    })
+}
+
+/// `_brief`'s end on a brief built: the line that points at the card's Proceed when the card waits for it, and the plan
+/// card's title (`setdefault`).
+fn finished(built: Value, card: &Value) -> R<Value> {
+    let Value::Object(mut brief) = built else {
+        return Err("a brief that is no plain dict".into());
+    };
+    if chat_history_rs::port::waits((!card.is_null()).then(|| card.clone()))? {
+        let repair = brief
+            .get("repair_goal")
+            .is_some_and(|g| g.as_str() == Some("standalone"));
+        let ask = if repair {
+            REPAIR_PROCEED_ASK
+        } else {
+            PROCEED_ASK
+        };
+        brief.insert("proceed_ask".into(), json!(ask));
+    }
+    if !brief.contains_key("title") {
+        brief.insert(
+            "title".into(),
+            card_rules_rs::port::title("plan".into(), None)?,
+        );
+    }
+    Ok(Value::Object(brief))
+}
+
+/// `_last_choices(session)` off Opus's part: the buttons under the conversation's last message when it is the
+/// application's question.
+fn last_choices(messages: &Value) -> R<Value> {
+    let all = py_list(messages)?;
+    let Some(last) = all.last() else {
+        return Ok(json!([]));
+    };
+    if !turn_rs::port::is_mapping(last)
+        || !turn_rs::port::equal(&turn_rs::port::at(last, "role")?, &json!("assistant"))
+    {
+        return Ok(json!([]));
+    }
+    let content = turn_rs::port::str_or_empty(&turn_rs::port::at(last, "content")?)?;
+    Ok(message_runs::intake_turn::choices_for(&content))
+}
+
+/// The history of a part no Opus path owns, once counted: nothing to keep (foreseen), the card read (`_live_card`: the
+/// older routes' sync, card_kept.rs, then the card in front), the conversation with its extras, the buttons under the
+/// last reply, the plan card a reload draws (`_history_brief`: the brief foreseen with its Proceed line and title, else
+/// the card the last run was approved with), the file, the runs and whether the part check is open again.
+async fn kept_history(
     sid: uuid::Uuid,
     sid_text: &str,
-    messages: &Value,
-) -> R<usize> {
-    // `chat_extras._unasked_rows`
+    session: Session,
+    owner: Owner,
+    foreseen: KeptBrief,
+) -> R<Option<Value>> {
+    let live =
+        async |session: &Session| match card_view::kept_synced(session, sid_text, &owner).await {
+            Ok(card) => card,
+            Err(e) => {
+                eprintln!("chat: the part's card was not read: {e}");
+                Value::Null
+            }
+        };
+    let card = live(&session).await;
+    let messages = messages_of(&session);
+    let shown = chat_history_rs::port::history_messages(decorate(sid_text, &messages).await?)?;
+    let choices = last_choices(&messages)?;
+    let job_id = session.job_id.map(|j| j.hyphenated().to_string());
+    // (the brief made again here, after the card is read, as `_brief` makes it; one that turned Python's since it was
+    // foreseen is the one foreseen - race-only)
+    let foreseen = match kept_brief(sid, sid_text, &session).await {
+        Ok(now) => now,
+        Err(e) => {
+            eprintln!(
+                "chat history: the plan card made again is Python's ({e}): the one foreseen - session={sid_text}"
+            );
+            foreseen
+        }
+    };
+    let mut brief = None;
+    if job_id.is_none() {
+        // (`card or await _live_card(session)`: read again when the history's own read found none)
+        let card_now = if foreseen.reads_card && card.is_null() {
+            live(&session).await
+        } else {
+            card.clone()
+        };
+        if let Some(built) = foreseen.built {
+            brief = Some(finished(built, &card_now)?);
+        }
+    }
+    if brief.is_none() {
+        brief = approval_rs::port::dispatched_card(session.fields["intake_gate"].clone())?;
+    }
+    let filename = owner
+        .source
+        .as_ref()
+        .and_then(|s| s.get("original_filename"))
+        .cloned()
+        .unwrap_or_else(|| json!(""));
+    let last = chat_history_rs::port::last_job_of(
+        json!(job_id),
+        messages.clone(),
+        session.fields["intake_gate"].clone(),
+    )?;
+    let restage = match stage_open_again(sid_text, &messages).await {
+        Ok(open) => open,
+        Err(e) => {
+            eprintln!(
+                "chat history: the reopened part check was not read - session={sid_text}: {e}"
+            );
+            false
+        }
+    };
+    let body = chat_history_rs::port::history_body(
+        json!(sid_text),
+        shown,
+        choices,
+        brief,
+        filename,
+        (!card.is_null()).then_some(card),
+        job_id.map(Value::String),
+        (!last.is_null()).then_some(last),
+        None,
+        json!(restage),
+        json!(false),
+    )?;
+    Ok(Some(stored_json::from_port(body)))
+}
+
+/// The replies of ended turns nobody typed that `engineer_chat.keep_unasked` would keep now (`chat_extras.
+/// _unasked_rows`, `ended_in_order`, `unasked_kept`), each with its key, reply and extras.
+async fn unasked_to_keep(sid_text: &str, messages: &Value) -> R<Value> {
     let mut rows = Vec::new();
     if let Some(Value::Array(keys)) = read(sid_text, "extras/unasked.json").await {
         for k in keys {
@@ -764,10 +1017,21 @@ pub(in crate::units) async fn keep_unasked(
     }
     let done = chat_extras_view_rs::port::ended_in_order(json!(rows))?;
     if !vocabulary_rs::port::truthy(&done) {
-        return Ok(0);
+        return Ok(json!([]));
     }
+    chat_history_rs::port::unasked_kept(done, messages.clone())
+}
+
+/// `engineer_chat.keep_unasked`: each ended turn nobody typed whose reply the conversation does not hold yet, kept now
+/// in the order they ended. How many were kept.
+pub(in crate::units) async fn keep_unasked(
+    sid: uuid::Uuid,
+    sid_text: &str,
+    messages: &Value,
+) -> R<usize> {
     let mut kept = 0;
-    for row in chat_history_rs::port::unasked_kept(done, messages.clone())?
+    for row in unasked_to_keep(sid_text, messages)
+        .await?
         .as_array()
         .into_iter()
         .flatten()

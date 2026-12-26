@@ -18,6 +18,10 @@ struct IntakeFormat {
     declares_units: bool,
     staged_as: &'static str,
     cad: bool, // `kind`: GeometryKind.cad, else surface
+    /// `fixed_unit`: the unit a converter fixes ("" when it fixes none).
+    fixed_unit: &'static str,
+    /// `fixed_unit_reason`: why, in plain words ("" when the unit is not fixed).
+    fixed_unit_reason: &'static str,
     check_mode: &'static str,
 }
 
@@ -38,6 +42,8 @@ const fn f(
         declares_units,
         staged_as,
         cad,
+        fixed_unit: "",
+        fixed_unit_reason: "",
         check_mode: "",
     }
 }
@@ -89,6 +95,9 @@ const INTAKE_FORMATS: &[IntakeFormat] = &[
         true,
     ),
     IntakeFormat {
+        fixed_unit: "mm",
+        fixed_unit_reason: "an ECXML model states every length in metres by definition (JEDEC JEP181A), and it was \
+                            converted exactly into millimetres",
         check_mode: THERMAL_CHECK,
         ..f(
             "ecxml",
@@ -426,6 +435,14 @@ pub fn generic_check(suffix: String, filename: String) -> Result<bool, String> {
         .iter()
         .find(|f| f.suffixes.contains(&suffix.as_str()));
     Ok(format.is_none_or(|f| f.check_mode.is_empty()))
+}
+
+/// Port of `unit_fixing_data`: `unit_fixing_format(suffix)` as (fixed unit, reason), None when the converter fixes
+/// no unit.
+pub fn unit_fixing_data(suffix: String) -> Result<Option<Value>, String> {
+    Ok(format_for_suffix(&suffix_of(&suffix))
+        .filter(|f| !f.fixed_unit.is_empty())
+        .map(|f| json!({ "$tuple": [f.fixed_unit, f.fixed_unit_reason] })))
 }
 
 /// Port of `is_cad` (`src/meshpipeline/contracts/intake_formats.py:224`).

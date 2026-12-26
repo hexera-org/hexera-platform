@@ -15,7 +15,7 @@ use sqlx::Row;
 use crate::auth::{self, Credential};
 
 #[path = "cancel_read.rs"]
-mod cancel_read;
+pub(in crate::units) mod cancel_read;
 #[path = "engine_tables.rs"]
 pub(super) mod engine_tables;
 #[path = "finished_face.rs"]
