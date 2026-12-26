@@ -15,6 +15,8 @@ serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 card-form-edit-rs = { path = "../card-form-edit-rs", default-features = false }
+card-form-base-rs = { path = "../card-form-base-rs", default-features = false }
+registry-rs = { path = "../registry-rs", default-features = false }
 display-names-rs = { path = "../display-names-rs", default-features = false }
 geometry-fields-rs = { path = "../geometry-fields-rs", default-features = false }
 ground-plane-rs = { path = "../ground-plane-rs", default-features = false }

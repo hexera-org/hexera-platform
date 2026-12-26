@@ -9,7 +9,7 @@
     {
       "name": "part_rows",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 45,
+      "line": 48,
       "params": [
         {
           "name": "stage",
@@ -49,7 +49,7 @@
     {
       "name": "_size",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 80,
+      "line": 83,
       "params": [
         {
           "name": "stage",
@@ -67,7 +67,7 @@
     {
       "name": "flow_direction",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 88,
+      "line": 91,
       "params": [
         {
           "name": "stage",
@@ -85,7 +85,7 @@
     {
       "name": "default_rows",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 111,
+      "line": 114,
       "params": [
         {
           "name": "form",
@@ -109,7 +109,7 @@
     {
       "name": "lacks",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 166,
+      "line": 169,
       "params": [
         {
           "name": "form",
@@ -133,7 +133,7 @@
     {
       "name": "is_part",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 184,
+      "line": 210,
       "params": [
         {
           "name": "op",
@@ -151,7 +151,7 @@
     {
       "name": "part_size_of",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 188,
+      "line": 214,
       "params": [
         {
           "name": "stage",
@@ -175,7 +175,7 @@
     {
       "name": "live_rows_of",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 206,
+      "line": 232,
       "params": [
         {
           "name": "job_id",
@@ -205,7 +205,7 @@
     {
       "name": "up_of",
       "file": "src/meshpipeline/application/card_part_rows.py",
-      "line": 212,
+      "line": 238,
       "params": [
         {
           "name": "form",

@@ -58,6 +58,13 @@
 #     a family of another part or none, a study no longer waiting, of another part or past its budget (or with room for
 #     fewer members than the round builds), a payload the briefs or the why cannot be made from, every member built
 #     already, a plan of four. Compared besides: every version_proposals row and each chat's study_lead.json.
+#   - plan cards of a flow around a part on the ground (main #677, GROUNDED of the ready plan cards, 0.25): each
+#     mesher or none, the part's ground guess yes or no, the card's own ground row or none; the tally says how many
+#     presses each side held for the ground.
+#   - the credit gate every study round and family round passes (main #699, CREDITS of the study and family presses,
+#     0.6): the study's tenant as the round is charged to it - the part's organisation (its runs going) or one with none
+#     going, each on credits whose balance covers none, some or all of the round's builds (just short, exact, over),
+#     or on a paying plan; no organisation with the owner's account there (verify first) or not. The tally says how many of those presses each side refused for credits and how many rounds started.
 #   - presses of a change card (CHANGE of those, 0.1): an older route's card put up before the part was Opus's, holding
 #     the messages sent while a run was going (`data.notes`: typed, told, empty, or of another shape) or a send-back
 #     (`data.body`: words, none, marks, or a body pydantic refuses) on the part's own finished run (its conversation found
@@ -540,13 +547,16 @@ async def ready_plan(db, sid, now):
     """A plan card whose Proceed starts its run: it lacks nothing, Opus is idle, the part is read as the card holds it,
     the upload and its unit the owner's (now and then another file's unit, or the upload purged), the organisation on a
     plan or on credits, with a meshing standard or none."""
-    record = r.choice([RECORDS[2]] * 3 + [RECORDS[3], RECORDS[4]])
+    on_ground = r.random() < GROUNDED
+    record = RECORDS[3] if on_ground else r.choice([RECORDS[2]] * 3 + [RECORDS[3], RECORDS[4]])
     put(f"sessions/{sid}/geometry_check/opus_stage.json", record)
     flow = record.get("flow") or ""
     if flow:  # (the check drawn for the flow and the record set now: nothing is drawn again)
+        proposal = {**r.choice(STAGES), "flow": flow}
+        if on_ground:  # (the part check's ground guess, as the card's part reads it)
+            proposal["grounded"] = r.choice([True, True, False])
         put(f"sessions/{sid}/geometry_check/scout.json",
-            {"status": "done", "facts": r.choice(FACTS), "proposal": {**r.choice(STAGES), "flow": flow},
-             "opus_stage": record})
+            {"status": "done", "facts": r.choice(FACTS), "proposal": proposal, "opus_stage": record})
     for name in ("owed.json", "preread.json", "preread-asked.json", "wake.json"):
         drop(key(sid, name))
     if r.random() < 0.5:
@@ -592,8 +602,34 @@ async def ready_plan(db, sid, now):
         card.pop(gone, None)
     if r.random() < 0.5:
         card["repair"] = {"choice": r.choice(["direct", "repair"]), "why": "", "by": "user"}
+    LAST_GROUND["kind"] = ""
+    if on_ground and isinstance(card.get("form"), dict) and isinstance(card["form"].get("settings"), list):
+        grounded(card)
     put(key(sid, "front_card.json"), card)
     return card
+
+
+#: the share of ready plan cards made a flow around a part on the ground (main #677: the card holds Proceed while its
+#: mesher cannot lay that ground), with each mesher, the ground row set on the card or left to the part's guess
+GROUNDED = float(os.environ.get("GROUNDED", "0.25"))
+LAST_GROUND = {"kind": ""}
+GROUND_MESHERS = ["cfmesh", "snappy", "bodyfit", "gmsh", "netgen", "vmtk", "shell", None]
+
+
+def grounded(card):
+    """The plan card's form on a flow around the part (its part as part_of reads it, left alone: a part other than the
+    session's would be restaged first), with a mesher drawn and now and then its own ground row."""
+    form = card["form"]
+    stage = (card.get("part") or {}).get("stage") or {}
+    m = r.choice(GROUND_MESHERS)
+    settings = [x for x in form["settings"] if not (isinstance(x, dict) and x.get("key") == "mesher" and not x.get("where"))]
+    if m is not None:
+        settings.insert(0, {"stage": "Mesher", "key": "mesher", "label": "Mesher", "value": m, "unit": "", "editable": True})
+    row = r.choice([None, None, True, False])
+    if row is not None:
+        settings.append({"key": "ground", "label": "On the ground", "value": row, "editable": True})
+    card.update(form={**form, "settings": settings, "goal": {"analysis": "cfd", "flow": "external"}})
+    LAST_GROUND["kind"] = f"{m or 'no mesher'}, part on the ground {stage.get('grounded')!r}, ground row {row!r}"
 
 
 LAST_CHANGE = {"kind": "", "marks": ""}  # what the newest ready_change put up: the messages left by a run, or a send-back
@@ -1172,6 +1208,71 @@ async def ready_family(db, sid, card):
     return card, stid
 
 
+# ------------------------------------------------------------------------------------------------- the credit gate
+#: an organisation of no running job (its own made-up name), and the ledger rows that set each tenant's balance here
+ORG_C = "0cd00000-0000-4000-8000-000000000001"
+ADJUST = {ORG: "0cd1f000-0000-4000-8000-000000000001", ORG_C: "0cd1f000-0000-4000-8000-000000000002"}
+CREDITS = float(os.environ.get("CREDITS", "0.6"))
+LAST_CREDITS = {"kind": ""}
+
+
+async def credit_rows(db):
+    await db.execute("INSERT INTO organizations (id, name, slug, created_at, plan, subscription_status) VALUES "
+                     "($1, 'Quiet Castings', 'quiet-castings', '2026-01-10 09:00:00+00', '', '')", uuid.UUID(ORG_C))
+
+
+async def credits_back(db):
+    """Every tenant's balance as seeded (the plan presses meet it so)."""
+    await db.execute("DELETE FROM credit_ledger WHERE id = ANY($1::uuid[])", [uuid.UUID(x) for x in ADJUST.values()])
+
+
+async def balance_to(db, org, k):
+    """The tenant's balance set so that what its running jobs do not hold back is `k` credits (one ledger row of
+    this check's, none when the seeded balance is that already: ck_credit_ledger_amount_nonzero)."""
+    per_job = int(os.environ.get("JOB_BASE_CREDITS", "10") or 10)
+    await db.execute("DELETE FROM credit_ledger WHERE id = $1", uuid.UUID(ADJUST[org]))
+    running = await db.fetchval("SELECT count(*) FROM simulation_jobs WHERE organization_id = $1 AND "
+                                "status IN ('pending', 'queued', 'running')", uuid.UUID(org))
+    rest = await db.fetchval("SELECT coalesce(sum(amount), 0) FROM credit_ledger WHERE organization_id = $1",
+                             uuid.UUID(org))
+    amount = int(running) * per_job + k - int(rest)
+    if amount:
+        await db.execute("INSERT INTO credit_ledger (id, organization_id, entry_type, amount, reason, created_at) VALUES "
+                         "($1, $2, $3, $4, 'check credit gate', '2026-01-10 09:00:00+00')", uuid.UUID(ADJUST[org]),
+                         uuid.UUID(org), "grant" if amount > 0 else "debit", amount)
+
+
+async def credit_tenant(db, stid):
+    """The tenant the study's rounds are charged to (`study_service._admit` reads the study row), drawn."""
+    per_job = int(os.environ.get("JOB_BASE_CREDITS", "10") or 10)
+    # (an organisation id with no row cannot be seeded: studies_organization_id_fkey)
+    kind = r.choice(["part org", "part org", "part org", "quiet org", "quiet org", "quiet org", "no org, account",
+                     "no org, no account"])
+    plan = r.choice([("", ""), ("", ""), ("", ""), ("team", "active"), ("starter", ""), ("team", "canceled")])
+    builds = r.choice([0, 1, 2, 3, 4, 5])
+    k = builds * per_job + r.choice([0, 0, -1, 5])
+    if kind in ("part org", "quiet org"):
+        org = ORG if kind == "part org" else ORG_C
+        await db.execute("UPDATE organizations SET plan = $2, subscription_status = $3 WHERE id = $1", uuid.UUID(org), *plan)
+        await balance_to(db, org, k)
+        await db.execute("UPDATE studies SET organization_id = $2 WHERE id = $1", stid, uuid.UUID(org))
+        paying = plan[0] and plan[1] in ("active", "")
+        LAST_CREDITS["kind"] = f"{kind}, " + (f"paying {plan[0]}" if paying else f"credits for {k / per_job:g} builds")
+    else:
+        await db.execute("UPDATE studies SET organization_id = NULL, owner_id = $2 WHERE id = $1", stid,
+                         "recorder-user" if kind == "no org, account" else "ghost@example.com")
+        LAST_CREDITS["kind"] = kind
+
+
+def credit_outcome(answer):
+    text = answer.decode(errors="replace") if isinstance(answer, bytes) else str(answer)
+    for words, said in (("out of credits", "refused: out of credits"), ("held by the run already", "refused: held"),
+                        ("Verify your email", "refused: verify")):
+        if words in text:
+            return said
+    return "not refused for credits"
+
+
 SNAP = ("studies", "study_rounds", "part_builds", "version_proposals")
 
 
@@ -1313,9 +1414,11 @@ async def main():
                                user=e.get("POSTGRES_USER", "meshpipeline"), password=e.get("POSTGRES_PASSWORD", ""),
                                database=e.get("POSTGRES_DB", "meshpipeline"))
     await seed_rows(db)
+    await credit_rows(db)
     finals = {str(rw["id"]): rw["fr"] for rw in await db.fetch("SELECT id, final_result::text AS fr FROM simulation_jobs")}
     bad, tally, seen, timed, started, versions, rounds_made, families = 0, {}, {}, 0, {}, {}, {}, {}
     marked_started, marked_plan = {}, False
+    tally_credits = {}
     asked_opus = {}
     await warm_hooks(db)
     fb = os.environ["FALLBACKS"]
@@ -1325,6 +1428,7 @@ async def main():
         for sid in sids:
             for what in os.environ.get("WHAT", "approve,change").split(","):
                 if sid in OWN:
+                    await credits_back(db)
                     for jid, fr in finals.items():
                         await db.execute("UPDATE simulation_jobs SET final_result = $2::jsonb WHERE id = $1",
                                          uuid.UUID(jid), fr)
@@ -1354,6 +1458,9 @@ async def main():
                 elif sid in OWN and ready is not None and pick < VERSION + STUDY + FAMILY + CHANGE:
                     ready = await ready_change(db, sid, ready)
                     cid = ready["id"]
+                LAST_CREDITS["kind"] = ""
+                if (stid or fid) is not None and r.random() < CREDITS:
+                    await credit_tenant(db, stid or fid)
                 held = await snap(db)
                 await hold(db)
                 sobjects = await asyncio.to_thread(study_objects)
@@ -1441,6 +1548,18 @@ async def main():
                     seen[k] = seen.get(k, 0) + 1
                     if any(b"study_rounds" in x and b'"new"' in x for x in rsstudy[0]):
                         rounds_made[by] = rounds_made.get(by, 0) + 1
+                if ready is not None and LAST_GROUND["kind"] and stid is None and fid is None and pid is None and cid is None:
+                    said = "ground held" if b"cannot stand the part on a ground" in rs[0][2] else "not held"
+                    k = f"  grounded plan ({LAST_GROUND['kind']}) {by} {rs[0][0]} {said}"
+                    seen[k] = seen.get(k, 0) + 1
+                    k = f"grounded plan {by}: {said}"
+                    tally_credits[k] = tally_credits.get(k, 0) + 1
+                if LAST_CREDITS["kind"]:
+                    k = f"  credit gate ({LAST_CREDITS['kind']}) {by} {credit_outcome(rs[0][2])}" + (
+                        " round" if any(b"study_rounds" in x and b'"new"' in x for x in rsstudy[0]) else "")
+                    seen[k] = seen.get(k, 0) + 1
+                    k = f"credit gate {by}: {credit_outcome(rs[0][2])}"
+                    tally_credits[k] = tally_credits.get(k, 0) + 1
                 if fid is not None:
                     made = any(b"study_rounds" in x and b'"new"' in x for x in rsstudy[0])
                     k = f"  family press ({LAST_FAMILY['kind']}) {by} {rs[0][0]}" + (" round" if made else "")
@@ -1510,6 +1629,8 @@ async def main():
           f"by Python {marked_started.get('Python', 0)}")
     for k in sorted(tally):
         print(f"  {k}: {tally[k]}")
+    for k in sorted(tally_credits):
+        print(f"{k}: {tally_credits[k]}")
     for k in sorted(seen):
         print(f"{k}: {seen[k]}")
     return 1 if bad else 0

@@ -206,8 +206,11 @@ cad 143k) stays Python by ADR-001.
 - Fold kept_change.rs's copies onto `card_view::{front, user_notes_of}` and cancel_followup's `card_row`, `put_up`,
   `replaced`, `emit_card`, `waiting_studies`, `keep` (now `pub(in crate::units)`; open the private module chain
   projects -> cancel_read -> job_cancel -> job_end -> followup).
-- study_engine.rs's reap may write in another order than Python's (the new build inserted before the older one is
-  updated): final rows and write counts are equal; an unordered read (the account export's part_builds) shows it.
+- Dedupe `tenant_scope::view` and billing_stripe's organization_view read; tenant_scope's `trim()` should be py-strip.
+- card_form `with_live` mutates the caller's form in Python (ids written into its limits/outputs/variables); the port
+  does not. No case reaches a rendered difference; port it or prove it unreachable.
+- Re-run check_api_keys gated with mix's study cases ahead of the account export, to confirm build_ledger_record's
+  flush order (UPDATEs before INSERTs, as SQLAlchemy's save_obj).
 - check_geometry_service.sh does not compare the service's `stage_of`, `draw` and `user_openings` with the in-process
   call; they are covered end to end by check_card_view.sh and check_confirm.sh.
 - A gated crate for Celery's saferepr needs a reference the size gate accepts (a 13-line wrapper makes the port 50x) and

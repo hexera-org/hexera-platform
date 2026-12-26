@@ -856,8 +856,10 @@ pub(crate) async fn sync_in(
     Ok(Some(rows))
 }
 
-/// The unit of work's flush: new rows inserted in the order they were made, then each changed
-/// row's changed columns (with `updated_at`, the column's `onupdate`).
+/// The unit of work's flush as SQLAlchemy 2.0's `persistence.save_obj` emits it for one table: first each changed
+/// row's changed columns (with `updated_at`, the column's `onupdate`), the rows in primary-key order
+/// (`_sort_states`: persistent states by identity), then the new rows inserted in the order they were made. (The
+/// order shows: a read with no ORDER BY - the account export - lists the rows as the heap holds them.)
 async fn flush(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     sid: uuid::Uuid,
@@ -866,41 +868,12 @@ async fn flush(
     rows: &[Ledger],
 ) -> Result<(), String> {
     let col = |e: sqlx::Error| e.to_string();
-    for r in rows.iter().filter(|r| r.new) {
-        sqlx::query(
-            "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, parent_build_id, study_id, \
-             round, version, status, engine, started_by, worker_mode, started_at, ended_at, facts, checks, steps, tries, \
-             pictures, summary, final) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
-             $17, $18, $19, $20, $21, $22, $23)",
-        )
-        .bind(r.id)
-        .bind(sid)
-        .bind(owner)
-        .bind(organization)
-        .bind(i32::try_from(r.number).map_err(|e| e.to_string())?)
-        .bind(r.job_id)
-        .bind(r.parent_build_id)
-        .bind(&r.study_id)
-        .bind(r.round.map(i32::try_from).transpose().map_err(|e| e.to_string())?)
-        .bind(&r.version)
-        .bind(&r.status)
-        .bind(&r.engine)
-        .bind(&r.started_by)
-        .bind(&r.worker_mode)
-        .bind(r.started_at)
-        .bind(r.ended_at)
-        .bind(&r.facts)
-        .bind(&r.checks)
-        .bind(&r.steps)
-        .bind(&r.tries)
-        .bind(&r.pictures)
-        .bind(&r.summary)
-        .bind(r.final_)
-        .execute(&mut **tx)
-        .await
-        .map_err(col)?;
-    }
-    for r in rows.iter().filter(|r| !r.new && !r.dirty.is_empty()) {
+    let mut changed: Vec<&Ledger> = rows
+        .iter()
+        .filter(|r| !r.new && !r.dirty.is_empty())
+        .collect();
+    changed.sort_by_key(|r| r.id);
+    for r in changed {
         let mut sets = Vec::new();
         let mut n = 1;
         let order = [
@@ -948,6 +921,40 @@ async fn flush(
             };
         }
         q.execute(&mut **tx).await.map_err(col)?;
+    }
+    for r in rows.iter().filter(|r| r.new) {
+        sqlx::query(
+            "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, parent_build_id, study_id, \
+             round, version, status, engine, started_by, worker_mode, started_at, ended_at, facts, checks, steps, tries, \
+             pictures, summary, final) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
+             $17, $18, $19, $20, $21, $22, $23)",
+        )
+        .bind(r.id)
+        .bind(sid)
+        .bind(owner)
+        .bind(organization)
+        .bind(i32::try_from(r.number).map_err(|e| e.to_string())?)
+        .bind(r.job_id)
+        .bind(r.parent_build_id)
+        .bind(&r.study_id)
+        .bind(r.round.map(i32::try_from).transpose().map_err(|e| e.to_string())?)
+        .bind(&r.version)
+        .bind(&r.status)
+        .bind(&r.engine)
+        .bind(&r.started_by)
+        .bind(&r.worker_mode)
+        .bind(r.started_at)
+        .bind(r.ended_at)
+        .bind(&r.facts)
+        .bind(&r.checks)
+        .bind(&r.steps)
+        .bind(&r.tries)
+        .bind(&r.pictures)
+        .bind(&r.summary)
+        .bind(r.final_)
+        .execute(&mut **tx)
+        .await
+        .map_err(col)?;
     }
     Ok(())
 }

@@ -6,7 +6,7 @@ path = "/api/v1/billing/portal"
 X-User-Id = "recorder-user"
 
 [response]
-status = 503
+status = 403
 optional_headers = []
 
 [response.headers]

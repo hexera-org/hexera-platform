@@ -241,6 +241,7 @@ def up_of(form: dict[str, Any] | None, stage: dict[str, Any]) -> str | None:
     return str(said[-1]) if said else stage.get("up_axis") or None
 
 
-__all__ = ["up_of", "CHOOSE", "FILE", "FILES", "FLOW", "FLOWS", "OPENING", "PLAN_OF_OTHER", "REFERENCE", "ROLES", "SET_OPENINGS",
+__all__ = ["up_of", "CHOOSE", "FILE", "FILES", "FLOW", "FLOWS", "GROUND", "OPENING", "PLAN_OF_OTHER", "REFERENCE", "ROLES",
+           "SET_GROUND", "SET_OPENINGS",
            "SET_UNIT", "UNIT", "UNITS", "UNIT_ALONE", "_size", "default_rows", "flow_direction", "is_part", "lacks",
            "live_rows_of", "part_rows", "part_size_of"]

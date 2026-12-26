@@ -2,7 +2,10 @@
 //! study read as `study_service.get_study` reads it (the `studies` row and its rounds through the Study model), the
 //! lead's own state (`studies/{id}/lead.json`), the refusals of `start_first_round` and `_round` (a study no longer
 //! waiting, one of another part, no point, past its budget), then the engine's `start_round`: the press's grant
-//! (`start_gate.require_study`), one build number reserved per brief in the ledger (`build_ledger.reserve_build`: its
+//! (`start_gate.require_study`), the credit gate for every build of the round (`_admit` -> `credit_check`:
+//! `spend_gate.admit(..., runs=builds)` for the study's owner and organisation on a transaction of its own, never
+//! committed; a refusal is the StudyError's words, `not_started_why`, nothing reserved or written), one build number
+//! reserved per brief in the ledger (`build_ledger.reserve_build`: its
 //! sync, then the new row), each worker's row (study-pool-rs `round_brief`, `round_worker`), the budget taken and the
 //! round inserted under the study's row lock (`SqlStudyStore.add_round`), the `study` and `worker` pushes, and the pool
 //! given out (`pump`: the claim under `POOL_LOCK`, the fair share `pick`, each worker sent marked, pushed and started
@@ -80,6 +83,21 @@ pub(super) struct Start {
     pub(super) briefs: Vec<Brief>,
     /// A region swarm's planned trials: marked started once the round went through (`region_swarm.trials_started`).
     pub(super) swarm: bool,
+    /// Whom the round's builds are charged to, as `_admit` reads the study: `str(st.get("owner_id") or "")` and
+    /// `str(st["organization_id"]) if st.get("organization_id") else None` (None passed on as "").
+    pub(super) owner: String,
+    pub(super) org: String,
+}
+
+/// The study row's tenant as `_admit` reads it: (owner, organisation or "").
+pub(super) fn tenant_of(st: &serde_json::Map<String, Value>) -> R<(String, String)> {
+    let text = |k: &str| -> R<String> {
+        match st.get(k) {
+            Some(v) if vocabulary_rs::port::truthy(v) => turn_rs::port::py_str(v),
+            _ => Ok(String::new()),
+        }
+    };
+    Ok((text("owner_id")?, text("organization_id")?))
 }
 
 /// A brief as `round_brief` read it: (brief, mode, commands, held, engine), and its parent.
@@ -251,6 +269,7 @@ async fn plan(sid: &str, row: &Value, conn: &mut sqlx::PgConnection) -> R<Plan> 
         Some(v) if vocabulary_rs::port::truthy(v) => turn_rs::port::py_str(v)?,
         _ => String::new(),
     };
+    let (owner, org) = tenant_of(&st)?;
     Ok(Plan::Start(Box::new(Start {
         id,
         session,
@@ -261,6 +280,8 @@ async fn plan(sid: &str, row: &Value, conn: &mut sqlx::PgConnection) -> R<Plan> 
         ceiling,
         briefs,
         swarm,
+        owner,
+        org,
     })))
 }
 
@@ -324,8 +345,25 @@ pub(super) async fn start(
     })
 }
 
-/// `study_service.start_round` from the reservations on: the build numbers (Ok), or the engine's refusal (Err).
+/// `study_service.start_round` from the credit gate on: the build numbers (Ok), or the engine's refusal (Err).
 pub(super) async fn start_round(s: &Start) -> R<Result<Vec<i64>, String>> {
+    // `_admit(st, len(take))`: every round is paid work, so the credit gate a single run passes comes before any build
+    // number is reserved - `credit_check`, `spend_gate.admit(..., runs=builds)` on a connection of its own in a
+    // transaction never committed (`_own_db`: its session closes, rolled back), its OutOfCredits the StudyError's words
+    // (`_admit_with_credits` waits 30 s for it: past that a TimeoutError, no StudyError - the press's failed words)
+    let runs = i64::try_from(s.briefs.len()).map_err(|e| e.to_string())?;
+    let gate = async {
+        let mut tx = pool()?.begin().await.map_err(col)?;
+        let admitted = press_start::admit_runs(&mut tx, &s.owner, &s.org, runs).await?;
+        tx.rollback().await.map_err(col)?;
+        R::Ok(admitted)
+    };
+    let admitted = tokio::time::timeout(std::time::Duration::from_secs(30), gate)
+        .await
+        .map_err(|_| "TimeoutError: the credit gate took more than 30 s".to_owned())??;
+    if let Err(why) = admitted {
+        return Ok(Err(why));
+    }
     let mut made: Vec<Value> = Vec::new();
     for (read, parent) in &s.briefs {
         let mode = read[1].as_str().unwrap_or_default();

@@ -120,6 +120,7 @@ dependencies = [
 name = "card-part-rows-rs"
 version = "0.1.0"
 dependencies = [
+ "card-form-base-rs",
  "card-form-edit-rs",
  "display-names-rs",
  "geometry-fields-rs",
@@ -127,6 +128,7 @@ dependencies = [
  "measured-setup-rs",
  "mimalloc",
  "pyo3",
+ "registry-rs",
  "serde",
  "serde_json",
  "turn-rs",

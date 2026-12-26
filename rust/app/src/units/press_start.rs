@@ -1266,14 +1266,27 @@ async fn open_transaction(
     }))
 }
 
-/// `spend_gate.admit`: Ok(the plan whose limits apply), or Ok(Err(the OutOfCredits words)).
+/// `spend_gate.admit(db, owner_id=p.owner_id, organization_id=p.organization_id)` (one run).
 async fn admit(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     p: &auth::Principal,
 ) -> R<Result<String, String>> {
+    admit_runs(tx, &p.owner_id, &p.organization_id, 1).await
+}
+
+/// `spend_gate.admit(db, owner_id=.., organization_id=.., runs=..)` on the caller's connection, inside the
+/// transaction it holds (the advisory lock is transaction-scoped): Ok(the plan whose limits apply), or Ok(Err(the
+/// OutOfCredits words)). `runs`: how many runs this one admission starts at once (a study round's builds); the
+/// balance must cover the base charge of every one of them (`max(int(runs), 1) * per_job`).
+pub(super) async fn admit_runs(
+    tx: &mut sqlx::PgConnection,
+    owner_id: &str,
+    organization_id: &str,
+    runs: i64,
+) -> R<Result<String, String>> {
     // `_organization`: no id, or one `uuid.UUID(str(..))` refuses, is no organisation
-    let org = match crate::validation::stdlib_uuid(&p.organization_id) {
-        Some(Some(id)) if !p.organization_id.is_empty() => Some(id),
+    let org = match crate::validation::stdlib_uuid(organization_id) {
+        Some(Some(id)) if !organization_id.is_empty() => Some(id),
         Some(_) => None,
         None => return Err("an organisation id only uuid.UUID reads".into()),
     };
@@ -1283,15 +1296,15 @@ async fn admit(
             "SELECT id, plan, subscription_status FROM organizations WHERE organizations.id = $1",
         )
         .bind(id)
-        .fetch_optional(&mut **tx)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(col)?,
     };
     let Some(row) = row else {
         // a signed-up person waiting on email verification has no organisation yet
         let user = sqlx::query("SELECT 1 FROM users WHERE users.email = lower($1)")
-            .bind(py_compat::strip(&p.owner_id))
-            .fetch_optional(&mut **tx)
+            .bind(py_compat::strip(owner_id))
+            .fetch_optional(&mut *tx)
             .await
             .map_err(col)?;
         return Ok(match user {
@@ -1321,20 +1334,17 @@ async fn admit(
     let id: uuid::Uuid = row.try_get("id").map_err(col)?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1))")
         .bind(format!("credit-admission:{id}"))
-        .execute(&mut **tx)
+        .execute(&mut *tx)
         .await
         .map_err(col)?;
-    let base: i64 = python_api::optional_env("JOB_BASE_CREDITS", "10")
-        .trim()
-        .parse()
-        .map_err(|e| format!("JOB_BASE_CREDITS: {e}"))?;
-    let per_job = base.max(1);
+    // `max(polcfg.JOB_BASE_CREDITS, 1)`, `int(optional_env("JOB_BASE_CREDITS", "10"))` (Python ints: no overflow)
+    let per_job = i128::from(python_api::int_env("JOB_BASE_CREDITS", "10")?.max(1));
     let (running,): (i64,) = sqlx::query_as(
         "SELECT count(*) FROM simulation_jobs WHERE simulation_jobs.organization_id = $1 AND \
          simulation_jobs.status IN ('pending', 'queued', 'running')",
     )
     .bind(id)
-    .fetch_one(&mut **tx)
+    .fetch_one(&mut *tx)
     .await
     .map_err(col)?;
     let (balance,): (i64,) = sqlx::query_as(
@@ -1342,10 +1352,11 @@ async fn admit(
          WHERE credit_ledger.organization_id = $1",
     )
     .bind(id)
-    .fetch_one(&mut **tx)
+    .fetch_one(&mut *tx)
     .await
     .map_err(col)?;
-    if balance - running * per_job >= per_job {
+    let (balance, running) = (i128::from(balance), i128::from(running));
+    if balance - running * per_job >= i128::from(runs.max(1)) * per_job {
         return Ok(Ok(String::new()));
     }
     eprintln!("refused a job for organisation {id}: balance {balance} does not cover a run");

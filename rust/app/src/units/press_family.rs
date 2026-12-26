@@ -18,10 +18,12 @@
 //! proposal marked started. Then `family_line`, the line said (`_say`), the card approved (`CR.started`) and the
 //! answer.
 //!
-//! A refusal: no such family on this part, or one already started that adds nothing (`VersionError`, in
-//! `not_started_why`'s words); anything else that stops it (the study's own refusals, the press's grant, a payload
-//! the briefs cannot be made from) in `failed_words`' plain words, with what Python writes before it written here
-//! too (the part's ledger synced for the names; the study reopened).
+//! A refusal: no such family on this part, or one already started that adds nothing (`VersionError`), and since main
+//! #699 the study engine's own refusals (`StudyError`, `StudyNotFound`: `_start_family` catches them too), the credit
+//! gate every round passes (`start_round`'s `_admit`, press_study.rs) among them, in `not_started_why`'s words;
+//! anything else that stops it (the press's grant, a payload the briefs cannot be made from) in `failed_words`' plain
+//! words; each with what Python writes before it written here too (the part's ledger synced for the names; the study
+//! reopened).
 //!
 //! Python's, foreseen from reads alone before anything is counted, and again under the session's lock before the
 //! first write (the press then hands back with nothing written but the claim, the count given back): a launcher
@@ -80,8 +82,8 @@ struct Family {
     members: Value,
     /// Whether the part's build names are read first (`len(todo) != 3`).
     names: bool,
-    /// `start_round` on the study as read: its round (its why still to be said), or its refusal.
-    round: Option<Box<Start>>,
+    /// `start_round` on the study as read: its round (its why still to be said), or its refusal's answer.
+    round: Result<Box<Start>, Value>,
 }
 
 /// The adding round as foreseen.
@@ -92,8 +94,8 @@ struct Extension {
     /// The study as read, and the cell ceiling it is reopened with (`added_round`'s third value).
     study: Map<String, Value>,
     cells: i64,
-    /// `start_round` after the reopen: its round, or its refusal (no room).
-    round: Option<Box<Start>>,
+    /// `start_round` after the reopen: its round, or its refusal's answer (no room).
+    round: Result<Box<Start>, Value>,
     /// The chat's study_lead.json as read.
     chat: Map<String, Value>,
 }
@@ -104,10 +106,19 @@ fn failed() -> R<Value> {
 }
 
 fn refused_why(why: &str) -> R<Plan> {
-    Ok(Plan::Refused(card_view_rs::port::not_started_why(json!(
-        why
-    ))?))
+    Ok(Plan::Refused(not_started(why)?))
 }
+
+/// `card_view.not_started_why(str(exc))`: a `VersionError` or (since main #699) a `StudyError` of the study engine,
+/// `StudyNotFound` included, as `_start_family` says it.
+fn not_started(why: &str) -> R<Value> {
+    card_view_rs::port::not_started_why(json!(why))
+}
+
+/// `study_service._require`'s refusal.
+const NO_STUDY: &str = "That study was not found.";
+/// `reopen_study`'s refusal of a study still waiting for its own first Proceed.
+const NOT_REOPENED: &str = "This study has not started; the card in front starts it.";
 
 /// `_family_of`: the newest family proposal of this part for the study, oldest first by (created_at, id).
 async fn family_of(conn: &mut sqlx::PgConnection, sid: &str, study: &str) -> R<Option<Proposal>> {
@@ -251,8 +262,8 @@ async fn family(sid: &str, study: &str, p: Proposal, conn: &mut sqlx::PgConnecti
     }
     let round = match engine_round(sid, study, briefs, conn).await? {
         Round::Handover => return Ok(Plan::Handover),
-        Round::Refused => None,
-        Round::Start(s) => Some(s),
+        Round::Refused(why) => Err(why),
+        Round::Start(s) => Ok(s),
     };
     Ok(Plan::Family(Box::new(Family {
         proposal: p.id,
@@ -267,8 +278,9 @@ async fn family(sid: &str, study: &str, p: Proposal, conn: &mut sqlx::PgConnecti
 /// What `start_round` does with the study as read.
 enum Round {
     Handover,
-    /// A `StudyError` (or the grant's `NotPressed`) before its reservations.
-    Refused,
+    /// A `StudyError` (`not_started_why` of its words) or the grant's `NotPressed` (`failed_words("")`) before the
+    /// credit gate and its reservations: the press's answer.
+    Refused(Value),
     Start(Box<Start>),
 }
 
@@ -281,7 +293,7 @@ async fn engine_round(
     conn: &mut sqlx::PgConnection,
 ) -> R<Round> {
     let Some(st) = study_row(conn, study, false).await? else {
-        return Ok(Round::Refused);
+        return Ok(Round::Refused(not_started(NO_STUDY)?));
     };
     let Some(rounds) = press_study::rounds_of(conn, study).await? else {
         return Ok(Round::Handover);
@@ -301,15 +313,25 @@ async fn round_of(
     let int = |k: &str| st.get(k).and_then(Value::as_i64).unwrap_or_default();
     let status = text("status");
     if status == "ended" || status == "stopped" {
-        return Ok(Round::Refused);
+        return Ok(Round::Refused(not_started(
+            "This study has ended, so no more builds start in it.",
+        )?));
     }
     let room = int("budget_builds") - int("used_builds");
-    if room <= 0 || briefs.is_empty() {
-        return Ok(Round::Refused);
+    if room <= 0 {
+        return Ok(Round::Refused(not_started(&format!(
+            "The budget of {} builds is used, so no more builds start.",
+            int("budget_builds")
+        ))?));
     }
-    // `start_gate.require_study`: the press's grant is for this part's study only
+    if briefs.is_empty() {
+        return Ok(Round::Refused(not_started(
+            "A round needs at least one brief.",
+        )?));
+    }
+    // `start_gate.require_study`: the press's grant is for this part's study only (`NotPressed`: no StudyError)
     if status == "waiting_proceed" && text("session_id") != sid {
-        return Ok(Round::Refused);
+        return Ok(Round::Refused(failed()?));
     }
     let take = &briefs[..briefs
         .len()
@@ -328,6 +350,7 @@ async fn round_of(
     if !press_study::pool_readable(conn).await {
         return Ok(Round::Handover);
     }
+    let (owner, org) = press_study::tenant_of(st)?;
     Ok(Round::Start(Box::new(Start {
         id: text("id").to_owned(),
         session: text("session_id").to_owned(),
@@ -338,6 +361,8 @@ async fn round_of(
         ceiling,
         briefs: read,
         swarm: false,
+        owner,
+        org,
     })))
 }
 
@@ -358,12 +383,12 @@ async fn extension(sid: &str, study: &str, p: Proposal, conn: &mut sqlx::PgConne
     if !adds.iter().all(plain_member) {
         return Ok(Plan::Handover);
     }
-    // `reopen_study`: `_require`, and one still waiting for its own first Proceed is not reopened
+    // `reopen_study`: `_require`, and one still waiting for its own first Proceed is not reopened (StudyErrors)
     let Some(st) = study_row(conn, study, false).await? else {
-        return Ok(Plan::Refused(failed()?));
+        return refused_why(NO_STUDY);
     };
     if st.get("status").and_then(Value::as_str) == Some("waiting_proceed") {
-        return Ok(Plan::Refused(failed()?));
+        return refused_why(NOT_REOPENED);
     }
     // (what fails only past the reopen is Python's)
     let adds_v = Value::Array(adds.clone());
@@ -388,8 +413,8 @@ async fn extension(sid: &str, study: &str, p: Proposal, conn: &mut sqlx::PgConne
     }
     let round = match round_of(sid, &reopened, &rounds, briefs, conn).await? {
         Round::Handover => return Ok(Plan::Handover),
-        Round::Refused => None,
-        Round::Start(s) => Some(s),
+        Round::Refused(why) => Err(why),
+        Round::Start(s) => Ok(s),
     };
     // `study_lead.reopened`'s reads: the study's lead.json and the chat's study_lead.json
     if read_lead(study).await.is_none() {
@@ -462,12 +487,12 @@ pub(super) async fn start(
         Plan::Handover => return Ok(Outcome::Handover),
         Plan::Refused(why) => return Ok(Outcome::Refused(why)),
         Plan::Family(f) => match start_family(sid, *f).await? {
-            Some(n) => (n, Value::Null),
-            None => return Ok(Outcome::Refused(failed()?)),
+            Ok(n) => (n, Value::Null),
+            Err(why) => return Ok(Outcome::Refused(why)),
         },
         Plan::Extend(e) => match start_extension(sid_text, *e).await? {
-            Some(got) => got,
-            None => return Ok(Outcome::Refused(failed()?)),
+            Ok(got) => got,
+            Err(why) => return Ok(Outcome::Refused(why)),
         },
     };
     let line = card_view_rs::port::family_line(json!(n), Some(added))?;
@@ -501,20 +526,22 @@ async fn names(sid: uuid::Uuid) -> Value {
 }
 
 /// `start_family` past its reads: the names (when said), the round, each member's build, the proposal started. The
-/// number of members started, or None when the study engine refused (nothing of the round written).
-async fn start_family(sid: uuid::Uuid, f: Family) -> R<Option<usize>> {
+/// number of members started, or the press's answer when the study engine refused (its credit gate included; nothing
+/// of the round written).
+async fn start_family(sid: uuid::Uuid, f: Family) -> R<Result<usize, Value>> {
     let names = if f.names {
         Some(names(sid).await)
     } else {
         None
     };
-    let Some(mut s) = f.round else {
-        return Ok(None);
+    let mut s = match f.round {
+        Ok(s) => s,
+        Err(why) => return Ok(Err(why)),
     };
     s.why = version_service_rs::port::family_why(f.pay.clone(), f.members, names)?;
     let builds = match press_study::start_round(&s).await? {
         Ok(builds) => builds,
-        Err(_) => return Ok(None),
+        Err(why) => return Ok(Err(not_started(&why)?)),
     };
     let mut pay = f.pay;
     let plan = pay
@@ -532,33 +559,41 @@ async fn start_family(sid: uuid::Uuid, f: Family) -> R<Option<usize>> {
         .filter(|&&i| plan[i].get("build").is_some_and(|b| !b.is_null()))
         .count();
     update_proposal(&f.proposal, &pay).await?;
-    Ok(Some(started))
+    Ok(Ok(started))
 }
 
 /// `_start_extension` past its reads: the study reopened, the round, each added mesh's build, the lead told, the plan
-/// extended, the proposal started. (the meshes started, the roles added), or None when the study engine refused
-/// after the reopen.
-async fn start_extension(sid_text: &str, e: Extension) -> R<Option<(usize, Value)>> {
+/// extended, the proposal started. (the meshes started, the roles added), or the press's answer when the study engine
+/// refused after the reopen (its credit gate included: the study stays reopened, as in Python).
+async fn start_extension(sid_text: &str, e: Extension) -> R<Result<(usize, Value), Value>> {
     let study = e
         .study
         .get("id")
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
-    reopen(
+    // (a study gone since the plan read it: `_require`'s StudyNotFound, a StudyError `_start_family` says)
+    if let Err(why) = reopen(
         &study,
         i64::try_from(e.adds.len()).map_err(|x| x.to_string())?,
         e.cells,
     )
-    .await?;
-    let Some(mut s) = e.round else {
-        return Ok(None);
+    .await
+    {
+        return match why.strip_prefix("StudyNotFound: ") {
+            Some(why) => Ok(Err(not_started(why)?)),
+            None => Err(why),
+        };
+    }
+    let mut s = match e.round {
+        Ok(s) => s,
+        Err(why) => return Ok(Err(why)),
     };
     let mut adds = e.adds;
     s.why = version_service_rs::port::added_why(Value::Array(adds.clone()))?;
     let builds = match press_study::start_round(&s).await? {
         Ok(builds) => builds,
-        Err(_) => return Ok(None),
+        Err(why) => return Ok(Err(not_started(&why)?)),
     };
     for (a, n) in adds.iter_mut().zip(&builds) {
         if let Some(a) = a.as_object_mut() {
@@ -577,7 +612,7 @@ async fn start_extension(sid_text: &str, e: Extension) -> R<Option<(usize, Value
         .iter()
         .map(|a| a.get("role").cloned().unwrap_or_default())
         .collect();
-    Ok(Some((started, Value::Array(roles))))
+    Ok(Ok((started, Value::Array(roles))))
 }
 
 /// `study_service.reopen_study`: under the study's row lock its edit written (`SqlStudyStore.update`), then the study

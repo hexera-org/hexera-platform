@@ -6,6 +6,11 @@
 # credit packs, plan change, portal, the admin invoices and the meter sweep, and webhook deliveries
 # signed here with a test secret (good, bad, expired, several v1 signatures, duplicates, malformed
 # payloads) - goes to the Python API alone and to the Rust front door, each from a fresh database.
+# Since main #699 the four customer routes are the organisation owner's from a console session: API keys (the owner's
+# own, a member's, one of no organisation), members who are not the owner, a member of two organisations acting in the
+# one they are not the owner of, callers of no organisation (409 before the 403) and an owner's address in other case
+# and spacing go through each of them, beside the owner's own asks. Since main #703 the credit checkout is any
+# member's (still never a key's): the same callers show it open to members and closed to the rest.
 # The answers, the rows touched (organisations' billing columns, new ledger entries, the meter
 # stamps, stripe_events) and the requests Stripe received (idempotency keys holding a uuid compared
 # by shape) must be the same.
@@ -55,6 +60,18 @@ INSERT INTO users (id, email, name, created_at) VALUES
   ('0c0c0000-0000-4000-8000-000000000001', 'fail@example.com', 'Fay Fail', '2026-01-07 09:01:00+00');
 INSERT INTO memberships (id, user_id, organization_id, role, created_at) VALUES
   ('0c3e0000-0000-4000-8000-000000000001', '0c0c0000-0000-4000-8000-000000000001', '0c000000-0000-4000-8000-000000000001', 'owner', '2026-01-07 09:01:30+00');
+-- a member of two organisations: B first (a member there, where its requests act), then C's second owner
+INSERT INTO users (id, email, name, created_at) VALUES
+  ('0c0c0000-0000-4000-8000-000000000002', 'twofold@example.com', 'Tom Twofold', '2026-01-06 09:30:00+00');
+INSERT INTO memberships (id, user_id, organization_id, role, created_at) VALUES
+  ('0c3e0000-0000-4000-8000-000000000002', '0c0c0000-0000-4000-8000-000000000002', '0b000000-0000-4000-8000-000000000001', 'member', '2026-01-06 09:31:00+00'),
+  ('0c3e0000-0000-4000-8000-000000000003', '0c0c0000-0000-4000-8000-000000000002', '0c000000-0000-4000-8000-000000000001', 'owner', '2026-01-07 09:02:00+00');
+-- API keys (made-up secrets, hashed as api_key.hash_secret hashes them): A's owner's, A's member's, and one of no
+-- organisation
+INSERT INTO api_keys (id, owner_id, organization_id, name, key_prefix, key_hash, plan, created_at) VALUES
+  ('0c4e0000-0000-4000-8000-000000000001', 'recorder@example.com', '0a000000-0000-4000-8000-000000000001', 'owner key', 'hx_live_StripeOwner1', '602f8dbf391b22e3758df1442be60f236cfee25d62034d68de8782939628a12a', '', '2026-11-01 09:00:00+00'),
+  ('0c4e0000-0000-4000-8000-000000000002', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'member key', 'hx_live_StripeMembr1', 'ba484f552b07192673efbcaf2c03313700040ba5dd71804c85c8a5f24813f6f0', '', '2026-11-01 09:00:00+00'),
+  ('0c4e0000-0000-4000-8000-000000000003', 'nobody@example.com', NULL, 'no organisation', 'hx_live_StripeNoOrg1', 'f5cac577a4995404dfb2c69402818fe3e56f5cf9da36ec01bcb236b30ae68004', '', '2026-11-01 09:00:00+00');
 -- unmetered overage: two for A (a customer), one for D (refused by the meter), one for B (no customer), one already metered
 INSERT INTO credit_ledger (id, organization_id, entry_type, amount, reason, created_at, metered_at, overage) VALUES
   ('0c1f0000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-000000000001', 'debit', -40, 'mesh job a1', '2026-12-01 00:00:00+00', NULL, 15),
@@ -104,7 +121,9 @@ def ev(eid, kind, obj):
     return {"id": eid, "object": "event", "type": kind, "data": {"object": obj}}
 
 # ---- customer routes
+# (recorder-user is a member of A, not its owner: since main #699 refused; each of its asks is made again by A's owner)
 ask("checkout-live", "POST", "/api/v1/billing/checkout", user("recorder-user"), {"plan": "starter"})
+ask("checkout-live-owner", "POST", "/api/v1/billing/checkout", user("recorder@example.com"), {"plan": "starter"})
 ask("checkout-enterprise", "POST", "/api/v1/billing/checkout", user("other@example.com"), {"plan": "Enterprise"})
 ask("checkout-quote", "POST", "/api/v1/billing/checkout", user("other@example.com"), {"plan": "it's"})
 ask("checkout-first", "POST", "/api/v1/billing/checkout", user("other@example.com"), {"plan": " Team "})
@@ -112,15 +131,37 @@ ask("checkout-again", "POST", "/api/v1/billing/checkout", user("other@example.co
 ask("checkout-422", "POST", "/api/v1/billing/checkout", user("other@example.com"), {"plan": 5})
 ask("credits-3", "POST", "/api/v1/billing/credits/checkout", user("other@example.com"), {"quantity": 3})
 ask("credits-default", "POST", "/api/v1/billing/credits/checkout", user("recorder-user"), {})
+ask("credits-default-owner", "POST", "/api/v1/billing/credits/checkout", user("recorder@example.com"), {})
 ask("credits-422", "POST", "/api/v1/billing/credits/checkout", user("recorder-user"), {"quantity": 0})
 ask("portal", "POST", "/api/v1/billing/portal", user("other@example.com"))
 ask("portal-no-org", "POST", "/api/v1/billing/portal", user("nobody@example.com"))
 ask("plan-held", "POST", "/api/v1/billing/plan", user("recorder-user"), {"plan": "team"})
+ask("plan-held-owner", "POST", "/api/v1/billing/plan", user("recorder@example.com"), {"plan": "team"})
 ask("plan-change", "POST", "/api/v1/billing/plan", user("recorder-user"), {"plan": "Starter"})
+ask("plan-change-owner", "POST", "/api/v1/billing/plan", user("recorder@example.com"), {"plan": "Starter"})
 ask("plan-unsubscribed", "POST", "/api/v1/billing/plan", user("other@example.com"), {"plan": "starter"})
 ask("plan-unsold", "POST", "/api/v1/billing/plan", user("recorder-user"), {"plan": "enterprise"})
+ask("plan-unsold-owner", "POST", "/api/v1/billing/plan", user("recorder@example.com"), {"plan": "enterprise"})
 ask("checkout-refused", "POST", "/api/v1/billing/checkout", user("fail@example.com"), {"plan": "starter"})
 ask("portal-after-refusal", "POST", "/api/v1/billing/portal", user("fail@example.com"))
+# ---- owner only (main #699): keys, members who are not the owner, callers of no organisation, each route
+def key(name): return {"Content-Type": "application/json", "Authorization": f"Bearer hx_live_{name}"}
+CALLERS = [("key-owner", key("StripeOwner1_stripeOwnerSecretExample")), ("key-member", key("StripeMembr1_stripeMemberSecretExample")),
+           ("key-no-org", key("StripeNoOrg1_stripeNoOrgSecretExample")), ("key-wrong", key("StripeOwner1_wrongSecretExample")),
+           ("member", user("recorder-user")), ("two-orgs", user("twofold@example.com")), ("no-org", user("nobody@example.com")),
+           ("member-upper", user("RECORDER-USER")), ("owner-c", user("fail@example.com"))]
+for route, body, bad in (("checkout", {"plan": "starter"}, {"plan": 5}), ("credits/checkout", {"quantity": 2}, {"quantity": 0}),
+                         ("plan", {"plan": "team"}, {}), ("portal", None, None)):
+    for who, headers in CALLERS:
+        ask(f"{who}-{route}", "POST", f"/api/v1/billing/{route}", headers, body)
+    if bad is not None:  # (FastAPI's 422 before any of them)
+        ask(f"key-owner-422-{route}", "POST", f"/api/v1/billing/{route}", CALLERS[0][1], bad)
+        ask(f"member-422-{route}", "POST", f"/api/v1/billing/{route}", user("recorder-user"), bad)
+ask("owner-cased-portal", "POST", "/api/v1/billing/portal", user("  Other@Example.COM "))
+ask("owner-cased-plan", "POST", "/api/v1/billing/plan", user("OTHER@example.com"), {"plan": "starter"})
+ask("two-orgs-owner-elsewhere", "POST", "/api/v1/billing/checkout", user("twofold@example.com"), {"plan": "team"})
+ask("member-credits-5", "POST", "/api/v1/billing/credits/checkout", user("recorder-user"), {"quantity": 5})
+ask("two-orgs-credits-elsewhere", "POST", "/api/v1/billing/credits/checkout", user(" Twofold@Example.com"), {"quantity": 1})
 # ---- admin
 ask("invoices", "GET", f"/api/v1/admin/billing/organizations/{A}/invoices", ADMIN)
 ask("invoices-limit", "GET", f"/api/v1/admin/billing/organizations/{A}/invoices?limit=1", ADMIN)

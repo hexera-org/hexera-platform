@@ -40,6 +40,16 @@ const MARGINS: [(&str, f64, f64); 4] = [
     ("domain.top", 10.0, 5.0),
 ];
 pub const SET_OPENINGS: &str = "Set {due} here or on the part. Proceed opens then.";
+/// The far field's ground row (`default_rows`), and what the card says when its mesher cannot lay that ground.
+pub const GROUND: &str = "ground";
+pub const SET_GROUND: &str = "{why}. Proceed opens then.";
+/// `engines/cfd_engineer.ROUTE_ENGINE`
+const ROUTE_ENGINE: &str = "bodyfit";
+/// The engines whose `ENGINE_CATALOG` spec has `supports_ground_plane` (engines/bodyfit/spec.py, engines/snappy/spec.py).
+const GROUND_PLANE: [&str; 2] = ["bodyfit", "snappy"];
+/// `engineer/catalog.ENGINES`: each engine's `name_user_reads`, `engine=said;...`.
+const NAME_USER_READS: &str = "gmsh=gmsh;bodyfit=hex core;snappy=snappyHexMesh;cfmesh=cfMesh;vmtk=VMTK;netgen=Netgen;shell=the shell mesher";
+
 pub const PLAN_OF_OTHER: &str = "The plan on this card is for {had}, and the part is set for {now}. Ask Opus for the plan in the chat.";
 /// `plan_record.WHAT`, by analysis.
 fn what(analysis: &str) -> &'static str {
@@ -456,6 +466,79 @@ fn pair(a: &str, b: &str) -> Value {
     json!({"$tuple": [a, b]})
 }
 
+// ------------------------------------------------------------------------------------------------ the ground
+
+/// `says`: what the one plan line calls an engine.
+fn says(name: &str) -> String {
+    let found = NAME_USER_READS
+        .split(';')
+        .filter_map(|p| p.split_once('='))
+        .find(|(n, _)| *n == name);
+    found.map_or(name, |(_, said)| said).to_owned()
+}
+
+/// `_no_ground`: why the mesher on the card cannot stand the part on a ground, with the way on; "" when it can.
+///
+/// (card_run.py's, kept here so `_ground_lacks` reads it without a crate cycle; run-of-rs's `_no_ground` is this one.)
+pub fn no_ground(form: &Value) -> R<String> {
+    let mut row = json!({});
+    for r in items(&at(form, "settings")?)? {
+        if at(&r, "key")? == "mesher" && !truthy(&at(&r, "where")?) {
+            row = r;
+            break;
+        }
+    }
+    let value = at(&row, "value")?;
+    let name = match truthy(&value) {
+        true => py_str(&value)?,
+        false => ROUTE_ENGINE.to_owned(),
+    };
+    let lays: Vec<&str> = card_form_base_rs::port::meshers()
+        .filter(|(m, flow)| *flow == "external" && GROUND_PLANE.contains(m))
+        .map(|(m, _)| m)
+        .collect();
+    // (every engine of ENGINE_CATALOG is implemented, so its keys are engine_names())
+    if lays.contains(&name.as_str()) || !registry_rs::port::engine_names()?.contains(&name) {
+        return Ok(String::new());
+    }
+    let ways: Vec<String> = lays.iter().map(|m| says(m)).collect();
+    Ok(format!(
+        "{} cannot stand the part on a ground. Set On the ground to No, or choose {} as the mesher",
+        says(&name),
+        ways.join(" or ")
+    ))
+}
+
+/// `_ground_lacks`: why the ground on the card and its mesher cannot go together, read as run_of reads them
+/// (`_no_ground` over `card_form.with_live(form, default_rows(form, stage))`); "" when they can or the card has no plan
+/// form. Never raises past its first test: anything else is the logged fallback, "" (the press refuses on its own).
+fn ground_lacks(form: &Value, stage: &Value) -> R<String> {
+    if !truthy(form) || !truthy(&at(form, "settings")?) {
+        return Ok(String::new());
+    }
+    let read = || -> R<String> {
+        let rows = Value::Array(default_rows(form.clone(), stage.clone())?);
+        let shown = card_form_edit_rs::port::with_live(form.clone(), rows)?;
+        let settings = at(&shown, "settings")?;
+        let mut row = json!({});
+        if truthy(&settings) {
+            for r in iterate(&settings)? {
+                if is(&at(&r, "key")?, GROUND) && !truthy(&at(&r, "where")?) {
+                    row = r;
+                    break;
+                }
+            }
+        }
+        if truthy(&at(&row, "value")?) {
+            no_ground(&shown)
+        } else {
+            Ok(String::new())
+        }
+    };
+    // (logged in the original: the press reads it again and refuses with the same words)
+    Ok(read().unwrap_or_default())
+}
+
 /// `lacks`: what the card still needs of the part before Proceed, and the row it is set on.
 pub fn lacks(form: Option<Value>, part: Option<Value>) -> Result<Value, String> {
     let (form, part) = (form.unwrap_or_default(), part.unwrap_or_default());
@@ -481,11 +564,19 @@ pub fn lacks(form: Option<Value>, part: Option<Value>) -> Result<Value, String> 
             return Ok(pair(&said, ""));
         }
     }
+    let stage = at_or(&part, "stage")?;
+    let stage = if truthy(&stage) { stage } else { json!({}) };
+    if to == "external_cfd" {
+        let why = ground_lacks(&form, &stage)?;
+        return Ok(if why.is_empty() {
+            pair("", "")
+        } else {
+            pair(&SET_GROUND.replace("{why}", &why), GROUND)
+        });
+    }
     if to != "internal_cfd" {
         return Ok(pair("", ""));
     }
-    let stage = at_or(&part, "stage")?;
-    let stage = if truthy(&stage) { stage } else { json!({}) };
     let mut p = items_of(&stage)
         .ok_or_else(|| format!("TypeError: '{}' object is not a mapping", type_name(&stage)))?;
     match p.iter_mut().find(|(k, _)| is(k, "flow")) {

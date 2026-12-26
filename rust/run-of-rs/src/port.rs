@@ -28,12 +28,6 @@ const OPENING_FIELDS: &str = "centroid_mm normal diameter_mm inner_diameter_mm f
 /// `engines/ground_plane.GROUND_PATCH`, `GROUND_ROLE`.
 const GROUND_PATCH: &str = "ground";
 const GROUND_ROLE: &str = "wall";
-/// `engines/cfd_engineer.ROUTE_ENGINE`
-const ROUTE_ENGINE: &str = "bodyfit";
-/// The engines whose `ENGINE_CATALOG` spec has `supports_ground_plane` (engines/bodyfit/spec.py, engines/snappy/spec.py).
-const GROUND_PLANE: [&str; 2] = ["bodyfit", "snappy"];
-/// `engineer/catalog.ENGINES`: each engine's `name_user_reads`, `engine=said;...`.
-const NAME_USER_READS: &str = "gmsh=gmsh;bodyfit=hex core;snappy=snappyHexMesh;cfmesh=cfMesh;vmtk=VMTK;netgen=Netgen;shell=the shell mesher";
 /// `finish`'s lists whose items it gives an id: the list, the id's prefix, the field it is made from.
 const TAGGED: &str = "limits limit: metric;outputs output: format;variables var: name";
 /// The far field's sides and the rows that set them, `side=row;...`.
@@ -176,41 +170,8 @@ fn patches(stage: &Value) -> R<Vec<Value>> {
 
 // ------------------------------------------------------------------------------------------------ the ground
 
-/// `says`: what the one plan line calls an engine.
-fn says(name: &str) -> String {
-    let found = pairs(NAME_USER_READS).find(|(n, _)| *n == name);
-    found.map_or(name, |(_, said)| said).to_owned()
-}
-
-/// `_no_ground`: why the mesher on the card cannot stand the part on a ground, with the way on; "" when it can.
-fn no_ground(form: &Value) -> R<String> {
-    let mut row = json!({});
-    for r in items(&at(form, "settings")?)? {
-        if at(&r, "key")? == "mesher" && !truthy(&at(&r, "where")?) {
-            row = r;
-            break;
-        }
-    }
-    let value = at(&row, "value")?;
-    let name = match truthy(&value) {
-        true => py_str(&value)?,
-        false => ROUTE_ENGINE.to_owned(),
-    };
-    let lays: Vec<&str> = card_form_base_rs::port::meshers()
-        .filter(|(m, flow)| *flow == "external" && GROUND_PLANE.contains(m))
-        .map(|(m, _)| m)
-        .collect();
-    // (every engine of ENGINE_CATALOG is implemented, so its keys are engine_names())
-    if lays.contains(&name.as_str()) || !registry_rs::port::engine_names()?.contains(&name) {
-        return Ok(String::new());
-    }
-    let ways: Vec<String> = lays.iter().map(|m| says(m)).collect();
-    Ok(format!(
-        "{} cannot stand the part on a ground. Set On the ground to No, or choose {} as the mesher",
-        says(&name),
-        ways.join(" or ")
-    ))
-}
+/// `_no_ground`: card-part-rows-rs's (card_part_rows._ground_lacks reads it too, and run-of-rs depends on that crate).
+use card_part_rows_rs::port::no_ground;
 
 // ------------------------------------------------------------------------------------------------ the run
 

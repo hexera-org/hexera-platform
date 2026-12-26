@@ -4,7 +4,9 @@
 //! handlers of `billing_service.handle_event`), and `api/v1/admin_billing.py` (`GET`/`POST
 //! .../invoices`, `POST /meter/sweep`: `metering_service.report_pending_usage`). Writes are the
 //! repositories' (`attach_customer`, `set_subscription`, `credit_service.grant`, the `stripe_events`
-//! claim, the meter stamp), each in the transaction Python's `get_db` holds for it.
+//! claim, the meter stamp), each in the transaction Python's `get_db` holds for it. The four customer routes are the
+//! organisation owner's, from a console session (`_require_billing_owner`, main #699: `billing_owner` below); since
+//! main #703 the credit checkout is any member's, still from a console session.
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -121,6 +123,73 @@ async fn attach_customer(
 // Customer routes (`api/v1/billing.py`)
 // ---------------------------------------------------------------------------------------------
 
+/// `billing.BILLING_ROLE`: the one membership role that may spend or change the organisation's billing.
+const BILLING_ROLE: &str = "owner";
+/// `billing._KEY_CANNOT_BILL`.
+const KEY_CANNOT_BILL: &str = "API keys cannot change billing. Sign in to the console as the organisation's owner to \
+                               change it.";
+/// `billing._OWNER_ONLY`.
+const OWNER_ONLY: &str = "Only the organisation's owner can change its billing.";
+
+/// `_require_billing_owner(db, principal, owner_id, organization)` (main #699): None when the caller is the
+/// organisation's owner from a console session, else its 403. A key (`principal.credential is Credential.api_key`:
+/// the request resolved through its bearer key) is refused before anything is read; then
+/// `account_service.organization_view(db, owner_id=owner_id, organization_id=str(organization))`: the degraded view
+/// (the caller's own first membership, `membership_repo.organization_id_for_email`, is not this organisation, or the
+/// organisation has no row) is refused, and so is any role but the owner's of the member whose address, lowercased, is
+/// the caller's lowercased (`str.lower` on both, no strip; the membership lookup strips and lowercases in SQL).
+/// `any_member` (main #703, the credit checkout): any role at all is let through (`if any_member and role`).
+async fn billing_owner(
+    headers: &HeaderMap,
+    owner_id: &str,
+    organization: uuid::Uuid,
+    any_member: bool,
+) -> Result<Option<Answer>, String> {
+    if auth::key_presented(headers) {
+        return Ok(Some(refuse(StatusCode::FORBIDDEN, KEY_CANNOT_BILL)));
+    }
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    // `organization_view`: `parsed_organization_id(str(organization))` is the organisation itself (a canonical uuid)
+    let own: Option<(uuid::Uuid,)> = sqlx::query_as(
+        "SELECT memberships.organization_id FROM memberships JOIN users ON users.id = memberships.user_id \
+         WHERE users.email = lower($1) ORDER BY memberships.created_at ASC LIMIT 1",
+    )
+    .bind(auth::py_strip(owner_id))
+    .fetch_optional(pool)
+    .await
+    .map_err(db_error)?;
+    if own.map(|(o,)| o) != Some(organization) {
+        return Ok(Some(refuse(StatusCode::FORBIDDEN, OWNER_ONLY)));
+    }
+    let row: Option<(uuid::Uuid,)> =
+        sqlx::query_as("SELECT organizations.id FROM organizations WHERE organizations.id = $1")
+            .bind(organization)
+            .fetch_optional(pool)
+            .await
+            .map_err(db_error)?;
+    if row.is_none() {
+        return Ok(Some(refuse(StatusCode::FORBIDDEN, OWNER_ONLY)));
+    }
+    // `membership_repo.list_members`, oldest membership first; `next(m.role for m in members if ...)`
+    let members: Vec<(String, String)> = sqlx::query_as(
+        "SELECT users.email, memberships.role::text FROM users JOIN memberships ON memberships.user_id = users.id \
+         WHERE memberships.organization_id = $1 ORDER BY memberships.created_at ASC",
+    )
+    .bind(organization)
+    .fetch_all(pool)
+    .await
+    .map_err(db_error)?;
+    let caller = display_names_rs::port::lower(owner_id);
+    let role = members
+        .iter()
+        .find(|(email, _)| display_names_rs::port::lower(email) == caller)
+        .map_or("", |(_, role)| role.as_str());
+    if any_member && !role.is_empty() {
+        return Ok(None);
+    }
+    Ok((role != BILLING_ROLE).then(|| refuse(StatusCode::FORBIDDEN, OWNER_ONLY)))
+}
+
 enum Ask {
     Checkout(String),
     Credits(i64),
@@ -172,6 +241,14 @@ pub(super) async fn customer_route(route: &str, req: Request) -> Response {
             ),
         );
     };
+    // `_require_billing_owner`, first thing inside `get_db()`: before any of billing_service's own refusals
+    // (buying credits is any member's: `any_member=True` on the credit checkout alone)
+    let any_member = matches!(ask, Ask::Credits(_));
+    match billing_owner(&headers, &principal.owner_id, organization, any_member).await {
+        Ok(None) => {}
+        Ok(Some(refused)) => return reply("billing_service", refused),
+        Err(e) => return reply("billing_service", Answer::Error(e)),
+    }
     let answer = match ask {
         Ask::Checkout(plan) => start_checkout(organization, &plan, &principal.owner_id).await,
         Ask::Credits(quantity) => {
