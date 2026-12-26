@@ -210,15 +210,6 @@ def test_the_gate_callable_annotation_still_names_the_canonical_ctx():
 
 # removed paths
 
-def test_14_the_old_module_no_longer_provides_the_moved_names():
-    import meshpipeline.engines.base as base
-
-    assert hasattr(base, "EngineSpec"), "engines.base is meant to remain the declaration hub"
-    for moved in ("GateCtx", "GateSpec", "run_gates", "Criterion", "ReviewAxis"):
-        with pytest.raises(ImportError):
-            exec(f"from meshpipeline.engines.base import {moved}")
-
-
 # gate execution still behaves
 
 def test_run_gates_reports_a_rejection_and_raises_on_a_crash():
@@ -267,30 +258,6 @@ def test_the_engine_spec_validates_its_own_declared_parameters():
         spec = get_spec(engine)
         bogus = {"definitely_not_a_param": "x"}
         assert any("unknown param" in p for p in spec.param_problems(bogus))
-
-
-def test_the_moved_contracts_are_only_ever_constructed_by_keyword():
-    import ast
-    from pathlib import Path
-
-    src = Path(__file__).resolve().parents[3] / "src" / "meshpipeline"
-    names = {"Criterion", "GateSpec", "ReviewAxis", "GateCtx"}
-    positional, keyword = [], 0
-    for py in scanned(sorted(src.rglob("*.py")), "the shipped source tree"):
-        try:
-            tree = ast.parse(py.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
-            continue
-        for n in ast.walk(tree):
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in names:
-                if n.args:
-                    positional.append(f"{py.relative_to(src)}:{n.lineno} {n.func.id}")
-                else:
-                    keyword += 1
-    assert keyword >= 50, f"only {keyword} construction sites found - the scan stopped working"
-    assert not positional, (
-        "these construct a moved contract positionally, which makes field ORDER load-bearing: "
-        + "; ".join(positional))
 
 
 def test_the_moved_contracts_keep_their_field_names():

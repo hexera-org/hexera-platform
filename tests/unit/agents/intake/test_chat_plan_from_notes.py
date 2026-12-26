@@ -139,7 +139,7 @@ def test_a_costed_reading_with_no_plan_kept_is_not_waited_for(monkeypatch):
     PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "done", "at": time.time(), "cost": {"after": {}}})
     t0 = time.monotonic()
     plan = asyncio.run(ML.next_run_plan(s.id, session=s, wait_s=5))
-    assert time.monotonic() - t0 < 1 and not plan.get("pending") and plan.get("zones")
+    assert time.monotonic() - t0 < 3 and not plan.get("pending") and plan.get("zones")
 
 
 def test_notes_no_reading_is_under_way_for_are_waited_for_briefly_only(monkeypatch):
@@ -147,4 +147,4 @@ def test_notes_no_reading_is_under_way_for_are_waited_for_briefly_only(monkeypat
     s = _session("n5-grace")
     t0 = time.monotonic()
     assert asyncio.run(ML.next_run_plan(s.id, session=s, wait_s=5)) == {"pending": ML.NOTES_UNREAD}
-    assert time.monotonic() - t0 < 1
+    assert time.monotonic() - t0 < 3

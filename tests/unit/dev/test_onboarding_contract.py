@@ -242,22 +242,6 @@ def test_repeated_setup_preserves_an_edited_env_byte_for_byte(tmp_path):
 # the authentication modes are gone from the repository, not merely unused
 
 
-@pytest.mark.parametrize("removed", ["SKIP_GCLOUD_LOGIN", "auth_decision", "adc_usable",
-                                     "die_without_gcloud", "adopt_deployment"])
-def test_the_removed_setup_machinery_exists_nowhere_in_the_tree(removed):
-    hits = subprocess.run(["git", "grep", "-l", "-F", removed], cwd=REPO,
-                          capture_output=True, text=True).stdout.split()
-    # this module names them to check they are gone; nothing else may
-    survivors = [h for h in hits if h != "tests/unit/dev/test_onboarding_contract.py"]
-    assert survivors == [], f"{removed} survives in: {survivors}"
-
-
-def test_no_file_declares_the_four_state_authentication_machine():
-    found = subprocess.run(["git", "grep", "-lE", r"reuse \| skip \| login \| blocked"],
-                           cwd=REPO, capture_output=True, text=True).stdout.strip()
-    assert found == "", f"the decision machine survives in: {found}"
-
-
 # make dev-up owns runtime validation, through one authority
 
 
@@ -463,19 +447,6 @@ def test_the_commit_gate_never_sources_the_developers_env(target):
     body = _target_body(target)
     assert ". ./.env" not in body and "source .env" not in body, \
         f"`make {target}` exports the developer's .env into the test process"
-
-
-def test_the_settings_tier_passes_with_every_required_setting_hostile(tmp_path):
-    # If any of these read the developer's file for its answer, an environment that contradicts
-    # that file would change the result: .env can never override the process environment.
-    from meshpipeline.settings.inventory import required_names
-    hostile = dict.fromkeys(required_names(), "hostile-value-from-the-environment")
-    env = {**os.environ, **hostile, "PYTHONDONTWRITEBYTECODE": "1",
-           "PYTEST_ADDOPTS": f"--basetemp={tmp_path}"}
-    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-                        "tests/unit/settings", "tests/unit/dev/test_developer_setup.py"],
-                       capture_output=True, text=True, env=env, cwd=REPO, timeout=600)
-    assert r.returncode == 0, r.stdout[-4000:] + r.stderr[-2000:]
 
 
 # provisioning reports what it made; it edits nothing

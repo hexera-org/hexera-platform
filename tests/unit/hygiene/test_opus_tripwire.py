@@ -1,18 +1,13 @@
 # Responsibility: Verify the tripwire (pipeline/opus_run.never_on_opus, clean-out 20 Dec): an older path kept for the kept
 #   routes is never reached on an Opus part - in the unit tier a tripped wire raises (and a swallowed raise still fails
 #   the test: tests/unit/conftest._opus_tripwire_raises), in a deployed process it logs ERROR and carries on, and its own
-#   lookup never raises. Each Opus route (FEA solid, CFD round a body and through a part, CAD and triangle files, typed
-#   engines, family, study, change after delivery) runs end to end through the existing fakes with no wire tripped; a
-#   kept route passes its wires without raising.
+#   lookup never raises; a kept route passes its wires without raising.
 # Boundaries: the helper, the graph's routers and the ladder / reader sites called on real run states; the end-to-end
-#   route tests are the existing ones, run again here in a child pytest (the conftest makes every wire raise there too).
+#   route tests run once, in their own files, where the conftest makes every wire raise.
 from __future__ import annotations
 
 import asyncio
 import logging
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -143,39 +138,6 @@ def test_its_own_lookup_never_raises(monkeypatch):
     monkeypatch.setattr(EC, "_load_row", _no_row)
     assert OR.never_on_opus("the classifier", "1b4e28ba-2fa1-11d2-883f-0016d3cca427") is False
     assert OR.FIRED == []
-
-
-#: the existing end-to-end tests of each Opus route (fakes for the model and the meshers), run again here: the unit
-#: tier's conftest makes every wire raise, and fails a test whose wire a call site swallowed
-OPUS_ROUTE_TESTS = {
-    "fea_solid": ["tests/unit/engines/test_older_routes_fea_solid_tail.py",
-                  "tests/unit/pipeline/test_older_routes_opus_run_failures.py"],
-    "cfd_round_a_body": ["tests/unit/engines/test_older_routes_cfd_typed_engine.py",
-                         "tests/unit/pipeline/test_older_routes_pipeline_runtime.py"],
-    "cfd_through_a_part": ["tests/unit/engineer/test_older_routes_typed_passage.py",
-                           "tests/unit/engineer/test_engineer_cfd_internal.py"],
-    "cad_and_triangle_files": [
-        "tests/unit/engineer/test_engineer_cfd.py::test_a_triangle_file_is_the_engineers_body_in_metres",
-        "tests/unit/engines/test_fea_from_triangles.py"],
-    "family": ["tests/unit/workspace/test_family_count_probe.py",
-               "tests/unit/workspace/test_live_card_rule.py::test_give_me_a_coarse_medium_and_fine_mesh_on_a_fresh_part"],
-    "study": ["tests/unit/workspace/test_study_lead_proceed_route.py",
-              "tests/unit/workspace/test_older_routes_cfd_worker_routes.py"],
-    "change_after_delivery": ["tests/unit/api/test_older_routes_sendback_opus.py",
-                              "tests/unit/workspace/test_proceed_after_delivery.py"],
-}
-
-
-@pytest.mark.parametrize("route", sorted(OPUS_ROUTE_TESTS))
-def test_each_opus_route_end_to_end_trips_no_wire(route, tmp_path):
-    env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
-    got = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--basetemp",
-         str(tmp_path / "bt"), *OPUS_ROUTE_TESTS[route]],
-        cwd=ROOT, env=env, capture_output=True, text=True, timeout=1500)
-    out = got.stdout + got.stderr
-    assert "opus tripwire" not in out, out[-4000:]
-    assert got.returncode == 0, out[-4000:]
 
 
 def test_the_plan_step_reply_writer_trips_on_an_opus_part():

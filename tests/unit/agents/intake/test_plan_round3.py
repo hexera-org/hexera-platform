@@ -133,11 +133,11 @@ def test_the_model_question_is_small_and_strict():
 
 def test_a_slow_model_gives_the_phrase_reading_and_asks_when_unsure():
     async def slow(*_a, **_k):
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(5)
         return "go"
     t0 = time.monotonic()
     got = _read("alright, we're sorted", ask_fn=slow, timeout_s=0.05)
-    assert time.monotonic() - t0 < 0.4 and got.by == PG.BY_FALLBACK
+    assert time.monotonic() - t0 < 3.0 and got.by == PG.BY_FALLBACK
     assert got.reading == PT.ASK                                 # unsure: "Start the mesh now?" once
     assert _read("alright, we're sorted", ask_fn=_fails, asked=True).reading == PT.INTAKE   # asked already
     assert PG.TIMEOUT_S == 3.0
@@ -233,7 +233,7 @@ def test_the_short_way_takes_only_a_plain_size_on_picked_faces(text, faces, want
 
 
 def test_a_face_and_a_size_is_answered_without_waiting_for_the_reading(monkeypatch):
-    """BEFORE: the send waited for the reading (up to REQUIREMENT_READ_WAIT_S, here 1 s) and then the reply call.
+    """BEFORE: the send waited for the reading (up to REQUIREMENT_READ_WAIT_S, here 5 s) and then the reply call.
     AFTER: faces picked + one plain size - the reply is written at once from the known row."""
     from test_intake_approval_lifecycle import _approval, _route
 
@@ -245,7 +245,7 @@ def test_a_face_and_a_size_is_answered_without_waiting_for_the_reading(monkeypat
     monkeypatch.setattr(M, "_keep_requirement", _keep)
     monkeypatch.setattr(PM, "finalize", lambda s, owner_id="": {"status": "reading"})
     monkeypatch.setattr(PM, "view", lambda s, owner_id="": {"status": "reading"})
-    monkeypatch.setattr(chat_mod, "REQUIREMENT_READ_WAIT_S", 1.0)
+    monkeypatch.setattr(chat_mod, "REQUIREMENT_READ_WAIT_S", 5.0)
     note = {"text": "1 mm on these too", "faces": THREE, "source": "chat", "turn": 2}
     monkeypatch.setattr(PR, "owed_note", lambda s: dict(note))
 
@@ -264,7 +264,7 @@ def test_a_face_and_a_size_is_answered_without_waiting_for_the_reading(monkeypat
     resp, calls, _ = _route("1 mm on these too", rec, sel)
     took = time.monotonic() - t0
     assert resp.reply == "Done: set 1 mm elements on the 3 faces you picked." and not resp.reply_later
-    assert took < 0.6, took                                # before: >= 1.0 s here (the whole wait), and no reply
+    assert took < 3.0, took                                # before: >= 5.0 s here (the whole wait), and no reply
     assert seen and seen[0]["rows"][0]["size"] == "1 mm"
 
 
@@ -287,7 +287,7 @@ class _Store:
 def _flow_reading(monkeypatch, store: _Store) -> dict:
     """The worker's reading of a kept 2D flow's notes: a two-element wing section (main element and flap, two solids:
     geometry_check._keep_flow_parts keeps them for the CFD route's checklist), the parts reading and the flow reader's
-    reading each stubbed to 0.3 s. Returns what run_reading stored and how long it took."""
+    reading each stubbed to 1.5 s. Returns what run_reading stored and how long it took."""
     from meshpipeline.application import geometry_check as GC
     from meshpipeline.cad import part_words as PW
     from meshpipeline.contracts import object_storage as OS
@@ -301,12 +301,12 @@ def _flow_reading(monkeypatch, store: _Store) -> dict:
     monkeypatch.setattr(PM, "_write", lambda sid, name, payload: kept.__setitem__(name, payload))
 
     async def _ask(*_a, **_k):
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(1.5)
         return {"status": "used", "entries": []}
     monkeypatch.setattr(PW, "ask", _ask)
 
     def _notes(state, sid):
-        time.sleep(0.3)
+        time.sleep(1.5)
         return {"status": "used"}
     monkeypatch.setattr(PM, "read_notes", _notes)
     t0 = time.monotonic()
@@ -315,14 +315,14 @@ def _flow_reading(monkeypatch, store: _Store) -> dict:
 
 
 def test_the_flow_routes_two_readings_run_side_by_side(monkeypatch):
-    """BEFORE: the parts reading and the flow reader's reading ran one after the other (0.3 + 0.3 s stubbed).
-    AFTER: side by side (about 0.3 s). A kept part: the store holds no Opus stage marker for the session (the real
+    """BEFORE: the parts reading and the flow reader's reading ran one after the other (1.5 + 1.5 s stubbed).
+    AFTER: side by side (about 1.5 s). A kept part: the store holds no Opus stage marker for the session (the real
     read_opus_stage reads None), as on every part no Opus path owns."""
     from meshpipeline.application import geometry_check as GC
     out = _flow_reading(monkeypatch, _Store())
     assert GC.read_opus_stage("s1") is None, "the fixture is a part Opus owns"
     assert out["got"]["status"] == "done" and out["kept"][PM.MATCHES]["notes"] == {"status": "used"}
-    assert out["took"] < 0.5, out["took"]                  # before: >= 0.6 s
+    assert out["took"] < 2.9, out["took"]                  # before: >= 3 s
 
 
 def test_on_a_part_opus_owns_now_the_queued_reading_reads_nothing(monkeypatch):

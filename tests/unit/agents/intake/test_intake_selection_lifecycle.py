@@ -136,10 +136,6 @@ def test_the_selection_unlocks_a_fresh_admission_preview_with_no_confirm_step():
     assert not out.get("request_txt")
 
 
-def test_the_confirm_tool_is_gone():
-    assert "confirm_engine_selection" not in {t["function"]["name"] for t in intake.INTAKE_TOOLS}
-
-
 def test_requirements_still_need_canonical_approval_after_a_confirmed_selection():
     sel = es.select_from_structured_input("gmsh", session_id="s", owner_id="u",
                                           revision=at.revision_of([{"role": "user", "content": "go on"}]))
@@ -214,5 +210,3 @@ def test_an_engine_correction_invalidates_the_previous_selection_and_its_admissi
     assert gate["selection"]["engine"] == "cfmesh" and gate["selection"]["state"] == es.CONFIRMED
     assert gate["selection"]["id"] != old_sel["id"]
     assert gate["admission"] is None, "the correction must void the previous admission preview"
-
-

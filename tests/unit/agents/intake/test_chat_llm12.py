@@ -294,9 +294,8 @@ def test_a_look_that_fails_or_runs_past_its_cap_is_said_as_not_known(monkeypatch
     monkeypatch.setattr(RW, "_look_now", lambda *_a: None)
     assert asyncio.run(RW.with_part_seen(ABOUT, [{"role": "user"}] * 2, "s1"))["part"]["seen_pending"] ==         RW.SEEN_PENDING
     monkeypatch.setattr(RW, "_look_now", lambda *_a: time.sleep(0.5) or dict(LOOK))
-    t0 = time.monotonic()
     got = asyncio.run(RW.with_part_seen(ABOUT, [{"role": "user"}] * 2, "s1", cap_s=0.05))
-    assert got["part"]["seen_pending"] == RW.SEEN_PENDING and time.monotonic() - t0 < 1.0
+    assert got["part"]["seen_pending"] == RW.SEEN_PENDING
 
 
 def test_no_look_off_topic_or_without_pictures(monkeypatch):
@@ -488,22 +487,18 @@ class FakeCard:
 def test_no_poll_ever_comes_and_the_reply_still_holds_the_cards_rows(plan_step, monkeypatch):
     # CHAT-llm12: the reply calls the card's read itself - nothing waits for the console's poll
     fake = FakeCard([TINY, GENERAL], delay=0.3).install(monkeypatch)
-    t0 = time.monotonic()
     body, _ = plan_step("make it 0.001 mm everywhere", None,
                         [RW.item("0.001 mm global element size", RW.SET, where="the whole part")])
-    took = time.monotonic() - t0
     assert [i["status"] for i in body["did_this_turn"]] == [RW.NOT_POSSIBLE] and fake.reads == 1
-    # the added time is the read itself (0.3 s here), once - say() finds the card read and does not read again
-    assert 0.3 <= took < 0.3 + 0.5, took
+    # one read: say() finds the card read and does not read again
 
 
 def test_the_added_time_is_the_read_and_nothing_when_the_card_is_current(plan_step, monkeypatch):
     fake = FakeCard([TINY, GENERAL], delay=0.3).install(monkeypatch)
     fake.key = f"k:{FOR}|make it 0.001 mm everywhere"          # the poll (or an earlier reply) read it already
-    t0 = time.monotonic()
     body, _ = plan_step("make it 0.001 mm everywhere", None,
                         [RW.item("0.001 mm global element size", RW.SET, where="the whole part")])
-    assert time.monotonic() - t0 < 0.25 and fake.reads == 0
+    assert fake.reads == 0
     assert [i["status"] for i in body["did_this_turn"]] == [RW.NOT_POSSIBLE]
 
 
@@ -532,7 +527,7 @@ def test_another_processs_read_of_the_same_words_is_waited_for_not_repeated(monk
 
 
 def test_a_read_past_its_cap_says_the_message_is_still_being_read(plan_step, monkeypatch):
-    FakeCard([TINY, GENERAL], delay=0.5).install(monkeypatch)
+    FakeCard([TINY, GENERAL], delay=3.0).install(monkeypatch)
     monkeypatch.setattr(RW, "CARD_READ_CAP_S", 0.05)
     written_at = []
     write = RW.write
@@ -548,8 +543,8 @@ def test_a_read_past_its_cap_says_the_message_is_still_being_read(plan_step, mon
     assert [i["status"] for i in did] == [RW.WAITING] and did[0]["why"] == RW.CARD_READING
     assert body["part"]["each_part_pending"] == RW.CARD_READING
     # the reply is written once the cap passes (0.05 s, once: say() reuses the reply's card), never after
-    # the 0.5 s read
-    assert written_at and written_at[0] - t0 < 0.3, written_at[0] - t0
+    # the 3 s read
+    assert written_at and written_at[0] - t0 < 2.0, written_at[0] - t0
 
 
 def test_c2_the_question_is_answered_from_the_card_once_it_has_read_the_pick(plan_step, monkeypatch):

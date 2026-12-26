@@ -1019,12 +1019,9 @@ jobs:
             echo "minio_secure=true"
           } >> "$GITHUB_OUTPUT"
 
-  # THE MISSING HALF OF "CI/CD". Until this existed, ci.yml and deploy.yml both triggered on a
-  # push to main and raced: a red CI could not stop a deploy, because nothing connected them. The
-  # deploy runs its own release-artifact validation, which is the heaviest gate in the repository,
-  # but it is not a superset - ruff, the mypy ratchet, CodeQL, the dependency audit and the
-  # repository contracts run only in ci.yml, and every one of them could have been failing while a
-  # deploy shipped.
+  # A PRODUCTION RELEASE STARTS ONLY FROM A COMMIT CI CLEARED. The deploy's own release validation is not a superset of
+  # ci.yml: ruff, mypy, CodeQL, the contracts, the unit, integration and UI suites and the native tier run only there,
+  # and release validation says so where it leaves them out. Development deploys report CI and do not wait for it.
   #
   # This waits for the `hexera/ci-gate` CHECK RUN on THIS COMMIT rather than for a workflow run,
   # so it is indifferent to whether CI ran on the push, on the pull request that merged it, or on
@@ -1035,7 +1032,7 @@ jobs:
   # simply wrong. Checked 2026-09-04: the `main` ruleset carries creation/update/deletion and
   # non-fast-forward rules only - no `required_status_checks` rule and no `pull_request` rule - so
   # nothing on the repository side stops a red commit reaching main. Until that changes this job
-  # is the ONLY thing standing between a failing suite and a deployed artifact.
+  # is the ONLY thing standing between a failing suite and a production release.
   #
   # A TAG THAT NAMES A COMMIT CI NEVER SAW WILL TIME OUT HERE, and that is the intended outcome:
   # ci.yml runs on pushes to main, not on tags, so a release tag is expected to point at a commit
@@ -1048,8 +1045,7 @@ jobs:
       contents: read
       checks: read
     outputs:
-      # false means "stand down quietly", which is NOT the same as failing. See the superseded
-      # branch below; the deploy job consults this rather than merely depending on the job.
+      # true, or the job failed: the jobs below consult this rather than merely depending on the job.
       proceed: ${{ steps.gate.outputs.proceed }}
     steps:
       - id: gate
@@ -1092,6 +1088,14 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # SHARED DEV DOES NOT WAIT EITHER (owner decision, 2026-12-25). A merge reached dev forty minutes after it
+          # landed, all of it spent here; CI reports on the same commit meanwhile, and a red main is fixed forward
+          # on dev as anywhere. PRODUCTION WAITS: a tag is the one ref below this line.
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            echo "shared dev - deploying while CI runs on ${SHA}; a tag of this commit will still require it"
+            echo "proceed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Polled rather than awaited, because the check may not have been CREATED yet: on a push
           # to main both workflows start together and this job can reach the API first. "Not there"
           # and "not finished" are therefore the same state - keep waiting - and only a concluded
@@ -1112,25 +1116,6 @@ jobs:
                       | "\(length) \([.[] | select(.status == "completed" and .conclusion == "success")] | length) \([.[] | select(.status == "completed" and .conclusion != "success")] | length) \([.[] | select(.status == "completed" and .conclusion == "cancelled")] | length) \([.[] | select(.status != "completed")] | length)"' 2>/dev/null || echo "0 0 0 0 0"
             )"
             if [ "${failed}" -gt 0 ]; then
-              # CANCELLED IS NOT REJECTED, and conflating them cost a red deploy on the very first
-              # merge this gate ran on. ci.yml cancels a superseded run of itself (concurrency,
-              # cancel-in-progress on main), so two merges landing a minute apart leave the FIRST
-              # commit's ci-gate cancelled - no verdict, not a bad one. Failing there reports a
-              # rejection that never happened, on a commit that is already history, while the
-              # newer commit's deploy is queued behind it and about to do the same work.
-              #
-              # So a cancellation is only a problem if nothing newer is coming. If this commit is
-              # no longer the branch head, the deploy stands down and says so; if it IS the head,
-              # the commit genuinely has no verdict and that is a hard stop.
-              if [ "${cancelled}" -eq "${failed}" ] && [ "${GITHUB_REF}" = "refs/heads/main" ]; then
-                head="$(gh api "repos/${REPO}/commits/main" --jq '.sha' 2>/dev/null || echo "")"
-                if [ -n "${head}" ] && [ "${head}" != "${SHA}" ]; then
-                  echo "hexera/ci-gate was CANCELLED for ${SHA}, which is no longer the head of main (${head:0:7})."
-                  echo "Superseded - standing down. The deploy for ${head:0:7} covers this."
-                  echo "proceed=false" >> "$GITHUB_OUTPUT"
-                  exit 0
-                fi
-              fi
               echo "::error::${failed} of ${total} hexera/ci-gate runs for ${SHA} did not pass (${cancelled} cancelled). Nothing is deployed from a commit CI did not clear."
               exit 1
             fi
@@ -1186,11 +1171,7 @@ jobs:
   release:
     name: Validate and publish the release artifact
     needs: [target, await-ci]
-    # `needs` alone is not enough. await-ci exits 0 when it decides this commit was SUPERSEDED, so
-    # that a merge landing behind another does not report a rejection that never happened - and a
-    # green stand-down must still not publish. Stated once, HERE: every job below reaches main
-    # through this one, and a skipped dependency skips its dependents, so repeating the condition
-    # further down would only be a second place to forget to change it.
+    # Stated once, HERE: every job below reaches main through this one, and a skipped dependency skips its dependents.
     if: needs.await-ci.outputs.proceed == 'true'
     # THE HEAVY LANE, and the only one left in this workflow that deserves the label: this is the
     # job that builds four container images and runs the five-engine native terminal matrix

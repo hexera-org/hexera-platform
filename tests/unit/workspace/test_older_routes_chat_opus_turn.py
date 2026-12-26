@@ -128,7 +128,7 @@ async def test_on_a_kept_route_the_restage_keeps_its_own_line(part):
 
 
 # --------------------------------------------------------------- 2. every status on Opus's part, no older reply at all
-@pytest.mark.parametrize("status", list(set(msg.MessageStatus) - {msg.MessageStatus.not_found}))
+@pytest.mark.parametrize("status", [s for s in msg.MessageStatus if s is not msg.MessageStatus.not_found])
 async def test_every_turn_on_opus_s_part_before_the_plan_step_goes_to_opus(part, monkeypatch, status):
     async def never(*a, **k):
         raise AssertionError("an older route's reply ran on Opus's part")

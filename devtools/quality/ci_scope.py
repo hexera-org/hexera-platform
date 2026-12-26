@@ -4,6 +4,7 @@
 # Boundaries: it does not inspect file contents and never runs checks itself.
 from __future__ import annotations
 
+import json
 import sys
 from dataclasses import dataclass
 
@@ -15,9 +16,19 @@ class Scope:
     run_python: bool
     run_images: bool
     run_web: bool
-    #: the CAD-repair native tests in the mesh image (ci.yml `repair-native`): a pull request that touches the repair
+    #: the CAD-repair native tests in the mesh image (ci.yml `native`): a pull request that touches the repair
     #: code or those tests. The full native tier runs only at release, where 33 repair failures once piled up unseen.
     run_repair_native: bool = False
+    #: the FEA accuracy lane: the geometry or meshing code changed
+    run_fea: bool = False
+
+    @property
+    def native_tiers(self) -> list[str]:
+        """The halves of the native tier (tests/native/run_tier.sh) this change runs: all of it on main, where a
+        release takes its proof from, and only the repair half on a pull request that touches the repair code."""
+        if self.full_ci and self.run_images:
+            return ["repair", "engines"]
+        return ["repair"] if self.run_repair_native else []
 
 
 WEB_PATHS = {
@@ -62,6 +73,16 @@ def _needs_repair_native(path: str) -> bool:
         or (path.startswith("tests/native/") and "repair" in name)
         or path in REPAIR_NATIVE_PATHS
     )
+
+
+#: what decides an FEA answer: the CAD reading, the meshers, the build steps and the libraries under them
+FEA_PREFIXES = ("src/meshpipeline/cad/", "src/meshpipeline/engines/", "src/meshpipeline/engineer/", "requirements/")
+FEA_TESTS = tuple(f"tests/unit/engines/test_{name}.py" for name in (
+    "shell_textbook", "shell_pipeline", "surface_textbook", "mixed_textbook", "mixed_families"))
+
+
+def _needs_fea(path: str) -> bool:
+    return path.startswith(FEA_PREFIXES) or path in FEA_TESTS
 
 
 def _is_doc(path: str) -> bool:
@@ -115,7 +136,7 @@ def classify(paths: list[str], *, event_name: str = "") -> Scope:
     full_ci = event_name != "pull_request"
     if not paths:
         return Scope(docs_only=False, full_ci=full_ci, run_python=True, run_images=True,
-                     run_web=True, run_repair_native=True)
+                     run_web=True, run_repair_native=True, run_fea=True)
 
     if all(_is_doc(path) for path in paths):
         return Scope(docs_only=True, full_ci=full_ci, run_python=False, run_images=False,
@@ -142,7 +163,7 @@ def classify(paths: list[str], *, event_name: str = "") -> Scope:
             known = True
         if not known:
             return Scope(docs_only=False, full_ci=full_ci, run_python=True, run_images=True,
-                         run_web=True, run_repair_native=True)
+                         run_web=True, run_repair_native=True, run_fea=True)
 
     return Scope(
         docs_only=False,
@@ -151,6 +172,7 @@ def classify(paths: list[str], *, event_name: str = "") -> Scope:
         run_images=run_images,
         run_web=run_web,
         run_repair_native=any(_needs_repair_native(path) for path in paths),
+        run_fea=any(_needs_fea(path) for path in paths),
     )
 
 
@@ -165,9 +187,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         args = args[2:]
     scope = classify(args, event_name=event_name)
-    for key in ("docs_only", "full_ci", "run_python", "run_images", "run_web", "run_repair_native"):
+    for key in ("docs_only", "full_ci", "run_python", "run_images", "run_web", "run_fea"):
         value = getattr(scope, key)
         print(f"{key}={'true' if value else 'false'}")
+    print(f"native_tiers={json.dumps(scope.native_tiers)}")
     return 0
 
 

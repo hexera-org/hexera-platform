@@ -494,6 +494,11 @@ INVENTORY: list[Group] = [
                help="CRS: whole-file wall in seconds (legacy alias: CRS_V5_FILE_WALL_S)"),
         EnvVar("CRS_SEARCH_WALL_S", "1800", kind="float", exposure="internal", runtime_default="",
                help="CRS: broader repair search wall in seconds (legacy alias: CRS_V5_SEARCH_WALL_S)"),
+        EnvVar("CRS_PRODUCT_TIMEOUT_S", "600", kind="float", exposure="internal", runtime_default="",
+               help="CRS: seconds Hexera's own FEA mesh pass (the product_fea target member) gets per call, "
+                    "before the part's budget scale"),
+        EnvVar("CRS_PRODUCT_MESH_THREADS", "8", kind="int", exposure="internal", runtime_default="",
+               help="CRS: mesher threads for Hexera's own FEA mesh pass when it runs inside CRS"),
         EnvVar("CRS_FORCE_FAIL", "false", kind="bool", exposure="internal", runtime_default="",
                help="CRS verification hook: refuse runs before reading the file (legacy alias: CRS_V5_FORCE_FAIL)"),
         EnvVar("CRS_EVENT_LOG", "", exposure="internal",

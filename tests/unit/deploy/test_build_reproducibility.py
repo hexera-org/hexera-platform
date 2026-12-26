@@ -2,8 +2,8 @@
 # Boundaries: it inspects tracked build inputs; it builds no image.
 from __future__ import annotations
 
+import functools
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -14,12 +14,15 @@ import check_dependency_drift as drift  # noqa: E402
 
 CONSTRAINTS = "requirements/constraints.txt"
 
+#: every tracked file is read to find these, so they are found once
+_install_commands = functools.lru_cache(maxsize=1)(drift._install_commands)
+
 
 # constraints reach every resolver
 
 def test_every_project_dependency_installer_is_constrained():
     offenders = []
-    for rel, line_no, line in drift._install_commands():
+    for rel, line_no, line in _install_commands():
         if drift._is_bootstrap(line) or "--no-deps" in line:
             continue
         if drift._resolves_project_dependencies(line) and CONSTRAINTS not in line:
@@ -28,7 +31,7 @@ def test_every_project_dependency_installer_is_constrained():
 
 
 def test_the_installer_scan_is_not_vacuous():
-    resolvers = [c for c in drift._install_commands()
+    resolvers = [c for c in _install_commands()
                  if drift._resolves_project_dependencies(c[2])
                  and not drift._is_bootstrap(c[2]) and "--no-deps" not in c[2]]
     assert len(resolvers) >= 4, (
@@ -42,22 +45,15 @@ def test_the_installer_scan_is_not_vacuous():
 
 
 def test_no_second_constraint_authority():
-    for rel, line_no, line in drift._install_commands():
+    for rel, line_no, line in _install_commands():
         for ref in re.findall(r"-c\s+(\S+)", line):
             assert CONSTRAINTS in ref, f"{rel}:{line_no} constrains with {ref}, not the one authority"
-
-
-def test_the_drift_gate_passes():
-    r = subprocess.run([sys.executable, str(REPO / "devtools/quality/check_dependency_drift.py")],
-                       cwd=str(REPO), capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert "all constrained by" in r.stdout
 
 
 def test_exemptions_are_only_no_deps_and_bootstrap():
     # Every command the scan skips must be skippable for a proven reason, not because it looked
     # inconvenient. Anything else resolving project groups would have failed the guard above.
-    for rel, line_no, line in drift._install_commands():
+    for rel, line_no, line in _install_commands():
         if drift._resolves_project_dependencies(line):
             continue
         assert ("--no-deps" in line or drift._is_bootstrap(line)

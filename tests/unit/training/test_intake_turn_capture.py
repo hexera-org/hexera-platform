@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import ast
-import sys
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 from tests.product_modes import set_modes
@@ -17,16 +15,6 @@ _GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_
 
 
 APP_DIR = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
-
-_mock_celery_mod = MagicMock()
-sys.modules.setdefault("celery", _mock_celery_mod)
-
-_mock_redis_mod = MagicMock()
-_mock_redis_client = MagicMock()
-_mock_redis_client.incr.return_value = 1
-_mock_redis_mod.from_url.return_value = _mock_redis_client
-sys.modules.setdefault("redis", _mock_redis_mod)
-
 
 
 def _source(rel: str) -> str:

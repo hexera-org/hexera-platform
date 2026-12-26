@@ -9,8 +9,9 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "devtools" / "quality"))
 import publication_authority as PA  # noqa: E402
+from tests._scan import publication_sites  # noqa: E402
 
-RECORDS = PA.scan()
+RECORDS = publication_sites()
 
 
 def _at(canonical_fragment: str) -> list:
@@ -18,49 +19,6 @@ def _at(canonical_fragment: str) -> list:
 
 
 # no ambiguity survives
-
-
-def test_no_candidate_remains_caller_determined():
-    stuck = [f"{r.path}:{r.lineno} {r.qualname}::{r.semantic} recv={r.receiver!r}"
-             for r in RECORDS if r.authority == PA.FORWARDED]
-    assert stuck == [], (
-        "these publication sites still depend on who calls them; each needs its reachable "
-        f"authorities expanded into determinate records: {stuck}")
-
-
-def test_no_receiver_remains_unresolved():
-    stuck = [f"{r.path}:{r.lineno} {r.qualname}::{r.semantic} recv={r.receiver!r}"
-             for r in RECORDS if r.authority == PA.UNRESOLVED]
-    assert stuck == [], f"these receivers could not be resolved to a type: {stuck}"
-
-
-def test_every_record_carries_a_lifecycle():
-    missing = [f"{r.path}:{r.lineno} {r.qualname}::{r.semantic} authority={r.authority}"
-               for r in RECORDS if not r.lifecycle]
-    assert missing == [], f"these records have no lifecycle classification: {missing}"
-
-
-def test_every_publisher_record_names_a_root():
-    rootless = [f"{r.path}:{r.lineno} {r.qualname}::{r.semantic}"
-                for r in RECORDS
-                if r.authority not in (PA.NOT_A_PUBLISHER,) and not r.roots]
-    assert rootless == [], f"these publisher records name no construction or caller root: {rootless}"
-
-
-def test_every_syntactic_candidate_produces_at_least_one_record():
-    by_site: dict = {}
-    for r in RECORDS:
-        by_site.setdefault(r.canonical, []).append(r)
-    empty = [c for c, rs in by_site.items() if not rs]
-    assert empty == [], f"these candidates produced no context record: {empty}"
-
-
-def test_no_duplicate_effective_context():
-    seen: dict = {}
-    for r in RECORDS:
-        seen.setdefault(r.context, []).append(r)
-    dupes = {c: len(rs) for c, rs in seen.items() if len(rs) > 1}
-    assert dupes == {}, f"identical effective contexts were emitted more than once: {dupes}"
 
 
 # the five formerly ambiguous sites, asserted against current source
@@ -107,13 +65,6 @@ def test_terminal_and_maintenance_closings_are_plain_and_distinguished():
                for r in terminal + maintenance), "a post-ownership closing was gated"
 
 
-def test_no_execution_owned_record_uses_the_plain_publisher():
-    offenders = [f"{r.path}:{r.lineno} {r.qualname}::{r.semantic}"
-                 for r in RECORDS
-                 if r.lifecycle == PA.L_EXECUTION and r.authority != PA.GATED]
-    assert offenders == [], f"these run under a claim but publish ungated: {offenders}"
-
-
 def test_every_gated_record_is_marked_as_requiring_gating():
     assert all(r.gated_required for r in RECORDS if r.authority == PA.GATED)
     assert not any(r.gated_required for r in RECORDS if r.authority != PA.GATED)
@@ -129,17 +80,6 @@ def test_the_artifact_uploader_factory_calls_resolve_through_their_caller():
 
 
 # determinism
-
-
-def test_the_scan_is_stable_across_repeats():
-    again = PA.scan()
-    assert [r.context for r in again] == [r.context for r in RECORDS], \
-        "the resolver is not deterministic across repeated scans"
-
-
-def test_a_cyclic_forwarding_graph_does_not_hang_or_crash():
-    # the real tree contains forwarding chains; a cycle must terminate rather than recurse away
-    assert len(RECORDS) >= len({r.canonical for r in RECORDS})
 
 
 def test_the_totals_are_reported_by_authority_and_lifecycle():

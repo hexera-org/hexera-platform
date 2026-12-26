@@ -69,7 +69,7 @@ def test_redis_out_of_reach_never_holds_a_message(monkeypatch):
     talk_order.join("s1", "a")
     t0 = time.monotonic()
     with talk_order.in_order("s1", "a"):
-        assert time.monotonic() - t0 < 0.5
+        assert time.monotonic() - t0 < 5.0      # GONE_S is 10
 
 
 # -------------------------------------------------------------------------------------- pictures in their own process

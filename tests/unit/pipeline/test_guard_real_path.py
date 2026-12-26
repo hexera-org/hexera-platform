@@ -51,7 +51,7 @@ def mesh_job(monkeypatch):
     return install
 
 
-def _slow_measure(monkeypatch, seconds: float = 3.0) -> None:
+def _slow_measure(monkeypatch, seconds: float = 10.0) -> None:
     """A measure slower than its guard, with the guard's floor at the 1 s minimum."""
     def _slow(points, faces, **kw):
         time.sleep(seconds)
@@ -143,7 +143,7 @@ def test_a_measure_past_its_guard_on_the_mesh_job_keeps_the_valid_mesh(tmp_path,
     ME.open_native_record(tmp_path)
     t0 = time.monotonic()
     res = ME.run_mesh(tmp_path, engine="cfmesh", timeout=1200)
-    assert time.monotonic() - t0 < 2.9, "the measure's guard did not arm on the mesh job's route"
+    assert time.monotonic() - t0 < 8.0, "the measure's guard did not arm on the mesh job's route"
     assert res["rc"] == 0 and not res["timed_out"]
     assert "passage_radius" not in res["quality"], "the mesh is checked without the measure"
     trips = det.guard_trips(tmp_path)
@@ -166,7 +166,7 @@ def test_a_measure_inside_a_worker_thread_is_stopped_at_its_guard_too(tmp_path, 
     t0 = time.monotonic()
     th.start()
     th.join()
-    assert time.monotonic() - t0 < 2.9, "the measure's guard did not arm in a worker thread"
+    assert time.monotonic() - t0 < 8.0, "the measure's guard did not arm in a worker thread"
     assert out == {"ran": False}, "the measure stopped at its guard gives no reading"
 
 

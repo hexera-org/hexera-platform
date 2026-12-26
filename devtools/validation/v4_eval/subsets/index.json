@@ -74,6 +74,11 @@
    "clean": "clean_control_10.json",
    "dev": "edge_through_face.json",
    "files": 22
+  },
+  "wall_blocked": {
+   "clean": "clean_control_10.json",
+   "dev": "wall_blocked.json",
+   "files": 33
   }
  },
  "wave": "snap-nrm-202611290944"

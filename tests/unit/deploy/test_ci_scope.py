@@ -146,3 +146,23 @@ def test_other_changes_leave_the_repair_native_lane_off():
 def test_an_undiffable_or_unknown_change_runs_the_repair_native_lane():
     assert classify([]).run_repair_native is True
     assert classify(["some/unknown/path.bin"]).run_repair_native is True
+
+
+def test_main_runs_the_whole_native_tier_and_a_pull_request_only_the_repair_half():
+    engine, console = ["src/meshpipeline/engines/snappy/snappy_runner.py"], ["apps/console/src/page.tsx"]
+
+    # a release takes its native proof from main's gate, so main leaves neither half out
+    assert classify(engine, event_name="push").native_tiers == ["repair", "engines"]
+    assert classify([], event_name="push").native_tiers == ["repair", "engines"]
+    assert classify(engine, event_name="pull_request").native_tiers == []
+    assert classify(["src/meshpipeline/cad/repair_v5/loop.py"], event_name="pull_request").native_tiers == ["repair"]
+    assert classify(console, event_name="push").native_tiers == []
+
+
+def test_the_fea_accuracy_lane_runs_when_the_geometry_or_meshing_code_changed():
+    for path in ("src/meshpipeline/engines/gmsh/shell_adapter.py", "src/meshpipeline/cad/midsurface.py",
+                 "src/meshpipeline/engineer/gmsh_prep.py", "requirements/constraints.txt",
+                 "tests/unit/engines/test_mixed_families.py"):
+        assert classify([path], event_name="push").run_fea is True, path
+    assert classify(["src/meshpipeline/api/app.py"], event_name="push").run_fea is False
+    assert classify([]).run_fea is True
