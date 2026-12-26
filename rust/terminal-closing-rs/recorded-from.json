@@ -1,7 +1,7 @@
 {
   "unit": "src/meshpipeline/application/terminal_closing.py",
   "files": 43,
-  "fingerprint": "ecfc2c9284812cf6",
+  "fingerprint": "d9cb75345f20af20",
   "file_sha256": {
     "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
     "src/meshpipeline/application/__init__.py": "b7f9164fbaa13c7f070949a6e359ca891848a1c7fc14bae1c6341c72cb4166ec",
@@ -42,7 +42,7 @@
     "src/meshpipeline/render/signoff_report.py": "54044f4e085c9ae48c6eb74ba48901620a8552101a196c811d89cd59557ba301",
     "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
     "src/meshpipeline/settings/env.py": "3b6858e02084ef052c6f257c19eb9a6da34dedb76ba981761c8e74746bc6ab3b",
-    "src/meshpipeline/settings/inventory.py": "5f80963456f76665c0bbd0ebf9e6e6a11f2081db1e823989b854f460219941c5",
+    "src/meshpipeline/settings/inventory.py": "5b97316c25d2388ef962317f5bc2a5af3800d85f10ef28ec341f83b5527e027f",
     "src/meshpipeline/settings/modes.py": "5d895bc8122dfa536157fbe24f581e55c1575e317e22509fb17990b2d53ea5b9",
     "src/meshpipeline/settings/observability.py": "3520c694facbf244cc01e1aa6a78146d4a6065b6fb9e92a0b122fa6a3b90da35",
     "src/meshpipeline/settings/policy.py": "d6df011445f01058c5ba6c5320697d23d620dce11af82f27b1c28ba24c7c786d"
